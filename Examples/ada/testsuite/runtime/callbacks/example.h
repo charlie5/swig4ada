@@ -26,6 +26,10 @@ struct Handlers {
 inline double measure_all (Measure m, Sample* samples, int count)  { double s = 0;  for (int i = 0; i < count; i++) s += m (&samples [i]);  return s; }
 inline void   visit_range (Visitor v, int first, int last, void* context)  { for (int i = first; i <= last; i++) v (i, context); }
 inline int    name_it     (Namer n)                         { return n ("callback"); }
+
+// A constant pointer to a function which is null, which has no symbol: in Ada it is 'null'.
+const Namer no_namer = nullptr;
+inline int    is_no_namer (Namer n)                         { return n == nullptr; }
 inline double made_value  (Maker m, int id)                 { Sample s = m (id);  return s.value + s.id; }
 inline void   notify      (Notifier n, Listener* l, int w)  { n (l, w); }
 inline void   update      (Updater u, Sample& s)            { u (s); }

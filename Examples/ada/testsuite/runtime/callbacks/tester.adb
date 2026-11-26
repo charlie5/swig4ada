@@ -5,6 +5,7 @@ with
      callbacks.Handlers,
      callbacks.Button,
      callbacks.Measure,
+     callbacks.Namer,
      callbacks.Pair,
      callbacks.Reader,
 
@@ -26,7 +27,8 @@ is
        interfaces.C,
        Checks;
 
-   use type Measure.Item;
+   use type Measure.Item,
+            Namer.Item;
 
 begin
    parameters :
@@ -104,6 +106,12 @@ begin
          Reader.destruct_0 (the_Reader);
       end;
    end pointers_to_Members;
+
+   null_Pointers :
+   begin
+      check (no_namer = null,                                     "a constant pointer to a function which is null");
+      check (is_no_namer (no_namer) = 1,                          "and is null to C++");
+   end null_Pointers;
 
    finish;
 end Tester;

@@ -472,8 +472,9 @@ A variable which has no symbol outside its own file cannot be imported: one whic
 <tt>static</tt> and, in C++, one which is constant and not <tt>extern</tt>.
 Where its value is worked out it is a constant of that value (a number, a
 <tt>bool</tt>, a <tt>char</tt>, a value of an enumeration, or the text of a constant pointer to a string literal,
-<tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>), and otherwise it is
-left out with a warning.
+<tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, or a pointer, to an object
+or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>),
+and otherwise it is left out with a warning.
 An array of such constants, of one dimension, is a constant array where each of its
 elements is worked out: <tt>const int Sizes[] = {1, 2, 3};</tt> is
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
