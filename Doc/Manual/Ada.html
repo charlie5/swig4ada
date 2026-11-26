@@ -1224,6 +1224,8 @@ exception records it by its kind, with its own <tt>what ()</tt>, and the standar
 reserved word, <tt>std::logic_error</tt>, <tt>std::runtime_error</tt> and those derived from
 them) are classes of the module, with their virtual functions in their places, so that an
 exception class of a library which is derived from one of them is bound whole.
+A string which is thrown is recorded with its text: a <tt>const char *</tt>, and, with
+<tt>%include &lt;std_string.i&gt;</tt>, a <tt>std::string</tt>.
 </p>
 
 <H2><a name="Ada_layout">41.8 Layout</a></H2>

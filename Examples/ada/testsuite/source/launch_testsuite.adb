@@ -1908,6 +1908,16 @@ begin
       run_Upstream ("using_member");              -- 'using' declarations of renamed overloads of a base.
       run_Upstream ("cpp11_rvalue_reference");    -- A member read and set by copy, pointer, reference and rvalue reference.
       run_Upstream ("default_args_c",             use_CPP => False);     -- Default arguments in C.
+      run_Upstream ("overload_extend2",           use_CPP => False);     -- Overloads which '%extend' adds, one with default arguments.
+      run_Upstream ("li_carrays",                 use_CPP => False);     -- The arrays of 'carrays.i', in C.
+      run_Upstream ("director_extend");           -- A virtual function which '%extend' adds to a class with a director.
+      run_Upstream ("catches_strings");           -- Strings thrown, which '%catches' names.
+      run_Upstream ("cpp11_null_pointer_constant");     -- 'nullptr' as a member, a default argument and a constant.
+      run_Upstream ("ignore_parameter");          -- Parameters which a typemap of no inputs gives.
+      run_Upstream ("li_std_vector_enum");        -- A vector of an enumeration of a class, as a member of it.
+      run_Upstream ("cpp14_binary_integer_literals");   -- Binary literals.
+      run_Upstream ("using_method_typedefs");     -- A protected function made public by 'using', through typedefs of its base.
+      run_Upstream ("cpp20_alias_template",       Cxx_Options => "-std=c++20");     -- Alias templates constrained by concepts.
    end if;
 
 
