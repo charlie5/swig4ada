@@ -571,11 +571,12 @@ is
 
       function array_Aggregate (the_Variable : in c_Variable.view) return String
       --
-      --  The value of an array of constants of one dimension as an Ada aggregate ('(1, 2, 3)'), where it is an array of
-      --  numbers or characters and each element is worked out as the constant of its type would be, or an array of
-      --  characters whose value is a string ('const char name [8] = "FIX.a.a";', its characters and the nul which ends
-      --  it); otherwise "". An array whose length is not given ('const int arr1 [] = {1, 2, 3};') takes the length of
-      --  its value, and the elements which the value does not give are zero, as in C. A value in braces within braces,
+      --  The value of an array of constants as an Ada aggregate ('(1, 2, 3)', and '((1, 2, 3), (4, 5, 6))' of two
+      --  dimensions; later on 2026-11-26), where it is an array of numbers or characters and each element is worked out
+      --  as the constant of its type would be, or an array of characters of one dimension whose value is a string
+      --  ('const char name [8] = "FIX.a.a";', its characters and the nul which ends it); otherwise "". An array whose
+      --  first length is not given ('const int arr1 [] = {1, 2, 3};') takes the length of its value, and the elements
+      --  which the value does not give are zero, as in C. A value which leaves out the braces of a dimension within,
       --  and an element of another type, are not worked out.
       --
       is
@@ -631,6 +632,165 @@ is
             end if;
          end element_Value;
 
+
+         Dimensions : constant Positive := Positive (the_Variable.array_Bounds.Length);
+
+         function zero_of (Dimension : in Positive) return String
+         --
+         --  The value of an element of the dimension which the value does not give, which is zero, as in C: a number, a nul,
+         --  or, for a dimension within which there is another, a whole row of zeros.
+         --
+         is
+         begin
+            if Dimension < Dimensions
+            then
+               return "(others => " & zero_of (Dimension + 1) & ")";
+
+            elsif to_String (the_Element.Name) = "char"
+            then
+               return "interfaces.c.nul";
+
+            elsif the_Element.is_a_Real
+            then
+               return "0.0";
+            else
+               return "0";
+            end if;
+         end zero_of;
+
+         function closed (Elements : in String;   Count : in Positive;   Bound : in Integer;   Dimension : in Positive) return String
+         --
+         --  The aggregate of the elements which are given, of a dimension whose upper bound is 'Bound', with zeros for those
+         --  which are not.
+         --
+         is
+         begin
+            if Count < Bound + 1
+            then
+               return "(" & Elements & ", others => " & zero_of (Dimension) & ")";
+
+            elsif Count = 1
+            then
+               return "(0 => " & Elements & ")";     -- Ada names the element of an aggregate of one.
+            else
+               return "(" & Elements & ")";
+            end if;
+         end closed;
+
+         function level_Aggregate (Text : in String;   Dimension : in Positive) return String
+         --
+         --  The aggregate of the value in braces of one dimension ('{1, 2, 3}', or '{{1, 2, 3}, {4, 5, 6}}' of the first of two):
+         --  each element is itself in braces where another dimension is within this one, and is worked out where none is.
+         --  Raises where it cannot be worked out, or the value leaves out the braces of a dimension within (as C allows,
+         --  '{1, 2, 3, 4, 5, 6}'). The upper bound of the first dimension is set from the value, where it is not given.
+         --
+         is
+            Trimmed   : constant String := ada.Strings.fixed.Trim (Text, ada.Strings.Both);
+            Items     : unbounded_String;
+            Count     : Natural  := 0;
+            Depth     : Natural  := 0;     -- Of brackets and of braces.
+            in_Quote  : Boolean  := False;
+            First     : Positive;
+
+            procedure add_Item (Item_Text : in String)
+            is
+               Item : constant String := ada.Strings.fixed.Trim (Item_Text, ada.Strings.Both);
+            begin
+               if Item = ""
+               then
+                  raise Constraint_Error;
+               end if;
+
+               append (Items, (if Count = 0 then "" else ", "));
+
+               if Dimension < Dimensions
+               then
+                  if Item (Item'First) /= '{'
+                  then
+                     raise Constraint_Error;     -- The braces of the dimension within are left out.
+                  end if;
+
+                  append (Items, level_Aggregate (Item, Dimension + 1));
+               else
+                  if Item (Item'First) = '{'
+                  then
+                     raise Constraint_Error;
+                  end if;
+
+                  append (Items, element_Value (Item));
+               end if;
+
+               Count := Count + 1;
+            end add_Item;
+
+         begin
+            if        Trimmed'Length < 2
+              or else Trimmed (Trimmed'First) /= '{'
+              or else Trimmed (Trimmed'Last)  /= '}'
+            then
+               raise Constraint_Error;
+            end if;
+
+            First := Trimmed'First + 1;
+
+            for Place in Trimmed'First + 1 .. Trimmed'Last - 1
+            loop
+               if in_Quote
+               then
+                  if Trimmed (Place) = ''' and then Trimmed (Place - 1) /= '\'
+                  then
+                     in_Quote := False;
+                  end if;
+               else
+                  case Trimmed (Place)
+                  is
+                     when '''       =>   in_Quote := True;
+                     when '(' | '{' =>   Depth    := Depth + 1;
+                     when ')' | '}' =>   Depth    := Depth - 1;
+                     when '"'       =>   raise Constraint_Error;
+                     when ','       =>
+                        if Depth = 0
+                        then
+                           add_Item (Trimmed (First .. Place - 1));
+                           First := Place + 1;
+                        end if;
+                     when others    =>   null;
+                  end case;
+               end if;
+            end loop;
+
+            if ada.Strings.fixed.Trim (Trimmed (First .. Trimmed'Last - 1), ada.Strings.Both) /= ""     -- C allows a comma after
+            then                                                                                         -- the last element.
+               add_Item (Trimmed (First .. Trimmed'Last - 1));
+            end if;
+
+            if Count = 0
+            then
+               raise Constraint_Error;
+            end if;
+
+            declare
+               Bound : Integer := the_Variable.array_Bounds.Element (Dimension);
+            begin
+               if Bound = -1
+               then
+                  if Dimension > 1
+                  then
+                     raise Constraint_Error;     -- Which C does not allow.
+                  end if;
+
+                  Bound := Count - 1;
+                  the_Variable.array_Bounds.replace_Element (Dimension, Bound);
+
+               elsif Count > Bound + 1
+               then
+                  raise Constraint_Error;
+               end if;
+
+               return closed (to_String (Items), Count, Bound, Dimension);
+            end;
+         end level_Aggregate;
+
       begin
          if the_Element = null
          then
@@ -639,6 +799,7 @@ is
 
          if         get_Attribute (the_Node, "stringval") /= null
            and then to_String (the_Element.Name) = "char"
+           and then Dimensions = 1
          then
             for Each of String'(Attribute (the_Node, "stringval"))
             loop
@@ -650,56 +811,7 @@ is
                add ("interfaces.c.nul");
             end if;
          else
-            declare
-               Text     : constant String := ada.Strings.fixed.Trim (value_Text, ada.Strings.Both);
-               Depth    : Natural         := 0;
-               in_Quote : Boolean         := False;
-               First    : Positive;
-            begin
-               if        Text'Length < 2
-                 or else Text (Text'First) /= '{'
-                 or else Text (Text'Last)  /= '}'
-               then
-                  return "";
-               end if;
-
-               First := Text'First + 1;
-
-               for Place in Text'First + 1 .. Text'Last - 1
-               loop
-                  if in_Quote
-                  then
-                     if Text (Place) = ''' and then Text (Place - 1) /= '\'
-                     then
-                        in_Quote := False;
-                     end if;
-                  else
-                     case Text (Place)
-                     is
-                        when '''       =>   in_Quote := True;
-                        when '('       =>   Depth    := Depth + 1;
-                        when ')'       =>   Depth    := Depth - 1;
-                        when '{' | '"' =>   return "";
-                        when ','       =>
-                           if Depth = 0
-                           then
-                              add (element_Value (Text (First .. Place - 1)));
-                              First := Place + 1;
-                           end if;
-                        when others    =>   null;
-                     end case;
-                  end if;
-               end loop;
-
-               declare
-                  Last : constant String := ada.Strings.fixed.Trim (Text (First .. Text'Last - 1), ada.Strings.Both);
-               begin
-                  if Last /= ""     -- C allows a comma after the last element.
-                  then
-                     add (element_Value (Last));
-                  end if;
-               end;
-            end;
+            return level_Aggregate (value_Text, Dimension => 1);
          end if;
 
          if Count = 0
@@ -715,17 +827,7 @@ is
             return "";
          end if;
 
-         if Count < Bound + 1
-         then
-            return "(" & to_String (Elements) & ", others => " & (if    to_String (the_Element.Name) = "char" then "interfaces.c.nul"
-                                                                  elsif the_Element.is_a_Real                then "0.0"
-                                                                  else                                            "0") & ")";
-         elsif Count = 1
-         then
-            return "(0 => " & to_String (Elements) & ")";     -- Ada names the element of an aggregate of one.
-         else
-            return "(" & to_String (Elements) & ")";
-         end if;
+         return closed (to_String (Elements), Count, Bound => the_Variable.array_Bounds.First_Element, Dimension => 1);
 
       exception
          when others =>
@@ -862,7 +964,7 @@ is
             --
             elsif      is_constant_Array
               and then has_no_Symbol
-              and then Natural (new_Variable.array_Bounds.Length) = 1
+              and then Natural (new_Variable.array_Bounds.Length) >= 1
               and then value_Text /= ""
             then
                new_Variable.Value := +array_Aggregate (new_Variable);
