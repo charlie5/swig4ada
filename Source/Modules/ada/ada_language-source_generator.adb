@@ -2823,8 +2823,10 @@ is
             if         the_Variable.is_Constant
               and then the_Variable.Value /= ""
               and then the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
+              and then the_Variable.Value /= "null"
               and then not is_a_Subprogram_of_the_Package (to_String (the_Variable.Value))
-            then   -- The constant is completed by the access of a function of this package, so there must be one.
+            then   -- The constant is completed by the access of a function of this package, so there must be one, unless it is
+                   -- null ('const Fn NoFn = nullptr;', 2026-11-27).
                warn (not_Bound, "Unable to bind the constant '" & the_Variable.Name & "', whose value '" & the_Variable.Value
                               & "' does not name a function of its package.");
                goto next_Variable;
@@ -2937,7 +2939,9 @@ is
                    -- before its import pragma, so the constant is deferred and completed at the end of the private part.
                append (spec_Source_final,    NL & "   " & variable_Names.Element (the_Variable.Name)
                                            & " : aliased constant " & the_Variable.my_Type.qualified_Name
-                                           & " := " & to_ada_Identifier (the_Variable.Value) & "'Access;" & NL);
+                                           & " := " & (if the_Variable.Value = "null"
+                                                       then +"null;"
+                                                       else to_ada_Identifier (the_Variable.Value) & "'Access;") & NL);
 
             elsif the_Variable.is_Constant
             then

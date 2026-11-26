@@ -959,14 +959,18 @@ is
                new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
 
             --  A constant pointer which is null ('const int *const MyIntegerPtr = nullptr;'), which has no symbol in C++, is
-            --  'null' (later on 2026-11-26; it was left out). One to a 'char' is not, as such a constant is a string.
+            --  'null' (2026-11-27; it was left out). One to a 'char' is not, as such a constant is a string. A typedef of a
+            --  pointer, of a function among them ('const Fn NoFn = nullptr;'), is a pointer once the core has resolved it.
             --
             elsif      is_Constant
-              and then is_Pointer
+              and then (   is_Pointer
+                        or SwigType_isPointer (SwigType_typedef_resolve_all (the_swig_Type)) /= 0)
               and then has_no_Symbol
               and then new_Variable.array_Bounds.is_Empty
               and then ada.Strings.fixed.Trim (value_Text, ada.Strings.Both) in "0" | "NULL" | "nullptr" | "0L"
               and then to_String (new_Variable.my_Type.Name) not in "char*" | "char const*"
+              and then +doh_Item (SwigType_typedef_resolve_all (the_swig_Type)) not in "p.char" | "p.q(const).char"
+                                                                                     | "q(const).p.char" | "q(const).p.q(const).char"
             then
                new_Variable.Value := +"null";
 
