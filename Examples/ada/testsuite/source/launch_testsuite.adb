@@ -1883,6 +1883,16 @@ begin
       run_Upstream ("typedef_funcptr");           -- Pointers to functions of typedefs, given functions of Ada.
       run_Upstream ("cpp11_uniform_initialization");      -- Variables and members initialised in braces, a vector among them.
       run_Upstream ("template_templated_constructors");   -- Instances of constructor templates, of a class and of instances.
+      run_Upstream ("extern_c");                  -- Functions, typedefs and variables of 'extern "C"' blocks.
+      run_Upstream ("typedef_classforward_same_name",     use_CPP => False);     -- Structures of C with a typedef of their name, ahead and after.
+      run_Upstream ("nested_template_base");      -- A nested class derived from an instance of a template of another.
+      run_Upstream ("smart_pointer_multi_typedef");       -- Smart pointers which give typedefs of others, by value and by reference.
+      run_Upstream ("cpp11_template_explicit");   -- Instances of a function template, explicit and 'extern template'.
+      run_Upstream ("cpp17_using_pack_alias_template");   -- Bases which are a pack through an alias template, and 'using' of a pack.
+      run_Upstream ("director_pass_by_value");    -- A pure virtual function of a class which C++ constructs, by value, overridden in Ada.
+      run_Upstream ("template_using_directive_typedef");  -- An instance named through 'using' declarations, a directive and typedefs.
+      run_Upstream ("arrays_global");             -- Global arrays of numbers, structures, an enumeration and characters.
+      run_Upstream ("cpp11_variadic_function_templates"); -- Instances of variadic function templates.
    end if;
 
 

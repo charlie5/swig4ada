@@ -1,0 +1,1 @@
+cpp17_using_pack_alias_template.i:64: Warning 861: Unable to bind the variable 'g_last_ctor', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
