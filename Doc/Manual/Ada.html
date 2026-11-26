@@ -547,6 +547,30 @@ The binding does not convert strings: the caller makes one with <tt>New_String</
 frees it, and reads one with <tt>Value</tt>.
 </p>
 
+<p>
+The classes which <tt>%array_class</tt> of <tt>carrays.i</tt> makes are made and freed by
+functions of the binding package, in C and in C++, and are used through the pointer which the
+first returns:
+</p>
+
+<div class="code"><pre>
+%include &lt;carrays.i&gt;
+%array_class(double, doubleArray);
+</pre></div>
+
+<div class="targetlang"><pre>
+the_Array : constant doubleArray.Pointer := Binding.new_doubleArray (10);
+...
+doubleArray.setitem (the_Array.all, 2, 2.5);
+Binding.delete_doubleArray (the_Array);
+</pre></div>
+
+<p>
+The class has no constructor, as an array is of a length which is chosen when it is made.
+That which <tt>%pointer_class</tt> of <tt>cpointer.i</tt> makes is a record of the size of its
+type, made by its <tt>construct</tt>.
+</p>
+
 <H3><a name="Ada_callbacks">41.4.6 Pointers to functions</a></H3>
 
 

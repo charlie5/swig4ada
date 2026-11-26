@@ -1893,6 +1893,7 @@ begin
       run_Upstream ("template_using_directive_typedef");  -- An instance named through 'using' declarations, a directive and typedefs.
       run_Upstream ("arrays_global");             -- Global arrays of numbers, structures, an enumeration and characters.
       run_Upstream ("cpp11_variadic_function_templates"); -- Instances of variadic function templates.
+      run_Upstream ("li_carrays_cpp");            -- The classes of '%array_class', made and freed by functions as in C.
    end if;
 
 
