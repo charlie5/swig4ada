@@ -26,6 +26,7 @@ is
 
          is_Pointer       : Boolean         := False;
          link_symbol_Code : unbounded_String;
+         Default          : unbounded_String;     -- Its default argument as Ada writes it, or "" (see 'c_Parameter').
       end record;
 
    type View is access all Item'Class;

@@ -1070,7 +1070,13 @@ is
                                   declaration_Package : access ada_Package   .item'Class;
                                   using_Name          : in     unbounded_String;
                                   namespace_Prefix    : in     unbounded_String;
-                                  the_ada_Lang       : access ada_Language.item) return unbounded_String
+                                  the_ada_Lang        : access ada_Language.item;
+                                  with_Defaults       : in     Boolean := False) return unbounded_String
+   --
+   --  'with_Defaults' gives the parameters of mode 'in' their default arguments ('ada_Parameter.Default'): the declaration
+   --  of a subprogram which is called by its name, and the renaming which completes it, which must be fully conformant
+   --  with it (not the import of its '_vN' twin, nor the profile of an access to a subprogram, which may have none).
+   --
    is
       pragma Unreferenced (the_ada_Lang);
       use ada_Parameter.Vectors;
@@ -1269,6 +1275,14 @@ is
                     and not Self.is_Virtual
                   then
                      append (the_Source,  "'Class");
+                  end if;
+
+                  if         with_Defaults
+                    and then the_Parameter.Default /= ""
+                    and then the_Mode = "in"
+                    and then not is_the_self_Parameter
+                  then
+                     append (the_Source,  " := " & the_Parameter.Default);
                   end if;
 
                   if Cursor /= Last (all_Parameters)
@@ -1613,13 +1627,15 @@ is
                                                      unique_function_name => unique_function_Name,
                                                      in_cpp_Mode          => True));
 
-      --  Provide body for public subprogram spec, by renaming the 'overloaded subprogram' with the unique name.
+      --  Provide body for public subprogram spec, by renaming the 'overloaded subprogram' with the unique name. A
+      --  renaming which completes a declaration is fully conformant with it, so it repeats its default arguments.
       --
       append (the_Source,  specification_Source (Self => Self,
                                                  declaration_package => declaration_Package,
                                                  using_name          => Self.Name,
                                                  namespace_Prefix    => namespace_Prefix,
-                                                 the_ada_Lang => the_ada_Lang));
+                                                 the_ada_Lang        => the_ada_Lang,
+                                                 with_Defaults       => True));
 
       append (the_Source,  NL & "   renames " & unique_function_Name & ";" & NL & NL);
 
@@ -3107,7 +3123,8 @@ is
                                                                     declaration_package => the_Package.all'Access,
                                                                     using_name          => the_Subprogram.Name,
                                                                     namespace_Prefix    => null_unbounded_String,
-                                                                    the_ada_Lang       => the_ada_Lang));
+                                                                    the_ada_Lang        => the_ada_Lang,
+                                                                    with_Defaults       => True));
                         if imported_by_Aspect
                         then
                            if the_Package.models_an_interface_Type

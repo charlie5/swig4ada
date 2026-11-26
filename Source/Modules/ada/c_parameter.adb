@@ -11,7 +11,8 @@ is
                     my_type => the_Type,
 
                     is_Pointer       => False,
-                    link_symbol_Code => <>);
+                    link_symbol_Code => <>,
+                    Default          => <>);
    end construct;
 
 

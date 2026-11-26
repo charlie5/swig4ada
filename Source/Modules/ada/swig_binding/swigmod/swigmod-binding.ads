@@ -175,11 +175,11 @@ package swigmod.Binding is
    procedure clean_overloaded (n : in swig_Core.Pointers.Node_Pointer);
 
    function Swig_to_string
-     (object : in DOHs.Pointers.DOH_Pointer; count : in Interfaces.C.int)
+     (object : in DOHs.Pointers.DOH_Pointer; count : in Interfaces.C.int := -1)
       return Interfaces.C.Strings.chars_ptr;
 
    function Swig_to_string_with_location
-     (object : in DOHs.Pointers.DOH_Pointer; count : in Interfaces.C.int)
+     (object : in DOHs.Pointers.DOH_Pointer; count : in Interfaces.C.int := -1)
       return Interfaces.C.Strings.chars_ptr;
 
    procedure Swig_default_allocators (n : in swig_Core.Pointers.Node_Pointer);

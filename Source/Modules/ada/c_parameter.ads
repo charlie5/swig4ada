@@ -20,7 +20,8 @@ is
 
          is_Pointer       : Boolean         := False;
          link_symbol_Code : unbounded_String;
-      end record;
+         Default          : unbounded_String;     -- Its default argument as Ada writes it ('1', 'null'), where the function
+      end record;                                 -- has one form alone, of all its arguments ('compactdefargs'); or "".
 
    type View is access all Item'Class;
 

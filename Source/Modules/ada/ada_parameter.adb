@@ -11,7 +11,8 @@ is
       return Item'(Name             => the_Name,
                    my_Type          => the_Type,
                    is_Pointer       => False,
-                   link_symbol_Code => <>);
+                   link_symbol_Code => <>,
+                   Default          => <>);
    end construct;
 
 

@@ -4175,6 +4175,76 @@ is
 
 
 
+   function default_Argument (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   Name : in unbounded_String) return String
+   --
+   --  The default argument of a parameter of the type, as Ada writes it, where it is worked out as the value of a constant
+   --  of the type would be: an integer, a 'bool' ('swig.bool'Val (1)'), a 'char', a real number, or a null pointer ('NULL',
+   --  '0', 'nullptr': 'null', or 'Null_Ptr' of a 'char*'); otherwise "".
+   --
+   is
+      use type c_Type.a_c_type_Kind;
+
+      the_Type : constant c_Type.view := (if of_Type /= null and then of_Type.c_type_Kind = c_Type.Typedef then of_Type.ultimate_base_Type
+                                                                                                          else of_Type);
+      Text     : constant String      := ada.Strings.fixed.Trim (value_Text, ada.Strings.Both);
+   begin
+      if the_Type = null
+      then
+         return "";
+
+      elsif the_Type.c_type_Kind in c_Type.type_Pointer | c_Type.function_Pointer
+      then
+         if Text in "0" | "NULL" | "nullptr" | "0L"
+         then
+            return (if to_String (the_Type.Name) in "char*" | "char const*" then "interfaces.c.strings.Null_Ptr" else "null");
+         else
+            return "";
+         end if;
+
+      elsif to_String (the_Type.Name) = "bool"
+      then
+         return "swig.bool'Val ("
+              & (if Text = "true" then "1"
+                 elsif Text = "false" then "0"
+                 elsif Image (resolved_c_integer_Expression (Self, +Text, Self.integer_symbol_value_Map, Self.current_class_namespace_Prefix)) = "0"
+                 then "0"
+                 else "1")
+              & ")";
+
+      elsif to_String (the_Type.Name) = "char"
+      then
+         return character_Value (Image (resolved_c_integer_Expression (Self, +Text, Self.integer_symbol_value_Map, Self.current_class_namespace_Prefix)));
+
+      elsif     the_Type.is_an_Integer
+        or else to_String (the_Type.Name) in "signed char" | "unsigned char"
+      then
+         declare
+            the_Value : constant String := Image (resolved_c_integer_Expression (Self, +Text, Self.integer_symbol_value_Map,
+                                                                                               Self.current_class_namespace_Prefix));
+         begin
+            if         the_Value (the_Value'First) = '-'
+              and then ada.Strings.fixed.Index (to_String (the_Type.Name), "unsigned") /= 0
+            then
+               return "";     -- Which a parameter of the type cannot hold.
+            end if;
+
+            return the_Value;
+         end;
+
+      elsif the_Type.is_a_Real
+      then
+         return real_Value (Self, Text, Name => Name & "'Default", of_Type => the_Type);     -- A name which no expression names.
+      else
+         return "";
+      end if;
+
+   exception
+      when others =>
+         return "";
+   end default_Argument;
+
+
+
    function to_c_Parameters (Self : access Item;   swig_Parameters : in doh_ParmList) return c_parameter.Vector
    is
       the_C_Parameters : c_parameter.Vector;
@@ -4259,6 +4329,20 @@ is
                                                              or else SwigType_isrvalue_reference (param_swigType) /= 0
                                                              or else SwigType_ispointer   (param_swigType) /= 0;
 
+                           --  The default argument of a function which has one form alone, of all its arguments (as in C,
+                           --  or with 'compactdefaultargs'), for which the core marks the parameters ('compactdefargs'),
+                           --  is given in Ada, where it is worked out: the caller may then leave it out, as in C
+                           --  ('foo1 ()'; 2026-11-26). The function of the wrapper takes each argument, and the forms of a
+                           --  function which is not so marked are each a subprogram of their own.
+                           --
+                           if         Attribute (Node_Pointer (swig_Parameters), "compactdefargs") = "1"
+                             and then Attribute (the_Parameter, "value") /= ""
+                           then
+                              new_Parameter.Default := +default_Argument (Self, Attribute (the_Parameter, "value"),
+                                                                                new_Parameter.my_Type,
+                                                                                Name => parameter_Name);
+                           end if;
+
                            dlog (  "adding new parameter => " & new_Parameter.Name
                                 & "   type => "               & new_parameter.my_type.name
                                 & "   is pointer => "         & new_parameter.is_Pointer'Image);
@@ -4299,6 +4383,7 @@ is
          begin
             the_ada_Parameter := new_ada_Parameter (the_c_Parameter.Name,
                                                     Self.c_type_Map_of_ada_type.Element (the_c_Parameter.my_Type));
+            the_ada_Parameter.Default := the_c_Parameter.Default;
             the_ada_Parameters.append (the_ada_Parameter);
          exception
             when E : constraint_Error =>
