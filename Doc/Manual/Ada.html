@@ -340,8 +340,9 @@ bound with the arguments which are named, and with those which <tt>%varargs</tt>
 <p>
 A default argument which the interface file gives a function of C, or one of C++ with
 <tt>%feature("compactdefaultargs")</tt>, is the default of the parameter in Ada, where it is a
-number, a character, a <tt>bool</tt> or a null pointer that can be worked out, so that the
-caller may leave it out:
+number, a character, a <tt>bool</tt>, a null pointer or a literal of an enumeration that can be
+worked out (<tt>Mode m = Fast</tt> gives <tt>m : in Mode := Mode'Enum_Val (5)</tt>, by the
+value of the literal), so that the caller may leave it out:
 </p>
 
 <div class="code"><pre>

@@ -125,5 +125,12 @@ begin
       check (linked_y (the_Shape'unchecked_Access) = 30,   "and follows a pointer which Ada set");
    end structures_with_no_name;
 
+   default_Arguments :
+   begin
+      check (state_number = 4,                             "a default argument which is a literal of an enumeration, and a number");
+      check (state_number (FINISHED) = 5,                  "with the first given");
+      check (state_number (STOPPED, 2) = 2,                "and both");
+   end default_Arguments;
+
    finish;
 end Tester;
