@@ -494,17 +494,21 @@ is
 
 
 
-   procedure run_Upstream (the_Case : in String;   use_CPP : in Boolean := True)
+   procedure run_Upstream (the_Case    : in String;
+                           use_CPP     : in Boolean := True;
+                           Cxx_Options : in String  := "")
    --
    --  Runs a case of upstream's suite as a run-time case. Its input is 'Examples/test-suite/<case>.i', and its
    --  tester, which is written after the test which upstream has for another language, is in 'runtime/up_<case>'.
+   --  'Cxx_Options' are further switches of the C++ compiler for the wrapper ('-std=c++20').
    --
    is
    begin
       run ("up_" & the_Case,
-           use_CPP => use_CPP,
-           Options => "-I../../../../test-suite",
-           Input   => "../../../../test-suite/" & the_Case & ".i");
+           use_CPP     => use_CPP,
+           Options     => "-I../../../../test-suite",
+           Input       => "../../../../test-suite/" & the_Case & ".i",
+           Cxx_Options => Cxx_Options);
    end run_Upstream;
 
 
@@ -1894,6 +1898,16 @@ begin
       run_Upstream ("arrays_global");             -- Global arrays of numbers, structures, an enumeration and characters.
       run_Upstream ("cpp11_variadic_function_templates"); -- Instances of variadic function templates.
       run_Upstream ("li_carrays_cpp");            -- The classes of '%array_class', made and freed by functions as in C.
+      run_Upstream ("cpp11_final_directors");     -- Virtual functions which are 'final', and one after them overridden in Ada.
+      run_Upstream ("director_comparison_operators");     -- Pure virtual comparison operators defined in Ada, through a director.
+      run_Upstream ("constructor_copy_non_const"); -- Copy constructors of '%copyctor' over bases which copy from references not constant.
+      run_Upstream ("li_cpointer",                use_CPP => False);     -- The functions and class of 'cpointer.i', in C.
+      run_Upstream ("cpp20_spaceship_operator",   Cxx_Options => "-std=c++20");     -- The three way comparison, as an operator and in values which C++ works out.
+      run_Upstream ("template_default_arg_overloaded_extend");     -- Overloads with defaults, which '%extend' adds to an instance and its template.
+      run_Upstream ("compactdefaultargs");        -- Default arguments of private or static members, and 'compactdefaultargs'.
+      run_Upstream ("using_member");              -- 'using' declarations of renamed overloads of a base.
+      run_Upstream ("cpp11_rvalue_reference");    -- A member read and set by copy, pointer, reference and rvalue reference.
+      run_Upstream ("default_args_c",             use_CPP => False);     -- Default arguments in C.
    end if;
 
 
