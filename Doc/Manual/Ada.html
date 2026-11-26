@@ -338,6 +338,29 @@ bound with the arguments which are named, and with those which <tt>%varargs</tt>
 </p>
 
 <p>
+A default argument which the interface file gives a function of C, or one of C++ with
+<tt>%feature("compactdefaultargs")</tt>, is the default of the parameter in Ada, where it is a
+number, a character, a <tt>bool</tt> or a null pointer that can be worked out, so that the
+caller may leave it out:
+</p>
+
+<div class="code"><pre>
+int  scale   (int x = 42 | 3);
+void connect (int *port = NULL);
+</pre></div>
+
+<div class="targetlang"><pre>
+function  scale   (x    : in Interfaces.C.int := 43) return Interfaces.C.int;
+procedure connect (port : in swig.Pointers.int_Pointer := null);
+</pre></div>
+
+<p>
+A default which is not worked out (the name of an object, say) is given by the caller.
+Any other function of C++ with default arguments is a subprogram for each number of
+arguments which a call may give, as the wrapper of each gives its defaults.
+</p>
+
+<p>
 With <tt>%include &lt;typemaps.i&gt;</tt>, a pointer or reference which is marked as an input
 is passed by value, and one which is an output or both stays a pointer:
 </p>
