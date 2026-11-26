@@ -4178,8 +4178,10 @@ is
    function default_Argument (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   Name : in unbounded_String) return String
    --
    --  The default argument of a parameter of the type, as Ada writes it, where it is worked out as the value of a constant
-   --  of the type would be: an integer, a 'bool' ('swig.bool'Val (1)'), a 'char', a real number, or a null pointer ('NULL',
-   --  '0', 'nullptr': 'null', or 'Null_Ptr' of a 'char*'); otherwise "".
+   --  of the type would be: an integer, a 'bool' ('swig.bool'Val (1)'), a 'char', a real number, a null pointer ('NULL',
+   --  '0', 'nullptr': 'null', or 'Null_Ptr' of a 'char*'), or a literal of an enumeration, by its number ('Fast',
+   --  'S::B', 'ns::Color::Green'), which is given as "'Enum_Val (<number>)", to which the source generator puts the name of
+   --  the type ahead, as it names the type of the parameter (later on 2026-11-26); otherwise "".
    --
    is
       use type c_Type.a_c_type_Kind;
@@ -4234,6 +4236,14 @@ is
       elsif the_Type.is_a_Real
       then
          return real_Value (Self, Text, Name => Name & "'Default", of_Type => the_Type);     -- A name which no expression names.
+
+      elsif the_Type.c_type_Kind = c_Type.Enum
+      then
+         declare
+            the_Number : constant String := enum_Value (Self, the_Type, Text);     -- "" where it is negative.
+         begin
+            return (if the_Number = "" then "" else "'Enum_Val (" & the_Number & ")");
+         end;
       else
          return "";
       end if;

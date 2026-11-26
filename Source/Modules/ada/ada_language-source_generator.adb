@@ -1282,7 +1282,12 @@ is
                     and then the_Mode = "in"
                     and then not is_the_self_Parameter
                   then
-                     append (the_Source,  " := " & the_Parameter.Default);
+                     if Element (the_Parameter.Default, 1) = '''
+                     then   -- A literal of an enumeration, by its number ("'Enum_Val (5)"), of the type as it is named above.
+                        append (the_Source,  " := " & name_in (declaration_Package, the_Parameter.my_Type) & the_Parameter.Default);
+                     else
+                        append (the_Source,  " := " & the_Parameter.Default);
+                     end if;
                   end if;
 
                   if Cursor /= Last (all_Parameters)
