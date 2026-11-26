@@ -13,3 +13,10 @@
 namespace std {
   class string;
 }
+
+// A string which is thrown is recorded as a pending exception with its own text, as the other languages give it.
+//
+%typemap (throws)                       std::string,  const std::string &
+%{
+  SWIG_AdaThrowException (SWIG_AdaException, $1.c_str ());
+%}

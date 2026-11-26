@@ -958,6 +958,18 @@ is
                new_Variable.Value           := +as_Ada_string_Text (Attribute (the_Node, "stringval"));
                new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
 
+            --  A constant pointer which is null ('const int *const MyIntegerPtr = nullptr;'), which has no symbol in C++, is
+            --  'null' (later on 2026-11-26; it was left out). One to a 'char' is not, as such a constant is a string.
+            --
+            elsif      is_Constant
+              and then is_Pointer
+              and then has_no_Symbol
+              and then new_Variable.array_Bounds.is_Empty
+              and then ada.Strings.fixed.Trim (value_Text, ada.Strings.Both) in "0" | "NULL" | "nullptr" | "0L"
+              and then to_String (new_Variable.my_Type.Name) not in "char*" | "char const*"
+            then
+               new_Variable.Value := +"null";
+
             --  An array of constants with a value, which has no symbol ('const int arr4 [2] = {10, 20};', and a string,
             --  'const char name [8] = "FIX.a.a";'), is given its value where each element is worked out (see
             --  'array_Aggregate'). (Until 2026-11-26 such an array was left out.)
