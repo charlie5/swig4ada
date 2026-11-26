@@ -453,7 +453,13 @@ elements is worked out: <tt>const int Sizes[] = {1, 2, 3};</tt> is
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
 taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its
 characters and the nul which ends the string.
-An array of two dimensions, or one whose value is in braces within braces, is left out.
+One of two dimensions is a constant array of two dimensions:
+<tt>const int Grid[][3] = { {1, 2, 3}, {4, 5, 6} };</tt> has the value
+<tt>((1, 2, 3), (4, 5, 6))</tt>.
+An element or a row which the value does not give is zero, as in C.
+A value which leaves out the braces of a row (<tt>{1, 2, 3, 4}</tt> of an array
+<tt>[2][2]</tt>, as C allows), or which holds strings in braces, is not worked out, and the
+array is left out.
 A type of the C library which a header names in the namespace <tt>std</tt>
 (<tt>std::size_t</tt>, <tt>std::int32_t</tt>) is the type itself (<tt>interfaces.C.size_t</tt>).
 </p>

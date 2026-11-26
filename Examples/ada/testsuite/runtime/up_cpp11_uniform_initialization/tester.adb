@@ -14,7 +14,7 @@ procedure Tester
 --
 --  The case 'cpp11_uniform_initialization' of upstream's suite, after its Python test: variables and members which
 --  are initialised in braces, among them a vector, and a function whose parameter is a vector with a default argument
---  in braces; and constant arrays with values, which are given them where they are of one dimension and the value is
+--  in braces; and constant arrays with values, of one dimension and of two, which are given them where the value is
 --  given after '=' (C++ gives none of the others to SWIG).
 --
 is
@@ -49,6 +49,7 @@ begin
    check (MoreInit.more1 (the_Init) = 10,                               "and the default argument in braces");
 
    check (arr1 = (1, 2, 3) and arr1'Length = 3,                         "a constant array of no length, initialised in braces after '='");
+   check (arr4 (0, 0) = 1 and arr4 (1, 2) = 6 and arr4'Length (1) = 2,  "and one of two dimensions, whose first length is not given");
 
    VectorInt.destruct_0 (Numbers);
    MoreInit .destruct_0 (the_Init);
