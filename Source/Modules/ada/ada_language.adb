@@ -567,6 +567,171 @@ is
                                           or else (         Self.in_cpp_Mode
                                                    and then (is_Constant or is_constant_Array)
                                                    and then ada.Strings.fixed.Index (Storage, "extern") = 0);
+
+
+      function array_Aggregate (the_Variable : in c_Variable.view) return String
+      --
+      --  The value of an array of constants of one dimension as an Ada aggregate ('(1, 2, 3)'), where it is an array of
+      --  numbers or characters and each element is worked out as the constant of its type would be, or an array of
+      --  characters whose value is a string ('const char name [8] = "FIX.a.a";', its characters and the nul which ends
+      --  it); otherwise "". An array whose length is not given ('const int arr1 [] = {1, 2, 3};') takes the length of
+      --  its value, and the elements which the value does not give are zero, as in C. A value in braces within braces,
+      --  and an element of another type, are not worked out.
+      --
+      is
+         use type c_Type.a_c_type_Kind;
+
+         the_Element : constant c_Type.view := (if         the_Variable.my_Type /= null
+                                                  and then the_Variable.my_Type.c_type_Kind = c_Type.array_Type
+                                                then the_Variable.my_Type.element_Type
+                                                else null);
+         Bound       : constant Integer     := the_Variable.array_Bounds.First_Element;     -- -1 where the length is not given.
+         Elements    : unbounded_String;
+         Count       : Natural := 0;
+
+         procedure add (Element : in String)
+         is
+         begin
+            append (Elements, (if Count = 0 then "" else ", ") & Element);
+            Count := Count + 1;
+         end add;
+
+         function element_Value (Text : in String) return String
+         is
+            Name : constant String := to_String (the_Element.Name);
+         begin
+            if        the_Element.is_an_Integer
+              or else Name in "signed char" | "unsigned char"
+            then
+               declare
+                  Image_of : constant String := Image (resolved_c_integer_Expression (Self, +Text,
+                                                                                             Self.integer_symbol_value_Map,
+                                                                                             Self.current_class_namespace_Prefix));
+               begin
+                  if         Image_of (Image_of'First) = '-'
+                    and then (        ada.Strings.fixed.Index (Name, "unsigned") /= 0
+                              or else Name in "size_t" | "uint8_t" | "uint16_t" | "uint32_t" | "uint64_t" | "uintptr_t")
+                  then
+                     raise Constraint_Error;     -- Which an Ada constant of the type cannot hold.
+                  end if;
+
+                  return Image_of;
+               end;
+
+            elsif Name = "char"
+            then
+               return character_Value (Image (resolved_c_integer_Expression (Self, +Text,
+                                                                                    Self.integer_symbol_value_Map,
+                                                                                    Self.current_class_namespace_Prefix)));
+            elsif the_Element.is_a_Real
+            then
+               return real_Value (Self, Text, Name => the_Variable.Name & "[]", of_Type => the_Element);     -- A name which no
+            else                                                                                            -- expression names.
+               raise Constraint_Error;
+            end if;
+         end element_Value;
+
+      begin
+         if the_Element = null
+         then
+            return "";
+         end if;
+
+         if         get_Attribute (the_Node, "stringval") /= null
+           and then to_String (the_Element.Name) = "char"
+         then
+            for Each of String'(Attribute (the_Node, "stringval"))
+            loop
+               add (character_Value (Natural'Image (Character'Pos (Each))));
+            end loop;
+
+            if Count /= Bound + 1     -- C leaves out the nul where the string fills the array ('char s [3] = "abc";').
+            then
+               add ("interfaces.c.nul");
+            end if;
+         else
+            declare
+               Text     : constant String := ada.Strings.fixed.Trim (value_Text, ada.Strings.Both);
+               Depth    : Natural         := 0;
+               in_Quote : Boolean         := False;
+               First    : Positive;
+            begin
+               if        Text'Length < 2
+                 or else Text (Text'First) /= '{'
+                 or else Text (Text'Last)  /= '}'
+               then
+                  return "";
+               end if;
+
+               First := Text'First + 1;
+
+               for Place in Text'First + 1 .. Text'Last - 1
+               loop
+                  if in_Quote
+                  then
+                     if Text (Place) = ''' and then Text (Place - 1) /= '\'
+                     then
+                        in_Quote := False;
+                     end if;
+                  else
+                     case Text (Place)
+                     is
+                        when '''       =>   in_Quote := True;
+                        when '('       =>   Depth    := Depth + 1;
+                        when ')'       =>   Depth    := Depth - 1;
+                        when '{' | '"' =>   return "";
+                        when ','       =>
+                           if Depth = 0
+                           then
+                              add (element_Value (Text (First .. Place - 1)));
+                              First := Place + 1;
+                           end if;
+                        when others    =>   null;
+                     end case;
+                  end if;
+               end loop;
+
+               declare
+                  Last : constant String := ada.Strings.fixed.Trim (Text (First .. Text'Last - 1), ada.Strings.Both);
+               begin
+                  if Last /= ""     -- C allows a comma after the last element.
+                  then
+                     add (element_Value (Last));
+                  end if;
+               end;
+            end;
+         end if;
+
+         if Count = 0
+         then
+            return "";
+
+         elsif Bound = -1
+         then
+            the_Variable.array_Bounds.replace_Element (1, Count - 1);
+
+         elsif Count > Bound + 1
+         then
+            return "";
+         end if;
+
+         if Count < Bound + 1
+         then
+            return "(" & to_String (Elements) & ", others => " & (if    to_String (the_Element.Name) = "char" then "interfaces.c.nul"
+                                                                  elsif the_Element.is_a_Real                then "0.0"
+                                                                  else                                            "0") & ")";
+         elsif Count = 1
+         then
+            return "(0 => " & to_String (Elements) & ")";     -- Ada names the element of an aggregate of one.
+         else
+            return "(" & to_String (Elements) & ")";
+         end if;
+
+      exception
+         when others =>
+            return "";
+      end array_Aggregate;
+
    begin
       indent_Log;
       dlog (+"");
@@ -690,6 +855,17 @@ is
             then
                new_Variable.Value           := +as_Ada_string_Text (Attribute (the_Node, "stringval"));
                new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
+
+            --  An array of constants with a value, which has no symbol ('const int arr4 [2] = {10, 20};', and a string,
+            --  'const char name [8] = "FIX.a.a";'), is given its value where each element is worked out (see
+            --  'array_Aggregate'). (Until 2026-11-26 such an array was left out.)
+            --
+            elsif      is_constant_Array
+              and then has_no_Symbol
+              and then Natural (new_Variable.array_Bounds.Length) = 1
+              and then value_Text /= ""
+            then
+               new_Variable.Value := +array_Aggregate (new_Variable);
             end if;
 
          end if;
