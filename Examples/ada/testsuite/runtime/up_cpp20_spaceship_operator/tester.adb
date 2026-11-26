@@ -10,8 +10,8 @@ with
 procedure Tester
 --
 --  The case 'cpp20_spaceship_operator' of upstream's suite, after its Python test: the three way comparison of C++20,
---  as an operator of a class, renamed, and in the values of a variable and of a default argument, which C++ works
---  out. A constant whose value is a three way comparison is not worked out, and is left out (with a warning).
+--  as an operator of a class, renamed, in the values of a variable and of a default argument, which C++ works out,
+--  and in those of constants, which are worked out, as each compares the ordering with zero.
 --
 is
    use cpp20_spaceship_operator,
@@ -29,6 +29,10 @@ begin
    check (spaceship (y'unchecked_Access, x'unchecked_Access) > 0,       "and the other way");
 
    check (f = 42 and f (7) = 7,                                         "a default argument whose value is a three way comparison");
+
+   check (ALIEN = 1,                                                    "a '#define' whose value compares a three way comparison");
+   check (SPACE = 1,                                                    "a constant variable");
+   check (COMET = 1,                                                    "and a '%constant'");
 
    finish;
 end Tester;

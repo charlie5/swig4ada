@@ -77,6 +77,13 @@ is
       (+"6 >= 2 * 3",                                             1),
       (+"3 <= 2",                                                 0),
       (+"4 > 3",                                                  1),
+      (+"(4 <=> 2) > 0",                                          1),     -- A three way comparison, which is compared:
+      (+"4 <=> 2 > 0",                                            1),     -- before a comparison,
+      (+"3 <=> 3 == 0",                                           1),
+      (+"1 << 2 <=> 4 == 0",                                      1),     -- after a shift,
+      (+"2 + 3 <=> 4 > 0",                                        1),     -- and after a sum;
+      (+"-1 <=> 1 < 0",                                           1),
+      (+"!(0 <=> 1 >= 0)",                                        1),
       (+"sizeof(int)",                                            4),
       (+"sizeof(char)",                                           1),
       (+"sizeof(short) + sizeof(long)",                          10),
@@ -174,7 +181,8 @@ begin
    begin
       check (is_Refused ("UNKNOWN + 1"),                                          "a name which is not known is refused");
       check (is_Refused ("x"),                                                    "as is a lone letter, which is a name and no character");
-      check (is_Refused ("4 <=> 2"),                                              "a three way comparison is refused");
+      check (is_Refused ("4 <=> 2"),                                              "a three way comparison which is not compared is refused");
+      check (is_Refused ("(4 <=> 2) + 1"),                                        "as is one which is given to another operator");
       check (is_Refused ("factorial (5)"),                                        "the call of a function is no cast, and is refused");
       check (is_Refused ("1 ? 2 : 3"),                                            "as is a conditional expression");
       check (is_Refused ("1.5 + 2"),                                              "and a real number");

@@ -426,6 +426,8 @@ The value is worked out as C works it out, from numbers (decimal, octal, hexadec
 binary), characters, <tt>sizeof</tt> a standard type, the constants which are known
 (those of the module, of the enumerations and of earlier <tt>#define</tt>s), and the
 operators of C, applied with C's precedence.
+The three way comparison of C++20 is worked out where it is compared, as C++ allows
+(<tt>(4 &lt;=&gt; 2) &gt; 0</tt> is 1).
 A cast is applied as C applies it, in each of its forms: <tt>(unsigned) -1</tt>,
 <tt>static_cast&lt;unsigned&gt; (-1)</tt> and <tt>unsigned (-1)</tt> are each 4294967295,
 as a cast to an integer type is modulo the size of the type and within its range

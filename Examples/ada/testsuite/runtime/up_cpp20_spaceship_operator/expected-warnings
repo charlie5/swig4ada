@@ -1,3 +1,0 @@
-cpp20_spaceship_operator.i:11: Warning 861: Unable to bind the constant 'ALIEN', as its value is a three way comparison.
-cpp20_spaceship_operator.i:13: Warning 861: Unable to bind the variable 'SPACE', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
-cpp20_spaceship_operator.i:28: Warning 861: Unable to bind the constant 'COMET', as its value is a three way comparison.
