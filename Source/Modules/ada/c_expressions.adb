@@ -210,7 +210,24 @@ is
       L    : discrete.Integer renames Left .Value;
       R    : discrete.Integer renames Right.Value;
       Zero : constant discrete.Integer := to_Integer (0);
+
+      is_a_Comparison : constant Boolean := the_Code = "<" or else the_Code = ">"  or else the_Code = "<=" or else the_Code = ">="
+                                    or else the_Code = "==" or else the_Code = "!=";
    begin
+      --  The three way comparison of C++20 ('4 <=> 2') is an ordering, of which -1, 0 and 1 stand for less, equal and
+      --  greater, and which C++ allows only to be compared ('(4 <=> 2) > 0', which is so 1 > 0). (2026-11-26; until
+      --  then a constant whose value had one was left out.)
+      --
+      if the_Code = "<=>"
+      then
+         return (Value, (if L < R then to_Integer (-1) elsif L = R then Zero else to_Integer (1)),   +"<=>");
+
+      elsif     (Left.type_Qualifier = "<=>" or else Right.type_Qualifier = "<=>")
+        and then not is_a_Comparison
+      then
+         raise Constraint_Error with "An ordering is only compared.";
+      end if;
+
       if    the_Code = "*"  then return (Value, L * R,                   Right.type_Qualifier);     -- tbd: determine and use correct C type promotion.
       elsif the_Code = "/"  then return (Value, L / R,                   Right.type_Qualifier);
       elsif the_Code = "%"  then return (Value, L - (L / R) * R,         Right.type_Qualifier);     -- The remainder of a division which rounds towards zero, as '/' does.
@@ -276,6 +293,7 @@ is
       reduce (Pad, [+"*",  +"/",  +"%"]);     -- In C's order of precedence.
       reduce (Pad, [+"+",  +"-"]);
       reduce (Pad, [+"<<", +">>"]);
+      reduce (Pad, [1 => +"<=>"]);
       reduce (Pad, [+"<",  +"<=", +">", +">="]);
       reduce (Pad, [+"==", +"!="]);
       reduce (Pad, [1 => +"&"]);
@@ -726,8 +744,10 @@ is
 
             elsif      Length (Expression_pad.all) >= 3
               and then Slice  (Expression_pad.all, 1, 3) = "<=>"
-            then
-               raise Constraint_Error with "A three way comparison has no value which is an integer.";
+            then   -- A three way comparison, whose result is an ordering (see 'Applied').
+               append (the_Elements,  an_Element'(kind  => Operator,
+                                                  code  => +"<=>"));
+               delete (Expression_pad.all,  1, 3);
 
             elsif      Length (Expression_pad.all) >= 2
               and then Slice  (Expression_pad.all, 1, 2) in "<=" | ">=" | "==" | "!="
@@ -1034,6 +1054,12 @@ is
                                               is_Single,
                                               the_expression_Value,
                                               the_expression_Type);
+
+      if the_expression_Type = "<=>"
+      then   -- An ordering which is not compared ('a <=> b', in brackets or not), which is no integer in C++.
+         raise Constraint_Error with "An ordering has no value which is an integer.";
+      end if;
+
       return the_expression_Value;
    end Value_of;
 
