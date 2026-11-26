@@ -448,6 +448,12 @@ Where its value is worked out it is a constant of that value (a number, a
 <tt>bool</tt>, a <tt>char</tt>, a value of an enumeration, or the text of a constant pointer to a string literal,
 <tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>), and otherwise it is
 left out with a warning.
+An array of such constants, of one dimension, is a constant array where each of its
+elements is worked out: <tt>const int Sizes[] = {1, 2, 3};</tt> is
+<tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
+taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its
+characters and the nul which ends the string.
+An array of two dimensions, or one whose value is in braces within braces, is left out.
 A type of the C library which a header names in the namespace <tt>std</tt>
 (<tt>std::size_t</tt>, <tt>std::int32_t</tt>) is the type itself (<tt>interfaces.C.size_t</tt>).
 </p>

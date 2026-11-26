@@ -1,6 +1,7 @@
 with
      arrays_global.Binding,
 
+     swig,
      interfaces.C.Strings,
 
      Checks;
@@ -11,7 +12,7 @@ procedure Tester
 --  The case 'arrays_global' of upstream's suite, after its Python test: global arrays of numbers, of a structure and
 --  of an enumeration, which are read and set, arrays of characters with a length and without one, pointers to strings,
 --  and functions which take arrays of characters. The arrays which are constant and have a value have no symbol, as
---  each is constant in C++, and are left out.
+--  each is constant in C++, and are given their values.
 --
 is
    use arrays_global,
@@ -19,6 +20,8 @@ is
        interfaces.C,
        interfaces.C.Strings,
        Checks;
+
+   use type swig.int_Array;
 
    Hello : chars_ptr := New_String ("hello");
    Hi    : chars_ptr := New_String ("hi");
@@ -34,6 +37,11 @@ begin
 
    array_enum (1) := Three;
    check (array_enum (1) = Three,                                       "and of an enumeration");
+
+   check (array_const_i = (10, 20),                                     "a constant array of numbers, which is given its value");
+   check (To_Ada (BeginString_FIX44a) = "FIX.a.a",                      "and of characters, of a string");
+   check (To_Ada (BeginString_FIX44c) = "FIX.c.c" and BeginString_FIX44c'Length = 8,
+          "and of no length, which takes that of the string and its nul");
 
    check (To_Ada (BeginString_FIX44b) = "FIX.b.b",                      "an array of characters with a length");
 

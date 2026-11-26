@@ -14,7 +14,8 @@ procedure Tester
 --
 --  The case 'cpp11_uniform_initialization' of upstream's suite, after its Python test: variables and members which
 --  are initialised in braces, among them a vector, and a function whose parameter is a vector with a default argument
---  in braces.
+--  in braces; and constant arrays with values, which are given them where they are of one dimension and the value is
+--  given after '=' (C++ gives none of the others to SWIG).
 --
 is
    use cpp11_uniform_initialization,
@@ -22,6 +23,8 @@ is
        interfaces.C,
        interfaces.C.Strings,
        Checks;
+
+   use type swig.int_Array;
 
    the_Init : aliased MoreInit.Item := MoreInit.construct;
    Numbers  : aliased VectorInt.Item := VectorInt.construct;
@@ -44,6 +47,8 @@ begin
    add (-1);   add (1);   add (2);
    check (MoreInit.more1 (the_Init, Numbers) = 2,                       "a vector which is passed by value");
    check (MoreInit.more1 (the_Init) = 10,                               "and the default argument in braces");
+
+   check (arr1 = (1, 2, 3) and arr1'Length = 3,                         "a constant array of no length, initialised in braces after '='");
 
    VectorInt.destruct_0 (Numbers);
    MoreInit .destruct_0 (the_Init);
