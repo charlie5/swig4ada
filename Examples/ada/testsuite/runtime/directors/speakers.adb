@@ -103,4 +103,50 @@ is
       assign (Result.all, to_C ("broad"));
    end accent;
 
+
+
+   overriding
+   procedure join (Self   : in out Zipper;
+                   left   : in     std_string_Pointer;
+                   right  : in     std_string_Pointer;
+                   Result : in     std_string_Pointer)
+   is
+      pragma Unreferenced (Self);
+   begin
+      assign (Result.all, to_C (to_Ada (left.all) & "+" & to_Ada (right.all)));
+   end join;
+
+
+   overriding
+   procedure weigh (Self   : in out Zipper;
+                    p      : in     Parcel.Item;
+                    Result : in     std_string_Pointer)
+   is
+      pragma Unreferenced (Self);
+   begin
+      assign (Result.all, to_C ("a parcel of" & int'Image (p.weight)));
+   end weigh;
+
+
+   overriding
+   procedure times (Self   : in out Zipper;
+                    n      : in     int;
+                    Result : in     std_string_Pointer)
+   is
+   begin
+      Joiner.Director.times (Joiner.Director.Item (Self), n, Result);     -- What the operator of the class does.
+      assign (Result.all, to_C (to_Ada (Result.all) & "!"));
+   end times;
+
+
+
+   overriding
+   procedure hidden (Self   : in out Shy;
+                     Result : in     std_string_Pointer)
+   is
+      pragma Unreferenced (Self);
+   begin
+      assign (Result.all, to_C ("shy"));
+   end hidden;
+
 end Speakers;

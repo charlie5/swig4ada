@@ -73,3 +73,46 @@ public:
 };
 
 inline std::string accent_of (Talker* t) { return t->accent (); }
+
+
+/* What a director met later: a parameter which is an rvalue reference, one which is passed by value and can only be
+   moved, an operator, a constructor which the interface file adds, and a function which a derived class hides by
+   another of its name. */
+
+class Parcel                                         /* Which can be moved, and not copied. */
+{
+public:
+  Parcel ()                    : weight (5)        {}
+  Parcel (Parcel&& o)          : weight (o.weight) { o.weight = 0; }
+  Parcel& operator= (Parcel&& o)                   { weight = o.weight;  o.weight = 0;  return *this; }
+  Parcel (const Parcel&)            = delete;
+  Parcel& operator= (const Parcel&) = delete;
+  int weight;
+};
+
+class Joiner
+{
+public:
+  Joiner ()         : count (0) {}
+  virtual ~Joiner () {}
+
+  virtual std::string join      (std::string& left, std::string&& right)  { ++count;  return left + right; }
+  virtual std::string weigh     (Parcel p)                                { return std::to_string (p.weight); }
+  virtual std::string operator* (int n)                                   { return std::string (n, '*'); }
+  virtual std::string hidden    ()                                        { return "joiner"; }
+  virtual std::string spent     () &&                                     { return "spent"; }      /* Which has no director, */
+  virtual operator    std::string ()                                      { return "as text"; }    /* nor has this: each is warned of. */
+
+  int count;
+};
+
+class Hider : public Joiner                          /* Its 'hidden' hides the virtual function which it inherits. */
+{
+public:
+  int hidden (int i) { return i + 1; }
+};
+
+inline std::string join_by   (Joiner* j, std::string a, std::string b) { return j->join (a, std::move (b)); }
+inline std::string weigh_by  (Joiner* j)                               { Parcel p;  return j->weigh (std::move (p)); }
+inline std::string times_by  (Joiner* j, int n)                        { return (*j) * n; }
+inline std::string hidden_of (Joiner* j)                               { return j->hidden (); }

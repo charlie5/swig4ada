@@ -26,7 +26,7 @@ The wrong values which the review found were where four evaluators of one gramma
 
 ## 2. Ends the run
 
-- **R — A director of a class with a virtual function that has a parameter which is an rvalue reference.** `struct Sp { virtual ~Sp () {} virtual std::string f (std::string& s, std::string&& t); };` with `%feature ("director") Sp;`: `Internal error: SwigType_del_reference applied to non-reference type z.std::string`, and no spec is written. `pointer_to` (`ada_language-bind_the_director.adb:119-123`); it needs `SwigType_del_rvalue_reference` for `z.`.
+None is known. (The three which the review found, a director of a function with a parameter which is an rvalue reference, a real `#define` which overflows and a shift by a great count, were repaired on 2026-11-27.)
 
 ## 3. Specs or wrappers which do not compile
 
@@ -35,11 +35,7 @@ The wrong values which the review found were where four evaluators of one gramma
 - **R — The array type of a member named `item` or `pointer`.** `struct Node { Node* item[2]; int n; };`: the type of the member is `Item_Array`, which the class has (`ada_language-source_generator.adb:674,696`). A flexible array of pointers to the class itself (`struct Fl { int n; Fl* more[]; };`) is of `Pointer_Array (1 .. 0)`, ahead of the record, where that type is not yet declared (the guard `first_Element >= 0` at `:666,693`).
 - **A wide character:** `#define W L'a'` gives `wchar_t := a`. (The other values which were written as they stand, `.5`, `1.e2`, `((char) 200)`, a default `Mode (0)` and `const float F = 1e39;`, are worked out or left out since 2026-11-27.)
 - **Two constants of one name in two namespaces** (`namespace a { const double k = 1.5; } namespace b { const double k = 2.5; }`) are both declared in the top package, which does not compile. (Each is known by its own value to an expression of its namespace, since 2026-11-27.)
-- **Directors (`ada_language-bind_the_director.adb`):**
-  - a class with a constructor which `%extend` adds: the director's constructor calls one which the class has not (`construct`, `:492-496`);
-  - a class which hides, by its name, a virtual function that it inherits (`Base { virtual std::string hidden (); }`, `Der : Base { int hidden (int); }`): the default body calls `this->Der::hidden ()` (`the_Own`, `:401`); it should name the class which declares the function;
-  - a parameter by value of a class which can only be moved: `*(MoveOnly *) swig_ada_a0` copies (`:372`); the plain wrapper of such a function does not compile either (`arg2 = *argp2;`);
-  - a virtual operator (`:575`) and a function with the qualifier `&&` are given no director, and no warning.
+- **A parameter by value of a class which can only be moved**, where the interface file does not say that it is moved: the plain wrapper copies it (`arg2 = *argp2;`), which does not compile, and so does the director. With `%apply SWIGTYPE MOVE` of `swigmove.i` both move it (the director since 2026-11-27). The tool knows from the class itself that it cannot be copied (`is_a_cpp_constructed_Class` works that out), and does not yet use it here.
 - **A nearly empty virtual base which is the primary base of a base.** `struct V0 { int a; }; struct N : virtual V0 {}; struct A : virtual N { int x; }; struct D : A { int d; };`: the tool takes `D` to be of 32 bytes, where it has 24 (`N` is at 0, the primary base of `A`). The layout check of the wrapper fails, so nothing is built wrongly. `ada_layout.adb:299-318` looks for the shared base only where the class has no base with a vtable which is not virtual.
 - **A static member of a template instance which is declared and never defined** (`template<class T> struct foo { static int test; };`): the wrapper still takes its address (`swig_ada_keep_...`, `ada_language.adb:2169`), so that every program which is linked with the wrapper fails, where before only one which used the variable did. (The wrapper was seen; nothing was linked.)
 - **`deletes_privately`** (`ada_language-destructorhandler.adb:19-41`) looks at the class alone: a class whose base declares the `operator delete` which is not public still has `delete arg1;` in its wrapper.
@@ -77,12 +73,11 @@ The wrong values which the review found were where four evaluators of one gramma
 
 ## 8. Design
 
-In the order in which the review would take them. (The first two of its list were done on 2026-11-27: one predicate for "C++ constructs this", with the four faults of the order of the declarations, in `classes-and-layout.md`; and one evaluator of expressions, with the wrong values of the constants, in `constants-and-variables.md`.)
+In the order in which the review would take them. (The first three of its list were done on 2026-11-27: one predicate for "C++ constructs this", with the four faults of the order of the declarations, in `classes-and-layout.md`; one evaluator of expressions, with the wrong values of the constants, in `constants-and-variables.md`; and the directors, in `virtual-functions.md`.)
 
-1. **Directors:** the faults of sections 2 and 3, and `direct` (`ada_language-bind_the_director.adb:267-481`), a body of 200 lines, made a sequence of named steps.
-2. **One graph of the dependence of packages**, built once in `generate`, in place of `is_mutually_dependent`, `is_a_Class_of_another_Package`, `leads_to_this_Package`, `is_of_this_Package` and `depends_on` of `ada_Context`, with `in_a_Ring` carrying the answer of one to another.
-3. **Text which should be the model:** `directed` (`ada_language-source_generator.adb:3343-3368`) rewrites a profile by seeking `"Self : "` in it; `placed_Name` (`ada_layout.adb:540-543`) tests the suffix `_storage`; a default of an enumeration is known by its first character (`:1284`) and a null constant by `Value = "null"` (`:2826, 2942`).
-4. **Size:** `demand_c_Type_for` (`ada_language.adb:3683-4000`) is 320 lines of fallbacks within a handler of `Constraint_Error`, and `array_Aggregate` (`:572-876`) 300 lines within `globalVariableHandler`; each should be a subunit of named steps. The lookup "plain, then resolved, then through typedefs" is twice (`ada_language-bind_the_director.adb:60-70`, `ada_language.adb:3333-3342`), and the table of the forms which are made with a type three times (`ada_language.adb:1199, 3891`, and `make_the_Class`).
+1. **One graph of the dependence of packages**, built once in `generate`, in place of `is_mutually_dependent`, `is_a_Class_of_another_Package`, `leads_to_this_Package`, `is_of_this_Package` and `depends_on` of `ada_Context`, with `in_a_Ring` carrying the answer of one to another.
+2. **Text which should be the model:** `directed` (`ada_language-source_generator.adb:3343-3368`) rewrites a profile by seeking `"Self : "` in it; `placed_Name` (`ada_layout.adb:540-543`) tests the suffix `_storage`; a default of an enumeration is known by its first character (`:1284`) and a null constant by `Value = "null"` (`:2826, 2942`).
+3. **Size:** `demand_c_Type_for` (`ada_language.adb:3683-4000`) is 320 lines of fallbacks within a handler of `Constraint_Error`, and `array_Aggregate` (`:572-876`) 300 lines within `globalVariableHandler`; each should be a subunit of named steps. The lookup "plain, then resolved, then through typedefs" is twice (`ada_language-bind_the_director.adb:60-70`, `ada_language.adb:3333-3342`), and the table of the forms which are made with a type three times (`ada_language.adb:1199, 3891`, and `make_the_Class`).
 
 ## What held
 

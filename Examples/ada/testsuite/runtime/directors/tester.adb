@@ -2,6 +2,8 @@ with
      directors.Binding,
      directors.Speaker.Director,
      directors.Voice,
+     directors.Joiner.Director,
+     directors.Hider.Director,
 
      Speakers,
 
@@ -113,6 +115,54 @@ begin
       check (level_of (the_Chatter'unchecked_Access) = 3,                   "which the constructor of the class set up");
       Speaker.destruct_0 (Speaker.Item (the_Chatter));
    end of_a_derived_Class;
+
+   what_a_Director_met_later :
+   declare
+      the_Plain  : aliased Joiner.Director.Item;                                     -- Which does what the class does.
+      the_Fifth  : aliased Joiner.Director.Item := Joiner.Director.construct (5);
+      the_Zipper : aliased Speakers.Zipper;
+      the_Hider  : aliased Hider.Director.Item;
+      the_Shy    : aliased Speakers.Shy;
+
+      Left       : aliased std_String := to_std_String (to_C ("left"));
+      Right      : aliased std_String := to_std_String (to_C ("right"));
+   begin
+      check (the_Fifth.count = 5,                                           "a director is constructed by a constructor which the interface file adds");
+      check (the_Plain.count = 0,                                           "and by that of the class");
+
+      join_by (the_Plain'unchecked_Access, Left, Right, Result'unchecked_Access);
+      check (to_Ada (Result) = "leftright",                                 "a director gives a parameter which is an rvalue reference on to its class");
+      check (the_Plain.count = 1,                                           "whose function is called once");
+
+      join_by (the_Zipper'unchecked_Access, Left, Right, Result'unchecked_Access);
+      check (to_Ada (Result) = "left+right",                                "and Ada overrides such a function, and reads what it refers to");
+
+      weigh_by (the_Plain'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "5",                                         "a parameter which can only be moved is moved to the function of the class");
+
+      weigh_by (the_Zipper'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "a parcel of 5",                             "and Ada overrides such a function, and reads the object");
+
+      times_by (the_Plain'unchecked_Access, 3, Result'unchecked_Access);
+      check (to_Ada (Result) = "***",                                       "an operator has its director");
+
+      times_by (the_Zipper'unchecked_Access, 3, Result'unchecked_Access);
+      check (to_Ada (Result) = "***!",                                      "which Ada overrides, and which calls what the operator of the class does");
+
+      hidden_of (the_Hider'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "joiner",                                    "a function which its class hides by another of its name is that of the base");
+
+      hidden_of (the_Shy'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "shy",                                       "and Ada overrides it");
+
+      Joiner.destruct_0 (Joiner.Item (the_Plain));
+      Joiner.destruct_0 (Joiner.Item (the_Fifth));
+      Joiner.destruct_0 (Joiner.Item (the_Zipper));
+      Joiner.destruct_0 (Joiner.Item (the_Hider));
+      Joiner.destruct_0 (Joiner.Item (the_Shy));
+      destruct (Left);
+      destruct (Right);
+   end what_a_Director_met_later;
 
    destruct (Result);
    destruct (Word);

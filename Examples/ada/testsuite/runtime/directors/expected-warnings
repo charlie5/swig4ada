@@ -1,2 +1,6 @@
 example.h:39: Warning 861: Unable to let Ada override the function 'fixed' of class 'Speaker', as its result has no constructor which takes nothing.
 example.h:39: Warning 861: Unable to let Ada override the function 'fixed' of class 'Talker', as its result has no constructor which takes nothing.
+example.h:103: Warning 861: Unable to let Ada override the function 'spent' of class 'Joiner', which is declared for an rvalue alone ('&&') and is not bound.
+example.h:104: Warning 861: Unable to let Ada override the conversion operator 'operator std::string' of class 'Joiner', which is given no director.
+example.h:103: Warning 861: Unable to let Ada override the function 'spent' of class 'Hider', which is declared for an rvalue alone ('&&') and is not bound.
+example.h:104: Warning 861: Unable to let Ada override the conversion operator 'operator std::string' of class 'Hider', which is given no director.

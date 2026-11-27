@@ -4,12 +4,30 @@
 
 %include <std_string.i>
 
+%include <swigmove.i>
+
 %feature ("director") Speaker;
 %feature ("director") Voice;
 %feature ("director") Talker;
+%feature ("director") Joiner;
+%feature ("director") Hider;
+
+%apply SWIGTYPE MOVE { Parcel p };     // A parcel which is passed by value is moved, as it cannot be copied.
+%rename (times)   Joiner::operator*;
+%rename (as_text) Joiner::operator std::string;
 
 %{
 #include "example.h"
 %}
 
 %include "example.h"
+
+%extend Joiner
+{
+  Joiner (int start)     // A constructor which is no member of the class.
+  {
+    Joiner* made = new Joiner;
+    made->count  = start;
+    return made;
+  }
+}

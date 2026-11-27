@@ -2,14 +2,17 @@ with
      directors.Speaker.Director,
      directors.Voice.Director,
      directors.Talker.Director,
+     directors.Joiner.Director,
+     directors.Hider.Director,
      directors.Label,
+     directors.Parcel,
      directors.Point,
      swig.std_Strings,
      interfaces.C;
 
 package Speakers
 --
---  Two classes which are declared in Ada and derived from the directors of C++ classes, each of which overrides
+--  Types which are declared in Ada and derived from the directors of C++ classes, each of which overrides
 --  functions that Ada cannot call through the vtable of its class, and which C++ calls.
 --
 is
@@ -75,5 +78,37 @@ is
 
    pragma Convention (CPP, speak);
    pragma Convention (CPP, accent);
+
+
+
+   type Zipper is new Joiner.Director.Item with null record;     -- Of a class whose functions take what the others do not.
+
+   overriding
+   procedure join  (Self   : in out Zipper;
+                    left   : in     std_string_Pointer;
+                    right  : in     std_string_Pointer;     -- An rvalue reference, in C++.
+                    Result : in     std_string_Pointer);
+   overriding
+   procedure weigh (Self   : in out Zipper;
+                    p      : in     Parcel.Item;            -- Which C++ passes by value, and moves.
+                    Result : in     std_string_Pointer);
+   overriding
+   procedure times (Self   : in out Zipper;                 -- An operator, in C++.
+                    n      : in     int;
+                    Result : in     std_string_Pointer);
+
+   pragma Convention (CPP, join);
+   pragma Convention (CPP, weigh);
+   pragma Convention (CPP, times);
+
+
+
+   type Shy is new Hider.Director.Item with null record;     -- Of a class which hides the function that it inherits.
+
+   overriding
+   procedure hidden (Self   : in out Shy;
+                     Result : in     std_string_Pointer);
+
+   pragma Convention (CPP, hidden);
 
 end Speakers;

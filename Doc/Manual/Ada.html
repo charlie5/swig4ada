@@ -1113,12 +1113,27 @@ The Ada function gives its result by replacing the object which <tt>Result</tt> 
 as the procedures of a binding do (<tt>assign</tt>, of a string). That object is made by
 the default constructor of the class of the result, so a function whose result has no
 constructor which takes nothing cannot be overridden, and is warned of. The director has
-the constructors of the class, and a type derived from it is constructed by them, as from
+the constructors of the class, those which <tt>%extend</tt> adds among them, and a type
+derived from it is constructed by them, as from
 any class. A function which the class inherits from a base is in its director too, so that a class
 derived from one with a director may have one of its own. A class which is not so marked,
 and the other virtual functions of one which is, are overridden in Ada as before; so are a
 class whose base SWIG has never been shown, and one with a virtual base, which have no
 director.
+</p>
+
+<p>
+A parameter which is a reference, an rvalue reference among them
+(<tt>std::string&amp;&amp; right</tt>), is given to the Ada function by a pointer to what it
+refers to, and so is an object which C++ passes by value.
+One which can only be moved must be marked so, as for any function which takes it
+(<tt>%apply SWIGTYPE MOVE { Parcel p };</tt>, of <tt>swigmove.i</tt>): the director then
+moves it.
+A virtual operator which the interface file names (<tt>%rename (times)
+Joiner::operator*;</tt>) has its primitive like any other function.
+Two kinds of function have none, and are warned of (861): a conversion operator, and a
+function which is declared for an rvalue alone (<tt>f () &amp;&amp;</tt>), which SWIG does
+not bind.
 </p>
 
 <H3><a name="Ada_overloading">41.5.7 Overloaded functions, templates and namespaces</a></H3>
