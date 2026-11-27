@@ -270,6 +270,38 @@ is
 
 
 
+   procedure parent_is_Virtual (Self : access Item)
+   is
+   begin
+      Self.parent_is_Virtual := True;
+   end parent_is_Virtual;
+
+
+
+   function parent_is_Virtual (Self : access Item) return Boolean
+   is
+   begin
+      return Self.parent_is_Virtual;
+   end parent_is_Virtual;
+
+
+
+   procedure add_virtual_Base (Self : access Item;   the_Base : in ada_Type.view)
+   is
+   begin
+      Self.virtual_Bases.append (the_Base);
+   end add_virtual_Base;
+
+
+
+   function virtual_Bases (Self : access Item) return ada_Type.Vector
+   is
+   begin
+      return Self.virtual_Bases;
+   end virtual_Bases;
+
+
+
    procedure add_Component (Self          : access Item;
                             new_Component : access ada_Variable.item'Class)
    is

@@ -32,7 +32,11 @@ is
    --
    -- 'data_Size' is the size without the unused tail of the record. A base class which is not a plain structure
    -- takes only that much of a class derived from it, and one with no members takes none: the size of the place
-   -- of such a component is then less than the size of its type.
+   -- of such a component is then less than the size of its type. A virtual base which a base of the class shares
+   -- its pointer with has no place of its own, and its component is of no size.
+   --
+   -- Of a type extension it is the layout of the class, which is not that of the record: what the class adds begins
+   -- in the tail of its parent, and its virtual bases, all of which follow, are given no places among the components.
 
 
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean;
@@ -46,7 +50,8 @@ is
                             Alignment  :    out Natural) return Boolean;
    --
    -- True for a type extension whose record is written to be of the size of its class: one whose class is laid out
-   -- (it has one parent, and no virtual base in it), and whose parent is of the size of its class in turn.
+   -- (a class with a virtual base in it among them, since 2026-11-28), and whose parent is of the size of its class
+   -- in turn.
    --
    -- GNAT begins a type extension after the whole of its parent, where C++ begins what the class adds in the unused
    -- tail of the base, so a record with a component for each member may be larger than the class: an array of them

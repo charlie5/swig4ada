@@ -79,6 +79,16 @@ is
    procedure add_Base        (Self : access Item;   base_Class : in ada_Type.view);
    function  base_Classes    (Self : access Item) return ada_Type.Vector;
 
+   procedure parent_is_Virtual (Self : access Item);
+   function  parent_is_Virtual (Self : access Item) return Boolean;              -- Its parent is a base which its class inherits virtually.
+
+   procedure add_virtual_Base  (Self : access Item;   the_Base : in ada_Type.view);
+   function  virtual_Bases     (Self : access Item) return ada_Type.Vector;
+   --
+   --  Each base which the class, or a base of it, inherits virtually, once, in the order in which C++ places them (that
+   --  in which a walk of the bases, depth first and from the left, first meets them). The components of a type extension
+   --  hold only those which the record of its parent has not: these are all of them, which its class is laid out by.
+
    procedure add_Component   (Self : access Item;   new_Component : access ada_Variable.item'Class);
    function  component_Count (Self : access Item) return Natural;
    function  Components      (Self : access Item) return record_Components;
@@ -128,6 +138,8 @@ private
          has_lost_Layout                           : Boolean := False;
          has_an_unknown_Base                       : Boolean := False;
          has_virtual_Bases                         : Boolean := False;
+         parent_is_Virtual                         : Boolean := False;
+         virtual_Bases                             : ada_Type.Vector;
          requires_Interfaces_C_Int_use             : Boolean := False;
          requires_Interfaces_C_Unsigned_use        : Boolean := False;
          requires_Interfaces_C_Unsigned_Char_use   : Boolean := False;

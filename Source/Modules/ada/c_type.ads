@@ -322,13 +322,6 @@ is
    --  first which it inherits virtually and which has nothing but that pointer (a 'nearly empty' one) is so placed.
    --  Any other virtual base is laid out after all else (see 'ada_Layout').
 
-   function  virtual_Bases_are_followed          (Self : access Item) return Boolean;
-   --
-   --  Whether the virtual bases of a class with virtual functions are laid out as C++ lays them out: where its type
-   --  has no parent, they come after its members, as for a class with no virtual function; where its parent is a
-   --  nearly empty virtual base, that is its only virtual base. Where its parent is a base which it does not inherit
-   --  virtually, the parent's type is laid out by GNAT, which is not followed.
-
    procedure add_unknown_Base                    (Self : access Item;   Name : in String);
    function  unknown_Bases                       (Self : access Item) return name_Vector;
    procedure forget_unknown_Bases                (Self : access Item);

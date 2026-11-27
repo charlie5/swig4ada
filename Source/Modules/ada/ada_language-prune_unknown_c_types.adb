@@ -104,8 +104,6 @@ begin
    --  'Iterator', which has a member of a private nested structure, was not bound at all.) A member which is a
    --  smart pointer of the standard library is kept as storage, as its size is known.
    --
-   declare
-      Warned : c_Type.Vector;     -- The classes with virtual bases which have been warned of.
    begin
       for Each of Self.name_Map_of_c_type
       loop
@@ -120,24 +118,9 @@ begin
 
             Each.forget_unknown_Bases;     -- A class is in the map once for each of its names.
 
-            --  A class with virtual functions and a base class which is inherited virtually is a tagged type. Where
-            --  its parent is a base which it does not inherit virtually, GNAT lays the record out, and the virtual
-            --  bases cannot be placed as C++ has them (see 'c_Type.virtual_Bases_are_followed'): each has storage of
-            --  its size and alignment, so that the object is no smaller than the class.
-            --
-            if         Each.has_virtual_Bases
-              and then Each.is_Virtual
-              and then not Each.virtual_Bases_are_followed
-              and then not Warned.contains (Each)
-            then
-               Warned.append (Each);
-               c_Declarable.warn (Each, Layout,   "The class '" & Each.Name & "' has virtual functions, a base class which it does not"
-                                                & " inherit virtually and one which it does, or a base which does: its record is a type extension which"
-                                                & " GNAT lays out, with storage for each virtual base which is no less than C++ takes, and each is reached by"
-                                                & " 'as_<base>' alone. The layout of its record does not match that of the class.");
-               Each.lose_Layout;
-            end if;
-
+            --  (A class with virtual functions, a base which it does not inherit virtually and a virtual base in it was
+            --  warned of here, and lost its layout, until 2026-11-28: its record is a type extension, which was left to
+            --  GNAT. It is laid out now, as any type extension is, and the source generator warns of one which is not.)
          end if;
       end loop;
 

@@ -1257,6 +1257,11 @@ is
                                  then
                                     the_ada_Record.add_Base (c_type_Map_of_ada_type.Element (Element (Cursor)));
 
+                                    if the_c_Type.is_a_virtual_Base (the_Parent)
+                                    then
+                                       the_ada_Record.parent_is_Virtual;     -- It shares the pointer of the class, at its start.
+                                    end if;
+
                                  elsif the_c_Type.is_a_virtual_Base (Element (Cursor))
                                  then
                                     null;
@@ -1488,6 +1493,19 @@ is
                               then
                                  walk (the_c_Type.ada_Parent, Inherited);
                               end if;
+
+                              --  The record is told of each of them, in that order, as the class of a type extension is laid
+                              --  out by all of them ('ada_Layout'), and not by those alone which its record adds.
+                              --
+                              for Each of Seen
+                              loop
+                                 if c_type_Map_of_ada_type.contains (Each)
+                                 then
+                                    the_ada_Record.add_virtual_Base (c_type_Map_of_ada_type.Element (Each));
+                                 else
+                                    the_ada_Record.lose_Layout;
+                                 end if;
+                              end loop;
 
                               for Each of Seen
                               loop

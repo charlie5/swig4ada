@@ -1416,26 +1416,6 @@ is
 
 
 
-   function virtual_Bases_are_followed (Self : access Item) return Boolean
-   is
-      the_Parent : constant c_Type.view := Self.ada_Parent;
-   begin
-      if the_Parent = null
-      then
-         return True;
-      end if;
-
-      if not Self.is_a_virtual_Base (the_Parent)
-      then
-         return not Self.has_virtual_Bases;
-      end if;
-
-      return          Natural (Self.my.virtual_Bases.Length) = 1
-             and then (for all Each of Self.base_Classes => Each = the_Parent or else not Each.has_virtual_Bases);
-   end virtual_Bases_are_followed;
-
-
-
    procedure add_unknown_Base (Self : access Item;   Name : in String)
    is
    begin

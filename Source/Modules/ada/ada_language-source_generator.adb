@@ -1029,10 +1029,23 @@ is
             own_Bytes  :          Natural;
             Alignment  :          Natural;
          begin
-            if         fits_its_Class (the_Record, own_Bytes, Alignment)
-              and then Alignment /= 0
-            then   -- A type extension whose class is aligned to more than its parent is (it adds a 'long double').
-               append (the_Source,  NL & "   for " & the_Record.Name & "'Alignment use" & Natural'Image (Alignment) & ";" & NL);
+            if fits_its_Class (the_Record, own_Bytes, Alignment)
+            then
+               if Alignment /= 0
+               then   -- A type extension whose class is aligned to more than its parent is (it adds a 'long double').
+                  append (the_Source,  NL & "   for " & the_Record.Name & "'Alignment use" & Natural'Image (Alignment) & ";" & NL);
+               end if;
+
+            elsif      not the_Record.base_Classes.is_Empty
+              and then the_Record.component_Count > 0
+            then
+               --  A type extension whose class could not be laid out (a member of it, or of a class which it is derived
+               --  from, has a size which is not known, or its bases are not as its record has them) is left to GNAT,
+               --  with a component for each member. (Nothing said so until 2026-11-28.)
+               --
+               warn (Layout,   "Unable to lay out '" & the_Record.declaration_Package.qualified_Name
+                             & "' as C++ does. Its record is a type extension which GNAT lays out, and may not be of the size of its"
+                             & " class, so that an array of them has not the stride which C++ gives it.");
             end if;
 
             if needs_Layout (the_Record)
@@ -1047,7 +1060,8 @@ is
                   if not laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size)
                   then
                      warn (Layout, "Unable to lay out '" & the_Record.declaration_Package.qualified_Name
-                                 & "' as C++ does, as the size of one of its members is not known. Its record may not match the layout of its class.");
+                                 & "' as C++ does, as the size of one of its members is not known, or its bases are not as its record has them."
+                                 & " Its record may not match the layout of its class.");
                   else
                      append (the_Source,
                                NL & NL

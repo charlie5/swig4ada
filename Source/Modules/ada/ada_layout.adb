@@ -152,8 +152,11 @@ is
          end if;
       end if;
 
-      if the_Type_Name = "swig.std_strings.std_string"
-      then   -- A string of the C++ standard library, whose record gives its layout in GNU libstdc++.
+      if        the_Type_Name = "swig.std_strings.std_string"
+        or else the_Name      = "swig.std_strings.std_string"     -- By another name ('typedef std::string Text;': until 2026-11-28 a class
+      then                                                        -- with a member of such a type was not laid out, and nothing said so).
+         --  A string of the C++ standard library, whose record gives its layout in GNU libstdc++.
+         --
          Size      := 4 * address_Size;
          Alignment := address_Size;
          return True;
@@ -219,37 +222,222 @@ is
                                Alignment  :    out Natural;
                                data_Size  :    out Natural;
                                own_Size   :    out Natural;
-                               own_Align  :    out Natural) return Boolean
+                               own_Align  :    out Natural) return Boolean;
    --
    --  As 'laid_Out', and with the size and alignment of the part of the object which is not its virtual bases (its
    --  'nvsize' and 'nvalign', as the Itanium C++ ABI names them): what it takes as a base of another class, which has
    --  the virtual bases after all else. Of a class with no virtual base, they are 'data_Size' and 'Alignment'.
+
+
+
+   function as_Record (the_Type : in ada_Type.view) return ada_Type.composite.a_record.view
+   is (if         the_Type /= null
+         and then the_Type.all in ada_Type.composite.a_record.item'Class then ada_Type.composite.a_record.view (the_Type)
+                                                                         else null);
+
+
+
+   function is_nearly_Empty (the_Class : in ada_Type.composite.a_record.view) return Boolean
+   --
+   --  Whether the class has nothing but the pointer to its table: a virtual base which is so may share the place of
+   --  that of a class which is derived from it.
    --
    is
+      the_Places : component_Places (1 .. the_Class.component_Count);
+      the_Size   : Natural;
+      the_Align  : Natural;
+      data_Size  : Natural;
+      own_Size   : Natural;
+      own_Align  : Natural;
+   begin
+      return          is_Dynamic (the_Class)
+             and then laid_Out_in_Parts (the_Class, the_Places, the_Size, the_Align, data_Size, own_Size, own_Align)
+             and then own_Size = Standard'Address_Size;
+   end is_nearly_Empty;
+
+
+
+   function base_Part (the_Base  : in     ada_Type.composite.a_record.view;
+                       Size      :    out Natural;
+                       Alignment :    out Natural) return Boolean
+   --
+   --  What a class takes as a base of another, where C++ uses its tail: all of it for a plain structure, all but the
+   --  tail for any other, the part of it which is not its virtual bases for one which has them (their places are those
+   --  of the class which is derived), and nothing for one with no members.
+   --
+   is
+      the_Places : component_Places (1 .. the_Base.component_Count);
+      data_Size  : Natural;
+      own_Size   : Natural;
+      own_Align  : Natural;
+   begin
+      if not laid_Out_in_Parts (the_Base, the_Places, Size, Alignment, data_Size, own_Size, own_Align)
+      then
+         return False;
+      end if;
+
+      if         the_Base.component_Count = 0
+        and then not is_Dynamic (the_Base)
+      then
+         Size := 0;
+
+      elsif the_Base.has_virtual_Bases
+      then
+         Size      := own_Size;
+         Alignment := own_Align;
+
+      elsif not is_plain_Structure (the_Base)
+      then
+         Size := data_Size;
+      end if;
+
+      return True;
+   end base_Part;
+
+
+
+   procedure add_the_Bases (of_the_Class : in     ada_Type.composite.a_record.view;
+                            To           : in out ada_Type.composite.a_record.Vector)
+   --
+   --  Adds each class which the class is derived from, however far, once.
+   --
+   is
+      procedure add (the_Base : in ada_Type.composite.a_record.view)
+      is
+      begin
+         if         the_Base /= null
+           and then not To.contains (the_Base)
+         then
+            To.append (the_Base);
+            add_the_Bases (the_Base, To);
+         end if;
+      end add;
+
+   begin
+      for Each of of_the_Class.base_Classes
+      loop
+         add (as_Record (Each));
+      end loop;
+
+      for Each in 1 .. of_the_Class.component_Count
+      loop
+         if of_the_Class.Components (Each).is_base_Class
+         then
+            add (as_Record (of_the_Class.Components (Each).my_Type));
+         end if;
+      end loop;
+
+      for Each of of_the_Class.virtual_Bases
+      loop
+         add (as_Record (Each));
+      end loop;
+   end add_the_Bases;
+
+
+
+   function has_a_first_Base_with_a_Table (the_Class : in ada_Type.composite.a_record.view) return Boolean
+   --
+   --  Whether the class has a base which it does not inherit virtually, and which has a pointer to a table: the first
+   --  such is its primary base, as the Itanium C++ ABI has it, which is at the start of the object.
+   --
+   is
+   begin
+      if         not the_Class.base_Classes.is_Empty
+        and then not the_Class.parent_is_Virtual
+      then
+         return True;
+      end if;
+
+      return (for some Each in 1 .. the_Class.component_Count =>          the_Class.Components (Each).is_base_Class
+                                                                 and then not the_Class.Components (Each).is_virtual_Base
+                                                                 and then as_Record (the_Class.Components (Each).my_Type) /= null
+                                                                 and then is_Dynamic (as_Record (the_Class.Components (Each).my_Type)));
+   end has_a_first_Base_with_a_Table;
+
+
+
+   function is_shared_by_a_Base (the_Base     : in ada_Type.composite.a_record.view;
+                                 of_the_Class : in ada_Type.composite.a_record.view) return Boolean;
+
+
+
+   function shared_Base (the_Class : in ada_Type.composite.a_record.view) return ada_Type.composite.a_record.view
+   --
+   --  The base which the class inherits virtually and shares the pointer to its table with, at the start of the object
+   --  (its primary base, where that is a virtual one), or null. A class with a base which has a pointer, and which it
+   --  does not inherit virtually, has that one for its primary base. Otherwise it is the first of its virtual bases
+   --  which has nothing but its pointer, and which no class that it is derived from shares a pointer with already; or
+   --  the first which has nothing but its pointer, where each of them is shared so (it is then taken from that class).
+   --
+   is
+      the_First : ada_Type.composite.a_record.view;
+   begin
+      if        not the_Class.has_virtual_Bases
+        or else has_a_first_Base_with_a_Table (the_Class)
+      then
+         return null;
+      end if;
+
+      for Each of the_Class.virtual_Bases
+      loop
+         declare
+            the_Base : constant ada_Type.composite.a_record.view := as_Record (Each);
+         begin
+            if         the_Base /= null
+              and then is_nearly_Empty (the_Base)
+            then
+               if not is_shared_by_a_Base (the_Base, of_the_Class => the_Class)
+               then
+                  return the_Base;
+               end if;
+
+               if the_First = null
+               then
+                  the_First := the_Base;
+               end if;
+            end if;
+         end;
+      end loop;
+
+      return the_First;
+   end shared_Base;
+
+
+
+   function is_shared_by_a_Base (the_Base     : in ada_Type.composite.a_record.view;
+                                 of_the_Class : in ada_Type.composite.a_record.view) return Boolean
+   --
+   --  Whether a class which the class is derived from shares its pointer with the base, which is virtual: C++ then
+   --  gives the base no place of its own among the virtual bases of the class, as it is where that class is (or at
+   --  the start of the class itself, which may take it for its own).
+   --
+   is
+      the_Bases : ada_Type.composite.a_record.Vector;
+   begin
+      add_the_Bases (of_the_Class, the_Bases);
+
+      return (for some Each of the_Bases => shared_Base (Each) = the_Base);
+   end is_shared_by_a_Base;
+
+
+
+   function laid_Out_in_Parts (the_Record : in     ada_Type.composite.a_record.view;
+                               Places     :    out component_Places;
+                               Size       :    out Natural;
+                               Alignment  :    out Natural;
+                               data_Size  :    out Natural;
+                               own_Size   :    out Natural;
+                               own_Align  :    out Natural) return Boolean
+   is
+      use type ada_Type.composite.a_record.view;
+
       the_Component   : access ada_Variable.item'Class;
       Position        :        Natural := 0;     -- The next free bit.
       component_Size  :        Natural;
       component_Align :        Natural;
       in_own_Part     :        Boolean := True;  -- No virtual base has been placed yet.
-      shared_Base     :        Natural := 0;     -- A virtual base which is the primary base, and so is at the start.
-
-      function is_nearly_Empty (the_Base : in ada_Type.composite.a_record.view) return Boolean
-      --
-      --  Whether the class has nothing but the pointer to its table: a virtual base which is so may share the place of
-      --  that of the class.
-      --
-      is
-         base_Places : component_Places (1 .. the_Base.component_Count);
-         base_Size   : Natural;
-         base_Align  : Natural;
-         base_Data   : Natural;
-         base_Own    : Natural;
-         own_Align   : Natural;
-      begin
-         return          is_Dynamic (the_Base)
-                and then laid_Out_in_Parts (the_Base, base_Places, base_Size, base_Align, base_Data, base_Own, own_Align)
-                and then base_Own = Standard'Address_Size;
-      end is_nearly_Empty;
+      is_an_Extension : constant Boolean := not the_Record.base_Classes.is_Empty;
+      the_Shared      :        ada_Type.composite.a_record.view;     -- A virtual base which is the primary base, and so is at the start.
 
    begin
       Size      := 0;
@@ -268,54 +456,99 @@ is
          return False;
       end if;
 
-      if not the_Record.base_Classes.is_Empty
+      if is_an_Extension
       then
          --  A type extension: its class is derived from one with virtual functions, which is its parent in Ada, and its
          --  primary base in C++, at the start of the object, with the pointer to the table. C++ begins what the class
          --  adds in the unused tail of that base, as it does after any base which is no plain structure. (GNAT begins a
-         --  type extension after the whole of its parent, so the Ada record may be larger than its class: this is the
-         --  layout of the class, which a class that holds an object of it is laid out by.) A class with a virtual base
-         --  in it, or with an interface, is not followed.
+         --  type extension after the whole of its parent, so a record with a component for each member may be larger
+         --  than its class: this is the layout of the class, by which the record is given its size, and a class which
+         --  holds an object of it is laid out.)
+         --
+         --  Its virtual bases are after all else, as those of any class are: all of them, and not those alone which
+         --  the record adds to that of its parent, so they are placed after the components (below). Until 2026-11-28 a
+         --  class with a virtual base in it was not followed, and its record was left to GNAT.
          --
          declare
             use type ada.Containers.Count_type;
 
-            the_Parent     : ada_Type.composite.a_record.view;
-            parent_Size    : Natural;
-            parent_Data    : Natural;
-            parent_Own     : Natural;
-            parent_Aligned : Natural;
+            the_Parent     : constant ada_Type.composite.a_record.view := as_Record (the_Record.base_Classes.first_Element);
+            parent_Size    :          Natural;
+            parent_Align   :          Natural;
+            parent_Data    :          Natural;
+            parent_Own     :          Natural;
+            parent_Aligned :          Natural;
          begin
             if        the_Record.base_Classes.Length /= 1
-              or else the_Record.has_virtual_Bases
-              or else the_Record.base_Classes.first_Element.all not in ada_Type.composite.a_record.item'Class
-            then
-               return False;
-            end if;
-
-            the_Parent := ada_Type.composite.a_record.view (the_Record.base_Classes.first_Element);
-
-            if        the_Parent.has_virtual_Bases
-              or else the_Parent.is_interface_Type
+              or else the_Parent = null
               or else not is_Dynamic (the_Parent)
             then
                return False;
             end if;
 
-            declare
-               parent_Places : component_Places (1 .. the_Parent.component_Count);
-            begin
-               if not laid_Out_in_Parts (the_Parent, parent_Places, parent_Size, Alignment, parent_Data, parent_Own, parent_Aligned)
+            --  A base which is not the parent, and has a pointer to a table for its virtual bases alone (it has no
+            --  virtual function), is the primary base in C++ where it comes before the parent, which is not known here.
+            --
+            for Each in 1 .. the_Record.component_Count
+            loop
+               declare
+                  the_Base : constant ada_Type.composite.a_record.view := as_Record (the_Record.Components (Each).my_Type);
+               begin
+                  if         the_Record.Components (Each).is_base_Class
+                    and then not the_Record.Components (Each).is_virtual_Base
+                    and then the_Base /= null
+                    and then is_Dynamic (the_Base)
+                    and then not the_Base.is_Virtual
+                  then
+                     dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' may not be its parent.");
+                     return False;
+                  end if;
+               end;
+            end loop;
+
+            if the_Record.parent_is_Virtual
+            then
+               --  The parent is a virtual base which has nothing but its pointer, and shares that of the class, at its
+               --  start, where C++ takes it for the primary base too.
+               --
+               if shared_Base (the_Record) /= the_Parent
                then
+                  dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' is not its parent.");
                   return False;
                end if;
-            end;
 
-            Position := parent_Data;
+               the_Shared := the_Parent;
+               Position   := Standard'Address_Size;
+               Alignment  := Standard'Address_Size;
+            else
+               declare
+                  parent_Places : component_Places (1 .. the_Parent.component_Count);
+               begin
+                  if not laid_Out_in_Parts (the_Parent, parent_Places, parent_Size, parent_Align, parent_Data, parent_Own, parent_Aligned)
+                  then
+                     return False;
+                  end if;
+               end;
+
+               Position  := parent_Own;         -- The part of the parent which is not its virtual bases, whose places are
+               Alignment := parent_Aligned;     -- those of this class.
+            end if;
          end;
 
       elsif the_Record.is_Virtual
-      then   -- The pointer to the table of virtual functions comes first.
+      then
+         --  The pointer to the table of virtual functions comes first. Where C++ has the class share the pointer of a
+         --  virtual base (its primary base), that base would be the parent of its type, were it followed: it is one
+         --  which the class does not inherit itself, or which has a base ('c_Type.ada_Parent' knows neither for a
+         --  parent), so the type has no parent, and its record is not that of its class.
+         --
+         if         the_Record.has_virtual_Bases
+           and then shared_Base (the_Record) /= null
+         then
+            dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' is a virtual base, which is not its parent.");
+            return False;
+         end if;
+
          Position  := Standard'Address_Size;
          Alignment := Standard'Address_Size;
 
@@ -345,20 +578,11 @@ is
                Position  := Standard'Address_Size;
                Alignment := Standard'Address_Size;
 
-               --  With no base which is not virtual and has a pointer to a table, the first virtual base which has
-               --  nothing else (a 'nearly empty' one, as the Itanium C++ ABI has it) is the primary base: it shares the
-               --  place of that pointer, at the start of the object.
+               --  With no base which is not virtual and has a pointer to a table, a virtual base which has nothing
+               --  else (a 'nearly empty' one, as the Itanium C++ ABI has it) is the primary base: it shares the place
+               --  of that pointer, at the start of the object ('shared_Base', which says which of them).
                --
-               for Each in 1 .. the_Record.component_Count
-               loop
-                  if         the_Record.Components (Each).is_virtual_Base
-                    and then the_Record.Components (Each).my_Type.all in ada_Type.composite.a_record.item'Class
-                    and then is_nearly_Empty (ada_Type.composite.a_record.view (the_Record.Components (Each).my_Type))
-                  then
-                     shared_Base := Each;
-                     exit;
-                  end if;
-               end loop;
+               the_Shared := shared_Base (the_Record);
 
             elsif Primary /= 1
             then
@@ -371,6 +595,12 @@ is
       for Each in 1 .. the_Record.component_Count
       loop
          the_Component := the_Record.Components (Each);
+
+         if         is_an_Extension
+           and then the_Component.is_virtual_Base
+         then
+            goto next_Component;     -- Placed below, with those which the record of the parent has.
+         end if;
 
          if not size_Known (the_Component.my_Type, the_Component.array_Bounds, component_Size, component_Align)
          then
@@ -391,37 +621,30 @@ is
            and then the_Component.my_Type.all in ada_Type.composite.a_record.item'Class
          then   -- A base class takes less than its size, where C++ uses its tail: all but the tail, or nothing if it has no members.
             declare  -- One with virtual bases takes the part of it which is not those, whose places are its own class's.
-               the_Base    : constant ada_Type.composite.a_record.view := ada_Type.composite.a_record.view (the_Component.my_Type);
-               base_Places :          component_Places (1 .. the_Base.component_Count);
-               base_Size   :          Natural;
-               base_Align  :          Natural;
-               base_Data   :          Natural;
-               base_Own    :          Natural;
-               own_Aligned :          Natural;
+               the_Base : constant ada_Type.composite.a_record.view := ada_Type.composite.a_record.view (the_Component.my_Type);
             begin
-               if not laid_Out_in_Parts (the_Base, base_Places, base_Size, base_Align, base_Data, base_Own, own_Aligned)
+               if not base_Part (the_Base, component_Size, component_Align)
                then
                   return False;
                end if;
 
-               if         the_Base.component_Count = 0
-                 and then not is_Dynamic (the_Base)
-               then
-                  component_Size := 0;
-
-               elsif the_Base.has_virtual_Bases
-               then
-                  component_Size  := base_Own;
-                  component_Align := own_Aligned;
-
-               elsif not is_plain_Structure (the_Base)
-               then
-                  component_Size := base_Data;
-               end if;
-
-               if Each = shared_Base
+               if         the_Component.is_virtual_Base
+                 and then the_Base = the_Shared
                then   -- At the start of the object, where it shares the place of the pointer to the table.
                   Places (Each) := (First => 0, Size => component_Size);
+                  goto next_Component;
+               end if;
+
+               if         the_Component.is_virtual_Base
+                 and then is_shared_by_a_Base (the_Base, of_the_Class => the_Record)
+               then
+                  --  A virtual base which a base of the class shares its pointer with is where that base is, and has no
+                  --  place of its own ('struct N : virtual V0 {};  struct A : virtual N { int x; };  struct D : A { int d; };'
+                  --  has 'N' at the start of 'A', and so of 'D'). It has no component: it would lie over that base. (Until
+                  --  2026-11-28 it was placed after the members, and the class was taken to be larger than it is, which the
+                  --  check of the wrapper found.)
+                  --
+                  Places (Each) := (First => Position, Size => 0);
                   goto next_Component;
                end if;
 
@@ -465,6 +688,43 @@ is
 
          <<next_Component>>
       end loop;
+
+      if         is_an_Extension
+        and then not the_Record.virtual_Bases.is_Empty
+      then
+         --  The virtual bases of a type extension: each which the class or a base of it inherits virtually, once, after
+         --  all else, but for one which a class of them shares its pointer with, which is where that class is.
+         --
+         own_Size    := rounded_Up (Position, 8);
+         own_Align   := Alignment;
+         in_own_Part := False;
+
+         for Each of the_Record.virtual_Bases
+         loop
+            declare
+               the_Base   : constant ada_Type.composite.a_record.view := as_Record (Each);
+               base_Size  :          Natural;
+               base_Align :          Natural;
+            begin
+               if the_Base = null
+               then
+                  return False;
+               end if;
+
+               if not (        the_Base = the_Shared
+                       or else is_shared_by_a_Base (the_Base, of_the_Class => the_Record))
+               then
+                  if not base_Part (the_Base, base_Size, base_Align)
+                  then
+                     return False;
+                  end if;
+
+                  Position  := rounded_Up (Position, base_Align) + base_Size;
+                  Alignment := Natural'Max (Alignment, base_Align);
+               end if;
+            end;
+         end loop;
+      end if;
 
       if not the_Record.is_Union
       then
