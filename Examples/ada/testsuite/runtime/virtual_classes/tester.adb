@@ -19,6 +19,9 @@ with
      virtual_classes.Token,
      virtual_classes.Ring,
      virtual_classes.Band,
+     virtual_classes.Door,
+     virtual_classes.House,
+     virtual_classes.Chest,
 
      swig.Pointers,
 
@@ -344,6 +347,40 @@ begin
       Ring.destruct_0 (Ring.Item (the_Band));
       Ring.destruct_0 (Ring.Item (the_Seal));
    end an_object_of_the_class_itself_by_Value;
+
+   a_member_whose_class_is_larger_in_Ada :
+   declare
+      the_House : aliased House.Item := House.construct;
+      the_Chest : aliased Chest.Item := Chest.construct;
+   begin
+      --  'Door' is derived from 'Hinge', which has virtual functions, and its member lies in the tail of that base: the
+      --  Ada record of 'Door' is larger than the class, so a member of it is bytes of the size of the class. (Until
+      --  2026-11-27 it was of the Ada type, and 'rooms' was eight bytes beyond its place, which nothing said.)
+      --
+      check (int (House.Item'Object_Size / 8) = size_of_house,           "a class with a member of a derived virtual class has the size of C++");
+      check (int (the_House.front_storage'Length) = size_of_door,        "the storage of that member is of the size of its class");
+      check (the_House.letter = 'h' and the_House.rooms = 4,             "and the members about it are where C++ has them");
+      check (House.front (the_House).bars = 7,                           "the member is reached by a function, and its own members through it");
+      check (House.front (the_House).kind = 2,                           "and it dispatches as an object of its class");
+
+      the_House.rooms := 40;
+      Door.set_bars (House.front (the_House).all, 70);
+      check (house_rooms (the_House'unchecked_Access) = 40,              "C++ reads what Ada wrote after it");
+      check (house_bars  (the_House'unchecked_Access) = 70,              "and what Ada wrote within it");
+
+      --  A member which is storage alone is bytes, which GNAT does not align as C++ aligns the class: after a member
+      --  of one byte it was at the next byte, and the member after it four bytes ahead of its place.
+      --
+      check (int (Chest.Item'Object_Size / 8) = size_of_chest,           "a class with a member which is storage alone, after one of a byte, has the size of C++");
+      check (the_Chest.label = 'c' and the_Chest.coins = 7,              "and the members about it are where C++ has them");
+
+      the_Chest.coins := 70;
+      check (chest_coins  (the_Chest'unchecked_Access) = 70,             "where C++ reads what Ada wrote");
+      check (chest_weight (the_Chest'unchecked_Access) = 1.5,            "and the member which is storage is as C++ made it");
+
+      House.destruct (the_House);
+      Chest.destruct (the_Chest);
+   end a_member_whose_class_is_larger_in_Ada;
 
    finish;
 end Tester;

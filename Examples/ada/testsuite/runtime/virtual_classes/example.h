@@ -279,3 +279,60 @@ public:
 inline int ring_first  (Ring* r)            { return r->first (); }
 inline int ring_joined (Ring* r, Ring* o)   { return r->joined (*o); }
 inline int ring_last   (Ring* r)            { return r->last (); }
+
+
+/* A member which is an object of a class that is derived from one with virtual functions, whose own member lies in
+   the unused tail of its base. GNAT begins a type extension after the whole of its parent, so the Ada record of such
+   a class is larger than the class: a member of it is bytes of the size of the class, reached by a function, and the
+   members after it are where C++ has them. */
+
+class Hinge {
+public:
+  int turns;
+  Hinge () : turns (3) {}
+  virtual ~Hinge () {}
+  virtual int kind () { return 1; }
+};
+
+class Door : public Hinge {
+public:
+  int bars;                         /* At twelve bytes, in the tail of 'Hinge'. */
+  Door () : bars (7) {}
+  virtual int kind () { return 2; }
+};
+
+class House {
+public:
+  char letter;
+  Door front;
+  int  rooms;
+  House () : letter ('h'), rooms (4) {}
+};
+
+inline int size_of_door  ()            { return sizeof (Door); }
+inline int size_of_house ()            { return sizeof (House); }
+inline int house_rooms   (House* h)    { return h->rooms; }
+inline int house_bars    (House* h)    { return h->front.bars; }
+
+
+/* A member which is storage alone, as Ada cannot construct its class, after a member of one byte: C++ aligns it as
+   its class is aligned, which bytes are not. */
+
+class Locked {
+  Locked () : weight (1.5) {}
+  friend struct Chest;
+public:
+  ~Locked () {}
+  double weight;
+};
+
+struct Chest {
+  char   label;
+  Locked held;
+  int    coins;
+  Chest () : label ('c'), coins (7) {}
+};
+
+inline int    size_of_chest ()            { return sizeof (Chest); }
+inline int    chest_coins   (Chest* c)    { return c->coins; }
+inline double chest_weight  (Chest* c)    { return c->held.weight; }

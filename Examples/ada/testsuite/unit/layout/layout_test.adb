@@ -192,5 +192,41 @@ begin
       check (the_Places (1).First = 0 and Size = 32,                          "by the place and size of its members");
    end a_class_of_another_module;
 
+   a_class_which_is_derived_from_a_virtual_one :     -- class Gate { int width;  virtual ~Gate (); };   class Door : public Gate { int bars; };
+   declare
+      the_Gate    : constant Records.view := new_Record ("Gate");
+      the_Door    : constant Records.view := new_Record ("Door");
+      the_House   : constant Records.view := new_Record ("House");     -- struct House { char letter;  Door front;  int rooms; };
+      gate_Places : component_Places (1 .. 1);
+      door_Places : component_Places (1 .. 1);
+      the_Places  : component_Places (1 .. 3);
+   begin
+      add (the_Gate, "width", Int);
+      the_Gate.has_virtual_Members;
+
+      check (laid_Out (the_Gate, gate_Places, Size, Alignment, data_Size),    "a class with virtual functions is laid out");
+      check (gate_Places (1).First = 64 and Size = 128 and data_Size = 96,    "its member follows the pointer to its table, and four bytes are left over");
+
+      add (the_Door, "bars_storage", Int);
+      the_Door.has_virtual_Members;
+      the_Door.add_Base (the_Gate.all'Access);     -- Its parent, in Ada: the record is a type extension.
+
+      check (laid_Out (the_Door, door_Places, Size, Alignment, data_Size),    "a class which is derived from it is laid out, as C++ has it");
+      check (door_Places (1).First = 96,                                      "its member lies in the tail of its base");
+      check (Size = 128,                                                      "and the class is no larger than its base");
+      check (not needs_Layout (the_Door),                                     "the Ada record is left to GNAT, which begins it after its parent");
+
+      add (the_House, "letter",        Char);
+      add (the_House, "front_storage", the_Door.all'Access);
+      add (the_House, "rooms",         Int);
+      the_House.Components (2).is_raw_Storage := True;     -- As the transformer makes a member of a type extension.
+      the_House.is_not_layout_Pod;
+
+      check (laid_Out (the_House, the_Places, Size, Alignment, data_Size),    "a class with a member of it is laid out");
+      check (the_Places (2).First = 64 and the_Places (2).Size = 128,         "the member is aligned as its class is, and takes the size of the class");
+      check (the_Places (3).First = 192 and Size = 256,                       "and the member after it follows, in a class of the size of C++");
+      check (needs_Layout (the_House),                                        "which needs a clause, as bytes are not aligned as the class is");
+   end a_class_which_is_derived_from_a_virtual_one;
+
    finish;
 end layout_Test;
