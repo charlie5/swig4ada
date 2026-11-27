@@ -1928,6 +1928,18 @@ begin
       run_Upstream ("cpp17_hex_floating_literals");     -- Hexadecimal floating literals.
       run_Upstream ("inout_typemaps");            -- The 'INOUT' typemaps of 'typemaps.i'.
       run_Upstream ("typename");                  -- Instances of a function template whose result is 'typename T::Number'.
+      run_Upstream ("extend_variable");           -- Member variables which '%extend' adds, of an object and static.
+      run_Upstream ("nested_in_template");        -- Classes nested in a specialisation of a class template.
+      run_Upstream ("template_ns4");              -- A function template whose result is a typedef of a partial specialisation.
+      run_Upstream ("class_ignore");              -- A class whose abstract base is ignored.
+      run_Upstream ("class_scope_weird");         -- Constructors and functions declared with the qualifier of their class.
+      run_Upstream ("cpp17_using_typename_pack"); -- A member type brought in from each of a pack of bases.
+      run_Upstream ("final_c",                    -- A variable named 'final', in C.
+                    use_CPP => False);
+      run_Upstream ("memberin_extend_c",          -- A member which '%extend' adds to a structure of C.
+                    use_CPP => False);
+      run_Upstream ("cpp11_using_functor");       -- Operators of two bases, renamed, which 'using' declarations bring in.
+      run_Upstream ("li_attribute");              -- The attributes of 'attribute.i', of numbers, pointers, structures and strings.
    end if;
 
 

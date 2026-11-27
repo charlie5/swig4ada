@@ -382,6 +382,15 @@ procedure split (x     : in Interfaces.C.double;
                  whole : in swig.Pointers.int_Pointer);
 </pre></div>
 
+<p>
+A result which <tt>%newobject</tt> marks belongs to the caller, who frees it.
+The <tt>newfree</tt> typemap is not used: the other languages copy such a result into an
+object of their own and then free it by that typemap, where in Ada the result is the
+pointer itself.
+The reference which <tt>%refobject</tt> adds to such a result is added, as it is for every
+language.
+</p>
+
 <H3><a name="Ada_variables">41.4.2 Variables and constants</a></H3>
 
 
@@ -554,6 +563,17 @@ A structure which is declared and never defined is an opaque type, used through 
 pointer.
 A class of C++ with no members is a null record of one byte, as C++ gives it, so that a
 member of its type takes the place which it takes in C++.
+</p>
+
+<p>
+A member variable which the interface file adds with <tt>%extend</tt> is no component of the
+record. It is read and set by functions which the interface file defines, by the names which
+SWIG gives them for every language (<tt>Person_name_get</tt> and <tt>Person_name_set</tt>), and
+in Ada it is the function <tt>name (Self)</tt> and the procedure <tt>set_name (Self, name)</tt>
+of the package of the structure.
+A static member variable which <tt>%extend</tt> adds to a class of C++ is a constant of the
+package where it is constant and its value is given (<tt>static const int Bar = 42;</tt>), and
+is otherwise read and set by such functions, which take no <tt>Self</tt>.
 </p>
 
 <H3><a name="Ada_pointers">41.4.5 Pointers, arrays and strings</a></H3>
