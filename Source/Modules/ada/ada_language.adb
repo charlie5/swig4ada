@@ -1789,6 +1789,21 @@ is
 
 
 
+   procedure name_Accessors_as_Upstream (Yes : in Boolean)
+   --
+   --  Has the core name the functions which read and set a variable as upstream names them ('%n%v_get', '%n%v_set'),
+   --  or as the module does ('get_%v', 'set_%v'). A variable which '%extend' adds is read and set by functions which the
+   --  interface file defines, by upstream's names ('ExtendMe_ExtendVar_get', as the manual and every other language
+   --  have them), and the core calls them by the names which are registered.
+   --
+   is
+   begin
+      swig_Name_register (const_String (-"set"),   const_String (-(if Yes then "%n%v_set" else "set_%v")));
+      swig_Name_register (const_String (-"get"),   const_String (-(if Yes then "%n%v_get" else "get_%v")));
+   end name_Accessors_as_Upstream;
+
+
+
    overriding
    function memberVariableHandler (Self : access Item;
                                    N    : in Node_Pointer) return C.int
@@ -1952,6 +1967,30 @@ is
             Self.variable_wrapper_flag := False;
             Self.accessor_member_Name  := null_unbounded_String;
          end;
+
+      --  A member variable which the interface file adds with '%extend' ('%extend ExtendMe { double ExtendVar; }', and
+      --  those of '%attribute') is no data member: it is read and set by functions which the interface file defines
+      --  ('ExtendMe_ExtendVar_get' and '_set'), which the core's functions of the wrapper call, as for the other
+      --  languages. They are 'ExtendVar (Self)' and 'set_ExtendVar (Self, ...)' of the class, as for a member which is
+      --  reached by functions (above). (Until later on 2026-11-27 such a member was passed over, with no warning.)
+      --
+      elsif      Self.is_smart_Pointer = 0
+        and then Attribute (the_Node, "feature:extend") /= ""
+        and then Self.current_Module = Self.Module_top'Access
+      then
+         declare
+            Status : C.int with Unreferenced;
+         begin
+            Self.accessor_member_Name  := variable_Name;
+            Self.variable_wrapper_flag := True;
+            name_Accessors_as_Upstream (Yes => True);
+
+            Status := swigMod.Language.item (Self.all).memberVariableHandler (the_Node);
+
+            name_Accessors_as_Upstream (Yes => False);
+            Self.variable_wrapper_flag := False;
+            Self.accessor_member_Name  := null_unbounded_String;
+         end;
       end if;
 
       unindent_Log;
@@ -1999,11 +2038,30 @@ is
          return SWIG_OK;
       end if;
 
-      --  One which the interface file adds with '%extend' is not a variable: it is a pair of functions, and has no symbol.
+      --  One which the interface file adds with '%extend' is not a variable, and has no symbol. Where it is constant and has
+      --  a value ('static const int Bar = 42;') it is given that value (below). Otherwise it is read and set by functions
+      --  which the interface file defines ('Foo_StaticInt_get' and '_set'), which the core's functions of the wrapper call:
+      --  'StaticInt' and 'set_StaticInt' of the package of the class, the second where it is not constant (later on
+      --  2026-11-27; until then it was left out, with a warning).
       --
-      if Attribute (the_Node, "feature:extend") /= ""
+      if         Attribute (the_Node, "feature:extend") /= ""
+        and then (        Attribute (the_Node, "value") = ""
+                  or else C."=" (SwigType_isConst (SwigType_Pointer (the_swigType)), 0))
       then
-         warn (not_Bound, "Unable to bind the static member variable '" & variable_Name & "', which is added by '%extend' and is no variable of C++.");
+         declare
+            Status : C.int with Unreferenced;
+         begin
+            Self.accessor_member_Name := variable_Name;
+            Self.static_Flag          := True;     -- The functions take no 'Self', and the core gives them no 'this'.
+            name_Accessors_as_Upstream (Yes => True);
+
+            Status := swigMod.Language.item (Self.all).staticMemberVariableHandler (the_Node);
+
+            name_Accessors_as_Upstream (Yes => False);
+            Self.static_Flag          := False;
+            Self.accessor_member_Name := null_unbounded_String;
+         end;
+
          unindent_Log;
          return SWIG_OK;
       end if;
@@ -2077,6 +2135,13 @@ is
 
          if new_Variable.Value = ""
          then
+            if Attribute (the_Node, "feature:extend") /= ""
+            then
+               warn (not_Bound, "Unable to bind the static member variable '" & variable_Name & "', which is added by '%extend', as its value cannot be worked out.");
+               unindent_Log;
+               return SWIG_OK;
+            end if;
+
             if the_Symbol = ""
             then
                warn (not_Bound, "Unable to bind the static member variable '" & variable_Name & "' of class '" & class_Name

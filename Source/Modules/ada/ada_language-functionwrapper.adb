@@ -545,25 +545,36 @@ begin
 
          procedure write_the_remaining_Cleanup
          --
-         --  The 'newfree' and 'ret' typemaps of the result.
+         --  The 'ret' typemap of the result.
+         --
+         --  The 'newfree' typemap of a result which '%newobject' marks is not written: it frees the result once the other
+         --  languages have copied it into an object of their own ('delete $1;' of '%attributestring', '%typemap (newfree)
+         --  char *' of an input), and the Ada result is the pointer itself, which the caller is given and owns. Until
+         --  later on 2026-11-27 it was written, and the wrapper returned what it had freed ('char_strings'' 'GetNewCharString').
+         --  The core adds into that typemap the code of the 'ref' feature of the class of the result ('%refobject RCObj
+         --  "$this->addref ();"'), which adds a reference for the caller and frees nothing, and that is written alone.
          --
          is
          begin
             if get_Attribute (the_Node, "feature:new") /= null
-            then   -- Look to see if there is any newfree cleanup code.
+            then
                declare
-                  the_typeMap : constant unbounded_String := +doh_Item (Swig_typemap_lookup (const_String (-"newfree"),
-                                                                                             the_Node,
-                                                                                             const_String (-"result"),
-                                                                                             null));
+                  Base      : constant String_Pointer   := SwigType_base (SwigType_Pointer (get_Attribute (the_Node, "type")));
+                  the_Class : constant Node_Pointer     := Swig_symbol_clookup (DOHs.const_String_or_char_ptr.Item (Base), null);
                begin
-                  if the_typeMap /= ""
+                  if the_Class /= null
                   then
-                     print_to (wrapper_Code, the_typeMap & NL);
+                     declare
+                        the_Call : constant String := +doh_Item (Swig_ref_call (the_Class, to_Doh ("result")));
+                     begin
+                        if the_Call /= ""
+                        then
+                           print_to (wrapper_Code, the_Call & NL);
+                        end if;
+                     end;
                   end if;
                end;
             end if;
-
 
             if not Self.native_function_Flag
             then   -- See if there is any return cleanup code.
@@ -649,8 +660,8 @@ begin
             if Self.accessor_member_Name /= ""
             then
                declare
-                  the_Name     : constant String  := sym_Name;
-                  is_Setter    : constant Boolean := the_Name'Length > 4 and then the_Name (the_Name'First .. the_Name'First + 3) = "set_";     -- The core names them 'set_<class>_<member>' and 'get_...'.
+                  is_Setter    : constant Boolean :=         Attribute (the_Node, "memberset") /= ""     -- The core marks the 'set' function so, of
+                                                     or else Attribute (the_Node, "varset")    /= "";    -- a member and of a static member.
                   the_Accessor : c_Function.view;
                begin
                   the_Accessor := Self.new_c_Function (the_Node,

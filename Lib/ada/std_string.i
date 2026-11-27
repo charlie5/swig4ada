@@ -10,7 +10,12 @@
 //
 %fragment ("SwigAdaStdString");
 
+// A member variable of the type is read and set by a reference to it, as every language has it, which the functions
+// of '%attributestring' (attribute.i) take and return.
+//
 namespace std {
+  %naturalvar string;
+
   class string;
 }
 
