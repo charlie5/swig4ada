@@ -1251,16 +1251,25 @@ is
                               --  virtually, and which is not the parent, is laid out after the members ('add_virtual_Bases').
                               --  Any further virtual base class is ignored.
                               --
+                              --  The parent need not be a base which the class names: where it is a virtual base which the
+                              --  class shares its pointer with, it may be one of a base of the class ('struct X : virtual M',
+                              --  with 'struct M : virtual Tag', has 'Tag' for its parent).
+                              --
+                              if has_Parent
+                              then
+                                 the_ada_Record.add_Base (c_type_Map_of_ada_type.Element (the_Parent));
+
+                                 if the_Parent = the_c_Type.shared_Base
+                                 then
+                                    the_ada_Record.parent_is_Virtual;     -- It shares the pointer of the class, at its start.
+                                 end if;
+                              end if;
+
                               while has_Element (Cursor)
                               loop
                                  if Element (Cursor) = the_Parent
                                  then
-                                    the_ada_Record.add_Base (c_type_Map_of_ada_type.Element (Element (Cursor)));
-
-                                    if the_c_Type.is_a_virtual_Base (the_Parent)
-                                    then
-                                       the_ada_Record.parent_is_Virtual;     -- It shares the pointer of the class, at its start.
-                                    end if;
+                                    null;     -- Added above.
 
                                  elsif the_c_Type.is_a_virtual_Base (Element (Cursor))
                                  then
@@ -1466,32 +1475,23 @@ is
                            --  (see 'ada_Layout'). Of a class with virtual functions whose tagged type has a parent, GNAT lays the
                            --  record out, as a type extension, and each such base only reserves no less than C++ takes for it.
                            --
-                           Seen      : c_Type.Vector;
-                           Inherited : c_Type.Vector;     -- Those which the record of the parent of a type extension has already.
-
-                           procedure walk (the_Class : in c_Type.view;   Into : in out c_Type.Vector)
-                           is
-                           begin
-                              for Each of the_Class.base_Classes
-                              loop
-                                 if         the_Class.is_a_virtual_Base (Each)
-                                   and then not Into.contains (Each)
-                                 then
-                                    Into.append (Each);
-                                 end if;
-
-                                 walk (Each, Into);
-                              end loop;
-                           end walk;
-
+                           Seen      : constant c_Type.Vector := the_c_Type.all_virtual_Bases;
+                           Inherited :          c_Type.Vector;     -- Those which the record of the parent of a type extension has already.
                         begin
                            if the_c_Type.has_virtual_Bases
                            then
-                              walk (the_c_Type, Seen);
-
                               if the_c_Type.ada_Parent /= null
                               then
-                                 walk (the_c_Type.ada_Parent, Inherited);
+                                 Inherited := the_c_Type.ada_Parent.all_virtual_Bases;
+                              end if;
+
+                              --  The record is told which of them its class shares its pointer with, at the start of the
+                              --  object, as the layout engine does not work that out for itself ('c_Type.shared_Base').
+                              --
+                              if         the_c_Type.shared_Base /= null
+                                and then c_type_Map_of_ada_type.contains (the_c_Type.shared_Base)
+                              then
+                                 the_ada_Record.shares_the_Pointer_of (c_type_Map_of_ada_type.Element (the_c_Type.shared_Base));
                               end if;
 
                               --  The record is told of each of them, in that order, as the class of a type extension is laid

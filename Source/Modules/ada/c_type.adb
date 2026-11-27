@@ -1383,6 +1383,166 @@ is
 
 
 
+   function all_virtual_Bases (Self : access Item) return c_Type.Vector
+   is
+      the_Bases : c_Type.Vector;
+
+      procedure walk (the_Class : in c_Type.view)
+      is
+      begin
+         if the_Class.c_type_Kind /= c_Class     -- A base which is known only by a typedef, say.
+         then
+            return;
+         end if;
+
+         for Each of the_Class.base_Classes
+         loop
+            if         the_Class.is_a_virtual_Base (Each)
+              and then not the_Bases.contains (Each)
+            then
+               the_Bases.append (Each);
+            end if;
+
+            walk (Each);
+         end loop;
+      end walk;
+
+   begin
+      if Self.my.c_type_Kind = c_Class
+      then
+         walk (Self.all'Access);
+      end if;
+
+      return the_Bases;
+   end all_virtual_Bases;
+
+
+
+   function has_a_table_Pointer (Self : access Item) return Boolean
+   is
+   begin
+      return        Self.is_Virtual
+            or else Self.has_virtual_Bases;
+   end has_a_table_Pointer;
+
+
+
+   function is_nearly_Empty (Self : access Item) return Boolean
+   is
+      function is_Empty (the_Class : in c_Type.view) return Boolean
+      --
+      --  Whether the class has no members, no pointer to a table, and no base which has either.
+      --
+      is
+      begin
+         return          the_Class.c_type_Kind = c_Class
+                and then the_Class.component_Count = 0
+                and then not the_Class.has_a_table_Pointer
+                and then (for all Each of the_Class.base_Classes => is_Empty (Each));
+      end is_Empty;
+
+      with_a_Pointer : Natural := 0;     -- The bases which are not virtual, and are nearly empty.
+
+   begin
+      if        Self.my.c_type_Kind /= c_Class
+        or else not Self.has_a_table_Pointer
+        or else Self.my.component_Count /= 0
+        or else Self.has_lost_Layout              -- A member of it was left out, which is so only once the whole of the
+        or else Self.has_an_unknown_Base          -- module is known: the class is not taken for one before or after.
+      then
+         return False;
+      end if;
+
+      for Each of Self.base_Classes
+      loop
+         if not Self.is_a_virtual_Base (Each)
+         then
+            if Each.is_nearly_Empty
+            then
+               with_a_Pointer := with_a_Pointer + 1;
+
+            elsif not is_Empty (Each)
+            then
+               return False;
+            end if;
+         end if;
+      end loop;
+
+      return with_a_Pointer <= 1;
+   end is_nearly_Empty;
+
+
+
+   function shared_Base (Self : access Item) return c_Type.view
+   is
+      the_First : c_Type.view;
+
+      function is_shared_already (the_Base : in c_Type.view) return Boolean
+      --
+      --  Whether a class which this one is derived from, however far, shares its pointer with the base.
+      --
+      is
+         Seen : c_Type.Vector;
+
+         function among_the_Bases (of_the_Class : in c_Type.view) return Boolean
+         is
+         begin
+            if of_the_Class.c_type_Kind /= c_Class
+            then
+               return False;
+            end if;
+
+            for Each of of_the_Class.base_Classes
+            loop
+               if not Seen.contains (Each)
+               then
+                  Seen.append (Each);
+
+                  if        Each.shared_Base = the_Base
+                    or else among_the_Bases (Each)
+                  then
+                     return True;
+                  end if;
+               end if;
+            end loop;
+
+            return False;
+         end among_the_Bases;
+
+      begin
+         return among_the_Bases (Self.all'Access);
+      end is_shared_already;
+
+   begin
+      if        Self.my.c_type_Kind /= c_Class
+        or else not Self.has_virtual_Bases
+        or else (for some Each of Self.base_Classes =>          not Self.is_a_virtual_Base (Each)
+                                                       and then Each.has_a_table_Pointer)
+      then
+         return null;
+      end if;
+
+      for Each of Self.all_virtual_Bases
+      loop
+         if Each.is_nearly_Empty
+         then
+            if not is_shared_already (Each)
+            then
+               return Each;
+            end if;
+
+            if the_First = null
+            then
+               the_First := Each;
+            end if;
+         end if;
+      end loop;
+
+      return the_First;
+   end shared_Base;
+
+
+
    function ada_Parent (Self : access Item) return c_Type.view
    is
    begin
@@ -1391,25 +1551,29 @@ is
          return null;
       end if;
 
+      --  The first base which has a pointer to a table, and which the class does not inherit virtually, is its primary
+      --  base. One with no virtual function (it has the pointer for its virtual bases) has no tagged type, and the type
+      --  of the class then has no parent. (Until 2026-11-28 such a base was passed over, for the first after it which
+      --  has virtual functions, whose table that of the class does not begin with.)
+      --
       for Each of Self.base_Classes
       loop
-         if         Each.is_Virtual
-           and then not Self.is_a_virtual_Base (Each)
+         if         not Self.is_a_virtual_Base (Each)
+           and then Each.has_a_table_Pointer
          then
-            return Each;
+            return (if Each.is_Virtual then Each else null);
          end if;
       end loop;
 
-      for Each of Self.base_Classes
-      loop
-         if         Self.is_a_virtual_Base (Each)
-           and then Each.is_Virtual
-           and then Each.component_Count = 0
-           and then Each.base_Classes.is_Empty
+      declare
+         the_Shared : constant c_Type.view := Self.shared_Base;
+      begin
+         if         the_Shared /= null
+           and then the_Shared.is_Virtual
          then
-            return Each;     -- A nearly empty virtual base.
+            return the_Shared;     -- A nearly empty virtual base, whose table that of the class begins with.
          end if;
-      end loop;
+      end;
 
       return null;
    end ada_Parent;

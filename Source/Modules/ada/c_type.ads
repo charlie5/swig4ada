@@ -314,13 +314,46 @@ is
    --  laid out with the other bases, but after all of the members, once for each of the classes which inherit it
    --  (see 'ada_Layout'). 'has_virtual_Bases' is true of a class with such a base, or with a base which has one.
    --
+   function  all_virtual_Bases                   (Self : access Item) return c_Type.Vector;
+   --
+   --  Each base which the class, or a base of it, inherits virtually, once, in the order in which C++ places them: that
+   --  in which a walk of the bases, depth first and from the left, first meets them ('struct U : virtual W' with
+   --  'struct W : virtual V' has 'W' and then 'V').
+
+   function  has_a_table_Pointer                 (Self : access Item) return Boolean;
+   --
+   --  Whether an object of the class has a pointer to a table: the class has virtual functions, or a virtual base,
+   --  whose place the table holds.
+
+   function  is_nearly_Empty                     (Self : access Item) return Boolean;
+   --
+   --  Whether an object of the class has nothing but that pointer, apart from its virtual bases (a 'nearly empty'
+   --  class, as the Itanium C++ ABI has it): it has no members, and each base which it does not inherit virtually has
+   --  none, at most one of them with a pointer, which is then nearly empty too. A class of which a base or a member is
+   --  not known is not taken for one.
+
+   function  shared_Base                         (Self : access Item) return c_Type.view;
+   --
+   --  The base which the class inherits virtually and shares the pointer to its table with, at the start of the object
+   --  (its primary base, where that is a virtual one), or null. A class with a base which has a pointer, and which it
+   --  does not inherit virtually, has the first such for its primary base, and shares none. Otherwise it is the first of
+   --  its virtual bases, however far, which is nearly empty and which no class that it is derived from shares a pointer
+   --  with already; or the first which is nearly empty, where each of them is shared so (the class then takes it from
+   --  the class which had it).
+
    function  ada_Parent                          (Self : access Item) return c_Type.view;
    --
    --  The base class which is the parent of the tagged type of a class with virtual functions, or null where it has
-   --  none: its first base class with virtual functions which it does not inherit virtually, as C++ places that one
-   --  at the start of the object, and shares the pointer to its table (its primary base). Where it has none, the
-   --  first which it inherits virtually and which has nothing but that pointer (a 'nearly empty' one) is so placed.
-   --  Any other virtual base is laid out after all else (see 'ada_Layout').
+   --  none: its primary base, as C++ has it, which is at the start of the object, and whose table that of the class
+   --  begins with. That is its first base class with a pointer to a table which it does not inherit virtually; where it
+   --  has none, the virtual base which it shares its pointer with ('shared_Base'). A primary base which has no virtual
+   --  function has no tagged type, and the type of the class then has no parent. Any other virtual base is laid out
+   --  after all else (see 'ada_Layout').
+   --
+   --  (Until 2026-11-28 the second was the first base which the class itself inherits virtually, with virtual functions,
+   --  no members and no base. A class whose primary base is a virtual base of one of its bases, 'struct X : virtual M'
+   --  with 'struct M : virtual Tag', or one which has a base, had no parent: its primitives were declared in another
+   --  order than the table of C++ has them, and a dispatching call reached another function.)
 
    procedure add_unknown_Base                    (Self : access Item;   Name : in String);
    function  unknown_Bases                       (Self : access Item) return name_Vector;

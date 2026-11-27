@@ -237,26 +237,6 @@ is
 
 
 
-   function is_nearly_Empty (the_Class : in ada_Type.composite.a_record.view) return Boolean
-   --
-   --  Whether the class has nothing but the pointer to its table: a virtual base which is so may share the place of
-   --  that of a class which is derived from it.
-   --
-   is
-      the_Places : component_Places (1 .. the_Class.component_Count);
-      the_Size   : Natural;
-      the_Align  : Natural;
-      data_Size  : Natural;
-      own_Size   : Natural;
-      own_Align  : Natural;
-   begin
-      return          is_Dynamic (the_Class)
-             and then laid_Out_in_Parts (the_Class, the_Places, the_Size, the_Align, data_Size, own_Size, own_Align)
-             and then own_Size = Standard'Address_Size;
-   end is_nearly_Empty;
-
-
-
    function base_Part (the_Base  : in     ada_Type.composite.a_record.view;
                        Size      :    out Natural;
                        Alignment :    out Natural) return Boolean
@@ -335,72 +315,14 @@ is
 
 
 
-   function has_a_first_Base_with_a_Table (the_Class : in ada_Type.composite.a_record.view) return Boolean
-   --
-   --  Whether the class has a base which it does not inherit virtually, and which has a pointer to a table: the first
-   --  such is its primary base, as the Itanium C++ ABI has it, which is at the start of the object.
-   --
-   is
-   begin
-      if         not the_Class.base_Classes.is_Empty
-        and then not the_Class.parent_is_Virtual
-      then
-         return True;
-      end if;
-
-      return (for some Each in 1 .. the_Class.component_Count =>          the_Class.Components (Each).is_base_Class
-                                                                 and then not the_Class.Components (Each).is_virtual_Base
-                                                                 and then as_Record (the_Class.Components (Each).my_Type) /= null
-                                                                 and then is_Dynamic (as_Record (the_Class.Components (Each).my_Type)));
-   end has_a_first_Base_with_a_Table;
-
-
-
-   function is_shared_by_a_Base (the_Base     : in ada_Type.composite.a_record.view;
-                                 of_the_Class : in ada_Type.composite.a_record.view) return Boolean;
-
-
-
-   function shared_Base (the_Class : in ada_Type.composite.a_record.view) return ada_Type.composite.a_record.view
+   function shared_Base_of (the_Class : in ada_Type.composite.a_record.view) return ada_Type.composite.a_record.view
    --
    --  The base which the class inherits virtually and shares the pointer to its table with, at the start of the object
-   --  (its primary base, where that is a virtual one), or null. A class with a base which has a pointer, and which it
-   --  does not inherit virtually, has that one for its primary base. Otherwise it is the first of its virtual bases
-   --  which has nothing but its pointer, and which no class that it is derived from shares a pointer with already; or
-   --  the first which has nothing but its pointer, where each of them is shared so (it is then taken from that class).
+   --  (its primary base, where that is a virtual one), or null. Which base that is, the record is told: it is decided
+   --  where the parent of the type is ('c_Type.shared_Base'), as the two must agree. (For a day, until 2026-11-28, it
+   --  was worked out here as well, from the sizes.)
    --
-   is
-      the_First : ada_Type.composite.a_record.view;
-   begin
-      if        not the_Class.has_virtual_Bases
-        or else has_a_first_Base_with_a_Table (the_Class)
-      then
-         return null;
-      end if;
-
-      for Each of the_Class.virtual_Bases
-      loop
-         declare
-            the_Base : constant ada_Type.composite.a_record.view := as_Record (Each);
-         begin
-            if         the_Base /= null
-              and then is_nearly_Empty (the_Base)
-            then
-               if not is_shared_by_a_Base (the_Base, of_the_Class => the_Class)
-               then
-                  return the_Base;
-               end if;
-
-               if the_First = null
-               then
-                  the_First := the_Base;
-               end if;
-            end if;
-         end;
-      end loop;
-
-      return the_First;
-   end shared_Base;
+   is (as_Record (the_Class.shared_Base));
 
 
 
@@ -416,7 +338,7 @@ is
    begin
       add_the_Bases (of_the_Class, the_Bases);
 
-      return (for some Each of the_Bases => shared_Base (Each) = the_Base);
+      return (for some Each of the_Bases => shared_Base_of (Each) = the_Base);
    end is_shared_by_a_Base;
 
 
@@ -437,6 +359,7 @@ is
       component_Align :        Natural;
       in_own_Part     :        Boolean := True;  -- No virtual base has been placed yet.
       is_an_Extension : constant Boolean := not the_Record.base_Classes.is_Empty;
+      Primary         :        Natural := 0;     -- The component of a class with no parent which is its primary base.
       the_Shared      :        ada_Type.composite.a_record.view;     -- A virtual base which is the primary base, and so is at the start.
 
    begin
@@ -486,32 +409,12 @@ is
                return False;
             end if;
 
-            --  A base which is not the parent, and has a pointer to a table for its virtual bases alone (it has no
-            --  virtual function), is the primary base in C++ where it comes before the parent, which is not known here.
-            --
-            for Each in 1 .. the_Record.component_Count
-            loop
-               declare
-                  the_Base : constant ada_Type.composite.a_record.view := as_Record (the_Record.Components (Each).my_Type);
-               begin
-                  if         the_Record.Components (Each).is_base_Class
-                    and then not the_Record.Components (Each).is_virtual_Base
-                    and then the_Base /= null
-                    and then is_Dynamic (the_Base)
-                    and then not the_Base.is_Virtual
-                  then
-                     dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' may not be its parent.");
-                     return False;
-                  end if;
-               end;
-            end loop;
-
             if the_Record.parent_is_Virtual
             then
                --  The parent is a virtual base which has nothing but its pointer, and shares that of the class, at its
                --  start, where C++ takes it for the primary base too.
                --
-               if shared_Base (the_Record) /= the_Parent
+               if shared_Base_of (the_Record) /= the_Parent
                then
                   dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' is not its parent.");
                   return False;
@@ -535,61 +438,55 @@ is
             end if;
          end;
 
-      elsif the_Record.is_Virtual
+      elsif is_Dynamic (the_Record)
       then
-         --  The pointer to the table of virtual functions comes first. Where C++ has the class share the pointer of a
-         --  virtual base (its primary base), that base would be the parent of its type, were it followed: it is one
-         --  which the class does not inherit itself, or which has a base ('c_Type.ada_Parent' knows neither for a
-         --  parent), so the type has no parent, and its record is not that of its class.
+         --  A class with no parent, and a pointer to a table. Its first base which has one, and which it does not inherit
+         --  virtually, is its primary base, at the start of the object, and the class shares that pointer. (Of a class
+         --  with virtual functions such a base has none, or it would be the parent of the type: it has the pointer for
+         --  its virtual bases.) A primary base after another base is placed first by C++, which is not followed.
          --
-         if         the_Record.has_virtual_Bases
-           and then shared_Base (the_Record) /= null
+         for Each in 1 .. the_Record.component_Count
+         loop
+            if         the_Record.Components (Each).is_base_Class
+              and then not the_Record.Components (Each).is_virtual_Base
+              and then as_Record (the_Record.Components (Each).my_Type) /= null
+              and then is_Dynamic (as_Record (the_Record.Components (Each).my_Type))
+            then
+               Primary := Each;
+               exit;
+            end if;
+         end loop;
+
+         if Primary > 1
          then
-            dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' is a virtual base, which is not its parent.");
+            dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' is not its first base.");
             return False;
          end if;
 
-         Position  := Standard'Address_Size;
-         Alignment := Standard'Address_Size;
+         if Primary = 0
+         then
+            --  With no such base the class has a pointer of its own, which comes first. A virtual base which has
+            --  nothing else (a 'nearly empty' one, as the Itanium C++ ABI has it) may be the primary base: it shares
+            --  the place of that pointer, at the start of the object ('c_Type.shared_Base' says which of them). One
+            --  with virtual functions is the parent of the type of a class which has them, so the type of such a
+            --  class has no parent only where that base has none.
+            --
+            Position   := Standard'Address_Size;
+            Alignment  := Standard'Address_Size;
+            the_Shared := shared_Base_of (the_Record);
 
-      elsif the_Record.has_virtual_Bases
-      then
-         --  So it does for a class with a virtual base, unless its first base which has one (its primary base, which
-         --  is the first that is not virtual) has it already. A primary base after another base is placed first by C++,
-         --  which is not followed.
-         --
-         declare
-            Primary : Natural := 0;
-         begin
-            for Each in 1 .. the_Record.component_Count
-            loop
-               if         the_Record.Components (Each).is_base_Class
-                 and then not the_Record.Components (Each).is_virtual_Base
-                 and then the_Record.Components (Each).my_Type.all in ada_Type.composite.a_record.item'Class
-                 and then is_Dynamic (ada_Type.composite.a_record.view (the_Record.Components (Each).my_Type))
-               then
-                  Primary := Each;
-                  exit;
-               end if;
-            end loop;
-
-            if Primary = 0
+            if         the_Record.is_Virtual
+              and then the_Shared /= null
+              and then the_Shared.is_Virtual
             then
-               Position  := Standard'Address_Size;
-               Alignment := Standard'Address_Size;
-
-               --  With no base which is not virtual and has a pointer to a table, a virtual base which has nothing
-               --  else (a 'nearly empty' one, as the Itanium C++ ABI has it) is the primary base: it shares the place
-               --  of that pointer, at the start of the object ('shared_Base', which says which of them).
-               --
-               the_Shared := shared_Base (the_Record);
-
-            elsif Primary /= 1
-            then
-               dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' is not its first base.");
+               dlog ("The primary base of '" & the_Record.declaration_Package.qualified_Name & "' is a virtual base, which is not its parent.");
                return False;
             end if;
-         end;
+
+         elsif the_Record.is_Virtual
+         then   -- The tag is the pointer of the primary base, whose component is the rest of it (below).
+            Alignment := Standard'Address_Size;
+         end if;
       end if;
 
       for Each in 1 .. the_Record.component_Count
@@ -628,10 +525,25 @@ is
                   return False;
                end if;
 
+               if         Each = Primary
+                 and then the_Record.is_Virtual
+               then
+                  --  The primary base of a tagged type with no parent: the tag is its pointer, and its component is
+                  --  the rest of it, which may be nothing ('struct D0 : virtual Plain { int d; };  struct C : D0 {
+                  --  virtual int f (); };' has four bytes of 'D0' after the tag).
+                  --
+                  Places (Each) := (First => Standard'Address_Size,
+                                    Size  => Natural'Max (component_Size, Standard'Address_Size) - Standard'Address_Size);
+                  Position      := Natural'Max (component_Size, Standard'Address_Size);
+                  Alignment     := Natural'Max (Alignment, component_Align);
+                  goto next_Component;
+               end if;
+
                if         the_Component.is_virtual_Base
                  and then the_Base = the_Shared
-               then   -- At the start of the object, where it shares the place of the pointer to the table.
-                  Places (Each) := (First => 0, Size => component_Size);
+               then   -- At the start of the object, where it shares the place of the pointer to the table, which is the tag
+                  Places (Each) := (First => 0,     -- of a tagged type: it then has no component.
+                                    Size  => (if the_Record.is_Virtual then 0 else component_Size));
                   goto next_Component;
                end if;
 

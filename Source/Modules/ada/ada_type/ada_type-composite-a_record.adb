@@ -286,6 +286,22 @@ is
 
 
 
+   procedure shares_the_Pointer_of (Self : access Item;   the_Base : in ada_Type.view)
+   is
+   begin
+      Self.shared_Base := the_Base;
+   end shares_the_Pointer_of;
+
+
+
+   function shared_Base (Self : access Item) return ada_Type.view
+   is
+   begin
+      return Self.shared_Base;
+   end shared_Base;
+
+
+
    procedure add_virtual_Base (Self : access Item;   the_Base : in ada_Type.view)
    is
    begin

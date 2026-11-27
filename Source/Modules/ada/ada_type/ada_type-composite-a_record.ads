@@ -82,6 +82,13 @@ is
    procedure parent_is_Virtual (Self : access Item);
    function  parent_is_Virtual (Self : access Item) return Boolean;              -- Its parent is a base which its class inherits virtually.
 
+   procedure shares_the_Pointer_of (Self : access Item;   the_Base : in ada_Type.view);
+   function  shared_Base           (Self : access Item) return ada_Type.view;
+   --
+   --  The base which its class inherits virtually and shares the pointer to its table with, at the start of the object
+   --  (see 'c_Type.shared_Base'), or null. It is the parent, where the parent is a base which the class inherits
+   --  virtually.
+
    procedure add_virtual_Base  (Self : access Item;   the_Base : in ada_Type.view);
    function  virtual_Bases     (Self : access Item) return ada_Type.Vector;
    --
@@ -139,6 +146,7 @@ private
          has_an_unknown_Base                       : Boolean := False;
          has_virtual_Bases                         : Boolean := False;
          parent_is_Virtual                         : Boolean := False;
+         shared_Base                               : ada_Type.view;
          virtual_Bases                             : ada_Type.Vector;
          requires_Interfaces_C_Int_use             : Boolean := False;
          requires_Interfaces_C_Unsigned_use        : Boolean := False;
