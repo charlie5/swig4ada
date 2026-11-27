@@ -89,6 +89,7 @@ The lookup maps tying the two models together (`name_Map_of_c_type`, `c_type_Map
 | The wrapper file, exceptions, `Lib/ada` | `Doc/Ada/design/wrapper-and-library.md` |
 | What binding LevelDB, pugixml, TagLib, jsoncpp, yaml-cpp, tinyxml2, Bullet and Assimp found | `Doc/Ada/design/found-by-libraries-1.md`, `-2.md`, `-3.md` |
 | What the cases of upstream's suite found | `Doc/Ada/design/testsuite-history.md` |
+| Faults which are known and not yet fixed | `Doc/Ada/design/known-faults.md` |
 | What a user of a binding reads | `Doc/Manual/Ada.html` |
 
 Grep the design record before changing how a construct is bound: most rules there were found by a fault, which the record names.

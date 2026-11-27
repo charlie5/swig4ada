@@ -15,6 +15,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `found-by-libraries-1.md` — LevelDB, pugixml, TagLib, jsoncpp.
 - `found-by-libraries-2.md` — yaml-cpp, tinyxml2.
 - `found-by-libraries-3.md` — Bullet, Assimp.
+- `known-faults.md` — faults which a review found on 2026-11-27 and which are not yet fixed, with the input which shows each, and the improvements of design which it proposed.
 - `testsuite-history.md` — what the cases of upstream's suite found, batch by batch, and the baseline's counts.
 
 A change to how a construct is bound is described in the file which it belongs to, and in the user manual, `Doc/Manual/Ada.html`. No file here is to pass 40,000 characters: divide one which does.
