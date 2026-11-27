@@ -1,1069 +1,376 @@
 with
-     ada_Utility,
      Logger,
 
-     ada.Strings.Maps,
      ada.Strings.fixed,
      ada.Long_Float_Text_IO,
-     ada.Characters.handling,
-     ada.Containers.Vectors,
-     interfaces.C,
+     ada.Text_IO,
      System;
 
 
 package body c_Expressions
 is
-   use ada_Utility,
-       Logger,
-       ada.Strings,
-       ada.Strings.Maps,
-       ada.Characters.Handling,
-       ada.Containers;
+   use Logger,
+       GMP.discrete,
+       ada.Strings;
 
-
-   use symbol_value_Maps;
-
-   package C renames interfaces.C;
+   use type C.long_double;
 
    function "+" (Self : in String) return unbounded_String
      renames to_unbounded_String;
 
+   subtype Real is C.long_double;     -- The widest real type, in which a value of any of them is held.
 
-   ------------------------------
-   --- sizeof_Value
+
+
+   ---------
+   --- Types
    --
 
-   function sizeof_Value (expression_Type : in unbounded_String;
-                          known_Symbols   : in symbol_value_Maps.Map;
-                          Namespace       : in unbounded_String) return Natural
+   Target : constant String := Standard'Target_Name;     -- Such as 'x86_64-pc-linux-gnu', or 'i686-pc-linux-gnu'.
+
+   plain_char_is_Signed : constant Boolean :=        ada.Strings.fixed.Index (Target, "x86_64") = Target'First
+                                             or else ada.Strings.fixed.Index (Target, "86-")    = Target'First + 2;
+   --
+   --  A plain 'char' is signed on x86, and is not on the other machines which GNAT is built for (ARM, AArch64,
+   --  PowerPC, RISC-V, S/390): 'interfaces.C' does not say.
+
+
+   function Bits (the_Type : in an_integer_Type) return Positive
+   is (case the_Type
+       is
+          when a_bool | a_char | a_signed_char | an_unsigned_char => C.char'Size,
+          when a_short     | an_unsigned_short                    => C.short'Size,
+          when an_int      | an_unsigned_int                      => C.int'Size,
+          when a_long      | an_unsigned_long                     => C.long'Size,
+          when a_long_long | an_unsigned_long_long                => long_long_Integer'Size);
+
+
+   function is_Signed (the_Type : in an_integer_Type) return Boolean
+   is (case the_Type
+       is
+          when a_char                                                       => plain_char_is_Signed,
+          when a_signed_char | a_short | an_int | a_long | a_long_long      => True,
+          when a_bool | an_unsigned_char | an_unsigned_short
+             | an_unsigned_int | an_unsigned_long | an_unsigned_long_long   => False);
+
+
+   function Bytes (the_Type : in a_standard_Type) return Positive
+   is (case the_Type
+       is
+          when an_integer_Type => Bits (the_Type) / C.char'Size,
+          when a_float         => C.C_float    'Size / C.char'Size,
+          when a_double        => C.double     'Size / C.char'Size,
+          when a_long_double   => C.long_double'Size / C.char'Size);
+
+
+   function promoted (the_Type : in a_standard_Type) return a_standard_Type
+   --
+   --  The type which C makes of an operand of the type before it is used: one which is narrower than an 'int', all
+   --  of whose values an 'int' holds, is made an 'int'.
+   --
+   is (if the_Type in a_bool .. an_unsigned_short then an_int else the_Type);
+
+
+   function common_Type (Left, Right : in a_standard_Type) return a_standard_Type
+   --
+   --  The type in which C works out an operation of two operands of these types (its 'usual arithmetic
+   --  conversions').
+   --
    is
-      the_type_Text    : unbounded_String := expression_Type;
-      array_Multiplier : Positive         := 1;
-
-      required_sizeof_not_defined : exception;
-
-
-      function standard_c_type_Size (the_Type : in String) return Natural
-      --
-      --  The size of a standard C type, or 0 when 'the_Type' is not one. The size is that of the machine on
-      --  which the binding is generated, which is taken to be the machine on which the binding is used.
-      --
-      is
-         Unit : constant := C.char'Size;
-      begin
-         if    the_Type in "char"  | "signed char" | "unsigned char" | "bool"                                 then   return 1;
-         elsif the_Type in "short" | "signed short" | "unsigned short" | "short int" | "unsigned short int"   then   return C.short'Size / Unit;
-         elsif the_Type in "int"   | "signed int"   | "unsigned int"   | "unsigned"  | "signed"               then   return C.int'Size   / Unit;
-         elsif the_Type in "long"  | "signed long"  | "unsigned long"  | "long int"  | "unsigned long int"    then   return C.long'Size  / Unit;
-         elsif the_Type in "long long" | "unsigned long long" | "long long int" | "unsigned long long int"    then   return long_long_Integer'Size / Unit;
-         elsif the_Type =  "float"                                                                            then   return C.C_float'Size     / Unit;
-         elsif the_Type =  "double"                                                                           then   return C.double'Size      / Unit;
-         elsif the_Type =  "long double"                                                                      then   return C.long_double'Size / Unit;
-         elsif the_Type =  "wchar_t"                                                                          then   return C.wchar_t'Size     / Unit;
-         elsif the_Type =  "size_t"                                                                           then   return C.size_t'Size      / Unit;
-         else                                                                                                        return 0;
-         end if;
-      end standard_c_type_Size;
-
+      L : constant a_standard_Type := promoted (Left);
+      R : constant a_standard_Type := promoted (Right);
    begin
-      replace_All (the_type_Text,  "&", "");    -- Strip references, since they have no impact on size.
-
-      --  Calculate array_Multiplier.
-      --
-      while Tail (the_type_Text, 1) = "]"
-      loop
-         delete (the_type_Text,  Length (the_type_Text), Length (the_type_Text));
-
-         declare
-            Start           : constant Positive         := Index           (the_type_Text,  "[",        going => Backward);
-            array_size_Text : constant unbounded_String := unbounded_Slice (the_type_Text,  Start + 1,  Length (the_type_Text));
-            array_Size      : constant Natural          := Natural         (Value (Value_of (array_size_Text, known_Symbols, Namespace)));
-         begin
-            array_Multiplier := array_Multiplier * array_Size;
-
-            delete (the_type_Text,  Start,  Length (the_type_Text));
-         end;
-      end loop;
-
-      if Tail (the_type_Text, 1) = "*"
+      if        L in a_real_Type
+        or else R in a_real_Type
+        or else is_Signed (L) = is_Signed (R)
       then
-         return system.Address'Size / system.storage_Unit * array_Multiplier;
+         return a_standard_Type'Max (L, R);     -- The real type, the wider of two, or the integer type of the higher rank.
       end if;
 
       declare
-         new_expression_Type :          Unbounded_String := expression_Type;
-         space_Index         : constant Integer          := Index (new_expression_Type, " ");
+         the_Signed   : constant a_standard_Type := (if is_Signed (L) then L else R);
+         the_Unsigned : constant a_standard_Type := (if is_Signed (L) then R else L);
       begin
-         if space_Index > 0
+         if the_Unsigned > the_Signed     -- Of the same rank or a higher one.
          then
-            ada.strings.Unbounded.Replace_Element (Source => new_expression_Type,
-                                                   Index  => space_Index,
-                                                   By     => '_');
-         end if;
+            return the_Unsigned;
 
-         if contains (known_Symbols,  "sizeof_" & new_expression_Type)
+         elsif Bits (the_Signed) > Bits (the_Unsigned)     -- Which then holds every value of the other.
          then
-            return Natural (Value (Element (known_Symbols,  "sizeof_" & new_expression_Type)));
-
-         elsif standard_c_type_Size (to_String (the_type_Text)) /= 0
-         then
-            return standard_c_type_Size (to_String (the_type_Text)) * array_Multiplier;
+            return the_Signed;
          else
-            log (+"Cannot determine size of " & new_expression_Type);
-            log ("Please add the following line to your swig interface file ('.i'), where <n> is the appropriate size");
-            log ( "%constant   int   sizeof_" & new_expression_Type & " = <n>;");
-
-            raise required_sizeof_not_defined with "sizeof_" & to_String (new_expression_Type);
+            return a_standard_Type'Succ (the_Signed);     -- The unsigned type of its rank.
          end if;
       end;
-   end sizeof_Value;
+   end common_Type;
 
 
-
-
-   ---------------------------------
-   --- Value_of
-   --
-
-   type element_Kind is (Unknown, Operator, Value);
-
-   type an_Element (Kind : element_Kind := Unknown) is
-      record
-         case Kind is
-            when Unknown =>
-               null;
-            when Operator =>
-               Code  : unbounded_String;
-            when Value =>
-               Value          : discrete.Integer;
-               type_Qualifier : unbounded_String := to_unbounded_String ("I");  -- 'I' represents default C Int
-         end case;
-      end record;
-
-   package element_Vectors is new ada.containers.Vectors (Positive, an_Element);   use element_Vectors;
-
-
-
-
-
-   --  The value of an expression is worked out from its elements, which are values and operators in the order in which
-   --  they are written. An expression within brackets has been worked out already, and is one value here.
-   --
-   --  The operators are applied as C applies them: those of one sign first (which bind most tightly, and from the right),
-   --  and then each level of those of two operands in turn, from the left within a level.
-   --
-
-   function is_Unary (the_Vector : in element_Vectors.Vector;   Index : in Positive) return Boolean
-   --
-   --  True for an operator which has no value to its left, and so applies to the value which follows it.
-   --
+   function standard_Type (type_Name : in String) return a_type_Meaning
    is
-      the_Element : constant an_Element := the_Vector (Index);
+      Name : constant String := ada.Strings.fixed.Trim (type_Name, Both);
+
+      function Known (the_Type : in a_standard_Type) return a_type_Meaning
+      is (Kind => a_known_Type, its_Type => the_Type);
+
+      Longs       : Natural := 0;     -- The words of the name, where it is made of the words of C's own types.
+      is_Unsigned : Boolean := False;
+      is_Short    : Boolean := False;
+      is_Char     : Boolean := False;
+      is_Double   : Boolean := False;
+      has_a_Sign  : Boolean := False;
+      First       : Natural := Name'First;
    begin
-      return          the_Element.Kind = Operator
-             and then (the_Element.Code in +"!" | +"~" | +"+" | +"-")
-             and then (       Index = the_Vector.first_Index
-                       or else the_Vector (Index - 1).Kind = Operator);
-   end is_Unary;
+      if    Name in "bool" | "_Bool"                                              then   return Known (a_bool);
+      elsif Name = "float"                                                        then   return Known (a_float);
+      elsif Name in "wchar_t" | "int32_t" | "std::int32_t"                        then   return Known (an_int);
+      elsif Name in "char8_t" | "uint8_t" | "std::uint8_t"                        then   return Known (an_unsigned_char);
+      elsif Name in "int8_t"  | "std::int8_t"                                     then   return Known (a_signed_char);
+      elsif Name in "int16_t" | "std::int16_t"                                    then   return Known (a_short);
+      elsif Name in "char16_t" | "uint16_t" | "std::uint16_t"                     then   return Known (an_unsigned_short);
+      elsif Name in "char32_t" | "uint32_t" | "std::uint32_t"                     then   return Known (an_unsigned_int);
+      elsif Name in "int64_t"  | "std::int64_t"  | "intptr_t"  | "std::intptr_t"  then   return Known (a_long);
+      elsif Name in "ptrdiff_t" | "std::ptrdiff_t" | "ssize_t" | "intmax_t"       then   return Known (a_long);
+      elsif Name in "uint64_t" | "std::uint64_t" | "uintptr_t" | "std::uintptr_t" then   return Known (an_unsigned_long);
+      elsif Name in "size_t"   | "std::size_t"   | "uintmax_t"                    then   return Known (an_unsigned_long);
+      end if;
 
-
-
-   procedure reduce_Unaries (the_Vector : in out element_Vectors.Vector)
-   is
-      Index : Natural := the_Vector.last_Index;
-   begin
-      while Index >= the_Vector.first_Index     -- From the right, so that '-~1' applies '~' first.
-      loop
-         if         is_Unary (the_Vector, Index)
-           and then Index < the_Vector.last_Index
-           and then the_Vector (Index + 1).Kind = Value
-         then
-            declare
-               the_Code  : constant String     := to_String (the_Vector (Index).Code);
-               the_Value : constant an_Element := the_Vector (Index + 1);
-            begin
-               the_Vector.replace_Element (Index, (Kind           => Value,
-                                                   Value          => (if    the_Code = "-" then -the_Value.Value
-                                                                      elsif the_Code = "~" then not the_Value.Value
-                                                                      elsif the_Code = "!" then (if the_Value.Value = to_Integer (0) then to_Integer (1)
-                                                                                                                                     else to_Integer (0))
-                                                                      else                      the_Value.Value),
-                                                   type_Qualifier => the_Value.type_Qualifier));
-               the_Vector.delete (Index + 1);
-            end;
-         end if;
-
-         Index := Index - 1;
-      end loop;
-   end reduce_Unaries;
-
-
-
-   function Applied (the_Code : in String;   Left, Right : in an_Element) return an_Element
-   --
-   --  The value of an operator of two operands.
-   --
-   is
-      function as_Truth (the_Truth : in Boolean) return discrete.Integer
-      is (if the_Truth then to_Integer (1) else to_Integer (0));
-
-      L    : discrete.Integer renames Left .Value;
-      R    : discrete.Integer renames Right.Value;
-      Zero : constant discrete.Integer := to_Integer (0);
-
-      is_a_Comparison : constant Boolean := the_Code = "<" or else the_Code = ">"  or else the_Code = "<=" or else the_Code = ">="
-                                    or else the_Code = "==" or else the_Code = "!=";
-   begin
-      --  The three way comparison of C++20 ('4 <=> 2') is an ordering, of which -1, 0 and 1 stand for less, equal and
-      --  greater, and which C++ allows only to be compared ('(4 <=> 2) > 0', which is so 1 > 0). (2026-11-26; until
-      --  then a constant whose value had one was left out.)
+      --  A name of several words, in any order ('unsigned long int', 'long unsigned', 'long double').
       --
-      if the_Code = "<=>"
+      if Name = ""
       then
-         return (Value, (if L < R then to_Integer (-1) elsif L = R then Zero else to_Integer (1)),   +"<=>");
+         return (Kind => not_a_Type, its_Type => an_int);
+      end if;
 
-      elsif     (Left.type_Qualifier = "<=>" or else Right.type_Qualifier = "<=>")
-        and then not is_a_Comparison
+      while First <= Name'Last
+      loop
+         declare
+            Space : constant Natural := ada.Strings.fixed.Index (Name (First .. Name'Last), " ");
+            Last  : constant Natural := (if Space = 0 then Name'Last else Space - 1);
+            Word  : constant String  := Name (First .. Last);
+         begin
+            if    Word = ""         then   null;
+            elsif Word = "long"     then   Longs       := Longs + 1;
+            elsif Word = "unsigned" then   is_Unsigned := True;
+            elsif Word = "signed"   then   has_a_Sign  := True;
+            elsif Word = "short"    then   is_Short    := True;
+            elsif Word = "char"     then   is_Char     := True;
+            elsif Word = "double"   then   is_Double   := True;
+            elsif Word = "int"      then   null;
+            else
+               return (Kind => not_a_Type, its_Type => an_int);
+            end if;
+
+            First := Last + 2;
+         end;
+      end loop;
+
+      if    is_Double                 then   return Known (if Longs > 0 then a_long_double else a_double);
+      elsif is_Char and is_Unsigned   then   return Known (an_unsigned_char);
+      elsif is_Char and has_a_Sign    then   return Known (a_signed_char);
+      elsif is_Char                   then   return Known (a_char);
+      elsif is_Short                  then   return Known (if is_Unsigned then an_unsigned_short     else a_short);
+      elsif Longs >= 2                then   return Known (if is_Unsigned then an_unsigned_long_long else a_long_long);
+      elsif Longs  = 1                then   return Known (if is_Unsigned then an_unsigned_long      else a_long);
+      else                                   return Known (if is_Unsigned then an_unsigned_int       else an_int);
+      end if;
+   end standard_Type;
+
+
+
+   ----------
+   --- Values
+   --
+
+   function Zero return discrete.Integer is (to_Integer (0));
+   function One  return discrete.Integer is (to_Integer (1));
+
+   function Power_of_two (Exponent : in Natural) return discrete.Integer
+   is (to_Integer (2) ** long_long_Integer (Exponent));
+
+
+   function wrapped (Whole : in discrete.Integer;   the_Type : in an_integer_Type) return discrete.Integer
+   --
+   --  The integer as one of the type: modulo the width of the type, and into its range.
+   --
+   is
+   begin
+      if the_Type = a_bool
+      then
+         return (if Whole = Zero then Zero else One);
+      end if;
+
+      declare
+         Modulus : constant discrete.Integer := Power_of_two (Bits (the_Type));
+         Result  : constant discrete.Integer := Whole - div (Whole, Modulus, Round => Down) * Modulus;     -- From 0, below the modulus.
+      begin
+         if         is_Signed (the_Type)
+           and then not (Result < Power_of_two (Bits (the_Type) - 1))
+         then
+            return Result - Modulus;
+         else
+            return Result;
+         end if;
+      end;
+   end wrapped;
+
+
+   function as_Real (Whole : in discrete.Integer) return Real
+   is (Real'Value (Image (Whole)));
+
+
+   function rounded (the_Real : in Real;   the_Type : in a_real_Type) return Real
+   --
+   --  The number as one of the type, to which it is rounded once. Raises where the type does not hold it.
+   --
+   is
+   begin
+      if not (the_Real = the_Real)
+      then
+         raise Constraint_Error with "A value is not a number.";
+      end if;
+
+      case the_Type
+      is
+         when a_float =>
+            if abs the_Real > Real (Float'Last)
+            then
+               raise Constraint_Error with "A value is beyond the range of a 'float'.";
+            end if;
+
+            return Real (Float (the_Real));
+
+         when a_double =>
+            if abs the_Real > Real (Long_Float'Last)
+            then
+               raise Constraint_Error with "A value is beyond the range of a 'double'.";
+            end if;
+
+            return Real (Long_Float (the_Real));
+
+         when a_long_double =>
+            if abs the_Real > Real'Last
+            then
+               raise Constraint_Error with "A value is beyond the range of a 'long double'.";
+            end if;
+
+            return the_Real;
+      end case;
+   end rounded;
+
+
+   function to_Value (From : in discrete.Integer;   of_Type : in an_integer_Type) return a_Value
+   is (its_Type => of_Type,   Whole => wrapped (From, of_Type),   Real => 0.0,   is_Ordering => False);
+
+
+   function to_Value (From : in long_long_Integer;   of_Type : in an_integer_Type) return a_Value
+   is (to_Value (to_Integer (From), of_Type));
+
+
+   function to_Value (From : in C.long_double;   of_Type : in a_real_Type) return a_Value
+   is (its_Type => of_Type,   Whole => Zero,   Real => rounded (From, of_Type),   is_Ordering => False);
+
+
+   function holds (the_Type : in an_integer_Type;   Whole : in discrete.Integer) return Boolean
+   is (wrapped (Whole, the_Type) = Whole);
+
+
+   function to_Value (From : in discrete.Integer) return a_Value
+   is
+   begin
+      for Each in an_integer_Type range an_int .. an_unsigned_long
+      loop
+         if holds (Each, From)
+         then
+            return to_Value (From, Each);
+         end if;
+      end loop;
+
+      raise Constraint_Error with "An integer is beyond the range of every type.";
+   end to_Value;
+
+
+   function converted (the_Value : in a_Value;   To : in a_standard_Type) return a_Value
+   is
+   begin
+      if the_Value.is_Ordering
       then
          raise Constraint_Error with "An ordering is only compared.";
       end if;
 
-      if    the_Code = "*"  then return (Value, L * R,                   Right.type_Qualifier);     -- tbd: determine and use correct C type promotion.
-      elsif the_Code = "/"  then return (Value, L / R,                   Right.type_Qualifier);
-      elsif the_Code = "%"  then return (Value, L - (L / R) * R,         Right.type_Qualifier);     -- The remainder of a division which rounds towards zero, as '/' does.
-      elsif the_Code = "+"  then return (Value, L + R,                   Right.type_Qualifier);
-      elsif the_Code = "-"  then return (Value, L - R,                   Right.type_Qualifier);
-      elsif the_Code = "<<" then return (Value, L * to_Integer (2) ** discrete.Value (R),   Left.type_Qualifier);
-      elsif the_Code = ">>" then return (Value, div (L,                  to_Integer (2) ** discrete.Value (R),     -- A right shift rounds down, where '/' rounds
-                                                     Round => Down),     Left.type_Qualifier);                     -- towards zero ('-9 >> 1' is -5).
-      elsif the_Code = "<"  then return (Value, as_Truth (L < R),        null_unbounded_String);     -- A comparison is 1 where it holds, and 0 where it does not.
-      elsif the_Code = ">"  then return (Value, as_Truth (R < L),        null_unbounded_String);
-      elsif the_Code = "<=" then return (Value, as_Truth (not (R < L)),  null_unbounded_String);
-      elsif the_Code = ">=" then return (Value, as_Truth (not (L < R)),  null_unbounded_String);
-      elsif the_Code = "==" then return (Value, as_Truth (L = R),        null_unbounded_String);
-      elsif the_Code = "!=" then return (Value, as_Truth (not (L = R)),  null_unbounded_String);
-      elsif the_Code = "&"  then return (Value, L and R,                 Right.type_Qualifier);
-      elsif the_Code = "^"  then return (Value, L xor R,                 Left .type_Qualifier);
-      elsif the_Code = "|"  then return (Value, L or  R,                 Right.type_Qualifier);
-      elsif the_Code = "&&" then return (Value, as_Truth (L /= Zero and R /= Zero),   Right.type_Qualifier);
-      elsif the_Code = "||" then return (Value, as_Truth (L /= Zero or  R /= Zero),   Right.type_Qualifier);
-      else
-         raise Constraint_Error with "'" & the_Code & "' is not an operator which is worked out.";
-      end if;
-   end Applied;
-
-
-
-   type Level is array (Positive range <>) of unbounded_String;     -- The operators of one level of precedence.
-
-   procedure reduce (the_Vector : in out element_Vectors.Vector;   the_Level : in Level)
-   --
-   --  Applies the operators of one level of precedence, from the left.
-   --
-   is
-      Index : Positive := the_Vector.first_Index;
-   begin
-      while Index <= the_Vector.last_Index
-      loop
-         if         the_Vector (Index).Kind = Operator
-           and then (for some Each of the_Level => the_Vector (Index).Code = Each)
-           and then Index > the_Vector.first_Index
-           and then Index < the_Vector.last_Index
-           and then the_Vector (Index - 1).Kind = Value
-           and then the_Vector (Index + 1).Kind = Value
-         then
-            the_Vector.replace_Element (Index - 1, Applied (to_String (the_Vector (Index).Code),
-                                                            Left  => the_Vector (Index - 1),
-                                                            Right => the_Vector (Index + 1)));
-            the_Vector.delete (Index, Count => 2);     -- The operator and its right operand: the next operator is now at 'Index'.
-         else
-            Index := Index + 1;
-         end if;
-      end loop;
-   end reduce;
-
-
-
-   function Result_of (the_Vector : access element_Vectors.Vector) return an_Element
-   is
-      Pad : element_Vectors.Vector renames the_Vector.all;
-   begin
-      reduce_Unaries (Pad);
-
-      reduce (Pad, [+"*",  +"/",  +"%"]);     -- In C's order of precedence.
-      reduce (Pad, [+"+",  +"-"]);
-      reduce (Pad, [+"<<", +">>"]);
-      reduce (Pad, [1 => +"<=>"]);
-      reduce (Pad, [+"<",  +"<=", +">", +">="]);
-      reduce (Pad, [+"==", +"!="]);
-      reduce (Pad, [1 => +"&"]);
-      reduce (Pad, [1 => +"^"]);
-      reduce (Pad, [1 => +"|"]);
-      reduce (Pad, [1 => +"&&"]);
-      reduce (Pad, [1 => +"||"]);
-
-      if Length (Pad) = 1
+      if the_Value.its_Type in an_integer_Type
       then
-         return Element (First (Pad));
-      else
-         dlog (+"C expression evaluation failed !");
-         raise Constraint_Error with "C expression evaluation failed.";
-      end if;
-   end Result_of;
-
-
-
-
-
-   function integer_type_Size (type_Name : in String) return Natural
-   --
-   --  The size in bytes of a standard integer type of C, on the machine which generates the binding, or 0 where the
-   --  name is of none.
-   --
-   is
-      Unit : constant := C.char'Size;
-   begin
-      if    type_Name in "char" | "signed char" | "unsigned char"
-                       | "int8_t" | "uint8_t"                                                then   return 1;
-      elsif type_Name in "short" | "unsigned short" | "short int" | "unsigned short int"
-                       | "int16_t" | "uint16_t"                                              then   return C.short'Size / Unit;
-      elsif type_Name in "int" | "signed int" | "unsigned int" | "unsigned" | "signed"
-                       | "int32_t" | "uint32_t"                                              then   return C.int'Size   / Unit;
-      elsif type_Name in "long" | "unsigned long" | "long int" | "unsigned long int"
-                       | "ptrdiff_t" | "ssize_t" | "intptr_t" | "uintptr_t"                  then   return C.long'Size  / Unit;
-      elsif type_Name in "long long" | "unsigned long long" | "int64_t" | "uint64_t"         then   return long_long_Integer'Size / Unit;
-      elsif type_Name = "size_t"                                                             then   return C.size_t'Size / Unit;
-      else                                                                                          return 0;
-      end if;
-   end integer_type_Size;
-
-
-
-   function is_unsigned_Type (type_Name : in String) return Boolean
-   is (   (type_Name'Length > 8 and then type_Name (type_Name'First .. type_Name'First + 7) = "unsigned")
-       or else type_Name in "unsigned" | "size_t" | "uintptr_t" | "uint8_t" | "uint16_t" | "uint32_t" | "uint64_t");
-
-
-
-   function without_Casts (the_Expression : in String;
-                           known_Symbols  : in symbol_value_Maps.Map;
-                           Namespace      : in unbounded_String) return String
-   --
-   --  The expression less its casts, which do not change the value of a constant that is worked out here:
-   --  '(mytype) 10', 'static_cast< mytype >(10)' and 'int (10)' are each '10' (the last within its brackets).
-   --  A name which is followed by brackets is taken for a cast only where it is a standard type: 'factorial (5)'
-   --  is a call, whose value is not known, and stays as it is.
-   --
-   is
-      type Names is array (Positive range <>) of unbounded_String;
-
-      named_Casts    : constant Names := [+"static_cast", +"reinterpret_cast", +"const_cast"];
-      standard_Types : constant Names := [+"unsigned long long", +"unsigned long", +"unsigned short", +"unsigned char",     -- The longer names first.
-                                          +"unsigned int",       +"long long",     +"signed char",    +"long double",
-                                          +"unsigned",           +"long",          +"short",          +"int",
-                                          +"char",               +"bool",          +"size_t",         +"double",
-                                          +"float"];
-
-      Pad : unbounded_String := +the_Expression;
-
-      function is_name_Character (the_Character : in Character) return Boolean
-      is (the_Character in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
-
-      function next_Significant (From : in Positive) return Natural
-      --
-      --  The place of the first character at or after 'From' which is no space, or 0.
-      --
-      is
-      begin
-         for Each in From .. Length (Pad)
-         loop
-            if Element (Pad, Each) /= ' '
-            then
-               return Each;
-            end if;
-         end loop;
-
-         return 0;
-      end next_Significant;
-
-      function follows_sizeof (Place : in Positive) return Boolean
-      --
-      --  The bracket at 'Place' is that of 'sizeof', whose operand is a type and no cast.
-      --
-      is
-         Before : Natural := Place - 1;
-      begin
-         while Before >= 1 and then Element (Pad, Before) = ' '
-         loop
-            Before := Before - 1;
-         end loop;
-
-         return Before >= 6 and then Slice (Pad, Before - 5, Before) = "sizeof";
-      end follows_sizeof;
-
-
-      function applied_the_Cast (Open, After : in Positive;   type_Name : in String) return Boolean
-      --
-      --  Applies a cast to a standard integer type ('(unsigned) -1', '(unsigned char) (x + 1)'), which begins at 'Open'
-      --  and whose operand begins at 'After', as C applies it: the value of the operand is made one of the type,
-      --  modulo its size, and the cast and its operand are replaced by it. (Until 2026-11-26 the cast was removed, and
-      --  '(unsigned) -1' was -1.) False where the type is no standard integer type, or the operand is not worked out.
-      --
-      is
-         Name  : constant String  := ada.Strings.fixed.Trim (type_Name, ada.Strings.Both);
-         Bytes : constant Natural := integer_type_Size (Name);
-         Last  :          Natural := After;
-      begin
-         if Bytes = 0 and then Name /= "bool"
+         if To in an_integer_Type
          then
-            return False;
-         end if;
-
-         --  The operand: what is in brackets, or a sign and a number or name.
-         --
-         if Element (Pad, After) = '('
-         then
-            declare
-               Depth : Natural := 0;
-            begin
-               for Place in After .. Length (Pad)
-               loop
-                  if    Element (Pad, Place) = '(' then   Depth := Depth + 1;
-                  elsif Element (Pad, Place) = ')' then   Depth := Depth - 1;
-                  end if;
-
-                  if Depth = 0 then   Last := Place;   exit;   end if;
-               end loop;
-
-               if Depth /= 0 then   return False;   end if;
-            end;
+            return to_Value (the_Value.Whole, To);
          else
-            while Last <= Length (Pad) and then Element (Pad, Last) in '-' | '+' | '~' | '!' | ' '
-            loop
-               Last := Last + 1;
-            end loop;
-
-            if Last <= Length (Pad) and then Element (Pad, Last) = '''
-            then   -- A character, within its quotes.
-               Last := Index (Pad, "'", Last + 1);
-               if Last = 0 then   return False;   end if;
-            else
-               while Last <= Length (Pad) and then (is_name_Character (Element (Pad, Last)) or else Element (Pad, Last) = ':')
-               loop
-                  Last := Last + 1;
-               end loop;
-
-               Last := Last - 1;
-            end if;
+            return to_Value (as_Real (the_Value.Whole), To);
          end if;
+      end if;
 
-         declare
-            the_Value : discrete.Integer;
-         begin
-            the_Value := Value_of (unbounded_Slice (Pad, After, Last), known_Symbols, Namespace);     -- Which may raise.
+      if To in a_real_Type
+      then
+         return to_Value (the_Value.Real, To);
 
-            if Name = "bool"
-            then
-               the_Value := to_Integer (if the_Value = to_Integer (0) then 0 else 1);
-            else
-               declare
-                  Modulus : constant discrete.Integer := to_Integer (2) ** long_long_Integer (Bytes * 8);
-               begin
-                  the_Value := the_Value - (the_Value / Modulus) * Modulus;
+      elsif To = a_bool
+      then
+         return to_Value ((if the_Value.Real = 0.0 then Zero else One), a_bool);
+      end if;
 
-                  if the_Value < to_Integer (0)
-                  then
-                     the_Value := the_Value + Modulus;
-                  end if;
-
-                  if         not is_unsigned_Type (Name)
-                    and then not (the_Value < Modulus / to_Integer (2))
-                  then
-                     the_Value := the_Value - Modulus;
-                  end if;
-               end;
-            end if;
-
-            replace_Slice (Pad, Open, Last, "(" & Image (the_Value) & ")");
-            return True;
-         end;
-
-      exception
-         when others =>
-            return False;
-      end applied_the_Cast;
-
-   begin
-      --  The named casts: the name and its type are removed, which leaves the operand in its brackets.
-      --
-      for Each of named_Casts
-      loop
-         loop
-            declare
-               First : constant Natural := Index (Pad, to_String (Each));
-               Open  :          Natural;
-               Depth :          Natural := 0;
-               Close :          Natural := 0;
-            begin
-               exit when First = 0;
-
-               Open := next_Significant (First + Length (Each));
-               exit when Open = 0 or else Element (Pad, Open) /= '<';
-
-               for Place in Open .. Length (Pad)
-               loop
-                  if    Element (Pad, Place) = '<' then   Depth := Depth + 1;
-                  elsif Element (Pad, Place) = '>' then   Depth := Depth - 1;
-                  end if;
-
-                  if Depth = 0
-                  then
-                     Close := Place;
-                     exit;
-                  end if;
-               end loop;
-
-               exit when Close = 0;
-
-               declare
-                  Operand : constant Natural := (if Close = Length (Pad) then 0 else next_Significant (Close + 1));
-               begin
-                  if         Operand /= 0
-                    and then Element (Pad, Operand) = '('
-                    and then applied_the_Cast (First, Operand, Slice (Pad, Open + 1, Close - 1))
-                  then
-                     null;     -- 'static_cast<unsigned> (-1)' is applied as '(unsigned) -1' is (since 2026-11-26).
-                  else
-                     delete (Pad, First, Close);
-                  end if;
-               end;
-            end;
-         end loop;
-      end loop;
-
-      --  A standard type which is followed by brackets ('int (10)'): the name is removed.
-      --
-      for Each of standard_Types
-      loop
-         declare
-            From : Positive := 1;
-         begin
-            loop
-               declare
-                  First : constant Natural := (if From > Length (Pad) then 0 else Index (Pad, to_String (Each), From));
-                  After :          Natural;
-               begin
-                  exit when First = 0;
-
-                  After := next_Significant (First + Length (Each));
-
-                  if         After /= 0
-                    and then Element (Pad, After) = '('
-                    and then (First = 1 or else not is_name_Character (Element (Pad, First - 1)))
-                  then
-                     if applied_the_Cast (First, After, to_String (Each))
-                     then   -- 'unsigned char (300)' is applied as '(unsigned char) 300' is (since 2026-11-26).
-                        From := First + 1;
-                     else
-                        delete (Pad, First, After - 1);
-                     end if;
-                  else
-                     From := First + 1;
-                  end if;
-               end;
-            end loop;
-         end;
-      end loop;
-
-      --  A type in brackets which is followed by an operand ('(mytype) 10'). A name which is a known constant is no type.
+      --  A real number is truncated, and C defines the result where the type holds it.
       --
       declare
-         From : Positive := 1;
+         Truncated : constant Real := Real'Truncation (the_Value.Real);
+         Half      : constant Real := 2.0 ** 63;
+         the_Whole : discrete.Integer;
       begin
-         loop
-            declare
-               Open  : constant Natural := (if From > Length (Pad) then 0 else Index (Pad, "(", From));
-               Close :          Natural;
-               After :          Natural;
-            begin
-               exit when Open = 0;
+         if not (abs Truncated < 2.0 ** 64)
+         then
+            raise Constraint_Error with "A real number is beyond the range of an integer type.";
+         end if;
 
-               Close := Index (Pad, ")", Open);
-               exit when Close = 0;
+         if abs Truncated < Half
+         then
+            the_Whole := to_Integer (long_long_Integer (Truncated));
+         else
+            the_Whole := to_Integer (long_long_Integer (abs Truncated - Half)) + Power_of_two (63);
 
-               After := (if Close = Length (Pad) then 0 else next_Significant (Close + 1));
-
-               declare
-                  the_Name : constant String := to_String (Trim (unbounded_Slice (Pad, Open + 1, Close - 1), ada.Strings.Both));
-               begin
-                  if         the_Name /= ""
-                    and then the_Name (the_Name'First) in 'a' .. 'z' | 'A' .. 'Z' | '_'
-                    and then (for all Char of the_Name => is_name_Character (Char) or else Char in ' ' | ':')
-                    and then After /= 0
-                    and then (is_name_Character (Element (Pad, After)) or else Element (Pad, After) in '(' | ''' | '-' | '+' | '~' | '!')
-                    and then not known_Symbols.contains (+the_Name)
-                    and then not known_Symbols.contains (Namespace & the_Name)
-                    and then not follows_sizeof (Open)
-                  then
-                     if applied_the_Cast (Open, After, the_Name)
-                     then
-                        null;
-
-                     elsif Element (Pad, After) in '-' | '+' | '~' | '!'
-                     then   -- A name in brackets ahead of a sign need be no type ('(X) - 1'), and is left as it is.
-                        From := Open + 1;
-
-                     else   -- A cast to a type which is no standard integer type, or of an operand which is not worked
-                        delete (Pad, Open, Close);     -- out, leaves the value as it is.
-                     end if;
-                  else
-                     From := Open + 1;
-                  end if;
-               end;
-            end;
-         end loop;
-      end;
-
-      --  'sizeof' may be written with a space before its bracket.
-      --
-      loop
-         declare
-            Place : constant Natural := Index (Pad, "sizeof (");
-         begin
-            exit when Place = 0;
-            delete (Pad, Place + 6, Place + 6);
-         end;
-      end loop;
-
-      return to_String (Pad);
-   end without_Casts;
-
-
-
-   function Value_of (the_Expression : in unbounded_String;
-                      known_Symbols  : in symbol_value_Maps.Map;
-                      Namespace      : in unbounded_String) return discrete.Integer
-   is
-
-      procedure resolve_c_integer_Expression_recursive (Expression_pad   : access unbounded_String;
-                                                        known_Symbols    : in     symbol_value_maps.Map;
-                                                        is_Single        : in     Boolean;
-                                                        expression_Value :    out discrete.Integer;
-                                                        expression_Type  :    out unbounded_String)
-      is
-         the_Elements : aliased element_Vectors.Vector;
-
-
-         function follows_a_Value return Boolean
-         --
-         --  A 'U' or 'L' is the suffix of an integer literal only when it follows a value. Otherwise
-         --  it begins an identifier (as in 'llast').
-         --
-         is
-         begin
-            return         not the_Elements.is_Empty
-                  and then the_Elements.last_Element.Kind = Value;
-         end follows_a_Value;
-
-      begin
-         --  log ("'resolved_c_integer_Expression_recursive'   ~   Expression_pad: '" & Expression_pad.all & "'");
-
-         while Length (Expression_pad.all) > 0
-         loop
-            --  log ("Self: '" & Expression_pad.all & "'");
-
-            if Element (Expression_pad.all, 1) = ' '
+            if Truncated < 0.0
             then
-               delete (Expression_pad.all,  1, 1);
-
-            elsif      Length (Expression_pad.all)                 >= 3
-              and then to_Upper (Slice (Expression_pad.all, 1, 3))  = "ULL"
-              and then follows_a_Value
-            then
-               delete (Expression_pad.all,  1, 3);
-
-               declare
-                  Prior : an_Element := last_Element (the_Elements);
-               begin
-                  Prior.type_Qualifier := to_unbounded_String ("ULL");
-                  replace_Element (the_Elements, Last (the_Elements), Prior);
-               end;
-
-            elsif      Length (Expression_pad.all)                 >= 2
-              and then to_Upper (Slice (Expression_pad.all, 1, 2))  = "UL"
-              and then follows_a_Value
-            then
-               delete (Expression_pad.all,  1, 2);
-
-               declare
-                  Prior : an_Element := last_Element (the_Elements);
-               begin
-                  Prior.type_Qualifier := to_unbounded_String ("UL");
-                  replace_Element (the_Elements, Last (the_Elements), Prior);
-               end;
-
-            elsif      not is_Single
-              and then     to_Upper (Element (Expression_pad.all, 1)) = 'L'
-              and then     follows_a_Value
-            then
-               delete (Expression_pad.all,  1, 1);
-
-               declare
-                  Prior : an_Element := last_Element (the_Elements);
-               begin
-                  Prior.type_Qualifier := to_unbounded_String ("L");
-                  replace_Element (the_Elements, Last (the_Elements), Prior);
-               end;
-
-            elsif      not is_Single
-              and then     to_Upper (Element (Expression_pad.all, 1)) = 'U'
-              and then     follows_a_Value
-            then
-               delete (Expression_pad.all,  1, 1);
-
-               declare
-                  Prior : an_Element := last_Element (the_Elements);
-               begin
-                  Prior.type_Qualifier := to_unbounded_String ("U");
-                  replace_Element (the_Elements, Last (the_Elements), Prior);
-               end;
-
-            elsif Element (Expression_pad.all, 1) = '('
-            then
-               delete (Expression_pad.all,  1, 1);
-
-               declare
-                  expression_Value : discrete.Integer;
-                  expression_Type  : unbounded_String;
-               begin
-                  resolve_c_integer_Expression_recursive (Expression_pad, known_Symbols, is_Single, expression_Value, expression_Type);
-                  append (the_Elements,  an_Element'(kind           => Value,
-                                                     value          => expression_Value,
-                                                     type_Qualifier => expression_Type));
-               end;
-
-            elsif      Length (Expression_pad.all) >= 3
-              and then Slice  (Expression_pad.all, 1, 3) = "<=>"
-            then   -- A three way comparison, whose result is an ordering (see 'Applied').
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"<=>"));
-               delete (Expression_pad.all,  1, 3);
-
-            elsif      Length (Expression_pad.all) >= 2
-              and then Slice  (Expression_pad.all, 1, 2) in "<=" | ">=" | "==" | "!="
-            then   -- A comparison, which is 1 or 0.
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => unbounded_Slice (Expression_pad.all, 1, 2)));
-               delete (Expression_pad.all,  1, 2);
-
-            elsif      Element (Expression_pad.all, 1) in '<' | '>'
-              and then not (         Length (Expression_pad.all) >= 2
-                            and then Element (Expression_pad.all, 2) = Element (Expression_pad.all, 1))     -- Not a shift.
-            then
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => unbounded_Slice (Expression_pad.all, 1, 1)));
-               delete (Expression_pad.all,  1, 1);
-
-            elsif Element (Expression_pad.all, 1) = '!'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"!"));
-
-            elsif Element (Expression_pad.all, 1) = '+'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"+"));
-
-            elsif Element (Expression_pad.all, 1) = '-'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"-"));
-
-            elsif Element (Expression_pad.all, 1) = '~'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"~"));
-
-
-            elsif Element (Expression_pad.all, 1) = '*'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"*"));
-
-
-            elsif Element (Expression_pad.all, 1) = '/'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"/"));
-
-            elsif Element (Expression_pad.all, 1) = '%'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"%"));
-
-            elsif Length (Expression_pad.all) >= 2 and then Slice (Expression_pad.all, 1, 2) = "||"
-            then
-               delete (Expression_pad.all,  1, 2);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"||"));
-
-            elsif Element (Expression_pad.all, 1) = '|'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"|"));
-
-            elsif Length (Expression_pad.all) >= 2 and then Slice (Expression_pad.all, 1, 2) = "&&"
-            then
-               delete (Expression_pad.all,  1, 2);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"&&"));
-
-            elsif Element (Expression_pad.all, 1) = '&'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"&"));
-
-            elsif Element (Expression_pad.all, 1) = '^'
-            then
-               delete (Expression_pad.all,  1, 1);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"^"));
-
-            elsif      Length (Expression_pad.all)       >= 7
-              and then Slice  (Expression_pad.all, 1, 7)  = "sizeof("
-            then
-               delete (Expression_pad.all,  1, 7);
-
-               declare
-                  Last         : constant Positive         := Index (Expression_pad.all, ")");
-                  sizeof_Slice : constant unbounded_String := unbounded_Slice (Expression_pad.all,  1,  Last - 1);
-               begin
-                  append (the_Elements,  an_Element'(kind  => Value,
-                                                     value => to_Integer (Long_Long_Integer (sizeof_Value (sizeof_Slice,
-                                                                                                           known_Symbols,
-                                                                                                           Namespace))),
-                                                     others => <>));
-                  delete (Expression_pad.all,  1, Last);
-               end;
-
-            elsif      Length (Expression_pad.all)       >= 2
-              and then Slice  (Expression_pad.all, 1, 2)  = "<<"
-            then
-               delete (Expression_pad.all,  1, 2);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +"<<"));
-
-            elsif      Length (Expression_pad.all)       >= 2
-              and then Slice  (Expression_pad.all, 1, 2)  = ">>"
-            then
-               delete (Expression_pad.all,  1, 2);
-               append (the_Elements,  an_Element'(kind  => Operator,
-                                                  code  => +">>"));
-
-            elsif Element (Expression_pad.all, 1) = ')'
-            then
-               delete (Expression_pad.all,  1, 1);
-               exit;                                                  -- nb: Exit loop to allow recursion to end.
-
-            elsif        (         Length (Expression_pad.all) >= 3                  -- A character ('A', '\n', L'\0'),
-                            and then Element (Expression_pad.all, 1) = ''')            -- which is the number of its position.
-                 or else (         Length (Expression_pad.all) >= 4
-                          and then Element (Expression_pad.all, 1) = 'L'
-                          and then Element (Expression_pad.all, 2) = ''')
-            then
-               declare
-                  First    : constant Positive := (if Element (Expression_pad.all, 1) = 'L' then 3 else 2);     -- Follows the opening quote.
-                  Last     : Natural  := First;
-                  Position : Long_Long_Integer;
-               begin
-                  if Element (Expression_pad.all, First) = '\'
-                  then   -- An escape.
-                     Last := First + 1;
-
-                     case Element (Expression_pad.all, Last)
-                     is
-                        when 'a'    => Position := 7;
-                        when 'b'    => Position := 8;
-                        when 't'    => Position := 9;
-                        when 'n'    => Position := 10;
-                        when 'v'    => Position := 11;
-                        when 'f'    => Position := 12;
-                        when 'r'    => Position := 13;
-                        when 'e'    => Position := 27;
-
-                        when '0' .. '7' =>     -- Octal digits.
-                           Position := 0;
-                           Last     := Last - 1;
-
-                           while Element (Expression_pad.all, Last + 1) in '0' .. '7'
-                           loop
-                              Last     := Last + 1;
-                              Position := Position * 8 + Character'Pos (Element (Expression_pad.all, Last)) - Character'Pos ('0');
-                           end loop;
-
-                        when 'x' =>            -- Hexadecimal digits.
-                           Position := 0;
-
-                           while Element (Expression_pad.all, Last + 1) in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F'
-                           loop
-                              Last     := Last + 1;
-                              Position := Position * 16 + Long_Long_Integer'Value ("16#" & Element (Expression_pad.all, Last) & "#");
-                           end loop;
-
-                        when others => Position := Character'Pos (Element (Expression_pad.all, Last));     -- A quote, or the like.
-                     end case;
-                  else
-                     Position := Character'Pos (Element (Expression_pad.all, First));
-                  end if;
-
-                  if Element (Expression_pad.all, Last + 1) /= '''
-                  then
-                     raise Constraint_Error with "A character of several characters is not worked out within an expression.";
-                  end if;
-
-                  append (the_Elements,  an_Element'(Kind   => Value,
-                                                     Value  => to_Integer (Position),
-                                                     others => <>));
-                  delete (Expression_pad.all,  1, Last + 1);
-               end;
-
-            elsif      Length (Expression_pad.all)       >= 3         -- A binary number ('0b110', of C++14).
-              and then Slice  (Expression_pad.all, 1, 2) in "0b" | "0B"
-              and then Element (Expression_pad.all, 3)   in '0' | '1'
-            then
-               declare
-                  Last  : Natural           := 2;
-                  Total : Long_Long_Integer := 0;
-               begin
-                  while      Last < Length (Expression_pad.all)
-                    and then Element (Expression_pad.all, Last + 1) in '0' | '1' | '''     -- A quote may separate the digits.
-                  loop
-                     Last := Last + 1;
-
-                     if Element (Expression_pad.all, Last) /= '''
-                     then
-                        Total := Total * 2 + (if Element (Expression_pad.all, Last) = '1' then 1 else 0);
-                     end if;
-                  end loop;
-
-                  append (the_Elements,  an_Element'(Kind  => Value,
-                                                     Value => to_Integer (Total),
-                                                     others => <>));
-                  delete (Expression_pad.all,  1, Last);
-               end;
-
-            elsif      Length (Expression_pad.all)       >= 2         -- Handle hex numbers.
-              and then Slice  (Expression_pad.all, 1, 2)  = "0x"      --
-            then
-               declare
-                  First : Natural;
-                  Last  : Natural;
-               begin
-                  find_Token (Expression_pad.all, to_Set ("0123456789xABCDEFabcdef"), Inside,  First, Last);
-
-                  append (the_Elements,  an_Element'(Kind  => Value,
-                                                     Value => to_Int (Slice (Expression_pad.all,  First, Last)),
-                                                     others => <>));
-                  delete (Expression_pad.all,  First, Last);
-               end;
-
-            elsif Slice (Expression_pad.all,  1, 1) (1) in '0' .. '9'
-            then   -- Handle decimal and octal numbers.
-               declare
-                  First : Natural;
-                  Last  : Natural;
-               begin
-                  find_Token (Expression_pad.all, to_Set ("0123456789"), Inside,  First, Last);
-
-                  append (the_Elements,  an_Element'(Kind  => Value,
-                                                     Value => to_Int (Slice (Expression_pad.all,  First, Last)),
-                                                     others => <>));
-                  delete (Expression_pad.all,  First, Last);
-               end;
-
-            else  -- Should be a symbol identifier. (A character is written within quotes, and is dealt with above: a lone
-                  -- letter was once taken for one, which gave the name of a function, or of another constant, a value.)
-               declare
-                  First      : Natural;
-                  Last       : Natural;
-                  the_Symbol : unbounded_String;
-               begin
-                  --  A name may be given with its scope ('RayPacketData::Size', as the core writes the dimension of an
-                  --  array which is a member of the class), so the scope operator is part of it.
-                  --
-                  find_Token (Expression_pad.all, to_Set ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789:"), Inside,  First, Last);
-                  the_Symbol := unbounded_Slice (Expression_pad.all,  First, Last);
-
-                  if        the_Symbol = "true"
-                    or else the_Symbol = "false"
-                  then   -- The C++ boolean literals.
-                     append (the_Elements,  an_Element'(Kind   => Value,
-                                                        Value  => to_Integer (if the_Symbol = "true" then 1 else 0),
-                                                        others => <>));
-                  else
-                     declare
-                        --  The name is sought within the namespace, then as it is written, and then by its last part,
-                        --  as a literal of an enumeration is known by its own name whatever scope it is named with.
-                        --
-                        Colons : constant Natural          := Index (the_Symbol, "::", Going => ada.Strings.Backward);
-                        Plain  : constant unbounded_String := (if Colons = 0 then the_Symbol
-                                                               else unbounded_Slice (the_Symbol, Colons + 2, Length (the_Symbol)));
-                        Key    : constant unbounded_String := (if    known_Symbols.contains (Namespace & the_Symbol) then Namespace & the_Symbol
-                                                               elsif known_Symbols.contains (the_Symbol)             then the_Symbol
-                                                               elsif known_Symbols.contains (Namespace & Plain)      then Namespace & Plain
-                                                               else  Plain);
-                     begin
-                        append (the_Elements,  an_Element'(kind  => Value,
-                                                           value => Element (known_Symbols, Key),     -- Raises where the name is not known.
-                                                           others => <>));
-                     end;
-                  end if;
-
-                  delete (Expression_pad.all,  First, Last);
-               end;
+               the_Whole := -the_Whole;
             end if;
-         end loop;
+         end if;
 
-         declare
-            the_Result : constant an_Element := Result_of (the_Elements'Access);
-         begin
-            expression_Value := the_Result.Value;
-            expression_Type  := the_Result.type_Qualifier;
-         end;
-      end resolve_c_integer_Expression_recursive;
+         if not holds (To, the_Whole)
+         then
+            raise Constraint_Error with "A real number is beyond the range of an integer type.";
+         end if;
+
+         return to_Value (the_Whole, To);
+      end;
+   end converted;
 
 
-      the_expression_Pad   : aliased  unbounded_String := +without_Casts (to_String (the_Expression), known_Symbols, Namespace);
-      is_Single            : constant Boolean          := Length (the_Expression) = 1;
-
-      the_expression_Value :          discrete.Integer;
-      the_expression_Type  :          unbounded_String;
-
+   function fits (the_Value : in a_Value;   the_Type : in a_standard_Type) return Boolean
+   is
    begin
-      resolve_c_integer_Expression_recursive (the_expression_Pad'Access,
-                                              known_Symbols,
-                                              is_Single,
-                                              the_expression_Value,
-                                              the_expression_Type);
+      if the_Value.is_Ordering
+      then
+         return False;
 
-      if the_expression_Type = "<=>"
-      then   -- An ordering which is not compared ('a <=> b', in brackets or not), which is no integer in C++.
-         raise Constraint_Error with "An ordering has no value which is an integer.";
+      elsif the_Value.its_Type in an_integer_Type
+      then
+         return          the_Type in a_real_Type
+                or else (the_Type /= a_bool and then holds (the_Type, the_Value.Whole))
+                or else (the_Type  = a_bool and then (the_Value.Whole = Zero or else the_Value.Whole = One));
+      else
+         return          the_Type in a_real_Type
+                and then rounded (the_Value.Real, the_Type) = the_Value.Real;
       end if;
 
-      return the_expression_Value;
-   end Value_of;
-
-
+   exception
+      when Constraint_Error =>
+         return False;
+   end fits;
 
 
    function real_Image (the_Value : in Long_Float) return String
@@ -1075,7 +382,7 @@ is
          ada.Long_Float_Text_IO.put (Buffer, the_Value, Aft => Significant - 1, Exp => 3);
 
          declare
-            the_Image : constant String := ada.Strings.fixed.Trim (Buffer, ada.Strings.Both);
+            the_Image : constant String := ada.Strings.fixed.Trim (Buffer, Both);
          begin
             if        Significant = 17                      -- Which always gives it back.
               or else Long_Float'Value (the_Image) = the_Value
@@ -1089,72 +396,182 @@ is
    end real_Image;
 
 
+   package long_double_IO is new ada.Text_IO.Float_IO (C.long_double);
 
-
-   function standard_Cast (type_Name : in String) return a_Cast
+   function real_Image (the_Value : in C.long_double) return String
    is
-      Name : constant String := ada.Strings.fixed.Trim (type_Name, ada.Strings.Both);
+      Buffer : String (1 .. 48);
    begin
-      if    Name = "float"                                 then   return to_Single;
-      elsif Name in "double" | "long double"               then   return to_Double;
-      elsif Name = "bool"                                  then   return to_Boolean;
-      elsif Name in "char"     | "signed char"   | "unsigned char"
-                  | "short"    | "unsigned short" | "int"  | "unsigned" | "unsigned int" | "signed" | "signed int"
-                  | "long"     | "unsigned long" | "long long" | "unsigned long long"
-                  | "size_t"   | "ptrdiff_t"     | "ssize_t"   | "intptr_t" | "uintptr_t"
-                  | "int8_t"   | "int16_t"       | "int32_t"   | "int64_t"
-                  | "uint8_t"  | "uint16_t"      | "uint32_t"  | "uint64_t"
-                  | "std::size_t" | "std::ptrdiff_t"         then   return to_Integer;
-      else                                                        return not_a_Type;
-      end if;
-   end standard_Cast;
+      for Significant in 18 .. 21
+      loop
+         long_double_IO.put (Buffer, the_Value, Aft => Significant - 1, Exp => 3);
+
+         declare
+            the_Image : constant String := ada.Strings.fixed.Trim (Buffer, Both);
+         begin
+            if        Significant = 21
+              or else C.long_double'Value (the_Image) = the_Value
+            then
+               return the_Image;
+            end if;
+         end;
+      end loop;
+
+      raise Program_Error;     -- Not reached.
+   end real_Image;
+
+
+   function Image (the_Value : in a_Value) return String
+   is (case the_Value.its_Type
+       is
+          when an_integer_Type    => Image (the_Value.Whole),
+          when a_float | a_double => real_Image (Long_Float (the_Value.Real)),
+          when a_long_double      => real_Image (the_Value.Real));
 
 
 
+   ------------------------------
+   --- sizeof_Value
+   --
 
-   function real_Value_of (the_Expression : in String;
-                           known_Reals    : in real_value_Maps  .Map;
-                           known_Integers : in symbol_value_Maps.Map;
-                           Namespace      : in unbounded_String;
-                           Cast_to        : access function (type_Name : in String) return a_Cast := null) return a_Real
+   function sizeof_Value (expression_Type : in unbounded_String;
+                          known_Values    : in value_Maps.Map;
+                          Scope           : in String := "") return Natural
    is
-      type a_Kind is (an_Integer, a_Single, a_Double);     -- The type of an operand in C, from the narrowest.
+      the_type_Text    : unbounded_String := expression_Type;
+      array_Multiplier : Positive         := 1;
 
-      type an_Operand is
-         record
-            Value : Long_Float;
-            Kind  : a_Kind;
-         end record;
+      required_sizeof_not_defined : exception;
 
+      procedure replace_All (the_Text : in out unbounded_String;   Pattern : in String;   By : in String)
+      is
+         Place : Natural := Index (the_Text, Pattern);
+      begin
+         while Place /= 0
+         loop
+            replace_Slice (the_Text, Place, Place + Pattern'Length - 1, By);
+            Place := (if Place + By'Length > Length (the_Text) then 0
+                      else Index (the_Text, Pattern, From => Place + By'Length));
+         end loop;
+      end replace_All;
+
+   begin
+      replace_All (the_type_Text,  "&", "");    -- Strip references, since they have no impact on size.
+
+      --  Calculate array_Multiplier.
+      --
+      while Tail (the_type_Text, 1) = "]"
+      loop
+         delete (the_type_Text,  Length (the_type_Text), Length (the_type_Text));
+
+         declare
+            Start           : constant Positive         := Index           (the_type_Text,  "[",        going => Backward);
+            array_size_Text : constant unbounded_String := unbounded_Slice (the_type_Text,  Start + 1,  Length (the_type_Text));
+            array_Size      : constant Natural          := Natural (Value (converted (Value_of (to_String (array_size_Text), known_Values, Scope),
+                                                                                      a_long).Whole));
+         begin
+            array_Multiplier := array_Multiplier * array_Size;
+
+            delete (the_type_Text,  Start,  Length (the_type_Text));
+         end;
+      end loop;
+
+      if Tail (the_type_Text, 1) = "*"
+      then
+         return system.Address'Size / system.storage_Unit * array_Multiplier;
+      end if;
+
+      declare
+         new_expression_Type :          unbounded_String := expression_Type;
+         space_Index         : constant Natural          := Index (new_expression_Type, " ");
+         the_Standard        : constant a_type_Meaning     := standard_Type (to_String (Trim (the_type_Text, Both)));
+      begin
+         if space_Index > 0
+         then
+            replace_Element (new_expression_Type, space_Index, '_');
+         end if;
+
+         if known_Values.contains ("sizeof_" & new_expression_Type)
+         then
+            return Natural (Value (known_Values.Element ("sizeof_" & new_expression_Type).Whole));
+
+         elsif the_Standard.Kind = a_known_Type
+         then
+            return Bytes (the_Standard.its_Type) * array_Multiplier;
+         else
+            log (+"Cannot determine size of " & new_expression_Type);
+            log ("Please add the following line to your swig interface file ('.i'), where <n> is the appropriate size");
+            log ( "%constant   int   sizeof_" & new_expression_Type & " = <n>;");
+
+            raise required_sizeof_not_defined with "sizeof_" & to_String (new_expression_Type);
+         end if;
+      end;
+   end sizeof_Value;
+
+
+
+   --------------
+   --- Evaluation
+   --
+
+   function Value_of (the_Expression : in String;
+                      known_Values   : in value_Maps.Map;
+                      Scope          : in String      := "";
+                      Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
+                      Reals_are      : in a_real_Type := a_double;
+                      is_Cpp         : in Boolean     := True) return a_Value
+   is
       Text  : constant String  := the_Expression;
       Place :          Natural := Text'First;
 
-      function is_name_Character (the_Character : in Character) return Boolean
-      is (the_Character in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | ':');
+      Quiet : Natural := 0;
+      --
+      --  Above 0 within an operand which C does not evaluate (that of '&&', '||' or '?:' which the other decides):
+      --  it is read, for its type and its end, and what cannot be worked out in it is no fault.
 
-      function Cast_of (type_Name : in String) return a_Cast
+      Nothing : constant a_Value := to_Value (Zero, an_int);     -- The value of what is not evaluated.
+
+
+      function refused (Why : in String) return a_Value
+      --
+      --  What cannot be worked out: raises, unless within an operand which is not evaluated.
+      --
       is
-         the_Cast : a_Cast := (if Cast_to = null then not_a_Type else Cast_to (type_Name));
       begin
-         if the_Cast = not_a_Type
+         if Quiet = 0
          then
-            the_Cast := standard_Cast (type_Name);
+            raise Constraint_Error with "'" & Text & "': " & Why & ".";
          end if;
 
-         return the_Cast;
-      end Cast_of;
+         return Nothing;
+      end refused;
 
-      function is_a_known_Value (the_Name : in String) return Boolean
-      is (        known_Reals   .contains (+the_Name) or else known_Reals   .contains (Namespace & the_Name)
-          or else known_Integers.contains (+the_Name) or else known_Integers.contains (Namespace & the_Name));
 
-      function cast (the_Cast : in a_Cast;   Value : in Long_Float;   is_Integer : in Boolean) return Long_Float
-      is (case the_Cast
+      procedure fail (Why : in String)
+        with No_Return
+      --
+      --  What cannot be read as an expression at all.
+      --
+      is
+      begin
+         raise Constraint_Error with "'" & Text & "': " & Why & ".";
+      end fail;
+
+
+      function is_name_Start (the_Character : in Character) return Boolean
+      is (the_Character in 'a' .. 'z' | 'A' .. 'Z' | '_');
+
+      function is_name_Character (the_Character : in Character) return Boolean
+      is (the_Character in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
+
+      function digit_Value (the_Character : in Character) return Natural
+      is (case the_Character
           is
-             when to_Integer => (if is_Integer then Value else Long_Float'Truncation (Value)),
-             when to_Boolean => (if Value /= 0.0 then 1.0 else 0.0),
-             when to_Single  => Long_Float (Float (Value)),
-             when others     => Value);
+             when '0' .. '9' => Character'Pos (the_Character) - Character'Pos ('0'),
+             when 'a' .. 'f' => Character'Pos (the_Character) - Character'Pos ('a') + 10,
+             when 'A' .. 'F' => Character'Pos (the_Character) - Character'Pos ('A') + 10,
+             when others     => Natural'Last);
+
 
       procedure skip_Spaces
       is
@@ -1165,6 +582,19 @@ is
          end loop;
       end skip_Spaces;
 
+
+      function next_is (the_Token : in String) return Boolean
+      --
+      --  Whether the token is next, after any spaces.
+      --
+      is
+      begin
+         skip_Spaces;
+         return          Place + the_Token'Length - 1 <= Text'Last
+                and then Text (Place .. Place + the_Token'Length - 1) = the_Token;
+      end next_is;
+
+
       function next_Character return Character
       is
       begin
@@ -1173,360 +603,1149 @@ is
       end next_Character;
 
 
-      function applied (Operator : in Character;   Left, Right : in an_Operand) return an_Operand
+      function Character_after (the_Place : in Natural) return Character
       --
-      --  The operator applied to the two operands, in the type of the wider, as C applies it.
-      --
-      is
-         Kind : constant a_Kind := a_Kind'Max (Left.Kind, Right.Kind);
-      begin
-         if Operator = '/' and then Right.Value = 0.0
-         then
-            raise Constraint_Error with "'" & Text & "' divides by zero.";
-         end if;
-
-         case Kind
-         is
-            when an_Integer =>
-               return (case Operator
-                       is
-                          when '+'    => (Left.Value + Right.Value, Kind),
-                          when '-'    => (Left.Value - Right.Value, Kind),
-                          when '*'    => (Left.Value * Right.Value, Kind),
-                          when others => (Long_Float'Truncation (Left.Value / Right.Value), Kind));
-
-            when a_Single =>
-               declare
-                  L : constant Float := Float (Left .Value);     -- An integer is converted to the 'float', as C converts it.
-                  R : constant Float := Float (Right.Value);
-               begin
-                  return (case Operator
-                          is
-                             when '+'    => (Long_Float (L + R), Kind),
-                             when '-'    => (Long_Float (L - R), Kind),
-                             when '*'    => (Long_Float (L * R), Kind),
-                             when others => (Long_Float (L / R), Kind));
-               end;
-
-            when a_Double =>
-               return (case Operator
-                       is
-                          when '+'    => (Left.Value + Right.Value, Kind),
-                          when '-'    => (Left.Value - Right.Value, Kind),
-                          when '*'    => (Left.Value * Right.Value, Kind),
-                          when others => (Left.Value / Right.Value, Kind));
-         end case;
-      end applied;
-
-
-      function cast (the_Cast : in a_Cast;   the_Operand : in an_Operand) return an_Operand
-      is (case the_Cast
-          is
-             when to_Integer | to_Boolean => (cast (the_Cast, the_Operand.Value, the_Operand.Kind = an_Integer), an_Integer),
-             when to_Single               => (cast (the_Cast, the_Operand.Value, False),                          a_Single),
-             when to_Double               => (the_Operand.Value,                                                  a_Double),
-             when not_a_Type              => the_Operand);
-
-
-      function Sum return an_Operand;
-
-      function Factor return an_Operand;
-
-
-      function next_starts_an_Operand (After : in Positive) return Boolean
-      --
-      --  Whether what follows 'After' begins an operand, as what follows a cast does.
+      --  The first character after the place which is no space, or a nul.
       --
       is
-         Next : Positive := After;
+         Next : Natural := the_Place + 1;
       begin
          while Next <= Text'Last and then Text (Next) = ' '
          loop
             Next := Next + 1;
          end loop;
 
-         return Next <= Text'Last and then Text (Next) in '0' .. '9' | '.' | 'a' .. 'z' | 'A' .. 'Z' | '_' | '(' | '-' | '+';
-      end next_starts_an_Operand;
+         return (if Next > Text'Last then ASCII.NUL else Text (Next));
+      end Character_after;
 
 
-      function Number return an_Operand
+      function Meaning_of (type_Name : in String) return a_type_Meaning
       --
-      --  A literal of decimal digits, with its fraction, exponent and suffix ('2', '0.5', '1e-6', '2.5f', '10UL').
-      --  A real literal is a 'double' unless it has the suffix of a 'float' ('l' gives a 'long double', which is
-      --  taken for a 'double').
+      --  What the name of a type means: as its user says, or as C says.
       --
       is
-         First : constant Positive := Place;
-         Kind  :          a_Kind   := an_Integer;
+         Name     : constant String := ada.Strings.fixed.Trim (type_Name, Both);
+         Standard : constant a_type_Meaning := standard_Type (Name);
+         By_user  : constant a_type_Meaning := (if Type_of = null then (not_a_Type, an_int) else Type_of (Name));
       begin
-         while Place <= Text'Last and then Text (Place) in '0' .. '9' | '.'
-         loop
-            if Text (Place) = '.' then   Kind := a_Double;   end if;
-            Place := Place + 1;
-         end loop;
+         return (if By_user.Kind /= not_a_Type then By_user else Standard);
+      end Meaning_of;
 
-         if Place <= Text'Last and then Text (Place) in 'e' | 'E'
-         then
-            Kind  := a_Double;
-            Place := Place + 1;
 
-            if Place <= Text'Last and then Text (Place) in '+' | '-' then   Place := Place + 1;   end if;
+      function Known (the_Name : in String;   is_Found : out Boolean) return a_Value
+      --
+      --  The value which is known by the name: within the scope, within each scope which holds that one, and as it is
+      --  written; and then likewise by its last part alone.
+      --
+      is
+         Written : constant String  := (if         the_Name'Length > 2
+                                          and then the_Name (the_Name'First .. the_Name'First + 1) = "::"
+                                        then the_Name (the_Name'First + 2 .. the_Name'Last)
+                                        else the_Name);
+         Colons  : constant Natural := ada.Strings.fixed.Index (Written, "::", Going => Backward);
+         Plain   : constant String  := (if Colons = 0 then Written else Written (Colons + 2 .. Written'Last));
 
-            while Place <= Text'Last and then Text (Place) in '0' .. '9'
+         function Sought (Name : in String;   is_Found : out Boolean) return a_Value
+         is
+            Within : unbounded_String := +Scope;
+         begin
             loop
-               Place := Place + 1;
+               if known_Values.contains (Within & Name)
+               then
+                  is_Found := True;
+                  return known_Values.Element (Within & Name);
+               end if;
+
+               exit when Length (Within) = 0;
+
+               declare     -- The scope which holds this one: 'a::b::' is within 'a::'.
+                  Outer : constant Natural := (if Length (Within) <= 2 then 0
+                                               else Index (Within, "::", From => Length (Within) - 2, Going => Backward));
+               begin
+                  Within := (if Outer = 0 then null_unbounded_String else unbounded_Slice (Within, 1, Outer + 1));
+               end;
             end loop;
+
+            is_Found := False;
+            return Nothing;
+         end Sought;
+
+      begin
+         return Result : a_Value := Sought (Written, is_Found)
+         do
+            if         not is_Found
+              and then Plain /= Written
+            then
+               Result := Sought (Plain, is_Found);
+            end if;
+         end return;
+      end Known;
+
+
+      function is_Known (the_Name : in String) return Boolean
+      is
+         is_Found : Boolean;
+         Unused   : constant a_Value := Known (the_Name, is_Found) with Unreferenced;
+      begin
+         return is_Found;
+      end is_Known;
+
+
+      function cast (the_Value : in a_Value;   To : in a_type_Meaning) return a_Value
+      --
+      --  A cast to a type of which no more is known leaves the value as it is.
+      --
+      is
+      begin
+         if the_Value.is_Ordering
+         then
+            return refused ("an ordering is only compared");
+
+         elsif To.Kind /= a_known_Type
+         then
+            return the_Value;
          end if;
 
-         declare
-            Digits_Text : constant String := Text (First .. Place - 1);
-         begin
-            if         Place <= Text'Last
-              and then Text (Place) in 'f' | 'F'
-              and then Kind = a_Double
-            then
-               Kind  := a_Single;
-               Place := Place + 1;
-            end if;
+         return converted (the_Value, To.its_Type);
 
-            while Place <= Text'Last and then Text (Place) in 'u' | 'U' | 'l' | 'L'     -- That of an integer, or of a 'long double'.
-            loop
-               Place := Place + 1;
-            end loop;
+      exception
+         when Constraint_Error =>
+            return refused ("a cast is of a value which the type does not hold");
+      end cast;
 
-            if Place <= Text'Last and then is_name_Character (Text (Place))
+
+      -------------
+      --- Operators
+      --
+
+      function as_Truth (the_Truth : in Boolean) return a_Value
+      is (to_Value ((if the_Truth then One else Zero), (if is_Cpp then a_bool else an_int)));
+
+
+      function is_Zero (the_Value : in a_Value) return Boolean
+      is (if is_Integer (the_Value) then the_Value.Whole = Zero else the_Value.Real = 0.0);
+
+
+      function worked_Out (Operator : in Character;   Left, Right : in Real;   the_Type : in a_real_Type) return Real
+      --
+      --  An operation of two real numbers, in the type in which C works it out (on a machine whose 'FLT_EVAL_METHOD'
+      --  is 0, as x86-64 and AArch64 are).
+      --
+      is
+      begin
+         case the_Type
+         is
+            when a_float =>
+               declare
+                  L : constant Float := Float (Left);
+                  R : constant Float := Float (Right);
+               begin
+                  return Real (Float'(case Operator is when '+' => L + R, when '-' => L - R, when '*' => L * R, when others => L / R));
+               end;
+
+            when a_double =>
+               declare
+                  L : constant Long_Float := Long_Float (Left);
+                  R : constant Long_Float := Long_Float (Right);
+               begin
+                  return Real (Long_Float'(case Operator is when '+' => L + R, when '-' => L - R, when '*' => L * R, when others => L / R));
+               end;
+
+            when a_long_double =>
+               return (case Operator is when '+' => Left + Right, when '-' => Left - Right, when '*' => Left * Right, when others => Left / Right);
+         end case;
+      end worked_Out;
+
+
+      function applied (Operator : in String;   Left, Right : in a_Value) return a_Value
+      --
+      --  The operator of two operands, each of which is converted to the type in which C works the operation out.
+      --
+      is
+         is_a_Comparison : constant Boolean := Operator in "<" | ">" | "<=" | ">=" | "==" | "!=";
+      begin
+         --  The three way comparison of C++20 ('4 <=> 2') is an ordering, of which -1, 0 and 1 stand for less, equal and
+         --  greater, and which C++ allows only to be compared ('(4 <=> 2) > 0', which is so 1 > 0).
+         --
+         if        (Left.is_Ordering or else Right.is_Ordering)
+           and then not is_a_Comparison
+         then
+            return refused ("an ordering is only compared");
+         end if;
+
+         if Operator in "<<" | ">>"
+         then
+            if not (is_Integer (Left) and then is_Integer (Right))
             then
-               raise Constraint_Error with "'" & Text & "' has a number which is not decimal.";
+               return refused ("a shift is of integers");
             end if;
 
             declare
-               the_Literal : constant String := (if Digits_Text (Digits_Text'First) = '.' then "0" else "")
-                                                & Digits_Text
-                                                & (if Digits_Text (Digits_Text'Last) = '.' then "0" else "");
+               the_Type : constant a_standard_Type := promoted (Left.its_Type);     -- That of the left operand alone.
+               the_Left : constant discrete.Integer := wrapped (Left.Whole, the_Type);
             begin
-               return (Value => (if Kind = a_Single then Long_Float (Float'Value (the_Literal))     -- Rounded once, as C rounds
-                                                    else Long_Float'Value (the_Literal)),           -- it, and not through a 'double'.
-                       Kind  => Kind);
+               if        Right.Whole < Zero
+                 or else not (Right.Whole < to_Integer (long_long_Integer (Bits (the_Type))))
+               then
+                  return refused ("a shift is by a count which C does not define");
+               end if;
+
+               declare
+                  the_Power : constant discrete.Integer := Power_of_two (Natural (Value (Right.Whole)));
+               begin
+                  return to_Value ((if Operator = "<<" then the_Left * the_Power
+                                                       else div (the_Left, the_Power, Round => Down)),     -- Which rounds down, where
+                                   the_Type);                                                              -- '/' rounds towards zero.
+               end;
             end;
+         end if;
+
+         if Operator in "&&" | "||"
+         then
+            return as_Truth (if Operator = "&&" then not is_Zero (Left) and then not is_Zero (Right)
+                                                else not is_Zero (Left) or else  not is_Zero (Right));
+         end if;
+
+         declare
+            the_Type : constant a_standard_Type := common_Type (Left.its_Type, Right.its_Type);
+            L        : constant a_Value         := (if Left .is_Ordering then Left  else converted (Left,  the_Type));
+            R        : constant a_Value         := (if Right.is_Ordering then Right else converted (Right, the_Type));
+         begin
+            if is_a_Comparison or else Operator = "<=>"
+            then
+               declare
+                  is_Less  : constant Boolean := (if the_Type in a_real_Type then L.Real < R.Real else L.Whole < R.Whole);
+                  is_Equal : constant Boolean := (if the_Type in a_real_Type then L.Real = R.Real else L.Whole = R.Whole);
+               begin
+                  if    Operator = "<=>" then return (its_Type    => an_int,
+                                                      Whole       => to_Integer (if is_Less then -1 elsif is_Equal then 0 else 1),
+                                                      Real        => 0.0,
+                                                      is_Ordering => True);
+                  elsif Operator = "<"   then return as_Truth (is_Less);
+                  elsif Operator = "<="  then return as_Truth (is_Less or else is_Equal);
+                  elsif Operator = ">"   then return as_Truth (not is_Less and then not is_Equal);
+                  elsif Operator = ">="  then return as_Truth (not is_Less);
+                  elsif Operator = "=="  then return as_Truth (is_Equal);
+                  else                        return as_Truth (not is_Equal);
+                  end if;
+               end;
+            end if;
+
+            if the_Type in a_real_Type
+            then
+               if Operator not in "+" | "-" | "*" | "/"
+               then
+                  return refused ("'" & Operator & "' is of integers");
+
+               elsif Operator = "/" and then R.Real = 0.0
+               then
+                  return refused ("a division is by zero");
+               end if;
+
+               return to_Value (worked_Out (Operator (Operator'First), L.Real, R.Real, the_Type), the_Type);
+            end if;
+
+            if Operator in "/" | "%" and then R.Whole = Zero
+            then
+               return refused ("a division is by zero");
+            end if;
+
+            return to_Value ((if    Operator = "*" then L.Whole * R.Whole
+                              elsif Operator = "/" then L.Whole / R.Whole                           -- Which rounds towards zero,
+                              elsif Operator = "%" then L.Whole - (L.Whole / R.Whole) * R.Whole     -- as does its remainder.
+                              elsif Operator = "+" then L.Whole + R.Whole
+                              elsif Operator = "-" then L.Whole - R.Whole
+                              elsif Operator = "&" then L.Whole and R.Whole
+                              elsif Operator = "^" then L.Whole xor R.Whole
+                              else                      L.Whole or  R.Whole),
+                             the_Type);
+         end;
+
+      exception
+         when Constraint_Error =>
+            if Quiet = 0
+            then
+               raise;
+            end if;
+
+            return Nothing;
+      end applied;
+
+
+      ------------
+      --- Operands
+      --
+
+      function Conditional return a_Value;
+      function Unary       return a_Value;
+
+
+      function Number return a_Value
+      --
+      --  A literal: a whole number which is decimal, octal ('017'), hexadecimal ('0x1F') or binary ('0b101'), or a real
+      --  one with a fraction or an exponent ('.5', '5.', '1e-6', '0x1.8p3'), with its suffix. A quote may separate its
+      --  digits ('1'000'000', of C++14).
+      --
+      is
+         First   : constant Positive := Place;
+         Base    :          Positive := 10;
+         is_Real :          Boolean  := False;
+         Digits_only : unbounded_String;     -- The digits, less the mark of their base and any quotes.
+
+         procedure take_Digits (of_Base : in Positive)
+         is
+         begin
+            while      Place <= Text'Last
+              and then (        digit_Value (Text (Place)) < of_Base
+                        or else (         Text (Place) = '''
+                                 and then Place < Text'Last
+                                 and then Place > First
+                                 and then digit_Value (Text (Place - 1)) < of_Base
+                                 and then digit_Value (Text (Place + 1)) < of_Base))
+            loop
+               if Text (Place) /= '''
+               then
+                  append (Digits_only, Text (Place));
+               end if;
+
+               Place := Place + 1;
+            end loop;
+         end take_Digits;
+
+         Fraction_from : Natural := 0;     -- The place in 'Digits_only' of the first digit after the point.
+         Exponent      : Integer := 0;
+      begin
+         if         Place < Text'Last
+           and then Text (Place) = '0'
+           and then Text (Place + 1) in 'x' | 'X'
+         then
+            Base  := 16;
+            Place := Place + 2;
+
+         elsif      Place < Text'Last
+           and then Text (Place) = '0'
+           and then Text (Place + 1) in 'b' | 'B'
+         then
+            Base  := 2;
+            Place := Place + 2;
+         end if;
+
+         take_Digits (Base);     -- One which is octal is read as decimal, and its digits are looked at below.
+
+         if         Place <= Text'Last
+           and then Text (Place) = '.'
+           and then Base in 10 | 16
+         then
+            is_Real       := True;
+            Place         := Place + 1;
+            Fraction_from := Length (Digits_only) + 1;
+            take_Digits (Base);
+         end if;
+
+         if Length (Digits_only) = 0
+         then
+            fail ("a number has no digits");
+         end if;
+
+         if         Place <= Text'Last
+           and then (        (Base = 10 and then Text (Place) in 'e' | 'E')
+                     or else (Base = 16 and then Text (Place) in 'p' | 'P'))
+         then
+            declare
+               Sign  : Integer  := 1;
+               Start : Positive;
+            begin
+               is_Real := True;
+               Place   := Place + 1;
+
+               if Place <= Text'Last and then Text (Place) in '+' | '-'
+               then
+                  Sign  := (if Text (Place) = '-' then -1 else 1);
+                  Place := Place + 1;
+               end if;
+
+               Start := Place;
+
+               while Place <= Text'Last and then Text (Place) in '0' .. '9'
+               loop
+                  Place := Place + 1;
+               end loop;
+
+               if Place = Start or else Place - Start > 6
+               then
+                  fail ("a number has an exponent which is not read");
+               end if;
+
+               Exponent := Sign * Integer'Value (Text (Start .. Place - 1));
+            end;
+
+         elsif is_Real and then Base = 16
+         then
+            fail ("a hexadecimal real number has no exponent");
+         end if;
+
+         if is_Real
+         then
+            declare
+               the_Type : a_real_Type := Reals_are;     -- Unless its suffix says another.
+               the_Real : Real;
+            begin
+               if    Place <= Text'Last and then Text (Place) in 'f' | 'F' then   the_Type := a_float;         Place := Place + 1;
+               elsif Place <= Text'Last and then Text (Place) in 'l' | 'L' then   the_Type := a_long_double;   Place := Place + 1;
+               end if;
+
+               if Place <= Text'Last and then (is_name_Character (Text (Place)) or else Text (Place) = '.')
+               then
+                  fail ("a number is not one of C");
+               end if;
+
+               begin
+                  if Base = 16
+                  then   -- Its digits are a whole number, scaled by a power of two.
+                     declare
+                        Mantissa : discrete.Integer := Zero;
+                        Scale    : constant Integer := Exponent - (if Fraction_from = 0 then 0
+                                                                   else 4 * (Length (Digits_only) - Fraction_from + 1));
+                     begin
+                        for Each of to_String (Digits_only)
+                        loop
+                           Mantissa := Mantissa * to_Integer (16) + to_Integer (long_long_Integer (digit_Value (Each)));
+                        end loop;
+
+                        the_Real := Real'Scaling (as_Real (Mantissa), Scale);
+                     end;
+                  else
+                     declare     -- As Ada writes it, which reads it with one rounding, to the type of the literal.
+                        the_Digits  : constant String := to_String (Digits_only);
+                        the_Whole   : constant String := (if Fraction_from = 0 then the_Digits else the_Digits (1 .. Fraction_from - 1));
+                        the_Part    : constant String := (if Fraction_from = 0 then ""         else the_Digits (Fraction_from .. the_Digits'Last));
+                        the_Literal : constant String :=   (if the_Whole = "" then "0" else the_Whole)
+                                                         & "."
+                                                         & (if the_Part  = "" then "0" else the_Part)
+                                                         & "E" & ada.Strings.fixed.Trim (Exponent'Image, Left);
+                     begin
+                        the_Real := (case the_Type
+                                     is
+                                        when a_float       => Real (Float     'Value (the_Literal)),
+                                        when a_double      => Real (Long_Float'Value (the_Literal)),
+                                        when a_long_double => Real'Value (the_Literal));
+                     end;
+                  end if;
+
+                  return to_Value (the_Real, the_Type);
+
+               exception
+                  when Constraint_Error =>
+                     fail ("a number is beyond the range of its type");
+               end;
+            end;
+         end if;
+
+         --  A whole number. One which begins with a zero and has more digits is octal.
+         --
+         declare
+            the_Digits  : constant String := to_String (Digits_only);
+            is_Octal    : constant Boolean := Base = 10 and then the_Digits'Length > 1 and then the_Digits (1) = '0';
+            the_Base    : constant Positive := (if is_Octal then 8 else Base);
+            the_Whole   : discrete.Integer := Zero;
+            is_Unsigned : Boolean := False;
+            Longs       : Natural := 0;
+         begin
+            for Each of the_Digits
+            loop
+               if digit_Value (Each) >= the_Base
+               then
+                  fail ("a number has a digit which is beyond its base");
+               end if;
+
+               the_Whole := the_Whole * to_Integer (long_long_Integer (the_Base)) + to_Integer (long_long_Integer (digit_Value (Each)));
+            end loop;
+
+            while Place <= Text'Last and then Text (Place) in 'u' | 'U' | 'l' | 'L' | 'z' | 'Z'
+            loop
+               if    Text (Place) in 'u' | 'U' then   is_Unsigned := True;
+               elsif Text (Place) in 'z' | 'Z' then   Longs := Natural'Max (Longs, 1);     -- That of a 'size_t', of C++23.
+               else                                   Longs := Longs + 1;
+               end if;
+
+               Place := Place + 1;
+            end loop;
+
+            if Place <= Text'Last and then (is_name_Character (Text (Place)) or else Text (Place) = '.')
+            then
+               fail ("a number is not one of C");
+            end if;
+
+            --  It is of the first type which holds it, of those which its suffix and its base allow: a decimal
+            --  number with no 'u' is of a signed type alone.
+            --
+            for Each in an_integer_Type range an_int .. an_unsigned_long_long
+            loop
+               if         holds (Each, the_Whole)
+                 and then (if is_Unsigned then not is_Signed (Each))
+                 and then (is_Signed (Each) or else is_Unsigned or else the_Base /= 10)
+                 and then (case Longs is when 0 => True, when 1 => Each >= a_long, when others => Each >= a_long_long)
+               then
+                  return to_Value (the_Whole, Each);
+               end if;
+            end loop;
+
+            if holds (an_unsigned_long_long, the_Whole)     -- A decimal number which only that type holds, as GCC takes it.
+            then
+               return to_Value (the_Whole, an_unsigned_long_long);
+            end if;
+
+            fail ("a number is beyond the range of every type");
          end;
       end Number;
 
 
-      function Named return an_Operand
+      function a_Character return a_Value
       --
-      --  The value of a name, sought with the namespace ahead of it, as it is written, and by its last part.
+      --  A character within quotes ('A', '\n', '\x41', L'a'), which is the number of its position. One of several
+      --  characters ('ab') is an 'int', in which GCC places the first highest.
+      --
+      is
+         the_Type : an_integer_Type := a_char;
+         Count    : Natural := 0;
+         Packed   : discrete.Integer := Zero;
+         Position : discrete.Integer;
+      begin
+         if    next_is ("u8'") then   Place := Place + 2;   the_Type := a_char;                -- Its prefix says its type.
+         elsif next_is ("L'")  then   Place := Place + 1;   the_Type := an_int;                -- A 'wchar_t'.
+         elsif next_is ("u'")  then   Place := Place + 1;   the_Type := an_unsigned_short;
+         elsif next_is ("U'")  then   Place := Place + 1;   the_Type := an_unsigned_int;
+         end if;
+
+         Place := Place + 1;     -- The quote.
+
+         loop
+            if Place > Text'Last
+            then
+               fail ("a character has no closing quote");
+            end if;
+
+            exit when Text (Place) = ''';
+
+            if Text (Place) = '\'
+            then
+               Place := Place + 1;
+
+               if Place > Text'Last
+               then
+                  fail ("a character has no closing quote");
+               end if;
+
+               case Text (Place)
+               is
+                  when 'a' => Position := to_Integer (7);    Place := Place + 1;
+                  when 'b' => Position := to_Integer (8);    Place := Place + 1;
+                  when 't' => Position := to_Integer (9);    Place := Place + 1;
+                  when 'n' => Position := to_Integer (10);   Place := Place + 1;
+                  when 'v' => Position := to_Integer (11);   Place := Place + 1;
+                  when 'f' => Position := to_Integer (12);   Place := Place + 1;
+                  when 'r' => Position := to_Integer (13);   Place := Place + 1;
+                  when 'e' => Position := to_Integer (27);   Place := Place + 1;
+
+                  when '0' .. '7' =>     -- Up to three octal digits.
+                     Position := Zero;
+
+                     for Each in 1 .. 3
+                     loop
+                        exit when Place > Text'Last or else Text (Place) not in '0' .. '7';
+                        Position := Position * to_Integer (8) + to_Integer (long_long_Integer (digit_Value (Text (Place))));
+                        Place    := Place + 1;
+                     end loop;
+
+                  when 'x' | 'u' | 'U' =>     -- Hexadecimal digits.
+                     Position := Zero;
+                     Place    := Place + 1;
+
+                     while Place <= Text'Last and then digit_Value (Text (Place)) < 16
+                     loop
+                        Position := Position * to_Integer (16) + to_Integer (long_long_Integer (digit_Value (Text (Place))));
+                        Place    := Place + 1;
+                     end loop;
+
+                  when others =>     -- A quote, a backslash, or the like.
+                     Position := to_Integer (Character'Pos (Text (Place)));
+                     Place    := Place + 1;
+               end case;
+            else
+               Position := to_Integer (Character'Pos (Text (Place)));
+               Place    := Place + 1;
+            end if;
+
+            Count  := Count + 1;
+            Packed := Packed * to_Integer (256) + wrapped (Position, an_unsigned_char);
+         end loop;
+
+         Place := Place + 1;     -- The closing quote.
+
+         if Count = 0
+         then
+            fail ("a character has nothing between its quotes");
+
+         elsif Count = 1
+         then   -- A plain one has the sign which a 'char' has, and in C is that number as an 'int'.
+            return (if is_Cpp or else the_Type /= a_char then to_Value (Position, the_Type)
+                                                         else converted (to_Value (Position, a_char), an_int));
+
+         elsif Count <= 4 and then the_Type = a_char
+         then
+            return to_Value (Packed, an_int);
+         end if;
+
+         fail ("a character is of more characters than are worked out");
+      end a_Character;
+
+
+      function Bracketed return a_Value
+      --
+      --  An expression within brackets, of which the opening one is next.
+      --
+      is
+      begin
+         Place := Place + 1;
+
+         return Result : constant a_Value := Conditional
+         do
+            if next_Character /= ')'
+            then
+               fail ("a bracket is not closed");
+            end if;
+
+            Place := Place + 1;
+         end return;
+      end Bracketed;
+
+
+      function closing_Bracket (Open : in Positive;   Opens, Closes : in Character) return Natural
+      --
+      --  The place of the bracket which closes the one at 'Open', or 0.
+      --
+      is
+         Depth : Natural := 0;
+      begin
+         for Each in Open .. Text'Last
+         loop
+            if    Text (Each) = Opens  then   Depth := Depth + 1;
+            elsif Text (Each) = Closes then   Depth := Depth - 1;
+            end if;
+
+            if Depth = 0
+            then
+               return Each;
+            end if;
+         end loop;
+
+         return 0;
+      end closing_Bracket;
+
+
+      function Size_of return a_Value
+      --
+      --  'sizeof', of a type in brackets or of an operand, whose type it is the size of: a 'size_t'. The operand is
+      --  not evaluated.
+      --
+      is
+         function Size_of_Operand return a_Value
+         is
+            the_Operand : a_Value;
+         begin
+            Quiet       := Quiet + 1;
+            the_Operand := Unary;
+            Quiet       := Quiet - 1;
+
+            return to_Value (long_long_Integer (Bytes (the_Operand.its_Type)), an_unsigned_long);
+         end Size_of_Operand;
+
+      begin
+         if next_Character /= '('
+         then
+            return Size_of_Operand;
+         end if;
+
+         declare
+            Open     : constant Positive := Place;
+            Close    : constant Natural  := closing_Bracket (Open, '(', ')');
+            the_Type : constant String   := (if Close = 0 then "" else ada.Strings.fixed.Trim (Text (Open + 1 .. Close - 1), Both));
+            Space    : constant Natural  := ada.Strings.fixed.Index (the_Type, " ");
+            the_Key  :          unbounded_String := +the_Type;     -- As 'sizeof_Value' seeks the size which an interface file states.
+         begin
+            if Close = 0
+            then
+               fail ("a bracket is not closed");
+            end if;
+
+            if Space /= 0
+            then
+               replace_Element (the_Key, Space - the_Type'First + 1, '_');
+            end if;
+
+            if Meaning_of (the_Type).Kind = a_known_Type
+            then
+               Place := Close + 1;
+               return to_Value (long_long_Integer (Bytes (Meaning_of (the_Type).its_Type)), an_unsigned_long);
+
+            elsif      the_Type /= ""
+              and then (        known_Values.contains ("sizeof_" & the_Key)
+                        or else the_Type (the_Type'Last) in '*' | ']'
+                        or else (         (for all Each of the_Type => is_name_Character (Each) or else Each in ':' | ' ')
+                                 and then not is_Known (the_Type)))
+            then   -- A type whose size is stated, a pointer, an array, or a type which is not known, of which 'sizeof_Value'
+               Place := Close + 1;     -- says what an interface file may state.
+               return to_Value (long_long_Integer (sizeof_Value (+the_Type, known_Values, Scope)), an_unsigned_long);
+            end if;
+         end;
+
+         return Size_of_Operand;     -- An operand in brackets ('sizeof (x + 1)').
+      end Size_of;
+
+
+      function Named return a_Value
+      --
+      --  What begins with a name: a known value, 'true' or 'false', 'sizeof', or a cast which is named
+      --  ('static_cast<T> (x)') or is in the form of a call ('float (x)', 'unsigned long (x)').
       --
       is
          First : constant Positive := Place;
+
+         procedure take_Name
+         is
+         begin
+            while      Place <= Text'Last
+              and then (        is_name_Character (Text (Place))
+                        or else (         Text (Place) = ':'
+                                 and then Place < Text'Last
+                                 and then Text (Place + 1) = ':'
+                                 and then Place + 1 < Text'Last
+                                 and then is_name_Start (Text (Place + 2))))
+            loop
+               Place := Place + (if Text (Place) = ':' then 2 else 1);
+            end loop;
+         end take_Name;
+
       begin
-         while Place <= Text'Last and then is_name_Character (Text (Place))
-         loop
-            Place := Place + 1;
-         end loop;
+         if next_is ("::")
+         then
+            Place := Place + 2;
+         end if;
+
+         take_Name;
 
          --  A type of more than one word ('unsigned long (x)', 'long double (x)').
          --
          while      Place <= Text'Last
            and then Text (Place) = ' '
-           and then standard_Cast (Text (First .. Place - 1)) /= not_a_Type
+           and then standard_Type (Text (First .. Place - 1)).Kind = a_known_Type
          loop
             declare
-               Next : Positive := Place;
+               Before : constant Positive := Place;
             begin
-               while Next <= Text'Last and then Text (Next) = ' ' loop   Next := Next + 1;   end loop;
+               skip_Spaces;
 
                declare
-                  Last : Natural := Next;
+                  Next : constant Positive := Place;
                begin
-                  while Last <= Text'Last and then is_name_Character (Text (Last)) loop   Last := Last + 1;   end loop;
-                  exit when Last = Next or else standard_Cast (Text (First .. Place - 1) & " " & Text (Next .. Last - 1)) = not_a_Type;
-                  Place := Last;
+                  take_Name;
+
+                  if        Place = Next
+                    or else standard_Type (Text (First .. Place - 1)).Kind /= a_known_Type
+                  then
+                     Place := Before;
+                     exit;
+                  end if;
                end;
             end;
          end loop;
 
          declare
-            the_Name : constant String  := ada.Strings.fixed.Trim (Text (First .. Place - 1), ada.Strings.Both);
+            the_Name : constant String := Text (First .. Place - 1);
          begin
-            --  A cast which is named ('static_cast<float> (x)'): its type in angle brackets, and its operand in brackets.
-            --
-            if the_Name in "static_cast" | "reinterpret_cast" | "const_cast"
+            if the_Name = ""
+            then
+               fail ("a name is expected");
+
+            elsif the_Name in "true" | "false"
+            then
+               return to_Value ((if the_Name = "true" then One else Zero), a_bool);
+
+            elsif the_Name = "sizeof"
+            then
+               return Size_of;
+
+            elsif the_Name in "static_cast" | "reinterpret_cast" | "const_cast" | "dynamic_cast"
             then
                if next_Character /= '<'
                then
-                  raise Constraint_Error with "'" & Text & "' has a cast with no type.";
+                  fail ("a cast has no type");
                end if;
 
                declare
                   Open  : constant Positive := Place;
-                  Close : constant Natural  := ada.Strings.fixed.Index (Text (Open .. Text'Last), ">");
+                  Close : constant Natural  := closing_Bracket (Open, '<', '>');
                begin
-                  if Close = 0 then   raise Constraint_Error with "'" & Text & "' has a cast with no type.";   end if;
+                  if Close = 0
+                  then
+                     fail ("a cast has no type");
+                  end if;
 
                   Place := Close + 1;
 
                   if next_Character /= '('
                   then
-                     raise Constraint_Error with "'" & Text & "' has a cast with no operand.";
+                     fail ("a cast has no operand");
                   end if;
 
-                  return cast (Cast_of (Text (Open + 1 .. Close - 1)), Factor);
-               end;
-
-            --  A cast in the form of a call ('float (x)'), where the name is a type.
-            --
-            elsif      Cast_of (the_Name) /= not_a_Type
-              and then not is_a_known_Value (the_Name)
-              and then next_Character = '('
-            then
-               return cast (Cast_of (the_Name), Factor);
-            end if;
-         end;
-
-         declare
-            the_Name : constant String  := Text (First .. Place - 1);
-            Colons   : constant Natural := ada.Strings.fixed.Index (the_Name, "::", Going => ada.Strings.Backward);
-            Names    : constant array (1 .. 3) of unbounded_String := [Namespace & the_Name,
-                                                                         +the_Name,
-                                                                         +(if Colons = 0 then the_Name else the_Name (Colons + 2 .. the_Name'Last))];
-         begin
-            for Each of Names
-            loop
-               if known_Reals.contains (Each)
-               then
                   declare
-                     the_Real : constant a_Real := known_Reals.Element (Each);
+                     the_Type    : constant String  := ada.Strings.fixed.Trim (Text (Open + 1 .. Close - 1), Both);
+                     the_Meaning : constant a_type_Meaning := Meaning_of (the_Type);
+                     the_Operand : constant a_Value := Bracketed;
                   begin
-                     return (the_Real.Value, (if the_Real.is_Single then a_Single else a_Double));
+                     if (for some Each of the_Type => Each in '*' | '&')
+                     then
+                        return refused ("a cast is to a pointer or a reference");
+                     end if;
+
+                     return cast (the_Operand, (if the_Meaning.Kind = not_a_Type then (an_unknown_Type, an_int) else the_Meaning));
                   end;
+               end;
+            end if;
 
-               elsif known_Integers.contains (Each)
+            --  A cast in the form of a call, where the name is a type. Any other name which is followed by a bracket
+            --  is the call of a function, which is not worked out.
+            --
+            if next_Character = '('
+            then
+               if         Meaning_of (the_Name).Kind /= not_a_Type
+                 and then not is_Known (the_Name)
                then
-                  return (Long_Float'Value (Image (known_Integers.Element (Each))), an_Integer);
+                  return cast (Bracketed, Meaning_of (the_Name));
                end if;
-            end loop;
 
-            raise Constraint_Error with "'" & the_Name & "' is not known.";
+               fail ("'" & the_Name & "' is called, which is not worked out");
+            end if;
+
+            declare
+               is_Found  : Boolean;
+               the_Value : constant a_Value := Known (the_Name, is_Found);
+            begin
+               if is_Found
+               then
+                  return the_Value;
+               end if;
+
+               return refused ("'" & the_Name & "' is not known");
+            end;
          end;
       end Named;
 
 
-      function Factor return an_Operand
+      function is_a_Cast (Close : out Natural;   the_Meaning : out a_type_Meaning) return Boolean
+      --
+      --  Whether the bracket which is next opens a cast ('(float) 1.0', '(ai_real) 1e-6', '(unsigned long) -1'): a
+      --  name in brackets which is a type and has an operand after it, or which is neither a type nor a known value
+      --  and has an operand after it that begins with no sign.
+      --
+      is
+         Open : constant Positive := Place;
+      begin
+         the_Meaning := (not_a_Type, an_int);
+         Close       := ada.Strings.fixed.Index (Text (Open .. Text'Last), ")");
+
+         if Close = 0
+         then
+            return False;
+         end if;
+
+         declare
+            the_Name : constant String    := ada.Strings.fixed.Trim (Text (Open + 1 .. Close - 1), Both);
+            After    : constant Character := Character_after (Close);
+         begin
+            if        the_Name = ""
+              or else not (is_name_Start (the_Name (the_Name'First)) or else the_Name (the_Name'First) = ':')
+              or else not (for all Each of the_Name => is_name_Character (Each) or else Each in ' ' | ':')
+              or else the_Name in "true" | "false" | "sizeof"
+              or else is_Known (the_Name)
+            then
+               return False;
+            end if;
+
+            the_Meaning := Meaning_of (the_Name);
+
+            if the_Meaning.Kind /= not_a_Type
+            then
+               return is_name_Character (After) or else After in '.' | '(' | ''' | '-' | '+' | '~' | '!' | ':';
+            end if;
+
+            the_Meaning := (an_unknown_Type, an_int);
+
+            return          (is_name_Character (After) or else After in '.' | '(' | ''')
+                   and then (for all Each of the_Name => Each /= ' ');
+         end;
+      end is_a_Cast;
+
+
+      function Unary return a_Value
       is
       begin
          case next_Character
          is
-            when '-' =>
-               Place := Place + 1;
+            when '-' | '+' | '~' | '!' =>
                declare
-                  the_Operand : constant an_Operand := Factor;
+                  Operator : constant Character := Text (Place);
                begin
-                  return (-the_Operand.Value, the_Operand.Kind);
-               end;
+                  Place := Place + 1;
 
-            when '+' =>
-               Place := Place + 1;
-               return Factor;
+                  declare
+                     the_Operand : constant a_Value := Unary;
+                  begin
+                     if the_Operand.is_Ordering
+                     then
+                        return refused ("an ordering is only compared");
+
+                     elsif Operator = '!'
+                     then
+                        return as_Truth (is_Zero (the_Operand));
+
+                     elsif is_Real (the_Operand)
+                     then
+                        if Operator = '~'
+                        then
+                           return refused ("'~' is of an integer");
+                        end if;
+
+                        return to_Value ((if Operator = '-' then -the_Operand.Real else the_Operand.Real), the_Operand.its_Type);
+                     end if;
+
+                     declare
+                        the_Type  : constant a_standard_Type  := promoted (the_Operand.its_Type);
+                        the_Whole : constant discrete.Integer := wrapped (the_Operand.Whole, the_Type);
+                     begin
+                        return to_Value ((if    Operator = '-' then -the_Whole
+                                          elsif Operator = '~' then not the_Whole
+                                          else                      the_Whole),
+                                         the_Type);
+                     end;
+                  end;
+               end;
 
             when '(' =>
-               --  A cast ('(float) 1.0', '(ai_real) 1e-6'): a name in brackets which is a type, or which is no known
-               --  value and is followed by an operand.
-               --
                declare
-                  Close : constant Natural := ada.Strings.fixed.Index (Text (Place .. Text'Last), ")");
+                  Close       : Natural;
+                  the_Meaning : a_type_Meaning;
                begin
-                  if Close /= 0
+                  if is_a_Cast (Close, the_Meaning)
                   then
-                     declare
-                        the_Name : constant String := ada.Strings.fixed.Trim (Text (Place + 1 .. Close - 1), ada.Strings.Both);
-                     begin
-                        if         the_Name /= ""
-                          and then the_Name (the_Name'First) in 'a' .. 'z' | 'A' .. 'Z' | '_'
-                          and then (for all Char of the_Name => is_name_Character (Char) or else Char = ' ')
-                          and then not is_a_known_Value (the_Name)
-                          and then next_starts_an_Operand (Close + 1)
-                        then
-                           Place := Close + 1;
-                           return cast (Cast_of (the_Name), Factor);
-                        end if;
-                     end;
+                     Place := Close + 1;
+                     return cast (Unary, the_Meaning);
                   end if;
                end;
 
-               Place := Place + 1;
-               declare
-                  the_Operand : constant an_Operand := Sum;
-               begin
-                  if next_Character /= ')'
-                  then
-                     raise Constraint_Error with "'" & Text & "' has a bracket which is not closed.";
-                  end if;
-
-                  Place := Place + 1;
-                  return the_Operand;
-               end;
+               return Bracketed;
 
             when '0' .. '9' | '.' =>
                return Number;
 
+            when ''' =>
+               return a_Character;
+
             when 'a' .. 'z' | 'A' .. 'Z' | '_' | ':' =>
+               if        next_is ("L'")
+                 or else next_is ("u'")
+                 or else next_is ("U'")
+                 or else next_is ("u8'")
+               then
+                  return a_Character;
+               end if;
+
                return Named;
 
             when others =>
-               raise Constraint_Error with "'" & Text & "' cannot be worked out as a real number.";
+               fail ("it is not an expression which is worked out");
          end case;
-      end Factor;
+      end Unary;
 
 
-      function Product return an_Operand
+      type Operators is array (Positive range <>) of unbounded_String;     -- Those of one level of precedence, the longer first.
+
+      function next_Operator (of_Level : in Operators) return String
+      --
+      --  The operator of the level which is next, or "": one which is no part of a longer operator ('<' of '<<' or
+      --  '<=', '&' of '&&').
+      --
       is
-         Result : an_Operand := Factor;
+      begin
+         skip_Spaces;
+
+         for Each of of_Level
+         loop
+            declare
+               the_Operator : constant String := to_String (Each);
+               After        : constant Natural := Place + the_Operator'Length;
+            begin
+               if         next_is (the_Operator)
+                 and then not (         After <= Text'Last
+                               and then (        (the_Operator in "<" | ">" and then Text (After) in '<' | '>' | '=')
+                                         or else (the_Operator = "<="       and then Text (After) = '>')
+                                         or else (the_Operator in "&" | "|" and then Text (After) = Text (Place))))
+               then
+                  return the_Operator;
+               end if;
+            end;
+         end loop;
+
+         return "";
+      end next_Operator;
+
+
+      generic
+         the_Level : in Operators;
+         with function Operand return a_Value;
+      function Level return a_Value;
+      --
+      --  The operators of one level of precedence, which are applied from the left.
+
+      function Level return a_Value
+      is
+         Result : a_Value := Operand;
       begin
          loop
             declare
-               Operator : constant Character := next_Character;
+               Operator : constant String := next_Operator (the_Level);
             begin
-               exit when Operator not in '*' | '/';
+               exit when Operator = "";
 
-               Place  := Place + 1;
-               Result := applied (Operator, Result, Factor);
+               Place  := Place + Operator'Length;
+               Result := applied (Operator, Result, Operand);
             end;
          end loop;
 
          return Result;
-      end Product;
+      end Level;
+
+      function Product    is new Level ([+"*", +"/", +"%"],             Unary);
+      function Sum        is new Level ([+"+", +"-"],                   Product);
+      function Shift      is new Level ([+"<<", +">>"],                 Sum);
+      function Three_way  is new Level ([1 => +"<=>"],                  Shift);
+      function Relation   is new Level ([+"<=", +">=", +"<", +">"],     Three_way);
+      function Equality   is new Level ([+"==", +"!="],                 Relation);
+      function Bit_and    is new Level ([1 => +"&"],                    Equality);
+      function Bit_xor    is new Level ([1 => +"^"],                    Bit_and);
+      function Bit_or     is new Level ([1 => +"|"],                    Bit_xor);
 
 
-      function Sum return an_Operand
+      function Logical_and return a_Value
+      --
+      --  '&&', whose right operand C does not evaluate where the left is zero.
+      --
       is
-         Result : an_Operand := Product;
+         Result : a_Value := Bit_or;
       begin
+         while next_is ("&&")
          loop
-            declare
-               Operator : constant Character := next_Character;
-            begin
-               exit when Operator not in '+' | '-';
+            Place := Place + 2;
 
-               Place  := Place + 1;
-               Result := applied (Operator, Result, Product);
+            declare
+               is_Decided : constant Boolean := is_Zero (Result);
+               the_Right  : a_Value;
+            begin
+               if is_Decided then   Quiet := Quiet + 1;   end if;
+               the_Right := Bit_or;
+               if is_Decided then   Quiet := Quiet - 1;   end if;
+
+               Result := (if is_Decided then as_Truth (False) else applied ("&&", Result, the_Right));
             end;
          end loop;
 
          return Result;
-      end Sum;
+      end Logical_and;
 
 
-      the_Result : constant an_Operand := Sum;
+      function Logical_or return a_Value
+      is
+         Result : a_Value := Logical_and;
+      begin
+         while next_is ("||")
+         loop
+            Place := Place + 2;
+
+            declare
+               is_Decided : constant Boolean := not is_Zero (Result);
+               the_Right  : a_Value;
+            begin
+               if is_Decided then   Quiet := Quiet + 1;   end if;
+               the_Right := Logical_and;
+               if is_Decided then   Quiet := Quiet - 1;   end if;
+
+               Result := (if is_Decided then as_Truth (True) else applied ("||", Result, the_Right));
+            end;
+         end loop;
+
+         return Result;
+      end Logical_or;
+
+
+      function Conditional return a_Value
+      --
+      --  'a ? b : c', of which C evaluates one of the two, and whose type is that which the two have in common.
+      --
+      is
+         the_Condition : constant a_Value := Logical_or;
+      begin
+         if next_Character /= '?'
+         then
+            return the_Condition;
+         end if;
+
+         Place := Place + 1;
+
+         declare
+            is_True : constant Boolean := not is_Zero (the_Condition);
+            the_Yes : a_Value;
+            the_No  : a_Value;
+         begin
+            if not is_True then   Quiet := Quiet + 1;   end if;
+            the_Yes := Conditional;
+            if not is_True then   Quiet := Quiet - 1;   end if;
+
+            if next_Character /= ':'
+            then
+               fail ("a conditional has no ':'");
+            end if;
+
+            Place := Place + 1;
+
+            if is_True then   Quiet := Quiet + 1;   end if;
+            the_No := Conditional;
+            if is_True then   Quiet := Quiet - 1;   end if;
+
+            if the_Yes.is_Ordering or else the_No.is_Ordering
+            then
+               return refused ("an ordering is only compared");
+            end if;
+
+            return converted ((if is_True then the_Yes else the_No),
+                              common_Type (the_Yes.its_Type, the_No.its_Type));
+         end;
+      end Conditional;
+
+
+      the_Result : constant a_Value := Conditional;
 
    begin
       if next_Character /= ASCII.NUL
       then
-         raise Constraint_Error with "'" & Text & "' cannot be worked out as a real number.";
+         fail ("it is not an expression which is worked out");
       end if;
 
-      return (Value     => the_Result.Value,
-              is_Single => the_Result.Kind = a_Single);
-   end real_Value_of;
+      if the_Result.is_Ordering
+      then   -- An ordering which is not compared ('a <=> b', in brackets or not), which is no number in C++.
+         fail ("an ordering has no value which is a number");
+      end if;
 
+      return the_Result;
+   end Value_of;
 
 end c_Expressions;

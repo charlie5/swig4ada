@@ -195,66 +195,167 @@ is
 
 
 
-   function Evaluated (value_Text : in unbounded_String;   the_Value : out gmp.discrete.Integer) return Boolean
+   function as_written_in_Ada (value_Text : in unbounded_String;   the_Value : in gmp.discrete.Integer) return unbounded_String;
+   function is_a_plain_Number (the_Text   : in String) return Boolean;
+   procedure make_Real        (value_Text : in out unbounded_String);
+
+
+   function is_a_real_Literal (the_Text : in String) return Boolean
    --
-   --  True where the value is an integer expression which can be worked out.
+   --  Whether the number is written as Ada writes a real one, with a digit on each side of its point: a whole number
+   --  is none ('%constant double D = 5;'), nor is one of C which lacks either digit ('.5', '5.', '1.e2').
+   --
+   is
+      Point : constant Natural := ada.Strings.fixed.Index (the_Text, ".");
+   begin
+      return          Point > the_Text'First
+             and then Point < the_Text'Last
+             and then the_Text (Point - 1) in '0' .. '9'
+             and then the_Text (Point + 1) in '0' .. '9';
+   end is_a_real_Literal;
+
+
+   function names_a_Constant (the_Text : in String) return Boolean
+   --
+   --  Whether the expression has a name in it, and is not of numbers alone: a letter which begins no name is part of
+   --  a number (its exponent, the mark of its base or its suffix).
    --
    is
    begin
-      the_Value := resolved_c_integer_Expression (Self,
-                                                  value_Text,
-                                                  Self.integer_symbol_value_Map,
-                                                  Self.current_class_namespace_Prefix);
-      return True;
+      for Each in the_Text'Range
+      loop
+         if         the_Text (Each) in 'a' .. 'z' | 'A' .. 'Z' | '_'
+           and then (        Each = the_Text'First
+                     or else the_Text (Each - 1) not in 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' | '.')
+         then
+            return True;
+         end if;
+      end loop;
 
-   exception
-      when others =>     -- The resolver raises for whatever it cannot work out.
-         return False;
-   end Evaluated;
+      return False;
+   end names_a_Constant;
 
 
-
-   function evaluated_as_Real (value_Text : in unbounded_String;   the_Value : out gmp.discrete.Integer) return Boolean
+   function is_worked_Out (value_Text : in out unbounded_String) return Boolean
    --
-   --  True where the value of a constant of an integer type is an expression which has real numbers in it, which a
-   --  cast makes an integer ('((int) 2.5 * 2)', which the core types as an 'int'), and which can be worked out: as C
-   --  works it out, and truncated, as C converts it. (Until 2026-11-26 such a constant was left out.)
+   --  True where the value is an expression which is worked out: 'value_Text' is then the value as Ada writes it, and
+   --  it is kept for a later constant whose value names this one.
+   --
+   --  The expression is worked out as C works it out, which gives its value and its type. A constant which is
+   --  declared with a type ('%constant unsigned char X = 300;') has its value converted to that type, as C converts
+   --  it. One whose type is taken from its value (a '#define', which the core marks 'typefromvalue') has the value
+   --  which C gives it, whatever the core takes its type for: the core types a number with no suffix as an 'int'
+   --  ('#define F 0x80000000'), and an expression by one of its operands ('#define SH ((short) 30000 + (short)
+   --  30000)', which it takes for a 'short'). Such a constant keeps the type of the core where that holds the value,
+   --  and where it is an 'int', which Ada declares as a number of no type; otherwise it is of the type which C
+   --  gives the value.
    --
    is
-      function Cast_to (type_Name : in String) return c_Expressions.a_Cast
-      is (cast_to_Type (Self, type_Name));
+      use c_Expressions;
 
-      the_Real : Long_Float;
-   begin
-      --  It may raise, and so is worked out here, and not in the declarations, whose exceptions the handler below
-      --  would not catch.
+      is_typed_by_its_Value : constant Boolean        := get_Attribute (the_Node, "typefromvalue") /= null;
+      the_Declared          : constant a_type_Meaning := standard_Type_of (the_Type);
+      as_Given              :          a_Value;
+      the_Value             :          a_Value;
+
+      function model_Type_of (the_Standard : in a_standard_Type) return c_Type.view
       --
-      the_Real := c_Expressions.real_Value_of (to_String (value_Text),
-                                               Self.real_symbol_value_Map,
-                                               Self.integer_symbol_value_Map,
-                                               Self.current_class_namespace_Prefix,
-                                               Cast_to'Access).Value;
+      --  The type of the C model which the standard type is, or null.
+      --
+      is
+         the_Name : constant String := (case the_Standard
+                                        is
+                                           when a_bool                => "bool",
+                                           when a_char                => "char",
+                                           when a_signed_char         => "signed char",
+                                           when an_unsigned_char      => "unsigned char",
+                                           when a_short               => "short",
+                                           when an_unsigned_short     => "unsigned short",
+                                           when an_int                => "int",
+                                           when an_unsigned_int       => "unsigned int",
+                                           when a_long                => "long",
+                                           when an_unsigned_long      => "unsigned long",
+                                           when a_long_long           => "long long",
+                                           when an_unsigned_long_long => "unsigned long long",
+                                           when a_float               => "float",
+                                           when a_double              => "double",
+                                           when a_long_double         => "long double");
+      begin
+         return (if Self.swig_type_Map_of_c_type.contains (+the_Name) then Self.swig_type_Map_of_c_type.Element (+the_Name)
+                                                                      else null);
+      end model_Type_of;
 
-      if abs the_Real >= 2.0 ** 63
+   begin
+      as_Given := Value_of (Self, to_String (value_Text));     -- Which raises where it is not worked out.
+
+      if not is_typed_by_its_Value
       then
-         return False;
+         the_Value := (if the_Declared.Kind = a_known_Type then converted (as_Given, the_Declared.its_Type)
+                                                           else as_Given);     -- Of a type of which no more is known.
+
+      elsif     the_Declared.Kind /= a_known_Type
+        or else the_Declared.its_Type = an_int
+        or else fits (as_Given, the_Declared.its_Type)
+      then
+         the_Value := as_Given;
+
+      else   -- The core takes the constant for one of a type which does not hold its value.
+         declare
+            its_Type : constant c_Type.view := model_Type_of (as_Given.its_Type);
+         begin
+            if its_Type = null
+            then
+               return False;
+            end if;
+
+            the_Type       := its_Type;
+            new_c_Constant := c_variable.new_c_Variable (Name    => the_Name,
+                                                         of_Type => the_Type);
+            the_Value      := as_Given;
+         end;
       end if;
 
-      the_Value := gmp.discrete.to_Integer (long_long_Integer (Long_Float'Truncation (the_Real)));
+      if is_Integer (the_Value)
+      then
+         value_Text := as_written_in_Ada (value_Text, the_Value.Whole);
+      else
+         --  A real number is given as it is written, which C and Ada round alike. An expression is given its value,
+         --  as C works it out (each operation in the type of its operands), where Ada would work it out exactly and
+         --  round it once, and takes no integer as an operand of a real type ('#define TWICE (EPS * 2)' gave
+         --  '(1.0e-6*2)', which did not compile, until 2026-11-25).
+         --
+         declare
+            use swigg.Utility;
+            as_Written : unbounded_String := value_Text;
+         begin
+            strip_c_integer_literal_qualifiers_in (as_Written);
+            make_Real (as_Written);
+
+            value_Text := (if         is_a_plain_Number (to_String (as_Written))
+                             and then is_a_real_Literal (to_String (as_Written))
+                           then as_Written
+                           elsif is_Real (as_Given) then +Image (as_Given)       -- Which Ada rounds to the type once, as C does.
+                           else                          +Image (the_Value));
+         end;
+      end if;
+
+      note_the_Value (Self, plain_Name (the_Node), the_Value);
       return True;
 
    exception
-      when others =>
+      when Constraint_Error =>     -- The evaluator raises for whatever it cannot work out.
          return False;
-   end evaluated_as_Real;
+   end is_worked_Out;
 
 
 
    function as_written_in_Ada (value_Text : in unbounded_String;   the_Value : in gmp.discrete.Integer) return unbounded_String
    --
-   --  The text of an integer value which has been worked out: in the base in which the constant is written.
+   --  The text of an integer value which has been worked out: in the base in which the constant is written, where it
+   --  is not negative.
    --
    is
+      is_Negative : constant Boolean := the_Value < gmp.discrete.to_Integer (0);
    begin
       if        value_Text = "true"
         or else value_Text = "false"
@@ -265,12 +366,14 @@ is
          return value_Text;     -- The source generator gives these in terms of Ada, so the text is kept.
 
       elsif      Length (value_Text) >= 2
-        and then Slice (value_Text, 1, 2) = "0x"
+        and then Slice (value_Text, 1, 2) in "0x" | "0X"
+        and then not is_Negative
       then
          return +hex_Image (the_Value);
 
       elsif      Length (value_Text) >= 2     -- A single digit is the same in any base.
         and then Element (value_Text, 1) = '0'
+        and then not is_Negative
       then
          return +oct_Image (the_Value);
 
@@ -478,7 +581,6 @@ begin
       use swigg.Utility;
 
       value_Text : unbounded_String := +literal_Text;
-      the_Value  : gmp.discrete.Integer;
       the_Reason : constant String  := Reason_to_leave_out (value_Text);
       is_Numeric : constant Boolean := not (        new_c_Constant.my_Type.qualified_Name = "Character"
                                             or else new_c_Constant.my_Type.qualified_Name = "char*");
@@ -514,12 +616,9 @@ begin
       else
          if         is_Numeric
            and then the_Type.Name /= "char"                -- A character is given as it is written, or by its position.
-           and then (        Evaluated (value_Text, the_Value)
-                     or else (    the_Type.is_an_Integer
-                              and then evaluated_as_Real (value_Text, the_Value)))
+           and then is_worked_Out (value_Text)
          then
-            value_Text := as_written_in_Ada (value_Text, the_Value);
-            Self.integer_symbol_value_Map.include (the_Name, the_Value);     -- For a later constant whose value names this one.
+            null;     -- The value is as Ada writes it.
 
          elsif is_Numeric
          then   -- The value is given as it is written, where that can be made an expression of Ada.
@@ -533,39 +632,7 @@ begin
             if        the_Type.Name = "float"
               or else the_Type.Name = "double"
             then
-               declare
-                  is_worked_Out : Boolean := False;
-                  the_Value     : c_Expressions.a_Real;
-
-                  function Cast_to (type_Name : in String) return c_Expressions.a_Cast
-                  is (cast_to_Type (Self, type_Name));
-               begin
-                  begin     -- It is kept for a later real constant whose value names this one ('const double x = D_EPS * 3;').
-                     the_Value     := c_Expressions.real_Value_of (to_String (value_Text),
-                                                                   Self.real_symbol_value_Map,
-                                                                   Self.integer_symbol_value_Map,
-                                                                   Self.current_class_namespace_Prefix,
-                                                                   Cast_to'Access);
-                     is_worked_Out := True;
-                     Self.real_symbol_value_Map.include (the_Name, the_Value);
-                  exception
-                     when Constraint_Error =>
-                        null;
-                  end;
-
-                  make_Real (value_Text);
-
-                  --  An expression which is worked out is given its value, as C works it out (each operation in 'float'
-                  --  or 'double'), where Ada would work it out exactly and round it once, and takes no integer as an
-                  --  operand of a real type ('#define TWICE (EPS * 2)' gave '(1.0e-6*2)', which did not compile, until
-                  --  2026-11-25). A number is given as it is written, which both round alike.
-                  --
-                  if         is_worked_Out
-                    and then not is_a_plain_Number (to_String (value_Text))
-                  then
-                     value_Text := +c_Expressions.real_Image (the_Value.Value);
-                  end if;
-               end;
+               make_Real (value_Text);
 
                if is_beyond_its_Type (value_Text)
                then
@@ -574,12 +641,34 @@ begin
 
             elsif the_Type.Name = "char"
             then
-               make_Character (value_Text);
+               --  A character which is no literal, but an expression ('#define C ((char) 200)'), is given by its
+               --  position, as a constant of the type is. (Until 2026-11-27 its text was put between quotes.)
+               --
+               if         get_Attribute (the_Node, "stringval") = null
+                 and then to_String (value_Text) = Attribute (the_Node, "value")
+                 and then Length (value_Text) > 1
+               then
+                  begin
+                     value_Text := +number_Value (Self, to_String (value_Text), of_Type => the_Type);
+                  exception
+                     when Constraint_Error =>
+                        return left_Out ("its value (" & to_String (value_Text) & ") is not one which Ada can state");
+                  end;
+               else
+                  make_Character (value_Text);
+               end if;
             end if;
 
+            --  What is left is given as it is written where it names a constant of the module whose value is given so
+            --  too. An expression of numbers alone which is not worked out is one whose value C does not define (a
+            --  division by zero, a shift by more than the width of its type, a real number which is beyond its type),
+            --  and Ada would refuse it too.
+            --
             if         the_Type.is_a_Number
               and then Index (value_Text, "interfaces.c.") = 0
-              and then not is_plain_Expression (to_String (value_Text))
+              and then (        not is_plain_Expression (to_String (value_Text))
+                        or else (         not names_a_Constant (to_String (value_Text))
+                                  and then not is_a_plain_Number (to_String (value_Text))))
             then
                return left_Out ("its value (" & to_String (value_Text) & ") is not one which Ada can state");
             end if;

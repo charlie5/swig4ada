@@ -153,9 +153,7 @@ begin
                                                Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (the_Member.the_Type)))));
             begin
                new_Variable.is_anonymous_Bits := True;
-               new_Variable.bit_Field         := Integer (Value (resolved_c_integer_Expression (Self, the_Member.Width,
-                                                                                                      Self.integer_symbol_value_Map,
-                                                                                                      Self.current_class_namespace_Prefix)));
+               new_Variable.bit_Field         := Integer (Value (integer_Value_of (Self, to_String (the_Member.Width))));
                Self.current_c_Class.add_Component (new_Variable);
             end;
 

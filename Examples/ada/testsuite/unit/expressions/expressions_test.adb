@@ -3,19 +3,23 @@ with
      GMP.discrete,
 
      ada.Strings.unbounded,
+     interfaces.C,
 
      Checks;
 
 
 procedure expressions_Test
 --
---  Works out a table of C expressions, and checks each value against the value which a C compiler gives it.
+--  Works out a table of C expressions, and checks the type and the value of each against those which a C++ compiler
+--  gives it.
 --
 is
    use c_Expressions,
        GMP,
        ada.Strings.unbounded,
        Checks;
+
+   use type interfaces.C.long_double;
 
    function "+" (Text : in String) return unbounded_String
      renames to_unbounded_String;
@@ -24,120 +28,254 @@ is
    type Row is
       record
          Expression : unbounded_String;
-         Value      : Long_Long_Integer;     -- As GCC gives it.
+         its_Type   : a_standard_Type;      -- As G++ gives it ('decltype'), on x86-64.
+         Value      : unbounded_String;     -- As G++ prints it: an integer in digits, and a real number with the digits which give it back.
       end record;
 
    the_Table : constant array (Positive range <>) of Row
      := [
-      (+"42",                                                    42),
-      (+"0x1F",                                                  31),
-      (+"017",                                                   15),
-      (+"0b1011",                                                11),
-      (+"10U",                                                   10),
-      (+"5L",                                                     5),
-      (+"0x10UL",                                                16),
-      (+"100LL",                                                100),
-      (+"'A'",                                                   65),
-      (+"'\n'",                                                  10),
-      (+"'\0'",                                                   0),
-      (+"'\x41'",                                                65),
-      (+"'\101'",                                                65),
-      (+"L'a'",                                                  97),
-      (+"('d' << 24) | ('f' << 16) | ('l' << 8) | 't'",  1684434036),
-      (+"~0 & 0xFF",                                            255),
-      (+"!5",                                                     0),
-      (+"!!5",                                                    1),
-      (+"-(-(3))",                                                3),
-      (+"(1 + 2) * (3 + 4)",                                     21),
-      (+"((((7))))",                                              7),
-      (+"1 << 10",                                             1024),
-      (+"1024 >> 3",                                            128),
-      (+"7 / 2",                                                  3),
-      (+"-7 / 2",                                                -3),
-      (+"7 % 3",                                                  1),
-      (+"-7 % 3",                                                -1),
-      (+"-9 >> 1",                                               -5),
-      (+"1 - 2 + 3",                                              2),
-      (+"10 - 4 - 3",                                             3),
-      (+"100 / 10 / 5",                                           2),
-      (+"100 / 10 * 5",                                          50),
-      (+"2 + 3 * 4",                                             14),
-      (+"1 + 2 << 3",                                            24),
-      (+"1 << 2 + 3",                                            32),
-      (+"6 & 3 | 8",                                             10),
-      (+"5 ^ 3 & 1",                                              4),
-      (+"1 | 4 ^ 5",                                              1),
-      (+"2 < 3 + 1",                                              1),
-      (+"1 + 1 == 2",                                             1),
-      (+"3 == 3 & 1",                                             1),
-      (+"1 < 2 == 1",                                             1),
-      (+"1 || 0 && 0",                                            1),
-      (+"0 && 0 || 1",                                            1),
-      (+"5 != 2 + 3",                                             0),
-      (+"6 >= 2 * 3",                                             1),
-      (+"3 <= 2",                                                 0),
-      (+"4 > 3",                                                  1),
-      (+"(4 <=> 2) > 0",                                          1),     -- A three way comparison, which is compared:
-      (+"4 <=> 2 > 0",                                            1),     -- before a comparison,
-      (+"3 <=> 3 == 0",                                           1),
-      (+"1 << 2 <=> 4 == 0",                                      1),     -- after a shift,
-      (+"2 + 3 <=> 4 > 0",                                        1),     -- and after a sum;
-      (+"-1 <=> 1 < 0",                                           1),
-      (+"!(0 <=> 1 >= 0)",                                        1),
-      (+"sizeof(int)",                                            4),
-      (+"sizeof(char)",                                           1),
-      (+"sizeof(short) + sizeof(long)",                          10),
-      (+"sizeof(double) * 2",                                    16),
-
-      --  Casts, which do not change a value that is worked out here.
-      --
-      (+"(mytype) 10",                                           10),
-      (+"(unsigned char) 'A'",                                   65),
-      (+"(ns::mytype) (3 + 4)",                                   7),
-      (+"static_cast< mytype >(10)",                             10),
-      (+"static_cast< std::pair< int, int > >(2) + 1",            3),
-      (+"int (7) * 2",                                           14),
-      (+"unsigned long (1) << 4",                                16),
-      (+"(1 + 2) * 3",                                            9),     -- Brackets which are no cast.
-      (+"sizeof (int) * 2",                                       8),     -- Nor is the operand of 'sizeof'.
-      (+"(unsigned) -1",                                 4294967295),     -- A cast to an integer type is applied: modulo its size,
-      (+"(unsigned) -1 >> 4",                             268435455),     -- before an operator which follows it,
-      (+"(unsigned char) 300",                                   44),
-      (+"(signed char) 200",                                    -56),     -- into the range of a signed type,
-      (+"(unsigned short) (65536 + 3)",                           3),     -- to an operand in brackets,
-      (+"(unsigned char) ~0",                                   255),     -- to an operand with a complement or a negation,
-      (+"(unsigned) !0",                                          1),
-      (+"(bool) 7",                                               1),     -- and to 'bool', which is 0 or 1;
-      (+"static_cast<unsigned> (-1)",                    4294967295),     -- in each of its forms,
-      (+"short (70000) + 1",                                   4465),
-      (+"static_cast<signed char> (100 + 100)",                 -56)
+      (+"42",                                            an_int,                +"42"),
+      (+"0x1F",                                          an_int,                +"31"),
+      (+"0X1f",                                          an_int,                +"31"),
+      (+"017",                                           an_int,                +"15"),
+      (+"0b1011",                                        an_int,                +"11"),
+      (+"10U",                                           an_unsigned_int,       +"10"),
+      (+"5L",                                            a_long,                +"5"),
+      (+"0x10UL",                                        an_unsigned_long,      +"16"),
+      (+"100LL",                                         a_long_long,           +"100"),
+      (+"100ull",                                        an_unsigned_long_long, +"100"),
+      (+"7uLL",                                          an_unsigned_long_long, +"7"),
+      (+"'A'",                                           a_char,                +"65"),
+      (+"'\n'",                                          a_char,                +"10"),
+      (+"'\0'",                                          a_char,                +"0"),
+      (+"'\x41'",                                        a_char,                +"65"),
+      (+"'\101'",                                        a_char,                +"65"),
+      (+"'\xff'",                                        a_char,                +"-1"),
+      (+"'\377' + 1",                                    an_int,                +"0"),
+      (+"L'a'",                                          an_int,                +"97"),
+      (+"('d' << 24) | ('f' << 16) | ('l' << 8) | 't'",  an_int,                +"1684434036"),
+      (+"~0 & 0xFF",                                     an_int,                +"255"),
+      (+"!5",                                            a_bool,                +"0"),
+      (+"!!5",                                           a_bool,                +"1"),
+      (+"-(-(3))",                                       an_int,                +"3"),
+      (+"(1 + 2) * (3 + 4)",                             an_int,                +"21"),
+      (+"((((7))))",                                     an_int,                +"7"),
+      (+"1 << 10",                                       an_int,                +"1024"),
+      (+"1024 >> 3",                                     an_int,                +"128"),
+      (+"7 / 2",                                         an_int,                +"3"),
+      (+"-7 / 2",                                        an_int,                +"-3"),
+      (+"7 % 3",                                         an_int,                +"1"),
+      (+"-7 % 3",                                        an_int,                +"-1"),
+      (+"-9 >> 1",                                       an_int,                +"-5"),
+      (+"1 - 2 + 3",                                     an_int,                +"2"),
+      (+"10 - 4 - 3",                                    an_int,                +"3"),
+      (+"100 / 10 / 5",                                  an_int,                +"2"),
+      (+"100 / 10 * 5",                                  an_int,                +"50"),
+      (+"2 + 3 * 4",                                     an_int,                +"14"),
+      (+"1 + 2 << 3",                                    an_int,                +"24"),
+      (+"1 << 2 + 3",                                    an_int,                +"32"),
+      (+"6 & 3 | 8",                                     an_int,                +"10"),
+      (+"5 ^ 3 & 1",                                     an_int,                +"4"),
+      (+"1 | 4 ^ 5",                                     an_int,                +"1"),
+      (+"2 < 3 + 1",                                     a_bool,                +"1"),
+      (+"1 + 1 == 2",                                    a_bool,                +"1"),
+      (+"3 == 3 & 1",                                    an_int,                +"1"),
+      (+"1 < 2 == 1",                                    a_bool,                +"1"),
+      (+"1 || 0 && 0",                                   a_bool,                +"1"),
+      (+"0 && 0 || 1",                                   a_bool,                +"1"),
+      (+"5 != 2 + 3",                                    a_bool,                +"0"),
+      (+"6 >= 2 * 3",                                    a_bool,                +"1"),
+      (+"3 <= 2",                                        a_bool,                +"0"),
+      (+"4 > 3",                                         a_bool,                +"1"),
+      (+"sizeof(int)",                                   an_unsigned_long,      +"4"),
+      (+"sizeof(char)",                                  an_unsigned_long,      +"1"),
+      (+"sizeof(short) + sizeof(long)",                  an_unsigned_long,      +"10"),
+      (+"sizeof(double) * 2",                            an_unsigned_long,      +"16"),
+      (+"sizeof (int) * 2",                              an_unsigned_long,      +"8"),
+      (+"sizeof (long double)",                          an_unsigned_long,      +"16"),
+      (+"sizeof 1.0f",                                   an_unsigned_long,      +"4"),
+      (+"sizeof (1 + 2L)",                               an_unsigned_long,      +"8"),
+      (+"sizeof 'a'",                                    an_unsigned_long,      +"1"),
+      (+"(unsigned char) 'A'",                           an_unsigned_char,      +"65"),
+      (+"int (7) * 2",                                   an_int,                +"14"),
+      (+"(unsigned) -1",                                 an_unsigned_int,       +"4294967295"),
+      (+"(unsigned) -1 >> 4",                            an_unsigned_int,       +"268435455"),
+      (+"(unsigned char) 300",                           an_unsigned_char,      +"44"),
+      (+"(signed char) 200",                             a_signed_char,         +"-56"),
+      (+"(unsigned short) (65536 + 3)",                  an_unsigned_short,     +"3"),
+      (+"(unsigned char) ~0",                            an_unsigned_char,      +"255"),
+      (+"(unsigned) !0",                                 an_unsigned_int,       +"1"),
+      (+"(bool) 7",                                      a_bool,                +"1"),
+      (+"static_cast<unsigned> (-1)",                    an_unsigned_int,       +"4294967295"),
+      (+"short (70000) + 1",                             an_int,                +"4465"),
+      (+"static_cast<signed char> (100 + 100)",          a_signed_char,         +"-56"),
+      (+"-1 / 2u",                                       an_unsigned_int,       +"2147483647"),
+      (+"0xFFFFFFFF + 1",                                an_unsigned_int,       +"0"),
+      (+"0xFFFFFFFF",                                    an_unsigned_int,       +"4294967295"),
+      (+"0x7FFFFFFF",                                    an_int,                +"2147483647"),
+      (+"0x80000000",                                    an_unsigned_int,       +"2147483648"),
+      (+"0xFFFFFFFFFFFFFFFF",                            an_unsigned_long,      +"18446744073709551615"),
+      (+"1 << 31",                                       an_int,                +"-2147483648"),
+      (+"~0u",                                           an_unsigned_int,       +"4294967295"),
+      (+"-1u",                                           an_unsigned_int,       +"4294967295"),
+      (+"(1u - 2) / 2",                                  an_unsigned_int,       +"2147483647"),
+      (+"-1 == 0xFFFFFFFF",                              a_bool,                +"1"),
+      (+"-1 < 0u",                                       a_bool,                +"0"),
+      (+"-1L < 0u",                                      a_bool,                +"1"),
+      (+"1u - 2",                                        an_unsigned_int,       +"4294967295"),
+      (+"2147483648",                                    a_long,                +"2147483648"),
+      (+"4294967296",                                    a_long,                +"4294967296"),
+      (+"(long) 1 << 40",                                a_long,                +"1099511627776"),
+      (+"1UL << 63",                                     an_unsigned_long,      +"9223372036854775808"),
+      (+"-1 >> 1",                                       an_int,                +"-1"),
+      (+"-1U >> 1",                                      an_unsigned_int,       +"2147483647"),
+      (+"(char) 200",                                    a_char,                +"-56"),
+      (+"(char) 200 + 0",                                an_int,                +"-56"),
+      (+"(short) 30000 + (short) 30000",                 an_int,                +"60000"),
+      (+"2 * (unsigned) - 1",                            an_unsigned_int,       +"4294967294"),
+      (+"(unsigned char) 200 + (unsigned char) 100",     an_int,                +"300"),
+      (+"(unsigned short) 65535 * (unsigned short) 2",   an_int,                +"131070"),
+      (+"1 ? 2 : 3",                                     an_int,                +"2"),
+      (+"0 ? 2 : 3",                                     an_int,                +"3"),
+      (+"1 ? 2 : 3.0",                                   a_double,              +"2"),
+      (+"0 ? 1u : -1",                                   an_unsigned_int,       +"4294967295"),
+      (+"1 ? -1 : 1u",                                   an_unsigned_int,       +"4294967295"),
+      (+"1 > 0 ? 10 : 20",                               an_int,                +"10"),
+      (+"0 ? 1 : 0 ? 2 : 3",                             an_int,                +"3"),
+      (+"true + true",                                   an_int,                +"2"),
+      (+"true && false",                                 a_bool,                +"0"),
+      (+"(int) 2.9",                                     an_int,                +"2"),
+      (+"(int) -2.9",                                    an_int,                +"-2"),
+      (+"(unsigned) 3.99",                               an_unsigned_int,       +"3"),
+      (+"(int) ((double) 7 / 2 * 2)",                    an_int,                +"7"),
+      (+"(double) 1 / 3",                                a_double,              +"0.33333333333333331"),
+      (+"010 * 1.5",                                     a_double,              +"12"),
+      (+"(unsigned char) 300 * 1.0",                     a_double,              +"44"),
+      (+"(unsigned) -1 * 1.0",                           a_double,              +"4294967295"),
+      (+"0.5",                                           a_double,              +"0.5"),
+      (+".5",                                            a_double,              +"0.5"),
+      (+"5.",                                            a_double,              +"5"),
+      (+"1.e2",                                          a_double,              +"100"),
+      (+"1e3",                                           a_double,              +"1000"),
+      (+"1E-3",                                          a_double,              +"0.001"),
+      (+"0x1.8p3",                                       a_double,              +"12"),
+      (+"0x10p-2",                                       a_double,              +"4"),
+      (+"2.5f",                                          a_float,               +"2.5"),
+      (+"1.0f / 7 * 3.0f",                               a_float,               +"0.42857146263122559"),
+      (+"1.0f / 7 * 3.0",                                a_double,              +"0.42857144773006439"),
+      (+"1.0 / 3",                                       a_double,              +"0.33333333333333331"),
+      (+"7 / 2 + 0.25",                                  a_double,              +"3.25"),
+      (+"-(2.5 * 2)",                                    a_double,              +"-5"),
+      (+"1 - 2 + 3.0",                                   a_double,              +"2"),
+      (+"2.0 + 3 * 4",                                   a_double,              +"14"),
+      (+"(float) 2.5f",                                  a_float,               +"2.5"),
+      (+"static_cast<double> (1e-6)",                    a_double,              +"9.9999999999999995e-07"),
+      (+"(float) 1.0 / 7 * 3.0f",                        a_float,               +"0.42857146263122559"),
+      (+"float (1.0) / 7 * 3.0f",                        a_float,               +"0.42857146263122559"),
+      (+"static_cast<float> (1.0) / 7 * 3.0f",           a_float,               +"0.42857146263122559"),
+      (+"(float) (1.0 / 7) * 3.0f",                      a_float,               +"0.42857146263122559"),
+      (+"(double) 1.0f / 7 * 3.0f",                      a_double,              +"0.42857142857142855"),
+      (+"(int) 2.5 * 2",                                 an_int,                +"4"),
+      (+"(unsigned long) 7.9 / 2",                       an_unsigned_long,      +"3"),
+      (+"0.1f",                                          a_float,               +"0.10000000149011612"),
+      (+"0.1",                                           a_double,              +"0.10000000000000001"),
+      (+"0.1f + 0.2f",                                   a_float,               +"0.30000001192092896"),
+      (+"0.1 + 0.2",                                     a_double,              +"0.30000000000000004"),
+      (+"1.0L / 3",                                      a_long_double,         +"0.333333333333333333342"),
+      (+"0.1L",                                          a_long_double,         +"0.100000000000000000001"),
+      (+"3 * 0.1L",                                      a_long_double,         +"0.300000000000000000011"),
+      (+"1.5 > 1",                                       a_bool,                +"1"),
+      (+"2.0 == 2",                                      a_bool,                +"1"),
+      (+"1 + 2.5f",                                      a_float,               +"3.5"),
+      (+"1 + 2.5",                                       a_double,              +"3.5"),
+      (+"10 / 4 * 2.0",                                  a_double,              +"4"),
+      (+"10 / 4.0 * 2",                                  a_double,              +"5"),
+      (+"16777217 * 1.0f",                               a_float,               +"16777216"),
+      (+"16777217.0f",                                   a_float,               +"16777216"),
+      (+"123456789 * 1.0f",                              a_float,               +"123456792"),
+      (+"(float) 123456789",                             a_float,               +"123456792"),
+      (+"9007199254740993 * 1.0",                        a_double,              +"9007199254740992"),
+      (+"(float) 0.1 == 0.1",                            a_bool,                +"0"),
+      (+"(float) 0.5 == 0.5",                            a_bool,                +"1"),
+      (+"1.0f + 1e-10",                                  a_double,              +"1.0000000001"),
+      (+"1.0f + 1e-10f",                                 a_float,               +"1"),
+      (+"3.0 * (1 / 3)",                                 a_double,              +"0"),
+      (+"3.0 * (1.0 / 3)",                               a_double,              +"1"),
+      (+"-0.0 + 0",                                      a_double,              +"0"),
+      (+"!0.5",                                          a_bool,                +"0"),
+      (+"!0.0",                                          a_bool,                +"1"),
+      (+"~5",                                            an_int,                +"-6"),
+      (+"-5u",                                           an_unsigned_int,       +"4294967291"),
+      (+"+'a'",                                          an_int,                +"97"),
+      (+"-'a'",                                          an_int,                +"-97"),
+      (+"~'a'",                                          an_int,                +"-98"),
+      (+"'a' + 'b'",                                     an_int,                +"195"),
+      (+"'a' * 2.0",                                     a_double,              +"194"),
+      (+"1000000 * 1000000",                             an_int,                +"-727379968"),
+      (+"1000000LL * 1000000",                           a_long_long,           +"1000000000000"),
+      (+"65536 * 65536",                                 an_int,                +"0"),
+      (+"65536u * 65536u",                               an_unsigned_int,       +"0"),
+      (+"0x7fffffff + 0x7fffffff",                       an_int,                +"-2"),
+      (+"0x7fffffffu + 0x7fffffffu",                     an_unsigned_int,       +"4294967294"),
+      (+"1'000'000",                                     an_int,                +"1000000"),
+      (+"0b1111'0000",                                   an_int,                +"240"),
+      (+"0x1p10",                                        a_double,              +"1024"),
+      (+"1.5e+3",                                        a_double,              +"1500")
         ];
 
-   No_Symbols : symbol_value_Maps.Map;
+   No_Values : value_Maps.Map;
 
 
-   function Value_of (Expression : in String;   Symbols   : in symbol_value_Maps.Map := No_Symbols;
-                                                Namespace : in String                := "") return Long_Long_Integer
+   function Value_of (Expression : in String;   Values : in value_Maps.Map := No_Values;
+                                                Scope  : in String         := "") return Long_Long_Integer
    is
    begin
-      return discrete.Value (c_Expressions.Value_of (+Expression, Symbols, +Namespace));
+      return discrete.Value (c_Expressions.Value_of (Expression, Values, Scope).Whole);
    end Value_of;
 
 
-   function is_Refused (Expression : in String;   Symbols : in symbol_value_Maps.Map := No_Symbols) return Boolean
+   function is_Refused (Expression : in String;   Values : in value_Maps.Map := No_Values) return Boolean
    --
    --  True where the expression cannot be worked out, which is said by an exception.
    --
    is
-      Unused : Long_Long_Integer;
+      Unused : a_Value;
    begin
-      Unused := Value_of (Expression, Symbols);
+      Unused := c_Expressions.Value_of (Expression, Values);
       return False;
 
    exception
-      when others =>
+      when Constraint_Error =>
          return True;
    end is_Refused;
+
+
+   function is_as_Expected (the_Value : in a_Value;   Expected : in Row) return Boolean
+   --
+   --  Whether the value is of the type, and is the number: an integer exactly, a 'float' or a 'double' to the last
+   --  bit, and a 'long double' as nearly as its image is read back.
+   --
+   is
+   begin
+      if the_Value.its_Type /= Expected.its_Type
+      then
+         return False;
+
+      elsif Expected.its_Type in an_integer_Type
+      then
+         return Image (the_Value) = to_String (Expected.Value);
+
+      elsif Expected.its_Type = a_long_double
+      then
+         declare
+            the_Expected : constant interfaces.C.long_double := interfaces.C.long_double'Value (to_String (Expected.Value));
+         begin
+            return abs (the_Value.Real - the_Expected) <= abs the_Expected * 1.0e-18;
+         end;
+      else
+         return Long_Float (the_Value.Real) = Long_Float'Value (to_String (Expected.Value));
+      end if;
+   end is_as_Expected;
 
 begin
    numbers_and_operators :
@@ -147,35 +285,96 @@ begin
          declare
             the_Expression : constant String := to_String (Each.Expression);
          begin
-            check (Value_of (the_Expression) = Each.Value,
-                   the_Expression & " is" & Each.Value'Image);
+            check (is_as_Expected (c_Expressions.Value_of (the_Expression, No_Values), Each),
+                   the_Expression & " is " & to_String (Each.Value) & ", of " & Each.its_Type'Image);
          exception
             when others =>
-               check (False, the_Expression & " is" & Each.Value'Image & " (it was refused)");
+               check (False, the_Expression & " is " & to_String (Each.Value) & " (it was refused)");
          end;
       end loop;
    end numbers_and_operators;
 
+   forms_which_a_header_may_have :     -- And which C++ does not take, or takes otherwise.
+   begin
+      check (Value_of ("unsigned long (1) << 4")                       = 16,   "a cast in the form of a call may be to a type of several words");
+      check (Value_of ("(mytype) 10")                                  = 10,   "a cast to a type which is not known leaves the value");
+      check (Value_of ("(ns::mytype) (3 + 4)")                         =  7,   "as does one to a type which is named with its scope");
+      check (Value_of ("static_cast< mytype >(10)")                    = 10,   "and one which is named");
+      check (Value_of ("static_cast< std::pair< int, int > >(2) + 1")  =  3,   "whose type may have brackets of its own");
+      check (Value_of ("(4 <=> 2) > 0")                                =  1,   "a three way comparison which is compared is worked out");
+      check (Value_of ("4 <=> 2 > 0")                                  =  1,   "before a comparison");
+      check (Value_of ("3 <=> 3 == 0")                                 =  1,   "and an equality");
+      check (Value_of ("1 << 2 <=> 4 == 0")                            =  1,   "after a shift");
+      check (Value_of ("2 + 3 <=> 4 > 0")                              =  1,   "and after a sum");
+      check (Value_of ("-1 <=> 1 < 0")                                 =  1,   "of a negative number");
+      check (Value_of ("!(0 <=> 1 >= 0)")                              =  1,   "and within brackets");
+      check (Value_of ("0 && (1 / 0)")                                 =  0,   "the right of '&&' is not worked out where the left is zero");
+      check (Value_of ("1 || (1 / 0)")                                 =  1,   "nor that of '||' where the left is not");
+      check (Value_of ("1 ? 2 : (1 / 0)")                              =  2,   "nor the part of a conditional which is not taken");
+      check (Value_of ("0 ? UNKNOWN : 7")                              =  7,   "which may name what is not known");
+      check (Value_of ("sizeof (1 / 0)")                               =  4,   "nor the operand of 'sizeof'");
+   end forms_which_a_header_may_have;
+
    names :
    declare
-      the_Symbols : symbol_value_Maps.Map;
+      the_Values : value_Maps.Map;
    begin
-      the_Symbols.insert (+"COUNT",         discrete.to_Integer (12));
-      the_Symbols.insert (+"A",             discrete.to_Integer (5));
-      the_Symbols.insert (+"geometry::MAX", discrete.to_Integer (64));
-      the_Symbols.insert (+"MAX",           discrete.to_Integer (8));
+      the_Values.insert (+"COUNT",                 to_Value (12, an_int));
+      the_Values.insert (+"A",                     to_Value ( 5, an_int));
+      the_Values.insert (+"geometry::MAX",         to_Value (64, an_int));
+      the_Values.insert (+"geometry::Shape::MAX",  to_Value (32, an_int));
+      the_Values.insert (+"MAX",                   to_Value ( 8, an_int));
+      the_Values.insert (+"BIG",                   to_Value (discrete.to_Integer (4_000_000_000), an_unsigned_int));
+      the_Values.insert (+"a::k",                  to_Value (1.5, a_double));
+      the_Values.insert (+"b::k",                  to_Value (2.5, a_double));
 
-      check (Value_of ("COUNT * 2 + 1", the_Symbols) = 25,                        "the name of a known value stands for it");
-      check (Value_of ("A + A", the_Symbols) = 10,                                "a name of one letter is a name");
-      check (Value_of ("(COUNT > 10) + (COUNT % 5)", the_Symbols) = 3,            "a name may be within brackets");
-      check (Value_of ("MAX", the_Symbols, Namespace => "geometry::") = 64,       "a name is sought within its namespace first");
-      check (Value_of ("COUNT", the_Symbols, Namespace => "geometry::") = 12,     "and then as it is written");
-      check (Value_of ("MAX", the_Symbols) = 8,                                   "a name with no namespace is its own");
-      check (Value_of ("geometry::MAX * 2", the_Symbols) = 128,                   "a name which is given with its scope is sought as it is written");
-      check (Value_of ("Shape::COUNT + 1", the_Symbols) = 13,                     "and then by its last part, as a literal is known by its own name");
-      check (Value_of ("Shape::COUNT", the_Symbols, Namespace => "Shape::") = 12, "within its own class too");
-      check (Value_of ("(COUNT) - 1", the_Symbols) = 11,                          "a known value in brackets ahead of a sign is no cast");
+      check (Value_of ("COUNT * 2 + 1", the_Values) = 25,                        "the name of a known value stands for it");
+      check (Value_of ("A + A", the_Values) = 10,                                "a name of one letter is a name");
+      check (Value_of ("(COUNT > 10) + (COUNT % 5)", the_Values) = 3,            "a name may be within brackets");
+      check (Value_of ("MAX", the_Values, Scope => "geometry::") = 64,           "a name is sought within its scope first");
+      check (Value_of ("MAX", the_Values, Scope => "geometry::Shape::") = 32,    "the innermost first");
+      check (Value_of ("COUNT", the_Values, Scope => "geometry::Shape::") = 12,  "then in each scope which holds it, and as it is written");
+      check (Value_of ("MAX", the_Values, Scope => "geometry::Other::") = 64,    "one which its own scope has not is found in the scope which holds that");
+      check (Value_of ("MAX", the_Values) = 8,                                   "a name with no scope is its own");
+      check (Value_of ("::MAX", the_Values, Scope => "geometry::") = 64,         "one from the outermost scope is sought as any other");
+      check (Value_of ("geometry::MAX * 2", the_Values) = 128,                   "a name which is given with its scope is sought as it is written");
+      check (Value_of ("Shape::COUNT + 1", the_Values) = 13,                     "and then by its last part, as a literal is known by its own name");
+      check (Value_of ("Shape::COUNT", the_Values, Scope => "Shape::") = 12,     "within its own class too");
+      check (Value_of ("(COUNT) - 1", the_Values) = 11,                          "a known value in brackets ahead of a sign is no cast");
+      check (Value_of ("(Shape::COUNT) - 1", the_Values) = 11,                   "nor one which is known by its last part");
+      check (Value_of ("BIG + BIG", the_Values) = 3_705_032_704,                 "a known value has its type, in which it wraps");
+      check (c_Expressions.Value_of ("BIG / 2.0", the_Values).Real = 2.0e9,      "and is converted to a real number");
+      check (c_Expressions.Value_of ("k * 2", the_Values, "a::").Real = 3.0,     "a real value of one name in two scopes is that of the scope which asks");
+      check (c_Expressions.Value_of ("k * 2", the_Values, "b::").Real = 5.0,     "in each of them");
+      check (c_Expressions.Value_of ("(k) - 1.0", the_Values, "a::").Real = 0.5, "a known real value in brackets ahead of a sign is no cast");
    end names;
+
+   types_of_a_module :
+   declare
+      function Type_of (type_Name : in String) return a_type_Meaning
+      is (if    type_Name = "real"   then (a_known_Type,    a_float)              -- A typedef of 'float', as a module knows it.
+          elsif type_Name = "byte_t" then (a_known_Type,    an_unsigned_char)
+          elsif type_Name = "Mode"   then (an_unknown_Type, an_int)               -- An enumeration.
+          else                            (not_a_Type,      an_int));
+
+      function Value_of (Expression : in String) return a_Value
+      is (c_Expressions.Value_of (Expression, No_Values, "", Type_of'Access));
+
+      One   : Float := 1.0;     -- Variables, so that each value is worked out at run time, as C works it out.
+      Three : Float := 3.0;
+      Seven : Float := 7.0;
+   begin
+      check (Value_of ("(real) 1.0 / 7 * 3.0f").Real = interfaces.C.long_double (One / Seven * Three),
+             "a cast to a typedef of float which the module knows makes a float");
+      check (Value_of ("real (1.0) / 7 * 3.0f").its_Type = a_float,                 "in the form of a call too");
+      check (discrete.Value (Value_of ("(byte_t) 301").Whole) = 45,                 "a cast to a typedef of an integer type wraps at its width");
+      check (discrete.Value (Value_of ("byte_t (300) + 1").Whole) = 45,             "in the form of a call too");
+      check (discrete.Value (Value_of ("static_cast<byte_t> (-1)").Whole) = 255,    "and where it is named");
+      check (discrete.Value (Value_of ("Mode (3)").Whole) = 3,                      "a cast to a type of which no more is known leaves the value");
+      check (discrete.Value (Value_of ("(Mode) -1").Whole) = -1,                    "ahead of a sign too, as it is known to be a type");
+      check (discrete.Value (Value_of ("sizeof (real)").Whole) = 4,                 "a type which the module knows has its size");
+      check (Long_Float (Value_of ("(ai_real) 1e-6").Real) = 1.0e-6,                "a name in brackets ahead of a number is a cast to a type which is not known");
+   end types_of_a_module;
 
    refusals :
    begin
@@ -184,118 +383,66 @@ begin
       check (is_Refused ("4 <=> 2"),                                              "a three way comparison which is not compared is refused");
       check (is_Refused ("(4 <=> 2) + 1"),                                        "as is one which is given to another operator");
       check (is_Refused ("factorial (5)"),                                        "the call of a function is no cast, and is refused");
-      check (is_Refused ("1 ? 2 : 3"),                                            "as is a conditional expression");
-      check (is_Refused ("1.5 + 2"),                                              "and a real number");
+      check (is_Refused ("pow (2.0, 3)"),                                         "with any arguments");
+      check (is_Refused ("(X) - 1"),                                              "a name in brackets ahead of a sign, which is not known, is no cast");
+      check (is_Refused ("1 / 0"),                                                "a division by zero is refused");
+      check (is_Refused ("5 % 0"),                                                "as is its remainder");
+      check (is_Refused ("1.0 / 0"),                                              "and that of a real number");
+      check (is_Refused ("1 << 32"),                                              "a shift by the width of its type is refused");
+      check (is_Refused ("1 << 100000000"),                                       "or by far more");
+      check (is_Refused ("1 << -1"),                                              "or by less than nothing");
+      check (is_Refused ("1e308 * 10"),                                           "a real number which is beyond its type is refused");
+      check (is_Refused ("1.0e10000"),                                            "as is a literal which is");
+      check (is_Refused ("3.0e38f * 10"),                                         "in float too");
+      check (is_Refused ("(int) 1e10"),                                           "and a cast of a real number to an integer type which does not hold it");
+      check (is_Refused ("(1.0 + 2"),                                             "a bracket which is not closed is refused");
+      check (is_Refused ("089"),                                                  "as is an octal number with a digit beyond its base");
+      check (is_Refused ("1.5 % 2"),                                              "and a remainder of a real number");
+      check (is_Refused ("(char *) 0"),                                           "and a cast to a pointer");
+      check (is_Refused (""),                                                     "and nothing at all");
    end refusals;
 
-   reals :
+   conversions :
    declare
-      the_Reals    : real_value_Maps.Map;
-      the_Integers : symbol_value_Maps.Map;
-
-      function real_Value (Expression : in String;   Namespace : in String := "") return Long_Float
-      is (real_Value_of (Expression, the_Reals, the_Integers, +Namespace).Value);
-
-      function is_Single (Expression : in String) return Boolean
-      is (real_Value_of (Expression, the_Reals, the_Integers, +"").is_Single);
-
-      function is_about (Value : in Long_Float;   Expected : in Long_Float) return Boolean
-      is (abs (Value - Expected) <= abs Expected * 1.0e-15);
-
-      function is_refused_as_Real (Expression : in String) return Boolean
-      is
-         Unused : Long_Float;
-      begin
-         Unused := real_Value (Expression);
-         return False;
-
-      exception
-         when Constraint_Error =>
-            return True;
-      end is_refused_as_Real;
-
+      function "+" (Value : in Long_Long_Integer) return discrete.Integer
+        renames discrete.to_Integer;
    begin
-      the_Reals   .insert (+"EPS",   (1.0e-6, is_Single => False));
-      the_Reals   .insert (+"FEPS",  (Long_Float (Float'Value ("1.0e-6")), is_Single => True));     -- Not static (see below).
-      the_Integers.insert (+"COUNT", discrete.to_Integer (12));
+      check (Image (converted (to_Value (+4294967295, an_unsigned_int), an_int))    = "-1",                    "an integer wraps into a signed type");
+      check (Image (converted (to_Value (+(-1), an_int), an_unsigned_long_long))    = "18446744073709551615",  "and into an unsigned one");
+      check (Image (converted (to_Value (+65535, an_int), a_short))                 = "-1",                    "of any width");
+      check (Image (converted (to_Value (+300, an_int), an_unsigned_char))          = "44",                    "of a byte");
+      check (Image (converted (to_Value (+5, an_int), a_bool))                      = "1",                     "any value but zero is true");
+      check (Image (converted (to_Value (2.9, a_double), an_int))                   = "2",                     "a real number is truncated");
+      check (Image (converted (to_Value (-2.9, a_double), an_int))                  = "-2",                    "towards zero");
+      check (converted (to_Value (+7, an_int), a_double).Real                       = 7.0,                     "an integer is made a real number");
+      check (fits (to_Value (+60000, an_int), an_unsigned_short),                                              "a type holds a value which is within it");
+      check (not fits (to_Value (+60000, an_int), a_short),                                                    "and not one which is beyond it");
+      check (not fits (to_Value (+(-1), an_int), an_unsigned_int),                                             "nor does an unsigned type hold a negative one");
+      check (Image (to_Value (+3)) = "3" and then to_Value (+3).its_Type = an_int,                             "a literal of an enumeration is an int where that holds it");
+      check (to_Value (+4294967295).its_Type = an_unsigned_int,                                                "and of the first type which does otherwise");
+      check (standard_Type ("unsigned long int").its_Type = an_unsigned_long,                                  "a type of C is known by its words");
+      check (standard_Type ("long unsigned").its_Type = an_unsigned_long,                                      "in any order");
+      check (standard_Type ("long double").its_Type = a_long_double,                                           "a real one too");
+      check (standard_Type ("uint8_t").its_Type = an_unsigned_char,                                            "and by the names of its library");
+      check (standard_Type ("Shape").Kind = not_a_Type,                                                        "any other name is no standard type");
+   end conversions;
 
-      --  The values are those which GCC gives.
-      --
-      check (is_about (real_Value ("0.5"),                          0.5),           "a real number is itself");
-      check (is_about (real_Value ("(float) 2.5f"),                 2.5),           "less its cast and its suffix");
-      check (is_about (real_Value ("static_cast<double> (1e-6)"),   1.0e-6),        "and a cast which is named");
-      check (is_about (real_Value ("1.0 / 3"),                      1.0 / 3.0),     "a division of a real by an integer is real");
-      check (is_about (real_Value ("7 / 2 + 0.25"),                 3.25),          "and one of two integers truncates");
-      check (is_about (real_Value ("-(2.5 * 2)"),                  -5.0),           "a sign applies to its brackets");
-      check (is_about (real_Value ("1 - 2 + 3.0"),                  2.0),           "operators of a level are applied from the left");
-      check (is_about (real_Value ("2.0 + 3 * 4"),                 14.0),           "and a product before a sum");
-      check (is_about (real_Value ("EPS * 2"),                      2.0e-6),        "a known real stands for its value");
-      check (is_about (real_Value ("COUNT / 5.0"),                  2.4),           "as does a known integer");
-      check (is_about (real_Value ("Shape::EPS + 1"),               1.000001),      "a name with its scope is sought by its last part");
+   images :
+   declare
+      One   : Long_Float := 1.0;     -- Variables, so that each value is worked out at run time, as C works it out.
+      Three : Long_Float := 3.0;
+      Tenth : Long_Float := 0.1;
 
-      check (is_refused_as_Real ("UNKNOWN * 2"),                                    "a name which is not known is refused");
-      check (is_refused_as_Real ("pow (2.0, 3)"),                                   "as is the call of a function");
-      check (is_refused_as_Real ("0x10 * 1.5"),                                     "and a number which is not decimal");
-      check (is_refused_as_Real ("1.0 / 0"),                                        "and a division by zero");
-      check (is_refused_as_Real ("(1.0 + 2"),                                       "and a bracket which is not closed");
-
-      declare
-         One   : Long_Float := 1.0;     -- Variables, so that each value is worked out at run time, as C works it out.
-         Three : Long_Float := 3.0;
-         Tenth : Long_Float := 0.1;
-      begin
-         check (real_Image (0.5) = "5.00000000000000E-01",                          "a value which 15 digits give back has 15");
-         check (Long_Float'Value (real_Image (One / Three)) = One / Three,          "a third is given with the digits which give it back");
-         check (real_Image (One / Three)'Length > real_Image (0.5)'Length,          "which are more than 15");
-         check (Long_Float'Value (real_Image (Tenth * Three)) = Tenth * Three,      "as is three tenths, worked out, which is not 0.3");
-      end;
-
-      declare
-         One   : Float      := 1.0;     -- As above.
-         Three : Float      := 3.0;
-         Seven : Float      := 7.0;
-         Feps  : Float      := 1.0e-6;
-         D_One : Long_Float := 1.0;
-         Tenth : Float      := 0.1;     -- A static 'Float'' (0.1)' within a larger expression would not be rounded.
-      begin
-         check (real_Value ("1.0f / 7 * 3.0f") = Long_Float (One / Seven * Three),  "an expression of floats is worked out in float");
-         check (real_Value ("1.0f / 7 * 3.0f") /= Long_Float (Float (D_One / 7.0 * 3.0)),
-                "which is not the double rounded once, as GCC gives it (0.428571463, not 0.428571433)");
-         check (real_Value ("FEPS * 3") = Long_Float (Feps * Three),                "a known float is a float");
-         check (is_Single ("FEPS * 3"),                                             "and so is the result");
-         check (not is_Single ("1.0f / 7 * 3.0"),                                   "an operation with a double is in double");
-         check (real_Value ("1.0f / 7 * 3.0") = Long_Float (One / Seven) * 3.0,     "of the float which is worked out before it");
-         check (real_Value ("0.1f") = Long_Float (Tenth),                           "a literal of float is rounded to float");
-         check (not is_Single ("7 / 2"),                                            "and an integer is no float");
-      end;
-
-      declare
-         One   : Float      := 1.0;     -- As above.
-         Three : Float      := 3.0;
-         Seven : Float      := 7.0;
-         D_One : Long_Float := 1.0;
-
-         function Cast_to (type_Name : in String) return a_Cast
-         is (if type_Name = "real" then to_Single else not_a_Type);     -- A typedef of 'float', as a module knows it.
-
-         function cast_Value (Expression : in String) return Long_Float
-         is (real_Value_of (Expression, the_Reals, the_Integers, +"", Cast_to'Access).Value);
-      begin
-         --  The values are those which G++ gives.
-         --
-         check (real_Value ("(float) 1.0 / 7 * 3.0f")              = Long_Float (One / Seven * Three),  "a cast to float applies to the operand which follows it");
-         check (cast_Value ("(real) 1.0 / 7 * 3.0f")               = Long_Float (One / Seven * Three),  "as does a cast to a typedef of float which the module knows");
-         check (real_Value ("float (1.0) / 7 * 3.0f")              = Long_Float (One / Seven * Three),  "and one in the form of a call");
-         check (real_Value ("static_cast<float> (1.0) / 7 * 3.0f") = Long_Float (One / Seven * Three),  "and one which is named");
-         check (real_Value ("(float) (1.0 / 7) * 3.0f")            = Long_Float (Float (D_One / 7.0) * Three),
-                "a cast of an expression in brackets rounds it");
-         check (real_Value ("(double) 1.0f / 7 * 3.0f")            = D_One / 7.0 * 3.0,                 "a cast to double makes a double");
-         check (real_Value ("(int) 2.5 * 2")                       = 4.0,                               "a cast to an integer truncates");
-         check (real_Value ("(unsigned long) 7.9 / 2")             = 3.0,                               "and makes an integer, whose division truncates");
-         check (real_Value ("(ai_real) 1e-6")                      = 1.0e-6,                            "a cast to a type which is not known leaves the value");
-         check (real_Value ("(EPS) * 2")                           = 2.0e-6,                            "a known value in brackets is no cast");
-      end;
-   end reals;
+      Third : constant interfaces.C.long_double := c_Expressions.Value_of ("1.0L / 3", No_Values).Real;
+   begin
+      check (real_Image (Long_Float'(0.5)) = "5.00000000000000E-01",                "a value which 15 digits give back has 15");
+      check (Long_Float'Value (real_Image (One / Three)) = One / Three,             "a third is given with the digits which give it back");
+      check (real_Image (One / Three)'Length > real_Image (Long_Float'(0.5))'Length, "which are more than 15");
+      check (Long_Float'Value (real_Image (Tenth * Three)) = Tenth * Three,         "as is three tenths, worked out, which is not 0.3");
+      check (interfaces.C.long_double'Value (real_Image (Third)) = Third,           "a long double is given with the digits which give it back");
+      check (real_Image (Third)'Length > real_Image (One / Three)'Length,           "which are more than those of a double");
+      check (Image (c_Expressions.Value_of ("7 / 2", No_Values)) = "3",             "an integer is given in digits");
+   end images;
 
    finish;
 end expressions_Test;

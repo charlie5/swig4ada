@@ -2,99 +2,172 @@ with
      GMP.discrete,
 
      ada.Strings.unbounded.Hash,
-     ada.Containers.hashed_Maps;
+     ada.Containers.hashed_Maps,
+     interfaces.C;
 
 
 package c_Expressions
 --
--- Works out the value of a C expression which is an integer: the value of a '#define', of an enumeration
--- item, of the length of an array or of the width of a bit-field.
+-- Works out the value of a constant expression of C, with its type: the value of a '#define', of a constant, of
+-- an enumeration item, of a default argument, of the length of an array or of the width of a bit-field.
 --
--- An expression is made of numbers (decimal, octal, hexadecimal or binary, with or without a suffix), of
--- characters within quotes, of the names of values which are already known, of 'sizeof' a standard type, and of
--- the operators of C, which are applied as C applies them. 'Constraint_Error' is raised for an expression
--- which cannot be worked out.
+-- An expression is made of numbers (decimal, octal, hexadecimal or binary, whole or real, with or without a
+-- suffix), of characters within quotes, of the names of values which are already known, of 'sizeof', of casts and
+-- of the operators of C. Each operation is worked out in the type in which C works it out, on the machine which
+-- generates the binding: its operands are promoted and converted to a common type as C converts them, and the
+-- result is of that type, so that an integer wraps at the width of its type ('0xFFFFFFFF + 1' is 0, and '-1 / 2u'
+-- is 2147483647). 'Constraint_Error' is raised for an expression which cannot be worked out, and for one whose
+-- value C does not define.
+--
+-- There is one evaluator. (Until 2026-11-27 there were four of the one grammar: one of integers, which had no
+-- types; one of real numbers, which read decimal numbers alone; a pass over the text which removed or applied
+-- the casts; and one of the module, which rewrote the casts to its own types. Each had its own lookup of a name
+-- and its own reader of a number, and a value was wrong where two of them met.)
 --
 is
    use GMP,
-       GMP.discrete,
        ada.Strings.unbounded;
 
-   package symbol_value_Maps is new ada.Containers.hashed_Maps (unbounded_String,
-                                                                discrete.Integer,
-                                                                ada.Strings.unbounded.Hash,
-                                                                "=");
+   package C renames interfaces.C;
+
+
+   ---------
+   --- Types
    --
-   -- The values which are known, by name.
 
-
-   function Value_of     (the_Expression  : in unbounded_String;
-                          known_Symbols   : in symbol_value_Maps.Map;
-                          Namespace       : in unbounded_String) return discrete.Integer;
+   type a_standard_Type is (a_bool,
+                            a_char,      a_signed_char,   an_unsigned_char,
+                            a_short,     an_unsigned_short,
+                            an_int,      an_unsigned_int,
+                            a_long,      an_unsigned_long,
+                            a_long_long, an_unsigned_long_long,
+                            a_float,     a_double,        a_long_double);
    --
-   -- A name is sought with the namespace ahead of it first, and then as it is written.
+   -- The arithmetic types of C, the integers in the order of their rank and the real types after them.
+
+   subtype an_integer_Type is a_standard_Type range a_bool  .. an_unsigned_long_long;
+   subtype a_real_Type     is a_standard_Type range a_float .. a_long_double;
+
+   function Bits      (the_Type : in an_integer_Type) return Positive;
+   function is_Signed (the_Type : in an_integer_Type) return Boolean;
+   --
+   -- The width and the sign of an integer type, on the machine which generates the binding. A plain 'char' has the
+   -- sign which that machine gives it.
+
+   function Bytes (the_Type : in a_standard_Type) return Positive;
+   --
+   -- The size of a type, as 'sizeof' gives it.
 
 
-   type a_Real is
+   type a_type_Kind is (not_a_Type,          -- The name is no type: that of a value, or of a function.
+                        an_unknown_Type,     -- A type of which no more is known: a cast to it leaves a value as it is.
+                        a_known_Type);       -- One which stands for a standard type.
+
+   type a_type_Meaning is
       record
-         Value     : Long_Float;
-         is_Single : Boolean;     -- Whether it is of C's 'float', in which an operation of two such is worked out.
+         Kind     : a_type_Kind     := not_a_Type;
+         its_Type : a_standard_Type := an_int;
+      end record;
+   --
+   -- What the name of a type means to the evaluator.
+
+   function standard_Type (type_Name : in String) return a_type_Meaning;
+   --
+   -- That of a name which C or its library gives a standard type ('float', 'unsigned long', 'size_t', 'uint8_t').
+
+
+   ----------
+   --- Values
+   --
+
+   type a_Value is
+      record
+         its_Type    : a_standard_Type := an_int;
+         Whole       : discrete.Integer;                     -- Where the type is an integer type.
+         Real        : C.long_double := 0.0;                 -- Where it is a real type, each of which this holds exactly.
+         is_Ordering : Boolean       := False;               -- The result of '<=>', which may only be compared.
       end record;
 
-   package real_value_Maps is new ada.Containers.hashed_Maps (unbounded_String,
-                                                              a_Real,
-                                                              ada.Strings.unbounded.Hash,
-                                                              "=");
+   function is_Integer (the_Value : in a_Value) return Boolean is (the_Value.its_Type in an_integer_Type);
+   function is_Real    (the_Value : in a_Value) return Boolean is (the_Value.its_Type in a_real_Type);
+
+   function to_Value (From : in discrete.Integer;    of_Type : in an_integer_Type) return a_Value;
+   function to_Value (From : in long_long_Integer;   of_Type : in an_integer_Type) return a_Value;
+   function to_Value (From : in C.long_double;       of_Type : in a_real_Type)     return a_Value;
    --
-   -- The values of the real constants which are known, by name.
+   -- The number as a value of the type, converted to it as C converts it.
 
-
-   type a_Cast is (not_a_Type, to_Integer, to_Boolean, to_Single, to_Double);
+   function to_Value (From : in discrete.Integer) return a_Value;
    --
-   -- What a cast to a type does to a value, by the kind of the type: a name which is no type is 'not_a_Type'.
+   -- An integer as a value of the first of 'int', 'unsigned', 'long' and 'unsigned long' which holds it, as C types
+   -- the literal of an enumeration.
 
-   function standard_Cast (type_Name : in String) return a_Cast;
+   function converted (the_Value : in a_Value;   To : in a_standard_Type) return a_Value;
    --
-   -- That of a standard type of C ('float', 'unsigned long', 'size_t', ...).
+   -- The value as one of the type, as C converts it: an integer wraps at the width of the type, a real number
+   -- which is made an integer is truncated, and one which is made a 'float' is rounded to it. 'Constraint_Error'
+   -- is raised where C does not define the result (a real number which is beyond the type).
 
-
-   function real_Value_of (the_Expression : in String;
-                           known_Reals    : in real_value_Maps  .Map;
-                           known_Integers : in symbol_value_Maps.Map;
-                           Namespace      : in unbounded_String;
-                           Cast_to        : access function (type_Name : in String) return a_Cast := null) return a_Real;
+   function fits (the_Value : in a_Value;   the_Type : in a_standard_Type) return Boolean;
    --
-   -- A cast is applied as C applies it, to the operand which follows it ('(float) 1.0 / 3' is worked out in 'float'),
-   -- in each of its forms: '(T) x', 'T (x)' and 'static_cast<T> (x)'. The kind of a type is given by 'Cast_to' (which
-   -- may know the typedefs of the module), or by 'standard_Cast' where it is null or says 'not_a_Type'; a name in
-   -- brackets ahead of an operand which neither knows is taken for a cast to a type which is not known, and leaves the
-   -- value as it is.
-   --
-   -- The value of an expression which is a real number: of numbers, of the names of values which are known, of the
-   -- signs, of '+', '-', '*' and '/', and of brackets. The casts are removed first. Each operation is worked out in
-   -- the type in which C works it out (on a machine whose 'FLT_EVAL_METHOD' is 0, as x86-64 and AArch64 are): one of
-   -- two integers in an integer, which truncates a division ('1 / 3' is 0, and '1.0 / 3' a third), one with a
-   -- 'double' in 'double', and any other, which has a 'float' ('1.0f / 7', 'eps * 2' where 'eps' is a 'float'), in
-   -- 'float'. 'Constraint_Error' is raised for an expression which cannot be worked out.
+   -- Whether the type holds the value as it is: whether converting it would leave it the same number.
 
+   function Image (the_Value : in a_Value) return String;
+   --
+   -- An integer in decimal digits, and a real number as 'real_Image' gives it.
 
    function real_Image (the_Value : in Long_Float) return String;
    --
    -- The value as an Ada literal, of the fewest significant digits (15, 16 or 17) which give it back exactly: a
    -- constant of C's 'double' is so the same number in Ada.
 
-
-   function without_Casts (the_Expression : in String;
-                           known_Symbols  : in symbol_value_Maps.Map;
-                           Namespace      : in unbounded_String) return String;
+   function real_Image (the_Value : in C.long_double) return String;
    --
-   -- The expression less its casts, which do not change the value of a constant: '(mytype) 10', 'static_cast< T >(10)'
-   -- and 'int (10)' are each '10' (the last within its brackets).
+   -- Likewise for a 'long double', of 18 to 21 digits.
 
+
+   package value_Maps is new ada.Containers.hashed_Maps (unbounded_String,
+                                                         a_Value,
+                                                         ada.Strings.unbounded.Hash,
+                                                         "=");
+   --
+   -- The values which are known, by name: a name is entered with its scope ('geometry::MAX'), and may be entered
+   -- without it too.
+
+
+   --------------
+   --- Evaluation
+   --
+
+   function Value_of (the_Expression : in String;
+                      known_Values   : in value_Maps.Map;
+                      Scope          : in String      := "";
+                      Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
+                      Reals_are      : in a_real_Type := a_double;
+                      is_Cpp         : in Boolean     := True) return a_Value;
+   --
+   -- The value of the expression, of the type which C gives it, or C++ where the two differ: a character is a 'char'
+   -- in C++ and an 'int' in C, and a comparison gives a 'bool' in C++ and an 'int' in C. Their values are the same,
+   -- and the size of each is not ('sizeof ('c')' is 1 in C++, and 4 in C).
+   --
+   -- A real number with no suffix is a 'double'. It is given another type by 'Reals_are' where what it is read from
+   -- has lost the suffix of a 'long double', as the text which the swig core keeps of a value has ('1.0L / 3' is
+   -- kept as '1.0/3').
+   --
+   -- A name is sought within the scope ('geometry::Shape::', with its last colons), then within each scope which
+   -- holds that one, then as it is written, and then likewise by its last part alone, as a literal of an
+   -- enumeration is known by its own name whatever scope it is named with.
+   --
+   -- A cast is an operator, in each of its forms: '(T) x', 'T (x)' and 'static_cast<T> (x)'. What a type is, is
+   -- told by 'Type_of' (which may know the typedefs of a module), or by 'standard_Type' where it is null or says
+   -- that the name is no type. A cast to a type of which no more is known leaves the value as it is. A name in
+   -- brackets which is neither a known value nor a type is taken for such a type where an operand follows it which
+   -- begins with no sign ('(mytype) 10'): ahead of a sign it is a value which is not known ('(X) - 1'). A name
+   -- which is followed by brackets and is no type is the call of a function, which is not worked out.
 
    function sizeof_Value (expression_Type : in unbounded_String;
-                          known_Symbols   : in symbol_value_Maps.Map;
-                          Namespace       : in unbounded_String) return Natural;
+                          known_Values    : in value_Maps.Map;
+                          Scope           : in String := "") return Natural;
    --
    -- The size, in bytes, of a standard C type, or of an array of one, on the machine which generates the binding.
 

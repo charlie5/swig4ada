@@ -10,7 +10,8 @@ with
      ada_Type.composite.a_record,
      ada_Layout,
      ada_Utility,
-     Logger;
+     Logger,
+     GMP.discrete;
 
 
 --  old ...
@@ -41,6 +42,7 @@ is
        ada_Context,
        ada_Utility,
        Logger,
+       GMP.discrete,
 
        ada.Strings.Maps.constants,
        ada.Characters.handling,

@@ -15,6 +15,7 @@ with
      swig_Core.Wrapper,
 
      swigg.Utility,
+     GMP.discrete,
 
      DOHs.Binding,
      DOHs.Pointers,
@@ -38,6 +39,7 @@ is
        ada_Variable,
        ada_Utility,
        Logger,
+       GMP.discrete,
 
        swig_Core,
        swig_Core.Binding,
@@ -161,8 +163,8 @@ is
    function  variable_Suffix (swig_Type : in String) return String;
    function  character_Value (Position  : in String) return String;
    function  enum_Value      (Self : access Item;   of_Type : in c_Type.view;   value_Text : in String) return String;
-   function  cast_to_Type    (Self : access Item;   type_Name : in String) return c_Expressions.a_Cast;
-   function  real_Value      (Self : access Item;   value_Text : in String;   Name : in unbounded_String;   of_Type : in c_Type.view) return String;
+   function  number_Value    (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String;
+   function  plain_Name      (the_Node : in Node_Pointer) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
 
@@ -621,32 +623,11 @@ is
             Name : constant String := to_String (the_Element.Name);
          begin
             if        the_Element.is_an_Integer
-              or else Name in "signed char" | "unsigned char"
+              or else Name in "signed char" | "unsigned char" | "char"
+              or else the_Element.is_a_Real
             then
-               declare
-                  Image_of : constant String := Image (resolved_c_integer_Expression (Self, +Text,
-                                                                                             Self.integer_symbol_value_Map,
-                                                                                             Self.current_class_namespace_Prefix));
-               begin
-                  if         Image_of (Image_of'First) = '-'
-                    and then (        ada.Strings.fixed.Index (Name, "unsigned") /= 0
-                              or else Name in "size_t" | "uint8_t" | "uint16_t" | "uint32_t" | "uint64_t" | "uintptr_t")
-                  then
-                     raise Constraint_Error;     -- Which an Ada constant of the type cannot hold.
-                  end if;
-
-                  return Image_of;
-               end;
-
-            elsif Name = "char"
-            then
-               return character_Value (Image (resolved_c_integer_Expression (Self, +Text,
-                                                                                    Self.integer_symbol_value_Map,
-                                                                                    Self.current_class_namespace_Prefix)));
-            elsif the_Element.is_a_Real
-            then
-               return real_Value (Self, Text, Name => the_Variable.Name & "[]", of_Type => the_Element);     -- A name which no
-            else                                                                                            -- expression names.
+               return number_Value (Self, Text, of_Type => the_Element);     -- Of the type of the element, as C converts it.
+            else
                raise Constraint_Error;
             end if;
          end element_Value;
@@ -947,25 +928,16 @@ is
               and then (        new_Variable.my_Type.is_an_Integer
                         or else to_String (new_Variable.my_Type.Name) in "bool" | "signed char" | "unsigned char")     -- Which are numbers too.
             then
-               declare
-                  the_Value : gmp.discrete.Integer;
+               --  The value is kept for a later constant whose value names this one ('const unsigned parse_default =
+               --  parse_cdata | parse_escapes;'), as the value of a '#define' is. (Until 2026-11-24 it was not, and such a
+               --  constant was left out.)
+               --
                begin
-                  the_Value          := resolved_c_integer_Expression (Self, +value_Text,
-                                                                             Self.integer_symbol_value_Map,
-                                                                             Self.current_class_namespace_Prefix);     -- Which may raise.
-                  new_Variable.Value := +Image (the_Value);
-
-                  --  For a later constant whose value names this one ('const unsigned parse_default = parse_cdata |
-                  --  parse_escapes;'), as the value of a '#define' is kept. (Until 2026-11-24 it was not, and such a
-                  --  constant was left out.)
-                  --
-                  if not Self.integer_symbol_value_Map.contains (new_Variable.Name)
-                  then
-                     Self.integer_symbol_value_Map.insert (new_Variable.Name, the_Value);
-                  end if;
+                  new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
+                                                                           noted_as => plain_Name (the_Node));     -- Which may raise.
                exception
                   when others =>
-                     null;     -- The value is not an integer expression, so the constant is imported.
+                     null;     -- The value is not worked out, so the constant is imported.
                end;
 
             elsif      is_Constant
@@ -974,9 +946,8 @@ is
               and then to_String (new_Variable.my_Type.Name) = "char"
             then   -- A character is given by its position.
                begin
-                  new_Variable.Value := +character_Value (Image (resolved_c_integer_Expression (Self, +value_Text,
-                                                                                                          Self.integer_symbol_value_Map,
-                                                                                                          Self.current_class_namespace_Prefix)));
+                  new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
+                                                                           noted_as => plain_Name (the_Node));
                exception
                   when others =>
                      null;
@@ -1000,7 +971,8 @@ is
               and then new_Variable.my_Type.is_a_Real
             then
                begin
-                  new_Variable.Value := +real_Value (Self, value_Text, Name => new_Variable.Name, of_Type => new_Variable.my_Type);
+                  new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
+                                                                           noted_as => plain_Name (the_Node));
                exception
                   when others =>
                      null;     -- The value is not a plain number.
@@ -1357,16 +1329,17 @@ is
       --
       declare
          enum_value_Text : constant unbounded_String := +Attribute (the_Node, "enumvalue");
+         the_prior_Node  : constant doh_Node         := Self.current_c_Node;
       begin
+         Self.current_c_Node := doh_Node (the_Node);     -- In whose scope its value is worked out, and is kept.
+
          if enum_value_Text = ""
          then
             Self.last_c_enum_rep_Value := Self.last_c_enum_rep_Value + 1;
 
          else
             begin
-               Self.last_c_enum_rep_Value := Value (resolved_c_integer_Expression (Self, enum_value_Text,
-                                                                                         Self.integer_symbol_value_Map,
-                                                                                         Self.current_class_namespace_Prefix));
+               Self.last_c_enum_rep_Value := Value (integer_Value_of (Self, to_String (enum_value_Text)));
             exception
                when constraint_Error =>
                   --  Such as a value which depends upon a template parameter. The next value is used, as it is for a literal
@@ -1379,13 +1352,14 @@ is
             end;
          end if;
 
-         if not Self.integer_symbol_value_Map.contains (symName)     -- A literal of the same name may belong to an enumeration of another scope.
-         then
-            insert (Self.integer_symbol_value_Map, symName, to_Integer (Self.last_c_enum_rep_Value));
-         end if;
+         --  The value is kept by the name of the literal within its scope, as a literal of the same name may belong to
+         --  an enumeration of another scope.
+         --
+         note_the_Value (Self, plain_Name (the_Node), c_Expressions.to_Value (to_Integer (Self.last_c_enum_rep_Value)));
 
          Self.current_c_Enum.add_Literal (Name  => symName,
                                           Value => to_Integer (Self.last_c_enum_rep_Value));
+         Self.current_c_Node := the_prior_Node;
       end;
 
       --  old ...
@@ -1894,9 +1868,7 @@ is
 
             if bit_Field /= ""
             then
-               new_Variable.bit_Field := Integer (Value (resolved_c_integer_Expression (Self, +bit_Field,
-                                                                                               Self.integer_symbol_value_Map,
-                                                                                               Self.current_class_namespace_Prefix)));
+               new_Variable.bit_Field := Integer (Value (integer_Value_of (Self, bit_Field)));
 
             elsif      Attribute (the_Node, "access") not in "private" | "protected"
               and then SwigType_isReference        (swig_Type) = 0
@@ -2126,26 +2098,15 @@ is
          then
             begin
                if        new_Variable.my_Type.is_an_Integer
-                 or else to_String (new_Variable.my_Type.Name) in "bool" | "signed char" | "unsigned char"     -- Which are numbers too.
-               then
-                  new_Variable.Value := +Image (resolved_c_integer_Expression (Self, +value_Text,
-                                                                                     Self.integer_symbol_value_Map,
-                                                                                     Self.current_class_namespace_Prefix));
-
-               elsif to_String (new_Variable.my_Type.Name) = "char"
-               then   -- A character is given by its position.
-                  new_Variable.Value := +character_Value (Image (resolved_c_integer_Expression (Self, +value_Text,
-                                                                                                          Self.integer_symbol_value_Map,
-                                                                                                          Self.current_class_namespace_Prefix)));
+                 or else to_String (new_Variable.my_Type.Name) in "bool" | "signed char" | "unsigned char" | "char"     -- Which are numbers too.
+                 or else new_Variable.my_Type.is_a_Real
+               then   -- It is kept, by its name within its class, for a later value which names it ('static const int k = 3;
+                  new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,     -- int arr [k];').
+                                                                           noted_as => plain_Name (the_Node));
 
                elsif c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
                then
                   new_Variable.Value := +enum_Value (Self, new_Variable.my_Type, value_Text);
-
-               elsif new_Variable.my_Type.is_a_Real
-               then
-                  new_Variable.Value := +real_Value (Self, value_Text, Name    => Self.current_class_namespace_Prefix & new_Variable.Name,
-                                                                         of_Type => new_Variable.my_Type);
                end if;
             exception
                when others =>
@@ -2557,9 +2518,7 @@ is
 
       if bit_Field /= ""
       then
-         new_Variable.bit_Field := Integer (Value (resolved_c_integer_Expression (Self, +bit_Field,
-                                                                                        Self.integer_symbol_value_Map,
-                                                                                        Self.current_class_namespace_Prefix)));
+         new_Variable.bit_Field := Integer (Value (integer_Value_of (Self, bit_Field)));
       end if;
 
       if Self.in_cpp_Mode     -- For the prune step, as the member handler notes it of a member which the core hands on.
@@ -3843,9 +3802,9 @@ is
    function enum_Value (Self : access Item;   of_Type : in c_Type.view;   value_Text : in String) return String
    --
    --  The value of a constant of an enumeration, given by its number ('static const Colour first = Red;'), where that
-   --  is not negative, as one which is negative is not given by its position; otherwise "". The value is most often a
-   --  literal of the enumeration, which may be named with its scope ('Counter::Down'). Raises where it is neither a
-   --  literal nor an expression which can be worked out.
+   --  is not negative, as one which is negative is not given by its position, and is the number of one of its
+   --  literals; otherwise "". The value is most often a literal of the enumeration, which may be named with its scope
+   --  ('Counter::Down'). Raises where it is neither a literal nor an expression which can be worked out.
    --
    is
       Colons      : constant Natural := ada.Strings.fixed.Index (value_Text, "::", Going => ada.Strings.Backward);
@@ -3864,9 +3823,15 @@ is
 
       if not is_Found
       then
-         the_Value := +Image (resolved_c_integer_Expression (Self, +value_Text,
-                                                                  Self.integer_symbol_value_Map,
-                                                                  Self.current_class_namespace_Prefix));
+         the_Value := +Image (integer_Value_of (Self, value_Text));
+
+         --  A number which no literal of the enumeration has is no value of the Ada type ('Mode g = Mode (0)', where
+         --  no literal is 0: until 2026-11-27 it was given as ''Enum_Val (0)', which raises when it is used).
+         --
+         if not (for some Each of of_Type.Literals => Image (Each.Value) = to_String (the_Value))
+         then
+            return "";
+         end if;
       end if;
 
       if not (for all Each of to_String (the_Value) => Each in '0' .. '9')
@@ -3879,62 +3844,72 @@ is
 
 
 
-   function cast_to_Type (Self : access Item;   type_Name : in String) return c_Expressions.a_Cast
+   function plain_Name (the_Node : in Node_Pointer) return String
    --
-   --  What a cast to the type of the module which is so named does to a value ('ai_real', a typedef of 'float', makes
-   --  it a 'float'), for 'c_Expressions.real_Value_of'.
+   --  The name of a declaration as C names it, less any scope: that by which an expression names it from within its
+   --  own scope, whatever name the interface file gives it.
+   --
+   is
+      the_Name : constant String  := Attribute (the_Node, "name");
+      Colons   : constant Natural := ada.Strings.fixed.Index (the_Name, "::", Going => ada.Strings.Backward);
+   begin
+      return (if Colons = 0 then the_Name else the_Name (Colons + 2 .. the_Name'Last));
+   end plain_Name;
+
+
+
+   function number_Value (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String
+   --
+   --  The value of a constant, of a default argument or of an element of an array, of the type which it is declared
+   --  with, as Ada writes it: an integer in digits, a 'char' by its position ('interfaces.c.char'Val (65)'), and a
+   --  real number with the digits which give it back. This is the one place which says so, for each of them.
+   --
+   --  The expression is worked out as C works it out ('c_Expressions'), and its value is converted to the type as C
+   --  converts it: an integer wraps at the width of the type ('const int M = 0xFFFFFFFF;' is -1, and 'void f
+   --  (unsigned char c = 300);' has a default of 44), and a real number which is made an integer is truncated.
+   --  Where 'noted_as' is given, the value is kept by that name, within the scope of the declaration which is now
+   --  being bound, for a later expression which names it. Raises where the value is not worked out, where C does
+   --  not define it, and where the type is no standard number.
+   --
+   --  (Until 2026-11-27 an integer was given as it was worked out, with no type, whatever the type of its constant;
+   --  a real number was worked out by another evaluator, which a value of an integer type was never given to; and a
+   --  constant of a class which was an integer was not kept for a later one.)
    --
    is
       use c_Expressions;
-      Name : constant unbounded_String := +ada.Strings.fixed.Trim (type_Name, ada.Strings.Both);
+
+      the_Declared : constant a_type_Meaning := standard_Type_of (of_Type);
+      as_Given     : constant a_Value        := Value_of (Self, value_Text);     -- Of the type which C gives the expression.
    begin
-      if not Self.swig_type_Map_of_c_type.contains (Name)
+      if the_Declared.Kind /= a_known_Type
       then
-         return not_a_Type;
+         raise Constraint_Error with "The type is no standard number.";
       end if;
 
       declare
-         the_Type : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (Name);
-         the_Base : constant c_Type.view := (if c_Type."=" (the_Type.c_type_Kind, c_Type.Typedef) then the_Type.ultimate_base_Type else the_Type);
+         the_Value : constant a_Value := converted (as_Given, the_Declared.its_Type);
       begin
-         if    the_Base = null                                    then   return not_a_Type;
-         elsif the_Base.Name = "float"                            then   return to_Single;
-         elsif the_Base.is_a_Real                                 then   return to_Double;
-         elsif the_Base.Name = "bool"                             then   return to_Boolean;
-         elsif        the_Base.is_an_Integer
-               or else c_Type."=" (the_Base.c_type_Kind, c_Type.Enum) then   return to_Integer;
-         else                                                            return not_a_Type;
+         if noted_as /= ""
+         then
+            note_the_Value (Self, noted_as, the_Value);
+         end if;
+
+         if the_Value.its_Type = a_char
+         then
+            return character_Value (Image (the_Value.Whole));
+
+         elsif is_Integer (the_Value)
+         then
+            return Image (the_Value.Whole);
+
+         elsif is_Real (as_Given)     -- A real number is written as it is worked out, and Ada rounds it to the type
+         then                         -- once, as C does.
+            return Image (as_Given);
+         else
+            return Image (the_Value);
          end if;
       end;
-   end cast_to_Type;
-
-
-
-   function real_Value (Self : access Item;   value_Text : in String;   Name : in unbounded_String;   of_Type : in c_Type.view) return String
-   --
-   --  The value of a real constant, as Ada writes it, where it can be worked out: a number less its casts
-   --  ('(ai_real) 1e-6', of Assimp, 'static_cast<double> (0.5)') and its suffix ('2.5f'), or an expression of such
-   --  numbers and of the constants which are known ('eps * 2'; until 2026-11-25 such a constant was left out). The
-   --  value is kept, by 'Name', for a later constant whose value names this one. Raises where it cannot be worked out.
-   --  It is given with as many digits as give back the 'double' of C exactly ('real_Image'; until later on 2026-11-25
-   --  with 15, which need not). It is kept as a 'float' where 'of_Type' is one, so that a later constant which names
-   --  it is worked out in 'float', as C works it out.
-   --
-   is
-      function Cast_to (type_Name : in String) return c_Expressions.a_Cast
-      is (cast_to_Type (Self, type_Name));
-
-      the_Value : constant c_Expressions.a_Real := c_Expressions.real_Value_of (value_Text,
-                                                                                Self.real_symbol_value_Map,
-                                                                                Self.integer_symbol_value_Map,
-                                                                                Self.current_class_namespace_Prefix,
-                                                                                Cast_to'Access);
-      the_Type  : constant c_Type.view          := (if c_Type."=" (of_Type.c_type_Kind, c_Type.Typedef) then of_Type.ultimate_base_Type else of_Type);
-   begin
-      Self.real_symbol_value_Map.include (Name, (Value     => the_Value.Value,
-                                                 is_Single => the_Type /= null and then the_Type.Name = "float"));
-      return c_Expressions.real_Image (the_Value.Value);
-   end real_Value;
+   end number_Value;
 
 
 
@@ -4089,21 +4064,6 @@ is
       return     SwigType_isPointer  (the_swig_Type)                        /= 0
         and then SwigType_isFunction (SwigType_del_Pointer (the_swig_Type)) /= 0;
    end is_a_function_Pointer;
-
-
-
-   procedure log (the_Map : symbol_value_Maps.Map)
-   is
-      Cursor : symbol_value_Maps.Cursor := the_Map.First;
-   begin
-      while has_Element (Cursor)
-      loop
-         dlog (+"Symbol => '" & Key (Cursor) & "'   Value => '" & Image (Element (Cursor)) & "'");
-         next (Cursor);
-      end loop;
-   end log;
-
-   pragma Unreferenced (log);
 
 
 
@@ -5018,7 +4978,7 @@ is
 
 
 
-   function default_Argument (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   Name : in unbounded_String) return String
+   function default_Argument (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view) return String
    --
    --  The default argument of a parameter of the type, as Ada writes it, where it is worked out as the value of a constant
    --  of the type would be: an integer, a 'bool' ('swig.bool'Val (1)'), a 'char', a real number, a null pointer ('NULL',
@@ -5048,37 +5008,13 @@ is
 
       elsif to_String (the_Type.Name) = "bool"
       then
-         return "swig.bool'Val ("
-              & (if Text = "true" then "1"
-                 elsif Text = "false" then "0"
-                 elsif Image (resolved_c_integer_Expression (Self, +Text, Self.integer_symbol_value_Map, Self.current_class_namespace_Prefix)) = "0"
-                 then "0"
-                 else "1")
-              & ")";
-
-      elsif to_String (the_Type.Name) = "char"
-      then
-         return character_Value (Image (resolved_c_integer_Expression (Self, +Text, Self.integer_symbol_value_Map, Self.current_class_namespace_Prefix)));
+         return "swig.bool'Val (" & number_Value (Self, Text, of_Type => the_Type) & ")";     -- Which is 0 or 1.
 
       elsif     the_Type.is_an_Integer
-        or else to_String (the_Type.Name) in "signed char" | "unsigned char"
+        or else to_String (the_Type.Name) in "signed char" | "unsigned char" | "char"
+        or else the_Type.is_a_Real
       then
-         declare
-            the_Value : constant String := Image (resolved_c_integer_Expression (Self, +Text, Self.integer_symbol_value_Map,
-                                                                                               Self.current_class_namespace_Prefix));
-         begin
-            if         the_Value (the_Value'First) = '-'
-              and then ada.Strings.fixed.Index (to_String (the_Type.Name), "unsigned") /= 0
-            then
-               return "";     -- Which a parameter of the type cannot hold.
-            end if;
-
-            return the_Value;
-         end;
-
-      elsif the_Type.is_a_Real
-      then
-         return real_Value (Self, Text, Name => Name & "'Default", of_Type => the_Type);     -- A name which no expression names.
+         return number_Value (Self, Text, of_Type => the_Type);     -- Of the type of the parameter, as C converts it.
 
       elsif the_Type.c_type_Kind = c_Type.Enum
       then
@@ -5192,8 +5128,7 @@ is
                              and then Attribute (the_Parameter, "value") /= ""
                            then
                               new_Parameter.Default := +default_Argument (Self, Attribute (the_Parameter, "value"),
-                                                                                new_Parameter.my_Type,
-                                                                                Name => parameter_Name);
+                                                                                new_Parameter.my_Type);
                            end if;
 
                            dlog (  "adding new parameter => " & new_Parameter.Name
@@ -5292,9 +5227,7 @@ is
             resolved_array_Dimension := 0;
          else
             begin
-               resolved_array_Dimension := Integer (Value (resolved_c_integer_Expression (Self, array_dimension_Expression,
-                                                                                                Self.integer_symbol_value_Map,
-                                                                                                Self.current_class_namespace_Prefix)));
+               resolved_array_Dimension := Integer (Value (integer_Value_of (Self, to_String (array_dimension_Expression))));
             exception
                when others =>   -- Such as a dimension which depends upon a template parameter, or the size of a string literal.
                   resolved_array_Dimension := 0;

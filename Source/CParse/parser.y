@@ -2489,6 +2489,8 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		   if ($definetype.numval) Setattr($$, "numval", $definetype.numval);
 		   Setattr($$, "storage", "%constant");
 		   SetFlag($$, "feature:immutable");
+		   SetFlag($$, "typefromvalue");     /* swig4ada: the type is the one which the core makes of the value (a '#define', or a
+						        '%constant' with no type), which need not be the type which C gives the value. */
 		   add_symbols($$);
 		   Delete(type);
 		 } else {

@@ -29,7 +29,6 @@ with
      ada_Type,
 
      c_Expressions,
-     gmp.Discrete,
 
      ada.Containers.hashed_Maps,
      ada.Containers.hashed_Sets,
@@ -164,8 +163,7 @@ is
 
 private
 
-   use c_Declarable,
-       GMP.discrete;
+   use c_Declarable;
 
 
    --  Hook to swig_main (on the c-side).
@@ -173,12 +171,6 @@ private
    function swig_ada return system.Address;
    pragma Export (C, swig_ada);
 
-
-   ----------------------
-   --- symbol_value_Maps
-   --
-   package symbol_value_Maps renames c_Expressions.symbol_value_Maps;     -- The values of the constants which are known, by name.
-   use symbol_value_maps;
 
 
    ------------------
@@ -243,8 +235,7 @@ private
          c_type_Map_of_ada_subprogram   : swig_Module.c_type_Maps_of_ada_subprogram  .Map;
          c_namespace_Map_of_ada_Package : swig_Module.c_namespace_Maps_of_ada_Package.Map;
 
-         integer_symbol_value_Map       : aliased symbol_value_Maps.Map;
-         real_symbol_value_Map          :         c_Expressions.real_value_Maps.Map;     -- For a later real constant whose value names one.
+         known_Values                   : c_Expressions.value_Maps.Map;     -- The values of the constants which are known, by name, for a later expression which names one.
 
          --  Modules
          --

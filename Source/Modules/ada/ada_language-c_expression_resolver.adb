@@ -1,146 +1,213 @@
 with
-     c_Expressions;
+     swig_Core.Binding,
+     swig_Core.Pointers,
+     DOHs.Pointers;
 
 
 package body ada_Language.c_expression_Resolver
 is
+   use swig_Core.Binding,
+       swig_Core.Pointers,
+       DOHs.Pointers;
 
-   function resolved_c_integer_Expression (Self            : access Item;
-                                           the_Expression  : in     unbounded_String;
-                                           known_Symbols   : in     ada_Language.symbol_value_maps.Map;
-                                           Namespace       : in     unbounded_String) return gmp.discrete.Integer
+
+   function Scope_of (the_Node : in doh_Node) return String
    is
-      --  A type of the module which is followed by brackets is a cast ('mytype (10)'), which the evaluator cannot
-      --  tell from the call of a function, as it knows no types but the standard ones of C, which are left to it
-      --  ('short (70000)', 'unsigned int(-1)'). Where it is a typedef of a standard type ('byte_t', of 'unsigned
-      --  char'), it is written as a cast to that type in brackets ('(unsigned char) (300)'), which the evaluator
-      --  applies; a cast in brackets to a typedef ('(byte_t) 301') is written so too. Any other type is removed.
-      --  (Until 2026-11-26 every such type was removed, and 'short (70000)' was 70000.)
+      use type swig_Core.Pointers.Node_Pointer;
+      use type swig_Core.Pointers.Symtab_Pointer;
+      use type DOHs.Pointers.DOH_Pointer;
+
+      Each      : Node_Pointer := the_Node;
+      the_Scope : Symtab_Pointer;
+   begin
+      --  A declaration names the scope which it is in. One which does not (a literal of an enumeration which is not
+      --  public) is in the scope of what holds it: that which a class or a namespace has for its own declarations,
+      --  or the one which an enumeration is in.
       --
-      use type c_Type.a_c_type_Kind;
+      while Each /= null
+      loop
+         if get_Attribute (Each, "sym:symtab") /= null
+         then
+            the_Scope := Symtab_Pointer (get_Attribute (Each, "sym:symtab"));
+            exit;
+         end if;
 
-      Pad  : unbounded_String := the_Expression;
-      From : Positive         := 1;
+         Each := parent_Node (Each);
 
-      function is_name_Character (the_Character : in Character) return Boolean
-      is (the_Character in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | ':');
+         if         Each /= null
+           and then get_Attribute (Each, "symtab") /= null
+         then
+            the_Scope := Symtab_Pointer (get_Attribute (Each, "symtab"));
+            exit;
+         end if;
+      end loop;
 
-      function is_a_Type (Name : in String) return Boolean
-      is
-         function is_Known (Key : in unbounded_String) return Boolean
-         is (         Self.swig_type_Map_of_c_type.contains (Key)
-             and then Self.swig_type_Map_of_c_type.Element (Key).c_type_Kind in c_Type.Typedef | c_Type.standard_c_Type | c_Type.Enum);
+      if the_Scope = null
+      then
+         return "";
+      end if;
+
+      declare
+         the_Name : constant DOH_Pointer := DOH_Pointer (Swig_symbol_qualifiedscopename (the_Scope));
       begin
-         return is_Known (+Name) or else is_Known (Namespace & Name);
-      end is_a_Type;
-
-      function is_a_Standard (Name : in String) return Boolean
-      is (         Self.swig_type_Map_of_c_type.contains (+Name)
-          and then Self.swig_type_Map_of_c_type.Element (+Name).c_type_Kind = c_Type.standard_c_Type);
-
-      function standard_Name (Name : in String) return String
-      --
-      --  The name of the standard type of C which the type of the module so named stands for, or "".
-      --
-      is
-         Key : constant unbounded_String := (if Self.swig_type_Map_of_c_type.contains (+Name) then +Name else Namespace & Name);
-      begin
-         if not Self.swig_type_Map_of_c_type.contains (Key)
+         if        the_Name = null
+           or else String'(+the_Name) = ""
          then
             return "";
          end if;
 
-         declare
-            the_Type : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (Key);
-            the_Base : constant c_Type.view := (if the_Type.c_type_Kind = c_Type.Typedef then the_Type.ultimate_base_Type else the_Type);
-         begin
-            return (if         the_Base /= null
-                      and then the_Base.c_type_Kind = c_Type.standard_c_Type
-                    then to_String (the_Base.Name)
-                    else "");
-         end;
-      end standard_Name;
-
-   begin
-      while From <= Length (Pad)
-      loop
-         if         Element (Pad, From) in 'a' .. 'z' | 'A' .. 'Z' | '_'
-           and then (From = 1 or else not is_name_Character (Element (Pad, From - 1)))
-         then
-            declare
-               Last  : Positive := From;
-               After : Natural;
-            begin
-               while Last < Length (Pad) and then is_name_Character (Element (Pad, Last + 1))
-               loop
-                  Last := Last + 1;
-               end loop;
-
-               After := Last + 1;
-
-               while After <= Length (Pad) and then Element (Pad, After) = ' '
-               loop
-                  After := After + 1;
-               end loop;
-
-               if         After <= Length (Pad)
-                 and then Element (Pad, After) = '('
-                 and then is_a_Standard (Slice (Pad, From, Last))
-               then   -- Which the evaluator applies itself, by its whole name ('unsigned int(-1)', whose 'int' was taken
-                  From := Last + 1;     -- for a type of its own until later on 2026-11-26, and the value was -1).
-
-               elsif      After <= Length (Pad)
-                 and then Element (Pad, After) = '('
-                 and then is_a_Type (Slice (Pad, From, Last))
-               then
-                  declare
-                     Standard : constant String := standard_Name (Slice (Pad, From, Last));
-                  begin
-                     if Standard = ""
-                     then
-                        delete (Pad, From, After - 1);
-                     else
-                        replace_Slice (Pad, From, After - 1, "(" & Standard & ") ");
-                        From := From + Standard'Length + 3;
-                     end if;
-                  end;
-
-               elsif      From > 1                                                                         -- A typedef in brackets,
-                 and then Element (Pad, From - 1) = '('                                                    -- which the evaluator
-                 and then After <= Length (Pad)                                                            -- does not know.
-                 and then Element (Pad, After) = ')'
-                 and then Self.swig_type_Map_of_c_type.contains (+Slice (Pad, From, Last))
-                 and then Self.swig_type_Map_of_c_type.Element (+Slice (Pad, From, Last)).c_type_Kind = c_Type.Typedef
-                 and then standard_Name (Slice (Pad, From, Last)) /= ""
-               then
-                  declare
-                     Standard : constant String := standard_Name (Slice (Pad, From, Last));
-                  begin
-                     replace_Slice (Pad, From, Last, Standard);
-                     From := From + Standard'Length;
-                  end;
-               else
-                  From := Last + 1;
-               end if;
-            end;
-         else
-            From := From + 1;
-         end if;
-      end loop;
-
-      return c_Expressions.Value_of (Pad, known_Symbols, Namespace);
-   end resolved_c_integer_Expression;
+         return String'(+the_Name) & "::";
+      end;
+   end Scope_of;
 
 
-
-   function resolved_sizeof_Expression (Self            : access Item;
-                                        expression_Type : in     unbounded_String;
-                                        known_Symbols   : in     symbol_value_maps.Map;
-                                        Namespace       : in     unbounded_String) return Natural
+   function current_Scope (Self : access Item) return String
    is
-      pragma Unreferenced (Self);
+      use type swig_Core.Pointers.Node_Pointer;
    begin
-      return c_Expressions.sizeof_Value (expression_Type, known_Symbols, Namespace);
-   end resolved_sizeof_Expression;
+      return (if Self.current_c_Node = null then "" else Scope_of (Self.current_c_Node));
+   end current_Scope;
+
+
+   function standard_Type_of (the_Type : in c_Type.view) return c_Expressions.a_type_Meaning
+   is
+      use c_Expressions;
+      use type c_Type.view;
+      use type c_Type.a_c_type_Kind;
+
+      the_Base : constant c_Type.view := (if         the_Type /= null
+                                            and then the_Type.c_type_Kind = c_Type.Typedef
+                                          then the_Type.ultimate_base_Type
+                                          else the_Type);
+   begin
+      if the_Base = null
+      then
+         return (Kind => not_a_Type, its_Type => an_int);
+
+      elsif the_Base.c_type_Kind = c_Type.standard_c_Type
+      then
+         declare
+            the_Standard : constant a_type_Meaning := standard_Type (to_String (the_Base.Name));
+         begin
+            if the_Standard.Kind = a_known_Type
+            then
+               return the_Standard;
+            end if;
+         end;
+      end if;
+
+      return (Kind => an_unknown_Type, its_Type => an_int);
+   end standard_Type_of;
+
+
+   function Value_of (Self : access Item;   the_Expression : in String) return c_Expressions.a_Value
+   is
+      use c_Expressions;
+
+      Scope : constant String := current_Scope (Self);
+
+      function Type_of (type_Name : in String) return a_type_Meaning
+      --
+      --  What a name is where it is that of a type of the module, which is sought as it is written, and then within
+      --  the scope and each scope which holds that one.
+      --
+      is
+         Name   : constant String  := (if         type_Name'Length > 2
+                                         and then type_Name (type_Name'First .. type_Name'First + 1) = "::"
+                                       then type_Name (type_Name'First + 2 .. type_Name'Last)
+                                       else type_Name);
+         Within : unbounded_String := +Scope;
+      begin
+         if Self.swig_type_Map_of_c_type.contains (+Name)
+         then
+            return standard_Type_of (Self.swig_type_Map_of_c_type.Element (+Name));
+         end if;
+
+         while Length (Within) > 0
+         loop
+            if Self.swig_type_Map_of_c_type.contains (Within & Name)
+            then
+               return standard_Type_of (Self.swig_type_Map_of_c_type.Element (Within & Name));
+            end if;
+
+            declare     -- The scope which holds this one: 'a::b::' is within 'a::'.
+               Outer : constant Natural := (if Length (Within) <= 2 then 0
+                                            else Index (Within, "::", From => Length (Within) - 2, Going => ada.Strings.Backward));
+            begin
+               Within := (if Outer = 0 then null_unbounded_String else unbounded_Slice (Within, 1, Outer + 1));
+            end;
+         end loop;
+
+         return (Kind => not_a_Type, its_Type => an_int);
+      end Type_of;
+
+      --  The core takes the suffix off a literal which is a 'long double', and says of the value of a declaration
+      --  what type it takes it for ('valuetype', and the type of a constant which has its type from its value): where
+      --  that is a 'long double', a real number with no suffix is read as one. (A 'double' within such a value is then
+      --  read as one too, which need not be the same number.)
+      --
+      use type swig_Core.Pointers.Node_Pointer;
+
+      is_long_Double : constant Boolean :=          Self.current_c_Node /= null
+                                           and then (        Attribute (Self.current_c_Node, "valuetype") = "long double"
+                                                     or else (         get_Attribute (Self.current_c_Node, "typefromvalue") /= null
+                                                              and then Attribute (Self.current_c_Node, "type") = "long double"));
+   begin
+      return Value_of (the_Expression, Self.known_Values, Scope, Type_of'Access,
+                       Reals_are => (if is_long_Double then a_long_double else a_double),
+                       is_Cpp    => Self.in_cpp_Mode);
+   end Value_of;
+
+
+   function Value_of (Self : access Item;   the_Expression : in String;
+                                            of_Type        : in c_Type.view) return c_Expressions.a_Value
+   is
+      use c_Expressions;
+
+      the_Declared : constant a_type_Meaning := standard_Type_of (of_Type);
+   begin
+      if the_Declared.Kind /= a_known_Type
+      then
+         raise Constraint_Error with "The type is no standard number.";
+      end if;
+
+      return converted (Value_of (Self, the_Expression), the_Declared.its_Type);
+   end Value_of;
+
+
+   function integer_Value_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer
+   is
+      the_Value : constant c_Expressions.a_Value := Value_of (Self, the_Expression);
+   begin
+      if not c_Expressions.is_Integer (the_Value)
+      then
+         raise Constraint_Error with "'" & the_Expression & "' is no integer.";
+      end if;
+
+      return the_Value.Whole;
+   end integer_Value_of;
+
+
+   procedure note_the_Value (Self : access Item;   Name      : in String;
+                                                   the_Value : in c_Expressions.a_Value;
+                                                   Scope     : in String)
+   is
+   begin
+      Self.known_Values.include (+(Scope & Name), the_Value);
+
+      if         Scope /= ""
+        and then not Self.known_Values.contains (+Name)
+      then
+         Self.known_Values.insert (+Name, the_Value);
+      end if;
+   end note_the_Value;
+
+
+   procedure note_the_Value (Self : access Item;   Name      : in String;
+                                                   the_Value : in c_Expressions.a_Value)
+   is
+   begin
+      note_the_Value (Self, Name, the_Value, Scope => current_Scope (Self));
+   end note_the_Value;
 
 end ada_Language.c_expression_Resolver;
