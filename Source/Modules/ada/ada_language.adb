@@ -318,6 +318,8 @@ is
 
 
 
+   procedure move_what_can_only_be_moved (the_Parameters : in ParmList_Pointer);     -- (Below, with what asks whether C++ constructs a class.)
+
    overriding
    function top (Self : access Item;
                  N    : in     Node_Pointer) return C.int
@@ -897,6 +899,7 @@ is
              or else new_Variable.is_null_Pointer);
 
       begin
+         new_Variable.cpp_Name := +full_Name;     -- With its namespaces, by which two variables of one name are told apart.
          new_Variable.is_Static        := True;
          new_Variable.is_class_Pointer := is_Pointer;                                         -- TODO: Simplify these 'is_pointer' variables.
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
@@ -3792,6 +3795,125 @@ is
 
 
 
+   function can_only_be_moved (the_Class : in Node_Pointer) return Boolean
+   --
+   --  True for a class which has a move constructor that can be used, and no copy constructor which can: one which
+   --  deletes its copy constructor, or which declares a move constructor and no copy constructor (C++ then deletes
+   --  the one which it would have given the class). An object of such a class which is passed by value is moved
+   --  from the object of the caller, as it cannot be copied ('move_what_can_only_be_moved' of 'top').
+   --
+   --  What the class declares is asked of, as it is written. A class which cannot be copied for what it holds (a
+   --  member which is a 'std::unique_ptr') is not known so; the interface file says so of it, with '%apply
+   --  SWIGTYPE MOVE'.
+   --
+   is
+      the_Name          : constant String := Attribute (the_Class, "name");
+      the_Child         :          Node_Pointer := first_Child (the_Class);
+      has_a_usable_Copy :          Boolean := False;
+      has_a_usable_Move :          Boolean := False;
+      deletes_its_Copy  :          Boolean := False;
+
+      function refers_to_the_Class (the_Type : in String;   by : in String) return Boolean     -- By 'r.' or 'z.', constant or not.
+      is (         the_Type'Length > by'Length
+          and then the_Type (the_Type'First .. the_Type'First + by'Length - 1) = by
+          and then without_leading_Qualifiers (the_Type (the_Type'First + by'Length .. the_Type'Last)) = the_Name);
+
+   begin
+      if Attribute (the_Class, "nodeType") /= "class"
+      then
+         return False;
+      end if;
+
+      while the_Child /= null
+      loop
+         if         Attribute (the_Child, "nodeType") = "constructor"
+           and then get_Attribute (the_Child, "template")   = null
+           and then Attribute (the_Child, "feature:extend") = ""
+           and then get_Attribute (the_Child, "parms")     /= null
+           and then next_Sibling (Node_Pointer (get_Attribute (the_Child, "parms"))) = null
+         then
+            declare
+               the_Type   : constant String  := Attribute (Node_Pointer (get_Attribute (the_Child, "parms")), "type");
+               is_Deleted : constant Boolean := Attribute (the_Child, "value") = "delete";
+               is_Open    : constant Boolean := Attribute (the_Child, "access") not in "private" | "protected";
+            begin
+               if refers_to_the_Class (the_Type, by => "r.")
+               then
+                  if is_Deleted or else not is_Open
+                  then
+                     deletes_its_Copy := True;
+                  else
+                     has_a_usable_Copy := True;
+                  end if;
+
+               elsif refers_to_the_Class (the_Type, by => "z.")
+               then
+                  has_a_usable_Move := not is_Deleted and then is_Open;
+               end if;
+            end;
+         end if;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      return          has_a_usable_Move
+             and then not has_a_usable_Copy;
+   end can_only_be_moved;
+
+
+
+   procedure move_what_can_only_be_moved (the_Parameters : in ParmList_Pointer)
+   --
+   --  An object of a class which can only be moved cannot be copied into the argument of a function which takes it
+   --  by value, as the wrapper does with any other: it is moved. The class of each such parameter is given the
+   --  typemap which moves (that of 'ada.swg', as '%apply SWIGTYPE SWIG_ADA_MOVE_ONLY { Class };' would give it),
+   --  once, ahead of the typemaps of the parameters being sought. A parameter which the interface file has given a
+   --  typemap of its own keeps it, as that names the parameter. (Until 2026-11-27 the wrapper of such a function
+   --  copied, and did not compile, unless the interface file said that the parameter is moved.)
+   --
+   --  It is done as the functions are met, and not ahead of them all, as the core registers a typemap when it comes
+   --  to it in the tree: before the tree is walked there is none to apply.
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+      the_Parameter : Node_Pointer := Node_Pointer (the_Parameters);
+   begin
+      while the_Parameter /= null
+      loop
+         declare
+            the_Type  : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Parameter, "type"));
+            the_Class : constant Node_Pointer     := (if the_Type = null then null else class_Node_of (the_Type));
+         begin
+            if         the_Class /= null
+              and then Attribute (the_Class, "nodeType") = "class"
+              and then Attribute (the_Class, "ada:move_asked") = ""
+            then
+               set_Attribute (doh_Node (the_Class), "ada:move_asked", "1");
+
+               if can_only_be_moved (the_Class)
+               then
+                  declare
+                     the_Pattern : constant Node_Pointer := Node_Pointer (DohNewHash);
+                     the_Target  : constant Node_Pointer := Node_Pointer (DohNewHash);
+                     Unused      :          C.int with Unreferenced;
+                  begin
+                     set_Attribute (doh_Node (the_Pattern), "type", "SWIGTYPE");
+                     set_Attribute (doh_Node (the_Pattern), "name", "SWIG_ADA_MOVE_ONLY");
+                     set_Attribute (doh_Node (the_Target),  "type", Attribute (the_Class, "name"));
+
+                     Unused := Swig_typemap_apply (ParmList_Pointer (the_Pattern), ParmList_Pointer (the_Target));
+                  end;
+               end if;
+            end if;
+         end;
+
+         the_Parameter := next_Sibling (the_Parameter);
+      end loop;
+   end move_what_can_only_be_moved;
+
+
+
    function is_a_cpp_constructed_Class (Self : access Item;   the_Class : in Node_Pointer) return Boolean
    --
    --  Whether C++ constructs an object of the class of the node, which is a class or a class template: whether the
@@ -4995,6 +5117,7 @@ is
       the_ada_Variable.is_anonymous_Bits := the_c_Variable.is_anonymous_Bits;
       the_ada_Variable.is_empty_String   := the_c_Variable.is_empty_String;
       the_ada_Variable.is_null_Pointer   := the_c_Variable.is_null_Pointer;
+      the_ada_Variable.cpp_Name          := the_c_Variable.cpp_Name;
       the_ada_Variable.from_Wrapper      := the_c_Variable.from_Wrapper;
 
       the_ada_Variable.link_Symbol := (if the_c_Variable.link_Symbol /= "" then the_c_Variable.link_Symbol
@@ -5119,6 +5242,8 @@ is
    is
       the_C_Parameters : c_parameter.Vector;
    begin
+      move_what_can_only_be_moved (ParmList_Pointer (swig_Parameters));
+
       -- Attach the non-standard typemaps to the parameter list.
       --
       Swig_typemap_attach_parms (const_String (-"in"),               ParmList_Pointer (swig_Parameters), null);

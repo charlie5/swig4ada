@@ -190,10 +190,16 @@ begin
                   then
                      --  The action is kept to one line, as an '%exception' may place it within other text.
                      --
+                     --  'SWIG_ADA_BUILD' (a fragment of 'ada.swg', which is asked for here, so that a wrapper with no such
+                     --  result is as it was) makes the call and puts its result in the place of the object, or, of a class
+                     --  which can be neither moved nor copied, has the call construct it there (2026-11-27; until then the
+                     --  result was always moved, which such a class does not allow: 'NoCopy make ();').
+                     --
+                     Swig_fragment_emit (to_Doh ("SwigAdaBuild"));
+
                      set_Attribute (the_Node, "wrap:action",
                                     String'(  "{ typedef " & to_String (c_return_Type) & " swig_ada_result_type;"
-                                            & "  swig_ada_result_type swig_ada_result = " & the_Action (First + Prefix'Length .. Last - 1) & ";"
-                                            & "  swig_ada_replace (a_result, swig_ada_result);"
+                                            & "  SWIG_ADA_BUILD (a_result, " & the_Action (First + Prefix'Length .. Last - 1) & ");"
                                             & (if has_exception_Code then "  swig_ada_built = true; }" else " }")));
                      built_in_Place := True;
 
@@ -677,6 +683,8 @@ begin
 
 
       begin
+         move_what_can_only_be_moved (the_Parameters);     -- Ahead of the typemaps of the parameters being sought.
+
          Swig_typemap_attach_parms (const_String (-"ctype"),  the_Parameters, the_function_Wrapper);  -- Attach the non-standard typemaps to the parameter list.
          Swig_typemap_attach_parms (const_String (-"imtype"), the_Parameters, the_function_Wrapper);
 

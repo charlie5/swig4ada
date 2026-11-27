@@ -27,6 +27,7 @@ with a_Namespace,
      ada.Characters.handling,
      ada.Containers.indefinite_hashed_Maps,
      ada.Strings.unbounded.Hash,
+     ada.Strings.Hash,
      ada.Exceptions,
      ada.Text_IO,
      pointer_Hash;
@@ -618,6 +619,32 @@ is
                        and then to_String (the_Name) /= my_Name;
                   end is_a_later_Type_of_this_Package;
 
+                  function own_array_Name (of_Member : in unbounded_String) return unbounded_String
+                  --
+                  --  The name of the array type which a member is given, ahead of the record: '<member>_Array', unless the
+                  --  package has a type of that name, as it has for a member named 'item' or 'pointer' ('Item_Array' and
+                  --  'Pointer_Array' of the class), whose type is then 'the_<member>_Array'. (Until 2026-11-27 it was
+                  --  declared twice, and the spec did not compile: 'struct Node { Node* item [2]; };'.)
+                  --
+                  is
+                     Plain : constant String := to_String (of_Member) & "_Array";
+                  begin
+                     if        to_Lower (Plain) in "item_array" | "pointer_array"
+                       or else (for some Each of Self.declaration_Package.Types => to_Lower (to_String (Each.Name)) = to_Lower (Plain))
+                     then
+                        return +("the_" & Plain);
+                     else
+                        return +Plain;
+                     end if;
+                  end own_array_Name;
+
+                  function Range_of (the_Bound : in Integer) return String
+                  --
+                  --  The index range of an array of the bound: one of no elements (a flexible array member, 'T* more [];',
+                  --  whose bound is -1) is '1 .. 0', as the index is modular.
+                  --
+                  is (if the_Bound < 0 then "1 .. 0" else "0 .." & Natural'Image (the_Bound));
+
                   the_Places        : component_Places (1 .. Self.component_Count);
                   the_Size          : Natural;
                   the_Alignment     : Natural;
@@ -733,7 +760,6 @@ is
                      --  of the record (2026-11-25; until then the two specs each needed the other).
                      --
                      if         Natural (Length (the_Component.array_Bounds)) = 1
-                       and then the_Component.array_Bounds.first_Element >= 0
                        and then pointed_Class (the_Component.my_Type) /= null
                        and then ada_Package.view (pointed_Class (the_Component.my_Type).declaration_Package) /= ada_Package.view (Self.declaration_Package)
                        and then Self.declaration_Package.Context.limited_Withs (ada_Package.view (pointed_Class (the_Component.my_Type).declaration_Package))
@@ -741,13 +767,13 @@ is
                         declare
                            the_Class : constant ada_Type.view := pointed_Class (the_Component.my_Type);
                         begin
-                           type_Name     := the_Component.Name & "_Array";
+                           type_Name     := own_array_Name (the_Component.Name);
                            type_Modifier := to_unbounded_String ("aliased");
 
                            insert (the_Source,
                                    record_Start,
-                                     NL & "   type " & to_String (type_Name) & " is array (interfaces.C.size_t range 0 .."
-                                   & Natural'Image (the_Component.array_Bounds.first_Element) & ") of access "
+                                     NL & "   type " & to_String (type_Name) & " is array (interfaces.C.size_t range "
+                                   & Range_of (the_Component.array_Bounds.first_Element) & ") of access "
                                    & to_String (the_Class.qualified_Name)
                                    & (if ada_Type.composite.a_record.view (the_Class).is_tagged_Type then "'Class" else "") & ";"
                                    & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
@@ -757,19 +783,19 @@ is
 
                      --  Likewise an array of pointers to the class itself ('btDbvntNode* childs[2]', in 'btDbvntNode'), whose
                      --  array type of pointers follows the record: an array of addresses, as a pointer to a later type of
-                     --  the package is.
+                     --  the package is. So is one of no length, which a structure ends with ('Flex* more [];'; until
+                     --  2026-11-27 that one was of the pointer array of the class, which is not yet declared).
                      --
                      elsif      Natural (Length (the_Component.array_Bounds)) = 1
-                       and then the_Component.array_Bounds.first_Element >= 0
                        and then pointed_Class (the_Component.my_Type) = ada_Type.view (Self)
                      then
-                        type_Name     := the_Component.Name & "_Array";
+                        type_Name     := own_array_Name (the_Component.Name);
                         type_Modifier := to_unbounded_String ("aliased");
 
                         insert (the_Source,
                                 record_Start,
-                                  NL & "   type " & to_String (type_Name) & " is array (interfaces.C.size_t range 0 .."
-                                & Natural'Image (the_Component.array_Bounds.first_Element) & ") of system.Address;"
+                                  NL & "   type " & to_String (type_Name) & " is array (interfaces.C.size_t range "
+                                & Range_of (the_Component.array_Bounds.first_Element) & ") of system.Address;"
                                 & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
 
                         multi_dimensional := True;
@@ -789,7 +815,7 @@ is
                                                      & "interfaces.C.size_t range 0 .." & Natural'Image (Bound));
                               end loop;
 
-                              type_Name := the_Component.Name & "_Array";
+                              type_Name := own_array_Name (the_Component.Name);
 
                               insert (the_Source,
                                       record_Start,
@@ -1890,7 +1916,13 @@ is
                                                                       Element_type    => String,
                                                                       Hash            => ada.Strings.unbounded.Hash,
                                                                       equivalent_Keys => "=");
-      variable_Names : name_Maps.Map;     -- The Ada name of each variable in the package, keyed by its C name.
+      variable_Names : name_Maps.Map;     -- The Ada name of each variable in the package, keyed by the name which C++ has it by ('Key_of').
+
+      package count_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => String,
+                                                                       Element_type    => Natural,
+                                                                       Hash            => ada.Strings.Hash,
+                                                                       equivalent_Keys => "=");
+      name_Counts : count_Maps.Map;       -- How many variables of the package have each name, in lower case.
 
 
       function leads_to_this_Package (the_other_Package : in ada_Package.view) return Boolean
@@ -2020,6 +2052,49 @@ is
 
          return the_Name;
       end ada_Name_of;
+
+
+
+      function Key_of (the_Variable : in ada_Variable.view) return unbounded_String
+      --
+      --  What a variable is known by among those of the package: its name as C++ has it, with its namespaces.
+      --
+      is (if the_Variable.cpp_Name /= "" then the_Variable.cpp_Name else the_Variable.Name);
+
+
+
+      function unique_Name_of (the_Variable : in ada_Variable.view) return String
+      --
+      --  The Ada name of a variable. Two variables of one name in two namespaces ('first::scale' and 'second::scale')
+      --  are both of the top package, which has no namespaces: each is then named with its namespace ('first_scale',
+      --  'second_scale'), and one which is in none keeps its name. (Until 2026-11-27 both had the one name, and the
+      --  spec did not compile.)
+      --
+      is
+         the_Name : constant String := ada_Name_of (the_Variable);
+         Full     :          unbounded_String := the_Variable.cpp_Name;
+      begin
+         if name_Counts.is_Empty
+         then
+            for Each of all_Variables
+            loop
+               declare
+                  Key : constant String := to_Lower (ada_Name_of (Each));
+               begin
+                  name_Counts.include (Key, (if name_Counts.contains (Key) then name_Counts.Element (Key) + 1 else 1));
+               end;
+            end loop;
+         end if;
+
+         if         name_Counts.Element (to_Lower (the_Name)) > 1
+           and then Index (Full, "::") /= 0
+         then
+            replace_All (Full, "::", "_");
+            return to_String (to_ada_Identifier (Full));
+         else
+            return the_Name;
+         end if;
+      end unique_Name_of;
 
       use_of_iC_Int_type_Required                 : Boolean  := False;     -- 'use type interfaces.c.Int;' is required for variables with explicit signed values.
       use_of_iC_signed_Char_type_Required         : Boolean  := False;     -- ditto
@@ -2810,11 +2885,11 @@ is
                goto next_Variable;
             end if;
 
-            variable_Names.include (the_Variable.Name, ada_Name_of (the_Variable));
+            variable_Names.include (Key_of (the_Variable), unique_Name_of (the_Variable));
 
             verify (the_Variable);
 
-            append (spec_Source,  NL & "   " & variable_Names.Element (the_Variable.Name) & " : ");
+            append (spec_Source,  NL & "   " & variable_Names.Element (Key_of (the_Variable)) & " : ");
 
             if         the_Variable.is_Constant
               and then the_Variable.my_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"interfaces.c.int")
@@ -2915,7 +2990,7 @@ is
               and then the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
             then   -- The value is a function of the package. Taking its access freezes the function, which must not occur
                    -- before its import pragma, so the constant is deferred and completed at the end of the private part.
-               append (spec_Source_final,    NL & "   " & variable_Names.Element (the_Variable.Name)
+               append (spec_Source_final,    NL & "   " & variable_Names.Element (Key_of (the_Variable))
                                            & " : aliased constant " & the_Variable.my_Type.qualified_Name
                                            & " := " & (if the_Variable.is_null_Pointer
                                                        then +(null_of (the_Variable.my_Type, the_ada_Lang) & ";")
@@ -3019,7 +3094,7 @@ is
 
                begin
                   append (spec_Source_private,   NL & "   pragma import (" & import_Convention & ", "
-                                               & variable_Names.Element (the_Variable.Name)
+                                               & variable_Names.Element (Key_of (the_Variable))
                                                & ", """ & link_Symbol & """);");
                end emit_import_Pragma;
             end if;

@@ -509,6 +509,56 @@ is
 
 
 
+   function wide_Position (the_Text : in String) return Long_Long_Integer
+   --
+   --  The position of a wide character, from what its literal stands for, which the core holds as UTF-8 ('stringval':
+   --  "a" of L'a', and the bytes of a character which the source holds so), or as the universal character name which
+   --  is written (L'\u00e9'): that of the one character which the text is. -1 where it is not one.
+   --
+   is
+      First : constant Natural := the_Text'First;
+   begin
+      if the_Text'Length = 0
+      then
+         return 0;     -- L'\0'.
+
+      elsif the_Text'Length = 1
+      then
+         return (if Character'Pos (the_Text (First)) < 16#80# then Character'Pos (the_Text (First)) else -1);
+
+      elsif      the_Text'Length in 6 | 10     -- A universal character name, which the core leaves as it is written.
+        and then the_Text (First .. First + 1) in "\u" | "\U"
+        and then (for all Each of the_Text (First + 2 .. the_Text'Last) => Each in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F')
+      then
+         return Long_Long_Integer'Value ("16#" & the_Text (First + 2 .. the_Text'Last) & "#");
+
+      elsif      Character'Pos (the_Text (First)) >= 16#C0#     -- One character, which UTF-8 holds in two bytes, three or four.
+        and then (for all Each of the_Text (First + 1 .. the_Text'Last) => Character'Pos (Each) in 16#80# .. 16#BF#)
+        and then the_Text'Length = (if    Character'Pos (the_Text (First)) >= 16#F0# then 4
+                                    elsif Character'Pos (the_Text (First)) >= 16#E0# then 3
+                                    else                                                  2)
+      then
+         declare
+            Lead   : constant Long_Long_Integer := Character'Pos (the_Text (First));
+            Result :          Long_Long_Integer := (case the_Text'Length is
+                                                       when 2      => Lead - 16#C0#,
+                                                       when 3      => Lead - 16#E0#,
+                                                       when others => Lead - 16#F0#);
+         begin
+            for Each of the_Text (First + 1 .. the_Text'Last)
+            loop
+               Result := Result * 64 + (Character'Pos (Each) - 16#80#);
+            end loop;
+
+            return Result;
+         end;
+      else
+         return -1;
+      end if;
+   end wide_Position;
+
+
+
    procedure make_Character (value_Text : in out unbounded_String)
    --
    --  Gives a character which is written as an escape by its position. One which is two
@@ -614,7 +664,39 @@ begin
          return left_Out (the_Reason);
 
       else
-         if         is_Numeric
+         if the_Type.Name = "wchar_t"
+         then
+            --  A wide character is given by its position ('#define W L'a'' is 'interfaces.c.wchar_t'Val (97)'), whether
+            --  it is a literal, whose character the core holds, or an expression. (Until 2026-11-27 the text between
+            --  the quotes of a literal was written as it stands, 'a', which named nothing, or a constant of that name.)
+            --
+            declare
+               the_Source : constant String  := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+               is_Literal : constant Boolean := get_Attribute (the_Node, "stringval") /= null;     -- Which the core gives a literal alone.
+               Position   :          Long_Long_Integer := -1;
+            begin
+               if is_Literal
+               then
+                  Position := wide_Position (Attribute (the_Node, "stringval"));
+               else
+                  begin
+                     Position := Long_Long_Integer'Value (number_Value (Self, the_Source,
+                                                                        of_Type => Self.swig_type_Map_of_c_type.Element (+"int")));
+                  exception
+                     when others =>
+                        Position := -1;
+                  end;
+               end if;
+
+               if Position < 0
+               then
+                  return left_Out ("its value (" & the_Source & ") is not one which Ada can state");
+               end if;
+
+               value_Text := +("interfaces.c.wchar_t'Val (" & ada.Strings.fixed.Trim (Position'Image, ada.Strings.Left) & ")");
+            end;
+
+         elsif      is_Numeric
            and then the_Type.Name /= "char"                -- A character is given as it is written, or by its position.
            and then is_worked_Out (value_Text)
          then

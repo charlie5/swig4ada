@@ -395,6 +395,35 @@ SWIG_ADA_STRING_SHARED void         swig_ada_std_string_destruct (std::string* s
 
 #include "example.h"
 
+
+#ifdef __cplusplus
+/* Builds a result in the object of the caller, from the call which gives it ('SWIG_ADA_BUILD (target, call)', where
+   'swig_ada_result_type' names the type). The call is made first, and its result then takes the place of the object,
+   so that the object is as it was should the call raise. A class which can be neither moved nor copied (C++17 lets a
+   function return one, as the result is constructed where it is wanted) cannot be so replaced: its object is
+   destructed first, and the result constructed in its place by the call itself. Which of the two is done, the compiler
+   says, as it alone knows of every class whether it can be moved. */
+#if __cplusplus >= 201103L
+#  include <type_traits>
+
+template <typename T, typename Call> static void swig_ada_build (T* target, const Call& call, std::true_type)
+{
+  T value = call ();
+  swig_ada_replace (target, value);
+}
+
+template <typename T, typename Call> static void swig_ada_build (T* target, const Call& call, std::false_type)
+{
+  target->~T ();
+  ::new (target) T (call ());
+}
+
+#  define SWIG_ADA_BUILD(Target, ...)  swig_ada_build (Target, [&] () -> swig_ada_result_type { return __VA_ARGS__; }, std::is_move_constructible<swig_ada_result_type> ())
+#else
+#  define SWIG_ADA_BUILD(Target, ...)  do { swig_ada_result_type swig_ada_result = __VA_ARGS__;  swig_ada_replace (Target, swig_ada_result); } while (0)
+#endif
+#endif
+
 #ifdef __cplusplus 
 extern "C" {
 #endif
@@ -462,7 +491,7 @@ DllExport void SWIGSTDCALL Ada_greeting (
   
   
   {
-    typedef std::string swig_ada_result_type;  swig_ada_result_type swig_ada_result = greeting(SWIG_STD_MOVE(*(&arg1)));  swig_ada_replace (a_result, swig_ada_result); 
+    typedef std::string swig_ada_result_type;  SWIG_ADA_BUILD (a_result, greeting(SWIG_STD_MOVE(*(&arg1)))); 
   }
   
   

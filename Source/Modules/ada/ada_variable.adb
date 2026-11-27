@@ -21,6 +21,7 @@ is
                     is_null_Pointer => False,
                     from_Wrapper    => False,
                     link_Symbol => <>,
+                    cpp_Name    => <>,
                     is_raw_Storage => False,
 
                     bit_Field        => -1,

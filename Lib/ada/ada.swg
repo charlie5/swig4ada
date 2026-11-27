@@ -856,6 +856,16 @@
    $1 = *argp; 
 %}
 
+// - an object of a class which can only be moved (it has a move constructor, and no copy constructor which can be
+//   used) is moved from the object of the caller, which is left as its class leaves an object that has been moved
+//   from. The Ada module applies this typemap to each such class of the interface (as '%apply SWIGTYPE MOVE' of
+//   'swigmove.i' does for a parameter which the interface file names); 'moves' tells it that the argument is moved.
+
+%typemap (in, moves="1")            SWIGTYPE SWIG_ADA_MOVE_ONLY
+%{
+  $1 = SWIG_STD_MOVE (*($&1_ltype) $input);
+%}
+
 
 
 /* Original
@@ -1247,6 +1257,43 @@
    which need one. Ada keeps them: a container which is given a size is then empty, and an exception is pending. */
 %define %std_nodefconst_type(Type...)
 %enddef
+
+
+/* -----------------------------------------------------------------------------
+ * What builds, in the object of the caller, a result which a function returns by
+ * value. It is added to the wrapper where a function has such a result (the Ada
+ * module asks for it), so that a wrapper which has none is as it was.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaBuild", "header") %{
+#ifdef __cplusplus
+/* Builds a result in the object of the caller, from the call which gives it ('SWIG_ADA_BUILD (target, call)', where
+   'swig_ada_result_type' names the type). The call is made first, and its result then takes the place of the object,
+   so that the object is as it was should the call raise. A class which can be neither moved nor copied (C++17 lets a
+   function return one, as the result is constructed where it is wanted) cannot be so replaced: its object is
+   destructed first, and the result constructed in its place by the call itself. Which of the two is done, the compiler
+   says, as it alone knows of every class whether it can be moved. */
+#if __cplusplus >= 201103L
+#  include <type_traits>
+
+template <typename T, typename Call> static void swig_ada_build (T* target, const Call& call, std::true_type)
+{
+  T value = call ();
+  swig_ada_replace (target, value);
+}
+
+template <typename T, typename Call> static void swig_ada_build (T* target, const Call& call, std::false_type)
+{
+  target->~T ();
+  ::new (target) T (call ());
+}
+
+#  define SWIG_ADA_BUILD(Target, ...)  swig_ada_build (Target, [&] () -> swig_ada_result_type { return __VA_ARGS__; }, std::is_move_constructible<swig_ada_result_type> ())
+#else
+#  define SWIG_ADA_BUILD(Target, ...)  do { swig_ada_result_type swig_ada_result = __VA_ARGS__;  swig_ada_replace (Target, swig_ada_result); } while (0)
+#endif
+#endif
+%}
 
 
 /* -----------------------------------------------------------------------------

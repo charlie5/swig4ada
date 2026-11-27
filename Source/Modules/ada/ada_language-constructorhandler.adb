@@ -472,6 +472,8 @@ begin
 
       name_the_Parameters;
 
+      move_what_can_only_be_moved (parameter_List);
+
       Swig_typemap_attach_parms (const_String (-"ctype"), parameter_List, null);    -- Attach the non-standard typemaps to the parameter list.
       Swig_typemap_attach_parms (const_String (-"in"),    parameter_List, null);
 
