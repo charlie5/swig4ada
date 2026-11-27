@@ -62,11 +62,14 @@ is
 
       function is_never_constructed_in_Ada (the_Type : in c_Type.view) return Boolean
       --
-      --  True for a class which C++ constructs, which is not virtual, and which has no constructor in the binding
-      --  (each of those which it has takes a type that is not known). GNAT takes such a type, which is limited and of
-      --  convention CPP, for one which cannot be the type of a component, so a base class or a member of it is bytes
-      --  of its size. (Found by a class of the suite whose one constructor takes a 'std::shared_ptr' of a type which
-      --  is not bound, once such a member was kept as storage, 2026-11-24.)
+      --  True for a class which C++ constructs, and which has no constructor in the binding (each of those which it
+      --  has takes a type that is not known, or the class is bound for its shape alone). GNAT takes such a type,
+      --  which is limited and of convention CPP, for one which cannot be the type of a component (a tagged one it
+      --  takes for abstract), so a base class or a member of it is bytes of its size. (Found by a class of the suite
+      --  whose one constructor takes a 'std::shared_ptr' of a type which is not bound, once such a member was kept
+      --  as storage, 2026-11-24. A class with virtual functions was not counted until 2026-11-27, when a nested class
+      --  which is not public was given its base class, and so became one: 'Castle', with a member of its protected
+      --  'Portcullis'.)
       --
       is
          use type c_Type.a_c_type_Kind;
@@ -75,7 +78,6 @@ is
       begin
          return         the_Class.c_type_Kind = c_Type.c_Class
                and then the_Class.is_constructed_by_Cpp
-               and then not the_Class.is_Virtual
                and then (for all Each of c_nameSpace.view (the_Class.nameSpace).Subprograms => not Each.is_Constructor);
       end is_never_constructed_in_Ada;
 

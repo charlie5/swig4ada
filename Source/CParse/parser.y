@@ -101,6 +101,27 @@ int		cparse_keep_unnamed_nested = 0;
    to be flattened and ignored by the core as any nested class which is not public is. */
 int		cparse_keep_private_nested = 0;
 
+/* swig4ada: the members of a class are numbered in the order of their declaration ("ada:member" of each node, the
+   declarators of one declaration alike). A bit-field with no name and a nested class with no name are not handed
+   on in the tree, and were known to a language module by their lines alone, which do not place them among members
+   that are declared on one line (in a macro, or in a structure which is written on one line): each is given the
+   number of its place too. The number of the next member is kept on the node of the class which is being read
+   ("ada:members"). */
+static int swig4ada_next_member(void) {
+  return currentOuterClass ? GetInt(currentOuterClass, "ada:members") : 0;
+}
+
+static void swig4ada_number_member(Node *member) {
+  if (currentOuterClass) {
+    int number = swig4ada_next_member();
+    Node *n;
+    for (n = member; n; n = nextSibling(n)) {
+      SetInt(n, "ada:member", number);
+    }
+    SetInt(currentOuterClass, "ada:members", number + 1);
+  }
+}
+
 /* -----------------------------------------------------------------------------
  *                            Doxygen Comment Globals
  * ----------------------------------------------------------------------------- */
@@ -4894,6 +4915,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   }
 		   Setattr($$, "unnamed_nested:members", declared);
 		   Setattr($$, "unnamed_nested:line", line);
+		   SetInt($$, "unnamed_nested:member", swig4ada_next_member());     /* swig4ada: its place among the members. */
 		   Delete(declared);
 		   Delete(line);
 		   appendChild($$, $cpp_members);
@@ -5669,6 +5691,7 @@ cpp_members : cpp_members_builder {
 	       ;
 
 cpp_members_builder : cpp_member {
+	     swig4ada_number_member($cpp_member);     /* swig4ada */
 	     $$.node = $$.last = $cpp_member;
 	   }
 	   | cpp_members_builder[in] cpp_member {
@@ -5676,6 +5699,7 @@ cpp_members_builder : cpp_member {
 	     // a right recursion rule because "Right recursion uses up
 	     // space on the Bison stack in proportion to the number of
 	     // elements in the sequence".
+	     swig4ada_number_member($cpp_member);     /* swig4ada */
 	     if ($cpp_member) {
 	       if ($in.node) {
 		 Node *last = $in.last;
@@ -6035,10 +6059,11 @@ cpp_vend       : cpp_const SEMI {
 
 anonymous_bitfield :  storage_class anon_bitfield_type COLON expr SEMI {
                    /* swig4ada: A bit-field with no name takes part in the layout of its class, so its line, width
-                      and type are noted on the class, for a language module which lays the class out itself. */
+                      and type are noted on the class, for a language module which lays the class out itself, and
+                      the number of its place among the members. */
                    if (currentOuterClass) {
                      List *fields = Getattr(currentOuterClass, "anonymous_bitfields");
-                     String *field = NewStringf("%d|%s|%s", cparse_line, $expr.val, $anon_bitfield_type);
+                     String *field = NewStringf("%d|%s|%s|%d", cparse_line, $expr.val, $anon_bitfield_type, swig4ada_next_member());
                      if (!fields) {
                        fields = NewList();
                        Setattr(currentOuterClass, "anonymous_bitfields", fields);

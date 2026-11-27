@@ -1564,6 +1564,40 @@ is
                                                parents_only => True);
       end overrides_in_the_Parents;
 
+      function is_an_Assignment return Boolean
+      --
+      --  True for an 'operator=', whatever its scope ('Foo::operator =') and its template arguments ('operator =<(int)>').
+      --
+      is
+         the_Operator : constant String  := "operator =";
+         Found        : constant Natural := ada.Strings.fixed.Index (function_Name, the_Operator);
+         After        : constant Natural := Found + the_Operator'Length;
+      begin
+         return          Found /= 0
+                and then (        Found = function_Name'First
+                          or else (         Found >= function_Name'First + 2
+                                   and then function_Name (Found - 2 .. Found - 1) = "::"))
+                and then (        After > function_Name'Last
+                          or else function_Name (After) = '<');
+      end is_an_Assignment;
+
+      function declaring_Class return Node_Pointer
+      --
+      --  The class which declares the function: that of its node, which need not be the class which is being bound
+      --  (a function which a smart pointer is given, or one which a 'using' declaration names).
+      --
+      is
+         the_Parent : Node_Pointer := parent_Node (the_Node);
+      begin
+         while the_Parent /= null
+           and then Attribute (the_Parent, "nodeType") /= "class"
+         loop
+            the_Parent := parent_Node (the_Parent);
+         end loop;
+
+         return the_Parent;
+      end declaring_Class;
+
       through_its_Wrapper : constant Boolean := is_called_through_its_Wrapper (Self, the_Node);
       Namespace           : constant String  := get_Namespace;
    begin
@@ -1578,13 +1612,24 @@ is
       --  points to, those which that class inherits among them. C++ inherits no 'operator=': a class has one of its
       --  own, which hides those of its bases, so that one which the class pointed to has from a base is called on
       --  that class and does not compile (yaml-cpp's iterator, which points to an 'iterator_value', derived from a
-      --  'Node' whose instances of 'operator=<T>' the interface names). An assignment through a smart pointer is
-      --  left out, as the module does not know which class the function is a member of; the object is assigned
-      --  through its own class.
+      --  'Node' whose instances of 'operator=<T>' the interface names). Such an assignment is left out, with a
+      --  warning; one which the class pointed to declares itself is bound as its other functions are.
+      --
+      --  The class which declares the function is that of its node, and the assignment is known by its name less
+      --  its scope and its template arguments. (Until 2026-11-27 it was known by a name which begins 'operator =',
+      --  which a comparison does too, so that an instance of 'operator==<T>' was left out as well, with no warning;
+      --  and whether an assignment was left out went by whether its name had been given its scope yet, and so by
+      --  the order of the classes.)
       --
       if         C."/=" (Self.is_smart_Pointer, 0)
-        and then ada.Strings.fixed.Index (function_Name, "operator =") = 1
+        and then is_an_Assignment
+        and then declaring_Class /= null
+        and then Attribute (declaring_Class, "name") /= Attribute (Self.getCurrentClass, "allocate:smartpointerpointeeclassname")
       then
+         warn (not_Bound,   "Unable to bind the assignment operator of class '" & Attribute (declaring_Class, "name")
+                          & "' through the smart pointer '" & Attribute (Self.getCurrentClass, "name")
+                          & "': the class which it points to, '" & Attribute (Self.getCurrentClass, "allocate:smartpointerpointeeclassname")
+                          & "', inherits it, and C++ hides it by the assignment of that class.");
          unindent_Log;
          return SWIG_OK;
       end if;
@@ -2664,6 +2709,15 @@ is
       if        not Self.in_cpp_Mode
         or else Self.current_Module /= Self.Module_top'Access
         or else get_Attribute (the_Class, "bases") = null
+      then
+         return;
+      end if;
+
+      --  A nested class which is not public is bound for its shape alone: it has the component of its base class, and
+      --  no function, as a wrapper cannot name the class.
+      --
+      if         Attribute (the_Class, "nested") /= ""
+        and then Attribute (the_Class, "access") in "private" | "protected"
       then
          return;
       end if;

@@ -19,6 +19,8 @@
 #include "swigmod.h"
 #include "cparse.h"
 
+extern "C" int cparse_keep_private_nested;     /* swig4ada: see 'classDeclaration'. */
+
 struct normal_node {
   Symtab *symtab;
   Hash *typescope;
@@ -672,7 +674,9 @@ class TypePass : private Dispatcher {
     }
 
     /* Inherit type definitions into the class. Skipped for a non-public nested class that is not wrapped. */
-    if (name && !(GetFlag(n, "nested") && !checkAttribute(n, "access", "public"))) {
+    /* swig4ada: but not where the language module keeps such a class for its shape, which its base classes are part
+       of: a class which is derived from one with virtual functions had no base, and so no pointer to its table. */
+    if (name && (cparse_keep_private_nested || !(GetFlag(n, "nested") && !checkAttribute(n, "access", "public")))) {
       cplus_inherit_types(n, 0, nname ? nname : (fname ? fname : name));
     }
 

@@ -18,16 +18,28 @@ procedure add_hidden_Members (Self : access Item;   Before : in Node_Pointer;   
 --  components, are added to the current class. 'of_Class' is the node of that class, where the core does not
 --  yet know of it.
 --
+--  Which comes before which is told by the place of each among the members of its class, in the order of their
+--  declaration, which the parser numbers ('ada:member' of a node, the last part of the note of a bit-field, and
+--  'unnamed_nested:member'). Until 2026-11-27 it was told by their lines, and those of one line were sorted in no
+--  order: members which a macro declares, or a structure which is written on one line, had them in another order
+--  than C has ('struct Reg { unsigned a : 3; unsigned : 5; unsigned b : 8; };' had 'b' at the fourth bit, which no
+--  check of the wrapper finds). The lines are still used where a member has no number (one which the parser of
+--  this tool did not make).
+--
 is
    use type C.int;
 
    type a_Kind is (Ignored, Bits, Nested);
 
+   no_Place : constant Integer := -1;
+
    type hidden_Member is
       record
          Kind     : a_Kind;
          Line     : Integer;
-         the_Node : Node_Pointer;         -- The declaration of an ignored member, or the nested class.
+         Place    : Integer := no_Place;     -- Its number among the members of its class.
+         Sequence : Natural := 0;            -- The order in which it was found, which tells the declarators of one declaration apart.
+         the_Node : Node_Pointer;            -- The declaration of an ignored member, or the nested class.
          Width    : unbounded_String;
          the_Type : unbounded_String;
          Index    : Natural := 0;
@@ -35,20 +47,92 @@ is
 
    package hidden_Vectors is new ada.Containers.Vectors (Positive, hidden_Member);
 
+   by_Place : Boolean := True;     -- Each member which is asked of has its number.
+
    function "<" (Left, Right : in hidden_Member) return Boolean
-   is (Left.Line < Right.Line);
+   is (if    by_Place     and then Left.Place /= Right.Place then Left.Place < Right.Place
+       elsif not by_Place and then Left.Line  /= Right.Line  then Left.Line  < Right.Line
+       else                                                       Left.Sequence < Right.Sequence);
 
    package Sorting is new hidden_Vectors.generic_Sorting;
 
-   the_Class   : constant Node_Pointer := (if of_Class /= null then of_Class else Self.getCurrentClass);
-   before_Line : constant Integer      := (if Before = null then Integer'Last else Integer (DohGetline (DOH_Pointer (Before))));
-   the_Hidden  :          hidden_Vectors.Vector;
-   bits_Used   :          Natural      := 0;
-   the_Child   :          Node_Pointer;
+
+   function Place_of (the_Node : in Node_Pointer;   Named : in String := "ada:member") return Integer
+   is (if Attribute (the_Node, Named) = "" then no_Place
+                                           else Integer'Value (Attribute (the_Node, Named)));
+
+   function Place_of (the_Field : in String) return Integer     -- Of a bit-field with no name: '<line>|<width>|<type>|<place>'.
+   is
+      Bar_1 : constant Natural := ada.Strings.fixed.Index (the_Field, "|");
+      Bar_2 : constant Natural := ada.Strings.fixed.Index (the_Field, "|", from => Bar_1 + 1);
+      Bar_3 : constant Natural := ada.Strings.fixed.Index (the_Field, "|", from => Bar_2 + 1);
+   begin
+      return (if Bar_3 = 0 then no_Place
+                           else Integer'Value (the_Field (Bar_3 + 1 .. the_Field'Last)));
+   end Place_of;
+
+
+   the_Class    : constant Node_Pointer := (if of_Class /= null then of_Class else Self.getCurrentClass);
+   before_Line  : constant Integer      := (if Before = null then Integer'Last else Integer (DohGetline (DOH_Pointer (Before))));
+   before_Place : constant Integer      := (if Before = null then Integer'Last else Place_of (Before));
+   the_Hidden   :          hidden_Vectors.Vector;
+   bits_Used    :          Natural      := 0;
+   the_Child    :          Node_Pointer;
+
+
+   function comes_before (the_Line, the_Place : in Integer) return Boolean     -- Before the given member.
+   is (if by_Place then the_Place < before_Place
+                   else the_Line  < before_Line);
+
+   procedure add (the_Member : in hidden_Member)
+   is
+      Added : hidden_Member := the_Member;
+   begin
+      Added.Sequence := Natural (the_Hidden.Length) + 1;
+      the_Hidden.append (Added);
+   end add;
+
 begin
    if the_Class = null
    then
       return;
+   end if;
+
+   --  Whether each has its number: the given member, the bit-fields with no name and the nested classes with no name.
+   --
+   if before_Place = no_Place
+   then
+      by_Place := False;
+   end if;
+
+   if get_Attribute (the_Class, "anonymous_bitfields") /= null
+   then
+      declare
+         the_Fields : constant doh_List := doh_List (get_Attribute (the_Class, "anonymous_bitfields"));
+      begin
+         for i in 1 .. DohLen (the_Fields)
+         loop
+            if Place_of (String' (+DohGetitem (the_Fields, i - 1))) = no_Place
+            then
+               by_Place := False;
+            end if;
+         end loop;
+      end;
+   end if;
+
+   if get_Attribute (the_Class, "unnamed_nested") /= null
+   then
+      declare
+         the_Nested : constant doh_List := doh_List (get_Attribute (the_Class, "unnamed_nested"));
+      begin
+         for i in 1 .. DohLen (the_Nested)
+         loop
+            if Place_of (Node_Pointer (DohGetitem (the_Nested, i - 1)), Named => "unnamed_nested:member") = no_Place
+            then
+               by_Place := False;
+            end if;
+         end loop;
+      end;
    end if;
 
    --  The ignored members, in the order of their declaration, up to the given member.
@@ -67,16 +151,22 @@ begin
         and then (        get_Attribute (the_Child, "decl") = null
                   or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
       then
-         the_Hidden.append (hidden_Member'(Kind     => Ignored,
-                                           Line     => Integer (DohGetline (DOH_Pointer (the_Child))),
-                                           the_Node => the_Child,
-                                           others   => <>));
+         if Place_of (the_Child) = no_Place
+         then
+            by_Place := False;
+         end if;
+
+         add (hidden_Member'(Kind     => Ignored,
+                             Line     => Integer (DohGetline (DOH_Pointer (the_Child))),
+                             Place    => Place_of (the_Child),
+                             the_Node => the_Child,
+                             others   => <>));
       end if;
 
       the_Child := next_Sibling (the_Child);
    end loop;
 
-   --  The bit-fields with no name, which are known by their lines alone.
+   --  The bit-fields with no name, which are not in the tree.
    --
    if get_Attribute (the_Class, "anonymous_bitfields") /= null
    then
@@ -94,19 +184,23 @@ begin
          for i in C.int (bits_Used) + 1 .. DohLen (the_Fields)
          loop
             declare
-               the_Field : constant String  := +DohGetitem (the_Fields, i - 1);     -- '<line>|<width>|<type>'
+               the_Field : constant String  := +DohGetitem (the_Fields, i - 1);     -- '<line>|<width>|<type>|<place>'
                Bar_1     : constant Natural := ada.Strings.fixed.Index (the_Field, "|");
                Bar_2     : constant Natural := ada.Strings.fixed.Index (the_Field, "|", from => Bar_1 + 1);
+               Bar_3     : constant Natural := ada.Strings.fixed.Index (the_Field, "|", from => Bar_2 + 1);
                the_Line  : constant Integer := Integer'Value (the_Field (the_Field'First .. Bar_1 - 1));
+               Last      : constant Natural := (if Bar_3 = 0 then the_Field'Last else Bar_3 - 1);     -- Of its type.
             begin
-               if the_Line < before_Line
+               if comes_before (the_Line, Place_of (the_Field))
                then
-                  the_Hidden.append (hidden_Member'(Kind     => Bits,
-                                                    Line     => the_Line,
-                                                    the_Node => null,
-                                                    Width    => +the_Field (Bar_1 + 1 .. Bar_2 - 1),
-                                                    the_Type => +the_Field (Bar_2 + 1 .. the_Field'Last),
-                                                    Index    => Natural (i)));
+                  add (hidden_Member'(Kind     => Bits,
+                                      Line     => the_Line,
+                                      Place    => Place_of (the_Field),
+                                      the_Node => null,
+                                      Width    => +the_Field (Bar_1 + 1 .. Bar_2 - 1),
+                                      the_Type => +the_Field (Bar_2 + 1 .. Last),
+                                      Index    => Natural (i),
+                                      others   => <>));
                end if;
             end;
          end loop;
@@ -123,17 +217,19 @@ begin
          for i in 1 .. DohLen (the_Nested)
          loop
             declare
-               the_Node : constant Node_Pointer := Node_Pointer (DohGetitem (the_Nested, i - 1));
-               the_Line : constant Integer      := Integer'Value (Attribute (the_Node, "unnamed_nested:line"));
+               the_Node  : constant Node_Pointer := Node_Pointer (DohGetitem (the_Nested, i - 1));
+               the_Line  : constant Integer      := Integer'Value (Attribute (the_Node, "unnamed_nested:line"));
+               the_Place : constant Integer      := Place_of (the_Node, Named => "unnamed_nested:member");
             begin
-               if         the_Line < before_Line
+               if         comes_before (the_Line, the_Place)
                  and then Attribute (the_Node, "ada:placed") = ""
                then
-                  the_Hidden.append (hidden_Member'(Kind     => Nested,
-                                                    Line     => the_Line,
-                                                    the_Node => the_Node,
-                                                    Index    => Natural (i),
-                                                    others   => <>));
+                  add (hidden_Member'(Kind     => Nested,
+                                      Line     => the_Line,
+                                      Place    => the_Place,
+                                      the_Node => the_Node,
+                                      Index    => Natural (i),
+                                      others   => <>));
                end if;
             end;
          end loop;
