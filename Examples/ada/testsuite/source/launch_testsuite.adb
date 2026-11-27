@@ -1918,6 +1918,16 @@ begin
       run_Upstream ("cpp14_binary_integer_literals");   -- Binary literals.
       run_Upstream ("using_method_typedefs");     -- A protected function made public by 'using', through typedefs of its base.
       run_Upstream ("cpp20_alias_template",       Cxx_Options => "-std=c++20");     -- Alias templates constrained by concepts.
+      run_Upstream ("overload_extend_c",          use_CPP => False);     -- Overloads, a constructor and a destructor which '%extend' adds, in C.
+      run_Upstream ("nested",                     use_CPP => False);     -- Structures and unions nested in structures, in C.
+      run_Upstream ("rename_scope");              -- A function of a template instance renamed in the scope of its namespace.
+      run_Upstream ("using_duplicates");          -- A template instance of a class which 'using' brings in twice.
+      run_Upstream ("cpp14_variable_templates");  -- Variable templates.
+      run_Upstream ("using_member_typedef_overload");   -- 'using' through a typedef of a base, and an enumeration through one of its class.
+      run_Upstream ("constant_directive");        -- '%constant' of numbers, enumerations and pointers to functions.
+      run_Upstream ("cpp17_hex_floating_literals");     -- Hexadecimal floating literals.
+      run_Upstream ("inout_typemaps");            -- The 'INOUT' typemaps of 'typemaps.i'.
+      run_Upstream ("typename");                  -- Instances of a function template whose result is 'typename T::Number'.
    end if;
 
 

@@ -1,0 +1,2 @@
+cpp14_variable_templates.i:25: Warning 861: Unable to bind the variable 'factorial_5', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
+cpp14_variable_templates.i:26: Warning 861: Unable to bind the variable 'factorial_10', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.

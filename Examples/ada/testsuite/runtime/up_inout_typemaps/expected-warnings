@@ -1,0 +1,4 @@
+inout_typemaps.i:45: Warning 861: Unable to bind the type 'std::pair<(double,double)>', which is not known.
+inout_typemaps.i:47: Warning 861: Unable to bind the function 'AddOne3p', as the type 'std::pair<(double,double)>*' of its parameter 'INOUTarg_2' is not known.
+inout_typemaps.i:46: Warning 861: Unable to bind the function 'AddOne2p', as the type 'std::pair<(double,double)>*' of its parameter 'INOUTarg_1' is not known.
+inout_typemaps.i:45: Warning 861: Unable to bind the function 'AddOne1p', as the type 'std::pair<(double,double)>*' of its parameter 'INOUT' is not known.

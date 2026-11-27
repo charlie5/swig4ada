@@ -1,0 +1,5 @@
+constant_directive.i:46: Warning 861: Unable to bind the constant 'TYPE1_CONSTANT1', as its value is an object.
+constant_directive.i:47: Warning 861: Unable to bind the constant 'TYPE1_CONSTANT2', as its value is an object.
+constant_directive.i:48: Warning 861: Unable to bind the constant 'TYPE1_CONSTANT3', as its value is the address of an object.
+constant_directive.i:50: Warning 861: Unable to bind the constant 'TYPE1CONST_CONSTANT1', as its value is the address of an object.
+constant_directive.i:51: Warning 861: Unable to bind the constant 'TYPE1CPTR_CONSTANT1', as its value is the address of an object.
