@@ -131,6 +131,34 @@ begin
       check (placed_Name (the_Derived, 2, the_Places) = "d",                  "a member keeps its name");
    end a_base_whose_tail_is_used;
 
+   the_name_of_a_base_which_is_storage :     -- Whether it is named as storage already, the component says, and not its name.
+   declare
+      the_Base    : constant Records.view := new_Record ("disk_storage");
+      the_Derived : constant Records.view := new_Record ("small_disk");
+      the_Other   : constant Records.view := new_Record ("other_disk");
+      the_Places  : component_Places (1 .. 2);
+   begin
+      add (the_Base, "i", Int);
+      add (the_Base, "c", Char);
+      the_Base.is_not_layout_Pod;
+
+      add (the_Derived, "disk_storage", the_Base.all'Access, is_a_Base => True);     -- struct small_disk : disk_storage { char d; };
+      add (the_Derived, "d",            Char);
+      the_Derived.is_not_layout_Pod;
+
+      check (laid_Out (the_Derived, the_Places, Size, Alignment, data_Size),  "a class whose base has a name which ends in '_storage' is laid out");
+      check (placed_Name (the_Derived, 1, the_Places) = "disk_storage_storage",
+                                                                              "and the storage of that base is named as that of any other");
+
+      add (the_Other, "Base_storage", the_Base.all'Access, is_a_Base => True);       -- One which the transformer made storage alone.
+      add (the_Other, "d",            Char);
+      the_Other.Components (1).is_raw_Storage := True;
+      the_Other.is_not_layout_Pod;
+
+      check (laid_Out (the_Other, the_Places, Size, Alignment, data_Size),    "a class whose base is storage alone already is laid out");
+      check (placed_Name (the_Other, 1, the_Places) = "Base_storage",         "and that base keeps the name which says so");
+   end the_name_of_a_base_which_is_storage;
+
    a_base_which_is_a_plain_structure :     -- struct Base { int i; char c; };   struct Derived : Base { char d; };
    declare
       the_Base    : constant Records.view := new_Record ("plain_Base");

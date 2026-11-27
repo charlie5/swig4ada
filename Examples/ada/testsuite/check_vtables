@@ -125,9 +125,35 @@ def ada_class(Spec):
 
             Others = "" if Match.group(3) == ")" else Public[Match.end():Place - 1]
             Types  = [re.sub(r"\s+", "", re.sub(r"^.*?:\s*(?:in\s+out|in|access)?", "", One, flags=re.S)).lower() for One in Others.split(";") if One.strip()]
-            Primitives.append((Match.group(1), tuple(Types)))
+            Primitives.append((Match.start(), Match.group(1), tuple(Types)))
 
-    return Package, Parent, Primitives, Text
+    #  A subprogram of the package with a parameter of the type itself which is not its 'Self', or with a result of
+    #  the type, is a primitive too, and has a place which C++ has not: the binding writes such a parameter of the
+    #  class-wide type, so there should be none (until 2026-11-27 a function which took an object of its own class
+    #  by value was one, and every virtual function after it was called through the place of another). One which is
+    #  found is counted in its place, under a name which no function of C++ has, so that the class differs.
+    #
+    Own = re.escape(Package) + r"\.Item"
+
+    for Match in re.finditer(r"\n   (?:(?:not\s+)?overriding\s+)?(?:function|procedure)\s+(\w+)\s*(\()?", Public, re.I):
+        Depth, Place = 1, Match.end()
+
+        while Match.group(2) and Place < len(Public) and Depth > 0:
+            Depth += {"(": 1, ")": -1}.get(Public[Place], 0)
+            Place += 1
+
+        Parameters = [One for One in Public[Match.end():Place - 1].split(";") if One.strip()] if Match.group(2) else []
+        Result     = re.match(r"\s*return\s+" + Own + r"\s*(?:;|is\b|with\b|renames\b)", Public[Place:], re.I)
+        is_Ours    = [bool(re.search(r":\s*(?:in\s+out\s+|in\s+|out\s+|access\s+(?:constant\s+)?)?" + Own + r"\s*(?::=.*)?$", One, re.I | re.S))
+                      for One in Parameters]
+        has_Self   = bool(Parameters) and bool(re.match(r"\s*Self\s*:", Parameters[0], re.I)) and is_Ours[0]
+
+        if (Result or any(is_Ours)) and not has_Self:
+            Primitives.append((Match.start(), Match.group(1) + " (a primitive by a parameter or result which is not its 'Self')", ()))
+
+    Primitives.sort()
+
+    return Package, Parent, [(Name, Types) for (_, Name, Types) in Primitives], Text
 
 
 def cpp_names(Wrapper, Case):

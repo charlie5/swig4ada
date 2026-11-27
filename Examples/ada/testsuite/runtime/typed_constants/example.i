@@ -8,6 +8,12 @@
 %feature ("compactdefaultargs") scaled;
 %feature ("compactdefaultargs") widened;
 %feature ("compactdefaultargs") narrowed;
+%feature ("compactdefaultargs") is_no_address;
+%feature ("compactdefaultargs") is_no_depth;
+%feature ("compactdefaultargs") is_no_number;
+%feature ("compactdefaultargs") is_no_text;
+%feature ("compactdefaultargs") is_no_operation;
+%feature ("compactdefaultargs") speed_of;
 
 %{
 #include "example.h"

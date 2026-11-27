@@ -1,2 +1,2 @@
-example.i:21: Warning 861: Unable to bind the constant 'BEYOND_A_DOUBLE', as its value ((1.0e308*10)) is not one which Ada can state.
-example.i:22: Warning 861: Unable to bind the constant 'shifted_too_far', as its value (1 << 100000000) is not one which Ada can state.
+example.i:27: Warning 861: Unable to bind the constant 'BEYOND_A_DOUBLE', as its value ((1.0e308*10)) is not one which Ada can state.
+example.i:28: Warning 861: Unable to bind the constant 'shifted_too_far', as its value (1 << 100000000) is not one which Ada can state.

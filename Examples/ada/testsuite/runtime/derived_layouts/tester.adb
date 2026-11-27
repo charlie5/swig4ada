@@ -12,6 +12,7 @@ with
      derived_layouts.OnCopied,
      derived_layouts.OnEmpty,
      derived_layouts.OnOnEmpty,
+     derived_layouts.small_disk,
 
      interfaces.C,
 
@@ -146,6 +147,19 @@ begin
       the_Object.d                        := char'Val (3);
       check (empty_sum (the_Object'unchecked_Access) = 15,          "whose members C++ reads where Ada wrote them");
    end a_base_with_no_members;
+
+   a_base_named_as_Storage_is :
+   declare
+      the_Disk : aliased small_disk.Item := small_disk.construct;
+   begin
+      check (bytes (small_disk.Item'Object_Size) = size_of_small_disk,  "a class whose base has a name which ends in '_storage' has the size of C++");
+      check (the_Disk.disk_storage_storage'Length = 5,                  "the storage of that base is named as that of any other base is");
+      check (small_disk.as_disk_storage (the_Disk).i = 4,               "the base is reached by a pointer to it");
+      check (the_Disk.d = 't',                                          "and the member in its tail is where C++ has it");
+
+      the_Disk.d := char'Val (9);
+      check (disk_d (the_Disk'unchecked_Access) = 9,                    "which C++ reads where Ada wrote it");
+   end a_base_named_as_Storage_is;
 
    finish;
 end Tester;

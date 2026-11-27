@@ -105,3 +105,24 @@ inline int       byte_of   (unsigned char c = 300)                   { return c;
 inline double    scaled    (double d = (Limits::count) - 1.0)        { return d; }       /* 2.0. */
 inline long long widened   (long long w = ~0u)                       { return w; }       /* 4294967295. */
 inline int       narrowed  (short s = 0xFFFF)                        { return s; }       /* -1. */
+
+
+/* A null pointer is written as the Ada type which its pointer is bound as has it, as a default argument and as a
+   constant alike: a 'void*' and a pointer of three levels are addresses in Ada, whose null is not that of an access
+   type. A default which is a literal of an enumeration is written by its number, of the type of its parameter. */
+
+typedef int (*Operation) (int);
+
+enum Speed { Slow = 2, Fast = 5 };
+
+void *    const  no_address   = nullptr;
+int ***   const  no_depth     = nullptr;
+int *     const  no_number    = nullptr;
+const Operation  no_operation = nullptr;
+
+inline bool  is_no_address   (void*       p  = 0)        { return p  == nullptr; }
+inline bool  is_no_depth     (int***      p  = nullptr)  { return p  == nullptr; }
+inline bool  is_no_number    (int*        p  = 0)        { return p  == nullptr; }
+inline bool  is_no_text      (const char* s  = 0)        { return s  == nullptr; }
+inline bool  is_no_operation (Operation   op = nullptr)  { return op == nullptr; }
+inline int   speed_of        (Speed       s  = Fast)     { return (int) s; }

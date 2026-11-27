@@ -108,3 +108,13 @@ inline int  size_of_further ()                { return (int) sizeof (Further); }
 inline int  size_of_flagged ()                { return (int) sizeof (Flagged); }
 inline int  size_of_hiding  ()                { return (int) sizeof (Hiding); }
 inline int  size_of_both    ()                { return (int) sizeof (Both); }
+
+
+/* A base class whose own name ends as that of storage does: the component which holds its storage is named as that
+   of any other base is. */
+class disk_storage { public: int i;  char c;  disk_storage () : i (4), c ('s') {} };
+
+struct small_disk : disk_storage { char d;  small_disk () : d ('t') {} };
+
+inline int  disk_d             (small_disk* s)   { return s->d; }
+inline int  size_of_small_disk ()                { return (int) sizeof (small_disk); }

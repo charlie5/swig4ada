@@ -130,6 +130,13 @@ begin
       check (the_Fifth.count = 5,                                           "a director is constructed by a constructor which the interface file adds");
       check (the_Plain.count = 0,                                           "and by that of the class");
 
+      declare
+         the_Seventh : aliased Joiner.Director.Item := Joiner.Director.construct (Joiner.Item (the_Fifth), 2);
+      begin
+         check (the_Seventh.count = 7,                                      "and by one which takes an object of the class, by a name which ends as 'Self' does");
+         Joiner.destruct_0 (Joiner.Item (the_Seventh));
+      end;
+
       join_by (the_Plain'unchecked_Access, Left, Right, Result'unchecked_Access);
       check (to_Ada (Result) = "leftright",                                 "a director gives a parameter which is an rvalue reference on to its class");
       check (the_Plain.count = 1,                                           "whose function is called once");

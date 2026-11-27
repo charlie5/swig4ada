@@ -249,3 +249,33 @@ public:
 
 inline Maker* new_doubler ()            { return new Doubler; }
 inline void   drop_maker  (Maker* m)    { delete m; }
+
+
+/* Functions which take an object of their own class by value. Such a parameter is of the class-wide type in Ada: of
+   the type itself it would make a primitive of a function which is not virtual, of one which has no object and of a
+   constructor, each with a place in the vtable which C++ has not, so that the virtual functions after it would be
+   called through the places of others. */
+
+class Ring {
+public:
+  int n;
+  Ring ()                     : n (1) {}
+  Ring (Ring other, int more) : n (other.n + more) {}
+  virtual ~Ring ()            {}
+
+  int          plus    (Ring other)   { return n + other.n; }          /* Not virtual. */
+  static int   size_of (Ring other)   { return other.n; }              /* With no object. */
+  virtual int  first   ()             { return 1; }
+  virtual int  joined  (Ring other)   { return 100 + other.n; }        /* Virtual. */
+  virtual int  last    ()             { return 9; }
+};
+
+class Band : public Ring {
+public:
+  virtual int  joined  (Ring other)   { return 200 + other.n; }        /* Which overrides, and takes the class of its base. */
+  virtual int  last    ()             { return 99; }
+};
+
+inline int ring_first  (Ring* r)            { return r->first (); }
+inline int ring_joined (Ring* r, Ring* o)   { return r->joined (*o); }
+inline int ring_last   (Ring* r)            { return r->last (); }

@@ -368,6 +368,11 @@ procedure connect (port : in swig.Pointers.int_Pointer := null);
 </pre></div>
 
 <p>
+A null pointer is written as the type of the parameter has it: <tt>null</tt> of an access
+type, <tt>interfaces.c.strings.Null_Ptr</tt> of a <tt>char*</tt>, and
+<tt>system.null_Address</tt> of a <tt>void*</tt> or a pointer of three levels, which are
+addresses in Ada. A constant pointer which is null
+(<tt>void * const nowhere = nullptr;</tt>) is given its value in the same way.
 A default which is not worked out (the name of an object, say) is given by the caller.
 Any other function of C++ with default arguments is a subprogram for each number of
 arguments which a call may give, as the wrapper of each gives its defaults.
@@ -791,6 +796,10 @@ A private member function is not bound: where it is virtual its place among the 
 functions is kept, and a call of the function which it overrides dispatches to it.
 A static member function is a function of the package with no <tt>Self</tt>, and a
 static member variable is a variable of the package.
+A function of a class with virtual functions which takes an object of that class by value
+(<tt>int joined (Ring other)</tt>, or a constructor <tt>Ring (Ring other, int more)</tt>)
+takes the class-wide type, <tt>other : in shapes.Ring.Item'Class</tt>: it is given an
+object of the class or of one which is derived from it, as in C++.
 A static member which is constant and has its value in the class
 (<tt>static const int limit = 16;</tt>, and likewise one of a <tt>bool</tt>, a
 <tt>char</tt> or an enumeration, or one which is <tt>constexpr</tt>) is a constant with

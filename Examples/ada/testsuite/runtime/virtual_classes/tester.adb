@@ -17,12 +17,15 @@ with
      virtual_classes.Filter,
      virtual_classes.Maker,
      virtual_classes.Token,
+     virtual_classes.Ring,
+     virtual_classes.Band,
 
      swig.Pointers,
 
      Triangles,
      Hexagons,
      Sieves,
+     Seals,
 
      interfaces.C,
 
@@ -304,6 +307,43 @@ begin
       Maker.destruct_0 (a_Maker);
       drop_maker (the_Doubler);
    end virtual_functions_which_are_called_through_the_Wrapper;
+
+   an_object_of_the_class_itself_by_Value :
+   declare
+      the_Ring  : aliased Ring.Item  := Ring.construct;
+      the_Third : aliased Ring.Item  := Ring.construct (the_Ring, 2);     -- A constructor which takes an object of its class.
+      the_Band  : aliased Band.Item  := Band.construct;
+      the_Seal  : aliased Seals.Item := (Ring.construct with null record);
+
+      procedure ask (the_Object : access Ring.Item'Class;   Joined, Last : in int;   Name : in String)
+      is
+      begin
+         check (the_Object.first = 1,                     Name & ": the virtual function after those which take the class by value is in its place");
+         check (the_Object.joined (the_Third) = Joined,   Name & ": one which takes the class by value dispatches, and is given an object");
+         check (the_Object.last = Last,                   Name & ": and the one after it is in its place");
+         check (the_Object.plus (the_Third) = the_Object.n + 3,
+                                                          Name & ": a function which is not virtual takes an object of its class");
+      end ask;
+
+   begin
+      check (the_Third.n = 3,                             "a constructor takes an object of its own class by value");
+      check (Ring.size_of (the_Third) = 3,                "as does a function of the class which has no object");
+      check (Ring.size_of (the_Band)  = 1,                "which is given an object of a derived class as C++ is");
+
+      ask (the_Ring'unchecked_Access,  Joined => 103,  Last => 9,    Name => "a ring");
+      ask (the_Band'unchecked_Access,  Joined => 203,  Last => 99,   Name => "a band");
+      ask (the_Seal'unchecked_Access,  Joined => 303,  Last => 999,  Name => "a seal of Ada");
+
+      check (ring_first  (the_Seal'unchecked_Access) = 1,                              "C++ calls the function of the class through the vtable of an Ada type");
+      check (ring_joined (the_Seal'unchecked_Access, the_Third'unchecked_Access) = 303, "and its override which takes the class by value");
+      check (ring_last   (the_Seal'unchecked_Access) = 999,                            "and the override after it");
+      check (ring_joined (the_Band'unchecked_Access, the_Ring'unchecked_Access)  = 201, "as it does that of a derived class of C++");
+
+      Ring.destruct_0 (the_Ring);
+      Ring.destruct_0 (the_Third);
+      Ring.destruct_0 (Ring.Item (the_Band));
+      Ring.destruct_0 (Ring.Item (the_Seal));
+   end an_object_of_the_class_itself_by_Value;
 
    finish;
 end Tester;

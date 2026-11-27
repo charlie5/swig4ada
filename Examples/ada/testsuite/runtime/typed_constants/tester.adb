@@ -2,8 +2,9 @@ with
      typed_constants.Binding,
      typed_constants.Limits,
 
-     swig,
+     swig.pointers,
      interfaces.C,
+     System,
 
      Checks;
 
@@ -111,6 +112,32 @@ begin
       check (narrowed = -1,                                                      "a default of 0xFFFF for a short is -1");
       check (byte_of (7) = 7,                                                    "and an argument which is given is passed");
    end default_Arguments;
+
+
+   null_Pointers :     -- Each is written as the Ada type which its pointer is bound as has it.
+   declare
+      use type system.Address,
+               swig.pointers.int_Pointer,
+               typed_constants.Operation;
+
+      Yes : constant swig.bool := swig.bool'Val (1);
+      No  : constant swig.bool := swig.bool'Val (0);
+   begin
+      check (no_address   = system.null_Address,                                 "a constant 'void*' which is null is the null address");
+      check (no_depth     = system.null_Address,                                 "as is a constant pointer of three levels, which is an address too");
+      check (no_number    = null,                                                "one to a number is the null of its pointer type");
+      check (no_operation = null,                                                "and one to a function likewise");
+
+      check (is_no_address   = Yes,                                              "a default of null for a 'void*' is the null address");
+      check (is_no_depth     = Yes,                                              "as it is for a pointer of three levels");
+      check (is_no_number    = Yes,                                              "for a pointer to a number it is null");
+      check (is_no_text      = Yes,                                              "for a string it is 'Null_Ptr'");
+      check (is_no_operation = Yes,                                              "and for a pointer to a function it is null");
+      check (is_no_address (no_number'Address) = No,                             "and an address which is given is passed");
+
+      check (speed_of        = 5,                                                "a default which is a literal of an enumeration is that literal");
+      check (speed_of (Slow) = 2,                                                "and a literal which is given is passed");
+   end null_Pointers;
 
    finish;
 end Tester;

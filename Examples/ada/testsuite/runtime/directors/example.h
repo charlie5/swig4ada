@@ -94,6 +94,7 @@ class Joiner
 {
 public:
   Joiner ()         : count (0) {}
+  Joiner (Joiner mySelf, int more) : count (mySelf.count + more) {}     /* Whose parameter is of the class, and is no 'Self'. */
   virtual ~Joiner () {}
 
   virtual std::string join      (std::string& left, std::string&& right)  { ++count;  return left + right; }
