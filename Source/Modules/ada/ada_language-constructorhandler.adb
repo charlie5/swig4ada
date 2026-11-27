@@ -429,6 +429,7 @@ begin
             the_Constructor.construction_Arguments  := construct_call_Args;
             the_Constructor.construction_Names      := plain_call_Args;
             the_Constructor.construction_Code       := ignored_Code;
+            the_Constructor.construction_is_Added   := extend_Function /= "";
          end;
       end add_to_the_Model;
 

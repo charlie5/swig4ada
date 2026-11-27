@@ -116,10 +116,13 @@ is
       Pad : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (to_Doh (the_Type))));
       Unused : SwigType_Pointer with Unreferenced;
    begin
-      if        SwigType_isReference        (Pad) /= 0
-        or else SwigType_isrvalue_reference (Pad) /= 0
+      if SwigType_isReference (Pad) /= 0
       then
          Unused := SwigType_del_reference (Pad);
+
+      elsif SwigType_isrvalue_reference (Pad) /= 0     -- Which the core takes off by a function of its own. (Until 2026-11-27 it
+      then                                             -- was asked to take a reference off, and ended the run.)
+         Unused := SwigType_del_rvalue_reference (Pad);
       end if;
 
       Unused := SwigType_add_Pointer (Pad);
@@ -270,6 +273,10 @@ is
    --  which the class inherits, the function of the C model is that of the base: a copy of it, whose 'Self' is of
    --  this class, is the one which the director declares, so that the base may have its own director.
    --
+   --  It is a sequence of steps, which share what is known of the function: 'take_its_Qualifiers',
+   --  'gather_its_Parameters', 'write_the_Override', 'write_the_Virtual', 'write_the_imported_Function' and
+   --  'add_to_the_Model'.
+   --
    is
       the_Decl  :          unbounded_String := +Attribute (the_Function, "decl");
       Qualifier :          unbounded_String;     -- That of the function itself, as in 'int f () const'.
@@ -286,17 +293,26 @@ is
 
       the_Model     : constant c_Function.view := the_c_Function (Attribute (the_Function, "wrap:name"));
 
+      --  The class which declares the function, as C++ names it: this one, or the base which it is inherited from.
+      --  The function of the class is called by that name, as the class may hide a function which it inherits by
+      --  another of its name ('struct Der : Base { int hidden (int); };', of a 'Base' with a virtual 'hidden ()':
+      --  until 2026-11-27 the call was of 'Der::hidden ()', which Der has not).
+      --
+      the_Owner     : constant String := (if         is_Inherited
+                                            and then parent_Node (the_Function) /= null
+                                            and then get_Attribute (parent_Node (the_Function), "name") /= null
+                                          then +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (parent_Node (the_Function), "name"))))
+                                          else the_cpp_Class);
+
       cpp_Parameters : unbounded_String;     -- Those of the function of the class, as C++ has them.
       ada_Parameters : unbounded_String;     -- Those of the virtual function which the override calls.
       to_Ada         : unbounded_String;     -- The arguments of the call of that function, from those of the override.
       to_Cpp         : unbounded_String;     -- The arguments of the call of the function of the class, from those of the other.
       Names          : unbounded_String;     -- The parameters of the virtual function by their names alone.
 
-      the_Parameter : Node_Pointer := get_Attribute (the_Function, "parms");
-      Place         : Natural      := 0;
+      the_Virtual : unbounded_String;     -- The virtual function which the override calls, and Ada overrides.
+      the_Symbol  : unbounded_String;     -- The function of the wrapper which Ada imports for it.
 
-      the_Virtual : unbounded_String;
-      the_Symbol  : unbounded_String;
 
       procedure add (Text : in out unbounded_String;   More : in String)
       is
@@ -304,105 +320,131 @@ is
          append (Text, (if Text = "" then "" else ", ") & More);
       end add;
 
-   begin
-      if the_Model = null
-      then
-         return;     -- The function is not bound.
-      end if;
 
-      strip_Namespaces (Name);
-
-      if by_Result
-        and then not has_a_default_Constructor (without_leading_Qualifiers (Result))
-      then
-         c_Declarable.warn (the_Model, not_Bound,   "Unable to let Ada override the function '" & to_String (Name) & "' of class '"
-                                                  & to_String (the_c_Class.Name) & "', as its result has no constructor which takes nothing.");
-         return;
-      end if;
-
-      if Index (the_Decl, "r.") = 1          -- A function which is declared for an lvalue or for an rvalue alone.
-      then
-         Reference := +" &";
-         the_Decl  := unbounded_Slice (the_Decl, 3, Length (the_Decl));
-
-      elsif Index (the_Decl, "z.") = 1
-      then
-         Reference := +" &&";
-         the_Decl  := unbounded_Slice (the_Decl, 3, Length (the_Decl));
-      end if;
-
-      if Index (the_Decl, "q(") = 1
-      then
-         Qualifier := " " & unbounded_Slice (the_Decl, 3, Index (the_Decl, ").") - 1);
-      end if;
-
-      --  The parameters.
+      procedure take_its_Qualifiers
       --
-      if         the_Parameter /= null
-        and then next_Sibling (the_Parameter) = null
-        and then SwigType_type (SwigType_Pointer (get_Attribute (the_Parameter, "type"))) = T_VOID
-      then
-         the_Parameter := null;     -- '(void)'.
-      end if;
-
-      while the_Parameter /= null
-      loop
-         declare
-            the_Type : constant String := Attribute (the_Parameter, "type");
-            In_Cpp   : constant String := "swig_ada_p" & ada.Strings.fixed.Trim (Place'Image, ada.Strings.Left);
-            In_Ada   : constant String := "swig_ada_a" & ada.Strings.fixed.Trim (Place'Image, ada.Strings.Left);
-         begin
-            if the_Type = "v(...)"
-            then
-               return;     -- A variadic function, which Ada does not override.
-            end if;
-
-            add (cpp_Parameters, str (the_Type, In_Cpp));
-            add (Names,          In_Ada);
-
-            if is_passed_by_Address (the_Type)
-            then
-               add (ada_Parameters, "void * " & In_Ada);
-               add (to_Ada,         "(void *) &" & In_Cpp);
-
-               if SwigType_isrvalue_reference (SwigType_Pointer (to_Doh (the_Type))) /= 0
-               then
-                  add (to_Cpp, "SWIG_STD_MOVE (*(" & pointer_to (the_Type) & ") " & In_Ada & ")");
-               else
-                  add (to_Cpp, "*(" & pointer_to (the_Type) & ") " & In_Ada);
-               end if;
-            else
-               add (ada_Parameters, str (the_Type, In_Ada));
-               add (to_Ada,         In_Cpp);
-               add (to_Cpp,         In_Ada);
-            end if;
-         end;
-
-         Place         := Place + 1;
-         the_Parameter := next_Sibling (the_Parameter);
-      end loop;
-
-      if by_Result
-      then
-         add (ada_Parameters, "void * swig_ada_result");
-         add (Names,          "swig_ada_result");
-      end if;
-
-      Count       := Count + 1;
-      the_Virtual := +("swig_ada_" & to_String (wrapper_Symbol (Self, Attribute (the_Function, "sym:name"))));
-      the_Symbol  := wrapper_Symbol (Self, to_String (the_Name) & "_" & Attribute (the_Function, "sym:name"));
-
-      declare
-         ada_Result : constant String := (if    by_Result or is_Void then "void"
-                                          elsif by_Ref               then "void *"
-                                          else                            str (Result, ""));
-         the_Call   : constant String := "const_cast<" & to_String (the_Name) & " *> (this)->"     -- The function may be 'const'.
-                                         & to_String (the_Virtual) & " (" & to_String (to_Ada) & ")";
-         the_Own    : constant String := "this->" & the_cpp_Class & "::" & to_String (Name) & " (" & to_String (to_Cpp) & ")";
-         Plain      : constant String := str (without_leading_Qualifiers (Result), "");
+      --  Those which follow the parameters of the function, and which its override must have too.
+      --
+      is
       begin
-         --  The override, which calls the virtual function.
-         --
+         if Index (the_Decl, "r.") = 1          -- A function which is declared for an lvalue or for an rvalue alone.
+         then
+            Reference := +" &";
+            the_Decl  := unbounded_Slice (the_Decl, 3, Length (the_Decl));
+
+         elsif Index (the_Decl, "z.") = 1
+         then
+            Reference := +" &&";
+            the_Decl  := unbounded_Slice (the_Decl, 3, Length (the_Decl));
+         end if;
+
+         if Index (the_Decl, "q(") = 1
+         then
+            Qualifier := " " & unbounded_Slice (the_Decl, 3, Index (the_Decl, ").") - 1);
+         end if;
+      end take_its_Qualifiers;
+
+
+      function gathered_its_Parameters return Boolean
+      --
+      --  The parameters of the function, as each of the functions which are written here has them. A reference,
+      --  and a class or structure which is passed by value, is given to Ada by a pointer to it. False for a
+      --  variadic function, which Ada does not override.
+      --
+      is
+         the_Parameter : Node_Pointer := get_Attribute (the_Function, "parms");
+         Place         : Natural      := 0;
+      begin
+         if         the_Parameter /= null
+           and then next_Sibling (the_Parameter) = null
+           and then SwigType_type (SwigType_Pointer (get_Attribute (the_Parameter, "type"))) = T_VOID
+         then
+            the_Parameter := null;     -- '(void)'.
+         end if;
+
+         while the_Parameter /= null
+         loop
+            declare
+               the_Type : constant String := Attribute (the_Parameter, "type");
+               In_Cpp   : constant String := "swig_ada_p" & ada.Strings.fixed.Trim (Place'Image, ada.Strings.Left);
+               In_Ada   : constant String := "swig_ada_a" & ada.Strings.fixed.Trim (Place'Image, ada.Strings.Left);
+            begin
+               if the_Type = "v(...)"
+               then
+                  return False;
+               end if;
+
+               add (cpp_Parameters, str (the_Type, In_Cpp));
+               add (Names,          In_Ada);
+
+               if is_passed_by_Address (the_Type)
+               then
+                  add (ada_Parameters, "void * " & In_Ada);
+                  add (to_Ada,         "(void *) &" & In_Cpp);
+
+                  --  What C++ takes by an rvalue reference is moved to the function of the class, and so is an
+                  --  object which is passed by value and whose typemap says that it is moved, as it cannot be copied
+                  --  ('%apply SWIGTYPE MOVE', of 'swigmove.i'; until 2026-11-27 such an object was copied, which did
+                  --  not compile).
+                  --
+                  if        SwigType_isrvalue_reference (SwigType_Pointer (to_Doh (the_Type))) /= 0
+                    or else Attribute (the_Parameter, "tmap:in:moves") = "1"
+                  then
+                     add (to_Cpp, "SWIG_STD_MOVE (*(" & pointer_to (the_Type) & ") " & In_Ada & ")");
+                  else
+                     add (to_Cpp, "*(" & pointer_to (the_Type) & ") " & In_Ada);
+                  end if;
+               else
+                  add (ada_Parameters, str (the_Type, In_Ada));
+                  add (to_Ada,         In_Cpp);
+                  add (to_Cpp,         In_Ada);
+               end if;
+            end;
+
+            Place         := Place + 1;
+            the_Parameter := next_Sibling (the_Parameter);
+         end loop;
+
+         if by_Result
+         then
+            add (ada_Parameters, "void * swig_ada_result");
+            add (Names,          "swig_ada_result");
+         end if;
+
+         return True;
+      end gathered_its_Parameters;
+
+
+      function ada_Result return String
+      is (if    by_Result or is_Void then "void"
+          elsif by_Ref               then "void *"
+          else                            str (Result, ""));
+      --
+      --  The result of the virtual function which Ada overrides.
+
+      function the_Call return String
+      is ("const_cast<" & to_String (the_Name) & " *> (this)->"     -- The function may be 'const'.
+          & to_String (the_Virtual) & " (" & to_String (to_Ada) & ")");
+      --
+      --  The call of that function, by the override.
+
+      function the_Own return String
+      is ("this->" & the_Owner & "::" & to_String (Name) & " (" & to_String (to_Cpp) & ")");
+      --
+      --  The call of the function of the class, which is not virtual.
+
+      function Plain return String
+      is (str (without_leading_Qualifiers (Result), ""));
+      --
+      --  The type of the result, less the qualifiers of the result itself.
+
+
+      procedure write_the_Override
+      --
+      --  The override of the function of the class, which calls the virtual function.
+      --
+      is
+      begin
          append (Overrides,   "  virtual " & str (Result, to_String (Name) & " (" & to_String (cpp_Parameters) & ")")
                             & Qualifier & Reference & Promise & NL
                             & "  {" & NL);
@@ -424,10 +466,16 @@ is
          end if;
 
          append (Overrides, "  }" & NL);
+      end write_the_Override;
 
-         --  The virtual function, which does what the function of the class does. It is not 'const', so that Ada may
-         --  change its object.
-         --
+
+      procedure write_the_Virtual
+      --
+      --  The virtual function, which does what the function of the class does. It is not 'const', so that Ada may
+      --  change its object.
+      --
+      is
+      begin
          append (Virtuals,   "  virtual " & ada_Result & " " & to_String (the_Virtual) & " (" & to_String (ada_Parameters) & ")" & NL
                            & "  {" & NL);
 
@@ -449,9 +497,15 @@ is
          end if;
 
          append (Virtuals, "  }" & NL);
+      end write_the_Virtual;
 
-         --  The function of the wrapper which Ada imports, which calls the virtual function of the director itself.
-         --
+
+      procedure write_the_imported_Function
+      --
+      --  The function of the wrapper which Ada imports, which calls the virtual function of the director itself.
+      --
+      is
+      begin
          if not is_Pure
          then
             append (Functions,   "extern " & ada_Result & " " & to_String (the_Symbol) & " (" & to_String (the_Name) & " * self"
@@ -461,23 +515,63 @@ is
                                &        "self->" & to_String (the_Name) & "::" & to_String (the_Virtual) & " (" & to_String (Names) & ");" & NL
                                & "}" & NL & NL);
          end if;
-      end;
+      end write_the_imported_Function;
 
-      if is_Inherited
+
+      procedure add_to_the_Model
+      --
+      --  Notes on the function of the C model what its director imports.
+      --
+      is
+      begin
+         if is_Inherited
+         then
+            declare
+               the_Copy : constant c_Function.view := new c_Function.item'Class'(the_Model.all);
+            begin
+               the_Copy.Parameters.replace_Element (1, c_Parameter.new_c_Parameter (the_Name => +"Self",
+                                                                                   the_Type => the_c_Class));
+               the_Copy.director_Symbol      := the_Symbol;
+               the_Copy.director_is_Abstract := is_Pure;
+               c_nameSpace.view (the_c_Class.nameSpace).add_director_Function (the_Copy);
+            end;
+         else
+            the_Model.director_Symbol      := the_Symbol;
+            the_Model.director_is_Abstract := is_Pure;
+         end if;
+      end add_to_the_Model;
+
+   begin
+      if the_Model = null
       then
-         declare
-            the_Copy : constant c_Function.view := new c_Function.item'Class'(the_Model.all);
-         begin
-            the_Copy.Parameters.replace_Element (1, c_Parameter.new_c_Parameter (the_Name => +"Self",
-                                                                                the_Type => the_c_Class));
-            the_Copy.director_Symbol      := the_Symbol;
-            the_Copy.director_is_Abstract := is_Pure;
-            c_nameSpace.view (the_c_Class.nameSpace).add_director_Function (the_Copy);
-         end;
-      else
-         the_Model.director_Symbol      := the_Symbol;
-         the_Model.director_is_Abstract := is_Pure;
+         return;     -- The function is not bound.
       end if;
+
+      strip_Namespaces (Name);
+
+      if by_Result
+        and then not has_a_default_Constructor (without_leading_Qualifiers (Result))
+      then
+         c_Declarable.warn (the_Model, not_Bound,   "Unable to let Ada override the function '" & to_String (Name) & "' of class '"
+                                                  & to_String (the_c_Class.Name) & "', as its result has no constructor which takes nothing.");
+         return;
+      end if;
+
+      take_its_Qualifiers;
+
+      if not gathered_its_Parameters
+      then
+         return;
+      end if;
+
+      Count       := Count + 1;
+      the_Virtual := +("swig_ada_" & to_String (wrapper_Symbol (Self, Attribute (the_Function, "sym:name"))));
+      the_Symbol  := wrapper_Symbol (Self, to_String (the_Name) & "_" & Attribute (the_Function, "sym:name"));
+
+      write_the_Override;
+      write_the_Virtual;
+      write_the_imported_Function;
+      add_to_the_Model;
    end direct;
 
 
@@ -492,8 +586,18 @@ is
       Arguments  : constant unbounded_String := (if the_Base = +the_cpp_Class then the_Constructor.construction_Arguments
                                                  else                                the_Constructor.construction_Names);     -- Those of the concrete class.
    begin
-      append (Constructors,   "  " & the_Name & " (" & the_Constructor.construction_Parameters & ") : "
-                            & the_Base & " (" & Arguments & ") {}" & NL);
+      --  A constructor which '%extend' adds is no member of the class, and makes an object of the class itself: the
+      --  director is constructed from that object, which the construction function of the wrapper returns. (Until
+      --  2026-11-27 the director called a constructor of those parameters, which the class has not.)
+      --
+      if the_Constructor.construction_is_Added
+      then
+         append (Constructors,   "  " & the_Name & " (" & the_Constructor.construction_Parameters & ") : "
+                               & the_Base & " (" & the_Constructor.constructor_Symbol & " (" & the_Constructor.construction_Names & ")) {}" & NL);
+      else
+         append (Constructors,   "  " & the_Name & " (" & the_Constructor.construction_Parameters & ") : "
+                               & the_Base & " (" & Arguments & ") {}" & NL);
+      end if;
 
       append (Functions,   "extern void " & the_Symbol & " (" & the_Name & " * self"
                          & (if the_Constructor.construction_Parameters = "" then +"" else ",   " & the_Constructor.construction_Parameters) & ")" & NL
@@ -571,8 +675,8 @@ begin
                  and then not check_Attribute (the_Child, "access", "private")
                  and then get_Attribute (the_Child, "defaultargs") = null           -- A form of a function with a default argument left out.
                  and then Attribute (the_Child, "final") = ""
-                 and then Attribute (the_Child, "wrap:name") /= ""
-                 and then ada.Strings.fixed.Index (Attribute (the_Child, "name"), "operator ") = 0
+                 and then (        Attribute (the_Child, "wrap:name") /= ""
+                           or else Attribute (the_Child, "refqualifier") = "z.")     -- Which the core ignores, so that it is not bound.
                then
                   declare
                      its_Type : DOH_Pointer;
@@ -582,7 +686,27 @@ begin
 
                      if is_called_through_its_Wrapper (Self, the_Child)
                      then
-                        direct (the_Child, is_Inherited);
+                        --  An operator has its director as any other function has (until 2026-11-27 it had none, and
+                        --  nothing said so). What has none is warned of: a conversion operator, whose override is
+                        --  written otherwise, and a function which is declared for an rvalue alone.
+                        --
+                        if get_Attribute (the_Child, "conversion_operator") /= null
+                        then
+                           locate (doh_Node (the_Child));
+                           warn (not_Bound,   "Unable to let Ada override the conversion operator '" & Attribute (the_Child, "name")
+                                            & "' of class '" & to_String (the_c_Class.Name) & "', which is given no director.");
+                           locate (doh_Node (the_Class));
+
+                        elsif Attribute (the_Child, "wrap:name") = ""
+                        then
+                           locate (doh_Node (the_Child));
+                           warn (not_Bound,   "Unable to let Ada override the function '" & Attribute (the_Child, "name")
+                                            & "' of class '" & to_String (the_c_Class.Name)
+                                            & "', which is declared for an rvalue alone ('&&') and is not bound.");
+                           locate (doh_Node (the_Class));
+                        else
+                           direct (the_Child, is_Inherited);
+                        end if;
                      end if;
 
                      Unused := DohSetattr (DOH_Pointer (the_Child), DOH_Pointer (to_Doh ("type")), its_Type);

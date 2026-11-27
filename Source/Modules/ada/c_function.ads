@@ -54,6 +54,7 @@ is
          construction_Arguments  : unbounded_String;
          construction_Names      : unbounded_String;
          construction_Code       : unbounded_String;
+         construction_is_Added   : Boolean := False;     -- The constructor is one which '%extend' adds, and no member of its class.
 
          --  Of a class which the interface file marks '%feature ("director")': the function of the wrapper which the
          --  director of the class imports for this one (a constructor, or a virtual function which Ada cannot call
