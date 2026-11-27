@@ -136,25 +136,6 @@ is
 
 
 
-   function depends_on (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                              Depth     : in     Natural) return Boolean
-   is
-      use ada_Parameter;
-   begin
-      if Self.is_Function
-      then
-         if        Self.return_Type.declaration_Package = a_Package
-           or else Self.return_Type.depends_on (a_Package, Depth + 1)
-         then
-            return True;
-         end if;
-      end if;
-
-      return depends_on (Self.Parameters, a_Package, Depth + 1);
-   end depends_on;
-
-
-
    function depends_on_any_pointer  (Self : access Item) return Boolean
    is
       the_required_Types : constant ada_Type.views := Self.required_Types;

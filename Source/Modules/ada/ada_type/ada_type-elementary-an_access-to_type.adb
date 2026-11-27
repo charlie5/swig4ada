@@ -53,16 +53,6 @@ is
 
 
    overriding
-   function depends_on (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                              Depth     : in     Natural) return Boolean
-   is
-   begin
-      return    Self.accessed_Type.declaration_Package = a_Package
-        or else Self.accessed_Type.depends_on (a_Package, Depth + 1);
-   end depends_on;
-
-
-   overriding
    function depends_directly_on (Self : access Item;   a_Type : in ada_Type.view;
                                                        Depth  : in Natural) return Boolean
    is

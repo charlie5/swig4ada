@@ -9,6 +9,7 @@ with
      ada_Type.composite.an_array,
      ada_Type.composite.a_record,
      ada_Layout,
+     ada_Dependence,
      ada_Utility,
      Logger,
      GMP.discrete;
@@ -107,6 +108,8 @@ is
 
 
    Generated : ada_Package.Vector;     -- The packages whose specs are made, or are being made (see 'generate').
+
+   the_Dependence : ada_Dependence.item;     -- Of the packages on each other, which each of them asks of as its spec is made.
    Known     : String_Vectors.Vector;  -- The qualified name of every package of the modules, in lower case (see 'generate').
 
 
@@ -1722,251 +1725,28 @@ is
       variable_Names : name_Maps.Map;     -- The Ada name of each variable in the package, keyed by its C name.
 
 
-      function accessed_Package (the_Type : in ada_Type.view) return ada_Package.view
-      --
-      --  The package of the type which a pointer type accesses, or null when 'the_Type' is not a pointer to a type.
-      --
-      is
-         the_resolved_Type : constant ada_Type.view := the_Type.resolved_Type;
-      begin
-         if         the_resolved_Type /= null
-           and then the_resolved_Type.all in ada_Type.elementary.an_access.to_Type.item'Class
-         then
-            return ada_Package.view (ada_Type.elementary.an_access.to_Type.view (the_resolved_Type).accessed_Type.declaration_Package);
-         else
-            return null;
-         end if;
-      end accessed_Package;
-
-
-
       function leads_to_this_Package (the_other_Package : in ada_Package.view) return Boolean
       --
       --  True where another package needs the whole of this one, itself or through the packages of the classes which
       --  it needs the whole of in turn: the specifications of a ring of packages cannot each 'with' the next, so this
-      --  package must then make do with a limited view of the other.
+      --  package must then make do with a limited view of the other (see 'ada_Dependence').
       --
-      --  A package needs the whole of another where its record has a member of a class of that one, where a
-      --  subprogram of it takes or returns such a class by value, or where one takes or returns a pointer to it,
-      --  unless the two name each other directly: the one then has a limited view of the other already (see
-      --  'is_mutually_dependent'), and is no part of a ring. A package which the other only points to is so left with
-      --  the whole of it, and the named pointer type of its class, as it was before rings were looked for.
-      --
-      is
-         Visited : ada_Package.Vector;
-
-         function package_of (the_other_Type : in ada_Type.view) return ada_Package.view
-         --
-         --  The package of a class which a parameter or result is of, or points to. Null where it is of none.
-         --
-         is
-         begin
-            if the_other_Type = null
-            then
-               return null;
-
-            elsif accessed_Package (the_other_Type) /= null
-            then
-               return accessed_Package (the_other_Type);
-
-            elsif      the_other_Type.resolved_Type /= null
-              and then the_other_Type.resolved_Type.all in ada_Type.composite.a_record.item'Class
-            then
-               return ada_Package.view (the_other_Type.resolved_Type.declaration_Package);
-            else
-               return null;
-            end if;
-         end package_of;
-
-         function names (the_Package : in ada_Package.view;   Another : in ada_Package.view) return Boolean
-         --
-         --  True where a subprogram of a package takes or returns a class of another, or a pointer to it.
-         --
-         is
-         begin
-            return (for some each_Subprogram of the_Package.Subprograms
-                    =>        package_of (each_Subprogram.return_Type) = Another
-                      or else (for some each_Parameter of each_Subprogram.Parameters
-                               =>         each_Parameter.Name /= "Self"
-                                 and then package_of (each_Parameter.my_Type) = Another));
-         end names;
-
-         function leads_here (From : in ada_Package.view) return Boolean
-         is
-            function leads_here_by (the_other_Type : in ada_Type.view;   is_a_Member : in Boolean := False) return Boolean
-            is
-               Next       : constant ada_Package.view := package_of (the_other_Type);
-               is_Pointer : constant Boolean          := the_other_Type /= null and then accessed_Package (the_other_Type) /= null;
-            begin
-               if        Next = null
-                 or else Next = From
-                 or else Next.cpp_class_Type = null
-               then
-                  return False;
-               end if;
-
-               if is_Pointer
-               then
-                  if        is_a_Member            -- A member which is a pointer needs no more than a limited view.
-                    or else names (Next, From)     -- The two name each other, so this one has a limited view already.
-                  then
-                     return False;
-                  end if;
-               end if;
-
-               return        Next = ada_Package.view (the_Package)
-                     or else leads_here (Next);
-            end leads_here_by;
-
-         begin
-            if Visited.contains (From)
-            then
-               return False;
-            end if;
-
-            Visited.append (From);
-
-            if From.cpp_class_Type /= null
-            then
-               for Each of From.cpp_class_Type.Components
-               loop
-                  if leads_here_by (Each.my_Type, is_a_Member => True)
-                  then
-                     return True;
-                  end if;
-               end loop;
-            end if;
-
-            for each_Subprogram of From.Subprograms
-            loop
-               if        leads_here_by (each_Subprogram.return_Type)
-                 or else (for some each_Parameter of each_Subprogram.Parameters
-                          =>         each_Parameter.Name /= "Self"
-                            and then leads_here_by (each_Parameter.my_Type))
-               then
-                  return True;
-               end if;
-            end loop;
-
-            return False;
-         end leads_here;
-
-      begin
-         return leads_here (the_other_Package);
-      end leads_to_this_Package;
+      is (the_Dependence.leads_to (From => the_other_Package,
+                                   To   => ada_Package.view (the_Package)));
 
 
 
       function is_mutually_dependent (the_Type : in ada_Type.view) return Boolean
+      is (the_Dependence.is_mutually_dependent (ada_Package.view (the_Package), the_Type));
       --
-      --  True when 'the_Type' is a pointer to a type of another package, a subprogram of which has a parameter or result
-      --  of a type of this package, or whose class is derived from that of this package. The two package specifications cannot both 'with' each other, so this package
-      --  uses a limited view of the other, which suffices for a pointer.
-      --
-      is
-         the_other_Package : constant ada_Package.view := accessed_Package (the_Type);
-
-         function is_of_this_Package (the_other_Type : in ada_Type.view) return Boolean
-         is
-         begin
-            return        accessed_Package (the_other_Type) = ada_Package.view (the_Package)
-                  or else (         the_other_Type.resolved_Type /= null
-                           and then ada_Package.view (the_other_Type.resolved_Type.declaration_Package) = ada_Package.view (the_Package));
-         end is_of_this_Package;
-
-      begin
-         if        the_other_Package  = null
-           or else the_other_Package  = ada_Package.view (the_Package)
-           or else the_other_Package.cpp_class_Type = null
-         then
-            return False;
-         end if;
-
-         --  Likewise where the class of the other package is derived from the class of this one ('class Derived :
-         --  public Base', where 'Base' has a function which returns a pointer to 'Derived'). Only a base class
-         --  which is declared here is looked for: a wider test takes for a cycle what is none.
-         --
-         for each_Base of the_other_Package.cpp_class_Type.base_Classes
-         loop
-            if ada_Package.view (each_Base.declaration_Package) = ada_Package.view (the_Package)
-            then
-               return True;
-            end if;
-         end loop;
-
-         --  Or where it leads back here through other classes ('xml_node' takes a pointer to an 'xpath_query', which
-         --  takes one to an 'xpath_node', which returns an 'xml_node').
-         --
-         if leads_to_this_Package (the_other_Package)
-         then
-            return True;
-         end if;
-
-         for each_Subprogram of the_other_Package.Subprograms
-         loop
-            if         each_Subprogram.return_Type /= null
-              and then is_of_this_Package (each_Subprogram.return_Type)
-            then
-               return True;
-            end if;
-
-            for each_Parameter of each_Subprogram.Parameters
-            loop
-               if         each_Parameter.Name /= "Self"
-                 and then is_of_this_Package (each_Parameter.my_Type)
-               then
-                  return True;
-               end if;
-            end loop;
-         end loop;
-
-         return False;
-      end is_mutually_dependent;
-
-
+      --  This package and that of the type which 'the_Type' points to need each other: this one then has a limited
+      --  view of the other (see 'ada_Dependence').
 
       function is_a_Class_of_another_Package (the_Type : in ada_Type.view) return Boolean
+      is (the_Dependence.is_a_Class_of_another_Package (ada_Package.view (the_Package), the_Type));
       --
-      --  True when 'the_Type' is the record of a class or structure of another package, which has a member of a type of this
-      --  package (a structure nested in a class, with a member of an enumeration of the class, which a function of the class
-      --  returns). That package needs the whole of this one, and the two package specifications cannot both 'with' each other.
-      --  So this package uses a limited view of the other, which suffices for a parameter or result of a subprogram.
-      --
-      is
-      begin
-         if         the_Type.all in ada_Type.composite.a_record.item'Class
-           and then ada_Package.view (the_Type.declaration_Package) /= ada_Package.view (the_Package)
-           and then the_Type.declaration_Package.cpp_class_Type = ada_Type.composite.a_record.view (the_Type)
-         then
-            for Each of ada_Type.composite.a_record.view (the_Type).Components
-            loop
-               declare
-                  the_member_Type : constant ada_Type.view := (if Each.my_Type.resolved_Type /= null then Each.my_Type.resolved_Type
-                                                                                                     else Each.my_Type);
-               begin
-                  if         the_member_Type.all not in ada_Type.elementary.an_access.item'Class     -- A limited view suffices for a pointer.
-                    and then (       ada_Package.view (Each.my_Type   .declaration_Package) = ada_Package.view (the_Package)
-                              or else ada_Package.view (the_member_Type.declaration_Package) = ada_Package.view (the_Package))
-                  then
-                     return True;
-                  end if;
-               end;
-            end loop;
-
-            --  Likewise where a subprogram of that package takes or returns a type of this one: two classes each
-            --  of which has a function that returns the other by value ('xml_node::text' gives an 'xml_text', and
-            --  'xml_text::data' an 'xml_node'), or a longer ring of them ('xml_node' gives an 'xpath_node_set', that
-            --  an 'xpath_node', and that an 'xml_node'). Each package then has a limited view of the next. (Until
-            --  2026-11-24 each had the whole of the next, and none compiled.)
-            --
-            if leads_to_this_Package (ada_Package.view (the_Type.declaration_Package))
-            then
-               return True;
-            end if;
-         end if;
-
-         return False;
-      end is_a_Class_of_another_Package;
+      --  'the_Type' is the class of another package, which needs the whole of this one: this one then has a limited
+      --  view of it.
 
 
 
@@ -2411,6 +2191,7 @@ is
 
          append (spec_Source, to_Source (the_Context,
                                          the_Package.all'Access,
+                                         the_Dependence,
                                          null_unbounded_String));
 
          --  The packages of the pointer types of classes, beside them (see 'pointer_Package'): that of the class of this
@@ -3585,6 +3366,7 @@ is
    is
    begin
       Known.clear;
+      the_Dependence.clear;
 
       for each_Package of Self.c_namespace_Map_of_ada_Package
       loop

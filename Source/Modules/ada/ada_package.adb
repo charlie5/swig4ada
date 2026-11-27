@@ -1,5 +1,4 @@
 with
-     ada_Parameter,
      ada_Utility,
      ada.Characters.handling;
 
@@ -441,84 +440,6 @@ is
 
       return False;
    end type_name_needs_Standard_prefix;
-
-
-
-   function Depends_on (Self : access Item;   Other    : in ada_Package.view;
-                                              Depth    : in     Natural)  return Boolean
-   is
-   begin
-      -- Check subprograms.
-      --
-      declare
-         use ada_Parameter;
-         Cursor         : ada_Subprogram.Vectors.Cursor := Self.a_Subprograms.First;
-         the_Subprogram : ada_Subprogram.view;
-      begin
-         while Has_Element (Cursor)
-         loop
-            the_Subprogram := Element (Cursor);
-
-            -- Check parameters.
-            --
-            if depends_on (the_Subprogram.Parameters, Other, Depth + 1)
-            then
-               return True;
-            end if;
-
-            -- Check return type.
-            --
-            if        ada_Package.view (the_Subprogram.return_Type.resolved_Type.declaration_Package) = Other     -- A result of a type of the other
-              or else the_Subprogram.return_Type.depends_on (Other, Depth + 1)                                    -- package, as for a parameter.
-            then
-               return True;
-            end if;
-
-            next (Cursor);
-         end loop;
-      end;
-
-      -- Check variables.
-      --
-      declare
-         Cursor       : ada_Variable.Vectors.Cursor := Self.a_Variables.First;
-         the_Variable : ada_Variable.view;
-      begin
-         while Has_Element (Cursor)
-         loop
-            the_Variable := Element (Cursor);
-
-            if depends_on (the_Variable.my_Type, Other, Depth + 1)
-            then
-               return True;
-            end if;
-
-            next (Cursor);
-         end loop;
-      end;
-
-      -- Check declared types.
-      --
-      declare
-         use ada_Type.Vectors;
-         Cursor   : ada_Type.Vectors.Cursor := Self.a_Types.First;
-         the_Type : ada_Type.view;
-      begin
-         while Has_Element (Cursor)
-         loop
-            the_Type := Element (Cursor);
-
-            if depends_on (the_Type, Other, Depth + 1)
-            then
-               return True;
-            end if;
-
-            next (Cursor);
-         end loop;
-      end;
-
-      return False;
-   end Depends_on;
 
 
 end ada_Package;

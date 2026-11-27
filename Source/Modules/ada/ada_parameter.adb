@@ -96,23 +96,4 @@ is
       return False;
    end depends_directly_on;
 
-
-
-   function depends_on (Self : in ada_Parameter.Vector;   a_Package : access ada_Package.item'Class;
-                                                          Depth     : in     Natural) return Boolean
-   is
-      use Vectors;
-   begin
-      for Each in 1 .. Natural (Length (Self))
-      loop
-         if        Element (Self, Each).my_Type.resolved_Type.declaration_Package = a_Package
-           or else Element (Self, Each).my_Type.resolved_Type.depends_on (a_Package, Depth + 1)
-         then
-            return True;
-         end if;
-      end loop;
-
-      return False;
-   end depends_on;
-
 end ada_Parameter;

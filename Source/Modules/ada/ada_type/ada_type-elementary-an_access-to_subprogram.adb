@@ -47,15 +47,6 @@ is
 
 
    overriding
-   function depends_on (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                              Depth     : in     Natural) return Boolean
-   is
-   begin
-      return Self.accessed_subProgram.depends_on (a_Package, Depth + 1);
-   end depends_on;
-
-
-   overriding
    function required_Types (Self : access Item) return ada_Type.views
    is
    begin

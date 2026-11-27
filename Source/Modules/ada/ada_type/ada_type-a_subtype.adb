@@ -64,16 +64,6 @@ is
 
 
    overriding
-   function depends_on (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                              Depth     : in     Natural) return Boolean
-   is
-   begin
-      return    Self.base_Type.declaration_Package = a_Package
-        or else Self.base_Type.depends_on (a_Package, Depth + 1);
-   end depends_on;
-
-
-   overriding
    function  context_required_Types (Self : access Item) return ada_Type.views
    is
    begin

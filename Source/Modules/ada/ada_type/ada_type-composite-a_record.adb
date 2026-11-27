@@ -129,49 +129,6 @@ is
 
 
    overriding
-   function depends_on (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                              Depth     : in     Natural) return Boolean
-   is
-      the_component_Type : ada_Type.view;
-   begin
-      if Depth > 10     -- Break circular type dependency.
-      then
-         return True;
-      end if;
-
-      for Each in 1 .. Self.component_Count
-      loop
-         the_component_Type := Self.Components (Each).my_Type;
-
-         if not (         the_component_Type.all                            in ada_type.a_Subtype          .item'Class
-                 and then a_subType.view (the_component_Type).base_Type.all in elementary.an_Access.to_type.item'Class     -- Detect and ignore a Self-referential pointer.
-
-                 and then elementary.an_Access.to_type.view (a_subType.view (the_component_Type).base_Type).accessed_Type = Self.all'Access)
-         then
-            if        the_component_Type.declaration_Package = a_Package
-              or else the_component_Type.depends_on (a_Package, Depth + 1)
-            then
-               return True;
-            end if;
-         end if;
-      end loop;
-
-      --  A record needs the whole of the package of each of its base classes, as it does that of a component.
-      --
-      for Each of Self.base_Classes
-      loop
-         if        Each.declaration_Package = a_Package
-           or else Each.depends_on (a_Package, Depth + 1)
-         then
-            return True;
-         end if;
-      end loop;
-
-      return False;
-   end depends_on;
-
-
-   overriding
    procedure verify (Self : access Item)
    is
       use ada_Package;

@@ -7,7 +7,8 @@ with
 
 limited
 with
-     ada_Package;
+     ada_Package,
+     ada_Dependence;
 
 
 package ada_Context
@@ -26,8 +27,9 @@ is
 
    --  Attributes
    --
-   function to_Source     (Self : in Item;   own_Package      : in ada_Package.view;                   -- The package to which the context applies.
-                                             namespace_Prefix : in unbounded_String) return String;
+   function to_Source     (Self : in Item;   own_Package      : in     ada_Package.view;               -- The package to which the context applies.
+                                             the_Dependence   : in out ada_Dependence.item;            -- Of the packages on each other.
+                                             namespace_Prefix : in     unbounded_String) return String;
 
    function limited_Withs (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;
    function Withs         (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;     -- Once 'to_Source' has been called.

@@ -1,5 +1,6 @@
 with
      ada_Package,
+     ada_Dependence,
      ada_type.a_subType,
      ada_type.elementary.an_access.to_type,
      ada_Utility,
@@ -63,9 +64,10 @@ is
    --  Attributes
    --
 
-   function to_Source (Self             : in Item;
-                       own_Package      : in ada_Package.view;
-                       namespace_Prefix : in unbounded_String) return String
+   function to_Source (Self             : in     Item;
+                       own_Package      : in     ada_Package.view;
+                       the_Dependence   : in out ada_Dependence.item;
+                       namespace_Prefix : in     unbounded_String) return String
    is
       pragma Unreferenced (namespace_Prefix);
 
@@ -123,7 +125,7 @@ is
 
                   if        not the_type_Info.is_accessed
                     or else (    not the_type_Info.in_a_Ring
-                             and not the_type_Info.my_Type.declaration_Package.depends_on (own_Package, depth => 0))
+                             and not the_Dependence.depends_on (ada_Package.view (the_type_Info.my_Type.declaration_Package), own_Package))
                     or else (for some Each of own_Package.Types =>                                   -- A subtype of the type is declared here
                                         Each.all in ada_type.a_subType.item'Class                   -- ('typedef Element* element_ptr_t;'),
                                and then subType_view (Each).base_Type = the_type_Info.my_Type)      -- which a limited view does not allow.
@@ -226,9 +228,9 @@ is
             declare
                Cursor : ada_Package.vector_Cursor;
             begin
-               Sorter.sort (normal_Withs);
-
-               Cursor := limited_Withs.First;
+               Sorter.sort (limited_Withs);     -- By their names, as the others are: they come from a map which is hashed by the
+                                                -- addresses of the packages, whose order is another in each run. (Until 2026-11-27
+               Cursor := limited_Withs.First;   -- the others were sorted again here, and these were written in that order.)
                while has_Element (Cursor)
                loop
                   the_Package := Element (Cursor);

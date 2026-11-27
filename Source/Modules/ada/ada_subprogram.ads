@@ -79,9 +79,6 @@ is
    function depends_directly_on    (Self : access Item;   a_Type : in ada_Type.view;
                                                           Depth  : in Natural) return Boolean;
 
-   function depends_on             (Self : access Item;   a_Package : access ada_Package.item'class;
-                                                          Depth     : in     Natural) return Boolean;
-
    function depends_on_any_pointer (Self : access Item) return Boolean;
 
    function pragma_import_Source   (Self : access Item;   declaration_Package  : access ada_Package.item'Class;

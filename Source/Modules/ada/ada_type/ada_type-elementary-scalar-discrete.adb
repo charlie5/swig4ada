@@ -39,14 +39,4 @@ is
    end depends_directly_on;
 
 
-   overriding
-   function depends_on (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                              Depth     : in     Natural) return Boolean
-   is
-      pragma Unreferenced (Self, a_Package, Depth);
-   begin
-      return False;
-   end depends_on;
-
-
 end ada_Type.elementary.scalar.discrete;

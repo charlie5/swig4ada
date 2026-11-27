@@ -123,9 +123,6 @@ is
    function type_name_needs_Standard_prefix (Self : access Item'class;   Name     : in String;
                                                                          the_Type : in ada_Type.view) return Boolean;
 
-   function Depends_on                      (Self : access Item;         Other    : in ada_Package.view;
-                                                                         Depth    : in     Natural)  return Boolean;
-
    --  Operations
    --
 

@@ -3,10 +3,6 @@ with
      ada.Strings.unbounded,
      ada.containers.Vectors;
 
-limited
-with
-     ada_Package;
-
 
 package ada_Parameter
 --
@@ -60,7 +56,5 @@ is
    function depends_on             (Self : in ada_Parameter.Vector;   the_Type  : in     ada_Type.view;
                                                                       Depth     : in     Natural)                return Boolean;
    function depends_directly_on    (Self : in ada_Parameter.Vector;   the_Type  : in     ada_Type.view;
-                                                                      Depth     : in     Natural)                return Boolean;
-   function depends_on             (Self : in ada_Parameter.Vector;   a_Package : access ada_Package.item'Class;
                                                                       Depth     : in     Natural)                return Boolean;
 end ada_Parameter;

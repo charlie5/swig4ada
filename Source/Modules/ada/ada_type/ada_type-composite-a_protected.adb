@@ -43,16 +43,6 @@ is
 
 
    overriding
-   function depends_on (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                              Depth     : in     Natural) return Boolean
-   is
-   begin
-      raise Program_Error with "Not yet implemented."; -- todo
-      return False;
-   end depends_on;
-
-
-   overriding
    function resolved_Type (Self : access Item) return ada_Type.view
    is
    begin

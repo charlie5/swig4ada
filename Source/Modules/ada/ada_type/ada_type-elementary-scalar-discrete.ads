@@ -35,10 +35,6 @@ is
    function  depends_directly_on   (Self : access Item;   a_Type    : in     ada_Type.view;
                                                           Depth     : in     Natural) return Boolean;
 
-   overriding
-   function  depends_on            (Self : access Item;   a_Package : access ada_Package.item'Class;
-                                                          Depth     : in     Natural) return Boolean;
-
 
 private
 
