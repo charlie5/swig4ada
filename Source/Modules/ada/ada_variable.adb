@@ -18,6 +18,7 @@ is
                     my_Type   => the_Type,
                     Value     => Value,
                     is_empty_String => False,
+                    is_null_Pointer => False,
                     from_Wrapper    => False,
                     link_Symbol => <>,
                     is_raw_Storage => False,
@@ -51,7 +52,8 @@ is
    is
    begin
       return        Self.Value /= null_unbounded_String
-             or else Self.is_empty_String;
+             or else Self.is_empty_String
+             or else Self.is_null_Pointer;
    end is_Constant;
 
 

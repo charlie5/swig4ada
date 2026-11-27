@@ -535,12 +535,15 @@ is
    --  The name of a component of a record which is laid out. A base class which takes less than its size is storage
    --  alone, as a component of its type would lie over the members which follow, and is reached by 'as_<base>'.
    --
+   --  One which the transformer made storage alone is named so already ('is_raw_Storage': a base which is never
+   --  constructed in Ada). (Until 2026-11-27 that was read from the name, by its last eight characters, so that a
+   --  base class whose own name ends so, 'disk_storage', was not named as storage.)
+   --
    is
-      the_Name : constant String := to_String (the_Record.Components (Index).Name);
-      is_Named : constant Boolean :=          the_Name'Length > 8
-                                     and then the_Name (the_Name'Last - 7 .. the_Name'Last) = "_storage";     -- Storage already.
+      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
    begin
-      return the_Name & (if is_reduced_Base (the_Record, Index, Places) and not is_Named then "_storage" else "");
+      return   to_String (the_Component.Name)
+             & (if is_reduced_Base (the_Record, Index, Places) and then not the_Component.is_raw_Storage then "_storage" else "");
    end placed_Name;
 
 end ada_Layout;

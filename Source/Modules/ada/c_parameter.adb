@@ -12,7 +12,7 @@ is
 
                     is_Pointer       => False,
                     link_symbol_Code => <>,
-                    Default          => <>);
+                    others           => <>);
    end construct;
 
 

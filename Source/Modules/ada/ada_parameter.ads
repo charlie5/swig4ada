@@ -22,7 +22,12 @@ is
 
          is_Pointer       : Boolean         := False;
          link_symbol_Code : unbounded_String;
-         Default          : unbounded_String;     -- Its default argument as Ada writes it, or "" (see 'c_Parameter').
+
+         --  Its default argument (see 'c_Parameter', and 'has_Default').
+         --
+         Default            : unbounded_String;     -- A value as Ada writes it, or the number of a literal; or "".
+         default_is_Null    : Boolean := False;     -- It is the null pointer, which is written as the type of the parameter has it.
+         default_is_Literal : Boolean := False;     -- It is a literal of an enumeration, of which 'Default' is the number.
       end record;
 
    type View is access all Item'Class;
@@ -49,6 +54,8 @@ is
 
    --  Attributes
    --
+
+   function has_Default            (Self : in Item'Class) return Boolean;
 
    function required_Types         (Self : in ada_Parameter.Vector) return ada_Type.views;
    function context_required_Types (Self : in ada_Parameter.Vector) return ada_Type.views;

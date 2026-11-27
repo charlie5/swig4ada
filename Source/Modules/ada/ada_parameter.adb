@@ -12,7 +12,7 @@ is
                    my_Type          => the_Type,
                    is_Pointer       => False,
                    link_symbol_Code => <>,
-                   Default          => <>);
+                   others           => <>);
    end construct;
 
 
@@ -27,6 +27,15 @@ is
 
    --  Attributes
    --
+
+   function has_Default (Self : in Item'Class) return Boolean
+   is
+   begin
+      return        Self.Default /= ""
+            or else Self.default_is_Null;
+   end has_Default;
+
+
 
    function required_Types (Self : in ada_Parameter.Vector) return ada_Type.views
    is

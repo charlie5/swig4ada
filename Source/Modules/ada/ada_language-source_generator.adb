@@ -1071,19 +1071,66 @@ is
 
 
 
+   function is_an_Address (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return Boolean
+   --
+   --  True for a type which is an address in Ada ('swig.void_ptr', which a 'void*' and a pointer of three levels are
+   --  bound as, and the other subtypes of 'system.Address').
+   --
+   is (         the_Type /= null
+       and then the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"system.Address"));
+
+
+
+   function null_of (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return String
+   --
+   --  The null pointer, as the Ada type which a pointer of C is bound as has it: 'null' of an access type, the null
+   --  address of one which is an address, and 'Null_Ptr' of a 'chars_ptr'. "" for a type which has none. A spec which
+   --  writes the null address needs a 'with' of 'System' (see 'emit_Spec').
+   --
+   is
+      the_resolved_Type : constant ada_Type.view := (if the_Type = null then null else the_Type.resolved_Type);
+   begin
+      if the_resolved_Type = null
+      then
+         return "";
+
+      elsif the_resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"interfaces.c.strings.chars_ptr")
+      then
+         return "interfaces.c.strings.Null_Ptr";
+
+      elsif is_an_Address (the_resolved_Type, the_ada_Lang)
+      then
+         return "system.null_Address";
+
+      elsif the_resolved_Type.all in ada_Type.elementary.an_access.item'Class
+      then
+         return "null";
+      else
+         return "";
+      end if;
+   end null_of;
+
+
+
    function specification_Source (Self                : access ada_Subprogram.item'Class;
                                   declaration_Package : access ada_Package   .item'Class;
                                   using_Name          : in     unbounded_String;
                                   namespace_Prefix    : in     unbounded_String;
                                   the_ada_Lang        : access ada_Language.item;
-                                  with_Defaults       : in     Boolean := False) return unbounded_String
+                                  with_Defaults       : in     Boolean := False;
+                                  of_the_Director     : in     Boolean := False) return unbounded_String
    --
    --  'with_Defaults' gives the parameters of mode 'in' their default arguments ('ada_Parameter.Default'): the declaration
    --  of a subprogram which is called by its name, and the renaming which completes it, which must be fully conformant
    --  with it (not the import of its '_vN' twin, nor the profile of an access to a subprogram, which may have none).
    --
+   --  'of_the_Director' writes the subprogram as one of the director of the class of the package (see
+   --  'emit_director_Spec'): its 'Self', and what a constructor gives, are then of the type of the director. (Until
+   --  2026-11-27 the profile was written for the class, and the name of the type was then sought in its text, after
+   --  "Self : " or " return ": a constructor with a parameter 'mySelf' of the class had the type of that parameter
+   --  changed, and not its result, and did not compile.)
+   --
    is
-      pragma Unreferenced (the_ada_Lang);
       use ada_Parameter.Vectors;
 
       the_Source     :          unbounded_String;
@@ -1098,6 +1145,8 @@ is
       the_Origin      : constant        ada_Package.view       := origin_Package (Self);
       context_Package : constant access ada_Package.item'Class := (if the_Origin /= null then the_Origin.all'Access
                                                                                          else declaration_Package);
+
+      the_Director    : constant String := to_String (declaration_Package.qualified_Name) & ".Director.Item";
 
    begin
       append (the_Source,  NL & NL);
@@ -1152,6 +1201,16 @@ is
                   limited_Pointer_base_Type : ada_Type.view;
 
                   is_the_self_Parameter : Boolean;
+                  is_Self_of_the_Class  : Boolean := False;     -- The 'Self' of a function of the class of the package, virtual or not.
+
+                  function is_the_Class_of (the_Package : access ada_Package.item'Class) return Boolean
+                  --
+                  --  True for a parameter which is an object of the class of a package, where that is a tagged type.
+                  --
+                  is (         the_Package /= null
+                      and then the_Package.cpp_class_Type /= null
+                      and then the_Package.models_a_virtual_cpp_Class
+                      and then the_Parameter.my_Type.resolved_Type = ada_Type.view (the_Package.cpp_class_Type));
 
 
                   function returns_virtual_Class return Boolean
@@ -1192,6 +1251,8 @@ is
                     and then the_Parameter.Name     = "Self"                               -- Is a class 'Self' parameter
                     and then parameter_type_Package = declaration_Package                  -- (todo: simpler/clearer to add a flag to ada_Parameter ?)
                   then
+                     is_Self_of_the_Class := True;
+
                      if             the_Parameter.my_Type.all in ada_Type.composite.a_record.item'Class
                        and then not ada_Type.composite.a_record.view (the_Parameter.my_Type).is_Virtual
                      then
@@ -1259,6 +1320,11 @@ is
                         append (the_Source, name_in (declaration_Package, the_Parameter.my_Type.resolved_Type));
                      end if;
 
+                  elsif of_the_Director
+                    and then is_Self_of_the_Class
+                  then
+                     append (the_Source,  the_Director);
+
                   else
                      if limited_Pointer_base_Type = null
                      then
@@ -1280,16 +1346,41 @@ is
                     and not Self.is_Virtual
                   then
                      append (the_Source,  "'Class");
+
+                  --  An object of the class of the package which is taken by value, and is not 'Self', is of the class-wide
+                  --  type. Of the type itself it would be a controlling parameter: a function which is not virtual, a
+                  --  function of the class with no object and a constructor would each be a primitive of the type, with a
+                  --  place in its vtable which C++ has not, so that every virtual function after it was called through
+                  --  the place of another ('Node::first' reached 'Node::added'); and a virtual function would have two
+                  --  such parameters, whose tags Ada requires to be the same. C++ takes an object of any class which is
+                  --  derived from it. A function which overrides writes the parameter as that which it overrides does.
+                  --  (Until 2026-11-27 it was of the type itself.)
+                  --
+                  elsif      not is_Self_of_the_Class
+                    and then the_Mode = "in"
+                    and then the_Parameter.my_Type.resolved_Type.all in ada_Type.composite.a_record.item'Class
+                    and then (        is_the_Class_of (declaration_Package)
+                              or else is_the_Class_of (the_Origin))
+                  then
+                     append (the_Source,  "'Class");
                   end if;
 
                   if         with_Defaults
-                    and then the_Parameter.Default /= ""
+                    and then the_Parameter.has_Default
                     and then the_Mode = "in"
                     and then not is_the_self_Parameter
                   then
-                     if Element (the_Parameter.Default, 1) = '''
-                     then   -- A literal of an enumeration, by its number ("'Enum_Val (5)"), of the type as it is named above.
-                        append (the_Source,  " := " & name_in (declaration_Package, the_Parameter.my_Type) & the_Parameter.Default);
+                     if the_Parameter.default_is_Literal
+                     then   -- A literal of an enumeration, by its number, of the type as it is named above.
+                        append (the_Source,   " := " & name_in (declaration_Package, the_Parameter.my_Type)
+                                            & "'Enum_Val (" & the_Parameter.Default & ")");
+
+                     elsif the_Parameter.default_is_Null
+                     then   -- As the type of the parameter has it. One which has no null is given no default.
+                        if null_of (the_Parameter.my_Type, the_ada_Lang) /= ""
+                        then
+                           append (the_Source,  " := " & null_of (the_Parameter.my_Type, the_ada_Lang));
+                        end if;
                      else
                         append (the_Source,  " := " & the_Parameter.Default);
                      end if;
@@ -1387,6 +1478,10 @@ is
                then   -- As the pointer type of a virtual class is: it may point to an object of a derived class.
                   append (the_Source, "'Class");
                end if;
+            elsif      of_the_Director
+              and then Self.is_Constructor
+            then
+               append (the_Source,  the_Director);
             else
                append (the_Source,
                        qualified_Name (Self.return_Type)); -- .resolved_Type));
@@ -1939,6 +2034,13 @@ is
                loop
                   the_Parameter := Element (Cursor);
 
+                  if         the_Parameter.default_is_Null
+                    and then the_Subprogram.access_Mode /= ada_subProgram.private_Access     -- Which is not declared.
+                    and then is_an_Address (the_Parameter.my_Type, the_ada_Lang)
+                  then
+                     with_of_system_Required := True;     -- Its default is the null address.
+                  end if;
+
                   if         the_Parameter.Name /= "Self"
                     and then is_named_by_the_Origin (the_Subprogram, the_Parameter.my_Type)
                   then
@@ -2025,6 +2127,12 @@ is
                if the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.char_Array"
                then
                   with_of_swig_Required := True;
+               end if;
+
+               if         the_Variable.is_null_Pointer
+                 and then is_an_Address (the_Variable.my_Type, the_ada_Lang)
+               then
+                  with_of_system_Required := True;     -- Its value is the null address.
                end if;
 
                if        Index (the_Variable.Value,  "+")  /= 0
@@ -2606,12 +2714,18 @@ is
             if         the_Variable.is_Constant
               and then the_Variable.Value /= ""
               and then the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
-              and then the_Variable.Value /= "null"
               and then not is_a_Subprogram_of_the_Package (to_String (the_Variable.Value))
             then   -- The constant is completed by the access of a function of this package, so there must be one, unless it is
-                   -- null ('const Fn NoFn = nullptr;', 2026-11-27).
+                   -- null ('const Fn NoFn = nullptr;', 2026-11-27), which has no value to name one.
                warn (not_Bound, "Unable to bind the constant '" & the_Variable.Name & "', whose value '" & the_Variable.Value
                               & "' does not name a function of its package.");
+               goto next_Variable;
+            end if;
+
+            if         the_Variable.is_null_Pointer
+              and then null_of (the_Variable.my_Type, the_ada_Lang) = ""
+            then
+               warn (not_Bound, "Unable to bind the constant '" & the_Variable.Name & "', a null pointer of a type which has no null in Ada.");
                goto next_Variable;
             end if;
 
@@ -2716,19 +2830,23 @@ is
 
 
             if         the_Variable.is_Constant
-              and then the_Variable.Value /= ""
+              and then (the_Variable.Value /= "" or else the_Variable.is_null_Pointer)
               and then the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
             then   -- The value is a function of the package. Taking its access freezes the function, which must not occur
                    -- before its import pragma, so the constant is deferred and completed at the end of the private part.
                append (spec_Source_final,    NL & "   " & variable_Names.Element (the_Variable.Name)
                                            & " : aliased constant " & the_Variable.my_Type.qualified_Name
-                                           & " := " & (if the_Variable.Value = "null"
-                                                       then +"null;"
+                                           & " := " & (if the_Variable.is_null_Pointer
+                                                       then +(null_of (the_Variable.my_Type, the_ada_Lang) & ";")
                                                        else to_ada_Identifier (the_Variable.Value) & "'Access;") & NL);
 
             elsif the_Variable.is_Constant
             then
-               if the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.strings.chars_ptr"
+               if the_Variable.is_null_Pointer
+               then   -- As its type has it: 'null', or the null address of a 'void*'.
+                  append (spec_Source,  " := " & null_of (the_Variable.my_Type, the_ada_Lang));
+
+               elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.strings.chars_ptr"
                then
                   append (spec_Source,  " := interfaces.c.strings.new_String (""" & the_Variable.Value & """)");
 
@@ -3123,33 +3241,6 @@ is
          end if;
       end need;
 
-      function directed (Text : in String) return String
-      --
-      --  The text, with the type of the class named as the type of the director where it is that of 'Self' or of
-      --  the result of a constructor.
-      --
-      is
-         Self_At   : constant Natural := ada.Strings.fixed.Index (Text, "Self : ");
-         Return_At : constant Natural := ada.Strings.fixed.Index (Text, " return " & the_Item);
-         At_Item   :          Natural := 0;
-      begin
-         if Self_At /= 0
-         then
-            At_Item := ada.Strings.fixed.Index (Text, the_Item, from => Self_At);
-         elsif Return_At /= 0
-         then
-            At_Item := Return_At + 8;
-         end if;
-
-         if At_Item = 0
-         then
-            return Text;
-         end if;
-
-         return   Text (Text'First .. At_Item - 1) & the_Name & ".Director.Item"
-                & Text (At_Item + the_Item'Length .. Text'Last);
-      end directed;
-
    begin
       if         the_Package.cpp_class_Type = null
         or else not the_Package.models_a_virtual_cpp_Class
@@ -3189,11 +3280,12 @@ is
 
                if Each.is_Constructor
                then
-                  append (Body_Source,   directed (to_String (specification_Source (Self                => the_Copy,
-                                                                                     declaration_Package => the_Package,
-                                                                                     using_Name          => the_Copy.Name,
-                                                                                     namespace_Prefix    => null_unbounded_String,
-                                                                                     the_ada_Lang        => the_ada_Lang)))
+                  append (Body_Source,   specification_Source (Self                => the_Copy,
+                                                                 declaration_Package => the_Package,
+                                                                 using_Name          => the_Copy.Name,
+                                                                 namespace_Prefix    => null_unbounded_String,
+                                                                 the_ada_Lang        => the_ada_Lang,
+                                                                 of_the_Director     => True)
                                        & ";" & NL
                                        & "   pragma cpp_Constructor (" & the_Copy.Name & ", """ & Each.director_Symbol & """);" & NL);
                else
@@ -3202,11 +3294,12 @@ is
                   the_Copy.is_Abstract   := Each.director_is_Abstract;
                   is_Abstract            := is_Abstract or Each.director_is_Abstract;
 
-                  append (Body_Source,   directed (to_String (specification_Source (Self                => the_Copy,
-                                                                                     declaration_Package => the_Package,
-                                                                                     using_Name          => the_Copy.Name,
-                                                                                     namespace_Prefix    => null_unbounded_String,
-                                                                                     the_ada_Lang        => the_ada_Lang)))
+                  append (Body_Source,   specification_Source (Self                => the_Copy,
+                                                                 declaration_Package => the_Package,
+                                                                 using_Name          => the_Copy.Name,
+                                                                 namespace_Prefix    => null_unbounded_String,
+                                                                 the_ada_Lang        => the_ada_Lang,
+                                                                 of_the_Director     => True)
                                        & (if Each.director_is_Abstract then ""
                                           else NL & "     with Import, Convention => CPP, External_Name => """ & to_String (Each.director_Symbol) & """")
                                        & ";" & NL);

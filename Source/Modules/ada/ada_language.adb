@@ -891,6 +891,11 @@ is
          use c_Variable;
          new_Variable : constant c_Variable.view := new_c_Variable (Name    => the_Name,
                                                                     of_Type => null);
+
+         function has_a_Value return Boolean     -- One which Ada writes, or the null pointer.
+         is (       new_Variable.Value /= ""
+             or else new_Variable.is_null_Pointer);
+
       begin
          new_Variable.is_Static        := True;
          new_Variable.is_class_Pointer := is_Pointer;                                         -- TODO: Simplify these 'is_pointer' variables.
@@ -991,8 +996,11 @@ is
                new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
 
             --  A constant pointer which is null ('const int *const MyIntegerPtr = nullptr;'), which has no symbol in C++, is
-            --  'null' (2026-11-27; it was left out). One to a 'char' is not, as such a constant is a string. A typedef of a
-            --  pointer, of a function among them ('const Fn NoFn = nullptr;'), is a pointer once the core has resolved it.
+            --  the null of its Ada type (2026-11-27; it was left out). One to a 'char' is not, as such a constant is a
+            --  string. A typedef of a pointer, of a function among them ('const Fn NoFn = nullptr;'), is a pointer once the
+            --  core has resolved it. The variable says that it is null, and has no text for a value: how null is written is
+            --  for its Ada type to say ('null_of' of the source generator; until 2026-11-27 the value was the text "null",
+            --  which is not the null of a 'void*', an address).
             --
             elsif      is_Constant
               and then (   is_Pointer
@@ -1004,7 +1012,7 @@ is
               and then +doh_Item (SwigType_typedef_resolve_all (the_swig_Type)) not in "p.char" | "p.q(const).char"
                                                                                      | "q(const).p.char" | "q(const).p.q(const).char"
             then
-               new_Variable.Value := +"null";
+               new_Variable.is_null_Pointer := True;
 
             --  An array of constants with a value, which has no symbol ('const int arr4 [2] = {10, 20};', and a string,
             --  'const char name [8] = "FIX.a.a";'), is given its value where each element is worked out (see
@@ -1025,7 +1033,7 @@ is
             --  A variable which is 'static', or constant and not 'extern', has no symbol outside its own file,
             --  so it cannot be imported. Where it has no value which is worked out, it is left out.
             --
-            if         new_Variable.Value = ""
+            if         not has_a_Value
               and then has_no_Symbol
             then
                warn (not_Bound, "Unable to bind the variable '" & to_String (the_Name) & "', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.");
@@ -1035,7 +1043,7 @@ is
 
             --  A variable in a namespace is imported by its C++ symbol.
             --
-            if         new_Variable.Value = ""
+            if         not has_a_Value
               and then ada.Strings.fixed.Index (full_Name, "::") /= 0
             then
                new_Variable.link_Symbol := +cpp_Symbol (full_Name, Suffix => variable_Suffix (type_Text));
@@ -1051,12 +1059,12 @@ is
                                                 & full_Name (full_Name'First + 5 .. full_Name'Last));
                end if;
 
-            elsif      new_Variable.Value = ""
+            elsif      not has_a_Value
               and then variable_Suffix (type_Text) /= "E"
             then   -- A variable in no namespace is not mangled, but for the tag of a string.
                new_Variable.link_Symbol := +("_Z" & ada.Strings.fixed.Trim (Natural'Image (full_Name'Length), ada.Strings.Left) & full_Name & "B5cxx11");
 
-            elsif      new_Variable.Value = ""
+            elsif      not has_a_Value
               and then full_Name /= to_String (the_Name)
             then   -- The symbol is the name which the library knows the variable by, which a '%rename' does not change.
                new_Variable.link_Symbol := +full_Name;
@@ -1064,7 +1072,7 @@ is
 
          elsif has_no_Symbol
          then   -- In C a constant has a symbol, and a 'static' variable has none, so it is left out unless it has a value.
-            if new_Variable.Value = ""
+            if not has_a_Value
             then
                warn (not_Bound, "Unable to bind the variable '" & to_String (the_Name) & "', which is 'static' and so has no symbol outside its file, and no value which can be worked out.");
                unindent_Log;
@@ -4911,6 +4919,7 @@ is
       the_ada_Variable.member_Name       := the_c_Variable.member_Name;
       the_ada_Variable.is_anonymous_Bits := the_c_Variable.is_anonymous_Bits;
       the_ada_Variable.is_empty_String   := the_c_Variable.is_empty_String;
+      the_ada_Variable.is_null_Pointer   := the_c_Variable.is_null_Pointer;
       the_ada_Variable.from_Wrapper      := the_c_Variable.from_Wrapper;
 
       the_ada_Variable.link_Symbol := (if the_c_Variable.link_Symbol /= "" then the_c_Variable.link_Symbol
@@ -4978,59 +4987,56 @@ is
 
 
 
-   function default_Argument (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view) return String
+   procedure set_the_Default (Self : access Item;   the_Parameter : in c_Parameter.view;   value_Text : in String)
    --
-   --  The default argument of a parameter of the type, as Ada writes it, where it is worked out as the value of a constant
-   --  of the type would be: an integer, a 'bool' ('swig.bool'Val (1)'), a 'char', a real number, a null pointer ('NULL',
-   --  '0', 'nullptr': 'null', or 'Null_Ptr' of a 'char*'), or a literal of an enumeration, by its number ('Fast',
-   --  'S::B', 'ns::Color::Green'), which is given as "'Enum_Val (<number>)", to which the source generator puts the name of
-   --  the type ahead, as it names the type of the parameter (later on 2026-11-26); otherwise "".
+   --  Gives a parameter its default argument, where it is worked out as the value of a constant of its type would be: an
+   --  integer, a 'bool' ('swig.bool'Val (1)'), a 'char' or a real number, as Ada writes it; a null pointer ('NULL', '0',
+   --  'nullptr'); or a literal of an enumeration ('Fast', 'S::B', 'ns::Color::Green'), by its number. Otherwise the
+   --  parameter is left with none.
+   --
+   --  The parameter says which of these its default is ('default_is_Null', 'default_is_Literal'), and the source
+   --  generator writes a null pointer and a literal as the Ada type of the parameter has them. (Until 2026-11-27 the
+   --  default was text alone, "null" or "'Enum_Val (5)", which the source generator knew by its first character: the
+   --  null of a 'void*', which is an address in Ada, did not compile.)
    --
    is
       use type c_Type.a_c_type_Kind;
 
+      of_Type  : constant c_Type.view := the_Parameter.my_Type;
       the_Type : constant c_Type.view := (if of_Type /= null and then of_Type.c_type_Kind = c_Type.Typedef then of_Type.ultimate_base_Type
                                                                                                           else of_Type);
       Text     : constant String      := ada.Strings.fixed.Trim (value_Text, ada.Strings.Both);
    begin
       if the_Type = null
       then
-         return "";
+         return;
 
       elsif the_Type.c_type_Kind in c_Type.type_Pointer | c_Type.function_Pointer
       then
-         if Text in "0" | "NULL" | "nullptr" | "0L"
-         then
-            return (if to_String (the_Type.Name) in "char*" | "char const*" then "interfaces.c.strings.Null_Ptr" else "null");
-         else
-            return "";
-         end if;
+         the_Parameter.default_is_Null := Text in "0" | "NULL" | "nullptr" | "0L";
 
       elsif to_String (the_Type.Name) = "bool"
       then
-         return "swig.bool'Val (" & number_Value (Self, Text, of_Type => the_Type) & ")";     -- Which is 0 or 1.
+         the_Parameter.Default := +("swig.bool'Val (" & number_Value (Self, Text, of_Type => the_Type) & ")");     -- Which is 0 or 1.
 
       elsif     the_Type.is_an_Integer
         or else to_String (the_Type.Name) in "signed char" | "unsigned char" | "char"
         or else the_Type.is_a_Real
       then
-         return number_Value (Self, Text, of_Type => the_Type);     -- Of the type of the parameter, as C converts it.
+         the_Parameter.Default := +number_Value (Self, Text, of_Type => the_Type);     -- Of the type of the parameter, as C converts it.
 
       elsif the_Type.c_type_Kind = c_Type.Enum
       then
-         declare
-            the_Number : constant String := enum_Value (Self, the_Type, Text);     -- "" where it is negative.
-         begin
-            return (if the_Number = "" then "" else "'Enum_Val (" & the_Number & ")");
-         end;
-      else
-         return "";
+         the_Parameter.Default            := +enum_Value (Self, the_Type, Text);     -- "" where it is negative.
+         the_Parameter.default_is_Literal := the_Parameter.Default /= "";
       end if;
 
    exception
       when others =>
-         return "";
-   end default_Argument;
+         the_Parameter.Default            := null_unbounded_String;
+         the_Parameter.default_is_Null    := False;
+         the_Parameter.default_is_Literal := False;
+   end set_the_Default;
 
 
 
@@ -5127,8 +5133,7 @@ is
                            if         Attribute (Node_Pointer (swig_Parameters), "compactdefargs") = "1"
                              and then Attribute (the_Parameter, "value") /= ""
                            then
-                              new_Parameter.Default := +default_Argument (Self, Attribute (the_Parameter, "value"),
-                                                                                new_Parameter.my_Type);
+                              set_the_Default (Self, new_Parameter, Attribute (the_Parameter, "value"));
                            end if;
 
                            dlog (  "adding new parameter => " & new_Parameter.Name
@@ -5171,7 +5176,9 @@ is
          begin
             the_ada_Parameter := new_ada_Parameter (the_c_Parameter.Name,
                                                     Self.c_type_Map_of_ada_type.Element (the_c_Parameter.my_Type));
-            the_ada_Parameter.Default := the_c_Parameter.Default;
+            the_ada_Parameter.Default            := the_c_Parameter.Default;
+            the_ada_Parameter.default_is_Null    := the_c_Parameter.default_is_Null;
+            the_ada_Parameter.default_is_Literal := the_c_Parameter.default_is_Literal;
             the_ada_Parameters.append (the_ada_Parameter);
          exception
             when E : constraint_Error =>

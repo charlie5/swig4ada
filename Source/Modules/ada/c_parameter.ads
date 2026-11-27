@@ -20,8 +20,15 @@ is
 
          is_Pointer       : Boolean         := False;
          link_symbol_Code : unbounded_String;
-         Default          : unbounded_String;     -- Its default argument as Ada writes it ('1', 'null'), where the function
-      end record;                                 -- has one form alone, of all its arguments ('compactdefargs'); or "".
+
+         --  Its default argument, where the function has one form alone, of all its arguments ('compactdefargs'), and it
+         --  is worked out (see 'has_Default'). What kind of default it is, the parameter says: how it is written is for
+         --  the Ada type of the parameter to say, and is not read out of its text.
+         --
+         Default            : unbounded_String;     -- A value as Ada writes it ('1'), or the number of a literal ('5'); or "".
+         default_is_Null    : Boolean := False;     -- It is the null pointer ('0', 'NULL', 'nullptr').
+         default_is_Literal : Boolean := False;     -- It is a literal of an enumeration, of which 'Default' is the number.
+      end record;
 
    type View is access all Item'Class;
 
