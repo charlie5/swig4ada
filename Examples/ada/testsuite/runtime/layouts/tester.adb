@@ -9,6 +9,11 @@ with
      layouts.Outer,
      layouts.Mixed,
      layouts.Variant,
+     layouts.Register,
+     layouts.Sensor,
+     layouts.Packed,
+     layouts.Lined,
+     layouts.Paired,
 
      swig,
      interfaces.C,
@@ -172,6 +177,53 @@ begin
       the_Mixed.size := 1;
       check (mixed_sum (the_Mixed'unchecked_Access) = 5_000_000_000.0 + 0.5 - 3.0 + 0.75 + 1.0 + 1.0,   "C++ reads what Ada wrote");
    end mixed_types;
+
+   members_which_are_declared_on_one_Line :     -- Each is where C++ has it, though its line does not tell its place.
+   declare
+      the_Register : aliased Register.Item;
+      the_Sensor   : aliased Sensor.Item;
+      the_Packed   : aliased Packed.Item;
+      the_Lined    : aliased Lined.Item;
+      the_Paired   : aliased Paired.Item;
+   begin
+      check (bytes (Register.Item'Object_Size) = size_of_register,   "a structure of bit-fields which is written on one line has the size of C++");
+      fill_register (the_Register'unchecked_Access);
+      check (the_Register.low = 5,                                   "its first bit-field is at the start");
+      check (the_Register.high = 16#A7#,                             "and the one after a bit-field with no name is beyond that one");
+      the_Register.high := 16#5C#;
+      check (register_high (the_Register'unchecked_Access) = 16#5C#, "where C++ reads what Ada wrote");
+
+      check (bytes (Sensor.Item'Object_Size) = size_of_sensor,       "a structure with ignored members which a macro declares has the size of C++");
+      fill_sensor (the_Sensor'unchecked_Access);
+      check (the_Sensor.keep = 1 and the_Sensor.tail = 9,            "and the members about them are in their places");
+      check (the_Sensor.apart_1_storage = 'x' and the_Sensor.apart_2_storage = 2.5 and the_Sensor.apart_3_storage = 'y',
+                                                                     "as is the storage of each, in the order of the macro");
+      the_Sensor.tail := 90;
+      check (sensor_tail (the_Sensor'unchecked_Access) = 90,         "and C++ reads what Ada wrote after them");
+
+      check (bytes (Packed.Item'Object_Size) = size_of_packed,       "bit-fields with no name about an ignored member, on one line, have the size of C++");
+      fill_packed (the_Packed'unchecked_Access);
+      check (the_Packed.first = 1 and the_Packed.last = 3,           "and the members about them are in their places");
+      check (the_Packed.unseen_storage = 'u',                        "as is the storage of the member between them");
+      the_Packed.last := 30;
+      check (packed_last (the_Packed'unchecked_Access) = 30,         "and C++ reads what Ada wrote after them");
+
+      check (bytes (Lined.Item'Object_Size) = size_of_lined,         "a structure with nested types with no name, on one line, has the size of C++");
+      fill_lined (the_Lined'unchecked_Access);
+      check (the_Lined.a = 'a' and the_Lined.c = 'c' and the_Lined.z = 'z',   "and each member between them is in its place");
+      check (the_Lined.anonymous_1.i = 2 and the_Lined.inner.s = 4,           "as is each of the nested types");
+      check (the_Lined.w = 21,                                                "and a bit-field after one with no name");
+      the_Lined.w := 9;
+      check (lined_sum (the_Lined'unchecked_Access) = 2 + 4 + 9,     "and C++ reads what Ada wrote");
+
+      check (bytes (Paired.Item'Object_Size) = size_of_paired,       "ignored declarators of one declaration leave a structure of the size of C++");
+      fill_paired (the_Paired'unchecked_Access);
+      check (the_Paired.one_storage = '1' and the_Paired.two = '2',           "the storage of one is ahead of the declarator after it");
+      check (the_Paired.three_storage = '3' and the_Paired.four_storage = '4', "and two of one declaration are in its order");
+      check (the_Paired.d = 0.5 and the_Paired.last = 6,                       "with the members about them in their places");
+      the_Paired.last := 60;
+      check (paired_last (the_Paired'unchecked_Access) = 60,         "and C++ reads what Ada wrote");
+   end members_which_are_declared_on_one_Line;
 
    finish;
 end Tester;

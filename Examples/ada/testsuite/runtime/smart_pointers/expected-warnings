@@ -1,0 +1,2 @@
+example.h:42: Warning 861: Unable to bind the assignment operator of class 'Amount' through the smart pointer 'PricePtr': the class which it points to, 'Price', inherits it, and C++ hides it by the assignment of that class.
+example.i:16: Warning 861: Unable to bind the assignment operator of class 'Amount' through the smart pointer 'PricePtr': the class which it points to, 'Price', inherits it, and C++ hides it by the assignment of that class.

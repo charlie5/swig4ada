@@ -87,3 +87,33 @@ private:
 
 inline int size_of_lexeme ()   { return sizeof (Lexeme); }
 inline int size_of_holder ()   { return sizeof (Holder); }
+
+
+/* A nested class which is not public, and is derived from a class with virtual functions: it is bound for its shape,
+   which its base class is part of. And a private nested structure which is written on one line, whose members are
+   storage, in the order of their declaration. */
+
+class Gate {
+public:
+  double width;
+  Gate () : width (3.0) {}
+  virtual ~Gate () {}
+  virtual int kind () { return 1; }
+};
+
+class Castle {
+protected:
+  class Portcullis : public Gate { public: int bars;  Portcullis () : bars (7) {}  virtual int kind () { return 2; } };
+  Portcullis entry;
+private:
+  struct Stores { char grain; double water; char salt; int arrows; };
+  Stores stores;
+public:
+  int towers;
+  Castle () : towers (4) { stores.grain = 'g';  stores.water = 1.5;  stores.salt = 's';  stores.arrows = 60; }
+  virtual ~Castle () {}
+  Gate* gate ()       { return &entry; }
+  int   bars () const { return entry.bars; }
+
+  static int size_of_portcullis ()   { return sizeof (Portcullis); }
+};

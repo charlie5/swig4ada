@@ -7,4 +7,10 @@
 int Engine::alive = 0;
 %}
 
+%rename (assign)      Price::operator=;
+%rename (assign_int)  Amount::operator=;
+%rename (same)        Amount::operator==;
+
 %include "example.h"
+
+%extend Amount { %template (assign_double) operator =<double>;  %template (same_int) operator ==<int>; }

@@ -812,8 +812,9 @@ beside that of the class which holds it: <tt>Engine::Gauge</tt> is <tt>shapes.Ga
 Where two classes each have a nested class of one name, the later one is named after its
 class as well (<tt>shapes.Pump_Gauge</tt>).
 A nested class which is private or protected is bound for its shape alone: its package has
-its record, whose members are storage, and nothing else, so that a member of the outer class
-of its type takes its place, and the outer class has its whole layout. A nested enumeration
+its record, derived from that of its base class where it has one, whose members are storage,
+and nothing else, so that a member of the outer class of its type takes its place, and the
+outer class has its whole layout. A nested enumeration
 which is private or protected is declared in the package of its class, for the same reason.
 </p>
 
@@ -1194,6 +1195,9 @@ functions and the member variables of the class which it points to, called and r
 through it: a member variable <tt>x</tt> is read by <tt>x (Self)</tt> and set by
 <tt>set_x (Self, ...)</tt>, the second where the smart pointer gives a pointer which is not
 constant.
+An assignment operator which that class declares is among them; one which it inherits from
+a base class is not, as C++ hides it by the assignment of the class itself, and is left out
+with warning 861.
 One which is a friend of its class is a function of <tt>shapes.Binding</tt> with both
 operands as parameters, and one which returns an object gives it through <tt>Result</tt>.
 </p>

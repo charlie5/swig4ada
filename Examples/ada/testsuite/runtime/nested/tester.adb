@@ -7,6 +7,8 @@ with
      nested.Pump_Gauge,
      nested.Lexeme,
      nested.Holder,
+     nested.Gate,
+     nested.Castle,
 
      interfaces.C,
 
@@ -100,6 +102,28 @@ begin
       check (Holder.policy (the_Holder) = 4,                       "and C++ finds the structure");
       check (Holder.count_of (the_Holder) = 9,                     "and the member after the union");
    end private_nested_Types;
+
+   a_nested_class_which_is_not_public_and_has_a_base :
+   declare
+      the_Castle : aliased Castle.Item := Castle.construct;
+   begin
+      --  The core does not work out the base classes of a nested class which is not public, so that such a class had
+      --  none: one derived from a class with virtual functions was an empty record, with no pointer to its table.
+      --
+      check (the_Castle.the_entry_storage'Length = Castle.size_of_portcullis,
+                                                                   "a member of a protected nested class which is derived from a virtual one has the storage of its class");
+      check (the_Castle.towers = 4,                                "and the member after it is in its place");
+      check (Castle.bars (the_Castle'Access) = 7,                  "C++ finds the member of the nested class");
+      check (Castle.gate (the_Castle'Access).kind = 2,             "which dispatches as an object of its base class");
+      check (Castle.gate (the_Castle'Access).width = 3.0,          "and whose part that is the base is read as one");
+
+      --  A private nested structure which is written on one line had its members in another order than C++ has.
+      --
+      check (the_Castle.stores.grain_storage = 'g' and the_Castle.stores.water_storage = 1.5,   "the members of a private nested structure on one line are in their order");
+      check (the_Castle.stores.salt_storage  = 's' and the_Castle.stores.arrows_storage = 60,   "each where C++ has it");
+
+      Castle.destruct_0 (the_Castle);
+   end a_nested_class_which_is_not_public_and_has_a_base;
 
    finish;
 end Tester;

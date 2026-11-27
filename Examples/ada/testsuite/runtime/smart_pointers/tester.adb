@@ -2,6 +2,11 @@ with
      smart_pointers.Binding,
      smart_pointers.Engine,
      smart_pointers.EnginePtr,
+     smart_pointers.Amount,
+     smart_pointers.Price,
+     smart_pointers.PricePtr,
+
+     swig,
 
      interfaces.C,
 
@@ -75,6 +80,30 @@ begin
       check (Engine.scaled (the_Engine, 3) = 21,          "the class is also used with no smart pointer");
       Engine.destruct (the_Engine);
    end;
+
+   operators_through_a_smart_Pointer :
+   declare
+      use type swig.bool,
+               Price.Pointer,
+               Amount.Pointer;
+
+      the_Pointer : aliased PricePtr.Item := PricePtr.construct;
+      the_Price   : aliased Price.Item    := Price.construct;
+      the_Amount  : aliased Amount.Item   := Amount.construct;
+      Yes         : constant swig.bool    := swig.bool'Val (1);
+   begin
+      the_Price.Amount.v := 5;
+
+      check (PricePtr.assign (the_Pointer, the_Price'unchecked_Access) /= null,   "the assignment which the class pointed to declares is reached through the pointer");
+      check (PricePtr.value (the_Pointer) = 105,                                  "and is that of the class itself");
+
+      the_Amount.v := 105;
+      check (PricePtr.same (the_Pointer, the_Amount'unchecked_Access) = Yes,      "a comparison which it inherits is reached through the pointer");
+      check (PricePtr.same (the_Pointer, 105) = Yes,                              "as is an instance of a template of one, whose name begins as that of an assignment does");
+      check (PricePtr.same (the_Pointer, 7) /= Yes,                               "which compares");
+
+      check (Amount.assign_int (the_Amount, 9) /= null and then the_Amount.v = 9, "the assignment which is inherited is called on its own class");
+   end operators_through_a_smart_Pointer;
 
    finish;
 end Tester;

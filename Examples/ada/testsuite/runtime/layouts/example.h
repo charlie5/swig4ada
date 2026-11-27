@@ -119,3 +119,41 @@ inline int    size_of_flags ()                   { return (int) sizeof (Flags); 
 inline int    size_of_outer ()                   { return (int) sizeof (Outer); }
 inline int    size_of_mixed ()                   { return (int) sizeof (Mixed); }
 inline int    size_of_value ()                   { return (int) sizeof (Value); }
+
+
+/* Members which are declared on one line of the source: by a macro, or in a structure which is written on one line.
+   Those which the core does not hand on (a bit-field with no name, a member which is ignored, a nested class with no
+   name) are placed among the others in the order of their declaration, which their lines do not tell. */
+
+struct Register { unsigned low : 3; unsigned : 5; unsigned high : 8; };
+
+#define KEPT_APART  char apart_1; double apart_2; char apart_3;
+
+struct Sensor { int keep; KEPT_APART int tail; };                     /* The three of the macro are ignored. */
+
+struct Packed { int first; unsigned : 3; char unseen; unsigned : 5; int last; };     /* 'unseen' is ignored. */
+
+struct Lined { char a; union { int i; float f; }; char c; struct { short s; } inner; char z; unsigned : 3; unsigned w : 5; };
+
+struct Paired { char one, two;  double d;  char three, four;  int last; };     /* 'one', 'three' and 'four' are ignored. */
+
+inline void fill_register (Register* r)   { r->low = 5;  r->high = 0xA7; }
+inline int  register_high (Register* r)   { return r->high; }
+
+inline void fill_sensor   (Sensor* s)     { s->keep = 1;  s->apart_1 = 'x';  s->apart_2 = 2.5;  s->apart_3 = 'y';  s->tail = 9; }
+inline int  sensor_tail   (Sensor* s)     { return s->tail; }
+
+inline void fill_packed   (Packed* p)     { p->first = 1;  p->unseen = 'u';  p->last = 3; }
+inline int  packed_last   (Packed* p)     { return p->last; }
+
+inline void fill_lined    (Lined* l)      { l->a = 'a';  l->i = 2;  l->c = 'c';  l->inner.s = 4;  l->z = 'z';  l->w = 21; }
+inline int  lined_sum     (Lined* l)      { return l->i + l->inner.s + l->w; }
+
+inline void fill_paired   (Paired* p)     { p->one = '1';  p->two = '2';  p->d = 0.5;  p->three = '3';  p->four = '4';  p->last = 6; }
+inline int  paired_last   (Paired* p)     { return p->last; }
+
+inline int  size_of_register ()           { return sizeof (Register); }
+inline int  size_of_sensor   ()           { return sizeof (Sensor); }
+inline int  size_of_packed   ()           { return sizeof (Packed); }
+inline int  size_of_lined    ()           { return sizeof (Lined); }
+inline int  size_of_paired   ()           { return sizeof (Paired); }
