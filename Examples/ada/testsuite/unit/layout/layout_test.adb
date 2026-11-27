@@ -324,8 +324,9 @@ begin
       the_Marked.has_virtual_Members;
       the_Marked.has_virtual_Bases;
       the_Marked.add_virtual_Base (the_Tag.all'Access);
-      the_Marked.add_Base (the_Tag.all'Access);     -- Its parent, which it inherits virtually.
+      the_Marked.add_Base (the_Tag.all'Access);     -- Its parent, which it inherits virtually,
       the_Marked.parent_is_Virtual;
+      the_Marked.shares_the_Pointer_of (the_Tag.all'Access);     -- and shares the pointer of, as the transformer tells it.
 
       check (laid_Out (the_Marked, marked_Places, Size, Alignment, data_Size),   "a class whose parent is a virtual base with nothing but its pointer is laid out");
       check (marked_Places (1).First = 64 and Size = 128,                         "its member follows the pointer, which the two share");
@@ -348,11 +349,13 @@ begin
       add (the_Outer, "Marked_storage", the_Marked.all'Access, is_a_virtual_Base => True);
       add (the_Outer, "Tag_storage",    the_Tag.all'Access,    is_a_virtual_Base => True);
       the_Outer.has_virtual_Members;
+      the_Outer.shares_the_Pointer_of (the_Tag.all'Access);
 
-      --  C++ has 'Outer' share the pointer of 'Tag', which it takes from 'Marked'. 'Tag' is not the parent of its
-      --  type, as the class does not inherit it itself, so the type is not that of its class.
+      --  C++ has 'Outer' share the pointer of 'Tag', which it takes from 'Marked', so 'Tag' is the parent of its type
+      --  ('c_Type.ada_Parent'). A record which shares the pointer of a base with virtual functions that is not its
+      --  parent is not that of its class, which the engine does not lay out.
       --
-      check (not laid_Out (the_Outer, outer_Places, Size, Alignment, data_Size),  "a class which shares the pointer of a virtual base that is not its parent is not laid out");
+      check (not laid_Out (the_Outer, outer_Places, Size, Alignment, data_Size),  "a class which shares the pointer of a base with virtual functions that is not its parent is not laid out");
    end a_parent_which_is_a_virtual_base;
 
    a_virtual_base_which_a_base_shares_its_pointer_with :
@@ -371,6 +374,7 @@ begin
       add (the_A, "x",  Int);
       add (the_A, "N",  the_N.all'Access,  is_a_virtual_Base => True);
       add (the_A, "V0", the_V0.all'Access, is_a_virtual_Base => True);
+      the_A.shares_the_Pointer_of (the_N.all'Access);
 
       check (laid_Out (the_A, a_Places, Size, Alignment, data_Size),          "a class whose virtual base has nothing but its pointer is laid out");
       check (a_Places (2).First = 0 and a_Places (1).First = 64,              "that base is at its start, where the two share the pointer, and its member follows");
@@ -387,6 +391,44 @@ begin
       check (d_Places (3).Size = 0,                                           "the virtual base which its base shares a pointer with has no place of its own");
       check (d_Places (4).First = 128 and Size = 192,                         "and the other is last, in a class of the size of C++");
    end a_virtual_base_which_a_base_shares_its_pointer_with;
+
+   a_primary_base_with_no_virtual_function :     -- A class with virtual functions whose type has no parent, as its primary base has none.
+   declare
+      the_Plain    : constant Records.view := new_Record ("Flat");      -- struct Flat  { int p; };
+      the_Loose    : constant Records.view := new_Record ("Loose");     -- struct Loose : virtual Flat {};
+      the_Sheet    : constant Records.view := new_Record ("Sheet");     -- struct Sheet : virtual Loose { int lines;  virtual int fold (); };
+      the_Wire     : constant Records.view := new_Record ("Wire");      -- struct Wire  : virtual Flat { int gauge; };
+      the_Fence    : constant Records.view := new_Record ("Fence");     -- struct Fence : Wire { int posts;  virtual int climb (); };
+      sheet_Places : component_Places (1 .. 3);
+      fence_Places : component_Places (1 .. 3);
+   begin
+      add (the_Plain, "p", Int);
+      add (the_Loose, "Flat", the_Plain.all'Access, is_a_virtual_Base => True);
+
+      add (the_Sheet, "lines",         Int);
+      add (the_Sheet, "Loose_storage", the_Loose.all'Access, is_a_virtual_Base => True);
+      add (the_Sheet, "Flat_storage",  the_Plain.all'Access, is_a_virtual_Base => True);
+      the_Sheet.has_virtual_Members;
+      the_Sheet.shares_the_Pointer_of (the_Loose.all'Access);
+
+      check (laid_Out (the_Sheet, sheet_Places, Size, Alignment, data_Size),  "a class which shares the pointer of a virtual base that has no virtual function is laid out");
+      check (sheet_Places (1).First = 64,                                     "its member follows its tag, which is that pointer");
+      check (sheet_Places (2).Size = 0,                                       "the base which shares it has no component, as the tag is there");
+      check (sheet_Places (3).First = 96 and Size = 128,                      "and the other virtual base is last");
+
+      add (the_Wire, "gauge", Int);
+      add (the_Wire, "Flat",  the_Plain.all'Access, is_a_virtual_Base => True);
+
+      add (the_Fence, "Wire_storage", the_Wire.all'Access,  is_a_Base => True);
+      add (the_Fence, "posts",        Int);
+      add (the_Fence, "Flat_storage", the_Plain.all'Access, is_a_virtual_Base => True);
+      the_Fence.has_virtual_Members;
+
+      check (laid_Out (the_Fence, fence_Places, Size, Alignment, data_Size),  "a class whose primary base is not virtual, and has no virtual function, is laid out");
+      check (fence_Places (1).First = 64 and fence_Places (1).Size = 32,      "the component of that base is what it has after its pointer, which is the tag");
+      check (fence_Places (2).First = 96,                                     "the member of the class follows");
+      check (fence_Places (3).First = 128 and Size = 192,                     "and the virtual base is last, in a class of the size of C++");
+   end a_primary_base_with_no_virtual_function;
 
    finish;
 end layout_Test;

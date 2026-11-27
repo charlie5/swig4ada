@@ -20,6 +20,15 @@ with
      virtual_bases.Stamp,
      virtual_bases.Inked,
      virtual_bases.Spool,
+     virtual_bases.Sign,
+     virtual_bases.Board,
+     virtual_bases.Titled,
+     virtual_bases.Book,
+     virtual_bases.Sheet,
+     virtual_bases.Wire,
+     virtual_bases.Fence,
+     virtual_bases.Plug,
+     virtual_bases.Named,
 
      interfaces.C,
 
@@ -223,6 +232,75 @@ begin
       Stamp .destruct_0 (the_Stamp);
       Spool .destruct   (the_Spool);
    end type_extensions_with_a_virtual_Base;
+
+   the_primary_Base_of_Cpp :
+   declare
+      the_Sign  : aliased Sign .Item;
+      the_Board : aliased Board.Item;
+      the_Book  : aliased Book .Item;
+      the_Sheet : aliased Sheet.Item;
+      the_Fence : aliased Fence.Item;
+
+      --  Each is called through a class-wide view, so that Ada dispatches, by the place of the function in the table.
+      --
+      a_Sign    : constant access Sign .Item'Class := the_Sign 'unchecked_Access;
+      a_Board   : constant access Board.Item'Class := the_Board'unchecked_Access;
+      as_a_Sign : constant access Sign .Item'Class := the_Board'unchecked_Access;
+      a_Book    : constant access Book .Item'Class := the_Book 'unchecked_Access;
+      a_Sheet   : constant access Sheet.Item'Class := the_Sheet'unchecked_Access;
+      a_Fence   : constant access Fence.Item'Class := the_Fence'unchecked_Access;
+   begin
+      --  The table of a class begins with the table of its primary base, which is the parent of its type. (Until
+      --  2026-11-28 the parent was sought among the bases which the class names alone: 'Sign' had none, its
+      --  primitives were its own functions and then its destructors, where its table has the destructors and
+      --  'name' first, and 'Sign.second' reached the destructor which frees the object.)
+      --
+      check (Sign.first (a_Sign) = 13 and Sign.second (a_Sign) = 15,     "Ada dispatches to the functions of a class whose primary base is a base of its base");
+      check (Sign.text (a_Sign) = 14,                                    "to its override of a function of the base which is not primary, in a place of its own");
+      check (Sign.name (a_Sign) = 7,                                     "and to a function of the primary base, which is its parent");
+      check (first_of (the_Sign'unchecked_Access) = 13
+             and second_of (the_Sign'unchecked_Access) = 15,             "as C++ does");
+      check (text_of (Sign.as_Label (the_Sign'unchecked_Access)) = 14,   "C++ calls the override through the base, which 'as_Label' reaches");
+      check (Label.text (Sign.as_Label (the_Sign'unchecked_Access)) = 14,   "and so does Ada, by the table of that base");
+      check (Sign.as_Label (the_Sign'unchecked_Access).label = 8,        "whose member is read");
+      check (the_Sign.post = 12,                                         "the member of the class is read by its function");
+      check (int (Sign.Item'Object_Size / 8) = size_of_sign,             "and its record has the size of the class");
+
+      check (Sign.first (as_a_Sign) = 13 and Sign.text (as_a_Sign) = 14, "an object of a class which is derived from it dispatches to what it inherits");
+      check (Sign.name (as_a_Sign) = 18,                                 "to its override of a function of the primary base");
+      check (Board.third (a_Board) = 17,                                 "and to a function of its own");
+      check (third_of (the_Board'unchecked_Access) = 17
+             and name_of (Sign.as_Label (the_Board'unchecked_Access)) = 18,   "as C++ does");
+      check (the_Board.nails = 16 and the_Board.post = 12,               "its members are read");
+      check (int (Board.Item'Object_Size / 8) = size_of_board,           "and its record has the size of the class");
+
+      check (Book.cover (a_Book) = 21 and Book.title (a_Book) = 22,      "a class whose primary base has a base: Ada dispatches to its own function, and its override");
+      check (Book.name (a_Book) = 7,                                     "and to the function of the base of that base");
+      check (cover_of (the_Book'unchecked_Access) = 21,                  "as C++ does");
+      check (the_Book.pages = 20,                                        "its member is read");
+      check (int (Book.Item'Object_Size / 8) = size_of_book,             "and its record has the size of the class");
+
+      check (Sheet.fold (a_Sheet) = 24,                                  "a class whose primary base has no virtual function: Ada dispatches to its function");
+      check (fold_of (the_Sheet'unchecked_Access) = 24,                  "as C++ does");
+      check (the_Sheet.lines = 23,                                       "its member is after its tag, which is the pointer of that base");
+      check (v_of_sheet (the_Sheet'unchecked_Access) = 10,               "C++ finds its virtual base");
+      check (int (Sheet.Item'Object_Size / 8) = size_of_sheet,           "and its record has the size of the class");
+
+      check (Fence.climb (a_Fence) = 27 and Fence.fit (a_Fence) = 28,    "a class whose primary base is not virtual and has no virtual function: Ada dispatches to its functions");
+      check (climb_of (the_Fence'unchecked_Access) = 27,                 "as C++ does");
+      check (fit_of (Fence.as_Plug (the_Fence'unchecked_Access)) = 28,   "C++ calls its override through the base with virtual functions, which 'as_Plug' reaches");
+      check (Plug.fit (Fence.as_Plug (the_Fence'unchecked_Access)) = 28, "and so does Ada");
+      check (the_Fence.posts = 26,                                       "its member is where C++ has it");
+      check (Fence.as_Wire (the_Fence'unchecked_Access).gauge = 25,      "and so is that of its primary base, which 'as_Wire' reaches");
+      check (v_of_fence (the_Fence'unchecked_Access) = 10,               "C++ finds its virtual base");
+      check (int (Fence.Item'Object_Size / 8) = size_of_fence,           "and its record has the size of the class");
+
+      Sign .destruct_0 (the_Sign);
+      Board.destruct_0 (the_Board);
+      Book .destruct_0 (the_Book);
+      Sheet.destruct_0 (the_Sheet);
+      Fence.destruct_0 (the_Fence);
+   end the_primary_Base_of_Cpp;
 
    finish;
 end Tester;

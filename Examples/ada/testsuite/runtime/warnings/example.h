@@ -23,6 +23,6 @@ struct Holder : Box<int> { int h; };                       // 862: a base class 
 struct Owner  { Box<int> box;  ~Owner () {} };             // 862: its destructor says that C++ constructs it, so nothing is a guess
 
 struct Keeper  : Poly { Box<int> box;  int k; };           // 862: a type extension which is not laid out, as a member of it is not known
-struct Tag     { virtual ~Tag () {} };
-struct Inner   : virtual Tag   { int i; };
-struct Outer   : virtual Inner { int o; };                 // 862: it shares the pointer of a virtual base which is not the parent of its type
+struct Flat    { int f; };
+struct Rooted  : virtual Flat  { int r; };
+struct Late    : Base, Rooted  { int l; };                 // 862: C++ places the base with the pointer first, which its record does not

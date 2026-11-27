@@ -9,7 +9,9 @@
 #  is named. (On 2026-11-23 a virtual function with a default argument was found to have two places.)
 #
 #  The layout of each vtable is taken from the compiler ('g++ -fdump-lang-class', run on each wrapper), and
-#  the primitives from the generated specs.
+#  the primitives from the generated specs. A class with a virtual base is checked as any other is (it was
+#  passed over until 2026-11-28, when a class which shares the pointer of a virtual base was found to have its
+#  primitives in another order than its table).
 #
 #  Usage:  ./check_vtables [<folder> [<option of the compiler> ...]]        ('generated').
 #
@@ -44,10 +46,37 @@ def dump(Wrapper):
     return Case, Result
 
 
+Thunks = {}     # By its symbol: the name of the function which a thunk goes to.
+
+
+def thunked(Name):
+    """The name of a function of a vtable. A place may hold a thunk, which adjusts the object and goes to the
+       function (of a class with a virtual base, say, whose table has one for a function of that base which it
+       does not override): the dump names it by its symbol, '_ZTv0_n32_N1B3fooEv', which the linker's tool reads
+       as 'virtual thunk to B::foo()'."""
+    if not Name.startswith("_ZT"):
+        return Name
+
+    if Name not in Thunks:
+        Told = subprocess.run(["c++filt", Name], capture_output=True, text=True).stdout.strip()
+        Goes = re.search(r"thunk to (.*?)\(", Told)
+
+        Thunks[Name] = Goes.group(1).split("::")[-1] if Goes else Name
+
+    return Thunks[Name]
+
+
 def cpp_vtables(Dump):
     """The functions of the primary vtable of each class, by the name of the class with its spaces removed.
        An entry is the name of a function, or '' for one which the compiler does not name (a pure virtual
-       function, or the destructor of an abstract class). A class with a virtual base is left out."""
+       function, or the destructor of an abstract class).
+
+       The table of a class with a virtual base begins with numbers, the offsets of its virtual bases and of
+       the calls through them, and so does the table of a further base which follows its own. A function which
+       the compiler does not name is the number 0 too, so where the functions of a class end with such numbers,
+       ahead of the table of a further base, how many of them are functions is not known: 'Unsure' gives, for
+       such a class, how many more places it may have (which the dump of a class with no virtual base never
+       leaves open, as the table of a further base then begins with what is no plain number)."""
     Tables = {}
 
     if not os.path.exists(Dump):
@@ -71,26 +100,66 @@ def cpp_vtables(Dump):
             Entries.append(re.sub(r"^\d+\s+", "", Lines[Index]).strip())
             Index += 1
 
-        if len(Entries) >= 2 and Entries[0] == "(int (*)(...))0" and Entries[1].startswith("(int (*)(...))(& _ZTI"):
-            Slots = []
+        is_Number = lambda Entry: re.match(r"-?\d+$", Entry) is not None
+        is_Top    = lambda Entry: re.match(r"\(int \(\*\)\(\.\.\.\)\)-?\d+$", Entry) is not None      # The offset to the top of the object,
+        is_Info   = lambda Entry: Entry.startswith("(int (*)(...))(& _ZTI")                               # and the type information after it.
+        First     = 0
 
-            for Each in Entries[2:]:
+        while First < len(Entries) and is_Number(Entries[First]):     # The offsets, of a class with a virtual base.
+            First += 1
+
+        if len(Entries) >= First + 2 and Entries[First] == "(int (*)(...))0" and is_Info(Entries[First + 1]):
+            Slots = []
+            Place = First + 2
+
+            while Place < len(Entries):
+                Each     = Entries[Place]
                 Function = re.match(r"\(int \(\*\)\(\.\.\.\)\)(.*)$", Each)
 
-                if Each == "0":
-                    Slots.append("")
-                elif not Function:
-                    break                                          # A number which begins the vtable of a further base class.
-                elif Function.group(1).startswith("(& _ZTI") or re.match(r"-?\d+$", Function.group(1)):
-                    break
+                if is_Number(Each):
+                    #  Numbers: functions which are not named, each a 0, or the offsets which begin the table of a
+                    #  further base, where the top and the type information of that table follow them.
+                    #
+                    End = Place
+
+                    while End < len(Entries) and is_Number(Entries[End]):
+                        End += 1
+
+                    Zeros = 0
+
+                    while Place + Zeros < End and Entries[Place + Zeros] == "0":
+                        Zeros += 1
+
+                    if End + 1 < len(Entries) and is_Top(Entries[End]) and is_Info(Entries[End + 1]):
+                        if First > 0 and Zeros:
+                            Unsure[Name] = Zeros     # They may be functions of this table, or offsets of the next.
+                        else:
+                            Slots += [""] * Zeros    # No table of a class with no virtual base begins with a number.
+
+                        break
+
+                    if Zeros < End - Place:
+                        break                        # A number which is no function, and begins no table that is known.
+
+                    Slots += [""] * Zeros
+                    Place  = End
+                    continue
+
+                if not Function or is_Info(Each) or is_Top(Each):
+                    break                                          # What begins the vtable of a further base class.
                 elif Function.group(1) in ("__cxa_pure_virtual", "__cxa_deleted_virtual"):
                     Slots.append("")
                 else:
-                    Slots.append(Function.group(1).split("::")[-1])
+                    Slots.append(thunked(Function.group(1).split("::")[-1]))
+
+                Place += 1
 
             Tables[Name] = Slots
 
     return Tables
+
+
+Unsure = {}     # By the name of a class: how many more places its table may have, each of a function with no name.
 
 
 def ada_class(Spec):
@@ -289,6 +358,9 @@ for Wrapper in Wrappers:
         Cpp = Tables[Names[Class]]
         Ada = [Each[0] for Each in slots(Package)]
         Checked += 1
+
+        if len(Cpp) < len(Ada) <= len(Cpp) + Unsure.get(Names[Class], 0):
+            Cpp = Cpp + [""] * (len(Ada) - len(Cpp))     # Functions with no name, which the dump does not tell from offsets.
 
         if len(Ada) != len(Cpp):
             Differences.append(Package)

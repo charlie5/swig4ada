@@ -10,4 +10,4 @@ example.h:15: Warning 861: Unable to bind the function 'make_box', as its result
 example.h:25: Warning 861: Unable to bind the function 'set_box' of class 'Keeper', as one of its types is not known.
 example.h:25: Warning 861: Unable to bind the function 'box' of class 'Keeper', as one of its types is not known.
 example.i:1: Warning 862: Unable to lay out 'warnings.Keeper' as C++ does. Its record is a type extension which GNAT lays out, and may not be of the size of its class, so that an array of them has not the stride which C++ gives it.
-example.i:1: Warning 862: Unable to lay out 'warnings.Outer' as C++ does, as the size of one of its members is not known, or its bases are not as its record has them. Its record may not match the layout of its class.
+example.i:1: Warning 862: Unable to lay out 'warnings.Late' as C++ does, as the size of one of its members is not known, or its bases are not as its record has them. Its record may not match the layout of its class.

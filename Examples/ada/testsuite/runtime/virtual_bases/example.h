@@ -152,3 +152,63 @@ inline int  seal_of             (Stamp* s)    { return s->seal; }
 inline long ink_of              (Stamp* s)    { return s->ink; }
 inline int  spool_after         (Spool* s)    { return s->after; }
 inline long spool_turns         (Spool* s)    { return s->reel.turns; }
+
+
+/* Classes with virtual functions whose primary base, as C++ has it, is not the first base with virtual functions
+   which they name. The parent of the type is the primary base, as the table of the class begins with the table of
+   that one; where the primary base has no virtual function, the type has no parent. */
+
+struct Sign : virtual Label {                  /* 'Named' is a base of its base, which C++ takes from 'Label' for its primary base. */
+  int post;
+  Sign () : post (12) {}
+  virtual int first  () { return 13; }
+  virtual int text   () { return 14; }         /* Overrides that of 'Label', which is not primary, and has a place of its own. */
+  virtual int second () { return 15; }
+};
+
+struct Board : Sign {                          /* And one which is derived from it. */
+  int nails;
+  Board () : nails (16) {}
+  virtual int third () { return 17; }
+  virtual int name  () { return 18; }          /* Overrides that of the primary base. */
+};
+
+struct Titled : virtual Named { virtual int title () { return 19; } };     /* Nothing but its pointer, and a base. */
+struct Book   : virtual Titled {               /* Its primary base is 'Titled', which has a base. */
+  int pages;
+  Book () : pages (20) {}
+  virtual int cover () { return 21; }
+  virtual int title () { return 22; }
+};
+
+struct Loose  : virtual V {};                  /* Nothing but its pointer, and no virtual function. */
+struct Sheet  : virtual Loose {                /* Its primary base has no virtual function, so its type has no parent. */
+  int lines;
+  Sheet () : lines (23) {}
+  virtual ~Sheet () {}
+  virtual int fold () { return 24; }
+};
+
+struct Wire   : virtual V { int gauge;  Wire () : gauge (25) {} };     /* A pointer for its virtual base, and no virtual function. */
+struct Fence  : Wire, Plug {                   /* Its primary base is 'Wire', ahead of a base with virtual functions. */
+  int posts;
+  Fence () : posts (26) {}
+  virtual int climb () { return 27; }
+  virtual int fit   () { return 28; }
+};
+
+inline int size_of_sign  ()   { return sizeof (Sign); }
+inline int size_of_board ()   { return sizeof (Board); }
+inline int size_of_book  ()   { return sizeof (Book); }
+inline int size_of_sheet ()   { return sizeof (Sheet); }
+inline int size_of_fence ()   { return sizeof (Fence); }
+
+inline int first_of  (Sign* s)     { return s->first (); }
+inline int second_of (Sign* s)     { return s->second (); }
+inline int third_of  (Board* b)    { return b->third (); }
+inline int cover_of  (Book* b)     { return b->cover (); }
+inline int title_of  (Titled* t)   { return t->title (); }
+inline int fold_of   (Sheet* s)    { return s->fold (); }
+inline int v_of_sheet (Sheet* s)   { return s->v; }
+inline int climb_of  (Fence* f)    { return f->climb (); }
+inline int v_of_fence (Fence* f)   { return f->v; }

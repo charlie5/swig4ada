@@ -1,1 +1,2 @@
 example.h:104: Warning 862: The base class 'Frame' of class 'Window' is ignored, as multiple inheritance is not supported.
+example.h:193: Warning 862: The base class 'Plug' of class 'Fence' is ignored, as multiple inheritance is not supported.
