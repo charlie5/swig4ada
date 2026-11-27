@@ -12,7 +12,7 @@
 %feature ("director") Joiner;
 %feature ("director") Hider;
 
-%apply SWIGTYPE MOVE { Parcel p };     // A parcel which is passed by value is moved, as it cannot be copied.
+// A parcel which is passed by value is moved, as it cannot be copied: its class says so, and nothing is said here.
 %rename (times)   Joiner::operator*;
 %rename (as_text) Joiner::operator std::string;
 

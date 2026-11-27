@@ -126,3 +126,22 @@ inline bool  is_no_number    (int*        p  = 0)        { return p  == nullptr;
 inline bool  is_no_text      (const char* s  = 0)        { return s  == nullptr; }
 inline bool  is_no_operation (Operation   op = nullptr)  { return op == nullptr; }
 inline int   speed_of        (Speed       s  = Fast)     { return (int) s; }
+
+
+/* Two constants of one name, each in a namespace of its own, are both of the one package in Ada, where each is
+   named with its namespace. A wide character is given by its position. */
+
+namespace metric   { const double unit = 2.5;   const int count = 3; }
+namespace imperial { const double unit = 0.5;   const int count = 4; }
+
+#define WIDE_LETTER   L'a'
+#define WIDE_NEWLINE  L'\n'
+#define WIDE_ACCENT   L'\u00e9'
+#define WIDE_EURO     L'\u20ac'
+
+inline double  unit_of_metric   ()   { return metric::unit; }
+inline double  unit_of_imperial ()   { return imperial::unit; }
+inline int     both_counts    ()   { return metric::count * 10 + imperial::count; }
+inline int     code_of_letter ()   { return (int) WIDE_LETTER; }
+inline int     code_of_accent ()   { return (int) WIDE_ACCENT; }
+inline int     code_of_euro   ()   { return (int) WIDE_EURO; }

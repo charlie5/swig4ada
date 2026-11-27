@@ -157,3 +157,19 @@ inline int  size_of_sensor   ()           { return sizeof (Sensor); }
 inline int  size_of_packed   ()           { return sizeof (Packed); }
 inline int  size_of_lined    ()           { return sizeof (Lined); }
 inline int  size_of_paired   ()           { return sizeof (Paired); }
+
+
+/* A member which is an array of pointers to its own structure has an array type of its own, ahead of the record:
+   one named 'item' or 'pointer' would give that type the name of an array type which the structure has, and one
+   of no length ends the structure. */
+
+struct Chain  { Chain*  item [2];     int links; };
+struct Hook   { Hook*   pointer [3];  int hooks; };
+struct Tail   { int length;  Tail* more []; };
+
+inline void join_chain (Chain* c, Chain* next)   { c->item [0] = next;  c->item [1] = c;  c->links = 2; }
+inline int  chain_next_links (Chain* c)          { return c->item [0]->links; }
+inline int  hook_count (Hook* h)                 { return (h->pointer [0] == h) + (h->pointer [1] == 0) + (h->pointer [2] == h) + h->hooks; }
+inline int  size_of_chain ()                     { return sizeof (Chain); }
+inline int  size_of_hook  ()                     { return sizeof (Hook); }
+inline int  size_of_tail  ()                     { return sizeof (Tail); }

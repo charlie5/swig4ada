@@ -3,6 +3,8 @@ with
      moves.Buffer,
      moves.Buffer_owner,
      moves.Holder,
+     moves.Fixture,
+     moves.Crate,
 
      swig,
      interfaces.C,
@@ -123,6 +125,34 @@ begin
       Buffer_owner.destruct (the_Owner);
       check (buffers_alive = 0,                           "which it frees when it is destructed");
    end owners;
+
+   what_can_be_neither_copied_nor_moved :
+   declare
+      the_Fixture : aliased Fixture.Item := Fixture.construct;
+   begin
+      check (fixtures_made = 1 and the_Fixture.id = 0,    "an object of a class which can be neither copied nor moved is declared");
+
+      make_fixture (7, the_Fixture'unchecked_Access);     -- Which destructs the object, and has the function construct its result there.
+
+      check (the_Fixture.id = 7,                          "a function returns one by value, which is constructed in the object of the caller");
+      check (fixtures_made = 1,                           "whose own object was destructed first, so that there is one");
+
+      Fixture.destruct (the_Fixture);
+      check (fixtures_made = 0,                           "and none once it is destructed");
+   end what_can_be_neither_copied_nor_moved;
+
+   what_can_only_be_moved :
+   declare
+      the_Crate : aliased Crate.Item := Crate.construct;
+   begin
+      check (look (the_Crate'unchecked_Access) = 5,       "an object which can only be moved is passed by reference, and is left as it is");
+      check (the_Crate.weight = 5,                        "which it then still is");
+
+      check (weigh (the_Crate) = 5,                       "passed by value, it is moved, though the interface file does not say so");
+      check (the_Crate.weight = 0,                        "so that the object of the caller is as its class leaves one which is moved from");
+
+      Crate.destruct (the_Crate);
+   end what_can_only_be_moved;
 
    finish;
 end Tester;

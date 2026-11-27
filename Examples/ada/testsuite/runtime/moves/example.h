@@ -53,3 +53,37 @@ public:
 inline std::unique_ptr<Buffer> make_owned   (int n)                                { return std::unique_ptr<Buffer> (new Buffer (n)); }
 inline int                     owned_length (const std::unique_ptr<Buffer>& p)     { return p ? p->length () : -1; }
 inline int                     take_owned   (std::unique_ptr<Buffer> p)            { return p->sum (); }     // which frees the buffer
+
+
+/* A class which can be neither copied nor moved, which a function returns by value all the same: since C++17 the
+   result is constructed where it is wanted. The wrapper has the call construct it in the object of the caller. */
+
+class Fixture {
+public:
+  int id;
+  static int made;
+  Fixture ()                 : id (0) { ++made; }
+  explicit Fixture (int n)   : id (n) { ++made; }
+  Fixture (const Fixture&)             = delete;
+  Fixture& operator= (const Fixture&)  = delete;
+  ~Fixture ()                { --made; }
+};
+
+inline Fixture make_fixture   (int n)   { return Fixture (n); }
+inline int     fixtures_made  ()        { return Fixture::made; }
+
+
+/* A class which can only be moved, which a function takes by value, where the interface file does not say that the
+   argument is moved: the class says so itself, and the wrapper moves from the object of the caller. */
+
+class Crate {
+public:
+  int weight;
+  Crate ()                       : weight (5) {}
+  Crate (Crate&& other)          : weight (other.weight) { other.weight = 0; }
+  Crate (const Crate&)             = delete;
+  Crate& operator= (const Crate&)  = delete;
+};
+
+inline int weigh (Crate c)          { return c.weight; }
+inline int look  (const Crate& c)   { return c.weight; }     // Which leaves it as it is.

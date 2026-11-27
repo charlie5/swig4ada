@@ -480,6 +480,11 @@ What C does not evaluate is not worked out: the right of <tt>&amp;&amp;</tt> and
 A name is sought in the scope of the constant which names it, and then in each scope
 which holds that one, so that two constants of one name in two namespaces are each known
 to their own.
+Both are of the one package in Ada, which has no namespaces, so each is named with its
+namespace: <tt>metric::unit</tt> and <tt>imperial::unit</tt> are <tt>metric_unit</tt> and
+<tt>imperial_unit</tt>, as are two variables of one name.
+A wide character (<tt>#define ACCENT L'\u00e9'</tt>) is given by its position,
+<tt>interfaces.c.wchar_t'Val (233)</tt>.
 The three way comparison of C++20 is worked out where it is compared, as C++ allows
 (<tt>(4 &lt;=&gt; 2) &gt; 0</tt> is 1).
 A cast is applied as C applies it, in each of its forms: <tt>(unsigned) -1</tt>,
@@ -912,6 +917,11 @@ end;
 This is so whether or not the result is declared constant
 (<tt>const Label make_label ();</tt>).
 A class which is a plain record is returned as an ordinary function result.
+The function is called first, and its result then moved (or copied) into the place of
+the object, which is so left as it was should the function raise.
+A class which can be neither copied nor moved, which C++17 lets a function return, has
+its object destructed first, and the function constructs its result there: should the
+function raise, the object is left destructed, and it must not be one of the arguments.
 </p>
 
 <H3><a name="Ada_inheritance">41.5.4 Inheritance</a></H3>
@@ -1155,9 +1165,7 @@ director.
 A parameter which is a reference, an rvalue reference among them
 (<tt>std::string&amp;&amp; right</tt>), is given to the Ada function by a pointer to what it
 refers to, and so is an object which C++ passes by value.
-One which can only be moved must be marked so, as for any function which takes it
-(<tt>%apply SWIGTYPE MOVE { Parcel p };</tt>, of <tt>swigmove.i</tt>): the director then
-moves it.
+One which can only be moved is moved, as for any function which takes it (below).
 A virtual operator which the interface file names (<tt>%rename (times)
 Joiner::operator*;</tt>) has its primitive like any other function.
 Two kinds of function have none, and are warned of (861): a conversion operator, and a
@@ -1252,6 +1260,16 @@ A reference, constant or not, and an rvalue reference (<tt>T&amp;&amp;</tt>) are
 as a pointer.
 Where a function moves from an rvalue reference, the object of the caller is left as
 its class leaves an object which has been moved from, and must still be destructed.
+</p>
+
+<p>
+An object which a function takes by value is copied from the object of the caller.
+An object of a class which can only be moved (it declares a move constructor, and no copy
+constructor which can be used) cannot be copied: it is moved, and the object of the
+caller is left as its class leaves one which has been moved from.
+A class which cannot be copied for what it holds, and declares neither constructor, is
+not known to be so; <tt>%apply SWIGTYPE MOVE { Crate c };</tt>, of <tt>swigmove.i</tt>,
+says it of a parameter.
 </p>
 
 <H2><a name="Ada_stl">41.6 The C++ standard library</a></H2>

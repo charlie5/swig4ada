@@ -8,6 +8,7 @@
 %{
 #include "example.h"
 int Buffer::alive = 0;
+int Fixture::made = 0;
 %}
 
 %apply SWIGTYPE MOVE { Buffer b };     // A buffer which is passed by value is moved from the object of the caller.

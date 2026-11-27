@@ -14,6 +14,11 @@ with
      layouts.Packed,
      layouts.Lined,
      layouts.Paired,
+     layouts.Chain,
+     layouts.Hook,
+     layouts.Tail,
+
+     System,
 
      swig,
      interfaces.C,
@@ -224,6 +229,31 @@ begin
       the_Paired.last := 60;
       check (paired_last (the_Paired'unchecked_Access) = 60,         "and C++ reads what Ada wrote");
    end members_which_are_declared_on_one_Line;
+
+   arrays_of_pointers_to_the_structure_itself :     -- Whose array type has a name which the structure does not have already.
+   declare
+      use type system.Address;
+
+      the_Chain : aliased Chain.Item;
+      the_Next  : aliased Chain.Item;
+      the_Hook  : aliased Hook.Item;
+   begin
+      check (bytes (Chain.Item'Object_Size) = size_of_chain,        "a structure with a member named 'item' has the size of C++");
+      check (bytes (Hook .Item'Object_Size) = size_of_hook,         "as has one with a member named 'pointer'");
+      check (bytes (Tail .Item'Object_Size) = size_of_tail,         "and one which ends with an array of no length, of pointers to itself");
+
+      the_Next.links := 7;
+      join_chain (the_Chain'unchecked_Access, the_Next'unchecked_Access);
+
+      check (the_Chain.item (0) = the_Next'Address,                 "the first of the member named 'item' is the pointer which C++ set");
+      check (the_Chain.item (1) = the_Chain'Address,                "and the second");
+      check (the_Chain.links = 2,                                   "and the member after it is in its place");
+      check (chain_next_links (the_Chain'unchecked_Access) = 7,     "where C++ follows the pointer");
+
+      the_Hook.pointer := [the_Hook'Address, system.null_Address, the_Hook'Address];
+      the_Hook.hooks   := 4;
+      check (hook_count (the_Hook'unchecked_Access) = 7,            "C++ reads the member named 'pointer' as Ada wrote it, and the member after it");
+   end arrays_of_pointers_to_the_structure_itself;
 
    finish;
 end Tester;

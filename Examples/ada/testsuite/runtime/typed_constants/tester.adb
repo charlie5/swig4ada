@@ -139,5 +139,20 @@ begin
       check (speed_of (Slow) = 2,                                                "and a literal which is given is passed");
    end null_Pointers;
 
+   one_name_in_two_Namespaces :
+   begin
+      check (metric_unit = unit_of_metric and imperial_unit = unit_of_imperial,   "two constants of one name in two namespaces are each named with its namespace");
+      check (metric_unit = 2.5 and imperial_unit = 0.5,                          "and each has its own value");
+      check (metric_count * 10 + imperial_count = both_counts,                   "as have two more of them");
+   end one_name_in_two_Namespaces;
+
+   wide_Characters :
+   begin
+      check (wchar_t'Pos (WIDE_LETTER)  = code_of_letter,                        "a wide character is given by its position");
+      check (wchar_t'Pos (WIDE_NEWLINE) = 10,                                    "as is one which is written as an escape");
+      check (wchar_t'Pos (WIDE_ACCENT)  = code_of_accent,                        "one which is beyond a 'char'");
+      check (wchar_t'Pos (WIDE_EURO)    = code_of_euro and code_of_euro = 16#20AC#,   "and one which is beyond a byte");
+   end wide_Characters;
+
    finish;
 end Tester;
