@@ -1694,6 +1694,7 @@ begin
            use_CPP => False);
       run ("directors");           -- Virtual functions which Ada cannot call through the vtable, overridden in Ada through a director.
       run ("virtual_bases");       -- Classes with no virtual function which inherit a base class virtually.
+      run ("declaration_order");   -- Classes which are used ahead of their definition, and instances which are named after their use.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

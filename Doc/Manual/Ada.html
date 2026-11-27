@@ -681,17 +681,22 @@ C++ treats its objects:
 constructor (and has no base class or member which does), is a plain record, as a
 structure is. Ada may copy and assign it.
 <li>A class which declares a destructor, or a copy or move constructor (one which is not
-defaulted), which can be neither copied nor moved, or which has a virtual base class, is
+defaulted), which can be neither copied nor moved (it deletes its copy constructor, or
+declares a move assignment and neither constructor), or which has a virtual base class, is
 passed and returned by
-C++ through a hidden pointer. It is a <em>limited</em> record of convention <tt>CPP</tt>:
-Ada can neither copy nor assign it.
+C++ through a hidden pointer. So is a class with a base class or a member which is one, or
+with a member which is an array of them. It is a <em>limited</em> record of convention
+<tt>CPP</tt>: Ada can neither copy nor assign it.
 <li>A class with a virtual function is a <em>tagged</em> limited record of convention
 <tt>CPP</tt>, whose tag is the pointer to the table of virtual functions of C++.
 Its <tt>Pointer</tt> is class-wide, and a call through it dispatches.
 </ul>
 
 <p>
-The kind is told from what SWIG is shown of the class. Where a base class or a member is
+The kind is told from what SWIG is shown of the class, in the whole of the interface: it
+does not depend on the order of the declarations, so a function may return or take, by
+value, a class which is defined after it, or an instance of a class template which
+<tt>%template</tt> names after it. Where a base class or a member is
 of a type which SWIG has not been shown, a class which nothing else marks as one which
 C++ constructs is taken for a plain record, and the warning (862) of that base or member
 says so: should what is not known have a destructor or a copy constructor of its own,
@@ -923,11 +928,17 @@ may be overridden, and nothing else of it is.
 <p>
 A member whose type is not known is left out, and its record no longer matches its class
 (warning 862), unless it is a smart pointer of the standard library
-(<tt>std::unique_ptr</tt>, <tt>std::shared_ptr</tt> or <tt>std::weak_ptr</tt>), as the
+(<tt>std::unique_ptr</tt>, <tt>std::shared_ptr</tt> or <tt>std::weak_ptr</tt>, written
+with <tt>std::</tt> or, after <tt>using namespace std;</tt>, without it), as the
 pointer to the implementation of a class most often is
 (<tt>std::unique_ptr&lt;FilePrivate&gt; d;</tt>).
 Such a member is storage of its size (<tt>d_storage</tt>, and <tt>d_storage_2</tt> for a
-<tt>std::shared_ptr</tt>), which must not be used, and its class is one which C++
+<tt>std::shared_ptr</tt>, a <tt>std::weak_ptr</tt>, or a <tt>std::unique_ptr</tt> whose
+deleter is a pointer to a function), which must not be used, and its class is one which C++
+constructs.
+Where its size is not known (a <tt>std::unique_ptr</tt> with a deleter which SWIG is not
+shown, or which has members; an array of smart pointers; a smart pointer of another
+library), the member is left out as any other is, and its class is still one which C++
 constructs.
 Where a class of that kind has no constructor in the binding, as each of its
 constructors takes a type which is not known, a base class or member of its type is

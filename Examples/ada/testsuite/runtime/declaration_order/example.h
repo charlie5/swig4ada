@@ -1,0 +1,165 @@
+/* Declarations which use a class ahead of its definition, and classes which only the whole of their declaration
+   shows to be ones that C++ constructs. What is decided of a class must not depend on where it is declared: each
+   function below is declared before the class which it returns or takes by value is defined. */
+
+#include <memory>
+#include <string>
+
+struct Detail { int value; Detail () : value (11) {} };
+
+#ifndef SWIG
+inline int& counted_alive () { static int alive = 0;  return alive; }
+#endif
+inline int  alive () { return counted_alive (); }      /* The objects of 'Counted' which exist. */
+
+
+/* Results by value. */
+
+struct Plain;    struct Counted;   struct Copied;   struct Shape;   struct Grown;
+struct Named;    struct Holding;   struct Sharing;  struct Rowed;
+typedef Counted Tally;
+
+Plain        make_plain   (int a);
+Counted      make_counted (int a);
+Tally        make_tally   (int a);
+const Copied make_copied  (int a);
+Shape        make_shape   (int a);
+Grown        make_grown   (int a);
+Named        make_named   (int a);
+Holding      make_holding (int a);
+Sharing      make_sharing (int a);
+Rowed        make_rowed   (int a);
+
+struct Plain   { int a, b; };                                                   /* A plain structure, which is returned in registers. */
+
+struct Counted                                                                  /* A destructor and a copy constructor. */
+{
+   int a;
+   Counted ()                 : a (0)   { ++counted_alive (); }
+   Counted (const Counted& o) : a (o.a) { ++counted_alive (); }
+  ~Counted ()                           { --counted_alive (); }
+};
+
+struct Copied                                                                   /* A copy constructor alone. */
+{
+   int a;
+   Copied ()                : a (0)          {}
+   Copied (const Copied& o) : a (o.a + 1000) {}
+};
+
+struct Shape                                                                    /* A virtual function. */
+{
+   int a;
+   Shape () : a (0) {}
+   virtual ~Shape () {}
+   virtual int area () const { return a * a; }
+};
+
+struct Grown   : Counted           { int b; };                                  /* A base class which C++ constructs. */
+struct Named   { std::string name;          int a; };                           /* A member which is a string. */
+struct Holding { Copied c;                  int a; };                           /* A member which is a class that C++ constructs. */
+struct Sharing { std::shared_ptr<Detail> p; int a;  int detail () const { return p ? p->value : -1; } };     /* A smart pointer. */
+struct Rowed   { Counted row [2];           int a; };                           /* An array of a class which C++ constructs. */
+
+inline Plain        make_plain   (int a) { Plain   r;  r.a = a;  r.b = a + 1;                        return r; }
+inline Counted      make_counted (int a) { Counted r;  r.a = a;                                      return r; }
+inline Tally        make_tally   (int a) { Counted r;  r.a = a + 1;                                  return r; }
+inline const Copied make_copied  (int a) { Copied  r;  r.a = a;                                      return r; }
+inline Shape        make_shape   (int a) { Shape   r;  r.a = a;                                      return r; }
+inline Grown        make_grown   (int a) { Grown   r;  r.a = a;  r.b = a + 1;                        return r; }
+inline Named        make_named   (int a) { Named   r;  r.a = a;  r.name = "named";                   return r; }
+inline Holding      make_holding (int a) { Holding r;  r.a = a;  r.c.a = a + 1;                      return r; }
+inline Sharing      make_sharing (int a) { Sharing r;  r.a = a;  r.p = std::make_shared <Detail> (); return r; }
+inline Rowed        make_rowed   (int a) { Rowed   r;  r.a = a;  r.row [0].a = a + 1;  r.row [1].a = a + 2;  return r; }
+
+
+/* Instances of class templates, which the interface names after these functions. */
+
+template <class T> struct Paired  { std::string name;  T v; };                  /* A member which C++ constructs. */
+template <class T> struct Wrapped { T v;  int n; };                             /* Its argument may be a class which C++ constructs. */
+template <class T> struct Based   : Counted { T v; };                           /* A base class which C++ constructs. */
+template <class T> struct Cloned  { T v;  Cloned () : v () {}  Cloned (const Cloned<T>& o) : v (o.v) {} };     /* A copy constructor. */
+template <class T> struct Virtual { T v;  Virtual () : v () {}  virtual ~Virtual () {}  virtual T get () const { return v; } };
+
+inline Paired<int>          make_paired  (int v) { Paired<int>          r;  r.v = v;  r.name = "paired";   return r; }
+inline Wrapped<std::string> make_wrapped (int n) { Wrapped<std::string> r;  r.n = n;  r.v    = "wrapped";  return r; }
+inline Wrapped<int>         make_simple  (int n) { Wrapped<int>         r;  r.n = n;  r.v    = n + 1;      return r; }
+inline Based<int>           make_based   (int v) { Based<int>           r;  r.v = v;  r.a    = v + 1;      return r; }
+inline Cloned<int>          make_cloned  (int v) { Cloned<int>          r;  r.v = v;                       return r; }
+inline Virtual<int>         make_virtual (int v) { Virtual<int>         r;  r.v = v;                       return r; }
+
+
+/* Virtual functions which take, by value, a structure that is defined after their class, or within it. Ada cannot
+   call such a function through the vtable, so each is called through the wrapper and its place is held: 'scale',
+   which follows them, is then in its place. */
+
+struct Size;
+
+struct Box
+{
+   struct Inset { int left, right; };
+   typedef Size Extent;
+
+   virtual ~Box () {}
+   virtual int area   (Size   s);
+   virtual int extent (Extent e);
+   virtual int inner  (Inset  i)  { return i.left + i.right; }
+   virtual int scale  (int   by)  { return by; }
+};
+
+struct Size { int w, h; };
+
+inline int Box::area   (Size   s) { return s.w * s.h; }
+inline int Box::extent (Extent e) { return e.w + e.h; }
+
+struct Crate : Box
+{
+   int area   (Size   s) override { return 2 * s.w * s.h; }
+   int extent (Extent e) override { return 2 * (e.w + e.h); }
+   int inner  (Inset  i) override { return 2 * (i.left + i.right); }
+   int scale  (int   by) override { return 10 * by; }
+};
+
+inline Box* new_crate  ()       { return new Crate; }
+inline void delete_box (Box* b) { delete b; }
+
+
+/* Smart pointers which are not written 'std::unique_ptr<X>', and a class which declares a move assignment alone:
+   each is a class which C++ constructs. */
+
+namespace hidden
+{
+   using namespace std;
+
+   struct Owner                                         /* With no 'std::'. */
+   {
+      int a;  unique_ptr<Detail> d;  int z;
+      Owner () : a (1), d (new Detail), z (2) {}
+      int detail () const { return d->value; }
+   };
+}
+
+struct Freer { void operator() (Detail* d) const { delete d; } };
+typedef void (*Release) (Detail*);
+inline void release (Detail* d) { delete d; }
+
+struct Freed                                            /* With a deleter which is a class of no members. */
+{
+   int a;  std::unique_ptr<Detail, Freer> d;  int z;
+   Freed () : a (3), d (new Detail), z (4) {}
+   int detail () const { return d->value; }
+};
+
+struct Released                                         /* With a deleter which is a pointer to a function. */
+{
+   int a;  std::unique_ptr<Detail, Release> d;  int z;
+   Released () : a (5), d (new Detail, release), z (6) {}
+   int detail () const { return d->value; }
+};
+
+struct Moved                                            /* Which can be neither copied nor moved. */
+{
+   int v;
+   Moved () : v (7) {}
+   Moved& operator= (Moved&& o) { v = o.v;  return *this; }
+};
