@@ -146,6 +146,28 @@ begin
              and CAST_NOT_ZERO'Size    = interfaces.C.unsigned'Size,                      "and with a negation");
    end integer_casts;
 
+   elided_braces :
+   declare
+      function "+" (Index : in interfaces.C.size_t) return int is (int (Index));
+
+      Flat  : constant Boolean := (for all i in flat_grid'Range (1)  => (for all j in flat_grid'Range (2)  =>
+                                    flat_grid  (i, j) = c_flat_grid  (+i, +j)));
+      Mixed : constant Boolean := (for all i in mixed_grid'Range (1) => (for all j in mixed_grid'Range (2) =>
+                                    mixed_grid (i, j) = c_mixed_grid (+i, +j)));
+      Open  : constant Boolean := (for all i in open_grid'Range (1)  => (for all j in open_grid'Range (2)  =>
+                                    open_grid  (i, j) = c_open_grid  (+i, +j)));
+      Real  : constant Boolean := (for all i in real_grid'Range (1)  => (for all j in real_grid'Range (2)  =>
+                                    real_grid  (i, j) = c_real_grid  (+i, +j)));
+      Cube  : constant Boolean := (for all i in flat_cube'Range (1)  => (for all j in flat_cube'Range (2)  =>
+                                    (for all k in flat_cube'Range (3) => flat_cube (i, j, k) = c_flat_cube (+i, +j, +k))));
+   begin
+      check (Flat  and flat_grid (1, 0) = 3,                        "an array whose value leaves out the braces of its rows");
+      check (Mixed and mixed_grid (0, 2) = 0,                       "and one whose value has the braces of some rows");
+      check (Open  and open_grid'Length (1) = 2,                    "one whose first length is taken from the value");
+      check (Cube  and flat_cube (1, 0, 0) = 5,                     "one of three dimensions");
+      check (Real  and real_grid (1, 1) = 0.0,                      "and one of real numbers");
+   end elided_braces;
+
    character_enumerations :
    begin
       check (mark_number (Comma) = 44 and mark_number (Capital) = 65,   "an enumeration whose values are characters");

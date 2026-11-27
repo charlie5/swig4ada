@@ -49,6 +49,12 @@ const int      byte_sum       = (byte_t) 301 + 1;
 const int      limit   = 100;
 const double   epsilon = 0.25;
 
+const int    flat_grid  [2][2]    = {1, 2, 3, 4};             /* Arrays whose values leave out the braces within, */
+const int    mixed_grid [2][3]    = {{1, 2}, 3, 4, 5};        /* which fill their rows in order.                  */
+const int    open_grid  [][2]     = {1, 2, 3};
+const int    flat_cube  [2][2][2] = {{1, 2, {3, 4}}, 5};
+const double real_grid  [2][2]    = {1.5, 2.5, 3.5};
+
 enum Level        { Low = -1, Middle, High = 10, Top };
 enum              { anonymous_one = 1, anonymous_five = 5 };
 enum Flags        { None = 0, Read = 1, Write = 2, Execute = 4, All = Read | Write | Execute };
@@ -106,3 +112,8 @@ inline int         c_call_short ()          { return call_short; }
 inline unsigned    c_call_unsigned ()       { return call_unsigned; }
 inline int         c_call_byte ()           { return call_byte; }
 inline int         c_cast_byte_sum ()       { return byte_sum; }
+inline int         c_flat_grid  (int i, int j)          { return flat_grid  [i][j]; }
+inline int         c_mixed_grid (int i, int j)          { return mixed_grid [i][j]; }
+inline int         c_open_grid  (int i, int j)          { return open_grid  [i][j]; }
+inline int         c_flat_cube  (int i, int j, int k)   { return flat_cube  [i][j][k]; }
+inline double      c_real_grid  (int i, int j)          { return real_grid  [i][j]; }
