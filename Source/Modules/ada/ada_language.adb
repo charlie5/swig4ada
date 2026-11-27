@@ -1874,6 +1874,8 @@ is
          return Self.current_c_Class.ada_Parent /= null;
       end has_virtual_Base;
 
+      is_of_a_type_Extension : Boolean := False;     -- The member is an object of a class whose Ada type is a type extension.
+
    begin
       indent_Log;
       dlog (+"");
@@ -1942,6 +1944,20 @@ is
                new_Variable.Line := Natural (DohGetline (DOH_Pointer (the_Node)));
                Self.current_c_Class.add_Component_in_Order (new_Variable);
             end if;
+
+            declare
+               use type c_Type.view,
+                        c_Type.a_c_type_Kind;
+               the_Class : constant c_Type.view := (if         new_Variable.my_Type /= null
+                                                      and then new_Variable.my_Type.c_type_Kind = c_Type.Typedef
+                                                    then new_Variable.my_Type.ultimate_base_Type
+                                                    else new_Variable.my_Type);
+            begin
+               is_of_a_type_Extension :=          not swig_Type_is_array
+                                         and then the_Class /= null
+                                         and then the_Class.c_type_Kind = c_Type.c_Class
+                                         and then the_Class.ada_Parent /= null;
+            end;
          end;
 
          --  A class which is derived from a virtual class is a type extension in Ada, whose components begin after the
@@ -1949,8 +1965,13 @@ is
          --  they fit, so a component may not be where its member is. Such a member is therefore read and written through
          --  functions of the wrapper, and its component only reserves storage (see the transformer).
          --
+         --  So is a member which is an object of such a class, in any class: the Ada record of its class may be larger
+         --  than the class, so its component is bytes of the size of the class (2026-11-27; until then it was of the Ada
+         --  type, and every member after it was out of its place, with no warning: 'struct House { Door front; int
+         --  rooms; }', where 'Door' is derived from a class with virtual functions and has a member in its tail).
+         --
          if         Self.in_cpp_Mode
-           and then has_virtual_Base
+           and then (has_virtual_Base or else is_of_a_type_Extension)
            and then not check_Attribute (the_Node, "access", "private")     -- No wrapper is made for a private member,
            and then Self.current_Module = Self.Module_top'Access            -- nor for one of a class of an imported module.
          then

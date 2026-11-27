@@ -83,6 +83,26 @@ is
 
 
 
+      function is_a_type_Extension (the_Type : in c_Type.view) return Boolean
+      --
+      --  True for a class whose Ada type is a type extension: one which is derived from a class with virtual
+      --  functions. GNAT begins what it adds after the whole of its parent, where C++ begins it in the unused tail
+      --  of the base, so the Ada record may be larger than the class: a member of such a class is bytes of the
+      --  size of the class, and is reached by a function (see 'memberVariableHandler' of the module).
+      --
+      is
+         use type c_Type.a_c_type_Kind,
+                  c_Type.view;
+         the_Class : constant c_Type.view := (if the_Type.c_type_Kind = c_Type.Typedef then the_Type.ultimate_base_Type
+                                                                                     else the_Type);
+      begin
+         return         the_Class /= null
+               and then the_Class.c_type_Kind = c_Type.c_Class
+               and then the_Class.ada_Parent /= null;
+      end is_a_type_Extension;
+
+
+
       procedure make_Unique (the_Package : in ada_Package.view)
       --
       --  C is case sensitive, so two classes or typedefs may have names which differ only in case (such as 'hi0'
@@ -1382,14 +1402,22 @@ is
                                     then
                                        the_Component.Name := the_Component.Name & "_storage";
 
-                                    elsif is_never_constructed_in_Ada (the_c_Components (Each).my_Type)
+                                    elsif (        is_never_constructed_in_Ada (the_c_Components (Each).my_Type)
+                                           or else is_a_type_Extension         (the_c_Components (Each).my_Type))
                                       and then the_c_Components (Each).array_Bounds.is_Empty
                                       and then not the_c_Components (Each).is_ignored_Member
                                     then
                                        the_Component.Name := the_Component.Name & "_storage";
                                     end if;
 
-                                    if         is_never_constructed_in_Ada (the_c_Components (Each).my_Type)
+                                    --  A member which is an object of a type extension is bytes of the size of its class
+                                    --  where the record is laid out as its class is. In a type extension, which GNAT lays
+                                    --  out and which need only be no smaller than its class, it stays of its type, which
+                                    --  is no smaller than the class and is aligned as it is.
+                                    --
+                                    if         (        is_never_constructed_in_Ada (the_c_Components (Each).my_Type)
+                                                or else (         is_a_type_Extension (the_c_Components (Each).my_Type)
+                                                         and then the_ada_Record.base_Classes.is_Empty))
                                       and then the_c_Components (Each).array_Bounds.is_Empty
                                     then
                                        the_Component.is_raw_Storage := True;

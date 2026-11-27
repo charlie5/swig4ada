@@ -8,6 +8,7 @@ with
 
      ada.Strings.unbounded,
      ada.Characters.handling,
+     ada.Containers,
      interfaces.C;
 
 
@@ -258,20 +259,62 @@ is
       own_Align := 8;
       Places    := [others => <>];
 
-      if not the_Record.base_Classes.is_Empty
-      then
-         return False;     -- A type extension, which GNAT lays out after its parent.
-      end if;
-
       if        the_Record.has_lost_Layout                               -- A base class or a member could not be bound.
         or else (         the_Record.component_Count = 0                 -- A class which is declared and never defined
                  and then the_Record.layout_Name = ""                    -- cannot be told from one with no members.
-                 and then not the_Record.is_Virtual)
+                 and then not the_Record.is_Virtual
+                 and then the_Record.base_Classes.is_Empty)
       then
          return False;
       end if;
 
-      if the_Record.is_Virtual
+      if not the_Record.base_Classes.is_Empty
+      then
+         --  A type extension: its class is derived from one with virtual functions, which is its parent in Ada, and its
+         --  primary base in C++, at the start of the object, with the pointer to the table. C++ begins what the class
+         --  adds in the unused tail of that base, as it does after any base which is no plain structure. (GNAT begins a
+         --  type extension after the whole of its parent, so the Ada record may be larger than its class: this is the
+         --  layout of the class, which a class that holds an object of it is laid out by.) A class with a virtual base
+         --  in it, or with an interface, is not followed.
+         --
+         declare
+            use type ada.Containers.Count_type;
+
+            the_Parent     : ada_Type.composite.a_record.view;
+            parent_Size    : Natural;
+            parent_Data    : Natural;
+            parent_Own     : Natural;
+            parent_Aligned : Natural;
+         begin
+            if        the_Record.base_Classes.Length /= 1
+              or else the_Record.has_virtual_Bases
+              or else the_Record.base_Classes.first_Element.all not in ada_Type.composite.a_record.item'Class
+            then
+               return False;
+            end if;
+
+            the_Parent := ada_Type.composite.a_record.view (the_Record.base_Classes.first_Element);
+
+            if        the_Parent.has_virtual_Bases
+              or else the_Parent.is_interface_Type
+              or else not is_Dynamic (the_Parent)
+            then
+               return False;
+            end if;
+
+            declare
+               parent_Places : component_Places (1 .. the_Parent.component_Count);
+            begin
+               if not laid_Out_in_Parts (the_Parent, parent_Places, parent_Size, Alignment, parent_Data, parent_Own, parent_Aligned)
+               then
+                  return False;
+               end if;
+            end;
+
+            Position := parent_Data;
+         end;
+
+      elsif the_Record.is_Virtual
       then   -- The pointer to the table of virtual functions comes first.
          Position  := Standard'Address_Size;
          Alignment := Standard'Address_Size;
@@ -463,8 +506,10 @@ is
 
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean
    --
-   --  True where GNAT would not lay the record out as C++ does: it has a bit-field, or a base class which takes
-   --  less than its size. A type extension is left to GNAT, and its members are reached by functions.
+   --  True where GNAT would not lay the record out as C++ does: it has a bit-field, a base class which takes less
+   --  than its size, or a member which is storage alone (bytes, which GNAT does not align as C++ aligns the class
+   --  that they are of: after a 'char' they were at the next byte, and all that followed was out of its place, which
+   --  no check found, until 2026-11-27). A type extension is left to GNAT, and its members are reached by functions.
    --
    is
       the_Places    : component_Places (1 .. the_Record.component_Count);
@@ -492,7 +537,13 @@ is
 
       if not laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size)
       then
-         return (for some Each in 1 .. the_Record.component_Count => the_Record.Components (Each).is_base_Class);     -- So that the warning is given.
+         return (for some Each in 1 .. the_Record.component_Count =>        the_Record.Components (Each).is_base_Class     -- So that the
+                                                                    or else the_Record.Components (Each).is_raw_Storage);  -- warning is given.
+      end if;
+
+      if (for some Each in 1 .. the_Record.component_Count => the_Record.Components (Each).is_raw_Storage)
+      then
+         return True;
       end if;
 
       for Each in 1 .. the_Record.component_Count

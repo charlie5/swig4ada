@@ -655,6 +655,27 @@ is
                         type_Name     :=   "interfaces.C.char_array (1 .. Standard." & the_Component.my_type.qualified_Name     -- From 'Standard', as a component which the
                                          & "'Object_Size / interfaces.C.char'Size)";                                           -- record inherits may have the name of the module.
 
+                        --  Of a type extension, the Ada record may be larger than its class, as GNAT begins it after the
+                        --  whole of its parent: the bytes are then those of the class, as C++ lays it out.
+                        --
+                        if         the_Component.my_Type.resolved_Type /= null
+                          and then the_Component.my_Type.resolved_Type.all in ada_Type.composite.a_record.item'Class
+                          and then not ada_Type.composite.a_record.view (the_Component.my_Type.resolved_Type).base_Classes.is_Empty
+                        then
+                           declare
+                              the_Class  : constant ada_Type.composite.a_record.view := ada_Type.composite.a_record.view (the_Component.my_Type.resolved_Type);
+                              the_Places :          component_Places (1 .. the_Class.component_Count);
+                              the_Size   :          Natural;
+                              the_Align  :          Natural;
+                              data_Size  :          Natural;
+                           begin
+                              if laid_Out (the_Class, the_Places, the_Size, the_Align, data_Size)
+                              then
+                                 type_Name := +("interfaces.C.char_array (1 .." & Natural'Image (the_Size / system.Storage_Unit) & ")");
+                              end if;
+                           end;
+                        end if;
+
                         if the_Component.is_virtual_Base
                         then
                            type_Name := to_unbounded_String (virtual_base_Storage (the_Component.my_Type,
