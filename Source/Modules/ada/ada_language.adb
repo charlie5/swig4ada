@@ -164,8 +164,27 @@ is
    function  cast_to_Type    (Self : access Item;   type_Name : in String) return c_Expressions.a_Cast;
    function  real_Value      (Self : access Item;   value_Text : in String;   Name : in unbounded_String;   of_Type : in c_Type.view) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
-   function  smart_Pointer_Words (type_Name : in String) return Natural;
    function  as_Ada_string_Text  (the_String : in String) return String;
+
+   type a_smart_Pointer is
+      record
+         is_One : Boolean := False;
+         Words  : Natural := 0;     -- The addresses which an object of it takes, or none where that is not known.
+      end record;
+
+   type a_named_Type is
+      record
+         the_Type : SwigType_Pointer;     -- The type which the name stands for, less its qualifiers and the bounds of an array.
+         Scope    : Symtab_Pointer;       -- In which it is written so.
+         Node     : Node_Pointer;         -- That of its class, or of its class template, or null.
+      end record;
+
+   function  what_it_stands_for         (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_named_Type;
+   function  smart_Pointer              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_smart_Pointer;
+   function  class_Node_of              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Node_Pointer;
+   function  is_a_cpp_constructed_Class (Self : access Item;   the_Class : in Node_Pointer) return Boolean;
+   function  is_a_cpp_constructed_Type  (Self : access Item;   the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Boolean;
+
    procedure bind_constructors_of_abstract_Class (Self : access Item;   the_Class : in Node_Pointer);
    procedure bind_the_Director                   (Self : access Item;   the_Class : in Node_Pointer);
    procedure bind_other_base_Classes             (Self : access Item;   the_Class : in Node_Pointer);
@@ -1863,13 +1882,14 @@ is
             new_Variable.is_Static        := False;
             new_Variable.is_class_Pointer := is_Pointer;
 
-            --  A member whose type is a typedef of a smart pointer of the standard library is noted, as the prune step
-            --  knows such a pointer by the name of its type, which it sees no further than the typedef (yaml-cpp's
-            --  'Node::m_pMemory', a 'shared_memory_holder').
+            --  A member which is a smart pointer of the standard library is noted, with its size, for the prune step,
+            --  which keeps its storage where its type is not known: it is known here, where the scope of the class
+            --  tells what its name stands for, as written or through a typedef (yaml-cpp's 'Node::m_pMemory', a
+            --  'shared_memory_holder').
             --
-            if smart_Pointer_Words (+doh_Item (swig_Type)) = 0
+            if Self.in_cpp_Mode
             then
-               new_Variable.smart_Words := smart_Pointer_Words (+doh_Item (SwigType_typedef_resolve_all (swig_Type)));
+               new_Variable.smart_Words := smart_Pointer (swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))).Words;
             end if;
 
             if bit_Field /= ""
@@ -2542,6 +2562,11 @@ is
                                                                                         Self.current_class_namespace_Prefix)));
       end if;
 
+      if Self.in_cpp_Mode     -- For the prune step, as the member handler notes it of a member which the core hands on.
+      then
+         new_Variable.smart_Words := smart_Pointer (the_swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))).Words;
+      end if;
+
       return new_Variable;
    end member_Variable;
 
@@ -2896,55 +2921,883 @@ is
 
 
 
-   function smart_Pointer_Words (type_Name : in String) return Natural
+   type name_List is array (Positive range <>) of unbounded_String;
+
+   the_class_Keywords  : constant name_List := [+"struct ", +"class ", +"union "];                          -- Which C allows ahead of the name of a class.
+   the_base_Lists      : constant name_List := [+"baselist", +"protectedbaselist", +"privatebaselist"];     -- The attributes which name the bases of a class.
+   the_unheld_Storages : constant name_List := [+"static", +"typedef", +"friend"];                          -- Of a declaration which is no part of an object.
+
+
+
+   function is_held_by_Value (the_Declarator : in String) return Boolean
    --
-   --  The number of addresses which an object of the type takes, where it is a smart pointer of the standard library
-   --  (as GNU libstdc++ has it): one for a 'std::unique_ptr' with the default deleter, two for a 'std::shared_ptr'
-   --  or a 'std::weak_ptr'. It is none for any other type.
+   --  Whether a member with this declarator holds objects of its type: one with none does, and so does an array of
+   --  them. A pointer and a reference hold none.
    --
    is
-      function is_an_Instance_of (Template : in String) return Boolean
+      use type C.int;
+
+      Pad    : constant SwigType_Pointer := SwigType_Pointer (to_Doh (the_Declarator));
+      Unused :          SwigType_Pointer with Unreferenced;
+   begin
+      while SwigType_isArray (Pad) /= 0
+      loop
+         Unused := SwigType_del_array (Pad);
+      end loop;
+
+      return String'(+doh_Item (Pad)) = "";
+   end is_held_by_Value;
+
+
+
+   function is_a_held_Member (the_Node : in Node_Pointer) return Boolean
+   --
+   --  Whether the node is a member variable of which each object of its class holds one, or an array of them: no
+   --  function, no typedef, no static member, none which '%extend' adds, and no pointer or reference.
+   --
+   is
+   begin
+      return          Attribute (the_Node, "nodeType") = "cdecl"
+             and then Attribute (the_Node, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
+             and then Attribute (the_Node, "feature:extend") = ""
+             and then get_Attribute (the_Node, "type") /= null
+             and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Node, "storage"), to_String (Each)) = 0)
+             and then is_held_by_Value (Attribute (the_Node, "decl"));
+   end is_a_held_Member;
+
+
+
+   function what_it_stands_for (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_named_Type
+   --
+   --  The type which a name stands for, through any typedefs, with the node of its class where it is one.
+   --
+   --  The class is sought among the symbols of the core, which hold every declaration of the interface before the
+   --  first of them is bound. So a class is found from a declaration which comes ahead of it, where the C model does
+   --  not have it yet: what is decided of a class does not depend on the order of the declarations.
+   --
+   --  The typedefs are followed here, a step at a time and no more than a few, and not by the core's
+   --  'Swig_symbol_typedef_reduce': that calls itself with no end for a typedef of a structure which is declared
+   --  and never defined, of its own name ('typedef struct foo foo;', as the headers of C have them).
+   --
+   is
+      use type C.int;
+      use type Symtab_Pointer;
+
+      function without_its_Keyword (the_Type : in SwigType_Pointer) return SwigType_Pointer
       --
-      --  Whether the type is an instance of the template with one argument ('std::unique_ptr<(X)>').
+      --  The type less the word which C allows ahead of the name of a class ('struct Foo').
       --
       is
-         Prefix : constant String  := Template & "<(";
-         Depth  :          Integer := 0;
+         the_Text : constant String := +doh_Item (the_Type);
       begin
-         if        type_Name'Length <= Prefix'Length + 2
-           or else type_Name (type_Name'First .. type_Name'First + Prefix'Length - 1) /= Prefix
-           or else type_Name (type_Name'Last - 1 .. type_Name'Last)                  /= ")>"
+         for Each of the_class_Keywords
+         loop
+            if         the_Text'Length > Length (Each)
+              and then the_Text (the_Text'First .. the_Text'First + Length (Each) - 1) = Each
+            then
+               return SwigType_Pointer (to_Doh (the_Text (the_Text'First + Length (Each) .. the_Text'Last)));
+            end if;
+         end loop;
+
+         return the_Type;
+      end without_its_Keyword;
+
+      Pad    : SwigType_Pointer := SwigType_strip_qualifiers (the_Type);
+      Scope  : Symtab_Pointer   := (if in_Scope = null then Swig_symbol_current else in_Scope);
+      Found  : Node_Pointer;
+      Prior  : Node_Pointer;     -- The typedef which was followed last.
+      Unused : SwigType_Pointer with Unreferenced;
+   begin
+      for Step in 1 .. 16     -- A typedef of a typedef, and so on.
+      loop
+         while SwigType_isArray (Pad) /= 0
+         loop
+            Unused := SwigType_del_array (Pad);
+         end loop;
+
+         if SwigType_issimple (Pad) = 0
+         then
+            return (the_Type => Pad, Scope => Scope, Node => null);     -- A pointer, a reference, a function.
+         end if;
+
+         Pad   := without_its_Keyword (Pad);
+         Found := Swig_symbol_clookup (const_String (Pad), Scope);
+
+         if         Found = null
+           and then SwigType_istemplate (Pad) /= 0
+         then
+            --  An instance may be named otherwise than its '%template' names it: with no namespace, or with an argument
+            --  which is a typedef. Where there is no such instance, its template tells of it.
+            --
+            Found := Swig_symbol_clookup (const_String (Swig_symbol_type_qualify (Pad, Scope)), Scope);
+
+            if Found = null
+            then
+               Found := Swig_symbol_clookup (const_String (SwigType_typedef_resolve_all (Pad)), Scope);
+            end if;
+
+            if Found = null
+            then
+               declare
+                  Prefix   : constant String := +doh_Item (SwigType_templateprefix (Pad));
+                  the_Name : constant String := (if         Prefix'Length > 0
+                                                   and then Prefix (Prefix'Last) = '<'
+                                                 then Prefix (Prefix'First .. Prefix'Last - 1)
+                                                 else Prefix);
+               begin
+                  if String'(+doh_Item (SwigType_templatesuffix (Pad))) = ""     -- Not a type within an instance ('Foo<(int)>::iterator').
+                  then
+                     Found := Swig_symbol_clookup (const_String (to_Doh (the_Name)), Scope);
+                  end if;
+
+                  return (the_Type => Pad,
+                          Scope    => Scope,
+                          Node     => (if         Found /= null
+                                         and then Attribute (Found, "nodeType")      = "template"
+                                         and then Attribute (Found, "templatetype") in "class" | "classforward"
+                                       then Found
+                                       else null));
+               end;
+            end if;
+         end if;
+
+         if         Found /= null
+           and then Attribute (Found, "nodeType") = "constructor"     -- As a class is named within itself.
+         then
+            Found := parent_Node (Found);
+         end if;
+
+         if Found = null
+         then
+            return (the_Type => Pad, Scope => Scope, Node => null);
+         end if;
+
+         declare
+            Kind : constant String := Attribute (Found, "nodeType");
+         begin
+            if        Kind = "class"
+              or else (         Kind = "template"
+                       and then Attribute (Found, "templatetype") in "class" | "classforward")
+            then
+               return (the_Type => Pad, Scope => Scope, Node => Found);
+
+            elsif      Kind = "cdecl"
+              and then Attribute (Found, "storage") = "typedef"
+              and then get_Attribute (Found, "type") /= null
+              and then Found /= Prior     -- Not one of its own name ('typedef struct foo foo;').
+            then
+               declare
+                  Next : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (Found, "type"))));
+               begin
+                  if Attribute (Found, "decl") /= ""
+                  then
+                     SwigType_push (Next, String_Pointer (get_Attribute (Found, "decl")));
+                  end if;
+
+                  Pad   := SwigType_strip_qualifiers (Next);
+                  Prior := Found;
+
+                  if get_Attribute (Found, "sym:symtab") /= null
+                  then
+                     Scope := Symtab_Pointer (get_Attribute (Found, "sym:symtab"));     -- In which the typedef names its type.
+                  end if;
+               end;
+            else
+               return (the_Type => Pad, Scope => Scope, Node => null);     -- Such as an enumeration, or a class which is declared and never defined.
+            end if;
+         end;
+      end loop;
+
+      return (the_Type => Pad, Scope => Scope, Node => null);
+   end what_it_stands_for;
+
+
+
+   function class_Node_of (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Node_Pointer
+   --
+   --  The node of the class which the type names by value, through any typedefs, or that of the class template where
+   --  the type is an instance which no '%template' names. Null for any other type (a pointer, a reference, a number,
+   --  an enumeration), for a class which the core is not shown, and for one which is declared and never defined. An
+   --  array is taken for its element, as a member which is an array of a class holds objects of it.
+   --
+   is (what_it_stands_for (the_Type, in_Scope).Node);
+
+
+
+   function smart_Pointer (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_smart_Pointer
+   --
+   --  Whether the type is a smart pointer of the standard library, as it is written or through a typedef, and the
+   --  number of addresses which an object of it takes (as GNU libstdc++ has it): one for a 'std::unique_ptr' whose
+   --  deleter is the default one or a class with no members, two for one whose deleter is a pointer, and two for a
+   --  'std::shared_ptr' or a 'std::weak_ptr'. The size of an array of them is not worked out.
+   --
+   --  The template is named through the core, so that it is known where 'std' is not written ('unique_ptr<Impl>',
+   --  after 'using namespace std;'). An interface seldom shows the core these templates. One of these names which the
+   --  core does not know is taken for that of the standard library where it is written with no namespace or with
+   --  'std', and for a smart pointer of a size which is not known otherwise ('boost::shared_ptr'). One which the
+   --  interface declares in a namespace of its own is a class like any other, and no smart pointer here. (Until
+   --  2026-11-27 the text 'std::unique_ptr<(' was sought, with one argument: the class of a member which was
+   --  written otherwise was taken for a plain record.)
+   --
+   is
+      use type C.int;
+      use type Symtab_Pointer;
+
+      function is_a_Class_with_no_Members (the_Class : in Node_Pointer) return Boolean
+      --
+      --  True for a class which the core is shown and which holds nothing, as the deleter of a 'std::unique_ptr'
+      --  most often is: such a deleter takes no storage in the pointer.
+      --
+      is
+         use type DOH_Pointer;
+
+         the_Child : Node_Pointer;
+      begin
+         if        the_Class = null
+           or else Attribute (the_Class, "nodeType") /= "class"
+           or else (for some Each of the_base_Lists
+                    =>          get_Attribute (the_Class, to_String (Each)) /= null
+                       and then DohLen (DOH_Pointer (get_Attribute (the_Class, to_String (Each)))) > 0)
          then
             return False;
          end if;
 
-         for Each of type_Name (type_Name'First + Prefix'Length .. type_Name'Last - 2)
+         the_Child := first_Child (the_Class);
+
+         while the_Child /= null
          loop
-            case Each
-            is
-               when '(' | '<' => Depth := Depth + 1;
-               when ')' | '>' => Depth := Depth - 1;
-               when ','       => if Depth = 0 then return False; end if;     -- A second argument, such as a deleter.
-               when others    => null;
-            end case;
+            if        is_declared_Virtual (the_Child)
+              or else (         Attribute (the_Child, "nodeType") = "cdecl"     -- A member of any kind, a pointer among them.
+                       and then Attribute (the_Child, "kind") in "variable" | ""
+                       and then (for all Each of the_unheld_Storages
+                                 => ada.Strings.fixed.Index (Attribute (the_Child, "storage"), to_String (Each)) = 0))
+            then
+               return False;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
          end loop;
 
-         return Depth = 0;
-      end is_an_Instance_of;
+         return True;
+      end is_a_Class_with_no_Members;
 
+
+      function as_Named (the_Type : in SwigType_Pointer;   Scope : in Symtab_Pointer) return a_smart_Pointer
+      --
+      --  What the type is as it is named in the scope, with no typedef followed.
+      --
+      is
+      begin
+         if        SwigType_issimple   (the_Type) = 0
+           or else SwigType_istemplate (the_Type) = 0
+           or else String'(+doh_Item (SwigType_templatesuffix (the_Type))) /= ""     -- A type within an instance.
+         then
+            return (is_One => False, Words => 0);
+         end if;
+
+         declare
+            use type DOH_Pointer;
+
+            Prefix       : constant String       := +doh_Item (SwigType_templateprefix (the_Type));
+            First        : constant Positive     := (if         Prefix'Length > 2
+                                                       and then Prefix (Prefix'First .. Prefix'First + 1) = "::"
+                                                     then Prefix'First + 2
+                                                     else Prefix'First);
+            Last         : constant Natural      := (if         Prefix'Length > 0
+                                                       and then Prefix (Prefix'Last) = '<'
+                                                     then Prefix'Last - 1
+                                                     else Prefix'Last);
+            Written      : constant String       := Prefix (First .. Last);     -- The name of the template, as it is written.
+            Colons       : constant Natural      := ada.Strings.fixed.Index (Written, "::", Going => ada.Strings.Backward);
+            the_Name     : constant String       := Written ((if Colons = 0 then Written'First else Colons + 2) .. Written'Last);
+
+            the_Template : constant Node_Pointer := (if the_Name in "unique_ptr" | "shared_ptr" | "weak_ptr"
+                                                     then Swig_symbol_clookup (const_String (to_Doh (Written)), Scope)
+                                                     else null);
+            its_Scope    : constant String       := (if         the_Template /= null
+                                                       and then DOH_Pointer (Swig_symbol_qualified (the_Template)) /= null
+                                                     then +doh_Item (Swig_symbol_qualified (the_Template))
+                                                     elsif the_Template /= null or else Colons = 0
+                                                     then ""
+                                                     else Written (Written'First .. Colons - 1));
+         begin
+            if        the_Name not in "unique_ptr" | "shared_ptr" | "weak_ptr"
+              or else (the_Template /= null and then its_Scope /= "std")     -- A template of the interface's own.
+            then
+               return (is_One => False, Words => 0);
+            end if;
+
+            if its_Scope not in "" | "std"
+            then
+               return (is_One => True, Words => 0);     -- Of another library, which is laid out as it sees fit.
+            end if;
+
+            if the_Name /= "unique_ptr"
+            then
+               return (is_One => True, Words => 2);     -- The pointer, and that to its count.
+            end if;
+
+            declare
+               Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (the_Type))));
+            begin
+               if        Arguments = null
+                 or else DohLen (Arguments) not in 1 .. 2
+               then
+                  return (is_One => True, Words => 0);
+
+               elsif DohLen (Arguments) = 1
+               then
+                  return (is_One => True, Words => 1);
+               end if;
+
+               declare
+                  the_Deleter : constant a_named_Type := what_it_stands_for (SwigType_Pointer (DohGetitem (Arguments, 1)), Scope);
+               begin
+                  if        SwigType_isPointer   (the_Deleter.the_Type) /= 0
+                    or else SwigType_isReference (the_Deleter.the_Type) /= 0
+                  then
+                     return (is_One => True, Words => 2);     -- The pointer, and the deleter after it.
+
+                  elsif is_a_Class_with_no_Members (the_Deleter.Node)
+                  then
+                     return (is_One => True, Words => 1);
+                  else
+                     return (is_One => True, Words => 0);     -- A deleter which holds something, or which the core is not shown.
+                  end if;
+               end;
+            end;
+         end;
+      end as_Named;
+
+
+      Scope    : constant Symtab_Pointer   := (if in_Scope = null then Swig_symbol_current else in_Scope);
+      Pad      : constant SwigType_Pointer := SwigType_strip_qualifiers (the_Type);
+      is_Array :          Boolean          := False;
+      Result   :          a_smart_Pointer;
+      Unused   :          SwigType_Pointer with Unreferenced;
    begin
-      if is_an_Instance_of ("std::unique_ptr")
-      then
-         return 1;
+      while SwigType_isArray (Pad) /= 0
+      loop
+         Unused   := SwigType_del_array (Pad);
+         is_Array := True;
+      end loop;
 
-      elsif        is_an_Instance_of ("std::shared_ptr")
-           or else is_an_Instance_of ("std::weak_ptr")
+      Result := as_Named (Pad, Scope);
+
+      if not Result.is_One     -- Through a typedef ('shared_memory_holder', of yaml-cpp), by the symbols and then by the types of the core.
       then
-         return 2;
+         declare
+            Stood : constant a_named_Type := what_it_stands_for (Pad, Scope);
+         begin
+            Result := as_Named (Stood.the_Type, Stood.Scope);     -- As it is named where the typedef is written.
+         end;
       end if;
 
-      return 0;
-   end smart_Pointer_Words;
+      if not Result.is_One
+      then
+         Result := as_Named (SwigType_strip_qualifiers (SwigType_typedef_resolve_all (Pad)), Scope);
+      end if;
+
+      if is_Array
+      then
+         Result.Words := 0;
+      end if;
+
+      return Result;
+   end smart_Pointer;
+
+
+
+   package node_Vectors is new ada.Containers.Vectors (Positive, Node_Pointer);
+
+   function class_is_constructed (Self : access Item;   the_Class    : in     Node_Pointer;
+                                                        the_Instance : in     SwigType_Pointer;
+                                                        Asked        : in out node_Vectors.Vector) return Boolean;
+
+   function type_is_constructed (Self : access Item;   the_Type : in     SwigType_Pointer;
+                                                       in_Scope : in     Symtab_Pointer;
+                                                       Asked    : in out node_Vectors.Vector) return Boolean
+   --
+   --  Whether C++ constructs an object of the type (see 'is_a_cpp_constructed_Type'). 'Asked' holds the classes
+   --  which have been asked of, each of which is asked once.
+   --
+   is
+      use type C.int;
+      use type c_Type.a_c_type_Kind;
+      use type Symtab_Pointer;
+
+      Scope  : constant Symtab_Pointer   := (if in_Scope = null then Swig_symbol_current else in_Scope);
+      Pad    : constant SwigType_Pointer := SwigType_strip_qualifiers (the_Type);
+      Unused :          SwigType_Pointer with Unreferenced;
+
+
+      function the_Model_has_it_so (the_Name : in String) return Boolean
+      --
+      --  Whether the C model knows a type of this name as one which C++ constructs: a class which it has, and a
+      --  'std::string', which a library file makes known to the module and of which the core has no class. A
+      --  standard string is sought as the module knows it, where it is named as an instance of its template
+      --  (pugixml's 'as_wide', of 'std::basic_string<wchar_t>'; see 'as_a_standard_String'). A type which is not
+      --  known (as 'demand_c_Type_for' makes one), or a typedef of one, says nothing.
+      --
+      is
+         Key : constant unbounded_String := +as_a_standard_String (the_Name);
+      begin
+         if not Self.swig_type_Map_of_c_type.contains (Key)
+         then
+            return False;
+         end if;
+
+         declare
+            Found : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (Key);
+         begin
+            return          Found.c_type_Kind /= c_Type.Unknown
+                   and then not (         Found.c_type_Kind = c_Type.Typedef
+                                 and then (        Found.ultimate_base_Type = null
+                                           or else Found.ultimate_base_Type.c_type_Kind = c_Type.Unknown))
+                   and then Found.is_constructed_by_Cpp;
+         end;
+      end the_Model_has_it_so;
+
+   begin
+      while SwigType_isArray (Pad) /= 0
+      loop
+         Unused := SwigType_del_array (Pad);
+      end loop;
+
+      if SwigType_issimple (Pad) = 0
+      then
+         return False;     -- A pointer, a reference, a function.
+      end if;
+
+      if smart_Pointer (Pad, Scope).is_One
+      then
+         return True;
+      end if;
+
+      declare
+         Stood : constant a_named_Type := what_it_stands_for (Pad, Scope);
+      begin
+         if         Stood.Node /= null
+           and then class_is_constructed (Self, Stood.Node, Stood.the_Type, Asked)
+         then
+            return True;
+         end if;
+
+         --  The type may be named through a typedef which the module has not been given ('std::pair<String,Streeng>',
+         --  where each is a typedef of 'std::string'), or with no namespace.
+         --
+         return        the_Model_has_it_so (+doh_Item (Pad))
+               or else the_Model_has_it_so (+doh_Item (SwigType_strip_qualifiers (SwigType_typedef_resolve_all (Pad))))
+               or else the_Model_has_it_so (+doh_Item (SwigType_strip_qualifiers (Swig_symbol_type_qualify (Stood.the_Type, Stood.Scope))));
+      end;
+   end type_is_constructed;
+
+
+
+   function class_is_constructed (Self : access Item;   the_Class    : in     Node_Pointer;
+                                                        the_Instance : in     SwigType_Pointer;
+                                                        Asked        : in out node_Vectors.Vector) return Boolean
+   --
+   --  Whether C++ constructs an object of the class of the node (see 'is_a_cpp_constructed_Class'). Where the node
+   --  is a class template, 'the_Instance' is the instance of it which is asked of, or null: a member whose type is
+   --  a parameter of the template is then asked of as the argument which the instance gives.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type Symtab_Pointer;
+      use type SwigType_Pointer;
+
+      is_a_Template : constant Boolean        := Attribute (the_Class, "nodeType") = "template";
+      the_Name      : constant String         := Attribute (the_Class, "name");
+      its_Scope     : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));           -- In which its members are declared.
+      outer_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));       -- In which the class is, and its bases are named.
+      the_Child     :          Node_Pointer   := first_Child (the_Class);
+
+      declares_a_Destructor      : Boolean := False;     -- One which is not defaulted.
+      declares_a_Copy            : Boolean := False;     -- A copy constructor which is neither defaulted nor deleted.
+      declares_a_Move            : Boolean := False;     -- A move constructor, likewise.
+      has_a_usable_Copy          : Boolean := False;     -- One which is declared and not deleted, defaulted or not.
+      has_a_usable_Move          : Boolean := False;
+      deletes_its_Copy           : Boolean := False;
+      deletes_its_Move           : Boolean := False;
+      declares_a_move_Assignment : Boolean := False;     -- Of any kind: it leaves the class no copy constructor but one which it declares.
+
+
+      function plain (Name : in String) return String
+      --
+      --  The name less its scope, which that of a member which has been bound has ('Foo::operator =').
+      --
+      is
+         Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
+      begin
+         return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
+      end plain;
+
+
+      function refers_to_the_Class (the_Type : in String;   by : in String) return Boolean
+      --
+      --  Whether the type of a parameter is a reference of the kind given ('r.' or 'z.') to the class itself,
+      --  constant or not. A template names itself with its arguments or without them ('Foo<(T)>', 'Foo').
+      --
+      is
+      begin
+         if        the_Type'Length <= by'Length
+           or else the_Type (the_Type'First .. the_Type'First + by'Length - 1) /= by
+         then
+            return False;
+         end if;
+
+         declare
+            Referent : constant String := without_leading_Qualifiers (the_Type (the_Type'First + by'Length .. the_Type'Last));
+         begin
+            if not is_a_Template
+            then
+               return Referent = the_Name;
+            end if;
+
+            declare
+               Prefix : constant String := (if SwigType_istemplate (SwigType_Pointer (to_Doh (Referent))) /= 0
+                                            then +doh_Item (SwigType_templateprefix (SwigType_Pointer (to_Doh (Referent))))
+                                            else Referent);
+            begin
+               return plain (if         Prefix'Length > 0
+                               and then Prefix (Prefix'Last) = '<'
+                             then Prefix (Prefix'First .. Prefix'Last - 1)
+                             else Prefix)
+                      = plain (the_Name);
+            end;
+         end;
+      end refers_to_the_Class;
+
+
+      function Argument_for (the_Type : in SwigType_Pointer) return SwigType_Pointer
+      --
+      --  The type of a member of a template: where it is a parameter of the template, the argument which the
+      --  instance gives for it. Null for a parameter where there is no instance, of which nothing can be said.
+      --
+      is
+         the_Text      : constant String   := +doh_Item (SwigType_strip_qualifiers (the_Type));
+         the_Parameter :          Node_Pointer;
+         Arguments     :          doh_List;
+         Place         :          C.int    := 0;
+      begin
+         if not is_a_Template
+         then
+            return the_Type;
+         end if;
+
+         the_Parameter := get_Attribute (the_Class, "templateparms");
+
+         while the_Parameter /= null
+         loop
+            if Attribute (the_Parameter, "name") = the_Text
+            then
+               if        the_Instance = null
+                 or else SwigType_istemplate (the_Instance) = 0
+               then
+                  return null;
+               end if;
+
+               Arguments := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (the_Instance))));
+
+               return (if         Arguments /= null
+                         and then DohLen (Arguments) > Place
+                       then SwigType_Pointer (DohGetitem (Arguments, Place))
+                       else null);
+            end if;
+
+            Place         := Place + 1;
+            the_Parameter := next_Sibling (the_Parameter);
+         end loop;
+
+         return the_Type;
+      end Argument_for;
+
+   begin
+      if        Attribute (the_Class, "kind") = "union"     -- Which is bound as an unchecked union, and is never one.
+        or else Asked.contains (the_Class)                  -- Which was not one, or is being asked of.
+      then
+         return False;
+      end if;
+
+      Asked.append (the_Class);
+
+      --  A template which is declared alone ('template <typename> class function;') has its instances from its
+      --  partial specialisations ('function<RET(ARGS...)>', of 'std_function.i'), which tell where each of them
+      --  does: where they differ, which applies is not worked out here.
+      --
+      if         is_a_Template
+        and then the_Child = null
+      then
+         declare
+            Partials : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "partials"));
+         begin
+            if        Partials = null
+              or else DohLen (Partials) = 0
+              or else outer_Scope = null
+            then
+               return False;
+            end if;
+
+            for Each in 0 .. DohLen (Partials) - 1
+            loop
+               declare
+                  the_Partial : constant Node_Pointer     -- Which is named within the scope of the template.
+                    := Swig_symbol_clookup (const_String (get_Attribute (Node_Pointer (DohGetitem (Partials, Each)), "templcsymname")),
+                                            outer_Scope);
+               begin
+                  if        the_Partial = null
+                    or else not class_is_constructed (Self, the_Partial, null, Asked)
+                  then
+                     return False;
+                  end if;
+               end;
+            end loop;
+
+            return True;
+         end;
+      end if;
+
+      if get_Attribute (the_Class, "has_virtual_base") /= null     -- Whose place the constructors of the class must set.
+      then
+         return True;
+      end if;
+
+      while the_Child /= null
+      loop
+         declare
+            Kind  : constant String := Attribute (the_Child, "nodeType");
+            Value : constant String := Attribute (the_Child, "value");
+         begin
+            if         Kind in "cdecl" | "destructor"
+              and then is_declared_Virtual (the_Child)     -- A class with a virtual function has a pointer to its table, which
+              and then Attribute (the_Child, "feature:extend") = ""     -- its constructors set.
+            then
+               return True;
+
+            elsif      Kind = "destructor"
+              and then Attribute (the_Child, "feature:extend") = ""
+              and then get_Attribute (the_Class, "allocate:implicit_destructor") = null     -- Not one which the core adds.
+              and then Value /= "delete"      -- An object of such a class is never passed or returned by value.
+              and then Value /= "default"     -- Which is trivial.
+            then
+               declares_a_Destructor := True;
+
+            elsif is_a_held_Member (the_Child)     -- Which holds objects of a type that C++ constructs: of a class which is one, as written
+            then                                   -- or through a typedef, or a smart pointer ('shared_memory_holder', of yaml-cpp's iterator).
+               declare
+                  its_Type : constant SwigType_Pointer := Argument_for (SwigType_Pointer (get_Attribute (the_Child, "type")));
+               begin
+                  if         its_Type /= null
+                    and then type_is_constructed (Self, its_Type, its_Scope, Asked)
+                  then
+                     return True;
+                  end if;
+               end;
+
+            elsif      Kind = "cdecl"     -- A move assignment, of the class itself.
+              and then plain (Attribute (the_Child, "name")) = "operator ="
+              and then Attribute (the_Child, "feature:extend") = ""
+              and then get_Attribute (the_Child, "parms") /= null
+              and then next_Sibling (Node_Pointer (get_Attribute (the_Child, "parms"))) = null
+              and then refers_to_the_Class (Attribute (Node_Pointer (get_Attribute (the_Child, "parms")), "type"), by => "z.")
+            then
+               declares_a_move_Assignment := True;
+
+            elsif      Kind = "constructor"
+              and then get_Attribute (the_Child, "template")     = null
+              and then Attribute (the_Child, "feature:extend")   = ""
+              and then get_Attribute (the_Child, "parms")       /= null
+              and then next_Sibling (Node_Pointer (get_Attribute (the_Child, "parms"))) = null
+            then
+               declare
+                  the_Type : constant String  := Attribute (Node_Pointer (get_Attribute (the_Child, "parms")), "type");
+                  is_Copy  : constant Boolean := (if is_a_Template     -- Of which the core notes nothing.
+                                                  then          Value /= "delete"
+                                                       and then refers_to_the_Class (the_Type, by => "r.")
+                                                  else          Attribute (the_Child, "copy_constructor") /= ""
+                                                       and then get_Attribute (the_Class, "allocate:has_copy_constructor") /= null     -- Not one which the core adds ('%copyctor').
+                                                       and then the_Type'Length >= 2
+                                                       and then the_Type (the_Type'First .. the_Type'First + 1) = "r.");
+                  is_deleted_Copy : constant Boolean :=          Value = "delete"
+                                                        and then refers_to_the_Class (the_Type, by => "r.");
+                  is_Move  : constant Boolean := refers_to_the_Class (the_Type, by => "z.");
+               begin
+                  if is_Copy or is_deleted_Copy
+                  then
+                     if    Value = "delete"  then deletes_its_Copy  := True;
+                     elsif Value = "default" then has_a_usable_Copy := True;
+                     else                         has_a_usable_Copy := True;
+                                                  declares_a_Copy   := True;
+                     end if;
+
+                  elsif is_Move
+                  then
+                     if    Value = "delete"  then deletes_its_Move  := True;
+                     elsif Value = "default" then has_a_usable_Move := True;
+                     else                         has_a_usable_Move := True;
+                                                  declares_a_Move   := True;
+                     end if;
+                  end if;
+               end;
+            end if;
+         end;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      --  A class which deletes its copy constructor has no move constructor unless it declares one, and one which
+      --  deletes its move constructor has no copy constructor unless it declares one: it can then be neither
+      --  copied nor moved. Nor can a class which declares a move assignment and neither constructor, as C++ then
+      --  deletes its copy constructor and gives it no move constructor.
+      --
+      if        declares_a_Destructor
+        or else declares_a_Copy
+        or else declares_a_Move
+        or else (deletes_its_Copy and not has_a_usable_Move)
+        or else (deletes_its_Move and not has_a_usable_Copy)
+        or else (declares_a_move_Assignment and not has_a_usable_Copy and not has_a_usable_Move)
+      then
+         return True;
+      end if;
+
+      --  A base class which is one makes the class one. The bases are asked of by their names, as a template has
+      --  no more of them, and as the core leaves out a base which is an instance that no '%template' names.
+      --
+      for Each of the_base_Lists
+      loop
+         declare
+            the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+         begin
+            if the_Bases /= null
+            then
+               for i in 0 .. DohLen (the_Bases) - 1
+               loop
+                  if type_is_constructed (Self, SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                          (if outer_Scope = null then its_Scope else outer_Scope),
+                                          Asked)
+                  then
+                     return True;
+                  end if;
+               end loop;
+            end if;
+         end;
+      end loop;
+
+      declare
+         the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));     -- As the core found them.
+      begin
+         if the_Bases /= null
+         then
+            for i in 0 .. DohLen (the_Bases) - 1
+            loop
+               if class_is_constructed (Self, Node_Pointer (DohGetitem (the_Bases, i)), null, Asked)
+               then
+                  return True;
+               end if;
+            end loop;
+         end if;
+      end;
+
+      --  So does a member which is a class with no name, and no union, where it holds something which is one. The
+      --  core leaves such a class out, and the parser keeps its node (see 'bind_unnamed_nested_Classes').
+      --
+      declare
+         the_Nested : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "unnamed_nested"));
+      begin
+         if the_Nested /= null
+         then
+            for i in 0 .. DohLen (the_Nested) - 1
+            loop
+               declare
+                  the_Node     : constant Node_Pointer := Node_Pointer (DohGetitem (the_Nested, i));
+                  the_Declared : constant DOH_Pointer  := DOH_Pointer (get_Attribute (the_Node, "unnamed_nested:members"));
+                  is_Held      :          Boolean      := the_Declared = null or else DohLen (the_Declared) = 0;     -- An anonymous one.
+               begin
+                  if not is_Held
+                  then
+                     for j in 0 .. DohLen (the_Declared) - 1
+                     loop
+                        declare
+                           the_Member : constant String  := +DohGetitem (the_Declared, j);     -- '<name>|<declarator>'
+                           Bar        : constant Natural := ada.Strings.fixed.Index (the_Member, "|");
+                        begin
+                           is_Held :=         is_Held
+                                      or else Bar = 0
+                                      or else is_held_by_Value (the_Member (Bar + 1 .. the_Member'Last));
+                        end;
+                     end loop;
+                  end if;
+
+                  if         is_Held
+                    and then class_is_constructed (Self, the_Node, null, Asked)
+                  then
+                     return True;
+                  end if;
+               end;
+            end loop;
+         end if;
+      end;
+
+      if is_a_Template
+      then
+         Asked.delete (Asked.find_Index (the_Class));     -- Another instance of it may be another matter.
+      end if;
+
+      return False;
+   end class_is_constructed;
+
+
+
+   function is_a_cpp_constructed_Class (Self : access Item;   the_Class : in Node_Pointer) return Boolean
+   --
+   --  Whether C++ constructs an object of the class of the node, which is a class or a class template: whether the
+   --  class is 'not trivial for the purposes of calls', as the Itanium C++ ABI has it. Such a class is passed and
+   --  returned through a hidden pointer, and cannot be bound as a plain record; any other is passed and returned
+   --  as a C structure is, in registers where it fits. A class is so where its destructor, or its copy or move
+   --  constructor, is not trivial, or where it can be neither copied nor moved: where it declares one of them, has
+   --  a virtual function or a virtual base class, or has a base class or a member which is so.
+   --
+   --  This is the one place which says so of a class, for the class handler, which notes it on the class of the C
+   --  model, and for a function which returns or takes the class by value and is declared ahead of it. (Until
+   --  2026-11-27 the class handler asked the class for its own declarations, and such a function asked the C
+   --  model, which did not have the class yet, or its template for a destructor alone: a function which returned
+   --  a class that was defined after it, or an instance which '%template' named after it, was bound as an Ada
+   --  function which returned a limited type.)
+   --
+   --  The class is told by its own declarations. The core's notes ('allocate:has_destructor' and
+   --  'allocate:has_copy_constructor') are wider, for the languages which call through them: they count a
+   --  destructor or a constructor which '%extend' adds, one which is defaulted ('= default', which is trivial),
+   --  a constructor which takes a pointer to the class ('X (X*)') and an instance of a constructor template.
+   --  A class which was taken for the other kind had a constructor which left the object of the caller as it
+   --  was (found by the case 'template_ns' of upstream's suite, and then by './check_calls', 2026-11-23).
+   --
+   is
+      Asked : node_Vectors.Vector;
+   begin
+      return          Self.in_cpp_Mode     -- In C, a destructor can only be one which the interface file adds.
+             and then the_Class /= null
+             and then class_is_constructed (Self, the_Class, null, Asked);
+   end is_a_cpp_constructed_Class;
+
+
+
+   function is_a_cpp_constructed_Type (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Boolean
+   --
+   --  Whether C++ constructs an object of the type: a class which is so (see 'is_a_cpp_constructed_Class'), a
+   --  typedef of one, an array of them, a smart pointer of the standard library or a 'std::string'. The class is
+   --  sought in the symbols of the core, and may be declared after what asks of it (see 'class_Node_of').
+   --
+   is
+      use type SwigType_Pointer;
+
+      Asked : node_Vectors.Vector;
+   begin
+      return          Self.in_cpp_Mode
+             and then the_Type /= null
+             and then type_is_constructed (Self, the_Type, in_Scope, Asked);
+   end is_a_cpp_constructed_Type;
 
 
 
@@ -3091,9 +3944,6 @@ is
    --
    is
       use type C.int;
-      use type c_Type.a_c_type_Kind;
-
-      the_swig_Type : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "type"))));
    begin
       if get_Attribute (the_Node, "type") = null
       then
@@ -3103,167 +3953,24 @@ is
       declare
          --  The type less the qualifiers of the result itself, which make no difference ('const Foo f ();'). Those within
          --  it are part of the type ('vector<shared_ptr<const Foo>>' is another type than one of 'Foo'). Until
-         --  2026-11-22 the type was looked up with its qualifiers, and a constant result was missed. A standard string is
-         --  sought as the class which the module knows it by, where it is named as an instance of its template (pugixml's
-         --  'as_wide', of 'std::basic_string<wchar_t>'; see 'as_a_standard_String').
+         --  2026-11-22 the type was looked up with its qualifiers, and a constant result was missed.
          --
-         Pad : constant doh_swigType := doh_swigType (to_Doh (as_a_standard_String (without_leading_Qualifiers (+doh_Item (the_swig_Type)))));
+         Pad : constant SwigType_Pointer := SwigType_Pointer (to_Doh (without_leading_Qualifiers (Attribute (the_Node, "type"))));
       begin
-         if        SwigType_isPointer          (SwigType_Pointer (Pad)) /= 0
-           or else SwigType_isReference        (SwigType_Pointer (Pad)) /= 0
-           or else SwigType_isrvalue_reference (SwigType_Pointer (Pad)) /= 0
-           or else SwigType_isArray            (SwigType_Pointer (Pad)) /= 0
+         if        SwigType_isPointer          (Pad) /= 0
+           or else SwigType_isReference        (Pad) /= 0
+           or else SwigType_isrvalue_reference (Pad) /= 0
+           or else SwigType_isArray            (Pad) /= 0
          then
             return False;
          end if;
 
-         --  A type which is found and is not known (as 'demand_c_Type_for' makes one), or a typedef of one (yaml-cpp's
-         --  'const_iterator', a 'using' of an instance which is named later), says nothing: it is sought as below.
+         --  The class of the result may be declared after the function, or be an instance of a class template which
+         --  '%template' names after it (a 'std::vector' of a structure of the class, which can only be named once the
+         --  class is declared: jsoncpp's 'getStructuredErrors'). It is asked of by its node, which the core has
+         --  already (see 'is_a_cpp_constructed_Class'), and is sought from where the function is declared.
          --
-         if         Self.swig_type_Map_of_c_type.contains (+Pad)
-           and then Self.swig_type_Map_of_c_type.Element  (+Pad).c_type_Kind /= c_Type.Unknown
-           and then not (         Self.swig_type_Map_of_c_type.Element (+Pad).c_type_Kind = c_Type.Typedef
-                         and then Self.swig_type_Map_of_c_type.Element (+Pad).ultimate_base_Type /= null
-                         and then Self.swig_type_Map_of_c_type.Element (+Pad).ultimate_base_Type.c_type_Kind = c_Type.Unknown)
-         then
-            return Self.swig_type_Map_of_c_type.Element (+Pad).is_constructed_by_Cpp;
-         end if;
-
-         --  The type may be named through a typedef which the module has not been given ('std::pair<String,Streeng>',
-         --  where each is a typedef of 'std::string'), as 'demand_c_Type_for' allows. Until 2026-11-23 such a result
-         --  was missed, and the function was bound as an Ada function.
-         --
-         declare
-            Resolved : constant unbounded_String := +without_leading_Qualifiers (+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (Pad))));
-            --
-            --  Less its qualifiers, as the name may stand for a type which has one ('value_type' of an
-            --  'iterator_base<const iterator_value>').
-
-         begin
-            if         Self.swig_type_Map_of_c_type.contains (Resolved)
-              and then Self.swig_type_Map_of_c_type.Element  (Resolved).c_type_Kind /= c_Type.Unknown
-            then
-               return Self.swig_type_Map_of_c_type.Element (Resolved).is_constructed_by_Cpp;
-            end if;
-
-            --  An instance of a class template which is named by '%template' after the function (a 'std::vector' of a
-            --  structure of the class, which can only be named once the class is declared: jsoncpp's
-            --  'getStructuredErrors') is not yet known. The template tells where it declares a destructor which is not
-            --  defaulted, as then each of its instances is a class which C++ constructs (a container of the library).
-            --  Until 2026-11-24 such a function was bound as an Ada function which returned the limited type.
-            --
-            if SwigType_istemplate (SwigType_Pointer (to_Doh (to_String (Resolved)))) /= 0
-            then
-               declare
-                  Prefix       : constant String       := +doh_Item (SwigType_templateprefix (SwigType_Pointer (to_Doh (to_String (Resolved)))));
-                  the_Name     : constant String       := (if         Prefix'Length > 0
-                                                             and then Prefix (Prefix'Last) = '<'
-                                                           then Prefix (Prefix'First .. Prefix'Last - 1)
-                                                           else Prefix);
-                  the_Template : constant Node_Pointer := Swig_symbol_clookup (DOHs.const_String_or_char_ptr.Item (to_Doh (the_Name)), null);
-
-                  function is_constructed (the_Class : in Node_Pointer) return Boolean
-                  --
-                  --  Whether the declarations of a class template (or of a partial specialisation of one) make each of
-                  --  its instances a class which C++ constructs.
-                  --
-                  is
-                     the_Child : Node_Pointer := first_Child (the_Class);
-
-                     function in_the_Template (the_Type : in SwigType_Pointer) return SwigType_Pointer
-                     --
-                     --  The type of a member of the template as it is written within the template ('shared_memory_holder'),
-                     --  qualified in the scope of the template, as the core is otherwise asked of it in the current scope.
-                     --
-                     is
-                     begin
-                        if get_Attribute (the_Class, "symtab") /= null
-                        then
-                           return Swig_symbol_type_qualify (the_Type, Symtab_Pointer (get_Attribute (the_Class, "symtab")));
-                        else
-                           return the_Type;
-                        end if;
-                     end in_the_Template;
-
-                  begin
-                     while the_Child /= null
-                     loop
-                        if         Attribute (the_Child, "nodeType")       = "destructor"
-                          and then Attribute (the_Child, "value")         /= "default"
-                          and then Attribute (the_Child, "value")         /= "delete"
-                          and then Attribute (the_Child, "feature:extend")  = ""
-                        then
-                           return True;
-                        end if;
-
-                        --  Likewise where it has a member which is a smart pointer of the standard library, as written or
-                        --  through a typedef, whose destructor is not trivial (yaml-cpp's 'iterator_base', which holds a
-                        --  'shared_memory_holder', and which 'Node::begin' returns before the interface can name it).
-                        --
-                        if         Attribute (the_Child, "nodeType") = "cdecl"
-                          and then Attribute (the_Child, "decl")     = ""
-                          and then Attribute (the_Child, "storage") /= "static"
-                          and then get_Attribute (the_Child, "type") /= null
-                          and then (        smart_Pointer_Words (without_leading_Qualifiers (Attribute (the_Child, "type"))) > 0
-                                    or else smart_Pointer_Words (without_leading_Qualifiers (+doh_Item (SwigType_typedef_resolve_all
-                                                                                                           (in_the_Template (SwigType_Pointer (get_Attribute (the_Child, "type")))))))
-                                            > 0)
-                        then
-                           return True;
-                        end if;
-
-                        the_Child := next_Sibling (the_Child);
-                     end loop;
-
-                     return False;
-                  end is_constructed;
-
-               begin
-                  if         the_Template /= null
-                    and then Attribute (the_Template, "nodeType")      = "template"
-                    and then Attribute (the_Template, "templatetype") in "class" | "classforward"     -- Which is declared alone.
-                  then
-                     if first_Child (the_Template) /= null
-                     then
-                        return is_constructed (the_Template);
-                     end if;
-
-                     --  A template which is declared alone ('template <typename> class function;') has its instances from
-                     --  its partial specialisations ('function<RET(ARGS...)>', of 'std_function.i'), which tell where each
-                     --  of them does: where they differ, which applies is not worked out here.
-                     --
-                     declare
-                        use type DOH_Pointer;
-                        Partials : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Template, "partials"));
-                     begin
-                        if         Partials /= null
-                          and then DohLen (Partials) > 0
-                        then
-                           for Each in 0 .. DohLen (Partials) - 1
-                           loop
-                              declare
-                                 the_Partial : constant Node_Pointer     -- Which is named within the scope of the template.
-                                   := Swig_symbol_clookup (DOHs.const_String_or_char_ptr.Item (get_Attribute (Node_Pointer (DohGetitem (Partials, Each)),
-                                                                                                              "templcsymname")),
-                                                           Symtab_Pointer (get_Attribute (the_Template, "sym:symtab")));
-                              begin
-                                 if        the_Partial = null
-                                   or else not is_constructed (the_Partial)
-                                 then
-                                    return False;
-                                 end if;
-                              end;
-                           end loop;
-
-                           return True;
-                        end if;
-                     end;
-                  end if;
-               end;
-            end if;
-
-            return False;
-         end;
+         return is_a_cpp_constructed_Type (Self, Pad, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
       end;
    end returns_a_cpp_constructed_Type;
 
@@ -3330,10 +4037,12 @@ is
                   declare
                      use type c_Type.a_c_type_Kind;
 
-                     Resolved : constant unbounded_String := +doh_Item (SwigType_typedef_resolve_all (Pad));
-                     Found    :          c_Type.view      := (if    Self.swig_type_Map_of_c_type.contains (+the_Type) then Self.swig_type_Map_of_c_type.Element (+the_Type)
-                                                              elsif Self.swig_type_Map_of_c_type.contains (Resolved)  then Self.swig_type_Map_of_c_type.Element (Resolved)
-                                                              else  null);
+                     Resolved  : constant unbounded_String := +doh_Item (SwigType_typedef_resolve_all (Pad));
+                     Found     :          c_Type.view      := (if    Self.swig_type_Map_of_c_type.contains (+the_Type) then Self.swig_type_Map_of_c_type.Element (+the_Type)
+                                                               elsif Self.swig_type_Map_of_c_type.contains (Resolved)  then Self.swig_type_Map_of_c_type.Element (Resolved)
+                                                               else  null);
+                     its_Scope : constant Symtab_Pointer   := Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"));
+                     the_Class : constant Node_Pointer     := class_Node_of (Pad, its_Scope);
                   begin
                      while Found /= null
                        and then Found.c_type_Kind = c_Type.Typedef
@@ -3343,7 +4052,19 @@ is
 
                      if         Found /= null
                        and then Found.c_type_Kind = c_Type.c_Class
-                       and then not Found.is_constructed_by_Cpp
+                     then
+                        if not Found.is_constructed_by_Cpp
+                        then
+                           return True;
+                        end if;
+
+                     --  A structure which is defined after the class of this function is no class of the C model yet,
+                     --  and is asked of by its node. (Until 2026-11-27 it was not asked of: the function was a primitive,
+                     --  and a dispatching call passed a pointer where C++ takes the structure.)
+                     --
+                     elsif      the_Class /= null
+                       and then Attribute (the_Class, "nodeType") = "class"
+                       and then not is_a_cpp_constructed_Type (Self, Pad, its_Scope)
                      then
                         return True;
                      end if;

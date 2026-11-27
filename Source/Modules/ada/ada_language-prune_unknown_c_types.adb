@@ -154,9 +154,9 @@ begin
             loop
                if         not_fully_known_Types.contains (Each.Components (i).my_Type)
                  and then Each.Components (i).my_Type /= Each     -- Not the class itself, where that is what is not known.
-                 and then smart_Pointer_Words (to_String (Each.Components (i).my_Type.Name)) > 0
+                 and then c_Variable.view (Each.Components (i)).smart_Words > 0
                then
-                  keep_the_Storage (Each, i, smart_Pointer_Words (to_String (Each.Components (i).my_Type.Name)));
+                  keep_the_Storage (Each, i, c_Variable.view (Each.Components (i)).smart_Words);
 
                --  One through a typedef, which the type may name as a class which is declared and never defined (the
                --  typedef of an instance of a template which SWIG is not shown).
@@ -219,9 +219,9 @@ begin
       begin
          if i /= no_Index
          then
-            if          (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')     -- Not a pointer to, or an array of, such a type,
-              and then smart_Pointer_Words (to_String (Each.Name)) = 0                            -- which would say the same again, nor a smart
-            then                                                                                  -- pointer, of which a member is kept as storage.
+            if          (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')      -- Not a pointer to, or an array of, such a type,
+              and then not smart_Pointer (SwigType_Pointer (to_Doh (to_String (Each.Name)))).is_One     -- which would say the same again, nor a smart
+            then                                                                                        -- pointer, of which a member is kept as storage.
                c_Declarable.warn (Each, not_Bound, "Unable to bind the type '" & to_String (Each.Name) & "', which is not known.");
             else
                dlog ("Unable to bind unknown C type: " & Each.Name);

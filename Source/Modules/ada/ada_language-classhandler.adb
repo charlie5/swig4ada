@@ -280,111 +280,18 @@ is
    --
    --  Whether C++ constructs the class: whether it is 'not trivial for the purposes of calls', as the Itanium C++
    --  ABI has it. Such a class is passed and returned through a hidden pointer, and cannot be bound as a plain
-   --  record; any other is passed and returned as a C structure is, in registers where it fits. A class is so
-   --  where its destructor, or its copy or move constructor, is not trivial, or where it can be neither copied
-   --  nor moved. (A base class or a member which is so makes it so too, which 'c_Type.is_constructed_by_Cpp'
-   --  follows.)
+   --  record; any other is passed and returned as a C structure is, in registers where it fits.
    --
-   --  The class is told by its own declarations. The core's notes ('allocate:has_destructor' and
-   --  'allocate:has_copy_constructor') are wider, for the languages which call through them: they count a
-   --  destructor or a constructor which '%extend' adds, one which is defaulted ('= default', which is trivial),
-   --  a constructor which takes a pointer to the class ('X (X*)') and an instance of a constructor template.
-   --  A class which was taken for the other kind had a constructor which left the object of the caller as it
-   --  was (found by the case 'template_ns' of upstream's suite, and then by './check_calls', 2026-11-23).
+   --  The node of the class says so ('is_a_cpp_constructed_Class'), as it does for a function which is declared
+   --  ahead of the class and returns or takes it by value: the two cannot then differ. It says so of a class
+   --  with a base class or a member which is one too, which 'c_Type.is_constructed_by_Cpp' follows as well, but
+   --  only so far as the C model has them: a member of a type which is not known is left out of the model, and
+   --  its class was then taken for a plain record where its type was a smart pointer which was not written with
+   --  'std::'.
    --
    is
-      the_Name   : constant String := Attribute (the_Node, "name");
-      the_Child  : Node_Pointer    := first_Child (the_Node);
-
-      declares_a_Destructor : Boolean := False;     -- One which is not defaulted.
-      declares_a_Copy       : Boolean := False;     -- A copy constructor which is neither defaulted nor deleted.
-      declares_a_Move       : Boolean := False;     -- A move constructor, likewise.
-      has_a_usable_Copy     : Boolean := False;     -- One which is declared and not deleted, defaulted or not.
-      has_a_usable_Move     : Boolean := False;
-      deletes_its_Copy      : Boolean := False;
-      deletes_its_Move      : Boolean := False;
-      has_a_smart_Pointer   : Boolean := False;     -- Whose type may not be known, so that the test of its members does not see it.
    begin
-      if not Self.in_cpp_Mode
-      then
-         return;     -- In C, a destructor can only be one which the interface file adds.
-      end if;
-
-      while the_Child /= null
-      loop
-         declare
-            Kind   : constant String := Attribute (the_Child, "nodeType");
-            Value  : constant String := Attribute (the_Child, "value");
-         begin
-            if         Kind = "destructor"
-              and then Attribute (the_Child, "feature:extend") = ""
-              and then get_Attribute (the_Node, "allocate:implicit_destructor") = null     -- Not one which the core adds.
-              and then Value /= "delete"                             -- An object of such a class is never passed or returned by value.
-              and then (        Value /= "default"
-                        or else is_declared_Virtual (the_Child))     -- A virtual one is never trivial.
-            then
-               declares_a_Destructor := True;
-
-            elsif      Kind = "cdecl"     -- A member which is a smart pointer of the standard library, whose destructor is not trivial,
-              and then Attribute (the_Child, "decl")    = ""     -- as written or through a typedef ('shared_memory_holder', of
-              and then Attribute (the_Child, "storage") /= "static"     -- yaml-cpp's iterator, which was taken for a plain record).
-              and then (        smart_Pointer_Words (without_leading_Qualifiers (Attribute (the_Child, "type"))) > 0
-                        or else smart_Pointer_Words (without_leading_Qualifiers (+doh_Item (SwigType_typedef_resolve_all
-                                                                                               (SwigType_Pointer (get_Attribute (the_Child, "type"))))))
-                                > 0)
-            then
-               has_a_smart_Pointer := True;
-
-            elsif      Kind = "constructor"
-              and then get_Attribute (the_Child, "template")     = null
-              and then Attribute (the_Child, "feature:extend")   = ""
-              and then get_Attribute (the_Child, "parms")       /= null
-              and then next_Sibling (Node_Pointer (get_Attribute (the_Child, "parms"))) = null
-            then
-               declare
-                  the_Type : constant String  := Attribute (Node_Pointer (get_Attribute (the_Child, "parms")), "type");
-                  is_Copy  : constant Boolean :=          Attribute (the_Child, "copy_constructor") /= ""
-                                                 and then get_Attribute (the_Node, "allocate:has_copy_constructor") /= null     -- Not one which the core adds ('%copyctor').
-                                                 and then the_Type'Length >= 2
-                                                 and then the_Type (the_Type'First .. the_Type'First + 1) = "r.";
-                  is_deleted_Copy : constant Boolean :=          Value = "delete"
-                                                        and then the_Type in "r.q(const)." & the_Name | "r." & the_Name;
-                  is_Move  : constant Boolean := the_Type in "z." & the_Name | "z.q(const)." & the_Name;
-               begin
-                  if is_Copy or is_deleted_Copy
-                  then
-                     if    Value = "delete"  then deletes_its_Copy  := True;
-                     elsif Value = "default" then has_a_usable_Copy := True;
-                     else                         has_a_usable_Copy := True;
-                                                  declares_a_Copy   := True;
-                     end if;
-
-                  elsif is_Move
-                  then
-                     if    Value = "delete"  then deletes_its_Move  := True;
-                     elsif Value = "default" then has_a_usable_Move := True;
-                     else                         has_a_usable_Move := True;
-                                                  declares_a_Move   := True;
-                     end if;
-                  end if;
-               end;
-            end if;
-         end;
-
-         the_Child := next_Sibling (the_Child);
-      end loop;
-
-      --  A class which deletes its copy constructor has no move constructor unless it declares one, and one which
-      --  deletes its move constructor has no copy constructor unless it declares one: it can then be neither
-      --  copied nor moved.
-      --
-      if        declares_a_Destructor
-        or else declares_a_Copy
-        or else declares_a_Move
-        or else has_a_smart_Pointer
-        or else get_Attribute (the_Node, "has_virtual_base") /= null     -- Whose place the constructors of the class must set.
-        or else (deletes_its_Copy and not has_a_usable_Move)
-        or else (deletes_its_Move and not has_a_usable_Copy)
+      if is_a_cpp_constructed_Class (Self, the_Node)
       then
          new_c_Class.has_nontrivial_Members;
       end if;
