@@ -576,8 +576,8 @@ is
       --  as the constant of its type would be, or an array of characters of one dimension whose value is a string
       --  ('const char name [8] = "FIX.a.a";', its characters and the nul which ends it); otherwise "". An array whose
       --  first length is not given ('const int arr1 [] = {1, 2, 3};') takes the length of its value, and the elements
-      --  which the value does not give are zero, as in C. A value which leaves out the braces of a dimension within,
-      --  and an element of another type, are not worked out.
+      --  which the value does not give are zero, as in C. A value which leaves out the braces of a dimension within fills
+      --  its rows in order, as in C (later on 2026-11-27). An element of another type is not worked out.
       --
       is
          use type c_Type.a_c_type_Kind;
@@ -677,20 +677,17 @@ is
             end if;
          end closed;
 
-         function level_Aggregate (Text : in String;   Dimension : in Positive) return String
+         function items_of (Text : in String) return String_Vector
          --
-         --  The aggregate of the value in braces of one dimension ('{1, 2, 3}', or '{{1, 2, 3}, {4, 5, 6}}' of the first of two):
-         --  each element is itself in braces where another dimension is within this one, and is worked out where none is.
-         --  Raises where it cannot be worked out, or the value leaves out the braces of a dimension within (as C allows,
-         --  '{1, 2, 3, 4, 5, 6}'). The upper bound of the first dimension is set from the value, where it is not given.
+         --  The items of a value in braces ('{1, {2, 3}, 4}' gives '1', '{2, 3}' and '4'), each trimmed. Raises where it is
+         --  not in braces, holds a string or an empty item, or has no item.
          --
          is
-            Trimmed   : constant String := ada.Strings.fixed.Trim (Text, ada.Strings.Both);
-            Items     : unbounded_String;
-            Count     : Natural  := 0;
-            Depth     : Natural  := 0;     -- Of brackets and of braces.
-            in_Quote  : Boolean  := False;
-            First     : Positive;
+            Trimmed  : constant String := ada.Strings.fixed.Trim (Text, ada.Strings.Both);
+            Items    : String_Vector;
+            Depth    : Natural  := 0;     -- Of brackets and of braces.
+            in_Quote : Boolean  := False;
+            First    : Positive;
 
             procedure add_Item (Item_Text : in String)
             is
@@ -701,26 +698,7 @@ is
                   raise Constraint_Error;
                end if;
 
-               append (Items, (if Count = 0 then "" else ", "));
-
-               if Dimension < Dimensions
-               then
-                  if Item (Item'First) /= '{'
-                  then
-                     raise Constraint_Error;     -- The braces of the dimension within are left out.
-                  end if;
-
-                  append (Items, level_Aggregate (Item, Dimension + 1));
-               else
-                  if Item (Item'First) = '{'
-                  then
-                     raise Constraint_Error;
-                  end if;
-
-                  append (Items, element_Value (Item));
-               end if;
-
-               Count := Count + 1;
+               Items.append (Item);
             end add_Item;
 
          begin
@@ -764,31 +742,94 @@ is
                add_Item (Trimmed (First .. Trimmed'Last - 1));
             end if;
 
-            if Count = 0
+            if Items.is_Empty
             then
                raise Constraint_Error;
             end if;
 
-            declare
-               Bound : Integer := the_Variable.array_Bounds.Element (Dimension);
-            begin
-               if Bound = -1
-               then
-                  if Dimension > 1
+            return Items;
+         end items_of;
+
+
+         function level_Aggregate (Text : in String;   Dimension : in Positive) return String;
+
+
+         function filled (Items : in String_Vector;   Cursor : in out Positive;   Dimension : in Positive) return String
+         --
+         --  The aggregate of a dimension, from the items of the value in braces which begin at 'Cursor', which is moved past
+         --  those which it takes. An item of a dimension within which is in braces is a whole row of it; one which is not
+         --  begins a row whose braces are left out, as C allows ('{1, 2, 3, 4}' of '[2][2]', and '{{1, 2}, 3, 4}'), which
+         --  takes as many items as fill it (C17 6.7.9, 20). It takes as many as fill the dimension, or those which are left.
+         --  The upper bound of the first dimension is set from the value, where it is not given.
+         --
+         is
+            Bound    : Integer := the_Variable.array_Bounds.Element (Dimension);
+            Elements : unbounded_String;
+            Count    : Natural := 0;
+         begin
+            if         Bound = -1
+              and then Dimension > 1
+            then
+               raise Constraint_Error;     -- Which C does not allow.
+            end if;
+
+            while      Cursor <= Items.last_Index
+              and then (Bound = -1 or else Count <= Bound)
+            loop
+               declare
+                  Item : constant String := Items.Element (Cursor);
+               begin
+                  append (Elements, (if Count = 0 then "" else ", "));
+
+                  if Item (Item'First) = '{'
                   then
-                     raise Constraint_Error;     -- Which C does not allow.
+                     if Dimension = Dimensions
+                     then
+                        raise Constraint_Error;     -- An element in braces.
+                     end if;
+
+                     append (Elements, level_Aggregate (Item, Dimension + 1));
+                     Cursor := Cursor + 1;
+
+                  elsif Dimension < Dimensions
+                  then
+                     append (Elements, filled (Items, Cursor, Dimension + 1));     -- Its braces are left out.
+                  else
+                     append (Elements, element_Value (Item));
+                     Cursor := Cursor + 1;
                   end if;
+               end;
 
-                  Bound := Count - 1;
-                  the_Variable.array_Bounds.replace_Element (Dimension, Bound);
+               Count := Count + 1;
+            end loop;
 
-               elsif Count > Bound + 1
-               then
-                  raise Constraint_Error;
-               end if;
+            if Bound = -1
+            then
+               Bound := Count - 1;
+               the_Variable.array_Bounds.replace_Element (Dimension, Bound);
+            end if;
 
-               return closed (to_String (Items), Count, Bound, Dimension);
-            end;
+            return closed (to_String (Elements), Count, Bound, Dimension);
+         end filled;
+
+
+         function level_Aggregate (Text : in String;   Dimension : in Positive) return String
+         --
+         --  The aggregate of the value in braces of one dimension ('{1, 2, 3}', or '{{1, 2, 3}, {4, 5, 6}}' and
+         --  '{1, 2, 3, 4, 5, 6}' of the first of two). Raises where it cannot be worked out, or the value has more items
+         --  than the dimension takes.
+         --
+         is
+            Items  : constant String_Vector := items_of (Text);
+            Cursor : Positive               := 1;
+            Result : constant String        := filled (Items, Cursor, Dimension);
+         begin
+            if Cursor <= Items.last_Index
+            then
+               raise Constraint_Error;     -- More than the dimension takes.
+            end if;
+
+            return Result;
          end level_Aggregate;
 
       begin
