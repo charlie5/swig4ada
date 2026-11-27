@@ -215,7 +215,8 @@ is
       rid ("q(const).");
       rid ("q(volatile).");
       rid ("struct ", in_Arguments_too => True);     -- Which names the same type.
-      rid ("enum ",   in_Arguments_too => True);
+      rid ("union ",  in_Arguments_too => True);     -- (Until 2026-11-27 it was not taken off, so that in C a member of a union
+      rid ("enum ",   in_Arguments_too => True);     --  type, 'union Top t;', was of a type which is not known.)
    end strip_all_qualifiers;
 
 
