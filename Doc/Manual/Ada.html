@@ -299,6 +299,15 @@ A pointer of three levels or more (<tt>T***</tt>) is a <tt>swig.void_ptr</tt>, a
 </table>
 
 <p>
+Where the classes of two packages each use the other, the two specifications cannot each
+have the whole of the other, and one of them has a limited view
+(<tt>limited with shapes.Circle;</tt>), in which a pointer to the class is written as
+<tt>access shapes.Circle.Item</tt>.
+The packages which a specification uses are named in the order of their names, those of
+a limited view after the others, and the same input gives the same files on every run.
+</p>
+
+<p>
 C and C++ tell names apart by their case, and Ada does not.
 Where two names of a package would be the same in Ada, the later of two types or packages
 is given a numeric suffix (<tt>Hi0_2</tt>), and a variable, constant or function is

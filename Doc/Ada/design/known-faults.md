@@ -43,12 +43,12 @@ None is known. (The three which the review found, a director of a function with 
 
 ## 4. Slow
 
-- **`leads_to_this_Package`** (`ada_language-source_generator.adb:1741-1854`) walks the whole graph of packages anew, with a vector of those visited, for each parameter, result and pointer member. On classes which each name eight others: 2 s for 60, 8 s for 120, 39 s for 240. *Fix:* work the answer out once for each pair of packages in `generate` (or the strongly connected components), and make `Visited` a hashed set.
 - `demand_c_Type_for` walks the whole map of types, asking the core to resolve each key, for every instance which is not known (`ada_language.adb:3869`).
 - *From reading:* `walk` of `add_virtual_Bases` (`transformer.adb:1435`) has no set of the classes visited; `pointer_Package` (`ada_language-source_generator.adb:111-160`) scans the types of its package on every call.
 
 ## 5. From reading alone
 
+- `depends_on` of `ada_Dependence` counts the package of what a variable's type is made of, and not that of the type itself: a variable of a package which is a structure of another does not make it depend on that one (as the walk which it replaces did not).
 - `is_named_by_the_Origin` (`ada_language-source_generator.adb:1052`) dereferences `the_Type.resolved_Type.all` with no test for null.
 - `origin_Package` (`:1033`) gives null unless the package of the origin is generated in this run, so an override of a virtual function of an imported base chooses its own view, which may not conform.
 - A `%extend` variable which is met as the member of the pointee of a smart pointer matches neither branch of `memberVariableHandler` (`ada_language.adb:1953,1977`), and is left out with no warning.
@@ -73,9 +73,9 @@ None is known. (The three which the review found, a director of a function with 
 
 ## 8. Design
 
-In the order in which the review would take them. (The first three of its list were done on 2026-11-27: one predicate for "C++ constructs this", with the four faults of the order of the declarations, in `classes-and-layout.md`; one evaluator of expressions, with the wrong values of the constants, in `constants-and-variables.md`; and the directors, in `virtual-functions.md`.)
+In the order in which the review would take them. (The first four of its list were done on 2026-11-27: one predicate for "C++ constructs this", with the four faults of the order of the declarations, in `classes-and-layout.md`; one evaluator of expressions, with the wrong values of the constants, in `constants-and-variables.md`; the directors, in `virtual-functions.md`; and one graph of the dependence of packages, `ada_Dependence`, in `generated-output.md`.)
 
-1. **One graph of the dependence of packages**, built once in `generate`, in place of `is_mutually_dependent`, `is_a_Class_of_another_Package`, `leads_to_this_Package`, `is_of_this_Package` and `depends_on` of `ada_Context`, with `in_a_Ring` carrying the answer of one to another.
+1. **The rule of the ring in `depends_on`** (`ada_Dependence`, `is_Deep`): a package whose types form a ring, or lie more than ten deep, is said to depend on every other, which is the cut-off of the walk that it replaces, kept so that no spec changed. It gives a limited view where the whole would often serve, and the depth of ten is of no meaning. Work out which packages of a ring need the limited view (those which the ring leads back to), and what a binding loses or gains by the whole elsewhere; `in_a_Ring` could then go too, with the context asking one question of the graph.
 2. **Text which should be the model:** `directed` (`ada_language-source_generator.adb:3343-3368`) rewrites a profile by seeking `"Self : "` in it; `placed_Name` (`ada_layout.adb:540-543`) tests the suffix `_storage`; a default of an enumeration is known by its first character (`:1284`) and a null constant by `Value = "null"` (`:2826, 2942`).
 3. **Size:** `demand_c_Type_for` (`ada_language.adb:3683-4000`) is 320 lines of fallbacks within a handler of `Constraint_Error`, and `array_Aggregate` (`:572-876`) 300 lines within `globalVariableHandler`; each should be a subunit of named steps. The lookup "plain, then resolved, then through typedefs" is twice (`ada_language-bind_the_director.adb:60-70`, `ada_language.adb:3333-3342`), and the table of the forms which are made with a type three times (`ada_language.adb:1199, 3891`, and `make_the_Class`).
 

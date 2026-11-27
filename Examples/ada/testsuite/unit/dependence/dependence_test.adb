@@ -1,0 +1,484 @@
+with
+     ada_Dependence,
+     ada_Context,
+     ada_Package,
+     ada_Parameter,
+     ada_Subprogram,
+     ada_Variable,
+     ada_Type.elementary.scalar.discrete.integer.signed,
+     ada_Type.elementary.an_access.to_Type,
+     ada_Type.elementary.an_access.to_subProgram,
+     ada_Type.composite.a_record,
+     ada_Type.composite.an_array,
+     ada_Type.a_subType,
+
+     ada.Strings.unbounded,
+     ada.Strings.fixed,
+     ada.Characters.handling,
+
+     Checks;
+
+
+procedure dependence_Test
+--
+--  Makes packages and their classes by hand, and checks what 'ada_Dependence' says of their dependence on each
+--  other, and that the context of a package is written from it in one order.
+--
+is
+   use ada_Type,
+       ada.Strings.unbounded,
+       Checks;
+
+   use type ada_Package.view;
+
+   package Records   renames ada_Type.composite.a_record;
+   package Arrays    renames ada_Type.composite.an_array;
+   package Integers  renames ada_Type.elementary.scalar.discrete.integer.signed;
+   package Pointers  renames ada_Type.elementary.an_access.to_Type;
+   package Callbacks renames ada_Type.elementary.an_access.to_subProgram;
+   package subTypes  renames ada_Type.a_subType;
+
+   function "+" (Text : in String) return unbounded_String
+     renames to_unbounded_String;
+
+
+   --  The packages and the standard types which the classes are made of.
+   --
+   Standard_p   : constant ada_Package.view := ada_Package.new_ada_Package ("standard",                             is_Core => True);
+   Interfaces_p : constant ada_Package.view := ada_Package.new_ada_Package ("interfaces", Parent => Standard_p,     is_Core => True);
+   C_p          : constant ada_Package.view := ada_Package.new_ada_Package ("c",          Parent => Interfaces_p,   is_Core => True);
+   Swig_p       : constant ada_Package.view := ada_Package.new_ada_Package ("swig",       Parent => Standard_p,     is_Core => True);
+   Module_p     : constant ada_Package.view := ada_Package.new_ada_Package ("shapes",     Parent => Standard_p);
+
+   Int  : constant ada_Type.view := Integers.new_Item (C_p,    +"int") .all'Access;
+   Void : constant ada_Type.view := Integers.new_Item (Swig_p, +"void").all'Access;     -- The result of a procedure.
+
+
+   --  A class: its package, its record, the pointer type of the record, and a number type which it declares.
+   --
+   type a_Class is
+      record
+         Unit    : ada_Package.view;
+         Item    : Records.view;
+         Pointer : ada_Type.view;
+         Level   : ada_Type.view;
+      end record;
+
+   function new_Class (Name : in String) return a_Class
+   is
+      the_Package : constant ada_Package.view := ada_Package.new_ada_Package (Name, Parent => Module_p);
+      the_Record  : constant Records.view     := Records.new_Item (the_Package, +"Item");
+      the_Pointer : constant ada_Type.view    := Pointers.new_Item (the_Package, +"Pointer", accessed_Type => the_Record.all'Access).all'Access;
+      the_Level   : constant ada_Type.view    := Integers.new_Item (the_Package, +"Level").all'Access;
+   begin
+      the_Package.add (ada_Type.view (the_Record));
+      the_Package.add (the_Pointer);
+      the_Package.add (the_Level);
+      the_Package.models_cpp_class_Type (the_Record);
+
+      return (the_Package, the_Record, the_Pointer, the_Level);
+   end new_Class;
+
+   function Whole (the_Class : in a_Class) return ada_Type.view     -- The record of the class, as a type.
+   is (the_Class.Item.all'Access);
+
+
+   function new_Function (of_Class : in a_Class;   Name   : in String;
+                                                   Result : in ada_Type.view) return ada_Subprogram.view
+   is
+      the_Function : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+Name, Result);
+   begin
+      the_Function.Parameters.append (ada_Parameter.new_ada_Parameter (+"Self", Whole (of_Class)));
+      return the_Function;
+   end new_Function;
+
+   procedure gives (the_Class : in a_Class;   Result : in ada_Type.view)     -- The class has a function which returns the type.
+   is
+   begin
+      the_Class.Unit.add (new_Function (the_Class, "given", Result));
+   end gives;
+
+   procedure takes (the_Class : in a_Class;   the_Type : in ada_Type.view)   -- The class has a procedure which takes the type.
+   is
+      the_Procedure : constant ada_Subprogram.view := new_Function (the_Class, "take", Void);
+   begin
+      the_Procedure.Parameters.append (ada_Parameter.new_ada_Parameter (+"it", the_Type));
+      the_Class.Unit.add (the_Procedure);
+   end takes;
+
+   procedure holds (the_Class : in a_Class;   the_Type : in ada_Type.view;     -- The class has a member of the type.
+                                              Name     : in String := "held")
+   is
+   begin
+      the_Class.Item.add_Component (ada_Variable.new_ada_Variable (+Name, the_Type));
+   end holds;
+
+
+   the_Dependence : ada_Dependence.item;
+
+   function leads_to (From, To : in a_Class) return Boolean
+   is (the_Dependence.leads_to (From.Unit, To.Unit));
+
+   function depends_on (the_Class, Another : in a_Class) return Boolean
+   is (the_Dependence.depends_on (the_Class.Unit, Another.Unit));
+
+   function is_mutually_dependent (the_Class : in a_Class;   the_Type : in ada_Type.view) return Boolean
+   is (the_Dependence.is_mutually_dependent (the_Class.Unit, the_Type));
+
+   function is_a_Class_of_another_Package (the_Class : in a_Class;   the_Type : in ada_Type.view) return Boolean
+   is (the_Dependence.is_a_Class_of_another_Package (the_Class.Unit, the_Type));
+
+begin
+   the_package_which_is_pointed_to :
+   declare
+      A : constant a_Class := new_Class ("A");
+   begin
+      check (ada_Dependence.accessed_Package (A.Pointer) = A.Unit,            "a pointer to a class points to its package");
+      check (ada_Dependence.accessed_Package (Whole (A)) = null,              "a class points to none");
+      check (ada_Dependence.accessed_Package (Int)       = null,              "nor does a number");
+   end the_package_which_is_pointed_to;
+
+
+   a_chain_by_value :     -- struct A { B given (); };   struct B { C given (); };   struct C {};
+   declare
+      A : constant a_Class := new_Class ("A");
+      B : constant a_Class := new_Class ("B");
+      C : constant a_Class := new_Class ("C");
+   begin
+      gives (A, Whole (B));
+      gives (B, Whole (C));
+
+      check (    leads_to (A, B),                                             "a class leads to one which it returns by value");
+      check (    leads_to (A, C),                                             "and to what that one returns");
+      check (not leads_to (B, A),                                             "which does not lead back");
+      check (not leads_to (C, A),                                             "from either");
+      check (not leads_to (A, A),                                             "a class of a chain does not lead to itself");
+
+      gives (C, Whole (A));     -- struct C { A given (); };
+
+      check (not leads_to (C, A),                                             "what is worked out is kept");
+      the_Dependence.clear;
+      check (    leads_to (C, A),                                             "until it is cleared");
+      check (    leads_to (B, A),                                             "each class of a ring leads to each other");
+      check (    leads_to (A, A),                                             "and to itself");
+   end a_chain_by_value;
+
+
+   by_pointers :
+   declare
+      A : constant a_Class := new_Class ("A");
+      B : constant a_Class := new_Class ("B");
+      C : constant a_Class := new_Class ("C");
+      D : constant a_Class := new_Class ("D");
+      E : constant a_Class := new_Class ("E");
+      F : constant a_Class := new_Class ("F");
+      G : constant a_Class := new_Class ("G");
+      H : constant a_Class := new_Class ("H");
+   begin
+      the_Dependence.clear;
+
+      takes (A, B.Pointer);     -- struct A { void take (B*); };   struct B {};
+
+      check (    leads_to (A, B),                                             "a class leads to one which it only points to");
+      check (not leads_to (B, A),                                             "which does not lead back");
+
+      takes (C, D.Pointer);     -- struct C { void take (D*); };   struct D { void take (C*); };
+      takes (D, C.Pointer);
+
+      check (not leads_to (C, D) and not leads_to (D, C),                     "two which point to each other lead to neither");
+
+      holds (E, F.Pointer);     -- struct E { F* held; };
+      holds (G, Whole (H));     -- struct G { H  held; };
+
+      check (not leads_to (E, F),                                             "a member which is a pointer leads nowhere");
+      check (    leads_to (G, H),                                             "a member which is a class leads to it");
+   end by_pointers;
+
+
+   a_long_ring :     -- Sixty classes, each of which returns the next by value.
+   declare
+      the_Classes : array (1 .. 60) of a_Class;
+      Apart       : constant a_Class := new_Class ("Apart");
+   begin
+      the_Dependence.clear;
+
+      for Each in the_Classes'Range
+      loop
+         the_Classes (Each) := new_Class ("N" & ada.Strings.fixed.trim (Each'Image, ada.Strings.Left));
+      end loop;
+
+      for Each in the_Classes'First .. the_Classes'Last - 1
+      loop
+         gives (the_Classes (Each), Whole (the_Classes (Each + 1)));
+      end loop;
+
+      gives (Apart, Whole (the_Classes (1)));
+
+      check (    leads_to (the_Classes (1),  the_Classes (60)),               "a chain of sixty leads from its first to its last");
+      check (not leads_to (the_Classes (60), the_Classes (1)),                "and not from its last to its first");
+      check (    leads_to (Apart, the_Classes (60)),                          "a class which returns the first leads to the last");
+      check (not leads_to (the_Classes (1), Apart),                           "and none of the chain leads to it");
+
+      the_Dependence.clear;
+      gives (the_Classes (60), Whole (the_Classes (1)));
+
+      check (    leads_to (the_Classes (60), the_Classes (1)),                "once the last returns the first, it leads to it");
+      check (    leads_to (the_Classes (31), the_Classes (30)),               "and each to the one before it, around the ring");
+      check (not leads_to (the_Classes (1), Apart),                           "and still not to what is outside the ring");
+   end a_long_ring;
+
+
+   what_is_no_class :     -- A package which models no class is not followed.
+   declare
+      A          : constant a_Class          := new_Class ("A");
+      Plain      : constant ada_Package.view := ada_Package.new_ada_Package ("Plain", Parent => Module_p);
+      the_Record : constant Records.view     := Records.new_Item (Plain, +"Item");
+      to_Record  : constant ada_Type.view    := Pointers.new_Item (Plain, +"Pointer", accessed_Type => the_Record.all'Access).all'Access;
+   begin
+      the_Dependence.clear;
+      Plain.add (ada_Type.view (the_Record));
+      gives (A, the_Record.all'Access);
+
+      check (not the_Dependence.leads_to (A.Unit, Plain),                     "a class does not lead to a package which is no class");
+      check (not is_mutually_dependent (A, to_Record),                        "nor is it mutually dependent with one");
+      check (not is_a_Class_of_another_Package (A, the_Record.all'Access),    "whose record is not the class of another package");
+   end what_is_no_class;
+
+
+   mutual_dependence :
+   declare
+      Base       : constant a_Class := new_Class ("Base");
+      Derived    : constant a_Class := new_Class ("Derived");
+      User       : constant a_Class := new_Class ("User");
+      Used       : constant a_Class := new_Class ("Used");
+      Node       : constant a_Class := new_Class ("Node");
+      Query      : constant a_Class := new_Class ("Query");
+      query_Node : constant a_Class := new_Class ("query_Node");
+      Apart      : constant a_Class := new_Class ("Apart");
+   begin
+      the_Dependence.clear;
+
+      Derived.Item.add_Base (Whole (Base));     -- struct Derived : Base {};
+
+      check (    is_mutually_dependent (Base, Derived.Pointer),               "a class and one which is derived from it need each other");
+      check (not is_mutually_dependent (Derived, Base.Pointer),               "a derived class and its base do not, for that alone");
+
+      takes (User, Used.Level);                 -- struct User { void take (Used::Level); };
+
+      check (    is_mutually_dependent (Used, User.Pointer),                  "a class and one which takes a type of it need each other");
+      check (not is_mutually_dependent (User, Used.Pointer),                  "the one which takes it does not need the other so");
+
+      takes (Node,       Query.Pointer);        -- 'xml_node' takes a pointer to an 'xpath_query', which takes one to an
+      takes (Query,      query_Node.Pointer);   -- 'xpath_node', which returns an 'xml_node'.
+      gives (query_Node, Whole (Node));
+
+      check (    is_mutually_dependent (Node, Query.Pointer),                 "a class and one which leads back to it need each other");
+      check (not is_mutually_dependent (Node, Apart.Pointer),                 "a class and one which has nothing of it do not");
+      check (not is_mutually_dependent (Node, Node.Pointer),                  "nor a class and itself");
+      check (not is_mutually_dependent (Node, Whole (Query)),                 "nor is it asked of what is no pointer");
+      check (not is_mutually_dependent (Node, Int),                           "or is a number");
+   end mutual_dependence;
+
+
+   a_class_of_another_package :
+   declare
+      Outer   : constant a_Class      := new_Class ("Outer");
+      Inner   : constant a_Class      := new_Class ("Inner");
+      Pointed : constant a_Class      := new_Class ("Pointed");
+      Text    : constant a_Class      := new_Class ("Text");
+      Node    : constant a_Class      := new_Class ("Node");
+      Nested  : constant Records.view := Records.new_Item (Inner.Unit, +"Nested");
+   begin
+      the_Dependence.clear;
+
+      holds (Inner,   Outer.Level);       -- struct Outer { enum Level {...};   struct Inner { Level held; }; };
+      holds (Pointed, Outer.Pointer);     -- struct Pointed { Outer* held; };
+      gives (Node,    Whole (Text));      -- 'xml_node::text' gives an 'xml_text', and 'xml_text::data' an 'xml_node'.
+      gives (Text,    Whole (Node));
+
+      check (    is_a_Class_of_another_Package (Outer, Whole (Inner)),        "a class which has a member of a type of this package needs it");
+      check (not is_a_Class_of_another_Package (Outer, Whole (Pointed)),      "one whose member is a pointer to it does not");
+      check (    is_a_Class_of_another_Package (Node,  Whole (Text)),         "two classes each of which returns the other need each other");
+      check (    is_a_Class_of_another_Package (Text,  Whole (Node)),         "either way");
+      check (not is_a_Class_of_another_Package (Outer, Whole (Outer)),        "a class is not one of another package");
+      check (not is_a_Class_of_another_Package (Outer, Nested.all'Access),    "nor is a record which is not the class of its package");
+      check (not is_a_Class_of_another_Package (Outer, Inner.Pointer),        "nor a pointer");
+   end a_class_of_another_package;
+
+
+   what_a_package_is_made_of :
+   declare
+      Origin   : constant a_Class := new_Class ("Origin");       -- The package which is asked for.
+      Apart    : constant a_Class := new_Class ("Apart");
+      Taker    : constant a_Class := new_Class ("Taker");
+      Giver    : constant a_Class := new_Class ("Giver");
+      Middle   : constant a_Class := new_Class ("Middle");       -- Which has a member of a type of the origin.
+      Holder   : constant a_Class := new_Class ("Holder");
+      Pointer  : constant a_Class := new_Class ("Pointer");
+      Rows     : constant a_Class := new_Class ("Rows");
+      Renamer  : constant a_Class := new_Class ("Renamer");
+      Caller   : constant a_Class := new_Class ("Caller");
+      Asker    : constant a_Class := new_Class ("Asker");
+      Global   : constant a_Class := new_Class ("Global");
+
+      the_Callback : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"callback", Void);
+      the_Question : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"question", Origin.Level);
+   begin
+      the_Dependence.clear;
+
+      takes (Taker,   Origin.Level);
+      gives (Giver,   Whole (Origin));
+      holds (Middle,  Origin.Level);
+      holds (Holder,  Whole (Middle));
+      holds (Pointer, Middle.Pointer);
+      holds (Rows,    Arrays.new_Item (Rows.Unit, +"Row", [1 => 3], element_Type => Whole (Middle)).all'Access);
+      holds (Renamer, subTypes.new_Subtype (Renamer.Unit, +"Alias", base_Type => Whole (Middle)).all'Access);
+
+      the_Callback.Parameters.append (ada_Parameter.new_ada_Parameter (+"it", Origin.Level));
+      holds (Caller,  Callbacks.new_Item (Caller.Unit, +"Callback", the_Callback).all'Access);
+      holds (Asker,   Callbacks.new_Item (Asker .Unit, +"Question", the_Question).all'Access);
+
+      Global.Unit.add (ada_Variable.new_ada_Variable (+"the_Middle", Whole (Middle)));
+
+      check (    depends_on (Taker,   Origin),                                "a package depends on that of a type which it takes");
+      check (    depends_on (Giver,   Origin),                                "and of one which it returns");
+      check (    depends_on (Middle,  Origin),                                "and of one which its class has a member of");
+      check (    depends_on (Holder,  Origin),                                "and of what a member has a member of");
+      check (    depends_on (Pointer, Origin),                                "and of what a pointer of it points to has");
+      check (    depends_on (Rows,    Origin),                                "and of what an element of an array of it has");
+      check (    depends_on (Renamer, Origin),                                "and of what a subtype of it is of");
+      check (    depends_on (Caller,  Origin),                                "and of what a function which it points to takes");
+      check (    depends_on (Asker,   Origin),                                "or returns");
+      check (    depends_on (Global,  Origin),                                "and of what a variable of it has");
+      check (    depends_on (Holder,  Middle),                                "and on each package on the way");
+      check (not depends_on (Origin,  Holder),                                "which does not make that one depend on it");
+      check (not depends_on (Holder,  Apart),                                 "nor on a package which it has nothing of");
+      check (not depends_on (Apart,   Origin),                                "and one with nothing of another depends on none");
+   end what_a_package_is_made_of;
+
+
+   rings_and_depth :
+   declare
+      Apart   : constant a_Class := new_Class ("Apart");
+      Left    : constant a_Class := new_Class ("Left");
+      Right   : constant a_Class := new_Class ("Right");
+      Linked  : constant a_Class := new_Class ("Linked");
+      Listed  : constant a_Class := new_Class ("Listed");
+      Nine    : array (1 ..  9) of a_Class;     -- Each of which has a member of the next.
+      Ten     : array (1 .. 10) of a_Class;
+   begin
+      the_Dependence.clear;
+
+      holds (Left,   Right.Pointer);     -- struct Left { Right* held; };   struct Right { Left* held; };
+      holds (Right,  Left .Pointer);
+      holds (Linked, Linked.Pointer);    -- struct Linked { Linked* held; };
+
+      holds (Listed, subTypes.new_Subtype (Listed.Unit, +"Link", base_Type => Listed.Pointer).all'Access);     -- typedef Listed* Link;   struct Listed { Link held; };
+
+      for Each in Nine'Range
+      loop
+         Nine (Each) := new_Class ("Nine" & ada.Strings.fixed.trim (Each'Image, ada.Strings.Left));
+      end loop;
+
+      for Each in Ten'Range
+      loop
+         Ten (Each) := new_Class ("Ten" & ada.Strings.fixed.trim (Each'Image, ada.Strings.Left));
+      end loop;
+
+      for Each in 1 .. 8
+      loop
+         holds (Nine (Each), Whole (Nine (Each + 1)));
+      end loop;
+
+      for Each in 1 .. 9
+      loop
+         holds (Ten (Each), Whole (Ten (Each + 1)));
+      end loop;
+
+      check (    depends_on (Left,   Apart),                                  "a package of a ring of types depends on every other");
+      check (    depends_on (Right,  Apart),                                  "as does each of the ring");
+      check (    depends_on (Linked, Apart),                                  "and a class which points to itself by its pointer type");
+      check (not depends_on (Listed, Apart),                                  "one which does so by a subtype of that is no ring");
+      check (not depends_on (Apart,  Left),                                   "and no package depends on a ring which it has nothing of");
+
+      --  The record of a class is two steps from its package, through its pointer type, so the ninth of the
+      --  classes is ten steps from the first, and the tenth is eleven.
+      --
+      check (not depends_on (Nine (1), Apart),                                "classes which are nine deep are followed to their end");
+      check (    depends_on (Nine (1), Nine (9)),                             "and the last of them is found");
+      check (not depends_on (Nine (2), Nine (1)),                             "from the first to the last alone");
+      check (    depends_on (Ten (1),  Apart),                                "those which are ten deep depend on every other");
+      check (not depends_on (Ten (2),  Apart),                                "but for those which are less deep themselves");
+   end rings_and_depth;
+
+
+   the_context_of_a_package :
+   declare
+      use ada.Strings.fixed,
+          ada.Characters.handling;
+
+      Own     : constant a_Class := new_Class ("Own");
+      Whole_1 : constant a_Class := new_Class ("Solid");          -- Which is used by value.
+      Pointed : constant a_Class := new_Class ("Pointed");        -- Which is only pointed to, and has nothing of this package.
+      Needing : constant a_Class := new_Class ("Needing");        -- Which is only pointed to, and takes a type of this package.
+      Names   : constant array (1 .. 8) of access constant String := [new String'("Zeta"),  new String'("Mid"),   new String'("Alpha"), new String'("Rho"),
+                                                                      new String'("Beta"),  new String'("Omega"), new String'("Eta"),   new String'("Nu")];
+      Ringed  : array (Names'Range) of a_Class;                   -- Which are only pointed to, and lead back here.
+      Ordered : constant array (Names'Range) of Positive := [3, 5, 7, 2, 8, 6, 4, 1];     -- The names in their order.
+
+      the_Context : ada_Context.item := ada_Context.to_Context;
+
+      function Place_of (the_Line : in String;   Within : in String) return Natural
+      is (Index (to_Lower (Within), to_Lower (the_Line)));
+
+   begin
+      the_Dependence.clear;
+      takes (Needing, Own.Level);
+
+      the_Context.add (Whole (Whole_1), is_access => False);
+      the_Context.add (Whole (Pointed), is_access => True);
+      the_Context.add (Whole (Needing), is_access => True);
+
+      for Each in Names'Range
+      loop
+         Ringed (Each) := new_Class (Names (Each).all);
+         the_Context.add (Whole (Ringed (Each)), is_access => True, in_a_Ring => True);
+      end loop;
+
+      declare
+         the_Source : constant String := the_Context.to_Source (Own.Unit, the_Dependence, null_unbounded_String);
+
+         function Place (the_Line : in String) return Natural
+         is (Place_of (the_Line, Within => the_Source));
+
+         in_Order : Boolean := True;
+         Last     : Natural := 0;
+      begin
+         check (Place ("with shapes.Solid;") /= 0 and Place ("limited with shapes.Solid;") = 0,
+                                                                              "a package of a type which is used by value is withed");
+         check (Place ("with shapes.Pointed;") /= 0 and Place ("limited with shapes.Pointed;") = 0,
+                                                                              "as is one which is only pointed to, and has nothing of this one");
+         check (Place ("limited with shapes.Needing;") /= 0,                  "one which depends on this package is given a limited view");
+
+         for Each of Ordered
+         loop
+            declare
+               Here : constant Natural := Place ("limited with shapes." & Names (Each).all & ";");
+            begin
+               in_Order := in_Order and then Here > Last;
+               Last     := Here;
+            end;
+         end loop;
+
+         check (in_Order,                                                     "the packages which are given a limited view are written in the order of their names");
+         check (Place ("limited with shapes.Mid;") < Place ("limited with shapes.Needing;") and Place ("limited with shapes.Needing;") < Place ("limited with shapes.Nu;"),
+                                                                              "whatever the reason for the limited view");
+         check (Place ("with shapes.Pointed;") < Place ("with shapes.Solid;") and Place ("with shapes.Solid;") < Place ("limited with shapes.Alpha;"),
+                                                                              "after those which are withed, which are in that order too");
+         check (the_Context.limited_Withs (Needing.Unit) and not the_Context.limited_Withs (Pointed.Unit),
+                                                                              "and the context says which it gave a limited view");
+      end;
+   end the_context_of_a_package;
+
+   finish;
+end dependence_Test;

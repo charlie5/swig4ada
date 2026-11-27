@@ -1954,6 +1954,7 @@ begin
       run_Unit ("layout");          -- The layout engine: the place of each member of a class or structure.
       run_Unit ("expressions");     -- The value of a C expression, against the value which a C compiler gives.
       run_Unit ("mangling");        -- The symbol of a C++ entity, against the symbol which a C++ compiler gives.
+      run_Unit ("dependence");      -- Which package needs which, and the order in which a context is written.
 
       check_the_layout_Assertions;
       check_the_Bootstrap;
