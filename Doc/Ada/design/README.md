@@ -1,0 +1,20 @@
+# Design record of the Ada module
+
+How each construct of C and C++ is bound, and why: the rule, the fault which led to it, and its date. It was the body of `CLAUDE.md` until 2026-11-27. The rules are filed by what they are about, and the three files of the libraries by where they were found, so a name is best sought in all of them:
+
+```sh
+grep -rn '<function or construct>' Doc/Ada/design
+```
+
+- `generated-output.md` — the family of specs, packages, naming, overloads, limited views, imported modules, warnings, pointer and guard packages, and the comparison with `g++ -fdump-ada-spec`.
+- `classes-and-layout.md` — classes which C++ constructs, constructors and destructors, base classes, the layout engine and its checks, bit-fields, hidden and nested members.
+- `virtual-functions.md` — vtable places and place holders, overriding, `using` declarations, virtual bases, abstract classes, directors.
+- `types-and-templates.md` — registration, `demand_c_Type_for`, typedefs, template instances, pointers to members, arrays, references.
+- `constants-and-variables.md` — C expressions and casts, constants, global and static variables, `%extend` and smart pointer members, default arguments, C++ symbols.
+- `wrapper-and-library.md` — the `_wrap` file, exceptions, `std::string`, the `Lib/ada` files, typemaps.
+- `found-by-libraries-1.md` — LevelDB, pugixml, TagLib, jsoncpp.
+- `found-by-libraries-2.md` — yaml-cpp, tinyxml2.
+- `found-by-libraries-3.md` — Bullet, Assimp.
+- `testsuite-history.md` — what the cases of upstream's suite found, batch by batch, and the baseline's counts.
+
+A change to how a construct is bound is described in the file which it belongs to, and in the user manual, `Doc/Manual/Ada.html`. No file here is to pass 40,000 characters: divide one which does.
