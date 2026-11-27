@@ -1273,6 +1273,7 @@ is
                                                                            & (if has_Parent or never_Constructed then "_storage" else ""),
                                                                            c_type_Map_of_ada_type.Element (Element (Cursor)));
                                     begin
+                                       the_Base.is_base_Class  := True;     -- Which the layout engine places as a base: C++ may use its tail.
                                        the_Base.is_raw_Storage := never_Constructed;
                                        the_ada_Record.add_Component (the_Base);
                                     end;
@@ -1289,7 +1290,8 @@ is
                                          := ada_Variable.new_ada_Variable (to_ada_Identifier (Element (Cursor).Name) & "_storage",
                                                                            c_type_Map_of_ada_type.Element (Element (Cursor)));
                                     begin
-                                       the_Storage.is_raw_Storage := True;
+                                       the_Storage.is_base_Class  := True;     -- (Until 2026-11-27 neither was marked as a base, and each was placed
+                                       the_Storage.is_raw_Storage := True;     -- as a member is, at its whole size: a type extension was not laid out.)
                                        the_ada_Record.add_Component (the_Storage);
                                     end;
                                  end if;

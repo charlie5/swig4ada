@@ -504,6 +504,49 @@ is
 
 
 
+   function fits_its_Class (the_Record : in     ada_Type.composite.a_record.view;
+                            own_Bytes  :    out Natural;
+                            Alignment  :    out Natural) return Boolean
+   is
+      the_Places    : component_Places (1 .. the_Record.component_Count);
+      the_Size      : Natural;
+      the_Alignment : Natural;
+      data_Size     : Natural;
+   begin
+      own_Bytes := 0;
+      Alignment := 0;
+
+      if        the_Record.base_Classes.is_Empty
+        or else not laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size)
+      then
+         return False;
+      end if;
+
+      declare
+         the_Parent    : constant ada_Type.composite.a_record.view := ada_Type.composite.a_record.view (the_Record.base_Classes.first_Element);
+         parent_Places :          component_Places (1 .. the_Parent.component_Count);
+         parent_Size   :          Natural;
+         parent_Align  :          Natural;
+         parent_Data   :          Natural;
+         parent_Bytes  :          Natural;
+         parent_Fitted :          Natural;
+      begin
+         if        not laid_Out (the_Parent, parent_Places, parent_Size, parent_Align, parent_Data)     -- (Which it is, as the class is.)
+           or else (         not the_Parent.base_Classes.is_Empty
+                    and then not fits_its_Class (the_Parent, parent_Bytes, parent_Fitted))              -- The parent is larger than its class.
+           or else the_Size < parent_Size
+         then
+            return False;
+         end if;
+
+         own_Bytes := (the_Size - parent_Size) / 8;
+         Alignment := (if the_Alignment > parent_Align then the_Alignment / 8 else 0);
+         return True;
+      end;
+   end fits_its_Class;
+
+
+
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean
    --
    --  True where GNAT would not lay the record out as C++ does: it has a bit-field, a base class which takes less

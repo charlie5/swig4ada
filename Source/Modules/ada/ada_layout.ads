@@ -41,6 +41,21 @@ is
    -- less than its size. A type extension is left to GNAT, and its members are reached by functions.
 
 
+   function fits_its_Class (the_Record : in     ada_Type.composite.a_record.view;
+                            own_Bytes  :    out Natural;
+                            Alignment  :    out Natural) return Boolean;
+   --
+   -- True for a type extension whose record is written to be of the size of its class: one whose class is laid out
+   -- (it has one parent, and no virtual base in it), and whose parent is of the size of its class in turn.
+   --
+   -- GNAT begins a type extension after the whole of its parent, where C++ begins what the class adds in the unused
+   -- tail of the base, so a record with a component for each member may be larger than the class: an array of them
+   -- then has another stride than C++ gives it. What a class adds is reached by functions of the wrapper, and not
+   -- by its components, so the record need only reserve the bytes which the class has beyond its parent: 'own_Bytes'
+   -- of them, which may be none. 'Alignment' is that of the class, in bytes, where it is more than that of its
+   -- parent, and 0 otherwise.
+
+
    function is_plain_Structure (the_Record : in ada_Type.composite.a_record.view) return Boolean;
    --
    -- True for a plain structure, as C++ lays one out: one whose unused tail a derived class leaves alone.

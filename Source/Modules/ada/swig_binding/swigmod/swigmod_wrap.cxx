@@ -5892,6 +5892,8 @@ extern Language    ada_new_Language_Language()
 
 typedef Dispatcher swig_ada_layout_1;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_1) == 16, "swig4ada: the Ada record of 'Dispatcher' has not the size of its class.")
+typedef Language swig_ada_layout_2;
+SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_2) == 80, "swig4ada: the Ada record of 'Language' has not the size of its class.")
 
 #if defined (__GNUC__) && defined (__cplusplus)
 #  pragma GCC diagnostic pop

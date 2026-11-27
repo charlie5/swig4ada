@@ -380,6 +380,28 @@ is
 
 
 
+   function is_Fitted (the_Record : in ada_Type.composite.a_record.view) return Boolean
+   --
+   --  True for a type extension whose record is written to be of the size of its class (see 'ada_Layout.fits_its_Class').
+   --
+   is
+      own_Bytes : Natural;
+      Alignment : Natural;
+   begin
+      return fits_its_Class (the_Record, own_Bytes, Alignment);
+   end is_Fitted;
+
+
+
+   function own_storage_Name (the_Record : in ada_Type.composite.a_record.view) return String
+   --
+   --  The name of the bytes which a type extension reserves for what its class adds. It names the class, as each
+   --  class of a line of them has its own, and is no name which a member is given ('<member>_storage').
+   --
+   is ("storage_of_" & to_String (the_Record.declaration_Package.ada_Name));
+
+
+
    function ada_Record_private_declaration_Text (Self : in ada_Type.composite.a_record.view) return String
    is
       use ada_type.Vectors,
@@ -542,6 +564,28 @@ is
                then
                   append (the_Source,  NL & "          null;");
                end if;
+
+            elsif is_Fitted (Self)
+            then
+               --  A type extension is of the size of its class: it reserves the bytes which the class has beyond its
+               --  parent, and no more, as what the class adds is reached by functions of the wrapper (see
+               --  'ada_Layout.fits_its_Class'). (Until 2026-11-27 it had a component for each member, after the whole
+               --  of its parent, and was larger than its class where C++ uses the tail of the base: an array of such
+               --  a class had another stride in Ada than in C++.)
+               --
+               declare
+                  own_Bytes : Natural;
+                  Alignment : Natural;
+                  Fits      : constant Boolean := fits_its_Class (Self, own_Bytes, Alignment) with Unreferenced;
+               begin
+                  if own_Bytes = 0
+                  then
+                     append (the_Source,  NL & "          null;");
+                  else
+                     append (the_Source,   NL & "         " & own_storage_Name (Self) & " : aliased interfaces.C.char_array (1 .."
+                                         & Natural'Image (own_Bytes) & ");");
+                  end if;
+               end;
 
             else
                if is_a_Union
@@ -956,7 +1000,15 @@ is
       then
          declare
             the_Record : constant ada_Type.composite.a_record.view := ada_Type.composite.a_record.view (Self);
+            own_Bytes  :          Natural;
+            Alignment  :          Natural;
          begin
+            if         fits_its_Class (the_Record, own_Bytes, Alignment)
+              and then Alignment /= 0
+            then   -- A type extension whose class is aligned to more than its parent is (it adds a 'long double').
+               append (the_Source,  NL & "   for " & the_Record.Name & "'Alignment use" & Natural'Image (Alignment) & ";" & NL);
+            end if;
+
             if needs_Layout (the_Record)
             then
                declare
@@ -2212,7 +2264,11 @@ is
                   with_of_system_Required := True;
                end if;
 
+               --  (The record of a type extension which is of the size of its class has bytes for what the class
+               --  adds, and names the type of no member: 'is_Fitted'.)
+               --
                if         the_Type.all in ada_Type.composite.a_Record.item'Class
+                 and then not is_Fitted (a_Record_view (the_Type))
                  and then (for some Each in 1 .. a_Record_view (the_Type).component_Count
                            => pointed_Class (a_Record_view (the_Type).Components (Each).my_Type) = the_Type)
                then   -- An array of pointers to the record itself is one of addresses (see 'ada_Record_private_declaration_Text').
@@ -2224,6 +2280,7 @@ is
                --  with'ed for it only where the class was virtual).
                --
                if         the_Type.all in ada_Type.composite.a_Record.item'Class
+                 and then not is_Fitted (a_Record_view (the_Type))
                  and then (for some Each in 1 .. a_Record_view (the_Type).component_Count
                            =>          a_Record_view (the_Type).Components (Each).my_Type.resolved_Type /= null
                               and then a_Record_view (the_Type).Components (Each).my_Type.resolved_Type.all in Access_to_Type_class
@@ -2240,8 +2297,10 @@ is
                   declare
                      the_record_Type    : constant ada_Type.composite.a_record.view := a_Record_view (the_Type);
                      the_component_Type :          ada_Type.view;
+                     written_Count      : constant Natural := (if is_Fitted (the_record_Type) then 0     -- Which names the type of none.
+                                                                                               else the_record_Type.component_Count);
                   begin
-                     for Each in 1 .. the_record_Type.component_Count
+                     for Each in 1 .. written_Count
                      loop
                         the_component_Type := the_record_Type.Components (Each).my_Type;
 
@@ -2385,7 +2444,8 @@ is
 
             for each_Type of all_Types
             loop
-               if each_Type.all in ada_Type.composite.a_record.item'Class
+               if         each_Type.all in ada_Type.composite.a_record.item'Class
+                 and then not is_Fitted (ada_Type.composite.a_record.view (each_Type))     -- Whose record names the type of no member.
                then
                   for Each in 1 .. ada_Type.composite.a_record.view (each_Type).component_Count
                   loop
@@ -3380,8 +3440,11 @@ is
       begin
          if        the_Name = ""
            or else (the_Record.component_Count = 0 and then not the_Record.is_Virtual)        -- With no members, there is nothing to misplace (and C gives it no size).
-           or else not the_Record.base_Classes.is_Empty                                       -- A type extension, which is left to GNAT.
-           or else not (Self.all_layout_Checks or else needs_Layout (the_Record))
+           or else (         not the_Record.base_Classes.is_Empty                             -- A type extension which is left to GNAT. One which is
+                    and then not is_Fitted (the_Record))                                      -- written to be of the size of its class is checked
+           or else not (        Self.all_layout_Checks                                        -- always: were that size wrong, an object which Ada
+                        or else needs_Layout (the_Record)                                     -- declares could be smaller than its class.
+                        or else is_Fitted (the_Record))
            or else not laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size)
          then
             return;

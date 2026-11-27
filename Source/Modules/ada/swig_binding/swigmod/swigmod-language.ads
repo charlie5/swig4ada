@@ -4,7 +4,6 @@ with DOHs.const_String_or_char_ptr;
 with Interfaces.C;
 with swig;
 with swig.pointers;
-with swig_Core;
 with swig_Core.Pointers;
 with swigmod.Dispatcher;
 with swigmod.Pointers;
@@ -21,16 +20,7 @@ package swigmod.Language is
    --
 
    type Item is new swigmod.Dispatcher.Item with record
-      none_comparison_storage                       : access swig_Core.String;
-      director_ctor_code_storage                    : access swig_Core.String;
-      director_prot_ctor_code_storage               : access swig_Core.String;
-      director_multiple_inheritance_storage         : aliased Interfaces.C.int;
-      doxygenTranslator_storage : access swigmod.DoxygenTranslator;
-      symtabs_storage                               : access swig_Core.Hash;
-      overloading_storage                           : aliased Interfaces.C.int;
-      protected_and_private_Members_allowed_storage : aliased swig.bool;
-      multiinput_storage                            : aliased Interfaces.C.int;
-      cplus_runtime_storage                         : aliased Interfaces.C.int;
+      storage_of_Language : aliased Interfaces.C.char_array (1 .. 64);
    end record;
 
    pragma Import (CPP, Entity => Item);

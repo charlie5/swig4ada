@@ -19,7 +19,7 @@ package class_example.Square is
 
 type Item is new class_example.Shape.item with
       record
-         width_storage : aliased interfaces.c.double;
+         storage_of_Square : aliased interfaces.C.char_array (1 .. 8);
       end record;
 
 
