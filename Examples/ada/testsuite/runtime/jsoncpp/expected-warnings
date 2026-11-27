@@ -1,3 +1,2 @@
 value.h:872: Warning 861: Unable to bind the array type 'size_t*[]', as its element type is not known.
 value.h:872: Warning 861: Unable to bind the pointer type 'size_t**', as the type it points to is not known.
-example.i:1: Warning 862: Unable to lay out 'jsoncpp.StyledStreamWriter' as C++ does, as the size of one of its members is not known. Its record may not match the layout of its class.

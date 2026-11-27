@@ -59,8 +59,8 @@ inline int name_of        (Label* l)    { return l->name (); }
 inline int text_of        (Label* l)    { return l->text (); }
 
 /* A class with virtual functions whose parent is a base which it does not inherit virtually, and which has a
-   virtual base too. GNAT lays its record out, as a type extension, so the virtual base is storage, which is no
-   smaller than C++ takes for it, and is reached by 'as_Port'. */
+   virtual base too. Its record is a type extension, of the size of its class, and the virtual base is reached by
+   'as_Port'. */
 struct Port  { int port;   Port  () : port (10)  {}  virtual ~Port  () {}  virtual int open  () { return 1; } };
 struct Plug  { int plug;   Plug  () : plug (20)  {}  virtual ~Plug  () {}  virtual int fit   () { return 2; } };
 struct Cable : Plug, virtual Port {
@@ -76,3 +76,79 @@ inline int length_of (Cable* c)  { return c->length; }
 inline int open_of   (Cable* c)  { return c->open (); }
 inline int fit_of    (Plug*  p)  { return p->fit (); }
 inline int open_port (Port*  p)  { return p->open (); }
+
+
+/* Classes with virtual functions which are derived from one that has a virtual base in it. Each is a type extension,
+   whose record is of the size of its class: C++ has what the class adds in the tail of the part of its base which
+   is not the virtual bases, and each virtual base after all else, once. */
+
+struct Reel : Cable {                          /* Its parent has a parent, and a virtual base. */
+  long turns;
+  char side;
+  Reel () : turns (40), side ('r') {}
+  virtual int signal () { return 44; }
+};
+
+struct Drum : Reel {                           /* And one further, whose member lies in the tail of 'Reel'. */
+  char mark;
+  Drum () : mark ('d') {}
+};
+
+struct Tile : Square {                         /* Its parent has a virtual base, and no parent. */
+  int grout;
+  Tile () : grout (2) {}
+  virtual int corners () { return 5; }
+};
+
+struct Frame  : virtual Shape { int width;  Frame () : width (3) {} };
+struct Window : Square, Frame {                /* Two bases, which share the one 'Shape'. */
+  int panes;
+  Window () : panes (6) {}
+};
+
+struct Badge : Label {                         /* Its parent shares the pointer of a virtual base. */
+  char pin;
+  Badge () : pin ('p') {}
+};
+
+struct Inked { long ink;  char tint;  Inked () : ink (5), tint ('t') {} };
+struct Stamp : virtual Named, Inked {          /* Its parent is a virtual base, and it has a base of which C++ uses the tail. */
+  char seal;
+  Stamp () : seal ('s') {}
+};
+
+struct Spool {                                 /* An object of such a class, as a member. */
+  char tag;
+  Reel reel;
+  int  after;
+  Spool () : tag ('s'), after (9) {}
+};
+
+inline int size_of_cable  ()   { return sizeof (Cable); }
+inline int size_of_reel   ()   { return sizeof (Reel); }
+inline int size_of_drum   ()   { return sizeof (Drum); }
+inline int size_of_tile   ()   { return sizeof (Tile); }
+inline int size_of_window ()   { return sizeof (Window); }
+inline int size_of_badge  ()   { return sizeof (Badge); }
+inline int size_of_stamp  ()   { return sizeof (Stamp); }
+inline int size_of_spool  ()   { return sizeof (Spool); }
+
+inline Reel* three_reels ()
+{
+  static Reel the_reels [3];
+  the_reels [0].turns = 50;  the_reels [1].turns = 51;  the_reels [2].turns = 52;
+  the_reels [1].port  = 61;
+  return the_reels;
+}
+
+inline long turns_of            (Reel* r)     { return r->turns; }
+inline int  mark_of             (Drum* d)     { return d->mark; }
+inline int  grout_of            (Tile* t)     { return t->grout; }
+inline int  panes_of            (Window* w)   { return w->panes; }
+inline int  width_of            (Frame* f)    { return f->width; }
+inline int  sides_through_frame (Window* w)   { return static_cast<Frame*> (w)->sides; }
+inline int  pin_of              (Badge* b)    { return b->pin; }
+inline int  seal_of             (Stamp* s)    { return s->seal; }
+inline long ink_of              (Stamp* s)    { return s->ink; }
+inline int  spool_after         (Spool* s)    { return s->after; }
+inline long spool_turns         (Spool* s)    { return s->reel.turns; }

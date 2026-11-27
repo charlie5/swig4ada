@@ -1,9 +1,13 @@
 example.h:11: Warning 863: Unable to evaluate the value 'twice(3)' of the enumeration literal 'One', which is given the value 0.
 example.h:13: Warning 861: Unable to bind the constant 'ODD', as its value ((1/0)) is not one which Ada can state.
-example.h:9: Warning 862: The class 'Derived' has virtual functions, a base class which it does not inherit virtually and one which it does, or a base which does: its record is a type extension which GNAT lays out, with storage for each virtual base which is no less than C++ takes, and each is reached by 'as_<base>' alone. The layout of its record does not match that of the class.
 example.h:22: Warning 862: The base class 'Box<(int)>' of class 'Holder' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:25: Warning 862: The member 'box' of class 'Keeper' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:23: Warning 862: The member 'box' of class 'Owner' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:21: Warning 862: The member 'box' of class 'Boxed' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:15: Warning 861: Unable to bind the type 'Box<(int)>', which is not known.
 example.h:16: Warning 861: Unable to bind the function 'take', as the type 'Box<(int)>' of its parameter 'b' is not known.
 example.h:15: Warning 861: Unable to bind the function 'make_box', as its result type 'Box<(int)>' is not known.
+example.h:25: Warning 861: Unable to bind the function 'set_box' of class 'Keeper', as one of its types is not known.
+example.h:25: Warning 861: Unable to bind the function 'box' of class 'Keeper', as one of its types is not known.
+example.i:1: Warning 862: Unable to lay out 'warnings.Keeper' as C++ does. Its record is a type extension which GNAT lays out, and may not be of the size of its class, so that an array of them has not the stride which C++ gives it.
+example.i:1: Warning 862: Unable to lay out 'warnings.Outer' as C++ does, as the size of one of its members is not known, or its bases are not as its record has them. Its record may not match the layout of its class.

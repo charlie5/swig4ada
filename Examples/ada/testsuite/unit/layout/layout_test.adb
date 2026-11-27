@@ -50,16 +50,24 @@ is
    end new_Record;
 
 
-   procedure add (To : in Records.view;   Name      : in String;
-                                          of_Type   : in ada_Type.view;
-                                          Bits      : in Integer := ada_Variable.undefined_Bitfield;
-                                          is_a_Base : in Boolean := False)
+   procedure add (To : in Records.view;   Name              : in String;
+                                          of_Type           : in ada_Type.view;
+                                          Bits              : in Integer := ada_Variable.undefined_Bitfield;
+                                          is_a_Base         : in Boolean := False;
+                                          is_a_virtual_Base : in Boolean := False)
    is
       the_Component : constant ada_Variable.view := ada_Variable.new_ada_Variable (+Name, of_Type);
    begin
-      the_Component.bit_Field     := Bits;
-      the_Component.is_base_Class := is_a_Base;
+      the_Component.bit_Field       := Bits;
+      the_Component.is_base_Class   := is_a_Base or is_a_virtual_Base;
+      the_Component.is_virtual_Base := is_a_virtual_Base;
       To.add_Component (the_Component);
+
+      if is_a_virtual_Base
+      then   -- As the transformer tells the record of each base which its class inherits virtually.
+         To.has_virtual_Bases;
+         To.add_virtual_Base (of_Type);
+      end if;
    end add;
 
 
@@ -237,7 +245,9 @@ begin
       the_Wide    : constant Records.view := new_Record ("Wide");        -- class Wide   : public Gate   { double span; };
       the_Vault   : constant Records.view := new_Record ("Vault");       -- class Vault  : public Wide   { char lock;  int code; };
       the_Great   : constant Records.view := new_Record ("Great");       -- class Great  : public Gate   { long double weight; };
-      the_Shared  : constant Records.view := new_Record ("Shared");      -- class Shared : public Gate, virtual Other { int more; };
+      the_Other   : constant Records.view := new_Record ("Other");       -- class Other   { int o;  virtual ~Other (); };
+      the_Shared  : constant Records.view := new_Record ("Shared");      -- class Shared  : public Gate, virtual Other { int more; };
+      the_Further : constant Records.view := new_Record ("Further");     -- class Further : public Shared { char far; };
       own_Bytes   : Natural;
       own_Align   : Natural;
    begin
@@ -261,10 +271,19 @@ begin
       the_Great.has_virtual_Members;
       the_Great.add_Base (the_Gate.all'Access);
 
-      add (the_Shared, "more_storage", Int);
+      add (the_Other, "o", Int);
+      the_Other.has_virtual_Members;
+
+      add (the_Shared, "more_storage",  Int);
+      add (the_Shared, "Other_storage", the_Other.all'Access, is_a_virtual_Base => True);
       the_Shared.has_virtual_Members;
-      the_Shared.has_virtual_Bases;
       the_Shared.add_Base (the_Gate.all'Access);
+
+      add (the_Further, "far_storage", Char);     -- The record of its parent has the storage of the virtual base.
+      the_Further.has_virtual_Members;
+      the_Further.has_virtual_Bases;
+      the_Further.add_virtual_Base (the_Other.all'Access);
+      the_Further.add_Base (the_Shared.all'Access);
 
       check (not fits_its_Class (the_Gate, own_Bytes, own_Align),             "a class with no parent is no type extension");
 
@@ -280,8 +299,94 @@ begin
       check (fits_its_Class (the_Great, own_Bytes, own_Align),                "one whose member is aligned to more than its parent fits its class");
       check (own_Bytes = 16 and own_Align = 16,                               "and is given the alignment of its class");
 
-      check (not fits_its_Class (the_Shared, own_Bytes, own_Align),           "one with a virtual base is left to GNAT");
+      check (fits_its_Class (the_Shared, own_Bytes, own_Align),               "one with a virtual base fits its class");
+      check (own_Bytes = 16,                                                  "and reserves its member, in the tail of its parent, and the virtual base after it");
+
+      check (fits_its_Class (the_Further, own_Bytes, own_Align),              "one which is derived from that one does too, whose virtual base is further on");
+      check (own_Bytes = 8,                                                   "and reserves what its class has beyond that one");
    end a_type_extension_of_the_size_of_its_class;
+
+   a_parent_which_is_a_virtual_base :     -- The pointer which a class shares with a virtual base that has nothing else.
+   declare
+      the_Tag        : constant Records.view := new_Record ("Tag");         -- class Tag     { virtual ~Tag (); };
+      the_Marked     : constant Records.view := new_Record ("Marked");      -- class Marked  : virtual Tag    { int n; };
+      the_Stamped    : constant Records.view := new_Record ("Stamped");     -- class Stamped : public Marked  { int s; };
+      the_Outer      : constant Records.view := new_Record ("Outer");       -- class Outer   : virtual Marked { int x; };
+      marked_Places  : component_Places (1 .. 1);
+      stamped_Places : component_Places (1 .. 1);
+      outer_Places   : component_Places (1 .. 3);
+      own_Bytes      : Natural;
+      own_Align      : Natural;
+   begin
+      the_Tag.has_virtual_Members;
+
+      add (the_Marked, "n_storage", Int);
+      the_Marked.has_virtual_Members;
+      the_Marked.has_virtual_Bases;
+      the_Marked.add_virtual_Base (the_Tag.all'Access);
+      the_Marked.add_Base (the_Tag.all'Access);     -- Its parent, which it inherits virtually.
+      the_Marked.parent_is_Virtual;
+
+      check (laid_Out (the_Marked, marked_Places, Size, Alignment, data_Size),   "a class whose parent is a virtual base with nothing but its pointer is laid out");
+      check (marked_Places (1).First = 64 and Size = 128,                         "its member follows the pointer, which the two share");
+      check (fits_its_Class (the_Marked, own_Bytes, own_Align),                   "and its record fits its class");
+      check (own_Bytes = 8,                                                       "with that member beyond its parent");
+
+      add (the_Stamped, "s_storage", Int);
+      the_Stamped.has_virtual_Members;
+      the_Stamped.has_virtual_Bases;
+      the_Stamped.add_virtual_Base (the_Tag.all'Access);
+      the_Stamped.add_Base (the_Marked.all'Access);
+
+      check (laid_Out (the_Stamped, stamped_Places, Size, Alignment, data_Size),  "a class which is derived from that one is laid out");
+      check (stamped_Places (1).First = 96,                                       "its member lies in the tail of its parent");
+      check (Size = 128,                                                          "and the virtual base has no place of its own, as the parent shares its pointer");
+      check (fits_its_Class (the_Stamped, own_Bytes, own_Align),                  "so its record fits its class");
+      check (own_Bytes = 0,                                                       "and reserves nothing");
+
+      add (the_Outer, "x",              Int);
+      add (the_Outer, "Marked_storage", the_Marked.all'Access, is_a_virtual_Base => True);
+      add (the_Outer, "Tag_storage",    the_Tag.all'Access,    is_a_virtual_Base => True);
+      the_Outer.has_virtual_Members;
+
+      --  C++ has 'Outer' share the pointer of 'Tag', which it takes from 'Marked'. 'Tag' is not the parent of its
+      --  type, as the class does not inherit it itself, so the type is not that of its class.
+      --
+      check (not laid_Out (the_Outer, outer_Places, Size, Alignment, data_Size),  "a class which shares the pointer of a virtual base that is not its parent is not laid out");
+   end a_parent_which_is_a_virtual_base;
+
+   a_virtual_base_which_a_base_shares_its_pointer_with :
+   declare
+      the_V0   : constant Records.view := new_Record ("V0");     -- struct V0 { int a; };
+      the_N    : constant Records.view := new_Record ("N");      -- struct N  : virtual V0 {};
+      the_A    : constant Records.view := new_Record ("A");      -- struct A  : virtual N  { int x; };
+      the_D    : constant Records.view := new_Record ("D");      -- struct D  : A          { int d; };
+      a_Places : component_Places (1 .. 3);
+      d_Places : component_Places (1 .. 4);
+   begin
+      add (the_V0, "a", Int);
+
+      add (the_N, "V0", the_V0.all'Access, is_a_virtual_Base => True);
+
+      add (the_A, "x",  Int);
+      add (the_A, "N",  the_N.all'Access,  is_a_virtual_Base => True);
+      add (the_A, "V0", the_V0.all'Access, is_a_virtual_Base => True);
+
+      check (laid_Out (the_A, a_Places, Size, Alignment, data_Size),          "a class whose virtual base has nothing but its pointer is laid out");
+      check (a_Places (2).First = 0 and a_Places (1).First = 64,              "that base is at its start, where the two share the pointer, and its member follows");
+      check (a_Places (3).First = 96 and Size = 128,                          "and the other virtual base is last");
+
+      add (the_D, "A",  the_A.all'Access,  is_a_Base => True);
+      add (the_D, "d",  Int);
+      add (the_D, "N",  the_N.all'Access,  is_a_virtual_Base => True);
+      add (the_D, "V0", the_V0.all'Access, is_a_virtual_Base => True);
+
+      check (laid_Out (the_D, d_Places, Size, Alignment, data_Size),          "a class which is derived from that one is laid out");
+      check (d_Places (1).First = 0 and d_Places (1).Size = 96,               "its base takes the part of it which is not its virtual bases");
+      check (d_Places (2).First = 96,                                         "its member follows");
+      check (d_Places (3).Size = 0,                                           "the virtual base which its base shares a pointer with has no place of its own");
+      check (d_Places (4).First = 128 and Size = 192,                         "and the other is last, in a class of the size of C++");
+   end a_virtual_base_which_a_base_shares_its_pointer_with;
 
    finish;
 end layout_Test;

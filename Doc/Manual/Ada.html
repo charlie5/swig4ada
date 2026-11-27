@@ -95,13 +95,14 @@ standard library, GNU libstdc++).
 
 
 <ul>
-<li>A class with virtual functions which inherits a base class <em>virtually</em>, and also
-has a base with virtual functions which it does not inherit virtually, is bound with a
-warning: its record is a type extension, which GNAT lays out, with storage for its virtual
-base which is no smaller than C++ takes, and the base is reached by <tt>as_&lt;base&gt;</tt>
-alone. Any other class with a virtual base has the layout of its class (see
+<li>A class with a virtual base has the layout of its class (see
 <a href="#Ada_layout">Layout</a>), but no type may be derived in Ada from one with virtual
 functions.
+A class with virtual functions which C++ has share the pointer to its table with a virtual
+base that it does not inherit itself (<tt>struct X : virtual M</tt>, where
+<tt>M : virtual Tag</tt> and <tt>Tag</tt> has nothing but virtual functions) is bound with a
+warning that its record is not laid out: its virtual functions are not where C++ has them
+either, and must not be called from Ada.
 <li>Of several base classes which have virtual functions, the first is the parent of
 the Ada type. The others are reached through a function (see
 <a href="#Ada_inheritance">Inheritance</a>), and a function which overrides one of theirs
@@ -972,9 +973,10 @@ reserves the bytes which the class has beyond its base class
 none (<tt>with null record</tt>).
 The record is so of the size of its class, and an array of such objects
 (<tt>Circle.Item_Array</tt>) is laid out as C++ has it.
-A class which inherits a base class virtually, or one with a member whose size is not
-known, still has a component for each member (<tt>radius_storage</tt>), which only
-reserves the storage, and its record may be larger than the class.
+This is so for a class with a virtual base in it too.
+A class with a member whose size is not known still has a component for each member
+(<tt>radius_storage</tt>), which only reserves the storage; its record may not be of the
+size of its class, and a warning says so.
 A member of another class which is an object of a class of either kind
 (<tt>Circle rim;</tt>) is bytes of the size of the class, <tt>rim_storage</tt>, and is
 reached by a function, <tt>rim (Self)</tt>, which returns a pointer to it.
@@ -1400,6 +1402,17 @@ the parent of the type, as for single inheritance. C++ finds the virtual base th
 table of the object, which an object that Ada declares has from C++; a type derived from the
 class in Ada would have a table which GNAT makes, in which C++ does not find it, so the spec
 says ahead of the type that none may be derived, and no director is made for it.
+</p>
+
+<p>
+A class with virtual functions which is derived from one with a virtual base, or which has
+a virtual base beside its parent (<tt>struct Cable : Plug, virtual Port</tt>), is a type
+extension like any other: its record reserves the bytes which the class has beyond its
+parent, its virtual bases among them, and is of the size of the class.
+Its members are read and written through functions, and each of its virtual bases is
+reached by <tt>as_&lt;base&gt;</tt> of the class which inherits it
+(<tt>Cable.as_Port (the_Reel'Access)</tt>, for a class which is derived from
+<tt>Cable</tt>).
 </p>
 
 <p>
