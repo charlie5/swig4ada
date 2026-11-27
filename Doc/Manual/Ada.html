@@ -935,7 +935,7 @@ public:
 package shapes.Circle is
 
    type Item is new shapes.Shape.Item with record
-      radius_storage : aliased Interfaces.C.double;
+      storage_of_Circle : aliased Interfaces.C.char_array (1 .. 8);
    end record;
    pragma Import (CPP, Entity =&gt; Item);
 
@@ -956,13 +956,18 @@ package shapes.Circle is
 C++ may place the members which a derived class adds within the unused end of its base
 class, where GNAT cannot place the components of a type extension.
 So a member which such a class adds is read and written through a pair of functions
-(<tt>radius</tt> and <tt>set_radius</tt>), and its component, renamed
-<tt>radius_storage</tt>, only reserves the storage: it must not be used.
-The Ada record of such a class may therefore be larger than the class.
-A member of another class which is an object of it (<tt>Circle rim;</tt>) is for that
-reason bytes of the size of the class, <tt>rim_storage</tt>, so that the members after
-it are where C++ has them, and is reached by a function, <tt>rim (Self)</tt>, which
-returns a pointer to it.
+(<tt>radius</tt> and <tt>set_radius</tt>), and the record has no component for it: it
+reserves the bytes which the class has beyond its base class
+(<tt>storage_of_Circle</tt>), which must not be used, or nothing where the class has
+none (<tt>with null record</tt>).
+The record is so of the size of its class, and an array of such objects
+(<tt>Circle.Item_Array</tt>) is laid out as C++ has it.
+A class which inherits a base class virtually, or one with a member whose size is not
+known, still has a component for each member (<tt>radius_storage</tt>), which only
+reserves the storage, and its record may be larger than the class.
+A member of another class which is an object of a class of either kind
+(<tt>Circle rim;</tt>) is bytes of the size of the class, <tt>rim_storage</tt>, and is
+reached by a function, <tt>rim (Self)</tt>, which returns a pointer to it.
 </p>
 
 <p>

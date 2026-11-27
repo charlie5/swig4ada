@@ -22,6 +22,7 @@ with
      virtual_classes.Door,
      virtual_classes.House,
      virtual_classes.Chest,
+     virtual_classes.Street,
 
      swig.Pointers,
 
@@ -381,6 +382,37 @@ begin
       House.destruct (the_House);
       Chest.destruct (the_Chest);
    end a_member_whose_class_is_larger_in_Ada;
+
+   a_type_extension_of_the_size_of_its_Class :
+   declare
+      the_Street : aliased Street.Item := Street.construct;
+
+      the_Doors  : Door.Item_Array (0 .. 2);     -- Those which C++ has, one after another.
+      pragma Import (Ada, the_Doors);
+      for the_Doors'Address use three_doors.all'Address;
+   begin
+      --  The record of a class which is derived from one with virtual functions reserves the bytes which the class
+      --  has beyond its parent, and no more. (Until 2026-11-27 it had a component for each member, after the whole
+      --  of its parent, and 'Door' was of 24 bytes where its class is of 16: the second of several was read eight
+      --  bytes beyond its place.)
+      --
+      check (int (Door.Item'Object_Size / 8) = size_of_door,             "the record of a class whose member lies in the tail of its base has the size of the class");
+      check (int (Door.Item_Array'Component_Size / 8) = size_of_door,    "and an array of them has the stride of C++");
+      check (the_Doors (0).bars = 20,                                    "the first of several which C++ has is read");
+      check (the_Doors (1).bars = 21 and the_Doors (2).bars = 22,        "and so are those after it, each in its place");
+      check (the_Doors (2).kind = 2,                                     "each of which dispatches");
+
+      check (int (Street.Item'Object_Size / 8) = size_of_street,         "a class with an array of them as a member has the size of C++");
+      check (the_Street.number = 5,                                      "and the member after the array is where C++ has it");
+      check (the_Street.doors (1).bars = 11 and the_Street.doors (2).bars = 12,   "the elements of that array are read, each in its place");
+
+      Door.set_bars (the_Street.doors (2), 120);
+      the_Street.number := 50;
+      check (street_bars (the_Street'unchecked_Access, 2) = 120,         "C++ reads what Ada wrote to one of them");
+      check (street_number (the_Street'unchecked_Access) = 50,           "and what Ada wrote after them");
+
+      Street.destruct (the_Street);
+   end a_type_extension_of_the_size_of_its_Class;
 
    finish;
 end Tester;

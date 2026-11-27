@@ -315,6 +315,28 @@ inline int house_rooms   (House* h)    { return h->rooms; }
 inline int house_bars    (House* h)    { return h->front.bars; }
 
 
+/* Several objects of such a class, one after another: the Ada record of the class is of the size of the class, as it
+   reserves no more than the class has beyond its parent, so an array of them has the stride which C++ gives it. */
+
+class Street {
+public:
+  Door doors [3];
+  int  number;
+  Street () : number (5) { doors [0].bars = 10;  doors [1].bars = 11;  doors [2].bars = 12; }
+};
+
+inline Door* three_doors ()
+{
+  static Door the_doors [3];
+  the_doors [0].bars = 20;  the_doors [1].bars = 21;  the_doors [2].bars = 22;
+  return the_doors;
+}
+
+inline int size_of_street ()            { return sizeof (Street); }
+inline int street_number  (Street* s)   { return s->number; }
+inline int street_bars    (Street* s, int which)   { return s->doors [which].bars; }
+
+
 /* A member which is storage alone, as Ada cannot construct its class, after a member of one byte: C++ aligns it as
    its class is aligned, which bytes are not. */
 

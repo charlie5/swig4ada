@@ -228,5 +228,60 @@ begin
       check (needs_Layout (the_House),                                        "which needs a clause, as bytes are not aligned as the class is");
    end a_class_which_is_derived_from_a_virtual_one;
 
+   a_type_extension_of_the_size_of_its_class :     -- What the record of a type extension reserves beyond its parent.
+   declare
+      long_Double : constant ada_Type.view := Integers.new_Item (C_p, +"long_double").all'Access;
+
+      the_Gate    : constant Records.view := new_Record ("Gate");        -- class Gate { int width;  virtual ~Gate (); };
+      the_Door    : constant Records.view := new_Record ("Door");        -- class Door   : public Gate   { int bars; };
+      the_Wide    : constant Records.view := new_Record ("Wide");        -- class Wide   : public Gate   { double span; };
+      the_Vault   : constant Records.view := new_Record ("Vault");       -- class Vault  : public Wide   { char lock;  int code; };
+      the_Great   : constant Records.view := new_Record ("Great");       -- class Great  : public Gate   { long double weight; };
+      the_Shared  : constant Records.view := new_Record ("Shared");      -- class Shared : public Gate, virtual Other { int more; };
+      own_Bytes   : Natural;
+      own_Align   : Natural;
+   begin
+      add (the_Gate, "width", Int);
+      the_Gate.has_virtual_Members;
+
+      add (the_Door, "bars_storage", Int);
+      the_Door.has_virtual_Members;
+      the_Door.add_Base (the_Gate.all'Access);
+
+      add (the_Wide, "span_storage", Double);
+      the_Wide.has_virtual_Members;
+      the_Wide.add_Base (the_Gate.all'Access);
+
+      add (the_Vault, "lock_storage", Char);
+      add (the_Vault, "code_storage", Int);
+      the_Vault.has_virtual_Members;
+      the_Vault.add_Base (the_Wide.all'Access);
+
+      add (the_Great, "weight_storage", long_Double);
+      the_Great.has_virtual_Members;
+      the_Great.add_Base (the_Gate.all'Access);
+
+      add (the_Shared, "more_storage", Int);
+      the_Shared.has_virtual_Members;
+      the_Shared.has_virtual_Bases;
+      the_Shared.add_Base (the_Gate.all'Access);
+
+      check (not fits_its_Class (the_Gate, own_Bytes, own_Align),             "a class with no parent is no type extension");
+
+      check (fits_its_Class (the_Door, own_Bytes, own_Align),                 "a type extension whose member lies in the tail of its base fits its class");
+      check (own_Bytes = 0 and own_Align = 0,                                 "and reserves nothing beyond its parent");
+
+      check (fits_its_Class (the_Wide, own_Bytes, own_Align),                 "one whose member is beyond its base fits its class");
+      check (own_Bytes = 8,                                                   "and reserves the bytes of that member");
+
+      check (fits_its_Class (the_Vault, own_Bytes, own_Align),                "one which is derived from another which fits does too");
+      check (own_Bytes = 8,                                                   "and reserves what its class has beyond that one, to its alignment");
+
+      check (fits_its_Class (the_Great, own_Bytes, own_Align),                "one whose member is aligned to more than its parent fits its class");
+      check (own_Bytes = 16 and own_Align = 16,                               "and is given the alignment of its class");
+
+      check (not fits_its_Class (the_Shared, own_Bytes, own_Align),           "one with a virtual base is left to GNAT");
+   end a_type_extension_of_the_size_of_its_class;
+
    finish;
 end layout_Test;
