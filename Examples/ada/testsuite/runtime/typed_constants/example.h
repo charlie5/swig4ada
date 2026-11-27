@@ -1,0 +1,107 @@
+/* Constants whose values depend on the types in which C works them out, and on the type which each is declared with.
+   Beside each is a function which returns its value as the compiler has it. */
+
+#define INTEGER_OF(NAME)   inline long long   integer_of_##NAME () { return (long long)   (NAME); }
+#define REAL_OF(NAME)      inline double      real_of_##NAME    () { return (double)      (NAME); }
+#define LONG_REAL_OF(NAME) inline long double long_real_of_##NAME () { return (long double) (NAME); }
+
+
+/* A '#define' has the value which C gives its expression, each operation of which is worked out in the type of its
+   operands. */
+
+#define UNSIGNED_DIVISION     (-1 / 2u)                           /* -1 is made unsigned: 2147483647. */
+#define WRAPPED_SUM           (0xFFFFFFFF + 1)                    /* Which wraps: 0. */
+#define HALF_OF_A_DIFFERENCE  ((1u - 2) / 2)                      /* 2147483647. */
+#define ALL_ONES_IS_MINUS_ONE (-1 == 0xFFFFFFFF)                  /* Which it is, as an unsigned. */
+#define CAST_WITHIN           ((int) ((double) 7 / 2 * 2))        /* The division is real: 7. */
+#define A_THIRD               ((double) 1 / 3)                    /* A real number, which a cast makes of an integer. */
+#define OCTAL_BY_A_REAL       (010 * 1.5)                         /* 12.0. */
+#define BYTE_BY_A_REAL        ((unsigned char) 300 * 1.0)         /* 44.0. */
+#define UNSIGNED_BY_A_REAL    ((unsigned) -1 * 1.0)               /* 4294967295.0. */
+#define SUM_OF_SHORTS         ((short) 30000 + (short) 30000)     /* Each is made an 'int': 60000. */
+#define TWICE_AN_UNSIGNED     (2 * (unsigned) -1)                 /* 4294967294. */
+#define GUARDED               (0 && (1 / 0))                      /* Whose right is not worked out. */
+#define HALF                  .5                                  /* Real numbers which Ada writes otherwise. */
+#define FIVE                  5.
+#define A_HUNDRED             1.e2
+#define TWELVE                0x1.8p3
+
+INTEGER_OF (UNSIGNED_DIVISION)       INTEGER_OF (WRAPPED_SUM)          INTEGER_OF (HALF_OF_A_DIFFERENCE)
+INTEGER_OF (ALL_ONES_IS_MINUS_ONE)   INTEGER_OF (CAST_WITHIN)          INTEGER_OF (SUM_OF_SHORTS)
+INTEGER_OF (TWICE_AN_UNSIGNED)       INTEGER_OF (GUARDED)
+REAL_OF    (A_THIRD)                 REAL_OF    (OCTAL_BY_A_REAL)      REAL_OF    (BYTE_BY_A_REAL)
+REAL_OF    (UNSIGNED_BY_A_REAL)      REAL_OF    (HALF)                 REAL_OF    (FIVE)
+REAL_OF    (A_HUNDRED)               REAL_OF    (TWELVE)
+
+
+/* A constant which is declared with a type has its value converted to that type. */
+
+const int                all_ones_as_an_int    = 0xFFFFFFFF;      /* -1. */
+const int                the_top_bit           = 1 << 31;         /* The least 'int'. */
+const unsigned long      all_ones_widened      = ~0u;             /* 4294967295. */
+const long               minus_one_unsigned    = -1u;             /* 4294967295. */
+const unsigned long long all_ones_of_64        = -1;              /* 18446744073709551615. */
+const short              all_ones_as_a_short   = 0xFFFF;          /* -1. */
+const unsigned char      three_hundred         = 300;             /* 44. */
+const bool               five_is_true          = 5;               /* true. */
+const int                truncated             = 2.9;             /* 2. */
+const int                chosen                = sizeof (long) == 8 ? 64 : 32;     /* A conditional. */
+const float              three_tenths          = 0.1 * 3;         /* Worked out in 'double', and rounded to 'float'. */
+const float              a_tenth               = 0.1f;
+const float              three_tenths_of_float = a_tenth * 3;     /* Worked out in 'float'. */
+const long double        a_long_third          = 1.0L / 3;        /* Worked out in 'long double'. */
+const double             a_third_rounded       = 1.0L / 3;        /* And rounded to 'double'. */
+
+INTEGER_OF (all_ones_as_an_int)      INTEGER_OF (the_top_bit)          INTEGER_OF (minus_one_unsigned)
+INTEGER_OF (all_ones_as_a_short)     INTEGER_OF (three_hundred)        INTEGER_OF (five_is_true)
+INTEGER_OF (truncated)               INTEGER_OF (chosen)
+REAL_OF    (three_tenths)            REAL_OF    (three_tenths_of_float) REAL_OF   (a_third_rounded)
+LONG_REAL_OF (a_long_third)
+
+inline unsigned long      value_of_all_ones_widened () { return all_ones_widened; }
+inline unsigned long long value_of_all_ones_of_64   () { return all_ones_of_64; }
+
+
+/* A name is sought in the scope of the constant which names it: two constants of one name, in two namespaces. */
+
+namespace first  { const double scale = 1.5; }
+namespace second { const double scale = 2.5; }
+namespace first  { const double twice_the_first  = scale * 2; }     /* 3.0. */
+namespace second { const double twice_the_second = scale * 2; }     /* 5.0. */
+
+inline double real_of_twice_the_first  () { return first ::twice_the_first; }
+inline double real_of_twice_the_second () { return second::twice_the_second; }
+
+
+/* A static member which is a constant is known to a later value of its class. */
+
+struct Limits
+{
+   static const     int    count = 3;
+   static constexpr double below = (count) - 2.5;     /* A name in brackets ahead of a sign is no cast: 0.5. */
+   static const     int    fewer = count - 1;         /* 2. */
+   enum { most = count * 2 };                         /* 6. */
+   int items [count];                                 /* Of 3. */
+};
+
+inline double real_of_below    () { return Limits::below; }
+inline int    integer_of_fewer () { return Limits::fewer; }
+inline int    integer_of_most  () { return Limits::most; }
+inline int    length_of_items  () { return (int) (sizeof (Limits::items) / sizeof (int)); }
+
+
+/* A literal of an enumeration has the value which C gives it, in the type of the enumeration. */
+
+enum Masks : unsigned { no_bits = 0, all_bits = ~0u, low_bits = 0xFFFF };
+
+inline unsigned value_of_all_bits ()            { return all_bits; }
+inline bool     is_all_bits       (Masks m)     { return m == all_bits; }
+inline Masks    the_low_bits      ()            { return low_bits; }
+
+
+/* A default argument is converted to the type of its parameter. */
+
+inline int       byte_of   (unsigned char c = 300)                   { return c; }       /* 44. */
+inline double    scaled    (double d = (Limits::count) - 1.0)        { return d; }       /* 2.0. */
+inline long long widened   (long long w = ~0u)                       { return w; }       /* 4294967295. */
+inline int       narrowed  (short s = 0xFFFF)                        { return s; }       /* -1. */

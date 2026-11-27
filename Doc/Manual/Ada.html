@@ -342,7 +342,10 @@ A default argument which the interface file gives a function of C, or one of C++
 <tt>%feature("compactdefaultargs")</tt>, is the default of the parameter in Ada, where it is a
 number, a character, a <tt>bool</tt>, a null pointer or a literal of an enumeration that can be
 worked out (<tt>Mode m = Fast</tt> gives <tt>m : in Mode := Mode'Enum_Val (5)</tt>, by the
-value of the literal), so that the caller may leave it out:
+value of the literal), so that the caller may leave it out.
+It is worked out as the value of a constant is (below), and converted to the type of the
+parameter as C converts it: <tt>unsigned char c = 300</tt> has a default of 44, and
+<tt>unsigned u = -1</tt> one of 4294967295.
 </p>
 
 <div class="code"><pre>
@@ -426,16 +429,43 @@ shape_count : aliased Interfaces.C.int;
 A constant of type <tt>int</tt> is a named number, which may be used as any integer.
 A constant of any other type is a constant of the Ada type of its C type: of the type
 which is declared, for a <tt>const</tt> or a <tt>%constant</tt>, and for a <tt>#define</tt>
-of the type of its value, as C would give it (a cast gives its own type, so
+of the type of its value (a cast gives its own type, so
 <tt>ALL_ONES</tt> is an <tt>unsigned</tt>, and a literal with the suffix <tt>f</tt> is a
 <tt>float</tt>).
+SWIG types the value of a <tt>#define</tt> more simply than C does: a number with no suffix
+is an <tt>int</tt> whatever its size, and an expression has the type of one of its
+operands. The constant has the value which C gives it all the same, and where SWIG's type
+does not hold that value it is of the type which C gives it:
+<tt>#define SUM ((short) 30000 + (short) 30000)</tt> is 60000, an <tt>int</tt>, as C adds
+two <tt>short</tt>s as <tt>int</tt>s.
+</p>
+
+<p>
+A constant which is declared with a type has its value converted to that type, as C
+converts it: an integer wraps at the width of the type (<tt>const int M = 0xFFFFFFFF;</tt>
+is -1, <tt>const unsigned long long ALL = -1;</tt> is 18446744073709551615, and
+<tt>const bool B = 5;</tt> is 1), and a real number which is made an integer is truncated
+(<tt>const int T = 2.9;</tt> is 2).
+One whose value its type does not hold as C defines it (<tt>const float F = 1e39;</tt>) is
+left out with a warning.
 </p>
 
 <p>
 The value is worked out as C works it out, from numbers (decimal, octal, hexadecimal or
-binary), characters, <tt>sizeof</tt> a standard type, the constants which are known
-(those of the module, of the enumerations and of earlier <tt>#define</tt>s), and the
-operators of C, applied with C's precedence.
+binary, whole or real, with their suffixes), characters, <tt>sizeof</tt> a type or an
+operand, the constants which are known (those of the module, of its classes, of the
+enumerations and of earlier <tt>#define</tt>s), and the operators of C, the conditional
+(<tt>a ? b : c</tt>) among them, applied with C's precedence.
+Each operation is worked out in the type in which C works it out, on the machine which
+generates the binding: its operands are promoted and converted to a common type, and an
+integer wraps at the width of that type. So <tt>-1 / 2u</tt> is 2147483647, as -1 is made
+unsigned; <tt>0xFFFFFFFF + 1</tt> is 0; <tt>1 &lt;&lt; 31</tt> is the least <tt>int</tt>;
+and <tt>(int) ((double) 7 / 2 * 2)</tt> is 7, as its division is real.
+What C does not evaluate is not worked out: the right of <tt>&amp;&amp;</tt> and
+<tt>||</tt> where the left decides, and the part of a conditional which is not taken.
+A name is sought in the scope of the constant which names it, and then in each scope
+which holds that one, so that two constants of one name in two namespaces are each known
+to their own.
 The three way comparison of C++20 is worked out where it is compared, as C++ allows
 (<tt>(4 &lt;=&gt; 2) &gt; 0</tt> is 1).
 A cast is applied as C applies it, in each of its forms: <tt>(unsigned) -1</tt>,
@@ -449,27 +479,32 @@ type which is not known, such as an enumeration, leaves the value as it is.
 </p>
 
 <p>
-A real number is worked out likewise, with <tt>+</tt>, <tt>-</tt>, <tt>*</tt>, <tt>/</tt>
-and brackets, each operation in the type in which C works it out: of two integers in an
+A real number is worked out by the same rules, and may be mixed with integers
+(<tt>010 * 1.5</tt> is 12, and <tt>(unsigned char) 300 * 1.0</tt> is 44), each operation
+in the type in which C works it out: of two integers in an
 integer, which truncates a division (<tt>7 / 2 + 0.25</tt> is 3.25), of a <tt>double</tt> in
-<tt>double</tt>, and otherwise, where it has a <tt>float</tt>, in <tt>float</tt>
+<tt>double</tt>, of a <tt>long double</tt> in <tt>long double</tt>, and otherwise, where it
+has a <tt>float</tt>, in <tt>float</tt>
 (<tt>1.0f / 7 * 3.0f</tt> is not the <tt>double</tt> <tt>1.0 / 7 * 3.0</tt> rounded to
 <tt>float</tt>, and SWIG gives the value which C gives).
 This is as C works it out on a machine whose <tt>FLT_EVAL_METHOD</tt> is 0, as x86-64 and
 AArch64 are.
 So <tt>const real later = eps * 2;</tt> is a constant of twice the value of <tt>eps</tt>.
 The value is written with the fewest digits, of 15, 16 or 17, which give back the
-<tt>double</tt> exactly, so a constant is the same number in Ada as in C.
+<tt>double</tt> exactly (of 18 to 21 for a <tt>long double</tt>), so a constant is the same
+number in Ada as in C.
 SWIG works the value out, and does not leave it to Ada as an expression, because Ada works
 out a static expression exactly and rounds it once, which need not give C's value.
 </p>
 
 <p>
-A constant whose value cannot be worked out is given as it is written, where that is made
-of numbers and of constants of the module; otherwise (an expression which uses
-<tt>?:</tt> or calls a function, say) it is left out with a warning.
-A real constant whose value is beyond the range of its type (<tt>#define HUGE_VAL 1.0e10000</tt>,
-which C takes for infinity) is left out with a warning too.
+A constant whose value cannot be worked out is given as it is written, where that names
+constants of the module; otherwise (an expression which calls a function, say) it is left
+out with a warning.
+So is a constant whose value C does not define: a division by zero, a shift by the width
+of its type or more (<tt>1 &lt;&lt; 100</tt>), and a real number which is beyond the range
+of its type (<tt>#define HUGE_VAL 1.0e10000</tt>, which C takes for infinity, or
+<tt>(1e308 * 10)</tt>).
 A <tt>#define</tt> which names something other than a value, such as a type
 (<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>), is no constant.
 </p>

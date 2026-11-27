@@ -18,42 +18,23 @@ These compile and link, and do the wrong thing.
 
 ### Constants
 
-- **R — A name in brackets ahead of `+` or `-`, in a real expression.** `struct S { static const int k = 3; static constexpr double h = (k) - 1.0; };` gives `h` -1.0 (C: 2.0), and `namespace ns { const double q = 7.0; } const double t = (ns::q) - 1.0;` gives -1.0 (C: 6.0). So too `%constant double D = (P::sk) - 1.0;`, a default argument `double d = (sk) - 1.0`, and any name whose own value was left out. In `Factor` of `c_Expressions.real_Value_of`, the test of a cast asks `is_a_known_Value`, which does not seek a name with a scope by its last part as `Named` does; the name is taken for a cast to a type which is not known, and dropped. *Fix:* one lookup which both use, and a name in brackets which is not known is a cast only where what follows is not `+` or `-`.
-- **R — A real constant of the same name in two namespaces.** `namespace a { const double k = 1.5; } namespace b { const double k = 2.5; } namespace a { const double twice = k * 2; }` gives `twice` 5.0 (C: 3.0). `real_symbol_value_Map` is keyed by the name alone (`ada_language.adb:984`, `include` at `:3081`, so the last wins); the integer map (`:945`, `insert`, so the first wins) is wrong the other way. *Fix:* key by the full name, as the static members are. (The two constants `k` are also both declared in the top package, which does not compile; that is older.)
-- **R — Integers within a real expression.** `const double C = 010 * 1.5;` gives 15.0 (C: 12.0), as `Number` of the real evaluator reads decimal alone. `(unsigned char) 300 * 1.0` gives 300.0 (C: 44.0), and `(unsigned) -1 * 1.0` gives -1.0 (C: 4294967295.0).
-- **R — A cast to a real type within an integer expression.** `#define N ((int) ((double) 7 / 2 * 2))` gives 6 (C: 7), in an enumeration value too. `#define T ((double) 1 / 3)` gives `interfaces.c.double := 0`, which does not compile. `without_Casts` removes the cast; it should refuse, and `constantWrapper` should try the real evaluator first where the type is real.
-- **R — The integer evaluator has no types.** There is no sign, no width, and the value is not converted to the type of its constant. (How much of this is older than the work reviewed was not looked into.)
+The wrong values which the review found were where four evaluators of one grammar met, and went with them on 2026-11-27 (`constants-and-variables.md`). What is left:
 
-  | Input | The tool | C |
-  |---|---|---|
-  | `#define A (-1 / 2u)` | `unsigned := 0` | 2147483647 |
-  | `#define A (0xFFFFFFFF + 1)` | 4294967296 | 0 |
-  | `const int M = 0xFFFFFFFF;` | 4294967295 | -1 |
-  | `const int M = 1 << 31;` | 2147483648 | -2147483648 |
-  | `const unsigned long M = ~0u;` | -1 | 4294967295 |
-  | `const long M = -1u;` | -1 | 4294967295 |
-  | `enum { E = ~0u };` | -1 | 4294967295 |
-  | `(1u - 2) / 2` | 0 | 2147483647 |
-  | `-1 == 0xFFFFFFFF` | 0 | 1 |
-
-- **R — An enumeration value with a cast to a type which SWIG is not shown.** `cpp_enum`'s `CASE2B = mytype2 (10)` is given 11, the next value in sequence, with warning 863, which `runtime/up_cpp_enum/expected-warnings` accepts; its tester does not name `CASE2B` or `CASE3B`. `tinyxml2/expected-warnings` accepts `ITEMS_PER_BLOCK ... given the value 0` four times. A value which is not worked out should leave its literal out, or `T (x)` be taken for `x`.
-- **A `long double` expression** (`const long double M = 1.0L / 3;`) is worked out in `double` and written with 16 digits, which is neither value.
-- **A `#define` with a cast, which the core now makes a constant, is typed by upstream's `promote ()`**, which makes no integer promotion: `#define SH ((short) 30000 + (short) 30000)` is of type `short` (C: 60000, of `int`), and `#define NEG 2 * (unsigned) - 1` of `int`. This is so for every language.
+- **A literal of an enumeration whose value is not worked out** is given the next value in sequence, with warning 863: `enum Marks { One = twice (3) };`, of a `constexpr` function, is 0 where C++ has 6, and `tinyxml2/expected-warnings` accepts `ITEMS_PER_BLOCK ... given the value 0` four times, of a value which depends on a parameter of its template. To leave such a literal out would leave tinyxml2's enumeration with none, which Ada does not allow: the enumeration, and what is declared with it, would have to go too.
+- **A `long double` value with a `double` in it.** The core takes the suffix off a literal which is a `long double` (`1.0L / 3` is kept as `1.0/3`), and says only that the whole value is one, so each real number of such a value is read as a `long double`: `const long double m = 0.1 + 1.0L;` is given `0.1L + 1.0L`, which differs from C's in its last digits.
+- **A `#define` has the type of the core where that holds its value**, which need not be the type of C: `#define UC4 ((unsigned char) 1 << 4)` is an `unsigned char` of the core and an `int` of C (upstream's `promote ()` makes no integer promotion). Its value is right; where the core's type does not hold the value, the constant is of C's type.
 
 ## 2. Ends the run
 
 - **R — A director of a class with a virtual function that has a parameter which is an rvalue reference.** `struct Sp { virtual ~Sp () {} virtual std::string f (std::string& s, std::string&& t); };` with `%feature ("director") Sp;`: `Internal error: SwigType_del_reference applied to non-reference type z.std::string`, and no spec is written. `pointer_to` (`ada_language-bind_the_director.adb:119-123`); it needs `SwigType_del_rvalue_reference` for `z.`.
-- **R — A real `#define` which overflows.** `#define X (1e308 * 10)`: `CONSTRAINT_ERROR : ada_language-constantwrapper.adb:566 invalid data` (`real_Image` of infinity). `real_Value_of` should refuse a result which is not `'Valid`.
-- **A shift by a great count.** `const int C = 1 << 100000000;` is written as its literal; `gnat1` took 8 GB on the spec and was killed. Refuse a shift of 64 or more.
 
 ## 3. Specs or wrappers which do not compile
 
 - **A function which returns, by value, a class that can be neither copied nor moved** (found on 2026-11-27, while the faults of the order of the declarations were repaired; it is older than they are). `struct NoCopy { NoCopy (); NoCopy (const NoCopy&) = delete; int v; }; NoCopy make ();`, which C++17 allows, as the result is constructed where it is wanted; so too a class which declares a move assignment alone. `swig_ada_replace` of the wrapper (`adahead.swg`) moves the result into the object of the caller, and does not compile (`use of deleted function`). *Fix:* destruct the object and construct the result in its place from the call itself (`::new (target) T (f ())`), which needs no constructor since C++17.
 - **R — A null pointer for a type which Ada binds as an address.** `void f (void *p = 0);` gives `p : in swig.void_ptr := null`, and `void * const vp = nullptr;` gives `vp : aliased constant swig.void_ptr := null`; so too `int ***`. `default_Argument` (`ada_language.adb:4323`) and the null constant (`:1016`). It is `system.null_Address`, decided from the type of the model, with a `with` of `System`.
 - **R — The array type of a member named `item` or `pointer`.** `struct Node { Node* item[2]; int n; };`: the type of the member is `Item_Array`, which the class has (`ada_language-source_generator.adb:674,696`). A flexible array of pointers to the class itself (`struct Fl { int n; Fl* more[]; };`) is of `Pointer_Array (1 .. 0)`, ahead of the record, where that type is not yet declared (the guard `first_Element >= 0` at `:666,693`).
-- **R — A static constant member which is an integer is not kept for a later value.** `struct S { static const int k = 3; int arr[k]; };` gives `arr` no length (warning 863); `enum { e = k }` gives 0; `static const int z = k - 1;` is imported by a symbol which does not exist, with no warning; `const int g = S::k + 1;` is left out. `staticMemberVariableHandler` (`ada_language.adb`, near `:2111`) does not enter the value in `integer_symbol_value_Map`, as `globalVariableHandler` does.
-- **An integer default which is beyond its type.** `void f (unsigned char c = 300);` gives `:= 300` (`ada_language.adb:4355`). So too a constant: `const unsigned long long M = -1;`, `const short S = 0xFFFF;`. C wraps the value.
-- **Other values written as they stand:** `#define H .5`, `-.5`, `(5.)`, `1.e2` (no real literal of Ada); `#define C ((char) 200)` gives `'((char) 200)'`; `#define W L'a'` gives `wchar_t := a`; a default `Mode g = Mode (0)` gives `'Enum_Val (0)` where no literal has that number; `const float F = 1e39;` is not seen to be beyond its type.
+- **A wide character:** `#define W L'a'` gives `wchar_t := a`. (The other values which were written as they stand, `.5`, `1.e2`, `((char) 200)`, a default `Mode (0)` and `const float F = 1e39;`, are worked out or left out since 2026-11-27.)
+- **Two constants of one name in two namespaces** (`namespace a { const double k = 1.5; } namespace b { const double k = 2.5; }`) are both declared in the top package, which does not compile. (Each is known by its own value to an expression of its namespace, since 2026-11-27.)
 - **Directors (`ada_language-bind_the_director.adb`):**
   - a class with a constructor which `%extend` adds: the director's constructor calls one which the class has not (`construct`, `:492-496`);
   - a class which hides, by its name, a virtual function that it inherits (`Base { virtual std::string hidden (); }`, `Der : Base { int hidden (int); }`): the default body calls `this->Der::hidden ()` (`the_Own`, `:401`); it should name the class which declares the function;
@@ -82,7 +63,7 @@ These compile and link, and do the wrong thing.
 
 - **A `%newobject` result cannot be freed.** Since `aaed6e7` the `newfree` typemap is not written, and the result belongs to the caller: a `char*` of `strdup` with `%typemap (newfree) char * "free ($1);"` has no `free` in the binding, and neither has a `std::string*`. `up_li_attribute`'s tester turns the leak check off over two whole blocks for it. Bind a function which frees the result, or at least warn (863) where a `newfree` typemap is dropped.
 - A `ret` typemap of an interface file is looked up and never written (older).
-- The ternary operator is not worked out anywhere; nor `(int) 2.9` in a typed constant, an enumeration or a default (`evaluated_as_Real` serves `constantWrapper` alone), `0X1f`, a hexadecimal real, nor the arrays `const char s[] = "";`, `= {}`, of `bool` and of an enumeration.
+- The arrays `const char s[] = "";`, `= {}`, of `bool` and of an enumeration are not given their values.
 
 ## 7. The test suite
 
@@ -96,13 +77,12 @@ These compile and link, and do the wrong thing.
 
 ## 8. Design
 
-In the order in which the review would take them. (The first of its list, one predicate for "C++ constructs this", was done on 2026-11-27, with the four faults of the order of the declarations: see `classes-and-layout.md`.)
+In the order in which the review would take them. (The first two of its list were done on 2026-11-27: one predicate for "C++ constructs this", with the four faults of the order of the declarations, in `classes-and-layout.md`; and one evaluator of expressions, with the wrong values of the constants, in `constants-and-variables.md`.)
 
-1. **One evaluator of expressions.** There are four of one grammar: `Value_of` (a reduction of a vector), `real_Value_of` (a recursive descent), the passes over the text `without_Casts` and `applied_the_Cast`, and the module's `resolved_c_integer_Expression` and `is_plain_Expression`; each has its own lookup of a name and its own reader of a literal, and the wrong values of section 1 are where they meet. One recursive descent which gives a value with its C type (a GMP integer or a real), with one lookup and the cast as an operator, would give the usual arithmetic conversions, `?:` and mixed expressions; and `constantWrapper`, the variable handlers and `default_Argument` would each ask one function for "the value, of the declared type".
-2. **Directors:** the faults of sections 2 and 3, and `direct` (`ada_language-bind_the_director.adb:267-481`), a body of 200 lines, made a sequence of named steps.
-3. **One graph of the dependence of packages**, built once in `generate`, in place of `is_mutually_dependent`, `is_a_Class_of_another_Package`, `leads_to_this_Package`, `is_of_this_Package` and `depends_on` of `ada_Context`, with `in_a_Ring` carrying the answer of one to another.
-4. **Text which should be the model:** `directed` (`ada_language-source_generator.adb:3343-3368`) rewrites a profile by seeking `"Self : "` in it; `placed_Name` (`ada_layout.adb:540-543`) tests the suffix `_storage`; a default of an enumeration is known by its first character (`:1284`) and a null constant by `Value = "null"` (`:2826, 2942`).
-5. **Size:** `demand_c_Type_for` (`ada_language.adb:3683-4000`) is 320 lines of fallbacks within a handler of `Constraint_Error`, and `array_Aggregate` (`:572-876`) 300 lines within `globalVariableHandler`; each should be a subunit of named steps. The lookup "plain, then resolved, then through typedefs" is twice (`ada_language-bind_the_director.adb:60-70`, `ada_language.adb:3333-3342`), and the table of the forms which are made with a type three times (`ada_language.adb:1199, 3891`, and `make_the_Class`).
+1. **Directors:** the faults of sections 2 and 3, and `direct` (`ada_language-bind_the_director.adb:267-481`), a body of 200 lines, made a sequence of named steps.
+2. **One graph of the dependence of packages**, built once in `generate`, in place of `is_mutually_dependent`, `is_a_Class_of_another_Package`, `leads_to_this_Package`, `is_of_this_Package` and `depends_on` of `ada_Context`, with `in_a_Ring` carrying the answer of one to another.
+3. **Text which should be the model:** `directed` (`ada_language-source_generator.adb:3343-3368`) rewrites a profile by seeking `"Self : "` in it; `placed_Name` (`ada_layout.adb:540-543`) tests the suffix `_storage`; a default of an enumeration is known by its first character (`:1284`) and a null constant by `Value = "null"` (`:2826, 2942`).
+4. **Size:** `demand_c_Type_for` (`ada_language.adb:3683-4000`) is 320 lines of fallbacks within a handler of `Constraint_Error`, and `array_Aggregate` (`:572-876`) 300 lines within `globalVariableHandler`; each should be a subunit of named steps. The lookup "plain, then resolved, then through typedefs" is twice (`ada_language-bind_the_director.adb:60-70`, `ada_language.adb:3333-3342`), and the table of the forms which are made with a type three times (`ada_language.adb:1199, 3891`, and `make_the_Class`).
 
 ## What held
 

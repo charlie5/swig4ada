@@ -35,6 +35,10 @@ begin
    --
    check (Enum2796'Enum_Rep (CASE0A) = 10,        "a literal whose value is a cast");
    check (CASE0C = CASE0A and CASE1A = CASE0A,    "and those which have the same value are equal to it");
+   check (CASE2B = CASE0A,                        "as is one whose cast, in the form of a call, is to a typedef of a type which is not known");
+   check (CASE3B = CASE0A,                        "and one whose cast is to that type itself");
+   check (CASE2A = CASE0A and CASE2C = CASE0A and CASE3A = CASE0A and CASE3C = CASE0A,   "in each of the forms of a cast");
+   check (CASE4A = CASE0A and CASE4B = CASE0A and CASE4C = CASE0A and CASE4D = CASE0A,   "and a number in brackets ahead of an operator is no cast");
 
    finish;
 end Tester;
