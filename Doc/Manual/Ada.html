@@ -1332,9 +1332,10 @@ class, or a base class which is one.
 The tool does not see into what an interface does not show it, so the wrapper has the
 compiler say (<tt>std::is_copy_constructible</tt>): an object of such a class is copied
 where its class can be copied, and moved where it cannot.
-The compiler is asked of a class of the interface, only where the tool does not see that
-it can be copied; a type which the interface does not show at all is copied, and a
-function which takes one is not bound in any case.
+The compiler is asked only where the tool does not see that the type can be copied: of
+such a class of the interface, and of a type which the interface does not show at all,
+so that the wrapper of a function which takes one compiles, though the function is not
+bound until its type is shown.
 <tt>%apply SWIGTYPE MOVE { Crate c };</tt>, of <tt>swigmove.i</tt>, says of a parameter
 that it is moved, and is needed for a class whose copy constructor is declared and cannot
 be made (one with a member which is a <tt>std::vector</tt> of <tt>std::unique_ptr</tt>),

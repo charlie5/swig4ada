@@ -168,6 +168,19 @@ inline int emptied (Labelled l)   { int n = (int) l.label.size ();  l.label.clea
    and its wrapper compiles, as the compiler is asked of it too. */
 inline int owned_number (std::unique_ptr<int> p)   { return *p; }
 
+/* A class which the interface does not show at all, and which cannot be copied, passed by value: its function is not
+   bound either, and its wrapper compiles, as the compiler is asked of a type which the tool is not shown. (This case
+   is built with that wrapper, which is the check.) */
+#ifndef SWIG
+class Unseen {
+public:
+  std::unique_ptr<int> owned;
+  Unseen ()                  : owned (new int (9)) {}
+};
+#endif
+
+inline int unseen_number (Unseen u)   { return *u.owned; }
+
 
 /* Functions which take, by value, an object of a class that can be neither copied nor moved. No object of the caller
    can be given to one: C++ lets a caller give it only by constructing it in the call. Each is left out, with a
