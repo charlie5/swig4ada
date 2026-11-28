@@ -45,7 +45,20 @@ begin
    declare
       sym_Name   : constant String       := Attribute (the_Node, "sym:name");
       swig_Type  : constant doh_swigType := doh_swigType (get_Attribute (the_Node, "type"));
+      the_Reason : constant String       := what_cannot_be_given (Self, the_Node);
    begin
+      if the_Reason /= ""
+      then   -- No object of the caller can be given to the function, so it has no wrapper, which would not compile. (A
+             -- member of a class is left out by its handler, which holds its place: what comes here is no member.)
+         if get_Attribute (the_Node, "defaultargs") = null     -- Said once, of the form of all its arguments.
+         then
+            warn (not_Bound, "Unable to bind the function '" & sym_Name & "', as " & the_Reason & ".");
+         end if;
+
+         unindent_Log;
+         return SWIG_OK;
+      end if;
+
       if get_Attribute (the_Node, "sym:overloaded") = null
       then
          --  The name may be taken by another declaration: a protected member is bound, which no other language

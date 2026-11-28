@@ -179,6 +179,22 @@ begin
    Self.current_c_Node := doh_Node (the_Node);
    locate (doh_Node (the_Node));
 
+   declare
+      the_Reason : constant String := what_cannot_be_given (Self, the_Node);
+   begin
+      if the_Reason /= ""
+      then   -- No object of the caller can be given to the constructor, so it is left out.
+         if get_Attribute (the_Node, "defaultargs") = null     -- Said once, of the form of all its arguments.
+         then
+            warn (not_Bound,   "Unable to bind a constructor of class '" & Attribute (Self.getCurrentClass, "name")
+                             & "', as " & the_Reason & ".");
+         end if;
+
+         unindent_Log;
+         return SWIG_OK;
+      end if;
+   end;
+
    if not (   check_Attribute (the_Node, "access", "protected")
            or check_Attribute (the_Node, "access", "private")
            or for_abstract_Class)     -- The core's wrapper makes a new object of the class, which an abstract class cannot have.

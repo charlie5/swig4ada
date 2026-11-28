@@ -322,6 +322,7 @@ is
    procedure move_what_cannot_be_copied (Self : access Item;   the_Parameters : in ParmList_Pointer);     -- (Below, with what asks whether C++ constructs a class.)
    function  passed_by_Value            (the_Parameter : in Node_Pointer;   the_Object : in String) return String;
    procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer);
+   function  what_cannot_be_given       (Self : access Item;   the_Function : in Node_Pointer) return String;
 
    overriding
    function top (Self : access Item;
@@ -1712,6 +1713,46 @@ is
          add_hidden_Virtuals (Self, before => the_Node);
       end if;
 
+      --  A function to which no object of the caller can be given is left out. Where it is virtual and overrides
+      --  nothing its place among the virtual functions is held, as that of a private function is; one which
+      --  overrides has the place of the function which it overrides, which is left out as it is, with its place.
+      --
+      declare
+         the_Reason : constant String := what_cannot_be_given (Self, the_Node);
+      begin
+         if the_Reason /= ""
+         then
+            if get_Attribute (the_Node, "defaultargs") = null     -- Said once, of the form of all its arguments.
+            then
+               warn (not_Bound,   "Unable to bind the function '" & function_Name & "' of class '" & Attribute (Self.getCurrentClass, "name")
+                                & "', as " & the_Reason & ".");
+            end if;
+
+            if         is_declared_Virtual (the_Node)
+              and then get_Attribute (the_Node, "defaultargs") = null     -- C++ has one virtual function, that of all its arguments.
+              and then Attribute (the_Node, "feature:extend")  = ""
+              and then not Self.following_a_using_Declaration
+              and then not is_Overriding
+              and then virtual_in_a_Base (Self.getCurrentClass) = null
+            then
+               declare
+                  the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
+                                                                                           Self.name_Map_of_c_type.Element (+"void"));
+               begin
+                  the_Placeholder.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
+                                                                                  the_Type => Self.current_c_Class.all'Access));
+                  the_Placeholder.is_Virtual     := True;
+                  the_Placeholder.is_Placeholder := True;
+
+                  Self.current_c_Class.nameSpace.add (the_Placeholder.all'Access);
+               end;
+            end if;
+
+            unindent_Log;
+            return SWIG_OK;
+         end if;
+      end;
+
       set_Attribute (the_Node, "name", Namespace & function_Name);
 
       Status := swigMod.Language.item (Self.all).memberFunctionHandler (the_Node);
@@ -1862,6 +1903,22 @@ is
 
       Self.current_c_Node := doh_Node (the_Node);
       locate (doh_Node (the_Node));
+
+      declare
+         the_Reason : constant String := what_cannot_be_given (Self, the_Node);
+      begin
+         if the_Reason /= ""
+         then   -- No object of the caller can be given to it, so it is left out.
+            if get_Attribute (the_Node, "defaultargs") = null
+            then
+               warn (not_Bound,   "Unable to bind the function '" & member_Name & "' of class '" & Attribute (Self.getCurrentClass, "name")
+                                & "', as " & the_Reason & ".");
+            end if;
+
+            unindent_Log;
+            return SWIG_OK;
+         end if;
+      end;
 
       Self.static_Flag := True;
       Status := swigMod.Language.item (Self.all).staticMemberFunctionHandler (the_Node);
@@ -3880,69 +3937,125 @@ is
 
 
 
-   function can_only_be_moved (the_Class : in Node_Pointer) return Boolean
+   function plain_class_Name (Name : in String) return String
    --
-   --  True for a class which has a move constructor that can be used, and no copy constructor which can: one which
-   --  deletes its copy constructor, or which declares a move constructor and no copy constructor (C++ then deletes
-   --  the one which it would have given the class). An object of such a class which is passed by value is moved
-   --  from the object of the caller, as it cannot be copied ('move_what_cannot_be_copied').
-   --
-   --  What the class declares is asked of, as it is written. Of a class which cannot be copied for what it holds (a
-   --  member which is a 'std::unique_ptr') the compiler is asked ('is_seen_to_be_copied').
+   --  The name of a class less its scope and the arguments of an instance, as a class names itself within itself.
    --
    is
-      the_Name          : constant String := Attribute (the_Class, "name");
-      the_Child         :          Node_Pointer := first_Child (the_Class);
-      has_a_usable_Copy :          Boolean := False;
-      has_a_usable_Move :          Boolean := False;
-      deletes_its_Copy  :          Boolean := False;
+      Angle  : constant Natural := ada.Strings.fixed.Index (Name, "<");
+      Head   : constant String  := (if Angle = 0 then Name else Name (Name'First .. Angle - 1));
+      Colons : constant Natural := ada.Strings.fixed.Index (Head, "::", Going => ada.Strings.Backward);
+   begin
+      return (if Colons = 0 then Head else Head (Colons + 2 .. Head'Last));
+   end plain_class_Name;
 
-      function refers_to_the_Class (the_Type : in String;   by : in String) return Boolean     -- By 'r.' or 'z.', constant or not.
-      is (         the_Type'Length > by'Length
-          and then the_Type (the_Type'First .. the_Type'First + by'Length - 1) = by
-          and then without_leading_Qualifiers (the_Type (the_Type'First + by'Length .. the_Type'Last)) = the_Name);
+
+
+   function refers_to_its_Class (the_Parameter : in Node_Pointer;   the_Class : in Node_Pointer;   by : in String) return Boolean
+   --
+   --  Whether the type of a parameter is a reference of the kind given ('r.' or 'z.') to the class, constant or not.
+   --
+   is
+      its_Type : constant String := Attribute (the_Parameter, "type");
+   begin
+      return          its_Type'Length > by'Length
+             and then its_Type (its_Type'First .. its_Type'First + by'Length - 1) = by
+             and then   plain_class_Name (without_leading_Qualifiers (its_Type (its_Type'First + by'Length .. its_Type'Last)))
+                      = plain_class_Name (Attribute (the_Class, "name"));
+   end refers_to_its_Class;
+
+
+
+   type a_declared_Passing is (As_its_Members_allow, Moved_alone, Never);
+
+   function declared_Passing (the_Class : in Node_Pointer) return a_declared_Passing
+   --
+   --  What a class says itself of how an object of it is passed by value, by what it declares:
+   --
+   --    - 'Moved_alone': it has a move constructor which can be used, and no copy constructor which can (it deletes
+   --      its copy constructor, or declares a move constructor and no copy constructor, of which C++ then deletes the
+   --      one that it would have given the class). An object of it is moved from the object of the caller.
+   --    - 'Never': it has neither. It declares a copy constructor which cannot be used and no move constructor (C++
+   --      then gives it none), or a move constructor which cannot be used and no copy constructor, or a move
+   --      assignment and neither constructor (C++ then deletes its copy constructor, and gives it no move
+   --      constructor). No object of the caller can be given to a function which takes one by value.
+   --    - 'As_its_Members_allow': it declares nothing which forbids a copy. Whether it can be copied is then for what
+   --      it holds to say, which the tool sees or the compiler is asked ('is_seen_to_be_copied').
+   --
+   --  A constructor which is not public cannot be used, as one which is deleted cannot. (Until 2026-11-28 this was
+   --  'can_only_be_moved', which told the first from the others, so that a function which takes one of the second by
+   --  value had a wrapper which did not compile.)
+   --
+   is
+      the_Child       : Node_Pointer := first_Child (the_Class);
+
+      copy_Declared   : Boolean := False;
+      copy_Usable     : Boolean := False;
+      move_Declared   : Boolean := False;
+      move_Usable     : Boolean := False;
+      move_Assignment : Boolean := False;
+
+      function plain (Name : in String) return String     -- The name of a member less its scope ('Foo::operator =').
+      is
+         Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
+      begin
+         return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
+      end plain;
 
    begin
       if Attribute (the_Class, "nodeType") /= "class"
       then
-         return False;
+         return As_its_Members_allow;
       end if;
 
       while the_Child /= null
       loop
-         if         Attribute (the_Child, "nodeType") = "constructor"
-           and then get_Attribute (the_Child, "template")   = null
-           and then Attribute (the_Child, "feature:extend") = ""
-           and then get_Attribute (the_Child, "parms")     /= null
-           and then next_Sibling (Node_Pointer (get_Attribute (the_Child, "parms"))) = null
-         then
-            declare
-               the_Type   : constant String  := Attribute (Node_Pointer (get_Attribute (the_Child, "parms")), "type");
-               is_Deleted : constant Boolean := Attribute (the_Child, "value") = "delete";
-               is_Open    : constant Boolean := Attribute (the_Child, "access") not in "private" | "protected";
-            begin
-               if refers_to_the_Class (the_Type, by => "r.")
+         declare
+            Kind      : constant String       := Attribute (the_Child, "nodeType");
+            the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Child, "parms"));
+            has_One   : constant Boolean      :=          the_First /= null
+                                                 and then next_Sibling (the_First) = null;
+            is_Usable : constant Boolean      :=          Attribute (the_Child, "value")  /= "delete"
+                                                 and then Attribute (the_Child, "access") not in "private" | "protected";
+         begin
+            if         Kind = "constructor"
+              and then has_One
+              and then get_Attribute (the_Child, "template")   = null
+              and then Attribute (the_Child, "feature:extend") = ""
+            then
+               if refers_to_its_Class (the_First, the_Class, by => "r.")
                then
-                  if is_Deleted or else not is_Open
-                  then
-                     deletes_its_Copy := True;
-                  else
-                     has_a_usable_Copy := True;
-                  end if;
+                  copy_Declared := True;
+                  copy_Usable   := copy_Usable or is_Usable;
 
-               elsif refers_to_the_Class (the_Type, by => "z.")
+               elsif refers_to_its_Class (the_First, the_Class, by => "z.")
                then
-                  has_a_usable_Move := not is_Deleted and then is_Open;
+                  move_Declared := True;
+                  move_Usable   := move_Usable or is_Usable;
                end if;
-            end;
-         end if;
+
+            elsif      Kind = "cdecl"
+              and then has_One
+              and then Attribute (the_Child, "feature:extend") = ""
+              and then plain (Attribute (the_Child, "name")) = "operator ="
+              and then refers_to_its_Class (the_First, the_Class, by => "z.")
+            then
+               move_Assignment := True;
+            end if;
+         end;
 
          the_Child := next_Sibling (the_Child);
       end loop;
 
-      return          has_a_usable_Move
-             and then not has_a_usable_Copy;
-   end can_only_be_moved;
+      declare
+         can_be_Copied : constant Boolean := (if copy_Declared then copy_Usable
+                                                               else not (move_Declared or move_Assignment));     -- That which C++ gives the class.
+      begin
+         return (if    can_be_Copied then As_its_Members_allow
+                 elsif move_Usable   then Moved_alone
+                 else                     Never);
+      end;
+   end declared_Passing;
 
 
 
@@ -3991,19 +4104,6 @@ is
          end;
       end the_Model_has_it_plain;
 
-
-      function plain (Name : in String) return String
-      --
-      --  The name of a class less its scope and the arguments of an instance, as a class names itself within itself.
-      --
-      is
-         Angle  : constant Natural := ada.Strings.fixed.Index (Name, "<");
-         Head   : constant String  := (if Angle = 0 then Name else Name (Name'First .. Angle - 1));
-         Colons : constant Natural := ada.Strings.fixed.Index (Head, "::", Going => ada.Strings.Backward);
-      begin
-         return (if Colons = 0 then Head else Head (Colons + 2 .. Head'Last));
-      end plain;
-
    begin
       if Stood.Node = null
       then
@@ -4031,19 +4131,19 @@ is
 
       declare
          the_Class   : constant Node_Pointer   := Stood.Node;
-         the_Name    : constant String         := plain (Attribute (the_Class, "name"));
          its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
          outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
          the_Child   :          Node_Pointer   := first_Child (the_Class);
 
          function refers_to_the_Class (the_Parameter : in Node_Pointer;   by : in String) return Boolean     -- By 'r.' or 'z.', constant or not.
+         is (refers_to_its_Class (the_Parameter, the_Class, by));
+
+         function plain (Name : in String) return String     -- The name of a member less its scope ('Foo::operator =').
          is
-            its_Type : constant String := Attribute (the_Parameter, "type");
+            Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
          begin
-            return          its_Type'Length > by'Length
-                   and then its_Type (its_Type'First .. its_Type'First + by'Length - 1) = by
-                   and then plain (without_leading_Qualifiers (its_Type (its_Type'First + by'Length .. its_Type'Last))) = the_Name;
-         end refers_to_the_Class;
+            return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
+         end plain;
 
       begin
          while the_Child /= null
@@ -4120,6 +4220,32 @@ is
 
 
 
+   function is_copied_by_Default (the_Parameter : in Node_Pointer) return Boolean
+   --
+   --  Whether the 'in' typemap which the parameter would be given is the one of 'ada.swg' which copies. It is
+   --  sought for a parameter of the same type and name, so that nothing is attached to the parameter itself.
+   --
+   is
+      the_Trial : constant Node_Pointer := Node_Pointer (DohNewHash);
+      Unused    :          String_Pointer with Unreferenced;
+   begin
+      set_Attribute (doh_Node (the_Trial), "type", Attribute (the_Parameter, "type"));
+
+      if Attribute (the_Parameter, "name") /= ""
+      then
+         set_Attribute (doh_Node (the_Trial), "name", Attribute (the_Parameter, "name"));
+      end if;
+
+      DohSetfile (DOH_Pointer (the_Trial), DohGetfile (DOH_Pointer (the_Parameter)));     -- Which the core asks of a node whose
+      DohSetline (DOH_Pointer (the_Trial), DohGetline (DOH_Pointer (the_Parameter)));     -- typemap it is to report ('-debug-tmused').
+
+      Unused := Swig_typemap_lookup (const_String (-"in"), the_Trial, const_String (-"arg"), null);
+
+      return Attribute (the_Trial, "tmap:in:copies") /= "";
+   end is_copied_by_Default;
+
+
+
    procedure move_what_cannot_be_copied (Self : access Item;   the_Parameters : in ParmList_Pointer)
    --
    --  An object of a class which cannot be copied cannot be copied into the argument of a function which takes it by
@@ -4127,7 +4253,7 @@ is
    --  given the typemap which fits it, ahead of the typemaps of the parameters being sought (those of 'ada.swg', as
    --  '%apply SWIGTYPE SWIG_ADA_MOVE_ONLY { Class };' would give one):
    --
-   --    - a class which says itself that it can only be moved ('can_only_be_moved') is moved;
+   --    - a class which says itself that it can only be moved ('declared_Passing') is moved;
    --    - a class of which the tool does not see that it can be copied ('is_seen_to_be_copied': one which holds a
    --      'std::unique_ptr'), and an instance of a template of the interface which no '%template' names, is copied
    --      where the compiler says that it can be, and moved else ('SWIGTYPE SWIG_ADA_MOVE_UNLESS_COPIED', which
@@ -4153,31 +4279,6 @@ is
       use type SwigType_Pointer;
 
       the_Parameter : Node_Pointer := Node_Pointer (the_Parameters);
-
-
-      function is_copied_by_Default (the_Parameter : in Node_Pointer) return Boolean
-      --
-      --  Whether the 'in' typemap which the parameter would be given is the one of 'ada.swg' which copies. It is
-      --  sought for a parameter of the same type and name, so that nothing is attached to the parameter itself.
-      --
-      is
-         the_Trial : constant Node_Pointer := Node_Pointer (DohNewHash);
-         Unused    :          String_Pointer with Unreferenced;
-      begin
-         set_Attribute (doh_Node (the_Trial), "type", Attribute (the_Parameter, "type"));
-
-         if Attribute (the_Parameter, "name") /= ""
-         then
-            set_Attribute (doh_Node (the_Trial), "name", Attribute (the_Parameter, "name"));
-         end if;
-
-         DohSetfile (DOH_Pointer (the_Trial), DohGetfile (DOH_Pointer (the_Parameter)));     -- Which the core asks of a node whose
-         DohSetline (DOH_Pointer (the_Trial), DohGetline (DOH_Pointer (the_Parameter)));     -- typemap it is to report ('-debug-tmused').
-
-         Unused := Swig_typemap_lookup (const_String (-"in"), the_Trial, const_String (-"arg"), null);
-
-         return Attribute (the_Trial, "tmap:in:copies") /= "";
-      end is_copied_by_Default;
 
 
       procedure apply (the_Typemap : in String;   to : in String)
@@ -4219,9 +4320,12 @@ is
                   if         is_Class
                     and then Attribute (the_Class, "ada:passed") = ""
                   then
-                     set_Attribute (doh_Node (the_Class), "ada:passed", (if    can_only_be_moved (the_Class)                 then "moved"
-                                                                         elsif not is_seen_to_be_copied (Self, Plain, null) then "asked"
-                                                                         else                                                    "copied"));
+                     set_Attribute (doh_Node (the_Class), "ada:passed", (case declared_Passing (the_Class)
+                                                                         is
+                                                                            when Moved_alone          => "moved",
+                                                                            when Never                => "never",     -- Its function is left out ('what_cannot_be_given').
+                                                                            when As_its_Members_allow => (if is_seen_to_be_copied (Self, Plain, null) then "copied"
+                                                                                                                                                      else "asked")));
                   end if;
 
                   --  A type which the interface does not show at all (it has no node) is left as it is: nothing is
@@ -4238,7 +4342,7 @@ is
                      begin
                         --  A type is given its typemap once, and is not sought again.
                         --
-                        if         Passed /= "copied"
+                        if         Passed in "moved" | "asked"
                           and then not Self.given_a_Passing.contains (+Target)
                           and then is_copied_by_Default (the_Parameter)
                         then
@@ -4294,6 +4398,62 @@ is
               elsif Moves = "asked" then "swig_ada_copied_or_moved (" & the_Object & ")"
               else                       "SWIG_STD_MOVE (" & the_Object & ")");
    end passed_by_Value;
+
+
+
+   function what_cannot_be_given (Self : access Item;   the_Function : in Node_Pointer) return String
+   --
+   --  Why no object of the caller can be given to a function: it takes, by value, an object of a class which says
+   --  itself that it can be neither copied nor moved ('declared_Passing'), which C++ lets a caller give only by
+   --  constructing it in the call. "" for a function which has no such parameter. The function is then left out,
+   --  with a warning which gives this reason. (Until 2026-11-28 it was bound, and its wrapper did not compile.)
+   --
+   --  A parameter which the interface file has given an 'in' typemap of its own is left to it. A class which can be
+   --  neither copied nor moved for what it holds (a member which is a 'std::mutex') is not known so: the compiler
+   --  alone knows, and its wrapper does not compile.
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      the_Parameter : Node_Pointer := Node_Pointer (get_Attribute (the_Function, "parms"));
+   begin
+      if not Self.in_cpp_Mode
+      then
+         return "";
+      end if;
+
+      while the_Parameter /= null
+      loop
+         declare
+            the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Parameter, "type"));
+            Plain    : constant SwigType_Pointer := (if the_Type = null then null else SwigType_strip_qualifiers (the_Type));
+         begin
+            if         Plain /= null
+              and then SwigType_issimple (Plain) /= 0     -- No pointer, reference or array, none of which is passed by value.
+            then
+               declare
+                  the_Class : constant Node_Pointer := class_Node_of (Plain);
+                  the_Name  : constant String       := Attribute (the_Parameter, "name");
+               begin
+                  if         the_Class /= null
+                    and then Attribute (the_Class, "nodeType") = "class"
+                    and then declared_Passing (the_Class) = Never
+                    and then is_copied_by_Default (the_Parameter)
+                  then
+                     return   (if the_Name = "" then "a parameter of it" else "its parameter '" & the_Name & "'")
+                            & " is an object of class '" & Attribute (the_Class, "name")
+                            & "', which can be neither copied nor moved, so that no object of the caller can be given to it";
+                  end if;
+               end;
+            end if;
+         end;
+
+         the_Parameter := next_Sibling (the_Parameter);
+      end loop;
+
+      return "";
+   end what_cannot_be_given;
 
 
 

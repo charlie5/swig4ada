@@ -25,7 +25,9 @@ with
      DOHs.Pointers,
 
      ada.Containers.hashed_Maps,
+     ada.Containers.indefinite_hashed_Maps,
      ada.Strings.fixed.Hash,
+     ada.Strings.Hash,
      ada.Strings.fixed;
 
 
@@ -241,6 +243,84 @@ is
 
          return the_Name;
       end unique_type_Name;
+
+
+
+      package name_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => String,
+                                                                      Element_type    => String,
+                                                                      Hash            => ada.Strings.Hash,
+                                                                      equivalent_Keys => "=");
+      the_names_told_Apart : name_Maps.Map;     -- The Ada name of each function which is renamed below, by its package and its own name.
+
+
+      procedure tell_apart_by_more_than_Case (the_subProgram : in ada_subProgram.view;   in_Package : access ada_Package.item'Class)
+      --
+      --  C tells names apart by their case, and Ada does not: a function whose name differs only in case from that of
+      --  an earlier function of its package ('int twice (int);' and 'int Twice (int);') is another function, and no
+      --  form of the one, though Ada takes the two for forms of one name. Where their parameters and results are of
+      --  the same types Ada cannot tell them apart, and the later is prefixed, as a function is which differs so from
+      --  a type; a form of it which is met after it has the same name. (Until 2026-11-28 it was not, and the spec
+      --  did not compile.) Where their types differ Ada tells them apart as it does two forms of one function, and
+      --  each keeps its name (LevelDB's 'Status::OK ()' and 'Status::ok ()', which a program names so).
+      --
+      --  A virtual function is left as it is: one which overrides it in a class derived from this one is found by
+      --  its name, which must then be that which C++ gives it.
+      --
+      is
+         use ada.Characters.handling;
+
+         Name : constant String := to_String (the_subProgram.Name);
+         Key  : constant String := to_String (in_Package.qualified_Name) & "/" & Name;
+
+         function is_Used (Candidate : in String) return Boolean
+         is (for some Each of in_Package.Subprograms => to_Lower (to_String (Each.Name)) = to_Lower (Candidate));
+
+         function has_the_Profile_of (Other : in ada_subProgram.view) return Boolean
+         is
+            use type ada.Containers.Count_type;
+            use type ada_Type.view;
+         begin
+            return          the_subProgram.return_Type = Other.return_Type
+                   and then the_subProgram.Parameters.Length = Other.Parameters.Length
+                   and then (for all i in 1 .. Natural (Other.Parameters.Length)
+                             => the_subProgram.Parameters.Element (i).my_Type = Other.Parameters.Element (i).my_Type);
+         end has_the_Profile_of;
+
+         function cannot_be_told_from_another return Boolean
+         is (for some Each of in_Package.Subprograms =>          to_String (Each.Name) /= Name
+                                                        and then to_Lower (to_String (Each.Name)) = to_Lower (Name)
+                                                        and then has_the_Profile_of (Each));
+      begin
+         if the_names_told_Apart.contains (Key)     -- A further form of a function which has been renamed.
+         then
+            the_subProgram.Name := +the_names_told_Apart.Element (Key);
+            return;
+         end if;
+
+         if        the_subProgram.is_Virtual
+           or else not cannot_be_told_from_another
+         then
+            return;
+         end if;
+
+         declare
+            Prefixed  : constant String := (if         Name'Length > 4
+                                              and then Name (Name'First .. Name'First + 3) = "the_"
+                                            then Name                 -- Which has the prefix already, as a reserved word of Ada has.
+                                            else "the_" & Name);
+            Candidate : unbounded_String := +Prefixed;
+            Count     : Positive         := 1;
+         begin
+            while is_Used (to_String (Candidate))
+            loop
+               Count     := Count + 1;
+               Candidate := +(Prefixed & "_" & ada.Strings.fixed.Trim (Count'Image, ada.Strings.Left));
+            end loop;
+
+            the_names_told_Apart.insert (Key, to_String (Candidate));
+            the_subProgram.Name := Candidate;
+         end;
+      end tell_apart_by_more_than_Case;
 
 
 
@@ -964,7 +1044,14 @@ is
                                      and then the_c_Type.enum_Scope /= ""
                                    then unique_type_Name (Result.Package_top,
                                                           to_ada_Identifier (the_c_Type.enum_Scope & "_" & the_c_Type.Name))
-                                   else to_ada_Identifier (the_c_Type.Name)));
+
+                                   --  Any other is named as a class or a typedef is: one whose name differs only in case
+                                   --  from that of an earlier type of its package ('enum shade { dark };' and 'enum Shade
+                                   --  { Light };') is suffixed. (Until 2026-11-28 both were declared by the one name of
+                                   --  Ada, and the spec did not compile.)
+                                   --
+                                   else unique_type_Name (ada_Package.view (the_declaration_Package),
+                                                          to_ada_Identifier (the_c_Type.Name))));
 
                            the_c_Literals          : constant c_type.enum_literal_vectors.Vector := the_c_Type.Literals;
                            Cursor                  :          c_type.enum_literal_Vectors.Cursor := the_c_Literals.First;
@@ -1653,6 +1740,8 @@ is
                                        the_ada_subProgram.Name := "the_" & the_ada_subProgram.Name;
                                     end if;
 
+                                    tell_apart_by_more_than_Case (the_ada_subProgram, in_Package => the_ada_Record.declaration_Package);
+
                                     if the_c_Function.is_Overriding
                                     then
                                        --  C++ allows a function which overrides to return a pointer or reference to a class derived
@@ -1932,6 +2021,8 @@ is
                   the_ada_subProgram : constant ada_subProgram.view := Self.to_ada_subProgram (the_c_Function);
                begin
                   the_ada_subProgram.Parameters := Self.to_ada_Parameters (the_c_Function.Parameters);
+
+                  tell_apart_by_more_than_Case (the_ada_subProgram, in_Package => Result.Package_binding);
                   Result.Package_binding.add (the_ada_subProgram);
                end;
             else
