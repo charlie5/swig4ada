@@ -1484,14 +1484,18 @@ is
    function all_virtual_Bases (Self : access Item) return c_Type.Vector
    is
       the_Bases : c_Type.Vector;
-
+      Walked    : c_Type.Vector;     -- A class which is reached again, by another path, has no more to give: without
+                                     -- this each diamond of a hierarchy doubled the walk (2026-11-29).
       procedure walk (the_Class : in c_Type.view)
       is
       begin
-         if the_Class.c_type_Kind /= c_Class     -- A base which is known only by a typedef, say.
+         if        the_Class.c_type_Kind /= c_Class     -- A base which is known only by a typedef, say.
+           or else Walked.contains (the_Class)
          then
             return;
          end if;
+
+         Walked.append (the_Class);
 
          for Each of the_Class.base_Classes
          loop

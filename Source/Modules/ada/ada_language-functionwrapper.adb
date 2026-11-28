@@ -724,8 +724,7 @@ begin
       begin
          move_what_cannot_be_copied (Self, the_Parameters);     -- Ahead of the typemaps of the parameters being sought.
 
-         Swig_typemap_attach_parms (const_String (-"ctype"),  the_Parameters, the_function_Wrapper);  -- Attach the non-standard typemaps to the parameter list.
-         Swig_typemap_attach_parms (const_String (-"imtype"), the_Parameters, the_function_Wrapper);
+         Swig_typemap_attach_parms (const_String (-"ctype"),  the_Parameters, the_function_Wrapper);  -- The type of each argument of the function of the wrapper.
 
          --  A result which replaces an object of the caller is of its type less a qualifier which the type has through
          --  a typedef ('iterator_base<const iterator_value>::value_type', which is a 'const iterator_value'): the object

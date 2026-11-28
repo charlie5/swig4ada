@@ -21,7 +21,6 @@ is
          my_Type          : ada_Type.view;
 
          is_Pointer       : Boolean         := False;
-         link_symbol_Code : unbounded_String;
 
          --  Its default argument (see 'c_Parameter', and 'has_Default').
          --

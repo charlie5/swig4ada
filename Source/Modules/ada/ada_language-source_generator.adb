@@ -26,6 +26,7 @@ with a_Namespace,
      ada.Strings.Maps.constants,
      ada.Characters.handling,
      ada.Containers.indefinite_hashed_Maps,
+     ada.Containers.indefinite_hashed_Sets,
      ada.Strings.unbounded.Hash,
      ada.Strings.Hash,
      ada.Exceptions,
@@ -121,7 +122,11 @@ is
                                           -- knows an imported module as its own run did ('SWIG4ADA_IMPORTED_SPECS').
 
    the_Dependence : ada_Dependence.item;     -- Of the packages on each other, which each of them asks of as its spec is made.
-   Known     : String_Vectors.Vector;  -- The qualified name of every package of the modules, in lower case (see 'generate').
+   package Name_Sets is new ada.Containers.indefinite_hashed_Sets (String, ada.Strings.Hash, "=");
+
+   Known     : Name_Sets.Set;          -- The qualified name of every package of the modules, in lower case (see 'generate'):
+                                       -- a set, as it is asked of for each pointer which is written (until 2026-11-29 a
+                                       -- vector, which was read through each time).
 
 
    function pointer_Package (the_Package : access ada_Package.item'Class) return String
@@ -3949,10 +3954,7 @@ is
 
       for each_Package of Self.c_namespace_Map_of_ada_Package
       loop
-         if not Known.contains (to_Lower (to_String (each_Package.qualified_Name)))
-         then
-            Known.append (to_Lower (to_String (each_Package.qualified_Name)));
-         end if;
+         Known.include (to_Lower (to_String (each_Package.qualified_Name)));
       end loop;
 
       emit_Spec (Self.Module_top.Ada.Package_top,              Self.in_cpp_Mode,  with_IC_Pointers => False, the_ada_Lang => Self);

@@ -6768,13 +6768,12 @@ is
    begin
       move_what_cannot_be_copied (Self, ParmList_Pointer (swig_Parameters));
 
-      -- Attach the non-standard typemaps to the parameter list.
+      --  The 'in' typemap of each parameter says which of them the caller gives ('numinputs', 'next') and which is
+      --  given by its value ('byvalue'). (Until 2026-11-29 four more were sought for each list, 'adatype', 'adain',
+      --  'imtype' and 'link_symbol_code', of which nothing was read: the seeking of a typemap is what a run spends
+      --  most on, and those four were an eighth of the run of a large binding, and a sixth of that of some cases.)
       --
-      Swig_typemap_attach_parms (const_String (-"in"),               ParmList_Pointer (swig_Parameters), null);
-      Swig_typemap_attach_parms (const_String (-"adatype"),          ParmList_Pointer (swig_Parameters), null);
-      Swig_typemap_attach_parms (const_String (-"adain"),            ParmList_Pointer (swig_Parameters), null);
-      Swig_typemap_attach_parms (const_String (-"imtype"),           ParmList_Pointer (swig_Parameters), null);
-      Swig_typemap_attach_parms (const_String (-"link_symbol_code"), ParmList_Pointer (swig_Parameters), null);
+      Swig_typemap_attach_parms (const_String (-"in"), ParmList_Pointer (swig_Parameters), null);
 
       declare
          the_Parameter : Node_Pointer := Node_Pointer (swig_Parameters);
@@ -6843,7 +6842,6 @@ is
                            new_Parameter := new_c_Parameter (parameter_Name,
                                                              Self.demand_c_Type_for (doh_Item (param_swigType)));
 
-                           new_Parameter.link_symbol_Code := +Attribute (the_Parameter, "tmap:link_symbol_code");
                            new_Parameter.is_Pointer       :=         SwigType_isreference        (param_swigType) /= 0
                                                              or else SwigType_isrvalue_reference (param_swigType) /= 0
                                                              or else SwigType_ispointer   (param_swigType) /= 0;

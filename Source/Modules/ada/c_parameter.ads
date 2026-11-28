@@ -19,7 +19,6 @@ is
          my_Type          : c_Type.view;
 
          is_Pointer       : Boolean         := False;
-         link_symbol_Code : unbounded_String;
 
          --  Its default argument, where the function has one form alone, of all its arguments ('compactdefargs'), and it
          --  is worked out (see 'has_Default'). What kind of default it is, the parameter says: how it is written is for
