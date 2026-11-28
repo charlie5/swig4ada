@@ -363,7 +363,25 @@ begin
       One   : Float := 1.0;     -- Variables, so that each value is worked out at run time, as C works it out.
       Three : Float := 3.0;
       Seven : Float := 7.0;
+
+      a_Tenth      : Long_Float               := 0.1;     -- The 'double' nearest a tenth,
+      a_long_Tenth : interfaces.C.long_double := 0.1;     -- and the 'long double', which is another number.
    begin
+      --  A real number is of the type which its suffix says, which the core leaves on it. (Until 2026-11-28 the
+      --  suffix of a 'long double' was taken off, and the evaluator was told to read each real number of such a
+      --  value as one.)
+      --
+      check (    Value_of ("0.1") .its_Type = a_double
+             and Value_of ("0.1L").its_Type = a_long_double
+             and Value_of ("0.1f").its_Type = a_float,                              "a real number is of the type which its suffix says");
+      check (Value_of ("0.1 + 1.0L").its_Type = a_long_double,                      "a 'double' and a 'long double' are added in 'long double'");
+      check (Value_of ("0.1 + 1.0L").Real = interfaces.C.long_double (a_Tenth) + 1.0,
+             "and the 'double' is the number which a 'double' holds");
+      check (Value_of ("0.1L + 0.1").Real = a_long_Tenth + interfaces.C.long_double (a_Tenth),
+             "whichever comes first");
+      check (Value_of ("0.1L + 0.1L").Real = a_long_Tenth + a_long_Tenth,           "where two of 'long double' are themselves");
+      check (Value_of ("0.1 + 1.0L").Real /= Value_of ("0.1L + 1.0L").Real,         "which is another sum");
+
       check (Value_of ("(real) 1.0 / 7 * 3.0f").Real = interfaces.C.long_double (One / Seven * Three),
              "a cast to a typedef of float which the module knows makes a float");
       check (Value_of ("real (1.0) / 7 * 3.0f").its_Type = a_float,                 "in the form of a call too");

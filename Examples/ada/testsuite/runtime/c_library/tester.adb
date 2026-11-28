@@ -132,5 +132,14 @@ begin
       check (state_number (STOPPED, 2) = 2,                "and both");
    end default_Arguments;
 
+   literals_whose_values_the_compiler_alone_knows :
+   begin
+      check (int (BLOCK) = size_of_sealed and reach_number (BLOCK) = size_of_sealed,   "a literal which is the size of a structure that is not shown has the value of C");
+      check (reach_number (AFTER_BLOCK) = size_of_sealed + 1,   "as has the one after it");
+      check (reach_after (BLOCK) = AFTER_BLOCK,                 "which C returns");
+      check (int (LIMIT) = int'Last,                             "one which is a name of a header that is not read");
+      check (FIXED = 3 and reach_number (FIXED) = 3,            "and one whose value is known is given it");
+   end literals_whose_values_the_compiler_alone_knows;
+
    finish;
 end Tester;

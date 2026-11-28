@@ -26,3 +26,5 @@
 
 #define BEYOND_A_DOUBLE (1e308 * 10)
 %constant int shifted_too_far = 1 << 100000000;
+
+%template (Pool8) Pool<8>;     // Whose literals depend on its parameter.

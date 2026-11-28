@@ -17,15 +17,11 @@ These compile and link, and do the wrong thing.
 
 ### Constants
 
-The wrong values which the review found were where four evaluators of one grammar met, and went with them on 2026-11-27 (`constants-and-variables.md`). What is left:
-
-- **A literal of an enumeration whose value is not worked out** is given the next value in sequence, with warning 863: `enum Marks { One = twice (3) };`, of a `constexpr` function, is 0 where C++ has 6, and `tinyxml2/expected-warnings` accepts `ITEMS_PER_BLOCK ... given the value 0` four times, of a value which depends on a parameter of its template. To leave such a literal out would leave tinyxml2's enumeration with none, which Ada does not allow: the enumeration, and what is declared with it, would have to go too.
-- **A `long double` value with a `double` in it.** The core takes the suffix off a literal which is a `long double` (`1.0L / 3` is kept as `1.0/3`), and says only that the whole value is one, so each real number of such a value is read as a `long double`: `const long double m = 0.1 + 1.0L;` is given `0.1L + 1.0L`, which differs from C's in its last digits.
-- **A `#define` has the type of the core where that holds its value**, which need not be the type of C: `#define UC4 ((unsigned char) 1 << 4)` is an `unsigned char` of the core and an `int` of C (upstream's `promote ()` makes no integer promotion). Its value is right; where the core's type does not hold the value, the constant is of C's type.
+None is known. (The wrong values which the review found were where four evaluators of one grammar met, and went with them on 2026-11-27. The three which were left went on 2026-11-28, in `constants-and-variables.md`: a literal of an enumeration whose value is not worked out, which has it from the wrapper; a `long double` value with a `double` in it; and a `#define` of another type than C gives its value.)
 
 ## 2. Ends the run
 
-None is known. (The three which the review found, a director of a function with a parameter which is an rvalue reference, a real `#define` which overflows and a shift by a great count, were repaired on 2026-11-27.)
+None is known. (The three which the review found, a director of a function with a parameter which is an rvalue reference, a real `#define` which overflows and a shift by a great count, were repaired on 2026-11-27; `sizeof` of a type whose size is not known, in the value of a literal of an enumeration, which was found on 2026-11-28, was repaired that day, in `constants-and-variables.md`.)
 
 ## 3. Specs or wrappers which do not compile
 
@@ -40,7 +36,7 @@ None is known. (The three which the review found, a director of a function with 
 ## 4. Slow
 
 - `demand_c_Type_for` walks the whole map of types, asking the core to resolve each key, for every instance which is not known (`ada_language.adb:3869`).
-- *From reading:* `walk` of `add_virtual_Bases` (`transformer.adb:1435`) has no set of the classes visited; `pointer_Package` (`ada_language-source_generator.adb:111-160`) scans the types of its package on every call.
+- *From reading:* `walk` of `c_Type.all_virtual_Bases` has no set of the classes visited, and `shared_Base` asks it of each class of a hierarchy; `pointer_Package` (`ada_language-source_generator.adb:111-160`) scans the types of its package on every call.
 
 ## 5. From reading alone
 

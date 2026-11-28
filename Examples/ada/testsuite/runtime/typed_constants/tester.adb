@@ -1,6 +1,10 @@
 with
      typed_constants.Binding,
      typed_constants.Limits,
+     typed_constants.Pool8,
+     typed_constants.Graded,
+
+     interfaces,
 
      swig.pointers,
      interfaces.C,
@@ -153,6 +157,64 @@ begin
       check (wchar_t'Pos (WIDE_ACCENT)  = code_of_accent,                        "one which is beyond a 'char'");
       check (wchar_t'Pos (WIDE_EURO)    = code_of_euro and code_of_euro = 16#20AC#,   "and one which is beyond a byte");
    end wide_Characters;
+
+   a_long_double_with_a_double_in_it :
+   begin
+      --  Each real number is of the type which its suffix says. (Until 2026-11-28 the suffix of a 'long double' was
+      --  lost, and each number of a value with one in it was read as a 'long double'; and a 'double' which is made a
+      --  'long double' was written with the digits of the 'double', which Ada read as another 'long double'.)
+      --
+      check (a_mixed_sum    = long_real_of_a_mixed_sum,                          "the sum of a 'double' and a 'long double' is that of C");
+      check (a_double_tenth = long_real_of_a_double_tenth,                       "a 'double' which is made a 'long double' is that 'double'");
+      check (a_long_tenth   = long_real_of_a_long_tenth,                         "and a 'long double' is itself");
+      check (a_double_tenth /= a_long_tenth,                                     "which is another number");
+      check (two_tenths     = long_real_of_two_tenths,                           "the sum of the two is that of C");
+      check (a_float_tenth  = long_real_of_a_float_tenth,                        "a 'float' which is made a 'long double' is that 'float'");
+      check (MIXED_DEFINE   = long_real_of_MIXED_DEFINE,                         "a '#define' of a 'double' and a 'long double' is the sum of C");
+      check (LONG_DEFINE    = long_real_of_LONG_DEFINE and LONG_DEFINE = a_long_tenth,   "and one of a 'long double' is that number");
+   end a_long_double_with_a_double_in_it;
+
+   the_type_which_C_gives_a_define :
+   declare
+      --  A number of no type is given to an 'int' and to a 'long' alike, which a constant of a 'short' is not.
+      --
+      as_an_Int  : constant interfaces.C.int  := TEN_OF_SHORTS;
+      as_a_Long  : constant interfaces.C.long := TEN_OF_SHORTS;
+      negated    : constant interfaces.C.long := A_SHORT_NEGATED;
+   begin
+      check (Whole (as_an_Int) = integer_of_TEN_OF_SHORTS and as_a_Long = 10,    "two shorts which are added are an 'int', as C has them: a number of no type");
+      check (Whole (negated)   = integer_of_A_SHORT_NEGATED,                     "as is a short which is negated");
+      check (A_SHORT_ITSELF'Size / 8 = size_of_a_short_itself,                   "and a short itself is a short");
+      check (Whole (A_SHORT_ITSELF) = integer_of_A_SHORT_ITSELF,                 "of its value");
+   end the_type_which_C_gives_a_define;
+
+   literals_whose_values_the_compiler_alone_knows :
+   declare
+      use type interfaces.Integer_16;
+
+      the_Graded : aliased Graded.Item := Graded.construct;
+   begin
+      --  An enumeration with such a literal is an integer type, and each literal a constant of it: one whose value
+      --  is not known here is a constant of the wrapper. (Until 2026-11-28 it was given the next value in sequence:
+      --  'Low_mark' was 0 and 'Mid_mark' 1, where C++ has 6 and 7.)
+      --
+      check (number_of_mark (Low_mark) = 6 and int (Low_mark) = 6,               "a literal which is the result of a function has the value of C++");
+      check (number_of_mark (Mid_mark) = 7 and int (Mid_mark) = 7,               "as has the one after it, which follows from it");
+      check (High_mark = 20 and Top_mark = 21,                                   "and those whose values are known are given them");
+      check (number_of_mark (Top_mark) = 21,                                     "which C++ is passed");
+      check (mark_after (Low_mark) = Mid_mark,                                   "a value which C++ returns is that of a literal");
+
+      check (number_of_grade (Poor) = -4 and number_of_grade (Fair) = -3,        "the literals of an enumeration which names its type, and are negative");
+      check (best_grade = Good and number_of_grade (Good) = 5,                   "and one whose value is known");
+      check (Grade'Size = 16,                                                    "whose type is of the size of that type");
+
+      check (int (Pool8.PER_BLOCK) = per_block_of_8 and per_block_of_8 = 512,    "a literal which depends on a parameter of a template has the value of its instance");
+      check (int (Pool8.HALF_BLOCK) = half_of_8      and half_of_8      = 256,    "as has one which is worked out from it");
+
+      check (int (Graded.Item'Size / 8) = size_of_graded,                        "a class with members of such enumerations has the size of C++");
+      check (the_Graded.mark = Mid_mark and the_Graded.grade = Fair,             "whose members are read");
+      check (the_Graded.after = 5 and after_of_graded (the_Graded'unchecked_Access) = 5,   "and the member after them is in its place");
+   end literals_whose_values_the_compiler_alone_knows;
 
    finish;
 end Tester;

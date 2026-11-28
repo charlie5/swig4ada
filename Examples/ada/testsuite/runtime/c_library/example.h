@@ -67,3 +67,20 @@ static int    linked_y      (Shape* s)                      { return s->link ? s
 
 static int    list_length   (Node* n)                       { int c = 0;  while (n) { c++;  n = n->next; }  return c; }
 static int    visit         (Node* n, Visitor v, void* ctx) { int s = 0;  while (n) { s += v (n->value, ctx);  n = n->next; }  return s; }
+
+
+/* An enumeration with literals whose values the tool does not work out: the size of a structure which the interface
+   file does not show whole, and a name of a header which is not read. Each has its value from the wrapper, where the
+   compiler gives it, and the enumeration is an integer type. (The first ended the run, until 2026-11-28.) */
+
+#include <limits.h>
+
+#ifndef SWIG
+struct sealed { long a;  char b; };
+#endif
+
+typedef enum { BLOCK = sizeof (struct sealed), AFTER_BLOCK, LIMIT = INT_MAX, FIXED = 3 } Reach;
+
+static int    reach_number  (Reach e)    { return (int) e; }
+static Reach  reach_after   (Reach e)    { return (Reach) (e + 1); }
+static int    size_of_sealed (void)      { return (int) sizeof (struct sealed); }

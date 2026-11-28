@@ -5,6 +5,8 @@ with
      tinyxml2.XMLNode,
      tinyxml2.XMLPrinter,
      tinyxml2.XMLVisitor,
+     tinyxml2.ElementPool,
+     tinyxml2.AttributePool,
 
      Visitors,
 
@@ -157,6 +159,14 @@ begin
 
       XMLDocument.destruct_0 (Other);
    end refusing;
+
+   --  A literal of an enumeration whose value depends on the argument of a template is known to the compiler alone:
+   --  it is a constant of the wrapper. (Until 2026-11-28 each was given the value 0, with a warning.)
+   --
+   check (int (ElementPool.ITEMS_PER_BLOCK) = elements_per_block and elements_per_block > 0,
+          "a literal which depends on the argument of a template has the value of its instance");
+   check (int (AttributePool.ITEMS_PER_BLOCK) = attributes_per_block,
+          "as has that of another instance");
 
    XMLDocument.destruct_0 (the_Document);
    finish;

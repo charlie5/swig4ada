@@ -1,0 +1,2 @@
+example.h:82: Warning 863: Unable to evaluate the value 'sizeof(struct sealed)' of the enumeration literal 'BLOCK'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it is not known.
+example.h:82: Warning 863: Unable to evaluate the value 'INT_MAX' of the enumeration literal 'LIMIT'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it is not known.

@@ -145,3 +145,52 @@ inline int     both_counts    ()   { return metric::count * 10 + imperial::count
 inline int     code_of_letter ()   { return (int) WIDE_LETTER; }
 inline int     code_of_accent ()   { return (int) WIDE_ACCENT; }
 inline int     code_of_euro   ()   { return (int) WIDE_EURO; }
+
+
+/* A 'long double' whose value has a 'double' in it: each number is of the type which its suffix says, and a 'double'
+   is rounded as one before it is made a 'long double'. */
+
+const long double        a_mixed_sum           = 0.1 + 1.0L;      /* A 'double' and a 'long double'. */
+const long double        a_double_tenth        = 0.1;             /* A 'double', which is made a 'long double'. */
+const long double        a_long_tenth          = 0.1L;            /* A 'long double' itself, which is another number. */
+const long double        two_tenths            = 0.1L + 0.1;
+const long double        a_float_tenth         = 0.1f;            /* A 'float', which is made one. */
+#define MIXED_DEFINE     (0.1 + 1.0L)
+#define LONG_DEFINE      0.1L
+
+LONG_REAL_OF (a_mixed_sum)     LONG_REAL_OF (a_double_tenth)   LONG_REAL_OF (a_long_tenth)   LONG_REAL_OF (two_tenths)
+LONG_REAL_OF (a_float_tenth)   LONG_REAL_OF (MIXED_DEFINE)     LONG_REAL_OF (LONG_DEFINE)
+
+
+/* A '#define' is of the type which C gives its value: two shorts are added as ints, and a short which is negated is
+   an int. */
+
+#define TEN_OF_SHORTS    ((short) 5 + (short) 5)
+#define A_SHORT_NEGATED  (-(short) 5)
+#define A_SHORT_ITSELF   ((short) 5)
+
+INTEGER_OF (TEN_OF_SHORTS)   INTEGER_OF (A_SHORT_NEGATED)   INTEGER_OF (A_SHORT_ITSELF)
+
+inline int size_of_a_short_itself ()   { return sizeof (A_SHORT_ITSELF); }
+
+
+/* Literals of an enumeration whose values the compiler alone knows: each has its value from the wrapper, and the
+   enumeration is an integer type. */
+
+constexpr int twice (int x) { return 2 * x; }
+
+enum Marks                { Low_mark = twice (3), Mid_mark, High_mark = 20, Top_mark };     /* 6, 7, 20 and 21. */
+enum class Grade : short  { Poor = twice (-2), Fair, Good = 5 };                            /* -4, -3 and 5. */
+
+template <int N> struct Pool { enum { PER_BLOCK = 4096 / N, HALF_BLOCK = PER_BLOCK / 2 };  int held; };
+
+struct Graded { Marks mark;  Grade grade;  int after;  Graded () : mark (Mid_mark), grade (Grade::Fair), after (5) {} };
+
+inline int    number_of_mark  (Marks m)     { return (int) m; }
+inline Marks  mark_after      (Marks m)     { return (Marks) (m + 1); }
+inline int    number_of_grade (Grade g)     { return (int) g; }
+inline Grade  best_grade      ()            { return Grade::Good; }
+inline int    per_block_of_8  ()            { return Pool<8>::PER_BLOCK; }
+inline int    half_of_8       ()            { return Pool<8>::HALF_BLOCK; }
+inline int    size_of_graded  ()            { return sizeof (Graded); }
+inline int    after_of_graded (Graded* g)   { return g->after; }
