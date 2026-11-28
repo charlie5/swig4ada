@@ -889,6 +889,14 @@
 template <typename T>
 static typename std::conditional<std::is_copy_constructible<T>::value, T&, T&&>::type swig_ada_copied_or_moved (T& object)
 {
+  /* An object which can be neither copied nor moved cannot be given to a function which takes one by value: C++ lets
+     a caller give one only by constructing it in the call. The Ada module leaves such a function out where it sees
+     that the class is so (it says so itself, or holds a mutex, say). Where the class holds what the interface does
+     not show, the compiler alone knows, and says it here: the function is to be ignored in the interface file. */
+  static_assert (std::is_copy_constructible<T>::value || std::is_move_constructible<T>::value,
+                 "swig4ada: an object of this class can be neither copied nor moved, so no object can be given to a function which takes one by value. "
+                 "%ignore, in the interface file, the function whose wrapper function this is required from.");
+
   return static_cast<typename std::conditional<std::is_copy_constructible<T>::value, T&, T&&>::type> (object);
 }
 #else

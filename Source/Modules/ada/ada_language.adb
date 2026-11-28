@@ -3995,6 +3995,33 @@ is
                                                         the_Instance : in     SwigType_Pointer;
                                                         Asked        : in out node_Vectors.Vector) return Boolean;
 
+   function is_fixed_in_the_standard_Library (the_Type : in String) return Boolean
+   --
+   --  Whether the name is that of a type of the standard library of which no object can be copied or moved, as the
+   --  standard says: the locks, what a thread waits on, and what is read and written by several at once. An
+   --  interface seldom shows the tool such a type, so it is known by its name, or by that of its template.
+   --
+   is
+      Plain    : constant String  := (if         the_Type'Length > 2
+                                        and then the_Type (the_Type'First .. the_Type'First + 1) = "::"
+                                      then the_Type (the_Type'First + 2 .. the_Type'Last)
+                                      else the_Type);
+      Argument : constant Natural := ada.Strings.fixed.Index (Plain, "<(");
+      Name     : constant String  := (if Argument = 0 then Plain else Plain (Plain'First .. Argument - 1));
+      Atomic   : constant String  := "std::atomic_";     -- 'std::atomic_int' and the others, and 'std::atomic_flag'.
+   begin
+      return        Name in   "std::mutex"              | "std::recursive_mutex"        | "std::timed_mutex" | "std::recursive_timed_mutex"
+                            | "std::shared_mutex"       | "std::shared_timed_mutex"
+                            | "std::condition_variable" | "std::condition_variable_any" | "std::once_flag"
+                            | "std::lock_guard"         | "std::scoped_lock"
+                            | "std::latch"              | "std::barrier"                | "std::counting_semaphore" | "std::binary_semaphore"
+                            | "std::atomic"
+            or else (         Name'Length > Atomic'Length
+                     and then Name (Name'First .. Name'First + Atomic'Length - 1) = Atomic);
+   end is_fixed_in_the_standard_Library;
+
+
+
    function type_is_constructed (Self : access Item;   the_Type : in     SwigType_Pointer;
                                                        in_Scope : in     Symtab_Pointer;
                                                        Asked    : in out node_Vectors.Vector) return Boolean
@@ -4006,6 +4033,7 @@ is
       use type C.int;
       use type c_Type.a_c_type_Kind;
       use type Symtab_Pointer;
+      use type SwigType_Pointer;
 
       Scope  : constant Symtab_Pointer   := (if in_Scope = null then Swig_symbol_current else in_Scope);
       Pad    : constant SwigType_Pointer := SwigType_strip_qualifiers (the_Type);
@@ -4060,6 +4088,16 @@ is
       begin
          if         Stood.Node /= null
            and then class_is_constructed (Self, Stood.Node, Stood.the_Type, Asked)
+         then
+            return True;
+         end if;
+
+         --  A type of the standard library which can be neither copied nor moved (a mutex, say) is one which C++
+         --  constructs, and so is a class which holds one. (Until 2026-11-29 such a class was taken for a plain
+         --  record, which './check_calls' found when a run-time case first had one.)
+         --
+         if         Stood.the_Type /= null
+           and then is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
          then
             return True;
          end if;
@@ -4553,6 +4591,104 @@ is
 
 
 
+   function can_be_neither (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean
+   --
+   --  Whether no object of the class can be copied or moved: it says so itself ('declared_Passing'), or each object
+   --  of it holds, as a member or as a base, one of a class which can be neither. That class is one of the interface,
+   --  or one of the standard library which the standard has so ('std::mutex', 'std::atomic<int>'). No object of the
+   --  caller can be given to a function which takes one by value, which is left out ('what_cannot_be_given').
+   --
+   --  (Until 2026-11-29 only what a class declares was asked. Of a class with a mutex the compiler was asked whether
+   --  it can be copied, and its object was then moved, which it cannot be either: the wrapper did not compile.)
+   --
+   --  A class which holds a type that is fixed and is not of the standard library, and which the interface does not
+   --  show, is not known so: the compiler alone knows, and the wrapper says so when it is compiled (the fragment
+   --  'SwigAdaCopiedOrMoved' of 'ada.swg').
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+      use type Symtab_Pointer;
+
+      function is_so (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+      is
+         Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+      begin
+         if         Stood.Node /= null
+           and then Attribute (Stood.Node, "nodeType") = "class"
+         then
+            return can_be_neither (Stood.Node, Depth + 1);
+         end if;
+
+         return          Stood.the_Type /= null
+                and then is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type));
+      end is_so;
+
+   begin
+      if        the_Class = null
+        or else Attribute (the_Class, "nodeType") /= "class"
+        or else Depth > 32
+      then
+         return False;
+      end if;
+
+      --  A class of the standard library is as the standard has it, and not as a library file declares it for the
+      --  tool: 'std_unique_ptr.i' gives 'std::unique_ptr' a copy constructor which is not public and no other, though
+      --  it is moved. (The first form of this asked what such a class declares, and a function which takes by value a
+      --  class with a 'std::unique_ptr' that the interface names was left out: 'lent_sum' of the 'moves' case.)
+      --
+      if ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") = 1
+      then
+         return is_fixed_in_the_standard_Library (Attribute (the_Class, "name"));
+      end if;
+
+      if declared_Passing (the_Class) = Never
+      then
+         return True;
+      end if;
+
+      declare
+         its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
+         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+         the_Child   :          Node_Pointer   := first_Child (the_Class);
+      begin
+         while the_Child /= null
+         loop
+            if         is_a_held_Member (the_Child)
+              and then is_so (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope)
+            then
+               return True;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if the_Bases /= null
+               then
+                  for i in 0 .. DohLen (the_Bases) - 1
+                  loop
+                     if is_so (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                               (if outer_Scope = null then its_Scope else outer_Scope))
+                     then
+                        return True;
+                     end if;
+                  end loop;
+               end if;
+            end;
+         end loop;
+      end;
+
+      return False;
+   end can_be_neither;
+
+
+
    function is_seen_to_be_copied (Self : access Item;   the_Type : in SwigType_Pointer;
                                                         in_Scope : in Symtab_Pointer;
                                                         Depth    : in Positive := 1) return Boolean
@@ -4814,12 +4950,14 @@ is
                   if         is_Class
                     and then Attribute (the_Class, "ada:passed") = ""
                   then
-                     set_Attribute (doh_Node (the_Class), "ada:passed", (case declared_Passing (the_Class)
-                                                                         is
-                                                                            when Moved_alone          => "moved",
-                                                                            when Never                => "never",     -- Its function is left out ('what_cannot_be_given').
-                                                                            when As_its_Members_allow => (if is_seen_to_be_copied (Self, Plain, null) then "copied"
-                                                                                                                                                      else "asked")));
+                     set_Attribute (doh_Node (the_Class), "ada:passed", (if can_be_neither (the_Class)     -- Its function is left out ('what_cannot_be_given').
+                                                                         then "never"
+                                                                         else (case declared_Passing (the_Class)
+                                                                               is
+                                                                                  when Moved_alone          => "moved",
+                                                                                  when Never                => "never",
+                                                                                  when As_its_Members_allow => (if is_seen_to_be_copied (Self, Plain, null) then "copied"
+                                                                                                                                                            else "asked"))));
                   end if;
 
                   --  Of a type which is no class of the interface the compiler is asked too, unless the tool sees
@@ -4905,8 +5043,8 @@ is
    --  with a warning which gives this reason. (Until 2026-11-28 it was bound, and its wrapper did not compile.)
    --
    --  A parameter which the interface file has given an 'in' typemap of its own is left to it. A class which can be
-   --  neither copied nor moved for what it holds (a member which is a 'std::mutex') is not known so: the compiler
-   --  alone knows, and its wrapper does not compile.
+   --  neither for what it holds is one too, where what it holds is of the interface or of the standard library
+   --  ('can_be_neither'); of any other the compiler alone knows, and the wrapper says so when it is compiled.
    --
    is
       use type C.int;
@@ -4934,7 +5072,8 @@ is
                begin
                   if         the_Class /= null
                     and then Attribute (the_Class, "nodeType") = "class"
-                    and then declared_Passing (the_Class) = Never
+                    and then (        declared_Passing (the_Class) = Never
+                              or else can_be_neither (the_Class))
                     and then is_copied_by_Default (the_Parameter)
                   then
                      return   (if the_Name = "" then "a parameter of it" else "its parameter '" & the_Name & "'")
