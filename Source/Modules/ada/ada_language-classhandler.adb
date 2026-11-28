@@ -337,30 +337,29 @@ is
 
    procedure name_it_for_the_layout_Checks
    --
-   --  The name by which the wrapper file knows the class.
+   --  The name by which C++ knows the class, and by which the wrapper file may name it, for a check of its layout:
+   --  the first is kept where the second cannot be said, as a nested class which is not public can be named only
+   --  where access is not checked (which the checks of the test suite do, see 'class_Names').
    --
    is
+      the_Name : constant String := Attribute (the_Node, "name");
    begin
-      --  Note the name by which the wrapper file knows the class, for a check of its layout.
-      --
+      if        the_Name = ""
+        or else ada.Strings.fixed.Index (the_Name, "$unnamed") /= 0
+      then
+         return;     -- It has no name.
+      end if;
+
       declare
-         the_Name : constant String := Attribute (the_Node, "name");
+         cpp_Name : constant String := (if    Self.in_cpp_Mode                    then +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name"))))
+                                        elsif Attribute (the_Node, "tdname") /= "" then Attribute (the_Node, "tdname")
+                                        else                                            Attribute (the_Node, "kind") & " " & the_Name);
       begin
-         if        the_Name = ""
-           or else ada.Strings.fixed.Index (the_Name, "$unnamed") /= 0
-           or else Attribute (the_Node, "access") in "private" | "protected"
-         then
-            null;     -- It cannot be named there.
+         new_c_Class.cpp_Name_is (+(if Self.in_cpp_Mode then from_the_global_Scope (cpp_Name) else cpp_Name));
 
-         elsif Self.in_cpp_Mode
+         if Attribute (the_Node, "access") not in "private" | "protected"     -- Else it cannot be named in the wrapper file.
          then
-            new_c_Class.layout_Name_is (+String'(+doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name"))))));
-
-         elsif Attribute (the_Node, "tdname") /= ""
-         then
-            new_c_Class.layout_Name_is (+Attribute (the_Node, "tdname"));
-         else
-            new_c_Class.layout_Name_is (+(Attribute (the_Node, "kind") & " " & the_Name));
+            new_c_Class.layout_Name_is (+cpp_Name);
          end if;
       end;
    end name_it_for_the_layout_Checks;

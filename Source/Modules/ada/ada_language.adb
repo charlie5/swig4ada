@@ -196,6 +196,31 @@ is
    procedure add_hidden_Virtuals                 (Self : access Item;   Before    : in Node_Pointer);
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
+
+
+   function from_the_global_Scope (the_Name : in String) return String
+   --
+   --  The name of a class of C++ as it is said from anywhere: with the scope operator ahead of it ('::Dingaling'), so
+   --  that a class of the same name in a namespace which the wrapper uses is not taken for it. A class with no name
+   --  is known by a member which declares it ('decltype (Outer::inner)'), whose name is the one so written.
+   --
+   is
+      Marker : constant String := "decltype (";
+   begin
+      if         the_Name'Length > Marker'Length
+        and then the_Name (the_Name'First .. the_Name'First + Marker'Length - 1) = Marker
+      then
+         return Marker & from_the_global_Scope (the_Name (the_Name'First + Marker'Length .. the_Name'Last));
+      end if;
+
+      if         the_Name'Length >= 2
+        and then the_Name (the_Name'First .. the_Name'First + 1) = "::"
+      then
+         return the_Name;
+      end if;
+
+      return "::" & the_Name;
+   end from_the_global_Scope;
    function  member_Variable                     (Self : access Item;   the_Node  : in Node_Pointer;   the_Name   : in String;
                                                                          in_Scope  : in Node_Pointer := null) return c_Variable.view;
 
@@ -3590,10 +3615,14 @@ is
 
                   if         Self.in_cpp_Mode
                     and then the_cpp_Name /= ""
-                    and then Attribute (the_Node, "access") not in "private" | "protected"
                     and then first_Member (first_Member'Last) = '|'     -- The member is of the class itself, not a pointer to it or an array of it.
                   then
-                     new_c_Class.layout_Name_is (+the_cpp_Name);
+                     new_c_Class.cpp_Name_is (+from_the_global_Scope (the_cpp_Name));
+
+                     if Attribute (the_Node, "access") not in "private" | "protected"     -- Else the wrapper file cannot say it.
+                     then
+                        new_c_Class.layout_Name_is (+the_cpp_Name);
+                     end if;
                   end if;
 
                   --  Its members, with those of the classes with no name which are nested in it. (They are added in the order

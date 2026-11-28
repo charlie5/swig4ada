@@ -395,6 +395,12 @@ is
    --
    --  The name by which the wrapper file knows a class which is defined, for a check of its layout, or null.
 
+   procedure cpp_Name_is                         (Self : access Item;   Now : in unbounded_String);
+   function  cpp_Name                            (Self : access Item) return unbounded_String;
+   --
+   --  The name by which C++ knows a class, or null where it has none. The wrapper file may not be able to say it (a
+   --  nested class which is not public), so it is the name for a check of the layout only where that can.
+
    function  is_layout_Pod                       (Self : access Item) return Boolean;
    --
    --  A class which is not a plain structure, as C++ lays one out: a class derived from it may have members in its unused tail.
@@ -479,6 +485,7 @@ private
                has_nontrivial_Members                    : Boolean := False;
                is_not_layout_Pod                         : Boolean := False;
                layout_Name                               : unbounded_String;
+               cpp_Name                                  : unbounded_String;
                has_lost_Layout                           : Boolean := False;
                has_an_unknown_Base                       : Boolean := False;
                unknown_Bases                             : name_Vector;

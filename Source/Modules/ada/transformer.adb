@@ -850,6 +850,7 @@ is
                            end if;
 
                            new_ada_Record.layout_Name_is (the_c_Type.layout_Name);
+                           new_ada_Record.cpp_Name_is    (the_c_Type.cpp_Name);
 
                            if the_c_Type.has_lost_Layout
                            then

@@ -57,6 +57,8 @@ is
    function  has_virtual_Bases      (Self : access Item) return Boolean;              -- Its class, or a base of it, inherits a base class virtually.
    procedure layout_Name_is         (Self : access Item;   Now : in unbounded_String);
    function  layout_Name            (Self : access Item) return unbounded_String;     -- The name of the class in the wrapper file, or null.
+   procedure cpp_Name_is            (Self : access Item;   Now : in unbounded_String);
+   function  cpp_Name               (Self : access Item) return unbounded_String;     -- The name by which C++ knows the class, or null.
    function  is_layout_Pod          (Self : access Item) return Boolean;
    --
    --  The C++ class declares a destructor or a copy constructor.
@@ -142,6 +144,7 @@ private
          has_nontrivial_Members                    : Boolean := False;
          is_not_layout_Pod                         : Boolean := False;
          layout_Name                               : unbounded_String;
+         cpp_Name                                  : unbounded_String;
          has_lost_Layout                           : Boolean := False;
          has_an_unknown_Base                       : Boolean := False;
          has_virtual_Bases                         : Boolean := False;

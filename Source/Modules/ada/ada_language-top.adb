@@ -1,7 +1,9 @@
 with
      ada.Containers.indefinite_hashed_Maps,
+     ada.Environment_Variables,
      ada.Strings.Hash,
-     ada.Characters.handling;
+     ada.Characters.handling,
+     ada.Text_IO;
 
 separate (ada_Language)
 
@@ -396,6 +398,37 @@ begin
          print_to (DOH_Pointer (Self.f_Ada), the_Checks);     -- Which is outside the 'extern "C"' of that section.
       end if;
    end;
+
+   --  Where the test suite asks (the environment variable 'SWIG4ADA_CLASS_NAMES' is set), say which class of C++ each
+   --  package binds, in a file beside the wrapper ('example_wrap.classes' for 'example_wrap.cxx'). No binding needs
+   --  it: the checks of the suite ask the compiler about each class by it (see 'class_Names').
+   --
+   if ada.Environment_Variables.exists ("SWIG4ADA_CLASS_NAMES")
+   then
+      declare
+         use ada.Text_IO;
+
+         the_Wrapper : constant String  := Attribute (the_Node, "outfile");
+         the_Slash   : constant Natural := ada.Strings.fixed.Index (the_Wrapper, "/", Going => ada.Strings.Backward);
+         the_Dot     : constant Natural := ada.Strings.fixed.Index (the_Wrapper, ".", Going => ada.Strings.Backward);
+         the_Stem    : constant String  := (if the_Dot > the_Slash then the_Wrapper (the_Wrapper'First .. the_Dot - 1)
+                                                                   else the_Wrapper);
+         the_File    : File_Type;
+      begin
+         create (the_File, out_File, the_Stem & ".classes");
+
+         declare
+            the_Names : constant String := ada_Language.source_Generator.class_Names (Self);
+         begin
+            if the_Names /= ""
+            then
+               put (the_File, the_Names (the_Names'First .. the_Names'Last - 1));     -- Its last line is ended as the file is closed.
+            end if;
+         end;
+
+         close (the_File);
+      end;
+   end if;
 
    --  Declare each type descriptor of the swig runtime which the wrapper names (see 'adahead.swg').
    --

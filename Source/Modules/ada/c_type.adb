@@ -1729,6 +1729,22 @@ is
 
 
 
+   procedure cpp_Name_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.my.cpp_Name := Now;
+   end cpp_Name_is;
+
+
+
+   function cpp_Name (Self : access Item) return unbounded_String
+   is
+   begin
+      return (if Self.my.c_type_Kind = c_Class then Self.my.cpp_Name else null_unbounded_String);
+   end cpp_Name;
+
+
+
    function is_layout_Pod (Self : access Item) return Boolean
    is
    begin

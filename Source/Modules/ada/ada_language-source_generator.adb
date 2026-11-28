@@ -3797,6 +3797,22 @@ is
          end if;
       end loop;
 
+      --  A class which an imported module declares, and this one defines, is a class of this module, whose package is
+      --  among those of the module which declares it. (Until 2026-11-29 its layout was not checked: 'class C;' of
+      --  'mod_a', which 'mod_b' defines.)
+      --
+      for Each of Self.imported_Classes_defined_here
+      loop
+         declare
+            the_Package : constant ada_Package.view := Self.c_namespace_Map_of_ada_Package.Element (Each.nameSpace.all'Access);
+         begin
+            if the_Package.cpp_class_Type /= null
+            then
+               check (the_Package.cpp_class_Type);
+            end if;
+         end;
+      end loop;
+
       if the_Checks = ""
       then
          return "";
@@ -3839,6 +3855,43 @@ is
                    & NL
                    & "#endif" & NL);
    end layout_Checks;
+
+
+
+   function class_Names (Self : access ada_Language.item) return String
+   --
+   --  Gives, for each class of the module which C++ can name, a line with the package of its record, a tab, and the
+   --  name by which C++ knows the class. The test suite asks for it (see 'top'): its checks of the vtables and of the
+   --  kind of each class ask the compiler about a class by that name, where until 2026-11-29 they sought the name in
+   --  the text of the wrapper, and passed over a class which nothing there named. A nested class which is not public
+   --  is named too, as those checks are compiled with access not checked.
+   --
+   is
+      the_Names : unbounded_String;
+
+      procedure name (the_Package : in ada_Package.view)
+      is
+      begin
+         if         the_Package.cpp_class_Type /= null
+           and then the_Package.cpp_class_Type.cpp_Name /= ""
+         then
+            append (the_Names,   the_Package.qualified_Name & ASCII.HT & to_String (the_Package.cpp_class_Type.cpp_Name) & NL);
+         end if;
+      end name;
+
+   begin
+      for Each of Self.Module_top.Ada.new_Packages
+      loop
+         name (Each);
+      end loop;
+
+      for Each of Self.imported_Classes_defined_here     -- A class which an imported module declares, and this one defines.
+      loop
+         name (Self.c_namespace_Map_of_ada_Package.Element (Each.nameSpace.all'Access));
+      end loop;
+
+      return to_String (the_Names);
+   end class_Names;
 
 
 
