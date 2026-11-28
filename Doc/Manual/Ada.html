@@ -314,6 +314,9 @@ Two functions whose parameters or results differ in type are told apart by Ada a
 forms of one function are, and each keeps its name.
 A virtual function keeps its name; one which Ada cannot then tell from another is left
 out, with a warning, and its place among the virtual functions is kept.
+A member function which has the name of a type of its class, but for its case, is prefixed
+too (<tt>int mode ();</tt> beside <tt>enum Mode</tt> is <tt>the_mode</tt>), whether it is
+virtual or not, and a function which overrides it in a derived class has that name.
 A name which is a reserved word of Ada is prefixed in the same way.
 </p>
 
@@ -575,7 +578,8 @@ Where its value is worked out it is a constant of that value (a number, a
 or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>),
 and otherwise it is left out with a warning.
 An array of such constants, of one dimension, is a constant array where each of its
-elements is worked out: <tt>const int Sizes[] = {1, 2, 3};</tt> is
+elements is worked out, whether its elements are constant as written or through a
+<tt>typedef</tt>: <tt>const int Sizes[] = {1, 2, 3};</tt> is
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
 taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its
 characters and the nul which ends the string.
@@ -1338,6 +1342,8 @@ functions and the member variables of the class which it points to, called and r
 through it: a member variable <tt>x</tt> is read by <tt>x (Self)</tt> and set by
 <tt>set_x (Self, ...)</tt>, the second where the smart pointer gives a pointer which is not
 constant.
+A member variable which <tt>%extend</tt> adds to that class is not among them: it is left
+out of the smart pointer with warning 861, and is read and set through the class itself.
 An assignment operator which that class declares is among them; one which it inherits from
 a base class is not, as C++ hides it by the assignment of the class itself, and is left out
 with warning 861.
@@ -1581,6 +1587,14 @@ the member variables of the imported class are read, so the record is laid out a
 has the class, and that is checked when the wrapper is compiled.
 A function which overrides a virtual function of an imported class has the parameter and
 result types of that function, as it has within one module.
+It writes each as the specification of the imported module does: where the package of the
+imported class has a limited view of another, a pointer to a class of that one is
+<tt>access base.Parcel.Item'Class</tt> in the override too.
+The tool works this out from the member variables and the virtual functions of the imported
+class. Where another member of it decides which view its package has (a constructor, or a
+function which is not virtual, that takes an enumeration of the other class), the override
+may be written otherwise, and its specification then does not compile
+(<tt>subprogram "admit" is not overriding</tt>).
 </p>
 
 <H2><a name="Ada_warnings">41.10 Warnings</a></H2>

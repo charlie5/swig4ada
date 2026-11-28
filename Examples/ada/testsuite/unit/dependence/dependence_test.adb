@@ -306,6 +306,24 @@ begin
    end a_class_of_another_package;
 
 
+   a_ring_through_a_variable :     -- struct Posting { int total_with (Ledger l); };   struct Ledger { static Posting opening; };
+   declare
+      Ledger  : constant a_Class := new_Class ("Ledger");
+      Posting : constant a_Class := new_Class ("Posting");
+      Apart   : constant a_Class := new_Class ("Apart");
+   begin
+      the_Dependence.clear;
+
+      takes (Posting, Whole (Ledger));
+      Ledger.Unit.add (ada_Variable.new_ada_Variable (+"opening", Whole (Posting)));
+
+      check (    leads_to (Ledger,  Posting),                                 "a class leads to that of a variable of its package");
+      check (    leads_to (Posting, Ledger),                                  "which leads back where it takes the class by value");
+      check (    leads_to (Ledger,  Ledger),                                  "so each of the two is in a ring");
+      check (not leads_to (Ledger,  Apart),                                   "and leads to no class which neither names");
+   end a_ring_through_a_variable;
+
+
    what_a_package_is_made_of :
    declare
       Origin   : constant a_Class := new_Class ("Origin");       -- The package which is asked for.
@@ -350,6 +368,7 @@ begin
       check (    depends_on (Caller,  Origin),                                "and of what a function which it points to takes");
       check (    depends_on (Asker,   Origin),                                "or returns");
       check (    depends_on (Global,  Origin),                                "and of what a variable of it has");
+      check (    depends_on (Global,  Middle),                                "and on the package of the type of that variable itself");
       check (    depends_on (Holder,  Middle),                                "and on each package on the way");
       check (not depends_on (Origin,  Holder),                                "which does not make that one depend on it");
       check (not depends_on (Holder,  Apart),                                 "nor on a package which it has nothing of");

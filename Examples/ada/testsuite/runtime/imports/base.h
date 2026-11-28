@@ -63,4 +63,29 @@ public:
   int  total () const           { return n; }
 };
 
+/* Two classes with virtual functions, each of which names the other: each has a limited view of the package of the
+   other, which a function that overrides one of them in the other module must then have too. One function takes an
+   object of its own class by value. */
+
+class Parcel;
+
+class Courier {
+public:
+  int carried;
+  Courier () : carried (0)                  {}
+  virtual ~Courier ()                       {}
+  virtual bool take  (Parcel* p);
+  virtual int  share (Courier other)        { return carried + other.carried; }
+};
+
+class Parcel {
+public:
+  int weight;
+  Parcel () : weight (2)                    {}
+  virtual ~Parcel ()                        {}
+  virtual bool hand_to (Courier* c)         { return c->take (this); }
+};
+
+inline bool Courier::take (Parcel* p)       { carried += p->weight;  return true; }
+
 #endif

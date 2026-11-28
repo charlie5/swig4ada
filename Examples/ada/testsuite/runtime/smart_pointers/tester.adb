@@ -5,6 +5,8 @@ with
      smart_pointers.Amount,
      smart_pointers.Price,
      smart_pointers.PricePtr,
+     smart_pointers.Gauge,
+     smart_pointers.GaugePtr,
 
      swig,
 
@@ -104,6 +106,26 @@ begin
 
       check (Amount.assign_int (the_Amount, 9) /= null and then the_Amount.v = 9, "the assignment which is inherited is called on its own class");
    end operators_through_a_smart_Pointer;
+
+   a_variable_which_the_interface_Adds :
+   declare
+      the_Pointer : aliased GaugePtr.Item := GaugePtr.construct;
+   begin
+      --  '%extend Gauge { int doubled; }' is read and set by functions which the interface file defines for 'Gauge',
+      --  and there are none for 'GaugePtr': the variable is left out of the smart pointer (the warnings of this case
+      --  say so), and is read and set through the class. (Until 2026-11-28 nothing said that it was left out.)
+      --
+      check (GaugePtr.level (the_Pointer) = 3,               "a member of the class is read through the smart pointer");
+      check (Gauge.doubled (the_Pointer.held) = 6,           "a variable which the interface file adds is read through the class itself");
+
+      Gauge.set_doubled (the_Pointer.held, 10);
+      check (GaugePtr.level (the_Pointer) = 5,               "and set through it");
+
+      GaugePtr.set_level (the_Pointer, 8);
+      check (Gauge.doubled (GaugePtr.dereference (the_Pointer).all) = 16,   "and it is reached by the operator of the smart pointer");
+
+      GaugePtr.destruct (the_Pointer);
+   end a_variable_which_the_interface_Adds;
 
    finish;
 end Tester;

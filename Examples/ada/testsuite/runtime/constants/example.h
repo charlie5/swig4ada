@@ -61,6 +61,10 @@ const double no_reals [2]         = {};
 const char   no_text  []          = "";                       /* The empty string, which is its nul alone.       */
 const char   blank    [3]         = "";
 
+typedef const int fixed_t;
+fixed_t      steps    [3]         = { 3, 4, 5 };              /* Elements which are constant through a typedef:  */
+inline int   c_steps (int i)      { return steps [i]; }       /* the array has no symbol, and is given its value. */
+
 const char   slashes [2]          = { '\\', 'a' };                /* A backslash, which is written with another, */
 const char   quoted  [4]          = { 'b', '\\', '\'', 'c' };      /* and a quote after one.                      */
 

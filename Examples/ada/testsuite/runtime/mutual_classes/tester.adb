@@ -3,6 +3,8 @@ with
      mutual_classes.Pet,
      mutual_classes.Node,
      mutual_classes.Leaf,
+     mutual_classes.Posting,
+     mutual_classes.Ledger,
 
      interfaces.C,
 
@@ -52,6 +54,21 @@ begin
       Leaf.destruct_0 (the_Leaf);
       Node.destruct_0 (the_Node);
    end a_base_class_which_knows_its_derived_Class;
+
+   a_ring_through_a_Variable :
+   declare
+      the_Ledger : aliased Ledger.Item;
+   begin
+      --  'Ledger' has a static member which is a 'Posting', so its package needs the whole of that of 'Posting', whose
+      --  function takes a 'Ledger' by value. (Until 2026-11-28 the variable was not asked of, each package was given
+      --  the whole of the other, and neither spec compiled.)
+      --
+      the_Ledger.balance    := 30;
+      Ledger.opening.amount := 12;
+
+      check (Ledger.opening.amount = 12,                     "a static member which is an object of a class that names its own is read and set");
+      check (Posting.total_with (Ledger.opening, the_Ledger) = 42,   "and its function takes an object of the class which has it");
+   end a_ring_through_a_Variable;
 
    finish;
 end Tester;

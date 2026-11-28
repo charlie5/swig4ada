@@ -66,3 +66,23 @@ public:
   using Counter::total;
   int add (double d)   { n += (int) (d * 10);  return n; }
 };
+
+/* Classes which override the virtual functions of two classes of the imported module that name each other. Each
+   override has the parameters of the function which it overrides, as the spec of the other module wrote them. */
+
+class Rider : public Courier {
+public:
+  int trips;
+  Rider () : trips (0)                      {}
+  virtual bool take  (Parcel* p)            { ++trips;  carried += 10 * p->weight;  return false; }
+  virtual int  share (Courier other)        { return trips + other.carried; }
+};
+
+class Crate : public Parcel {
+public:
+  Crate ()                                  { weight = 5; }
+  virtual bool hand_to (Courier* c)         { return !c->take (this); }
+};
+
+inline bool give (Parcel& p, Courier& c)    { return p.hand_to (&c); }
+

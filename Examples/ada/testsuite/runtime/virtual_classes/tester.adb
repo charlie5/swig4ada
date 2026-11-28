@@ -34,6 +34,8 @@ with
      virtual_classes.Sealed,
      virtual_classes.Fronted,
      virtual_classes.Crated_int,
+     virtual_classes.Dial,
+     virtual_classes.Knob,
 
      swig.Pointers,
 
@@ -536,6 +538,27 @@ begin
          check (arena_given = 0,                                         "and an instance of a template frees by its own");
       end;
    end classes_with_an_Allocator_of_their_own;
+
+   an_override_of_a_function_which_is_Prefixed :
+   declare
+      the_Dial : aliased Dial.Item := Dial.Item (Dial.construct);
+      the_Knob : aliased Knob.Item := Knob.Item (Knob.construct);
+   begin
+      --  'Dial::mode ()' is 'the_mode', as 'Dial' has an enumeration 'Mode'. 'Knob' has none, and overrides it under
+      --  that name. (Until 2026-11-28 the function which 'Knob::mode ()' overrides was sought by its Ada name, was
+      --  not found, and 'Knob' was left without it, with a warning that the function of 'Dial' is not bound.)
+      --
+      check (the_Dial.the_mode = 2,                          "a virtual function which is prefixed, as its class has a type of its name");
+      check (the_Knob.the_mode = 20,                         "is overridden in a derived class under the name which it has in the base");
+      check (mode_of (the_Knob'unchecked_Access) = 20,       "as C++ calls it");
+      check (Dial.Item'Class (the_Knob).the_mode = 20,       "and a call through the class of the base dispatches to it");
+      check (the_Knob.first = 1 and the_Knob.last = 3,       "the functions about it keep their places");
+      check (last_of (the_Knob'unchecked_Access) = 3,        "in C++ too");
+      check (the_Knob.extra = 40,                            "and one which the derived class adds follows them");
+
+      Knob.destruct_0 (the_Knob);
+      Dial.destruct_0 (the_Dial);
+   end an_override_of_a_function_which_is_Prefixed;
 
    finish;
 end Tester;

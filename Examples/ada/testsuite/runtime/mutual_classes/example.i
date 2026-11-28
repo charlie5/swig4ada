@@ -4,6 +4,7 @@
 
 %{
 #include "example.h"
+Posting Ledger::opening;
 %}
 
 %include "example.h"

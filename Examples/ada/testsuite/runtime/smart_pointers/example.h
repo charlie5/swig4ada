@@ -56,3 +56,20 @@ public:
   Price  held;
   Price* operator-> ()   { return &held; }
 };
+
+/* A class to which the interface file adds a member variable, and a smart pointer to it. The variable is no data
+   member: it is read and set by functions which the interface file defines for the class, and which there are
+   none of for the smart pointer. It is left out of the smart pointer with a warning, and is reached through the
+   class. */
+
+class Gauge {
+public:
+  int level;
+  Gauge () : level (3) {}
+};
+
+class GaugePtr {
+public:
+  Gauge  held;
+  Gauge* operator-> ()   { return &held; }
+};

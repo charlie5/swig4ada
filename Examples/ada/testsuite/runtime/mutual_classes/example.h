@@ -45,3 +45,23 @@ public:
 
 inline Leaf* Node::as_leaf ()   { return dynamic_cast <Leaf*> (this); }
 inline int   Node::weight_of (Node* other, Leaf* leaf)   { return other->weight () + leaf->weight (); }
+
+/* Two classes whose ring goes through a variable: 'Ledger' has a static member which is a 'Posting', and needs the whole
+   of its package, and 'Posting' has a function which takes a 'Ledger', and has a limited view of that one. */
+
+class Ledger;
+
+class Posting {
+public:
+  int amount;
+  int total_with (Ledger l);
+};
+
+class Ledger {
+public:
+  static Posting opening;
+  int          balance;
+};
+
+inline int Posting::total_with (Ledger l)   { return amount + l.balance; }
+

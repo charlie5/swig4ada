@@ -516,3 +516,25 @@ inline int arena_sized        ()   { return Arena::sized; }
 inline int size_of_measured   ()   { return (int) sizeof (Measured); }
 inline int arena_lined        ()   { return Arena::lined; }
 inline int alignment_of_lined ()   { return (int) alignof (Lined); }
+
+/* A class with an enumeration, and a virtual function which has its name in another case: Ada cannot tell the two
+   apart, so the function is 'the_mode'. A class which is derived from it has no such enumeration, and overrides the
+   function under the name which it has in the base. */
+
+class Dial {
+public:
+  enum Mode { Coarse, Fine };
+  virtual ~Dial ()            {}
+  virtual int first ()        { return 1; }
+  virtual int mode ()         { return 2; }
+  virtual int last ()         { return 3; }
+};
+
+class Knob : public Dial {
+public:
+  virtual int mode ()         { return 20; }
+  virtual int extra ()        { return 40; }
+};
+
+inline int mode_of (Dial* d)   { return d->mode (); }
+inline int last_of (Dial* d)   { return d->last (); }

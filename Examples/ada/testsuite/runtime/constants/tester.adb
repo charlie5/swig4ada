@@ -197,6 +197,11 @@ begin
                                                                      "one of two dimensions");
       check (lowest = Low and lowest = c_lowest,                     "a constant of a literal which is below zero is given its value");
       check (nothing (0) = 0 and nothing (1) = 0 and nothing'Length = 2,   "an array whose value is empty braces is all zero");
+
+      --  Until 2026-11-28 an array was taken for one of constants where the text of its type had the qualifier after
+      --  a bracket: this one has it through a typedef, was bound as a variable to be imported, and has no symbol.
+      --
+      check ((for all i in steps'Range => steps (i) = c_steps (int (i))) and steps'Length = 3,   "an array whose elements are constant through a typedef is a constant, with its value");
       check (no_reals (0) = 0.0 and no_reals (1) = 0.0,              "of real numbers too");
       check (no_text'Length = 1 and no_text (0) = nul,               "an array whose value is the empty string is its nul");
       check (blank'Length = 3 and (for all Each of blank => Each = nul),   "and one of a given length is all nul");

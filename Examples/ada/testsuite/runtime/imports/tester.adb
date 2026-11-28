@@ -7,11 +7,15 @@ with
      imports.Panel,
      imports.Wider,
      imports.Tally,
+     imports.Rider,
+     imports.Crate,
 
      imports_base.Binding,
      imports_base.Animal,
      imports_base.Tag,
      imports_base.Vec,
+     imports_base.Courier,
+     imports_base.Parcel,
 
      interfaces.C,
 
@@ -179,6 +183,32 @@ begin
       check (Tally.add (the_Tally, 0.5) = 11,                 "beside one which the class adds");
       check (Tally.total (the_Tally) = 11,                    "and a constant function which a 'using' declaration names");
    end functions_which_using_Declarations_name;
+
+   overrides_of_an_imported_Ring :
+   declare
+      the_Rider   : aliased Rider  .Item := Rider  .Item (Rider  .construct);
+      the_Crate   : aliased Crate  .Item := Crate  .Item (Crate  .construct);
+      a_Courier   : aliased Courier.Item := Courier.Item (Courier.construct);
+      a_Parcel    : aliased Parcel .Item := Parcel .Item (Parcel .construct);
+   begin
+      --  'Courier' and 'Parcel' of the imported module name each other, so each has a limited view of the other,
+      --  and writes a pointer to it as an access to its class-wide type. 'Rider' and 'Crate' override their
+      --  functions, and must write the parameters so too. (Until 2026-11-28 an override of a function of an imported
+      --  class chose its own view, which was another, and neither spec of these two classes compiled.)
+      --
+      check (the_Rider.take (a_Parcel'Access) = 0 and the_Rider.carried = 20,   "a class overrides a function of an imported class which takes a pointer to another of that module");
+      check (give (the_Crate'unchecked_Access, the_Rider'unchecked_Access) /= 0 and the_Rider.trips = 2,   "C++ dispatches to both overrides");
+      check (the_Rider.carried = 70,                           "each of which has done its work");
+
+      a_Courier.carried := 4;
+      check (the_Rider.share (a_Courier) = 6,                  "and one overrides a function which takes an object of the imported class by value");
+      check (a_Courier.share (the_Rider) = 74,                 "which is given an object of the class which is derived from it, too");
+
+      Parcel .destruct_0 (a_Parcel);
+      Courier.destruct_0 (a_Courier);
+      Crate  .destruct_0 (the_Crate);
+      Rider  .destruct_0 (the_Rider);
+   end overrides_of_an_imported_Ring;
 
    finish;
 end Tester;
