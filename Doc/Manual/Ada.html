@@ -751,6 +751,10 @@ whose package of <tt>Interfaces.C.Pointers</tt> reads it
 A <tt>#define</tt> of one character with a prefix is of the type which the prefix says:
 <tt>#define MARK u'c'</tt> is <tt>interfaces.c.char16_t'Val (99)</tt>, and <tt>U'c'</tt> a
 <tt>char32_t</tt>.
+A character of UTF-8 (<tt>char8_t</tt> of C++20, and <tt>u8'c'</tt>) is an
+<tt>Interfaces.C.char</tt>, as Ada has no other type for one, and a string of them
+(<tt>const char8_t*</tt>) is an <tt>Interfaces.C.Strings.chars_ptr</tt>, as a string of
+<tt>char</tt> is.
 <tt>Interfaces.C.wchar_t</tt> and <tt>char16_t</tt> are wide characters of Ada, of which
 there are 65,536, whatever the size of a <tt>wchar_t</tt> of C: a constant of either type
 beyond them (<tt>L'\x1F600'</tt>) is left out with warning 861, and the same character as a

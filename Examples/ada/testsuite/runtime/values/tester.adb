@@ -3,12 +3,13 @@ with
      values.Point,
      values.Glyph,
      values.Runes,
+     values.Tagged_8,
 
      swig.Pointers,
 
      Callbacks,
 
-     interfaces.C,
+     interfaces.C.Strings,
 
      Checks;
 
@@ -116,6 +117,21 @@ begin
       check (char32_t'Pos (FACE_32) = c_face_32 and c_face_32 = 16#1F600#,  "and one of UTF-32, by a hexadecimal escape of more than a byte");
       check (wchar_t'Pos (EURO_WIDE) = c_euro_wide,                     "as is a wide one, which is of its own type");
    end characters_of_UTF_16_and_UTF_32;
+
+   characters_of_UTF_8 :
+   declare
+      the_Tagged : constant Tagged_8.Item := (tag => 'q', value => 5);
+   begin
+      --  A character of UTF-8 ('char8_t' of C++20) is a 'char' in Ada, and a string of them is a string. (Until
+      --  2026-11-29 the type was not known: each function here was left out, the structure lost its member, and a
+      --  '#define' of such a character was a 'wchar_t'.)
+      --
+      check (MARK_8 = 'c' and mark_is_of_8 /= 0,                        "a '#define' of a character of UTF-8 is a 'char'");
+      check (high_8 = 'h',                                              "and so is a constant of one");
+      check (next_8 ('a') = 'b',                                        "which is passed and returned by value");
+      check (length_8 (text_8) = 3 and String'(interfaces.C.Strings.Value (text_8)) = "abc",   "a string of UTF-8 is a string");
+      check (tag_of (the_Tagged) = 'q',                                 "and a member of one has its place in a structure");
+   end characters_of_UTF_8;
 
    a_ret_Typemap :
    begin

@@ -2315,7 +2315,8 @@ begin
       note ("Running the run-time cases.");
       note ("");
 
-      run ("values");              -- References, pointers, enumerations, plain structures and callbacks.
+      run ("values",               -- References, pointers, enumerations, plain structures and callbacks.
+           Cxx_Options => "-std=c++20");     -- It has characters of UTF-8, whose type is of C++20.
       run ("class_values");        -- A class which is not trivial, constructed, returned and passed by value.
       run ("virtual_classes");     -- Dispatching in both directions, a class derived in Ada, and guards.
       run ("mutual_classes");      -- Two classes, each of which uses the other.

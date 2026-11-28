@@ -73,6 +73,21 @@ inline int             c_face_32     ()                       { return (int) FAC
 inline int             c_euro_wide   ()                       { return (int) EURO_WIDE; }
 inline bool            mark_is_of_16 ()                       { return sizeof (MARK_16) == 2 && sizeof (FACE_32) == 4; }
 
+/* A character of UTF-8 ('char8_t' of C++20) is a 'char' in Ada, which has no other type for one, and a string of
+   them is a string. */
+
+#define MARK_8    u8'c'
+
+const char8_t     high_8 = u8'h';
+
+struct Tagged_8   { char8_t tag;   int value; };
+
+inline char8_t         next_8        (char8_t c)               { return (char8_t) (c + 1); }
+inline int             length_8      (const char8_t* text)     { int n = 0;  while (text [n]) ++n;  return n; }
+inline const char8_t*  text_8        ()                        { return u8"abc"; }
+inline char8_t         tag_of        (Tagged_8 t)              { return t.tag; }
+inline bool            mark_is_of_8  ()                        { return sizeof (MARK_8) == 1; }
+
 /* A function with a 'ret' typemap, which the interface file gives, and which runs once the result has been given. */
 
 static int counted_returns = 0;
