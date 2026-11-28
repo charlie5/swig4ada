@@ -62,9 +62,6 @@ In Ada you could then use it like this:
 %define INPUT_TYPEMAP(TYPE, CTYPE, ADATYPE)
 
   %typemap (ctype, out="CTYPE *")   TYPE  *INPUT,     TYPE  &INPUT      "CTYPE"     // 'out' is the type of a result, to which the typemap may be applied too.
-  %typemap (imtype)        TYPE  *INPUT,     TYPE  &INPUT               "ADATYPE"
-  %typemap (adatype)       TYPE  *INPUT,     TYPE  &INPUT               "ADATYPE"
-  %typemap (adain)         TYPE  *INPUT,     TYPE  &INPUT               "$adainput"
 
   %typemap (in, byvalue="1")   TYPE  *INPUT,     TYPE  &INPUT           %{ $1 = ($1_ltype) &$input; %}     // The Ada parameter is the value itself.
 
@@ -91,8 +88,6 @@ INPUT_TYPEMAP (float,              float,                swig.float_Pointer)
 INPUT_TYPEMAP (double,             double,               swig.double_Pointer)
 
 #undef INPUT_TYPEMAP
-
-
 
 
 
@@ -151,9 +146,6 @@ value returned in the second output parameter. In Ada you would use it like this
 %define OUTPUT_TYPEMAP(TYPE, CTYPE, ADATYPE, TYPECHECKPRECEDENCE)
 
   %typemap (ctype)                TYPE  *OUTPUT,     TYPE  &OUTPUT                "CTYPE *"
-  %typemap (imtype)               TYPE  *OUTPUT,     TYPE  &OUTPUT                "ADATYPE"
-  %typemap (adatype)              TYPE  *OUTPUT,     TYPE  &OUTPUT                "ADATYPE"
-  %typemap (adain)                TYPE  *OUTPUT,     TYPE  &OUTPUT                "$adainput"
 
   %typemap (in)                   TYPE  *OUTPUT,     TYPE  &OUTPUT                %{ $1 = ($1_ltype) $input; %}
 
@@ -179,8 +171,6 @@ OUTPUT_TYPEMAP (double,             double,               swig.double_Pointer,  
 
 
 #undef OUTPUT_TYPEMAP
-
-
 
 
 
@@ -243,10 +233,7 @@ of the function return value.
 %define INOUT_TYPEMAP(TYPE, CTYPE, ADATYPE, TYPECHECKPRECEDENCE)
 
   %typemap (ctype)          TYPE  *INOUT,     TYPE  &INOUT                  "CTYPE *"
-  %typemap (imtype)         TYPE  *INOUT,     TYPE  &INOUT                  "ADATYPE"
-  %typemap (adatype)        TYPE  *INOUT,     TYPE  &INOUT                  "ADATYPE"
 
-  %typemap (adain)          TYPE  *INOUT,     TYPE  &INOUT                  "$adainput"
 
   %typemap (in)             TYPE  *INOUT,     TYPE  &INOUT                  %{ $1 = ($1_ltype) $input; %}
 

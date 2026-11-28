@@ -444,6 +444,15 @@ The reference which <tt>%refobject</tt> adds to such a result is added, as it is
 language.
 </p>
 
+<p>
+The typemaps which the Ada module reads are those of the wrapper: <tt>in</tt>, <tt>out</tt>,
+<tt>argout</tt>, <tt>freearg</tt>, <tt>throws</tt>, <tt>newfree</tt>, <tt>ret</tt>, and
+<tt>ctype</tt>, which gives the C type of an argument or of the result of a function of the
+wrapper (<tt>%typemap (ctype) Colour "int"</tt>).
+The Ada type of a C type is not given by a typemap: the module works it out from the
+declarations of the interface file.
+</p>
+
 <H3><a name="Ada_variables">41.4.2 Variables and constants</a></H3>
 
 

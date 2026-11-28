@@ -11,206 +11,20 @@
 /* A nested class or union with no name is bound by the Ada module, where the core says that it is ignored. */
 #pragma SWIG nowarn=312
 
-/*
-%typemap (ctype_new)        void                                                          "void"
-%typemap (adatype_new)      void                                                          "interfaces.c.extensions.void"
 
-%typemap (ctype_new)        void*                                                         "void*"
-%typemap (adatype_new)      void*                                                         "interfaces.c.extensions.void_ptr"
 
-%typemap (ctype_new)        void**                                                        "void**"
-%typemap (adatype_new)      void**                                                        "swig.void_ptr_Pointer"
-
-
-%typemap (ctype_new)        int                                                           "int"
-%typemap (adatype_new)      int                                                           "interfaces.c.int"
-
-%typemap (ctype_new)        int*                                                          "int*"
-%typemap (adatype_new)      int*                                                          "swig.int_Pointer"
-
-%typemap (ctype_new)        int**                                                         "int**"
-%typemap (adatype_new)      int**                                                         "swig.int_pointer_Pointer"
-
-
-%typemap (adatype_new)      long                                                          "interfaces.c.long"
-%typemap (adatype_new)      long*                                                         "swig.long_Pointer"
-%typemap (adatype_new)      long**                                                        "swig.long_pointer_Pointer"
-
-
-%typemap (adatype_new)      double                                                        "interfaces.c.double"
-%typemap (adatype_new)      double*                                                       "swig.double_Pointer"
-%typemap (adatype_new)      double**                                                      "swig.double_pointer_Pointer"
-
-
-
-%typemap (ctype_new)        char                                                          "char"
-%typemap (adatype_new)      char                                                          "interfaces.c.char"
-
-%typemap (ctype_new)        char*                                                         "char*"
-%typemap (adatype_new)      char*                                                         "interfaces.c.strings.chars_ptr"
-
-%typemap (ctype_new)        char**                                                        "char**"
-%typemap (adatype_new)      char**                                                        "swig.chars_ptr_Pointer"
-
-
-
-%typemap (ctype_new)        unsigned int                                                  "unsigned int"
-%typemap (adatype_new)      unsigned int                                                  "interfaces.c.unsigned"
-
-
-
-%typemap (ctype_new)        unsigned char                                                 "unsigned char"
-%typemap (adatype_new)      unsigned char                                                 "interfaces.c.unsigned_char"
-
-%typemap (ctype_new)        signed char                                                   "signed char"
-%typemap (adatype_new)      signed char                                                   "interfaces.c.signed_char"
-
-
-
-%typemap (ctype_new)        short                                                         "short"
-%typemap (adatype_new)      short                                                         "interfaces.c.short"
-
-
-%typemap (ctype_new)        unsigned short                                                "unsigned short"
-%typemap (adatype_new)      unsigned short                                                "interfaces.c.unsigned_short"
-
-
-%typemap (ctype_new)        unsigned long                                                 "unsigned long"
-%typemap (adatype_new)      unsigned long                                                 "interfaces.c.unsigned_long"
-
-
-%typemap (ctype_new)        unsigned long long                                            "unsigned long long"
-%typemap (adatype_new)      unsigned long long                                            "interfaces.c.extensions.unsigned_long_long"
-
-
-%typemap (ctype_new)        float                                                         "float"
-%typemap (adatype_new)      float                                                         "interfaces.c.c_float"
-
-
-
-%typemap (ctype_new)        long long                                                     "long long"
-%typemap (adatype_new)      long long                                                     "interfaces.c.extensions.long_long"
-
-
-%typemap (ctype_new)        ptrdiff_t                                                     "ptrdiff_t"
-%typemap (adatype_new)      ptrdiff_t                                                     "interfaces.c.ptrdiff_t"
-
-*/
-
-
-
-
-
-
-// old ...
-//
-
-
-// - the 'link_symbol_code' typemap defines the c++ linkage symbol code for a given C++ type.
-// - is used to to construct the link symbol for pragma Import (C++, ...).
-
-
-// primitive types
-//
-%typemap (link_symbol_code)      bool,                      const bool &                       "i"
-%typemap (link_symbol_code)      char,                      const char &                       "c"
-
-%typemap (link_symbol_code)      int8_t,                    const int8_t &                     "a"
-%typemap (link_symbol_code)      signed char,               const signed char &                "a"
-
-%typemap (link_symbol_code)      uint8_t,                   const uint8_t &                    "h"
-%typemap (link_symbol_code)      unsigned char,             const unsigned char &              "h"
-
-%typemap (link_symbol_code)      short,                     const short &                      "s"
-%typemap (link_symbol_code)      unsigned short,            const unsigned short &             "t"
-
-%typemap (link_symbol_code)      int16_t,                   const int16_t &                    "i"
-%typemap (link_symbol_code)      int,                       const int &                        "i"
-
-%typemap (link_symbol_code)      uint16_t,                  const uint16_t &                   "j"
-%typemap (link_symbol_code)      unsigned int,              const unsigned int &               "j"
-
-%typemap (link_symbol_code)      int32_t,                   const int32_t &                    "l"
-%typemap (link_symbol_code)      long,                      const long &                       "l"
-
-%typemap (link_symbol_code)      uint32_t,                  const uint32_t &                   "m"
-%typemap (link_symbol_code)      unsigned long,             const unsigned long &              "m"
-
-%typemap (link_symbol_code)      int64_t,                   const int64_t &                    "x"
-%typemap (link_symbol_code)      long long,                 const long long &                  "x"
-
-%typemap (link_symbol_code)      uint64_t,                  const uint64_t &                   "y"
-%typemap (link_symbol_code)      unsigned long long,        const unsigned long long &         "y"
-
-%typemap (link_symbol_code)      float,                     const float &                      "f"
-%typemap (link_symbol_code)      double,                    const double &                     "d"
-%typemap (link_symbol_code)      long double,               const long double &                "e"
-%typemap (link_symbol_code)      void                                                          "v"
-
-
-
-%typemap (link_symbol_code)      char               *,      const char               *         "Pc"
-
-%typemap (link_symbol_code)      int8_t             *,      const int8_t             *         "Pa"
-%typemap (link_symbol_code)      signed char        *,      const signed char        *         "Pa"
-
-%typemap (link_symbol_code)      uint8_t            *,      const uint8_t            *         "Ph"
-%typemap (link_symbol_code)      unsigned char      *,      const unsigned char      *         "Ph"
-
-%typemap (link_symbol_code)      short              *,      const short              *         "Ps"
-%typemap (link_symbol_code)      unsigned short     *,      const unsigned short     *         "Pt"
-
-%typemap (link_symbol_code)      int16_t            *,      const int16_t            *         "Pi"
-%typemap (link_symbol_code)      int                *,      const int                *         "Pi"
-
-%typemap (link_symbol_code)      uint16_t           *,      const uint16_t           *         "Pj"
-%typemap (link_symbol_code)      unsigned           *,      const unsigned           *         "Pj"
-
-%typemap (link_symbol_code)      int32_t            *,      const int32_t            *         "Pl"
-%typemap (link_symbol_code)      long               *,      const long               *         "Pl"
-
-%typemap (link_symbol_code)      uint32_t           *,      const uint32_t           *         "Pm"
-%typemap (link_symbol_code)      unsigned long      *,      const unsigned long      *         "Pm"
-
-%typemap (link_symbol_code)      int64_t            *,      const int64_t            *         "Px"
-%typemap (link_symbol_code)      long long          *,      const long long          *         "Px"
-
-%typemap (link_symbol_code)      uint64_t           *,      const uint64_t           *         "Py"
-%typemap (link_symbol_code)      unsigned long long *,      const unsigned long long *         "Py"
-
-%typemap (link_symbol_code)      bool               *,      const bool               *         "Pi"
-%typemap (link_symbol_code)      float              *,      const float              *         "Pf"
-%typemap (link_symbol_code)      double             *,      const double             *         "Pd"
-%typemap (link_symbol_code)      long double        *,      const long double        *         "Pe"
-
-// following are tbd ... 
-//
-%typemap (link_symbol_code)      signed char         [],      signed char        [ANY]         "signed char*"
-%typemap (link_symbol_code)      unsigned char       [],      unsigned char      [ANY]         "unsigned char*"
-%typemap (link_symbol_code)      short               [],      short              [ANY]         "short*"
-%typemap (link_symbol_code)      unsigned short      [],      unsigned short     [ANY]         "unsigned short*"
-%typemap (link_symbol_code)      int                 [],      int                [ANY]         "int*"
-%typemap (link_symbol_code)      unsigned            [],      unsigned           [ANY]         "unsigned*"
-%typemap (link_symbol_code)      long                [],      long               [ANY]         "long*"
-%typemap (link_symbol_code)      unsigned long       [],      unsigned long      [ANY]         "unsigned long*"
-%typemap (link_symbol_code)      long long           [],      long long          [ANY]         "long long*"
-%typemap (link_symbol_code)      unsigned long long  [],      unsigned long long [ANY]         "unsigned long long*"
-%typemap (link_symbol_code)      bool                [],      bool               [ANY]         "bool*"
-%typemap (link_symbol_code)      double              [],      double             [ANY]         "double*"
-%typemap (link_symbol_code)      float               [],      float              [ANY]         "float*"
-
-
-
+// The typemaps of this library are of the kinds which the Ada module, or the core, seeks: 'ctype', 'in', 'out',
+// 'throws' and 'typecheck'. (The module seeks 'newfree' and 'ret' too, which an interface file gives.) Until
+// 2026-11-29 the library had some three hundred of other kinds, 'adatype' and 'link_symbol_code' the most of them,
+// which nothing sought: the Ada type of a C type is worked out by the module, from its model, and is not said by a
+// typemap.
 
 
 // primitive c types
 //
 
 
-// - the ctype and adatype typemaps work together and so there should be one of each. 
-//
-// - the ctype   typemap contains the C   type used in the C/C++ code. 
-// - the adatype typemap contains the Ada type used in the Ada proxy classes, type wrapper classes and module class.
+// - the ctype typemap contains the C type used in the C/C++ code.
 
 
 // primitive types
@@ -367,169 +181,6 @@
 
 
 
-
-
-//%typemap (adatype)    FILE                                                            "interfaces.c.extensions.opaque_structure_def"
-//%typemap (adatype)    FILE *                                                          "system.crtl.FILEs"
-
-
-%typemap (adatype)    void                                                            "interfaces.c.extensions.void"
-%typemap (adatype)    void *                                                          "interfaces.c.extensions.void_ptr"
-
-%typemap (adatype)    void *[]                                                        "swig.void_ptr_Array"
-%typemap (adatype)    void **                                                         "swig.void_ptr_Pointer"
-
-
-%typemap (adatype)    bool                                                            "interfaces.c.extensions.bool"
-%typemap (adatype)    bool &                                                          "swig.bool_Pointer"
-%typemap (adatype)    bool *                                                          "swig.bool_Pointer"
-%typemap (adatype)    bool []                                                         "swig.bool_Array"
-
-
-//%typemap (adatype)    char                                                            "Character"
-%typemap (adatype)    char                                                            "interfaces.c.char"
-%typemap (adatype)    char &                                                          "interfaces.c.strings.chars_ptr"
-%typemap (adatype)    char *                                                          "interfaces.c.strings.chars_ptr"
-%typemap (adatype)    char []                                                         "interfaces.c.char_Array"
-
-%typemap (adatype)    char *[]                                                        "interfaces.c.strings.chars_ptr_array"
-%typemap (adatype)    char **                                                         "swig.chars_ptr_Pointer"
-
-
-%typemap (adatype)    int8_t                                                     "interfaces.Integer_8"
-%typemap (adatype)    int8_t &                                                   "swig.int8_t_Pointer"
-%typemap (adatype)    int8_t *                                                   "swig.int8_t_Pointer"
-%typemap (adatype)    int8_t []                                                  "swig.int8_t_Array"
-
-
-%typemap (adatype)    int16_t                                                     "interfaces.Integer_16"
-%typemap (adatype)    int16_t &                                                   "swig.int16_t_Pointer"
-%typemap (adatype)    int16_t *                                                   "swig.int16_t_Pointer"
-%typemap (adatype)    int16_t []                                                  "swig.int16_t_Array"
-
-%typemap (adatype)    int32_t                                                     "interfaces.Integer_32"
-%typemap (adatype)    int32_t &                                                   "swig.int32_t_Pointer"
-%typemap (adatype)    int32_t *                                                   "swig.int32_t_Pointer"
-%typemap (adatype)    int32_t []                                                  "swig.int32_t_Array"
-
-%typemap (adatype)    int64_t                                                     "interfaces.Integer_64"
-%typemap (adatype)    int64_t &                                                   "swig.int64_t_Pointer"
-%typemap (adatype)    int64_t *                                                   "swig.int64_t_Pointer"
-%typemap (adatype)    int64_t []                                                  "swig.int64_t_Array"
-
-
-
-%typemap (adatype)    uint8_t                                                     "interfaces.unSigned_8"
-%typemap (adatype)    uint8_t &                                                   "swig.uint8_t_Pointer"
-%typemap (adatype)    uint8_t *                                                   "swig.uint8_t_Pointer"
-%typemap (adatype)    uint8_t []                                                  "swig.uint8_t_Array"
-
-%typemap (adatype)    uint16_t                                                     "interfaces.unSigned_16"
-%typemap (adatype)    uint16_t &                                                   "swig.uint16_t_Pointer"
-%typemap (adatype)    uint16_t *                                                   "swig.uint16_t_Pointer"
-%typemap (adatype)    uint16_t []                                                  "swig.uint16_t_Array"
-
-%typemap (adatype)    uint32_t                                                     "interfaces.unSigned_32"
-%typemap (adatype)    uint32_t &                                                   "swig.uint32_t_Pointer"
-%typemap (adatype)    uint32_t *                                                   "swig.uint32_t_Pointer"
-%typemap (adatype)    uint32_t []                                                  "swig.uint32_t_Array"
-
-%typemap (adatype)    uint64_t                                                     "interfaces.unSigned_64"
-%typemap (adatype)    uint64_t &                                                   "swig.uint64_t_Pointer"
-%typemap (adatype)    uint64_t *                                                   "swig.uint64_t_Pointer"
-%typemap (adatype)    uint64_t []                                                  "swig.uint64_t_Array"
-
-
-%typemap (adatype)    signed char                                                     "interfaces.c.signed_Char"
-%typemap (adatype)    signed char &                                                   "swig.signed_char_Pointer"
-%typemap (adatype)    signed char *                                                   "swig.signed_char_Pointer"
-%typemap (adatype)    signed char []                                                  "swig.signed_char_Array"
-
-%typemap (adatype)    unsigned char                                                   "interfaces.c.unsigned_Char"
-%typemap (adatype)    unsigned char &                                                 "swig.unsigned_char_Pointer"
-%typemap (adatype)    unsigned char *                                                 "swig.unsigned_char_Pointer"
-%typemap (adatype)    unsigned char []                                                "swig.unsigned_char_Array"
-
-
-%typemap (adatype)    short                                                           "short_Integer"
-%typemap (adatype)    short &                                                         "swig.short_Pointer"
-%typemap (adatype)    short *                                                         "swig.short_Pointer"
-%typemap (adatype)    short []                                                        "swig.short_Array"
-
-%typemap (adatype)    unsigned short                                                  "interfaces.c.unsigned_Short"
-%typemap (adatype)    unsigned short &                                                "swig.unsigned_short_Pointer"
-%typemap (adatype)    unsigned short *                                                "swig.unsigned_short_Pointer"
-%typemap (adatype)    unsigned short []                                               "swig.unsigned_short_Array"
-
-
-%typemap (adatype)    int                                                             "interfaces.c.Int"
-%typemap (adatype)    int &                                                           "swig.int_Pointer"
-%typemap (adatype)    int *                                                           "swig.int_Pointer"
-%typemap (adatype)    int []                                                          "swig.int_Array"
-
-
-
-%typemap (adatype)    unsigned int                                                    "interfaces.c.Unsigned"
-%typemap (adatype)    unsigned int &                                                  "swig.unsigned_Pointer"
-%typemap (adatype)    unsigned     *                                                  "swig.unsigned_Pointer"
-%typemap (adatype)    unsigned     []                                                 "swig.unsigned_Array"
-
-
-%typemap (adatype)    long                                                            "interfaces.c.Long"
-%typemap (adatype)    long &                                                          "swig.long_Pointer"
-%typemap (adatype)    long *                                                          "swig.long_Pointer"
-%typemap (adatype)    long []                                                         "swig.long_Array"
-
-%typemap (adatype)    unsigned long                                                   "interfaces.c.unsigned_Long"
-%typemap (adatype)    unsigned long &                                                 "swig.unsigned_long_Pointer"
-%typemap (adatype)    unsigned long *                                                 "swig.unsigned_long_Pointer"
-%typemap (adatype)    unsigned long []                                                "swig.unsigned_long_Array"
-
-%typemap (adatype)    long long                                                       "interfaces.c.extensions.long_Long" 
-%typemap (adatype)    long long &                                                     "swig.long_long_Pointer" 
-%typemap (adatype)    long long *                                                     "swig.long_long_Pointer"
-%typemap (adatype)    long long []                                                    "swig.long_long_Array"
-
-%typemap (adatype)    unsigned long long                                              "interfaces.c.extensions.unsigned_long_Long"         
-%typemap (adatype)    unsigned long long &                                            "swig.unsigned_long_long_Pointer"                    
-%typemap (adatype)    unsigned long long *                                            "swig.unsigned_long_long_Pointer"
-%typemap (adatype)    unsigned long long []                                           "swig.unsigned_long_long_Array"
-
-
-%typemap (adatype)    size_t                                                          "interfaces.c.Size_t"
-%typemap (adatype)    size_t &                                                        "swig.size_t_Pointer"
-%typemap (adatype)    size_t *                                                        "swig.size_t_Pointer"
-%typemap (adatype)    size_t []                                                       "swig.size_t_Array"
-
-
-%typemap (adatype)    ptrdiff_t                                                          "interfaces.c.ptrdiff_t"
-%typemap (adatype)    ptrdiff_t &                                                        "swig.ptrdiff_t_Pointer"
-%typemap (adatype)    ptrdiff_t *                                                        "swig.ptrdiff_t_Pointer"
-%typemap (adatype)    ptrdiff_t []                                                       "swig.ptrdiff_t_Array"
-
-
-%typemap (adatype)    float                                                           "interfaces.c.c_float"
-%typemap (adatype)    float &                                                         "swig.float_Pointer"
-%typemap (adatype)    float *                                                         "swig.float_Pointer"
-%typemap (adatype)    float []                                                        "swig.float_Array"
-
-%typemap (adatype)    double                                                          "interfaces.c.Double"
-%typemap (adatype)    double &                                                        "swig.double_Pointer"
-%typemap (adatype)    double *                                                        "swig.double_Pointer"
-%typemap (adatype)    double []                                                       "swig.double_Array"
-
-%typemap (adatype)    long double                                                     "interfaces.c.long_Double"
-%typemap (adatype)    long double &                                                   "swig.long_double_Pointer"
-%typemap (adatype)    long double *                                                   "swig.long_double_Pointer"
-%typemap (adatype)    long double []                                                  "swig.long_double_Array"
-
-
-%typemap (adatype)    std::string                                                     "swig.std_Strings.std_String"
-%typemap (adatype)    std::string*                                                    "swig.std_Strings.std_string_Pointer"
-%typemap (adatype)    std::string&                                                    "swig.std_Strings.std_string_Pointer"
-
-
-%typemap (adatype)              dummy                                                 "system.Address"
 //
 // 'dummy' is used to force swig to recognise the Ada 'system.Address' type
 // (tbd: find better way, in code)
@@ -574,70 +225,11 @@
 
 
 
-
-
-%typemap (adain)         std::string *, std::string &                    "$adainput"
-
-%typemap (adaout)        std::string *, std::string &
-%{
-   return $imcall;
-%}
-
-
-
-
-
-
-// The 'record_component_array_adatype' typemap provides the array Ada type for use in a record.
-
-%typemap (record_component_array_adatype)    char                                           "interfaces.c.char_Array"
-
-%typemap (record_component_array_adatype)    int8_t                                         "swig.int8_t_Array"
-%typemap (record_component_array_adatype)    int16_t                                        "swig.int16_t_Array"
-%typemap (record_component_array_adatype)    int32_t                                        "swig.int32_t_Array"
-%typemap (record_component_array_adatype)    int64_t                                        "swig.int64_t_Array"
-
-%typemap (record_component_array_adatype)    uint8_t                                        "swig.uint8_t_Array"
-%typemap (record_component_array_adatype)    uint16_t                                       "swig.uint16_t_Array"
-%typemap (record_component_array_adatype)    uint32_t                                       "swig.uint32_t_Array"
-%typemap (record_component_array_adatype)    uint64_t                                       "swig.uint64_t_Array"
-
-%typemap (record_component_array_adatype)    signed char                                    "swig.signed_char_Array"
-%typemap (record_component_array_adatype)    unsigned char                                  "swig.unsigned_char_Array"
-%typemap (record_component_array_adatype)    short                                          "swig.short_Array"
-%typemap (record_component_array_adatype)    unsigned short                                 "swig.unsigned_short_Array"
-%typemap (record_component_array_adatype)    int                                            "swig.int_Array"
-%typemap (record_component_array_adatype)    size_t                                         "swig.size_t_Array"
-%typemap (record_component_array_adatype)    ptrdiff_t                                      "swig.ptrdiff_t_Array"
-%typemap (record_component_array_adatype)    unsigned                                       "swig.unsigned_Array"
-%typemap (record_component_array_adatype)    long                                           "swig.long_Array"
-%typemap (record_component_array_adatype)    unsigned long                                  "swig.unsigned_long_Array"
-%typemap (record_component_array_adatype)    long long                                      "swig.long_long_Array"
-%typemap (record_component_array_adatype)    unsigned long long                             "swig.unsigned_long_long_Array"
-%typemap (record_component_array_adatype)    bool                                           "swig.bool_Array"
-%typemap (record_component_array_adatype)    double                                         "swig.double_Array"
-%typemap (record_component_array_adatype)    long double                                    "swig.long_double_Array"
-%typemap (record_component_array_adatype)    float                                          "swig.float_Array"
-
-%typemap (record_component_array_adatype)    SWIGTYPE                                       "$adaclassname.items"
-%typemap (record_component_array_adatype)    SWIGTYPE*                                      "$adaclassname.views"
-%typemap (record_component_array_adatype)    SWIGTYPE[]                                     "$adaclassname.items"
-
-%typemap (record_component_array_adatype)    std::string                                    "swig.std_Strings.std_String"
-// tbd: check this above
-
-
-
-
-
-
 // char * - treat as String 
 //
 
 %typemap (ctype)      char *, char[ANY], char[]                          "char *"
 
-//%typemap (adatype)    char *                                             "interfaces.c.strings.chars_ptr"
-//%typemap (adatype)    char[ANY], char[]                                  "interfaces.c.char_Array"
 
 
 %typemap (in)         char *                                             %{ $1 = ($1_ltype) $input; %}     // Cast, as the typemap may be applied to another type ('%apply').
@@ -648,18 +240,14 @@
 // non primitive types
 
 %typemap (ctype)               SWIGTYPE                   "$c_classname"
-//%typemap (adatype)             SWIGTYPE                   "$&adaclassname"
 
 %typemap (ctype)               SWIGTYPE []                "void *"
-//%typemap (adatype)             SWIGTYPE []                "$adaclassname"
 
 %typemap (ctype)               SWIGTYPE *                 "void *"
 %typemap (ctype)               SWIGTYPE *const            "void *"     // A pointer which is constant is passed as any pointer is.
-//%typemap (adatype)             SWIGTYPE *                 "$adaclassname"
 
 %typemap (ctype)               SWIGTYPE &                 "void *"
 %typemap (ctype)               SWIGTYPE &&                "void *"     // An rvalue reference is bound as a reference is.
-//%typemap (adatype)             SWIGTYPE &                 "$adaclassname"
 
 
 
@@ -668,10 +256,6 @@
 %typemap (ctype, out="swig_ada_member< $1_ltype >")         // Ada passes the record of 'swig' which it takes the pointer for
                                SWIGTYPE (CLASS::*),        // by reference, and takes it as a result as C returns a structure.
                                SWIGTYPE (CLASS::*const)    "void *"     // One which is itself constant is passed so too, and not as a pointer.
-//%typemap (adatype)             SWIGTYPE (CLASS::*)         "$adaclassname"
-
-
-
 
 
 
@@ -858,9 +442,6 @@
 %typemap (out)                                        const float &                                      %{ $result = $1; %}
 %typemap (out)                                        const double &                                     %{ $result = $1; %}
 %typemap (out)                                        const long double &                                %{ $result = $1; %}
-
-
-
 
 
 
@@ -1061,8 +642,6 @@
 
 
 
-
-
 // default array handling
 
 %typemap (in)                SWIGTYPE []                  %{ $1      = ($1_ltype) $input; %}
@@ -1074,8 +653,6 @@
 
 %typemap (in)                char[ANY], char[]            %{ $1 = ($1_ltype) $input; %}
 %typemap (out)               char[ANY], char[]            %{ $result = $1; %}
-
-
 
 
 
@@ -1185,17 +762,12 @@
 
 
 
-
-
-
 // Ada specific directives
 
 #define %adaconst       (flag)               %feature ("ada:const",      "flag")
 #define %adaconstvalue  (value)              %feature ("ada:constvalue", value)
 #define %adaenum(wrapapproach)               %feature ("ada:enum",       "wrapapproach")    // tbd: whitespace bewtween %adaenum and (wrapapproach) breaks enums ?!? (core swig prob ?)
 #define %adamethodmodifiers                  %feature ("ada:methodmodifiers")
-
-
 
 
 
@@ -1221,9 +793,6 @@
 // library names it '__call__'. An interface file which renames it ('%rename(Functor) operator ();') gives it that name.
 
 %rename("call", "notmatch$template$templatetype"="cdecl") operator ();
-
-
-
 
 
 

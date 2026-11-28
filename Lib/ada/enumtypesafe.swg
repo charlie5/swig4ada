@@ -7,8 +7,6 @@
 // const enum SWIGTYPE & typemaps
 
 %typemap (ctype)                         const enum SWIGTYPE &               "int"
-%typemap (imtype)                        const enum SWIGTYPE &               "interfaces.c.int"
-%typemap (adatype)                       const enum SWIGTYPE &               "$*adaclassname"
 
 
 %typemap (in)                            const enum SWIGTYPE & ($*1_ltype  temp)
@@ -30,21 +28,10 @@
 %}
 
 
-%typemap (adain)                         const enum SWIGTYPE &               "$adainput.swigValue"
-
-%typemap (adaout)                        const enum SWIGTYPE & 
-%{
-    return $*adaclassname.swigToEnum($imcall);
-%}
 
 
 
-%typemap (adavarout)                     const enum SWIGTYPE & 
-%{
-    get {
-      return $*adaclassname.swigToEnum($imcall);
-    } 
-%}
+
 
 
 
@@ -52,8 +39,6 @@
 // enum SWIGTYPE typemaps
 
 %typemap (ctype)                         enum SWIGTYPE                       "int"
-%typemap (imtype)                        enum SWIGTYPE                       "interfaces.c.int"
-%typemap (adatype)                       enum SWIGTYPE                       "$adaclassname"
 
 %typemap (in)                            enum SWIGTYPE                       %{ $1 = ($1_ltype) $input; %}
 %typemap (out)                           enum SWIGTYPE                       %{ $result = (int) $1; %}
@@ -69,29 +54,13 @@
 %}
 
 
-%typemap (adain)                         enum SWIGTYPE                       "$adainput.swigValue"
-
-%typemap (adaout)                        enum SWIGTYPE 
-%{
-    return $adaclassname.swigToEnum ($imcall);
-%}
-
-
-%typemap (adavarout)                     enum SWIGTYPE
-%{
-    get {
-      return $adaclassname.swigToEnum($imcall);
-    } 
-%}
 
 
 
 
-%typemap (adabase)                       enum SWIGTYPE                       ""
-%typemap (adaclassmodifiers)             enum SWIGTYPE                       "package "
-%typemap (adacode)                       enum SWIGTYPE                       ""
-%typemap (adaimports)                    enum SWIGTYPE                       ""
-%typemap (adainterfaces)                 enum SWIGTYPE                       ""
+
+
+
 
 
 /*
@@ -102,7 +71,6 @@
  * The special variable, $enumvalues, is replaced with a comma separated list of all the enum values.
  */
  
-%typemap (adabody)                       enum SWIGTYPE    " "
 /*
 %{
   public readonly int swigValue;
