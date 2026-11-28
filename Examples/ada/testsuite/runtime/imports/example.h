@@ -86,3 +86,33 @@ public:
 
 inline bool give (Parcel& p, Courier& c)    { return p.hand_to (&c); }
 
+/* Classes which override the functions of two classes of the imported module, one of which has the whole of the
+   package of the other for a function which is not virtual. */
+
+class Turnstile : public Gate {
+public:
+  virtual bool admit (Guard* g)             { passes += 10;  return !g->check (this); }
+};
+
+class Sentry : public Guard {
+public:
+  virtual bool check (Gate* g)              { checked += 100;  return g->passes > 5; }
+};
+
+inline bool pass (Gate& g, Guard& w)        { return g.admit (&w); }
+
+/* A structure whose arrays are of lengths which constants of the imported module give: a '#define', a constant
+   variable and a literal of an enumeration. */
+
+struct Board {
+  int   slots [BASE_SLOTS];
+  short rows  [base_rows];
+  char  cells [base_columns];
+  int   after;
+};
+
+inline int  size_of_board ()            { return (int) sizeof (Board); }
+inline void fill_board    (Board* b)    { for (int i = 0;  i < BASE_SLOTS;  ++i)  b->slots [i] = i + 1;
+                                          b->rows [base_rows - 1] = 30;  b->cells [base_columns - 1] = 'z';  b->after = 77; }
+inline int  twice_the_slots ()          { return 2 * BASE_SLOTS; }
+

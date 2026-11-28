@@ -88,4 +88,38 @@ public:
 
 inline bool Courier::take (Parcel* p)       { carried += p->weight;  return true; }
 
+/* Two classes with virtual functions which name each other, of which one needs the whole of the package of the
+   other, for a function which is not virtual: 'Gate::set_mode' takes an enumeration of 'Guard'. A pointer to a
+   'Guard' is then of its named type in 'Gate', where a pointer to a 'Gate' is of the class-wide type in 'Guard'.
+   The other module knows it only if it knows every member of the two. */
+
+class Gate;
+
+class Guard {
+public:
+  enum Mode { Lax, Strict };
+  int checked;
+  Guard () : checked (0)                    {}
+  virtual ~Guard ()                         {}
+  virtual bool check (Gate* g);
+};
+
+class Gate {
+public:
+  int  passes;
+  bool strict;
+  Gate () : passes (0), strict (false)      {}
+  virtual ~Gate ()                          {}
+  virtual bool admit (Guard* g)             { ++passes;  return g->check (this); }
+  void set_mode (Guard::Mode m)             { strict = (m == Guard::Strict); }
+};
+
+inline bool Guard::check (Gate* g)          { ++checked;  return !g->strict; }
+
+/* Constants by which the other module declares its own: the lengths of arrays, and a value. */
+
+#define BASE_SLOTS 6
+const int base_rows = 3;
+enum { base_columns = 4 };
+
 #endif

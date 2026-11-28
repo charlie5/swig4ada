@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+#
+#  Checks, for each case of the suite, that a module which imports the case knows it as its own run did.
+#
+#  What the tool writes of a module depends on what it knows of the modules which that one imports: the record of
+#  a class which is derived from an imported class is laid out from the members of that class, an array is of the
+#  length which a constant of the imported module gives, and a function which overrides one of an imported class
+#  is written as that one is, which depends on the view which each package of the imported module has of the
+#  others, and so on every declaration of every one of them. Where the importing run knows less than the module's
+#  own run did, or otherwise, nothing need fail in the tool: a spec of the importing module does not compile, or
+#  a record is not as its class is. (Until 2026-11-28 the member variables and the virtual functions of an imported
+#  class were known, and nothing else.)
+#
+#  The script makes, for each case, a module which does no more than import it, and has the tool write the specs
+#  of the imported module as that run knows them (into the folder which the environment variable
+#  'SWIG4ADA_IMPORTED_SPECS' names). Each spec which the case's own run writes must be among them, byte for byte.
+#  The importing module must hold nothing of the imported one: its specs and its wrapper must be, byte for byte,
+#  those of a module which declares and imports nothing.
+#
+#  The cases are those of the launcher: its 'generate' calls, and its 'run' calls (the run-time cases of the
+#  suite's own), with the language and the options which each is given there. A case whose own run fails is
+#  passed over, as the launcher reports it. A spec of a module which the case imports in turn is not compared:
+#  its own run is that of another case.
+#
+#  Usage:  ./check_imports [<case> ...]        (every case).
+#
+#  Writes what it finds to 'unit-build/imports/report.txt', and exits with a failure status where a spec
+#  differs, an importing run fails, or an importing module holds something of the module which it imports.
+#
+
+import os, re, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+Here     = os.path.dirname(os.path.abspath(__file__))
+Root     = os.path.abspath(os.path.join(Here, "..", "..", ".."))
+Suite    = os.path.join(Root, "Examples", "test-suite")
+Tool     = os.path.join(Root, "ada-build", "swig4ada")
+Build    = os.path.join(Here, "unit-build", "imports")
+Launcher = os.path.join(Here, "source", "launch_testsuite.adb")
+Only     = sys.argv[1:]
+
+Importer = "importer_of_it"
+
+
+def the_Cases():
+    """The cases of the launcher: (name, interface file, is C++, options of the generator)."""
+
+    Source = "\n".join(re.sub(r"--.*$", "", Line) for Line in open(Launcher).read().split("\n"))
+    Cases  = []
+
+    def option(Call, Name):
+        Found = re.search(Name + r'\s*=>\s*"([^"]*)"', Call)
+        return Found.group(1) if Found else ""
+
+    for Call in re.finditer(r'^\s*generate\s*\("([^"]+)\.i"([^;]*)\);', Source, re.M):
+        Name, Rest = Call.group(1), Call.group(2)
+        Options    = (["-no-check-layout"] if re.search(r"check_Layout\s*=>\s*False", Rest) else []) + option(Rest, "Options").split()
+
+        Cases.append((Name,
+                      os.path.join(Suite, Name + ".i"),
+                      re.search(r"use_CPP\s*=>\s*True", Rest) is not None,
+                      Options + ["-I/usr/include"]))
+
+    for Call in re.finditer(r'^\s*run\s*\("([^"]+)"(\s*[,)][^;]*);', Source, re.M):     # 'run_Upstream' takes a case of the list above.
+        Name, Rest = Call.group(1), Call.group(2)
+        Folder     = os.path.join(Here, "runtime-build", Name)     # Which the launcher generates the case in, and its options are written for.
+        Input      = option(Rest, "Input")
+        Options    = []
+
+        for Each in option(Rest, "Options").split():
+            if Each.startswith("-I") and not os.path.isabs(Each[2:]):
+                Each = "-I" + os.path.normpath(os.path.join(Folder, Each[2:]))
+
+            Options.append(Each)
+
+        Cases.append(("runtime-" + Name,
+                      os.path.normpath(os.path.join(Folder, Input)) if Input else os.path.join(Here, "runtime", Name, "example.i"),
+                      re.search(r"use_CPP\s*=>\s*False", Rest) is None,
+                      Options + ["-I" + os.path.join(Here, "runtime", Name)]))
+
+    return [Each for Each in Cases if not Only or Each[0] in Only or Each[0].replace("runtime-", "") in Only]
+
+
+def check(the_Case):
+    """Generates the case, and a module which imports it, and compares. Returns (name, lines of the report, specs compared)."""
+
+    Name, Input, is_Cpp, Options = the_Case
+
+    Folder = os.path.join(Build, Name)
+    shutil.rmtree(Folder, ignore_errors=True)
+
+    for Each in ("own", "main", "seen", "nothing"):
+        os.makedirs(os.path.join(Folder, Each))
+
+    Environment = dict(os.environ)
+    Environment.pop("SWIG4ADA_DEBUG", None)
+    Environment.pop("SWIG4ADA_IMPORTED_SPECS", None)
+
+    Language  = ["-ada"] + (["-c++"] if is_Cpp else [])
+    Extension = "cxx" if is_Cpp else "c"
+
+    def generate(Into, the_Input, the_Environment, Further=[]):
+        return subprocess.run([Tool] + Language + Options + Further
+                              + ["-outdir", os.path.join(Folder, Into), "-o", os.path.join(Folder, Into, "the_wrap." + Extension), the_Input],
+                              cwd=Folder, env=the_Environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    Own = generate("own", Input, Environment)
+    open(os.path.join(Folder, "own.log"), "w").write(Own.stdout)
+
+    if Own.returncode != 0:
+        return Name, ["passed over, as its own run fails"], 0
+
+    the_Importer = os.path.join(Folder, Importer + ".i")
+    open(the_Importer, "w").write("%module " + Importer + "\n\n%import \"" + Input + "\"\n")
+
+    Main = generate("main", the_Importer, dict(Environment, SWIG4ADA_IMPORTED_SPECS=os.path.join(Folder, "seen")),
+                    Further=["-I" + os.path.dirname(Input)])
+    open(os.path.join(Folder, "main.log"), "w").write(Main.stdout)
+
+    if Main.returncode != 0:
+        return Name, ["the module which imports it is not generated (see '" + os.path.join(Folder, "main.log") + "')"], 0
+
+    Lines    = []
+    Compared = 0
+    Seen     = os.listdir(os.path.join(Folder, "seen"))
+
+    for Spec in sorted(os.listdir(os.path.join(Folder, "own"))):
+        if not Spec.endswith(".ads"):
+            continue
+
+        Compared += 1
+
+        if Spec not in Seen:
+            Lines.append(Spec + " is not known to the run which imports its module")
+
+        elif open(os.path.join(Folder, "own", Spec), "rb").read() != open(os.path.join(Folder, "seen", Spec), "rb").read():
+            Lines.append(Spec + " is not as its own run writes it")
+
+    #  (A spec which is seen and is none of the case's own is of a module which the case imports in turn.)
+
+    #  What the importing module holds: it declares nothing, so whatever it has beyond a module of nothing is of
+    #  the imported module (a function of the wrapper, the code of an extension, a fragment, a support function).
+    #
+    of_Nothing = os.path.join(Folder, Importer + "_of_nothing.i")
+    open(of_Nothing, "w").write("%module " + Importer + "\n")
+
+    Nothing = generate("nothing", of_Nothing, Environment)
+    open(os.path.join(Folder, "nothing.log"), "w").write(Nothing.stdout)
+
+    Held     = sorted(os.listdir(os.path.join(Folder, "main")))
+    Expected = sorted(os.listdir(os.path.join(Folder, "nothing")))
+
+    for Each in Held:
+        if Each not in Expected:
+            Lines.append("the importing module has " + Each + ", which a module of nothing has not")
+
+        elif open(os.path.join(Folder, "main", Each), "rb").read() != open(os.path.join(Folder, "nothing", Each), "rb").read():
+            Lines.append("the importing module holds something of it: " + Each + " is not that of a module of nothing")
+
+    for Each in Expected:
+        if Each not in Held:
+            Lines.append("the importing module has no " + Each + ", which a module of nothing has")
+
+    if not Lines:
+        shutil.rmtree(Folder, ignore_errors=True)     # Nothing to look at.
+
+    return Name, Lines, Compared
+
+
+os.makedirs(Build, exist_ok=True)
+
+with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
+    Results = list(Pool.map(check, the_Cases()))
+
+Passed_over = [Name for Name, Lines, Compared in Results if Lines and Lines[0].startswith("passed over")]
+Failures    = [(Name, Lines) for Name, Lines, Compared in Results if Lines and not Lines[0].startswith("passed over")]
+Compared    = sum(Compared for Name, Lines, Compared in Results)
+
+with open(os.path.join(Build, "report.txt"), "w") as Report:
+    for Name, Lines in Failures:
+        for Each in Lines:
+            Report.write(Name + ": " + Each + "\n")
+
+    for Name in Passed_over:
+        Report.write(Name + ": passed over, as its own run fails\n")
+
+print("Cases imported: %d (%d passed over).   Specs of imported modules compared: %d.   Cases which differ: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), Compared, len(Failures)))
+
+for Name, Lines in Failures[:20]:
+    for Each in Lines[:5]:
+        print("   " + Name + ": " + Each)
+
+sys.exit(1 if Failures else 0)

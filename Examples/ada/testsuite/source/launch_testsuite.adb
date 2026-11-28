@@ -1959,6 +1959,14 @@ begin
       check_the_layout_Assertions;
       check_the_Bootstrap;
 
+      --  What the tool writes of a module depends on what it knows of the modules which that one imports: the layout of
+      --  a class which is derived from an imported one, a length which an imported constant gives, the view by which a
+      --  function that overrides one of an imported class is written. './check_imports' has each case imported by a
+      --  module of nothing else, and requires each spec of the case, as that run knows it, to be the one which the
+      --  case's own run writes.
+      --
+      run_Step ("that a module which imports a case knows it as its own run did", "./check_imports");
+
       --  The tool is itself a class of Ada which is derived from one of C++ ('Language'), by a binding which it made.
       --  The order of the virtual functions of that binding is checked as that of any other is (see './check_vtables'):
       --  where it is wrong the core calls another function of the module than the one which it means to.

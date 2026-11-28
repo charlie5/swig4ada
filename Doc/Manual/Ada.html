@@ -1582,19 +1582,33 @@ reserved.
 A module which uses the types of another imports it with <tt>%import</tt>.
 Only the specifications of the importing module are written; those of the imported
 module come from its own run of SWIG, and are named in <tt>with</tt> clauses.
-A class of one module may be derived from a class of another, or have a member of one:
-the member variables of the imported class are read, so the record is laid out as C++
-has the class, and that is checked when the wrapper is compiled.
+Nothing of the imported module is in the wrapper of the importing one, and what the Ada
+module has to say of a declaration of the imported module, it says in that module's own run.
+</p>
+
+<p>
+The importing module knows the whole of the imported one, as that module's own run did,
+so whatever it declares with it is as it would be within one module.
+A class may be derived from a class of the imported module, or have a member of one: the
+record is laid out as C++ has the class, and that is checked when the wrapper is compiled.
+A value of the imported module may be named: an array whose length is a constant of it
+(<tt>int slots [BASE_SLOTS];</tt>, where the imported module has
+<tt>#define BASE_SLOTS 6</tt>, a constant variable or a literal of an enumeration) is of
+that length.
 A function which overrides a virtual function of an imported class has the parameter and
-result types of that function, as it has within one module.
-It writes each as the specification of the imported module does: where the package of the
-imported class has a limited view of another, a pointer to a class of that one is
-<tt>access base.Parcel.Item'Class</tt> in the override too.
-The tool works this out from the member variables and the virtual functions of the imported
-class. Where another member of it decides which view its package has (a constructor, or a
-function which is not virtual, that takes an enumeration of the other class), the override
-may be written otherwise, and its specification then does not compile
-(<tt>subprogram "admit" is not overriding</tt>).
+result types of that function, and writes each as the specification of the imported module
+does: where the package of the imported class has a limited view of another, a pointer to a
+class of that one is <tt>access base.Parcel.Item'Class</tt> in the override too.
+</p>
+
+<p>
+Both runs must be given the same input for the imported module: the same interface file,
+with the same options (<tt>-D</tt>, <tt>-namespace</tt>).
+A function which the importing module adds to an imported class with <tt>%extend</tt> is
+not bound, as it would belong in a specification of the imported module.
+A file which is imported with no module name (<tt>%import "shapes.h"</tt>) has no binding
+of its own: its types, and its classes with no member, are bound with the module which
+imports it.
 </p>
 
 <H2><a name="Ada_warnings">41.10 Warnings</a></H2>

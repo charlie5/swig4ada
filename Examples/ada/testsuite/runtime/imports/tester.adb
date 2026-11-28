@@ -9,6 +9,9 @@ with
      imports.Tally,
      imports.Rider,
      imports.Crate,
+     imports.Turnstile,
+     imports.Sentry,
+     imports.Board,
 
      imports_base.Binding,
      imports_base.Animal,
@@ -16,6 +19,8 @@ with
      imports_base.Vec,
      imports_base.Courier,
      imports_base.Parcel,
+     imports_base.Gate,
+     imports_base.Guard,
 
      interfaces.C,
 
@@ -209,6 +214,60 @@ begin
       Crate  .destruct_0 (the_Crate);
       Rider  .destruct_0 (the_Rider);
    end overrides_of_an_imported_Ring;
+
+   overrides_which_every_member_decides :
+   declare
+      the_Turnstile : aliased Turnstile.Item := Turnstile.Item (Turnstile.construct);
+      the_Sentry    : aliased Sentry   .Item := Sentry   .Item (Sentry   .construct);
+      a_Gate        : aliased Gate     .Item := Gate     .Item (Gate     .construct);
+      a_Guard       : aliased Guard    .Item := Guard    .Item (Guard    .construct);
+   begin
+      --  'Gate' of the imported module has the whole of the package of 'Guard', for a function which is not virtual and
+      --  takes an enumeration of it, so 'admit' takes a 'Guard.Pointer'; 'Guard' has a limited view of 'Gate', and
+      --  'check' takes an access to its class-wide type. 'Turnstile' and 'Sentry' override them, and write them so
+      --  only where this module knows every member of the two, as their own module did. (Until 2026-11-28 it knew the
+      --  member variables and the virtual functions of an imported class, and the spec of one of the two did not
+      --  compile, whichever way an override chose.)
+      --
+      check (the_Turnstile.admit (a_Guard'unchecked_Access) = 0,     "a class overrides a function of an imported class which names the pointer type of another");
+      check (the_Turnstile.passes = 10 and a_Guard.checked = 1,     "and has done its work, with that of the function which it called");
+
+      check (a_Gate.admit (the_Sentry'unchecked_Access) = 0,         "and another overrides one which takes an access to the class of the first");
+      check (the_Sentry.checked = 100 and a_Gate.passes = 1,        "which a function of the imported module calls");
+
+      check (pass (the_Turnstile'unchecked_Access, the_Sentry'unchecked_Access) = 0,   "C++ dispatches to both");
+      check (the_Turnstile.passes = 20 and the_Sentry.checked = 200,                   "each of which has done its work");
+
+      Gate.set_mode (a_Gate, Guard.Strict);
+      check (a_Guard.check (a_Gate'Access) = 0 and a_Guard.checked = 2,   "the function which is not virtual, and decides the view, is called too");
+
+      Guard    .destruct_0 (a_Guard);
+      Gate     .destruct_0 (a_Gate);
+      Sentry   .destruct_0 (the_Sentry);
+      Turnstile.destruct_0 (the_Turnstile);
+   end overrides_which_every_member_decides;
+
+   constants_of_the_imported_Module :
+   declare
+      the_Board : aliased Board.Item;
+   begin
+      --  The arrays of 'Board' are of lengths which a '#define', a constant variable and a literal of an enumeration
+      --  of the imported module give. (Until 2026-11-28 a module knew no value of a module which it imports: each
+      --  array was of a length which is not known, and the record was not laid out.) The wrapper checks the layout.
+      --
+      check (BASE_SLOTS = 6 and base_rows = 3,                      "the constants of the imported module");
+      check (twice_the_slots = 2 * BASE_SLOTS,                      "are as C has them");
+
+      check (the_Board.slots'Length = 6,                            "an array is of the length which a '#define' of the imported module gives");
+      check (the_Board.rows 'Length = 3,                            "and which a constant variable of it gives");
+      check (the_Board.cells'Length = 4,                            "and a literal of an enumeration of it");
+      check (Board.Item'Size = 8 * size_of_board,                   "so the record is of the size of its structure");
+
+      fill_board (the_Board'unchecked_Access);
+
+      check (the_Board.slots (5) = 6 and the_Board.rows (2) = 30,   "whose members are each where C++ has it");
+      check (the_Board.cells (3) = 'z' and the_Board.after = 77,    "to the last");
+   end constants_of_the_imported_Module;
 
    finish;
 end Tester;
