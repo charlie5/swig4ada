@@ -41,4 +41,20 @@ int Tally::alive = 0;
 
 %constant int ANSWER = 42;
 
+/* A typemap of a kind which neither the Ada module nor the core seeks is kept by the core, and changes nothing: the
+   Ada type of a C type is worked out from its declaration. (One of the kind 'adatype_new' was taken by the module,
+   until 2026-11-29, as naming the Ada type of a C type, and ended the run however it was written: ahead of the
+   declaration of the type, after it, or of a type of C itself.) */
+
+%typemap (adatype_new) Span  "interfaces.c.long"
+
+%inline %{
+  typedef int   Span;
+  typedef short Step;
+  inline Span wider (Span s, Step by)   { return s + by; }
+%}
+
+%typemap (adatype_new) Step  "interfaces.c.long"
+%typemap (adatype_new) float "interfaces.c.double"
+
 %include "example.h"

@@ -127,5 +127,16 @@ begin
       end;
    end new_Objects;
 
+   a_typemap_which_nothing_seeks :
+   declare
+      use type interfaces.C.int;
+
+      the_Span : constant Span := 5;     -- Each is the type which its declaration gives, an 'int' and a 'short',
+      the_Step : constant Step := 7;     -- and not the 'long' which a typemap of the interface names for it.
+   begin
+      check (wider (the_Span, the_Step) = 12 and Span'Size = interfaces.C.int'Size and Step'Size = interfaces.C.short'Size,
+                                                                    "a typemap of a kind which nothing seeks changes nothing");
+   end a_typemap_which_nothing_seeks;
+
    finish;
 end Tester;
