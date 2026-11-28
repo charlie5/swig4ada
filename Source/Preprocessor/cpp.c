@@ -1112,6 +1112,7 @@ static String *expand_macro(String *name, List *args, String *line_file) {
 static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
   DOH *ns, *symbols, *m;
   int c, i, state = 0;
+  int number_last = 0, number_length = 0, number_is_hex = 0;	/* swig4ada: of the number which is being read (state 5) */
   String *id = NewStringEmpty();
 
   assert(cpp);
@@ -1157,8 +1158,35 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
       } else if (c == '\n') {
         Putc(c, ns);
         expand_defined_operator = 0;
+      } else if (isdigit(c)) {
+        /* swig4ada: a number is one token, with whatever letters it holds (the mark of its base, its exponent, its
+           suffix), and none of them is a name which a macro may stand for. Upstream takes the letters after the
+           digits for an identifier, so that '#define UL 42UL' is 4242UL, and after '#define E 2' the number 1E5
+           is 125: a number which holds the name of a macro is given that macro within it. */
+        Putc(c, ns);
+        number_last = c;
+        number_length = 1;
+        number_is_hex = 0;
+        state = 5;
       } else {
         Putc(c, ns);
+      }
+      break;
+    case 5:
+      /* swig4ada: in a number. A sign is of it after the mark of an exponent: 'e' of a decimal number, 'p' of a
+         hexadecimal one. */
+      if (isidchar(c) || (c == '.')
+          || (((c == '+') || (c == '-'))
+              && (number_is_hex ? ((number_last == 'p') || (number_last == 'P'))
+                                : ((number_last == 'e') || (number_last == 'E'))))) {
+        if ((number_length == 1) && (number_last == '0') && ((c == 'x') || (c == 'X')))
+          number_is_hex = 1;
+        Putc(c, ns);
+        number_last = c;
+        number_length++;
+      } else {
+        Ungetc(c, s);
+        state = 0;
       }
       break;
     case 2:
