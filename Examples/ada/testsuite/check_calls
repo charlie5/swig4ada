@@ -15,6 +15,12 @@
 #  its destructor, or the constructor by which it is copied or moved, is not trivial, or where it can be neither
 #  copied nor moved.
 #
+#  Which class of C++ a package binds is said by the tool: generated with the environment variable
+#  'SWIG4ADA_CLASS_NAMES' set, it writes beside each wrapper a file of the packages and the names of their classes
+#  ('example_wrap.classes'), which the launcher asks for. (Until 2026-11-29 the name was sought in the text of the
+#  wrapper, and a class was passed over where nothing there named it: one with no function and no check of its
+#  layout, which an empty class is.)
+#
 #  Usage:  ./check_calls [<folder> [<option of the compiler> ...]]        ('generated').
 #
 #  Writes what it finds to 'unit-build/calls/report.txt'. The classes which differ must be the lines of the file
@@ -24,7 +30,8 @@
 #  whose wrapper is compiled with the options which are given. Its report is 'unit-build/calls-<folder>/report.txt',
 #  and it is expected to have no differences. The specs of such a binding need not be named after its wrapper.
 #
-#  A class is passed over where the wrapper does not name it, and a case of which the compiler cannot be asked
+#  A class is passed over where the tool names no class of C++ for it (one with no name), or the compiler does not
+#  know the class by the name which the tool gives, and a case of which the compiler cannot be asked
 #  (its wrapper does not compile) is a difference by the name of the case. What the check covers is held, as
 #  that of './check_vtables' is (2026-11-28; until then its count went to a log which nothing compared): the file
 #  'expected-coverage' has a line for a check, '<name of its report folder> <classes checked>', and after it,
@@ -120,58 +127,21 @@ def check_the_Coverage(Checked, Passed_over, Reasons={}):
     sys.exit(1)
 
 
-def cpp_names(Wrapper, Case):
-    """The C++ name of each class of a wrapper, by the file of its spec. The spec of a class imports the function of
-       the wrapper which deletes an object of it, 'Ada_delete_<name>', which declares its argument as 'X *arg1': the
-       class is told by the symbol which the spec imports, and not by its name, which Ada may have had otherwise
-       ('B_' is 'B_a', where there is a 'B' too; until 2026-11-28 it was sought by its name, and such a class was
-       passed over). A class whose destructor is not public, or is deleted, has no such function: it is named by
-       the functions of the wrapper which its spec imports and which take an object as their first argument
-       ('X *arg1 = 0 ;', set from 'a_arg1'), the class which most of them take, as a static function may take
-       another (as './check_vtables' does, 2026-11-25)."""
-    Text    = open(Wrapper, errors="replace").read()
-    Deleted = {}     # By the function which deletes an object: its class.
+def cpp_names(Wrapper):
+    """The C++ name of each class of a wrapper, by the file of its spec, as the tool says them: it writes, beside the
+       wrapper, the package of each class and the name by which C++ knows the class. None where the tool was not
+       asked to say (see 'SWIG4ADA_CLASS_NAMES')."""
+    File = Wrapper[:Wrapper.rindex(".")] + ".classes"
 
-    for Match in re.finditer(r"(Ada_delete_\w+)\s*\(\s*void \* a_arg1\s*\)\s*\{\s*(.*?)\s*\*arg1 = ", Text, re.S):
-        Deleted[Match.group(1)] = Match.group(2).strip()
-
-    Functions = {}
-
-    for Match in re.finditer(r"\b(Ada_\w+)\s*\(\s*void \* a_arg1\b[^{]*\{(.*?)\n\}", Text, re.S):
-        Self = re.search(r"\n\s*([\w:<>,() ]+?)\s*\*arg1 = 0 ;.*?\barg1 = \(\1 \*\)a_arg1;", Match.group(2), re.S)
-
-        if Self:
-            Functions[Match.group(1)] = Self.group(1).strip()
-
-    #  A class of which the wrapper has no function (it has no constructor which can be called, and no destructor)
-    #  is named by the check of its layout, which says the name that its record is known by, where that is the name
-    #  of one class alone.
-    #
-    Laid_out = {}
-
-    for Match in re.finditer(r"typedef (.+?) swig_ada_layout_\d+;\s*SWIG_ADA_LAYOUT_CHECK \(sizeof [^\n]*?the Ada record of '([^']+)'", Text):
-        Laid_out.setdefault(Match.group(2).lower(), set()).add(Match.group(1).strip())
+    if not os.path.exists(File):
+        return None
 
     Names = {}
 
-    for Each in os.listdir(Generated):
-        if (   not Each.endswith(".ads")
-            or "-" not in Each
-            or Each.endswith(("-director.ads", "-guards.ads"))
-            or (is_Suite and not Each.lower().startswith(Case.lower() + "-"))):
-            continue
-
-        Symbols = re.findall(r'"(Ada_\w+)"', open(os.path.join(Generated, Each), errors="replace").read())
-        Deleter = [Deleted[Symbol] for Symbol in Symbols if Symbol.startswith("Ada_delete_") and Symbol in Deleted]
-        Taken   = [Functions[Symbol] for Symbol in Symbols if Symbol in Functions]
-        By_name = Laid_out.get(Each[:-len(".ads")].rpartition("-")[2].lower(), set())
-
-        if Deleter:
-            Names[Each] = Deleter[0]
-        elif Taken:
-            Names[Each] = max(set(Taken), key=Taken.count)
-        elif len(By_name) == 1:
-            Names[Each] = next(iter(By_name))
+    for Line in open(File, errors="replace").read().split("\n"):
+        if "\t" in Line:
+            Package, Cpp = Line.split("\t", 1)
+            Names[Package.lower().replace(".", "-") + ".ads"] = Cpp     # A spec is named after its package.
 
     return Names
 
@@ -190,17 +160,22 @@ def ada_kind(Spec):
 
 def check(Wrapper):
     """Compiles the assertions of one case. Gives the classes which were asked of, those of which the compiler
-       says otherwise than the binding, and whether the compiler could answer at all."""
+       says otherwise than the binding, whether the compiler could answer at all, the specs of the classes which
+       were asked of, and those of the classes which the compiler does not know by the name that the tool gives
+       (None where the tool has not named the classes of the case)."""
     Case  = os.path.basename(Wrapper)[:-len("_wrap.cxx")]
-    Names = cpp_names(Wrapper, Case)
+    Names = cpp_names(Wrapper)
     Asked = []
     Specs = []     # Those of the classes which are asked of.
     Lines = [f'#include "{Wrapper}"', Traits]
 
+    if Names is None:
+        return Case, [], [], True, [], None
+
     for File, Cpp in sorted(Names.items()):
         Spec = os.path.join(Generated, File)
         Name = File[:-len(".ads")].rpartition("-")[2].lower()
-        Kind = ada_kind(Spec)
+        Kind = ada_kind(Spec) if os.path.exists(Spec) else None
 
         if Kind is None:
             continue
@@ -211,18 +186,40 @@ def check(Wrapper):
                      f'"SWIG_ADA_CALLS {Case}.{Name} is bound as {"one which C++ constructs" if Kind else "a plain record"}");')
 
     if not Asked:
-        return Case, [], [], True, []
+        return Case, [], [], True, [], []
 
     Source = os.path.join(Build, Case + ".cxx")
     open(Source, "w").write("\n".join(Lines) + "\n")
 
     Result = subprocess.run(["g++", "-fsyntax-only", "-fno-access-control", "-w", "-fmax-errors=0", "-I" + Suite, "-I" + Generated] + Options + [Source],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace")
-    Wrong  = re.findall(r"SWIG_ADA_CALLS (\S+) is bound as ([^\"\n]*?)[\"’']?\s*$", Result.stderr, re.M)
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace",
+                            env=dict(os.environ, LC_ALL="C"))
+    Wrong  = re.findall(r"SWIG_ADA_CALLS (\S+) is bound as ([^\"\n]*?)[\"']?\s*$", Result.stderr, re.M)
     Wrong  = sorted(set(Wrong))
-    Others = [Line for Line in Result.stderr.split("\n") if " error: " in Line and "SWIG_ADA_CALLS" not in Line and "static assertion failed" not in Line]
 
-    return Case, Asked, Wrong, not Others, Specs
+    #  An error which is none of an assertion that fails: where it is in a line of an assertion, the compiler does not
+    #  know the class by the name which the tool gives, and that class alone is not asked of; anywhere else, the wrapper
+    #  does not compile, and nothing of the case is.
+    #
+    Unknown = set()
+    Others  = []
+    Before  = ("\n".join(Lines[:len(Lines) - len(Asked)]) + "\n").count("\n")     # The lines ahead of the first assertion.
+
+    for Line in Result.stderr.split("\n"):
+        if " error: " in Line and "SWIG_ADA_CALLS" not in Line and "static assertion failed" not in Line:
+            Place = re.match(re.escape(Source) + r":(\d+):", Line)
+
+            if Place and int(Place.group(1)) > Before:
+                Unknown.add(int(Place.group(1)) - Before - 1)     # The class of that line.
+            else:
+                Others.append(Line)
+
+    Unknown = sorted(Unknown)
+    Lost    = [Specs[Each] for Each in Unknown]
+    Kept    = [Each for Index, Each in enumerate(Asked) if Index not in Unknown]
+    Wrong   = [Each for Each in Wrong if Each[0] in Kept]
+
+    return Case, Kept, Wrong, not Others, [Each for Each in Specs if Each not in Lost], [os.path.basename(Each) for Each in Lost]
 
 
 Wrappers = sorted(os.path.join(Generated, Each) for Each in os.listdir(Generated) if Each.endswith("_wrap.cxx"))
@@ -230,10 +227,18 @@ Wrappers = sorted(os.path.join(Generated, Each) for Each in os.listdir(Generated
 with ThreadPoolExecutor(max_workers=os.cpu_count()) as Pool:
     Results = list(Pool.map(check, Wrappers))
 
+Unnamed = sorted(Each[0] for Each in Results if Each[5] is None)
+
+if Unnamed:
+    print("   The tool has not named the classes of: " + " ".join(Unnamed[:10]) + (" ..." if len(Unnamed) > 10 else ""))
+    print("   (generate with the environment variable 'SWIG4ADA_CLASS_NAMES' set, as the launcher does)")
+    sys.exit(1)
+
 Checked, Differences, Report, Unanswered = 0, [], [], []
 Covered                                 = set()     # The specs of the classes which are asked of.
+Reasons                                 = {}        # Why a class is passed over.
 
-for Case, Asked, Wrong, Answered, Specs in Results:
+for Case, Asked, Wrong, Answered, Specs, Unknown in Results:
     if not Answered:
         Unanswered.append(Case)
         Differences.append(Case)     # A difference, by the name of the case: its classes are not checked.
@@ -243,12 +248,15 @@ for Case, Asked, Wrong, Answered, Specs in Results:
     Checked += len(Asked)
     Covered.update(os.path.basename(Each) for Each in Specs)
 
+    for Each in Unknown:
+        Reasons[Each] = "the compiler does not know its class by the name which the tool gives"
+
     for Name, Kind in Wrong:
         Differences.append(Name)
         Report.append(f"{Name}: is bound as {Kind}, and the compiler says otherwise")
 
-#  The classes which are passed over: a spec of a class of a C++ case which no wrapper let be asked of. (The
-#  package of a director is of a class which the wrapper makes, and is not asked of.)
+#  The classes which are passed over: a spec of a class of a C++ case which was not asked of. (The package of a
+#  director is of a class which the wrapper makes, and is not asked of.)
 #
 Cases       = [os.path.basename(Each)[:-len("_wrap.cxx")].lower() for Each in Wrappers]
 Unasked     = {os.path.basename(Each)[:-len("_wrap.cxx")].lower() for Each in Wrappers
@@ -264,7 +272,8 @@ for Each in sorted(os.listdir(Generated)):
         and Each.partition("-")[0] not in Unasked
         and ada_kind(os.path.join(Generated, Each)) is not None):
         Passed_over.append(Each)
-        Report.append(f"{Each}: is passed over, as the wrapper does not name its class")
+        Reasons.setdefault(Each, "the tool names no class of C++ for it")
+        Report.append(f"{Each}: is passed over, as {Reasons[Each]}")
 
 open(os.path.join(Build, "report.txt"), "w").write("\n".join(Report) + "\n")
 
@@ -277,7 +286,7 @@ Gone = [Each for Each in Expected    if Each not in Differences]
 print(f"Classes which are checked: {Checked}, of which differ: {len(Differences) - len(Unanswered)}."
       f" Cases which the compiler could not be asked of: {len(Unanswered)}. Passed over: {len(Passed_over)}.")
 
-check_the_Coverage (Checked, Passed_over)
+check_the_Coverage (Checked, Passed_over, Reasons)
 
 if New or Gone:
     for Each in New:

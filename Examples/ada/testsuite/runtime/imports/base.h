@@ -116,6 +116,16 @@ public:
 
 inline bool Guard::check (Gate* g)          { ++checked;  return !g->strict; }
 
+/* A structure which this module declares, and the module which imports it defines: it is a class of that module,
+   whose record is laid out and checked there. */
+
+struct Ledger;
+
+struct Clerk {
+  Ledger* book;
+  int     desk;
+};
+
 /* Constants by which the other module declares its own: the lengths of arrays, and a value. */
 
 #define BASE_SLOTS 6

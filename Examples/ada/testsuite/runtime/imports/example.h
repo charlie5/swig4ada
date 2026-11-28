@@ -116,3 +116,12 @@ inline void fill_board    (Board* b)    { for (int i = 0;  i < BASE_SLOTS;  ++i)
                                           b->rows [base_rows - 1] = 30;  b->cells [base_columns - 1] = 'z';  b->after = 77; }
 inline int  twice_the_slots ()          { return 2 * BASE_SLOTS; }
 
+/* The structure which the imported module declares, defined here. */
+
+struct Ledger {
+  char   mark;
+  double balance;
+  int    pages;
+};
+
+inline double balance_of (Ledger l)     { return l.balance + l.pages; }

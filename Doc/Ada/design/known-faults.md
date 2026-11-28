@@ -58,8 +58,7 @@ These are left.
 
 These are left.
 
-- **The classes which the two compiler-backed checks pass over** are unchecked: `expected-coverage` names them (12 of the suite for the vtables and 22 for the calls, and some of `templates`, `nested`, `layouts`, LevelDB, jsoncpp, yaml-cpp and tinyxml2). They are a template instance which the compiler knows by another name than the wrapper gives it (`Base<INTEGER>`, where `INTEGER` is a typedef of `int`: the dump of the vtables has `Base<int>`), and a class of which the wrapper has neither a function nor a layout check (one nested with no name, one with a member of a type which is not known). Asking the compiler for the name which it knows a class by would cover the first kind.
-- The assertion of the layout of `std::string` is not shown by a step of the suite to be able to fail, as that of a record is (`check_the_layout_Assertions`): it was tried by hand, with a buffer of another length.
+- The two compiler-backed checks pass over a class which C++ cannot name: one with no name, and no member which declares it (a structure or a union with no name whose members C++ takes for those of the outer class; four of `nested_class`, which `expected-coverage` names). Every other class is checked since 2026-11-29, when the tool came to say which class of C++ each package binds (`.claude/rules/testsuite.md`), and the assertion of the layout of `std::string` is shown to be able to fail by a step of the suite.
 - What a tester cannot check as upstream's does: `up_abstract_basecast` does not test the dynamic type of an object which C++ made, which Ada cannot (`generated-output.md`); `up_li_std_vector_enum` reads its vector by index, the iterator of upstream's test being Python's; `up_typedef_funcptr` gave functions of Ada alone until the constants of upstream's input were bound (2026-11-29), and gives those too.
 
 ## 8. Design

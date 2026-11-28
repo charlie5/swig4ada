@@ -1,97 +1,21 @@
 #  What './check_vtables' and './check_calls' cover: for a check, the name of its report folder (of 'unit-build') and
-#  the number of classes which it checks, and after it, indented, each class which it passes over, as the wrapper
-#  does not name it or the compiler shows no table of it. A check with the name alone is of a run-time case, whose
-#  classes are added to: it is held by what it passes over. A check which is not here must pass over no class.
+#  the number of classes which it checks, and after it, indented, each class which it passes over, as the tool names
+#  no class of C++ for it (it has no name there), or the compiler does not know the class by the name which the tool
+#  gives, or shows no table of it. A check with the name alone is of a run-time case, whose classes are added to: it
+#  is held by what it passes over. A check which is not here must pass over no class.
 #
 #  A check fails where it finds otherwise. Where that is as it should be (a case is added, a class is now named),
 #  the line is changed to what the check prints; where a class is newly passed over, look first for why.
 
 
-vtables 782
-   li_boost_shared_ptr_template.basedefaultint
-   li_boost_shared_ptr_template.baseinteger
-   li_boost_shared_ptr_template.deriveddefaultint
-   li_boost_shared_ptr_template.deriveddefaultint2
-   li_boost_shared_ptr_template.derivedinteger
-   nested_scope.protectednestedderived
-   nested_scope_flat.protectednestedderived
-   template_construct.foo_short
-   template_partial_specialization_more.fooshortptrdouble
-   template_specialization_using_declaration.basetemplatestring
-   template_specialization_using_declaration.derivedtemplatestring
-   template_typedef_inherit.stringpersistentcollection
+vtables 794
 
-calls 2861
-   allowexcept-uvw.ads
-   allowexcept-xyz.ads
-   cpp11_copyctor_delete-copyctorstackonly1.ads
-   cpp11_copyctor_delete-stackonly1.ads
-   default_constructor-osrspatialreferenceshadow.ads
-   derived_nested-c.ads
-   derived_nested-d.ads
-   global_scope_types-dingaling.ads
-   import_nomodule-foo.ads
-   li_boost_shared_ptr_bits-deleter.ads
-   li_boost_shared_ptr_bits-foodeleter.ads
+calls 2879
    nested_class-outer_anonymous_1.ads
    nested_class-outer_anonymous_10.ads
    nested_class-outer_anonymous_2.ads
    nested_class-outer_anonymous_9.ads
-   nested_class-outer_innerclass3instance.ads
-   nested_class-outer_innerstruct3instance.ads
-   nested_class-outer_multipleinstanceanon1.ads
-   nested_class-outer_multipleinstanceanonderived1.ads
-   nested_scope-protectednestedderived.ads
-   nested_scope_flat-protectednestedderived.ads
-   template_classes-foo.ads
 
 vtables-swigmod 2
 
 calls-swigmod 2
-
-calls-jsoncpp
-   jsoncpp-comments.ads
-   jsoncpp-czstring.ads
-   jsoncpp-errorinfo.ads
-   jsoncpp-stringstorage.ads
-   jsoncpp-token.ads
-   jsoncpp-value_bits_a.ads
-
-calls-layouts
-   layouts-lined_inner.ads
-   layouts-variant_deep.ads
-   layouts-variant_pair.ads
-
-calls-leveldb
-   leveldb-cleanupnode.ads
-   leveldb-snapshot.ads
-
-calls-nested
-   nested-engine_range_of.ads
-   nested-storage.ads
-   nested-stores.ads
-
-calls-tinyxml2
-   tinyxml2-attributepool_block.ads
-   tinyxml2-block.ads
-   tinyxml2-commentpool_block.ads
-   tinyxml2-depthtracker.ads
-   tinyxml2-textpool_block.ads
-
-calls-yamlcpp
-   yamlcpp-const_value_iterator_enabler.ads
-   yamlcpp-enabler.ads
-   yamlcpp-proxy.ads
-   yamlcpp-value_iterator_enabler.ads
-
-vtables-leveldb
-   leveldb.snapshot
-
-vtables-templates
-   templates.whole_tracked
-
-vtables-tinyxml2
-   tinyxml2.attributepool
-   tinyxml2.commentpool
-   tinyxml2.elementpool
-   tinyxml2.textpool

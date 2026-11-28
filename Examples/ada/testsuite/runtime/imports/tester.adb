@@ -12,6 +12,7 @@ with
      imports.Turnstile,
      imports.Sentry,
      imports.Board,
+     imports.Ledger,
 
      imports_base.Binding,
      imports_base.Animal,
@@ -294,6 +295,18 @@ begin
       Tag  .destruct   (the_Tag);
       Horse.destruct_0 (the_Horse);
    end members_which_this_module_Adds;
+
+   a_class_which_the_imported_module_declares :
+   declare
+      the_Ledger : aliased imports.Ledger.Item := (mark => 'm', balance => 2.5, pages => 4);     -- By its whole name: the imported module has a 'Ledger' too, the name alone.
+   begin
+      --  'Ledger' is declared by the imported module, which has a pointer to it, and defined by this one: it is a
+      --  class of this module, with its record here, whose layout the wrapper of this module checks. (Until
+      --  2026-11-29 the layout of such a class was not checked, as its package is among those of the module which
+      --  declares it.)
+      --
+      check (balance_of (the_Ledger) = 6.5,   "a class which the imported module declares, and this one defines, is passed as C++ lays it out");
+   end a_class_which_the_imported_module_declares;
 
    finish;
 end Tester;

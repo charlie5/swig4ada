@@ -13,6 +13,14 @@
 #  passed over until 2026-11-28, when a class which shares the pointer of a virtual base was found to have its
 #  primitives in another order than its table).
 #
+#  Which class of C++ a package binds is said by the tool: generated with the environment variable
+#  'SWIG4ADA_CLASS_NAMES' set, it writes beside each wrapper a file of the packages and the names of their classes
+#  ('example_wrap.classes'), which the launcher asks for. The compiler knows a class by a name of its own (a
+#  template instance by its arguments less their typedefs, with those which are defaults: 'Base<INTEGER>' is
+#  'Base<int>'), so it is asked for that name, which is the one in its dump. (Until 2026-11-29 the name was sought
+#  in the text of the wrapper, and a class was passed over where nothing there named it, or where the compiler
+#  knew it by another name.)
+#
 #  Usage:  ./check_vtables [<folder> [<option of the compiler> ...]]        ('generated').
 #
 #  Writes what it finds to 'unit-build/vtables/report.txt'. The classes which differ must be the lines of the
@@ -22,8 +30,8 @@
 #  library), whose wrapper is compiled with the options which are given. Its report is
 #  'unit-build/vtables-<folder>/report.txt', and it is expected to have no differences.
 #
-#  A class is passed over where the wrapper does not name it, or the compiler shows no table of it: the check
-#  then says nothing of it, and a class which it once checked may come to be one. So what the check covers is
+#  A class is passed over where the tool names no class of C++ for it (one with no name), or the compiler shows no
+#  table of it: the check then says nothing of it, and a class which it once checked may come to be one. So what the check covers is
 #  held too (2026-11-28; until then its count went to a log which nothing compared). The file
 #  'expected-coverage' has a line for a check, '<name of its report folder> <classes checked>', and after it,
 #  indented, each class which it passes over, which must be as the check finds; a check with no line there
@@ -92,25 +100,58 @@ def check_the_Coverage(Checked, Passed_over, Reasons={}):
     sys.exit(1)
 
 
-def parts(Package):
-    """The module of the package of a class, and the name of the class: the last part of the name is the class, as
-       the packages of a binding may be within another ('-namespace'), and the director of a class is named with it."""
-    if Package.endswith(".director"):
-        Module, _, Class = Package[:-len(".director")].rpartition(".")
-        return Module, Class + ".director"
+Tell = r'''
+template <int N, class T> struct swig_ada_tell;     // It is never defined: the compiler names it, and so the class, in refusing its size.
+'''
 
-    Module, _, Class = Package.rpartition(".")
-    return Module, Class
+
+def named_Classes(Wrapper):
+    """The classes of a wrapper as the tool names them: for each, the package of its record and the name by which
+       C++ knows the class. None where the tool was not asked to say (see 'SWIG4ADA_CLASS_NAMES')."""
+    File = Wrapper[:Wrapper.rindex(".")] + ".classes"
+
+    if not os.path.exists(File):
+        return None
+
+    return [tuple(Line.split("\t", 1)) for Line in open(File, errors="replace").read().split("\n") if "\t" in Line]
 
 
 def dump(Wrapper):
-    """Has the compiler write the classes of a wrapper, and their vtables, to a file."""
+    """Has the compiler write the classes of a wrapper, and their vtables, to a file, and say the name by which it
+       knows each class that the tool names: the name in the dump. Gives the case, the file, and those names by the
+       package of each class in lower case (with no spaces, as the tables are sought), or None where the tool has
+       not named the classes.
+
+       The compiler is asked for the size of a template which is not defined, of a number and the class: the
+       message which refuses it names the instance, and so the class, with the default arguments which the dump
+       has ('-fno-pretty-templates'). The size of the class itself is asked too, so that an instance which nothing
+       of the wrapper lays out has its table in the dump."""
     Case   = os.path.basename(Wrapper)[:-len("_wrap.cxx")]
     Result = os.path.join(Build, Case + ".class")
-    subprocess.run(["g++", "-fsyntax-only", "-fno-access-control", "-w", "-I" + Suite, "-I" + Generated] + Options
-                   + ["-fdump-lang-class=" + Result, Wrapper],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return Case, Result
+    Source = os.path.join(Build, Case + ".cxx")
+    Named  = named_Classes(Wrapper)
+    Lines  = [f'#include "{Wrapper}"', Tell]
+
+    for Index, (Package, Cpp) in enumerate(Named or []):
+        Lines.append(f"static const int swig_ada_told_{Index} = sizeof (swig_ada_tell <{Index}, {Cpp} >);")
+        Lines.append(f"static const int swig_ada_size_{Index} = sizeof ({Cpp});")
+
+    open(Source, "w").write("\n".join(Lines) + "\n")
+
+    Said = subprocess.run(["g++", "-fsyntax-only", "-fno-access-control", "-w", "-fno-pretty-templates", "-fmax-errors=0",
+                           "-I" + Suite, "-I" + Generated] + Options + ["-fdump-lang-class=" + Result, Source],
+                          stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace",
+                          env=dict(os.environ, LC_ALL="C")).stderr
+
+    if Named is None:
+        return Case, Result, None
+
+    Known = {}
+
+    for Match in re.finditer(r"incomplete type 'swig_ada_tell<(\d+), (.*)>'", Said):
+        Known[Named[int(Match.group(1))][0].lower()] = Match.group(2).replace(" ", "")
+
+    return Case, Result, Known, {Package.lower(): Cpp for Package, Cpp in Named}
 
 
 Thunks = {}     # By its symbol: the name of the function which a thunk goes to.
@@ -292,70 +333,29 @@ def ada_class(Spec):
     return Package, Parent, [(Name, Types) for (_, Name, Types) in Primitives], Text
 
 
-def cpp_names(Wrapper, Case):
-    """The C++ name of each class of a wrapper, by the name which it is bound by: the wrapper of the
-       destructor of a class 'X' is 'Ada_delete_<name>', and declares its argument as 'X *arg1'."""
-    Text  = open(Wrapper, errors="replace").read()
-    Names = {}
-
-    for Match in re.finditer(r"Ada_delete_(\w+)\s*\(\s*void \* a_arg1\s*\)\s*\{\s*(.*?)\s*\*arg1 = ", Text, re.S):
-        Names[Match.group(1).lower()] = Match.group(2).replace(" ", "")
-
-    #  A class whose destructor is not public has no such function (the nodes of tinyxml2, which their document
-    #  deletes): it is named by the functions of the wrapper which its spec imports, by a pragma or an aspect, and
-    #  which take an object as their first argument ('X *arg1 = 0 ;', set from 'a_arg1'). The class is the one which
-    #  most of them take, as a static function may take another.
-    #
-    Functions = {}
-
-    for Match in re.finditer(r"\bAda_(\w+)\s*\(\s*void \* a_arg1\b[^{]*\{(.*?)\n\}", Text, re.S):
-        Self = re.search(r"\n\s*([\w:<>,() ]+?)\s*\*arg1 = 0 ;.*?\barg1 = \(\1 \*\)a_arg1;", Match.group(2), re.S)
-
-        if Self:
-            Functions[Match.group(1)] = Self.group(1).replace(" ", "")
-
-    for Package, Class in Specs.items():
-        Module, Bound = parts(Package)
-
-        if (not is_Suite or Module == Case.lower()) and Bound and "." not in Bound and Bound not in Names:
-            Taken = [Functions[Symbol] for Symbol in re.findall(r'"Ada_(\w+)"', Class[3]) if Symbol in Functions]
-
-            if Taken:
-                Names[Bound] = max(set(Taken), key=Taken.count)
-
-    #  A class of which the wrapper has no such function is named by the check of its layout, which says the name that
-    #  its record is known by, where that is the name of one class alone (2026-11-28).
-    #
-    Laid_out = {}
-
-    for Match in re.finditer(r"typedef (.+?) swig_ada_layout_\d+;\s*SWIG_ADA_LAYOUT_CHECK \(sizeof [^\n]*?the Ada record of '([^']+)'", Text):
-        Laid_out.setdefault(Match.group(2).lower(), set()).add(Match.group(1).replace(" ", ""))
-
-    for Package in Specs:
-        Module, Bound = parts(Package)
-
-        if (not is_Suite or Module == Case.lower()) and Bound and "." not in Bound and Bound not in Names and len(Laid_out.get(Bound, ())) == 1:
-            Names[Bound] = next(iter(Laid_out[Bound]))
-
-    #  The director of a class (the package 'Director' of that of the class) is the class which the wrapper declares
-    #  after a comment which names the class.
-    #
+def directors(Wrapper):
+    """The class which the wrapper declares as the director of each class, by the name of that class with no
+       spaces: it follows a comment which names the class."""
+    Text      = open(Wrapper, errors="replace").read()
     Directors = {}
 
     for Match in re.finditer(r"/\* The director of '([^']+)'.*?\*/\s*class (\w+) :", Text, re.S):
         Directors[Match.group(1).replace(" ", "")] = Match.group(2)
 
-    for Bound, Cpp in list(Names.items()):
-        if Cpp in Directors:
-            Names[Bound + ".director"] = Directors[Cpp]
-
-    return Names
+    return Directors
 
 
 Wrappers = sorted(os.path.join(Generated, Each) for Each in os.listdir(Generated) if Each.endswith("_wrap.cxx"))
 
 with ThreadPoolExecutor(max_workers=os.cpu_count()) as Pool:
-    Dumps = dict(Pool.map(dump, Wrappers))
+    Dumps = {Each[0]: Each[1:] for Each in Pool.map(dump, Wrappers)}
+
+Unnamed = sorted(Case for Case, Each in Dumps.items() if Each[1] is None)
+
+if Unnamed:
+    print("   The tool has not named the classes of: " + " ".join(Unnamed[:10]) + (" ..." if len(Unnamed) > 10 else ""))
+    print("   (generate with the environment variable 'SWIG4ADA_CLASS_NAMES' set, as the launcher does)")
+    sys.exit(1)
 
 Specs = {}     # By the name of the package, in lower case.
 
@@ -427,28 +427,35 @@ Checked, Differences, Report = 0, [], []
 Covered, Unchecked           = set(), {}     # The classes which are checked, and why each of the others is not.
 
 for Wrapper in Wrappers:
-    Case   = os.path.basename(Wrapper)[:-len("_wrap.cxx")]
-    Tables = cpp_vtables(Dumps[Case])
-    Names  = cpp_names(Wrapper, Case)
+    Case             = os.path.basename(Wrapper)[:-len("_wrap.cxx")]
+    Dump, Known, Told = Dumps[Case]
+    Tables           = cpp_vtables(Dump)
+    Directors        = directors(Wrapper)
+    Names            = dict(Known)     # By the package of a class: the name by which the compiler knows it.
 
-    for Package in sorted(Specs):
-        Module, Class = parts(Package)
+    for Package, Cpp in Told.items():
+        Plain = Cpp.replace(" ", "").removeprefix("::")     # As the comment of the director names the class.
 
-        if (is_Suite and Module != Case.lower()) or ("." in Class and not Class.endswith(".director")):     # The specs of another binding need not be named after its wrapper.
+        if Plain in Directors:     # The director of a class is of the package 'Director' of that of the class.
+            Names[Package + ".director"] = Directors[Plain]
+
+    for Package in sorted(set(Told) | set(Names)):
+        if Package not in Specs:
+            continue     # It is no tagged type.
+
+        if Package not in Names or Names[Package] not in Tables:
+            Unchecked[Package] = (f"the compiler does not know '{Told[Package]}'" if Package not in Names
+                                  else f"the compiler shows no table of '{Names[Package]}'")
             continue
 
-        if Class not in Names or Names[Class] not in Tables:
-            Unchecked[Package] = ("the wrapper does not name its class" if Class not in Names
-                                  else f"the compiler shows no table of '{Names[Class]}'")
-            continue
-
+        Class = Names[Package]
         Covered.add(Package)
 
-        Cpp = Tables[Names[Class]]
+        Cpp = Tables[Class]
         Ada = [Each[0] for Each in slots(Package)]
         Checked += 1
 
-        if len(Cpp) < len(Ada) <= len(Cpp) + Unsure.get(Names[Class], 0):
+        if len(Cpp) < len(Ada) <= len(Cpp) + Unsure.get(Class, 0):
             Cpp = Cpp + [""] * (len(Ada) - len(Cpp))     # Functions with no name, which the dump does not tell from offsets.
 
         if len(Ada) != len(Cpp):
@@ -461,13 +468,14 @@ for Wrapper in Wrappers:
                 Differences.append(Package)
                 Report.append(f"{Package}: place {Wrong[0] + 1} is '{Ada[Wrong[0]]}' in Ada and '{Cpp[Wrong[0]]}' in C++\n      Ada: {' '.join(Ada)}\n      C++: {' '.join(Each or '?' for Each in Cpp)}")
 
-#  The classes which no wrapper let be checked: those of a module whose wrapper is named otherwise are among them.
+#  The classes which are not checked: one which the tool names no class of C++ for is among them.
 #
 Passed_over = sorted(Each for Each in Specs
                      if Each not in Covered and "." in Each)
 
 for Each in Passed_over:
-    Report.append(f"{Each}: is passed over, as {Unchecked.get(Each, 'no wrapper is of its module')}")
+    Unchecked.setdefault(Each, "the tool names no class of C++ for it")
+    Report.append(f"{Each}: is passed over, as {Unchecked[Each]}")
 
 open(os.path.join(Build, "report.txt"), "w").write("\n".join(Report) + ("\n" if Report else ""))
 

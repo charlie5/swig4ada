@@ -4,6 +4,8 @@ director_property.a
 director_property.a1
 extend.base
 extend.derived
+li_boost_shared_ptr_template.baseinteger
+li_boost_shared_ptr_template.derivedinteger
 multiple_inheritance_overload.base
 multiple_inheritance_overload.derived
 multiple_inheritance_overload.morederived

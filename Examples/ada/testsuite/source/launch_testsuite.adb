@@ -127,6 +127,12 @@ is
 
    --  What the tool is made of when a run is made: a checksum of the tool and of each file of its library.
    --
+   --  Each case is generated with the tool asked to say which class of C++ each package binds, in a file beside the
+   --  wrapper ('<case>_wrap.classes'): the checks which ask the compiler about a class ('./check_vtables',
+   --  './check_calls') know it by that name. (Until 2026-11-29 they sought the name in the text of the wrapper.)
+   --
+   Naming : constant String := "SWIG4ADA_CLASS_NAMES=1 ";
+
    Tool_checksum : constant String :=   "{ sha256sum ../../../ada-build/swig4ada;"
                                       & " find ""$(../../../ada-build/swig4ada -swiglib)"" -type f | sort | xargs sha256sum; }"
                                       & " | sha256sum | cut -d' ' -f1";
@@ -610,7 +616,7 @@ is
 
       --  Generate, from the 'generated' folder, as the paths of the options of a case are written for it.
       --
-      if not run (  "cd generated && "
+      if not run (  "cd generated && " & Naming
                   & Root & "/ada-build/swig4ada -ada" & (if the_Case.check_Layout then "" else " -no-check-layout")
                   & (if use_CPP then " -c++" else "")
                   & (if Options = "" then "" else " " & Options)
@@ -789,7 +795,7 @@ is
       Also_Link   : constant String  := to_String (the_Job.Also_Link);
       Cxx_Options : constant String  := to_String (the_Job.Cxx_Options);
 
-      Generator : constant String :=   "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "")
+      Generator : constant String :=   Naming & "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "")
                                      & (if Options = "" then "" else " " & Options) & " -outdir .";
       Expected  : constant String := "../../runtime/" & the_Case & "/expected-warnings";
       Extension : constant String := (if use_CPP then "cxx" else "c");
@@ -830,7 +836,7 @@ is
    begin
       if not run (  "mkdir -p " & Build
                   & " && cd " & Build
-                  & " && rm -rf obj tester *.ads *_wrap.cxx *_wrap.c"
+                  & " && rm -rf obj tester *.ads *_wrap.cxx *_wrap.c *_wrap.classes"
                   & " && echo 'Generating.'"
                   & " && { true"
                   & (if Imported = "" then ""
@@ -1199,6 +1205,21 @@ is
                 & " && grep 'swig4ada: the Ada record' compile.log"
                 & " && grep ""swig4ada: the member 'last'"" compile.log"
                 & " && g++ -fsyntax-only -DSWIG_ADA_NO_LAYOUT_CHECKS -I" & Source & " example_wrap.cxx");
+
+      --  Likewise the assertion of the layout of 'std::string', which the wrapper makes where a spec has a string
+      --  (2026-11-29; until then it had been tried by hand alone). The record of 'swig.std_Strings' is the string of
+      --  GNU libstdc++; the string which that library had before C++11, and still has where it is asked for
+      --  ('_GLIBCXX_USE_CXX11_ABI=0'), is a pointer alone, so a wrapper which is compiled with it must not compile,
+      --  and must once the checks are turned off.
+      --
+      run_Step ("that the layout check of a string can fail",
+                  "mkdir -p unit-build/wrong_string && cd unit-build/wrong_string"
+                & " && ../../../../../ada-build/swig4ada -ada -c++ -outdir . -o ./string_wrap.cxx " & Source & "/string.i"
+                & " && g++ -fsyntax-only string_wrap.cxx"
+                & " && if g++ -fsyntax-only -D_GLIBCXX_USE_CXX11_ABI=0 string_wrap.cxx > compile.log 2>&1;"
+                &    " then echo 'The wrapper of a string of another layout compiles.'; false; fi"
+                & " && grep ""swig4ada: the Ada record 'swig.std_Strings.std_String'"" compile.log"
+                & " && g++ -fsyntax-only -D_GLIBCXX_USE_CXX11_ABI=0 -DSWIG_ADA_NO_LAYOUT_CHECKS string_wrap.cxx");
    end check_the_layout_Assertions;
 
 
@@ -1220,7 +1241,7 @@ is
       begin
          return   "mkdir -p unit-build/bootstrap/" & the_Binding & " && cd unit-build/bootstrap/" & the_Binding
                 & " && rm -f *.ads *_wrap.*"
-                & " && ../" & "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "")
+                & " && " & Naming & "../" & "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "")
                 &    Paths & " -outdir . -o ./" & Wrapper & " " & Tracked & "/" & the_Binding & ".i > generate.log 2>&1"
                 & " && rm -f *-guards.ads"
                 & " && gnatpp -rnb -I" & Source & " *.ads > pretty_print.log 2>&1"
@@ -1340,7 +1361,7 @@ begin
    then
       ada.Directories.create_Path ("generated");
 
-      if not run ("rm -f generated/*.ads generated/*_wrap.c generated/*_wrap.cxx", "/dev/null")
+      if not run ("rm -f generated/*.ads generated/*_wrap.c generated/*_wrap.cxx generated/*_wrap.classes", "/dev/null")
       then
          put_Line ("Unable to clear the 'generated' folder.");
       end if;
@@ -2604,17 +2625,22 @@ begin
       --  The order of the virtual functions of that binding is checked as that of any other is (see './check_vtables'):
       --  where it is wrong the core calls another function of the module than the one which it means to.
       --
+      --  It is checked as the step above generates it again, which is as it is in the sources, with the names of its
+      --  classes beside its wrapper.
+      --
       run_Step ("that the tool's own binding has its virtual functions in the order of C++",
-                  "./check_vtables ../../../Source/Modules/ada/swig_binding/swigmod"
+                  "./check_vtables unit-build/bootstrap/swigmod"
                 & " -I../../../Source/Include -I../../../Source/Swig  -I../../../Source/Modules"
-                & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse");
+                & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse",
+                After => "that the tool regenerates its own bindings");
 
       --  Likewise whether C++ constructs each class of that binding (see './check_calls').
       --
       run_Step ("that each class of the tool's own binding is of the kind which C++ takes it for",
-                  "./check_calls ../../../Source/Modules/ada/swig_binding/swigmod"
+                  "./check_calls unit-build/bootstrap/swigmod"
                 & " -I../../../Source/Include -I../../../Source/Swig  -I../../../Source/Modules"
-                & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse");
+                & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse",
+                After => "that the tool regenerates its own bindings");
 
       if do_C and do_Cxx     -- The symbols are those of the wrappers of the cases.
       then
