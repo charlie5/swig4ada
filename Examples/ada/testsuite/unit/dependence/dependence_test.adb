@@ -414,20 +414,26 @@ begin
          holds (Ten (Each), Whole (Ten (Each + 1)));
       end loop;
 
-      check (    depends_on (Left,   Apart),                                  "a package of a ring of types depends on every other");
-      check (    depends_on (Right,  Apart),                                  "as does each of the ring");
-      check (    depends_on (Linked, Apart),                                  "and a class which points to itself by its pointer type");
-      check (not depends_on (Listed, Apart),                                  "one which does so by a subtype of that is no ring");
+      --  The types of a package are followed to their end, and a ring of them to where it closes: a package
+      --  depends on those which its types lead to, and on no other. (Until 2026-11-29 a package of a ring of
+      --  types, or of types more than some ten deep, was said to depend on every other package, which was the end
+      --  of the walk that the graph replaced, kept as a rule: each of the four checks of a package which is apart
+      --  was then of the opposite.)
+      --
+      check (    depends_on (Left,   Right),                                  "a package of a ring of types depends on the others of the ring");
+      check (    depends_on (Right,  Left),                                   "each on the other");
+      check (not depends_on (Left,   Apart),                                  "and on no package which the ring does not lead to");
+      check (not depends_on (Right,  Apart),                                  "which is so of each of the ring");
+      check (not depends_on (Linked, Apart),                                  "and of a class which points to itself by its pointer type");
+      check (not depends_on (Listed, Apart),                                  "or by a subtype of that");
       check (not depends_on (Apart,  Left),                                   "and no package depends on a ring which it has nothing of");
 
-      --  The record of a class is two steps from its package, through its pointer type, so the ninth of the
-      --  classes is ten steps from the first, and the tenth is eleven.
-      --
       check (not depends_on (Nine (1), Apart),                                "classes which are nine deep are followed to their end");
       check (    depends_on (Nine (1), Nine (9)),                             "and the last of them is found");
       check (not depends_on (Nine (2), Nine (1)),                             "from the first to the last alone");
-      check (    depends_on (Ten (1),  Apart),                                "those which are ten deep depend on every other");
-      check (not depends_on (Ten (2),  Apart),                                "but for those which are less deep themselves");
+      check (not depends_on (Ten (1),  Apart),                                "and so are those which are ten deep");
+      check (    depends_on (Ten (1),  Ten (10)),                             "whose last is found too");
+      check (not depends_on (Ten (2),  Apart),                                "as it is from those which are less deep themselves");
    end rings_and_depth;
 
 

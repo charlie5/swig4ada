@@ -300,6 +300,9 @@ Where the classes of two packages each use the other, the two specifications can
 have the whole of the other, and one of them has a limited view
 (<tt>limited with shapes.Circle;</tt>), in which a pointer to the class is written as
 <tt>access shapes.Circle.Item</tt>.
+A package which only points to a class of such a pair, and which neither of the two uses,
+has the whole of the package of that class, and names its pointer type
+(<tt>shapes.Circle.Pointer</tt>).
 The packages which a specification uses are named in the order of their names, those of
 a limited view after the others, and the same input gives the same files on every run.
 </p>

@@ -55,4 +55,12 @@ is
       the_Sample.value := 0.0;
    end reset;
 
+   function weight_of (the_Link : in Link.Pointer) return int
+   is
+   begin
+      return the_Link.weight;
+   end weight_of;
+
+
+
 end ada_Functions;

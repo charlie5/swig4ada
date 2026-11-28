@@ -1,6 +1,7 @@
 with
      callbacks.Sample,
      callbacks.Listener,
+     callbacks.Link,
 
      swig,
      interfaces.C.Strings;
@@ -19,5 +20,6 @@ is
    function  make      (Id         : in int)                               return Sample.Item   with Convention => C;
    procedure tell      (To         : in Listener.Pointer;   What : in int)                      with Convention => C;
    procedure reset     (the_Sample : in Sample.Pointer)                                         with Convention => C;
+   function  weight_of (the_Link   : in Link.Pointer)                      return int           with Convention => C;
 
 end ada_Functions;

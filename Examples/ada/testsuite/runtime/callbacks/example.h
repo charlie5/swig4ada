@@ -78,3 +78,23 @@ public:
   virtual ~Reader () {}
   virtual int apply (const Pair* p, PairMember m)   { return (p->*m) * 10; }
 };
+
+// Two structures whose types form a ring, and a callback which only points to one of them. The package of the
+// callback has nothing which the ring leads back to, so it has the whole of the package of the structure, and its
+// parameter is of the pointer type of the structure, as that of any other callback is.
+//
+struct Link;
+struct Chain { Link*  first;   int   length; };
+struct Link  { Chain* owner;   Link* next;     int weight; };
+
+typedef int (*Weigher) (Link* link);
+
+inline int weigh_all (Chain* chain, Weigher weigher)
+{
+  int sum = 0;
+
+  for (Link* each = chain->first;  each;  each = each->next)
+    sum += weigher (each);
+
+  return sum;
+}

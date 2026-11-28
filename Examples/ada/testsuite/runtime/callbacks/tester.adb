@@ -8,6 +8,8 @@ with
      callbacks.Namer,
      callbacks.Pair,
      callbacks.Reader,
+     callbacks.Chain,
+     callbacks.Link,
 
      ada_Functions,
 
@@ -128,6 +130,24 @@ begin
 
       interfaces.C.Strings.free (Four);
    end functions_which_constants_name;
+
+   a_callback_which_points_to_a_ring :
+   declare
+      the_Chain : aliased Chain.Item;
+      the_Links : aliased Link.Item_Array (0 .. 1);
+   begin
+      --  'Chain' and 'Link' each point to the other, and the callback 'Weigher' only points to a 'Link'. Its package
+      --  has the whole of that of 'Link', so its parameter is of the pointer type of the structure, as the function of
+      --  Ada is written. (Until 2026-11-29 a package whose types formed a ring was said to depend on every other, so
+      --  the callback had a limited view of it and an anonymous access type, which that function does not match.)
+      --
+      the_Links (0) := (owner => the_Chain'unchecked_Access,   next => the_Links (1)'unchecked_Access,   weight => 3);
+      the_Links (1) := (owner => the_Chain'unchecked_Access,   next => null,                             weight => 4);
+      the_Chain     := (first => the_Links (0)'unchecked_Access,   length => 2);
+
+      check (weigh_all (the_Chain'unchecked_Access, ada_Functions.weight_of'Access) = 7,
+                                                                    "a callback which points to a structure of a ring takes its pointer type");
+   end a_callback_which_points_to_a_ring;
 
    finish;
 end Tester;
