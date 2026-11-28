@@ -736,8 +736,13 @@ Each is passed and returned by value, as a number is, and a pointer to one
 (<tt>const char16_t*</tt>, a string of UTF-16) is <tt>swig.Pointers.char16_t_Pointer</tt>,
 whose package of <tt>Interfaces.C.Pointers</tt> reads it
 (<tt>swig.Pointers.c_char16_t_Pointers.Value</tt>).
-A <tt>#define</tt> of one character with a prefix (<tt>u'c'</tt>, <tt>U'c'</tt>) is a
-<tt>wchar_t</tt> of that position, as SWIG reads every such literal as a wide character.
+A <tt>#define</tt> of one character with a prefix is of the type which the prefix says:
+<tt>#define MARK u'c'</tt> is <tt>interfaces.c.char16_t'Val (99)</tt>, and <tt>U'c'</tt> a
+<tt>char32_t</tt>.
+<tt>Interfaces.C.wchar_t</tt> and <tt>char16_t</tt> are wide characters of Ada, of which
+there are 65,536, whatever the size of a <tt>wchar_t</tt> of C: a constant of either type
+beyond them (<tt>L'\x1F600'</tt>) is left out with warning 861, and the same character as a
+<tt>char32_t</tt> (<tt>U'\x1F600'</tt>) is bound.
 </p>
 
 <p>
@@ -785,6 +790,18 @@ package shapes.Visitor is
                                  return Interfaces.C.int;
    pragma Convention (C, Item);
 </pre></div>
+
+<p>
+A function of the library is given as a callback by its access, where the binding has it:
+<tt>visit_all (count_sides'Access)</tt>.
+A <tt>%constant</tt> which is a pointer to a function
+(<tt>%constant int (*COUNT) (Shape*) = count_sides;</tt>) is a constant of the access of
+that function.
+Where the interface file declares the function by such a constant alone
+(<tt>%constant int count_sides (Shape* s);</tt>, as the callbacks of other languages are
+declared), the function is bound by it, with the names which the constant gives its
+parameters, and its access is taken as that of any other.
+</p>
 
 <p>
 A pointer to a class member is a record of the package <tt>swig</tt>: a pointer to a member
@@ -1605,8 +1622,13 @@ class of that one is <tt>access base.Parcel.Item'Class</tt> in the override too.
 <p>
 Both runs must be given the same input for the imported module: the same interface file,
 with the same options (<tt>-D</tt>, <tt>-namespace</tt>).
-A function which the importing module adds to an imported class with <tt>%extend</tt> is
-not bound, as it would belong in a specification of the imported module.
+A function or a variable which the importing module adds to an imported class with
+<tt>%extend</tt> is a function of the <tt>Binding</tt> package of the importing module, which
+takes the object (<tt>thrice (Self : in base.Node.Item)</tt>, of
+<tt>%extend Node { int thrice (); }</tt>), as the package of the class is the other
+module's; a static constant with a value is a constant of the importing module.
+A constructor or a destructor which is added so is left out, with warning 861: add it in the
+module of the class, or bind a function which returns the object.
 A file which is imported with no module name (<tt>%import "shapes.h"</tt>) has no binding
 of its own: its types, and its classes with no member, are bound with the module which
 imports it.

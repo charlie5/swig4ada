@@ -1,0 +1,1 @@
+example.i:36: Warning 861: Unable to bind the constructor which '%extend' adds to the class 'Tag' of an imported module: a module adds functions and variables alone to a class of another. Add it in the module of the class, or bind a function which returns the object.

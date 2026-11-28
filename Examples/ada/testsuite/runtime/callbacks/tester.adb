@@ -11,7 +11,7 @@ with
 
      ada_Functions,
 
-     interfaces.C,
+     interfaces.C.Strings,
 
      Checks;
 
@@ -112,6 +112,22 @@ begin
       check (no_namer = null,                                     "a constant pointer to a function which is null");
       check (is_no_namer (no_namer) = 1,                          "and is null to C++");
    end null_Pointers;
+
+   functions_which_constants_name :
+   declare
+      Four : interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("four");
+   begin
+      --  'by_length' and 'by_initial' are functions of C++ which the interface declares by constants alone. The first
+      --  is a constant of its own name, and so a function of the binding; the second is named by another, which is a
+      --  constant of its access. (Until 2026-11-28 each was left out, as its value named no function of the package.)
+      --
+      check (name_it (by_length'Access) = 8,                 "a function of C++ which a constant declares is given as a callback");
+      check (by_length (name => Four) = 4,                   "and is a function of the binding, which Ada calls too, with its parameter by the name which the constant gives it");
+      check (name_it (Namer.Item (the_BY_INITIAL)) = Character'Pos ('c'),  "a constant of another name is the access of its function");
+      check (name_some (3, by_length'Access) = 24,           "a parameter of the module's name hides the package from the type of the next, which is named from 'Standard'");
+
+      interfaces.C.Strings.free (Four);
+   end functions_which_constants_name;
 
    finish;
 end Tester;

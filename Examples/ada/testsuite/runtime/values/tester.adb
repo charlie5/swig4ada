@@ -107,6 +107,14 @@ begin
       check (length_32 (wide_Text) = 2 and char32_t'Pos (c_char32_t_Pointers.Value (wide_Text) (1)) = 16#1F600#,   "and so is one of UTF-32");
 
       check (char16_t'Pos (euro_16) = 16#20AC# and char32_t'Pos (grin_32) = 16#1F600#,   "constants of them are given by their positions");
+
+      --  A '#define' has its type from its value. (Until 2026-11-28 the core wrote each character with a prefix as a
+      --  wide one, so 'MARK_16' and 'FACE_32' were each a 'wchar_t'; and it kept the last byte of a hexadecimal
+      --  escape, so 'FACE_32' and 'EURO_WIDE' were the characters 0 and 16#AC#, with no warning.)
+      --
+      check (char16_t'Pos (MARK_16) = c_mark_16 and mark_is_of_16 /= 0,   "a '#define' of a character of UTF-16 is of that type");
+      check (char32_t'Pos (FACE_32) = c_face_32 and c_face_32 = 16#1F600#,  "and one of UTF-32, by a hexadecimal escape of more than a byte");
+      check (wchar_t'Pos (EURO_WIDE) = c_euro_wide,                     "as is a wide one, which is of its own type");
    end characters_of_UTF_16_and_UTF_32;
 
    a_ret_Typemap :

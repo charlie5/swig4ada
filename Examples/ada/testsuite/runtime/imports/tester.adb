@@ -269,5 +269,31 @@ begin
       check (the_Board.cells (3) = 'z' and the_Board.after = 77,    "to the last");
    end constants_of_the_imported_Module;
 
+   members_which_this_module_Adds :
+   declare
+      the_Horse : aliased Horse.Item := Horse.construct (Green);
+      the_Tag   : aliased Tag  .Item := Tag  .construct (5);
+   begin
+      --  This module adds members, by '%extend', to 'Animal' and to 'Tag' of the imported one. Their packages are
+      --  the other module's, which this run does not write, so each member is a function of this module which takes
+      --  the object, and a static constant is a constant of this module. (Until 2026-11-28 none was bound.) A
+      --  constructor which is added so is left out, as the warning of this case says.
+      --
+      check (legs_twice (Animal.Item (the_Horse)) = 8,       "a function which this module adds to a class of the imported one");
+      check (more_legs (Animal.Item (the_Horse), 2) = 6,     "and one with a parameter");
+      check (kinds = 3,                                      "and a static one, which takes no object");
+      check (reach (Animal.Item (the_Horse)) = 40,           "a variable which it adds is read");
+
+      set_reach (Animal.Item (the_Horse), 60);
+      check (the_Horse.legs = 6 and reach (Animal.Item (the_Horse)) = 60,   "and set");
+
+      check (next_id (the_Tag) = 6,                          "and a function which it adds to a class with no virtual function");
+      check (most_legs = 100,                                "and a static constant which it adds is a constant of this module");
+      check (prior_id (the_Tag) = 4,                         "and a function which it adds ahead of the import of the class");
+
+      Tag  .destruct   (the_Tag);
+      Horse.destruct_0 (the_Horse);
+   end members_which_this_module_Adds;
+
    finish;
 end Tester;

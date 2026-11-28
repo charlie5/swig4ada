@@ -44,11 +44,13 @@ None is known. (The seven which the review listed were each tried on 2026-11-28.
 
 ## 6. What a user of a binding lacks
 
-(An object of a class with no virtual destructor which C++ made, and which nothing freed, is deleted by `delete` of the package of its class, in `wrapper-and-library.md`: it went on 2026-11-28, with four before it that day: the result of a `%newobject` function, which `free_<function>` now frees, and the `ret` typemap, in `wrapper-and-library.md`; the arrays of truth values and of an enumeration, of empty braces and of the empty string, in `constants-and-variables.md`; and `char16_t` and `char32_t`, which are known types, in `types-and-templates.md`.)
+(The three which were left went on 2026-11-29. A `#define` of a character of UTF-16 or of UTF-32 is of the type which its prefix says, and a function which the interface declares by a `%constant` alone is bound, in `constants-and-variables.md`; a function or a variable which a module adds, by `%extend`, to a class of a module which it imports is a function of that module, in `generated-output.md`. Before them, on 2026-11-28: an object of a class with no virtual destructor which C++ made, and which nothing freed, is deleted by `delete` of the package of its class, and the result of a `%newobject` function is freed by `free_<function>`, with the `ret` typemap, in `wrapper-and-library.md`; the arrays of truth values and of an enumeration, of empty braces and of the empty string, in `constants-and-variables.md`; and `char16_t` and `char32_t`, which are known types, in `types-and-templates.md`.)
 
-- A `#define` of a character of UTF-16 or of UTF-32 (`#define MARK u'c'`) is a `wchar_t` of that position, and not a `char16_t` or a `char32_t`: the core's parser writes every character literal with a prefix as `L'...'`, of type `wchar_t` (`parser.y`, the rule of `WCHARCONST`), so the prefix does not reach the module. A constant variable has the type which it is declared with.
-- A `%constant` which is a function that the interface declares nowhere else (`%constant int addf (int x, int y);`, of a function which is defined in a `%{ ... %}` block: upstream's `typedef_funcptr`) is left out, with warning 861, as there is no function of the binding for it to be the access of. Declare the function too, and take its `'Access`.
-- A function or a variable which a module adds, with `%extend`, to a class of a module which it imports is not bound: it is a member of the imported class, whose package the imported module's own run wrote, without it. `%extend` the class in the module which declares it, or bind a function of no class which takes the object.
+These are left.
+
+- A wide character beyond the 65,536 of Ada (`#define FACE L'\x1F600'`, a `wchar_t` of four bytes with GCC on Linux) is left out, with warning 861: `interfaces.C.wchar_t` is a wide character of Ada, which cannot state it. Declare it as a `char32_t` (`U'\x1F600'`), which is bound.
+- A `#define` of a character with the prefix `u8` (`u8'c'`) is a `wchar_t`, as it was: `char8_t` is not a type which the tool knows.
+- A module adds functions and variables alone, by `%extend`, to a class of a module which it imports. A constructor or a destructor which is added so is left out, with warning 861, as no function of another package can stand for one of the package of the class (and an enumeration, a class and a typedef, which are no types of the class in C++). Add it in the module of the class, or, for a constructor, bind a function which returns the object.
 
 ## 7. The test suite
 
@@ -58,7 +60,7 @@ These are left.
 
 - **The classes which the two compiler-backed checks pass over** are unchecked: `expected-coverage` names them (12 of the suite for the vtables and 22 for the calls, and some of `templates`, `nested`, `layouts`, LevelDB, jsoncpp, yaml-cpp and tinyxml2). They are a template instance which the compiler knows by another name than the wrapper gives it (`Base<INTEGER>`, where `INTEGER` is a typedef of `int`: the dump of the vtables has `Base<int>`), and a class of which the wrapper has neither a function nor a layout check (one nested with no name, one with a member of a type which is not known). Asking the compiler for the name which it knows a class by would cover the first kind.
 - The assertion of the layout of `std::string` is not shown by a step of the suite to be able to fail, as that of a record is (`check_the_layout_Assertions`): it was tried by hand, with a buffer of another length.
-- What a tester cannot check as upstream's does: `up_abstract_basecast` does not test the dynamic type of an object which C++ made, which Ada cannot (`generated-output.md`); `up_li_std_vector_enum` reads its vector by index, the iterator of upstream's test being Python's; `up_typedef_funcptr` gives functions of Ada, as the constants of upstream's input are not bound (section 6).
+- What a tester cannot check as upstream's does: `up_abstract_basecast` does not test the dynamic type of an object which C++ made, which Ada cannot (`generated-output.md`); `up_li_std_vector_enum` reads its vector by index, the iterator of upstream's test being Python's; `up_typedef_funcptr` gave functions of Ada alone until the constants of upstream's input were bound (2026-11-29), and gives those too.
 
 ## 8. Design
 

@@ -30,6 +30,11 @@ inline int    name_it     (Namer n)                         { return n ("callbac
 // A constant pointer to a function which is null, which has no symbol: in Ada it is 'null'.
 const Namer no_namer = nullptr;
 inline int    is_no_namer (Namer n)                         { return n == nullptr; }
+
+// A parameter which has the name of the module, ahead of one whose type is of the module: the parameter hides the
+// package from its own declaration on, so the type of the second is named from 'Standard'.
+//
+inline int    name_some   (int callbacks, Namer n)          { return callbacks * n ("callback"); }
 inline double made_value  (Maker m, int id)                 { Sample s = m (id);  return s.value + s.id; }
 inline void   notify      (Notifier n, Listener* l, int w)  { n (l, w); }
 inline void   update      (Updater u, Sample& s)            { u (s); }

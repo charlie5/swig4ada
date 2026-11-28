@@ -26,3 +26,9 @@ struct Keeper  : Poly { Box<int> box;  int k; };           // 862: a type extens
 struct Flat    { int f; };
 struct Rooted  : virtual Flat  { int r; };
 struct Late    : Base, Rooted  { int l; };                 // 862: C++ places the base with the pointer first, which its record does not
+
+/* A wide character beyond those which Ada has: 'interfaces.C.wchar_t' is a wide character of Ada, of which there are
+   65,536. It is left out, with a warning, where a 'char32_t' of the same position is bound. */
+
+#define WIDE_FACE L'\x1F600'
+

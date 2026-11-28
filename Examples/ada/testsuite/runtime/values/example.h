@@ -61,6 +61,18 @@ inline int             length_32     (const char32_t* text)   { int n = 0;  whil
 const char16_t         euro_16 = u'\u20ac';
 const char32_t         grin_32 = U'\U0001F600';
 
+/* Constants which have their type from their value: a character with a prefix is of the type which the prefix
+   says, and a hexadecimal escape of a wide one may be of more than a byte. */
+
+#define MARK_16   u'c'
+#define FACE_32   U'\x1F600'
+#define EURO_WIDE L'\x20AC'
+
+inline int             c_mark_16     ()                       { return (int) MARK_16; }
+inline int             c_face_32     ()                       { return (int) FACE_32; }
+inline int             c_euro_wide   ()                       { return (int) EURO_WIDE; }
+inline bool            mark_is_of_16 ()                       { return sizeof (MARK_16) == 2 && sizeof (FACE_32) == 4; }
+
 /* A function with a 'ret' typemap, which the interface file gives, and which runs once the result has been given. */
 
 static int counted_returns = 0;
