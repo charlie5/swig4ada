@@ -213,6 +213,8 @@ is
          elsif the_Type = "double"              then   return "d";
          elsif the_Type = "long double"         then   return "e";
          elsif the_Type = "wchar_t"             then   return "w";
+         elsif the_Type = "char16_t"            then   return "Ds";
+         elsif the_Type = "char32_t"            then   return "Di";
 
          elsif (for all Each of the_Type => Each in '0' .. '9')
          then   -- An integer, which is taken to be an argument of type 'int'.

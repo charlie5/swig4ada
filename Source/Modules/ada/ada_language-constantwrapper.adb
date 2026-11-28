@@ -626,7 +626,10 @@ begin
             --  it is a literal, whose character the core holds, or an expression. (Until 2026-11-27 the text between
             --  the quotes of a literal was written as it stands, 'a', which named nothing, or a constant of that name.)
             --
-            value_Text := +wide_Value (Self, the_Node);
+            --  The core takes each wide literal for a 'wchar_t', and writes it as one ('#define M u'c'' has the value
+            --  'L'c''), so a '#define' of a character of UTF-16 or of UTF-32 is a 'wchar_t' of the same position.
+            --
+            value_Text := +wide_Value (Self, the_Node, of_Type => to_String (the_Type.Name));
 
             if value_Text = ""
             then

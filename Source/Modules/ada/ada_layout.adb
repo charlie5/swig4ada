@@ -82,7 +82,10 @@ is
                                 | "interfaces.integer_8"  | "interfaces.unsigned_8"                                        then 8
 
               elsif the_Name in   "interfaces.c.short"    | "interfaces.c.unsigned_short" | "short_integer"
-                                | "interfaces.integer_16" | "interfaces.unsigned_16"                                       then 16
+                                | "interfaces.integer_16" | "interfaces.unsigned_16"      | "interfaces.c.char16_t"        then 16
+
+              elsif the_Name = "interfaces.c.wchar_t"                                                                      then interfaces.C.wchar_t'Size
+              elsif the_Name = "interfaces.c.char32_t"                                                                     then 32
 
               elsif the_Name in "interfaces.c.int" | "interfaces.c.unsigned" | "integer" | "natural"                       then interfaces.C.int'Size
 

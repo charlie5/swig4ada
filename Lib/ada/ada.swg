@@ -732,6 +732,16 @@
 %typemap (in)                             wchar_t              %{ $1 = ($1_ltype) $input; %}
 %typemap (out)                            wchar_t              %{ $result = $1; %}
 
+// - so are the characters of UTF-16 and of UTF-32.
+
+%typemap (ctype)                          char16_t             "char16_t"
+%typemap (in)                             char16_t             %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            char16_t             %{ $result = $1; %}
+
+%typemap (ctype)                          char32_t             "char32_t"
+%typemap (in)                             char32_t             %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            char32_t             %{ $result = $1; %}
+
 
 // tbd: use single typemap with multiple types
 //

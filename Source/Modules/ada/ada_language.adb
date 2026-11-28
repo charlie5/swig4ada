@@ -164,7 +164,8 @@ is
    function  character_Value (Position  : in String) return String;
    function  enum_Value      (Self : access Item;   of_Type : in c_Type.view;   value_Text : in String) return String;
    function  number_Value    (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String;
-   function  wide_Value      (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "") return String;
+   function  wide_Value      (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
+                                                                                   of_Type  : in String := "wchar_t") return String;
    function  plain_Name      (the_Node : in Node_Pointer) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
@@ -1004,9 +1005,10 @@ is
             elsif      is_Constant
               and then value_Text /= ""
               and then new_Variable.array_Bounds.is_Empty
-              and then to_String (new_Variable.my_Type.Name) = "wchar_t"
+              and then to_String (new_Variable.my_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
             then   -- So is a wide character, as a '#define' of one is (until 2026-11-28 it was left out, as it has no symbol).
-               new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node));
+               new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node),
+                                                                  of_Type  => to_String (new_Variable.my_Type.Name));
 
             elsif      is_Constant
               and then value_Text /= ""
@@ -2343,9 +2345,10 @@ is
                   new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,     -- int arr [k];').
                                                                            noted_as => plain_Name (the_Node));
 
-               elsif to_String (new_Variable.my_Type.Name) = "wchar_t"
+               elsif to_String (new_Variable.my_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
                then   -- A wide character, by its position.
-                  new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node));
+                  new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node),
+                                                                     of_Type  => to_String (new_Variable.my_Type.Name));
 
                elsif c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
                then
@@ -4915,7 +4918,8 @@ is
 
 
 
-   function wide_Value (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "") return String
+   function wide_Value (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
+                                                                             of_Type  : in String := "wchar_t") return String
    --
    --  The value of a constant which is a wide character, as Ada writes it: by its position ('L'a'' is
    --  'interfaces.c.wchar_t'Val (97)'), whether the value is a literal, whose character the core holds, or an
@@ -4961,7 +4965,7 @@ is
             end;
          end if;
 
-         return "interfaces.c.wchar_t'Val (" & the_Image & ")";
+         return "interfaces.c." & of_Type & "'Val (" & the_Image & ")";     -- Of 'wchar_t', 'char16_t' or 'char32_t', which Ada names so too.
       end;
    end wide_Value;
 

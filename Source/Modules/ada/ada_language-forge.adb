@@ -156,6 +156,15 @@ is
          the_c_Type := c_type.new_standard_c_Type (Self.nameSpace_std,  +"wchar_t");
          Self.register (the_c_Type,  doh_SwigType (-"wchar_t"), is_core_C_type => True);
 
+         --  The characters of UTF-16 and UTF-32, which are known as a wide character is (2026-11-28; until then each was
+         --  a type which is not known, and what used one was left out).
+         --
+         the_c_Type := c_type.new_standard_c_Type (Self.nameSpace_std,  +"char16_t");
+         Self.register (the_c_Type,  doh_SwigType (-"char16_t"), is_core_C_type => True);
+
+         the_c_Type := c_type.new_standard_c_Type (Self.nameSpace_std,  +"char32_t");
+         Self.register (the_c_Type,  doh_SwigType (-"char32_t"), is_core_C_type => True);
+
 
          the_c_Type := c_type.new_standard_c_Type (Self.nameSpace_std,  +"unsigned char");
          Self.register (the_c_Type,  doh_SwigType (-"unsigned char"), is_core_C_type => True);
@@ -260,6 +269,11 @@ is
          the_ada_Type := ada_Type.elementary.scalar.discrete.enumeration.new_Item (Self.Package_standard,
                                                                                        +"Wide_Character").all'Access;
          Self.name_Map_of_ada_type.insert (+"Wide_Character",
+                                           the_ada_Type);
+
+         the_ada_Type := ada_Type.elementary.scalar.discrete.enumeration.new_Item (Self.Package_standard,
+                                                                                       +"Wide_Wide_Character").all'Access;
+         Self.name_Map_of_ada_type.insert (+"Wide_Wide_Character",
                                            the_ada_Type);
 
          the_ada_Type := ada_Type.elementary.scalar.discrete.integer.signed.new_Item (Self.Package_standard,
@@ -419,6 +433,36 @@ is
                                                                   +"wchar_array",
                                                                   the_array_dimension_upper_Bounds => [1 => ada_Type.composite.an_array.unConstrained],
                                                                   element_type                     => Self.fetch_ada_Type (+"interfaces.c.wchar_t")).all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
+                                              the_ada_Type);
+
+            --  char16_t
+            --
+            the_ada_Type := ada_type.a_subtype.new_subType (Self.Package_interfaces_c,
+                                                            +"char16_t",
+                                                            base_type => Self.fetch_ada_Type (+"Wide_Character")).all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
+                                              the_ada_Type);
+
+            the_ada_Type := ada_Type.composite.an_array.new_Item (Self.Package_interfaces_c,
+                                                                  +"char16_array",
+                                                                  the_array_dimension_upper_Bounds => [1 => ada_Type.composite.an_array.unConstrained],
+                                                                  element_type                     => Self.fetch_ada_Type (+"interfaces.c.char16_t")).all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
+                                              the_ada_Type);
+
+            --  char32_t
+            --
+            the_ada_Type := ada_type.a_subtype.new_subType (Self.Package_interfaces_c,
+                                                            +"char32_t",
+                                                            base_type => Self.fetch_ada_Type (+"Wide_Wide_Character")).all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
+                                              the_ada_Type);
+
+            the_ada_Type := ada_Type.composite.an_array.new_Item (Self.Package_interfaces_c,
+                                                                  +"char32_array",
+                                                                  the_array_dimension_upper_Bounds => [1 => ada_Type.composite.an_array.unConstrained],
+                                                                  element_type                     => Self.fetch_ada_Type (+"interfaces.c.char32_t")).all'Access;
             Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
                                               the_ada_Type);
 
@@ -707,6 +751,13 @@ is
             --
             add_associated_swig_package_Types_for (Self.fetch_ada_Type (+"interfaces.c.wchar_t"),
                                                    c_type_name => "wchar_t");
+
+            --  char16_t, char32_t
+            --
+            add_associated_swig_package_Types_for (Self.fetch_ada_Type (+"interfaces.c.char16_t"),
+                                                   c_type_name => "char16_t");
+            add_associated_swig_package_Types_for (Self.fetch_ada_Type (+"interfaces.c.char32_t"),
+                                                   c_type_name => "char32_t");
 
             --  char
             --
@@ -1058,6 +1109,26 @@ is
 
          Self.associate (Self.fetch_ada_Type (+"swig.pointers.wchar_t_pointer_Array"),   Self.fetch_c_Type (+"wchar_t*[]"));
          Self.associate (Self.fetch_ada_Type (+"swig.pointers.wchar_t_pointer_Pointer"), Self.fetch_c_Type (+"wchar_t**" ));
+
+
+         -----------------------
+         --  char16_t, char32_t
+         --
+         Self.associate (Self.fetch_ada_Type (+"interfaces.c.char16_t"),                  Self.fetch_c_Type (+"char16_t"));
+
+         Self.associate (Self.fetch_ada_Type (+"interfaces.c.char16_array"),              Self.fetch_c_Type (+"char16_t[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.char16_t_Pointer"),         Self.fetch_c_Type (+"char16_t*" ));
+
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.char16_t_pointer_Array"),   Self.fetch_c_Type (+"char16_t*[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.char16_t_pointer_Pointer"), Self.fetch_c_Type (+"char16_t**" ));
+
+         Self.associate (Self.fetch_ada_Type (+"interfaces.c.char32_t"),                  Self.fetch_c_Type (+"char32_t"));
+
+         Self.associate (Self.fetch_ada_Type (+"interfaces.c.char32_array"),              Self.fetch_c_Type (+"char32_t[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.char32_t_Pointer"),         Self.fetch_c_Type (+"char32_t*" ));
+
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.char32_t_pointer_Array"),   Self.fetch_c_Type (+"char32_t*[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.char32_t_pointer_Pointer"), Self.fetch_c_Type (+"char32_t**" ));
 
 
          ----------
