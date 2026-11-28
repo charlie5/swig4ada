@@ -66,6 +66,8 @@ package template_example.vecint is
      (Self : in template_example.vecint.Item; index : in Interfaces.C.int;
       val  : in Interfaces.C.int);
 
+   procedure delete (Object : in template_example.vecint.Pointer);
+
    procedure destruct_0 (Self : in template_example.vecint.Item);
 
    procedure destruct (Self : in template_example.vecint.Item);
@@ -77,6 +79,7 @@ private
    pragma Import (C, set, "Ada_vecint_set");
    pragma Import (C, getitem, "Ada_vecint_getitem");
    pragma Import (C, setitem, "Ada_vecint_setitem");
+   pragma Import (C, delete, "Ada_delete_vecint");
    pragma Import (C, destruct_0, "ada_destruct_vector__int__");
    pragma Import (C, destruct, "ada_destruct_vector__int__");
 

@@ -74,6 +74,8 @@ subtype Pointer_Pointer is C_Pointer_Pointers.Pointer;
    overriding
    function  perimeter (Self : access class_example.Square.Item) return interfaces.c.double;
 
+   procedure delete (Object : in class_example.Square.Pointer);
+
    overriding
    procedure destruct_0 (Self : in out class_example.Square.Item);
 
@@ -94,6 +96,7 @@ private
 
    pragma Import (CPP, area, "Ada_Square_area");
    pragma Import (CPP, perimeter, "Ada_Square_perimeter");
+   pragma Import (CPP, delete, "Ada_delete_Square");
    pragma Import (CPP, destruct_0, "ada_destruct_Square");
    pragma Import (CPP, destruct, "ada_delete_Square");
 

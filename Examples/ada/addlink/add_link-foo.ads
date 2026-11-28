@@ -46,6 +46,8 @@ package add_link.Foo is
 
    function blah (Self : in add_link.Foo.Item) return add_link.Foo.Pointer;
 
+   procedure delete (Object : in add_link.Foo.Pointer);
+
    procedure destruct_0 (Self : in add_link.Foo.Item);
 
    procedure destruct (Self : in add_link.Foo.Item);
@@ -54,6 +56,7 @@ private
 
    pragma Import (CPP, construct, "ada_new_Foo_Foo");
    pragma Import (C, blah, "Ada_Foo_blah");
+   pragma Import (C, delete, "Ada_delete_Foo");
    pragma Import (C, destruct_0, "ada_destruct_Foo");
    pragma Import (C, destruct, "ada_destruct_Foo");
 

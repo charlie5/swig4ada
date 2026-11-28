@@ -84,6 +84,8 @@ package enum_example.Foo is
    procedure enum_test
      (Self : in enum_example.Foo.Item; s : in enum_example.Foo.speed);
 
+   procedure delete (Object : in enum_example.Foo.Pointer);
+
    procedure destruct_0 (Self : in enum_example.Foo.Item);
 
    procedure destruct (Self : in enum_example.Foo.Item);
@@ -92,6 +94,7 @@ private
 
    pragma Import (CPP, construct, "ada_new_Foo_Foo");
    pragma Import (C, enum_test, "Ada_Foo_enum_test");
+   pragma Import (C, delete, "Ada_delete_Foo");
    pragma Import (C, destruct_0, "ada_destruct_Foo");
    pragma Import (C, destruct, "ada_destruct_Foo");
 

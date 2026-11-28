@@ -78,6 +78,8 @@ package example.foo is
 
    function construct return example.foo.Item;
 
+   procedure delete (Object : in example.foo.Pointer);
+
    procedure destruct_0 (Self : in example.foo.Item);
 
    procedure destruct (Self : in example.foo.Item);
@@ -85,6 +87,7 @@ package example.foo is
 private
 
    pragma Import (CPP, construct, "ada_new_foo_foo");
+   pragma Import (C, delete, "Ada_delete_foo");
    pragma Import (C, destruct_0, "ada_destruct_foo");
    pragma Import (C, destruct, "ada_destruct_foo");
 

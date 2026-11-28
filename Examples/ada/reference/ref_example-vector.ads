@@ -55,6 +55,8 @@ package ref_example.Vector is
    function print
      (Self : in ref_example.Vector.Item) return Interfaces.C.Strings.chars_ptr;
 
+   procedure delete (Object : in ref_example.Vector.Pointer);
+
    procedure destruct_0 (Self : in ref_example.Vector.Item);
 
    procedure destruct (Self : in ref_example.Vector.Item);
@@ -79,6 +81,7 @@ private
      construct_v2;
 
    pragma Import (C, print, "Ada_Vector_print");
+   pragma Import (C, delete, "Ada_delete_Vector");
    pragma Import (C, destruct_0, "ada_destruct_Vector");
    pragma Import (C, destruct, "ada_destruct_Vector");
 

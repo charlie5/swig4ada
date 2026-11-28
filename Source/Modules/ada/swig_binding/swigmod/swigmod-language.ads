@@ -91,6 +91,8 @@ package swigmod.Language is
 
    function construct return swigmod.Language.Item'Class;
 
+   procedure delete (Object : in swigmod.Language.Pointer);
+
    overriding procedure destruct_0 (Self : in out swigmod.Language.Item);
 
    overriding procedure destruct (Self : in out swigmod.Language.Item);
@@ -651,6 +653,7 @@ package swigmod.Language is
 private
 
    pragma CPP_Constructor (construct, "ada_new_Language_Language");
+   pragma Import (CPP, delete, "Ada_delete_Language");
    pragma Import (CPP, destruct_0, "_ZN8LanguageD1Ev");
    pragma Import (CPP, destruct, "_ZN8LanguageD0Ev");
    pragma Import (CPP, emit_one, "Ada_Language_emit_one");

@@ -77,6 +77,8 @@ package swigmod.Dispatcher is
 
    subtype AccessMode_Pointer_Pointer is C_AccessMode_Pointer_Pointers.Pointer;
 
+   procedure delete (Object : in swigmod.Dispatcher.Pointer);
+
    procedure destruct_0 (Self : in out swigmod.Dispatcher.Item);
 
    procedure destruct (Self : in out swigmod.Dispatcher.Item);
@@ -227,6 +229,7 @@ package swigmod.Dispatcher is
 
 private
 
+   pragma Import (CPP, delete, "Ada_delete_Dispatcher");
    pragma Import (CPP, destruct_0, "ada_destruct_Dispatcher");
    pragma Import (CPP, destruct, "ada_delete_Dispatcher");
    pragma Import (CPP, emit_one, "Ada_Dispatcher_emit_one");

@@ -123,6 +123,43 @@ is
        elsif Self.current_c_Class.has_an_unknown_Base            then "swig_ada_free"
        else                                                           "::operator delete");
 
+
+   procedure bind_the_Deletion
+   --
+   --  The core's function of the wrapper which deletes an object of the class ('delete arg1;', or what the interface
+   --  file has it do in its place: the code of an 'unref' feature, or a destructor which '%extend' adds) is bound as
+   --  'delete' in the package of the class, with a pointer to the object: it is how an object which C++ made with
+   --  'new' is destructed and freed, of any class which may be deleted.
+   --
+   --  (Until 2026-11-28 the function was written and not bound. A class with a virtual destructor has 'destruct',
+   --  which frees; that of a class with none destructs the object where it is, and such a class had nothing which
+   --  frees an object that C++ made.) It takes the pointer, and so is no primitive of the type of the class, and
+   --  has no place among its virtual functions.
+   --
+   is
+      the_Wrapper : constant String           := Attribute (the_Node, "wrap:name");     -- Which the core's handler leaves, where it wrote the function.
+      the_Pointer : constant unbounded_String := Self.current_c_Class.Name & "*";
+   begin
+      if        the_Wrapper = ""
+        or else not Self.name_Map_of_c_type.contains (the_Pointer)
+      then
+         return;
+      end if;
+
+      declare
+         the_Function : constant c_Function.view := c_Function.new_c_Function (+"delete",
+                                                                               Self.name_Map_of_c_type.Element (+"void"));
+      begin
+         the_Function.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Object",     -- Not 'Self', which a primitive of the type has.
+                                                                      the_Type => Self.name_Map_of_c_type.Element (the_Pointer)));
+         the_Function.link_Symbol   := +the_Wrapper;
+         the_Function.is_in_Wrapper := True;
+         the_Function.is_Static     := True;
+
+         Self.current_c_Class.nameSpace.add (the_Function.all'Access);
+      end;
+   end bind_the_Deletion;
+
 begin
    if not Self.in_cpp_Mode
    then
@@ -205,6 +242,8 @@ begin
            or deletes_privately)
    then
       Status := swigMod.Language.item (Self.all).destructorHandler (the_node);
+
+      bind_the_Deletion;
    end if;
 
    --  The destructor of a class which is not virtual is called through a function of the wrapper, as its C++

@@ -68,6 +68,8 @@ package template_example.vecdouble is
      (Self : in template_example.vecdouble.Item; index : in Interfaces.C.int;
       val  : in Interfaces.C.double);
 
+   procedure delete (Object : in template_example.vecdouble.Pointer);
+
    procedure destruct_0 (Self : in template_example.vecdouble.Item);
 
    procedure destruct (Self : in template_example.vecdouble.Item);
@@ -79,6 +81,7 @@ private
    pragma Import (C, set, "Ada_vecdouble_set");
    pragma Import (C, getitem, "Ada_vecdouble_getitem");
    pragma Import (C, setitem, "Ada_vecdouble_setitem");
+   pragma Import (C, delete, "Ada_delete_vecdouble");
    pragma Import (C, destruct_0, "ada_destruct_vector__double__");
    pragma Import (C, destruct, "ada_destruct_vector__double__");
 

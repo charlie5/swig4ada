@@ -46,6 +46,8 @@ package string_example.aaa is
 
    function construct return string_example.aaa.Item;
 
+   procedure delete (Object : in string_example.aaa.Pointer);
+
    procedure destruct_0 (Self : in string_example.aaa.Item);
 
    procedure destruct (Self : in string_example.aaa.Item);
@@ -53,6 +55,7 @@ package string_example.aaa is
 private
 
    pragma CPP_Constructor (construct, "ada_new_aaa_aaa");
+   pragma Import (C, delete, "Ada_delete_aaa");
    pragma Import (C, destruct_0, "ada_destruct_aaa");
    pragma Import (C, destruct, "ada_destruct_aaa");
 

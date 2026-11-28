@@ -56,6 +56,8 @@ package ref_example.VectorArray is
    pragma CPP_Constructor
      (construct, "ada_new_VectorArray_VectorArray__SWIG_1");
 
+   procedure delete (Object : in ref_example.VectorArray.Pointer);
+
    procedure destruct_0 (Self : in ref_example.VectorArray.Item);
 
    procedure destruct (Self : in ref_example.VectorArray.Item);
@@ -73,6 +75,7 @@ package ref_example.VectorArray is
 
 private
 
+   pragma Import (C, delete, "Ada_delete_VectorArray");
    pragma Import (C, destruct_0, "ada_destruct_VectorArray");
    pragma Import (C, destruct, "ada_destruct_VectorArray");
    pragma Import (C, size, "Ada_VectorArray_size");

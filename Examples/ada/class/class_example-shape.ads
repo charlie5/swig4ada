@@ -63,6 +63,8 @@ subtype Pointer_Pointer is C_Pointer_Pointers.Pointer;
 
    function  construct  return class_example.Shape.Item'Class;
 
+   procedure delete (Object : in class_example.Shape.Pointer);
+
    procedure destruct_0 (Self : in out class_example.Shape.Item);
 
    procedure destruct (Self : in out class_example.Shape.Item);
@@ -92,6 +94,7 @@ private
    pragma import (CPP, nshapes, "_ZN5Shape7nshapesE");
 
    pragma cpp_Constructor (construct, "ada_new_Shape_Shape");
+   pragma Import (CPP, delete, "Ada_delete_Shape");
    pragma Import (CPP, destruct_0, "ada_destruct_Shape");
    pragma Import (CPP, destruct, "ada_delete_Shape");
    pragma Import (CPP, move, "Ada_Shape_move");
