@@ -11,6 +11,8 @@ with
      moves.Lender,
      moves.Safe,
      moves.Carton,
+     moves.Bench,
+     moves.Vice,
      moves.Labelled,
 
      swig,
@@ -231,6 +233,26 @@ begin
 
       Labelled.destruct (the_Labelled);
    end what_is_seen_to_be_copied;
+
+   what_can_be_given_no_Object :
+   declare
+      the_Bench : aliased Bench.Item := Bench.Item (Bench.construct);
+      a_Vice    : constant Vice.Pointer := new_vice;
+   begin
+      --  'Bench' has a constructor, a static function, a member function and two virtual functions which take a
+      --  'Fixture' by value, to none of which an object of the caller can be given. Each is left out (the warnings
+      --  of this case say so), and the virtual ones keep their places. (Until 2026-11-28 each was bound, and its
+      --  wrapper did not compile.)
+      --
+      check (the_Bench.marks = 1,                         "a class with functions which take what can be neither copied nor moved is bound");
+      check (the_Bench.first = 10 and the_Bench.second = 30 and the_Bench.third = 50,   "its other virtual functions are each reached");
+      check (a_Vice.first = 10 and a_Vice.second = 30,    "and so are they in a class which is derived from it");
+      check (a_Vice.third = 51,                           "where one which follows those that are left out is overridden");
+      check (a_Vice.fourth = 60,                          "and one which the derived class adds follows them all");
+
+      drop_vice (a_Vice);
+      Bench.destruct_0 (the_Bench);
+   end what_can_be_given_no_Object;
 
    finish;
 end Tester;

@@ -7,6 +7,14 @@ inline int    describe (int, int)        { return 4; }
 
 inline int    scale (int value, int factor = 10, int offset = 1)   { return value * factor + offset; }
 
+/* Functions whose names differ only in case are no forms of one function: C tells them apart, and Ada does not. The
+   later is prefixed, with each of its forms. */
+
+inline int    twice (int n)              { return 2 * n; }
+inline int    Twice (int n)              { return 3 * n; }
+inline int    Twice (double)             { return 6; }
+inline int    TWICE (int n)              { return 4 * n; }
+
 class Money {
 public:
   long cents;
@@ -24,4 +32,11 @@ public:
   bool  operator<  (const Money& other) const  { return cents <  other.cents; }
 
   static Money of_cents (long c)    { Money r;  r.cents = c;  return r; }
+};
+
+/* Static member functions which differ so, likewise. */
+class Mint {
+public:
+  static int coin ()                { return 1; }
+  static int Coin ()                { return 2; }
 };

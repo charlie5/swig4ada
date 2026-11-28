@@ -167,3 +167,38 @@ inline int emptied (Labelled l)   { int n = (int) l.label.size ();  l.label.clea
 /* An instance of a template of the interface which no '%template' names, passed by value: its function is not bound,
    and its wrapper compiles, as the compiler is asked of it too. */
 inline int owned_number (std::unique_ptr<int> p)   { return *p; }
+
+
+/* Functions which take, by value, an object of a class that can be neither copied nor moved. No object of the caller
+   can be given to one: C++ lets a caller give it only by constructing it in the call. Each is left out, with a
+   warning, and a virtual one keeps its place among the others, so that those which follow it are still reached. */
+
+inline int fixture_id (Fixture f)   { return f.id; }
+
+class Bench {
+public:
+  int marks;
+  Bench ()                                   : marks (1) {}
+  Bench (Fixture f, int n)                   : marks (n) {}
+  virtual ~Bench ()                          {}
+
+  static int count (Fixture f)               { return f.id; }
+  int        plain (Fixture f)               { return f.id; }
+
+  virtual int first  ()                      { return 10; }
+  virtual int held   (Fixture f)             { return 20; }
+  virtual int second ()                      { return 30; }
+  virtual int spare  (Fixture f, int n = 3)  { return 40 + n; }
+  virtual int third  ()                      { return 50; }
+};
+
+class Vice : public Bench {
+public:
+  virtual int held   (Fixture f)             { return 21; }
+  virtual int third  ()                      { return 51; }
+  virtual int fourth ()                      { return 60; }
+};
+
+inline Vice*  new_vice  ()                   { return new Vice; }
+inline void   drop_vice (Vice* v)            { delete v; }
+

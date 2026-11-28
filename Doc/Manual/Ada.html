@@ -307,7 +307,13 @@ a limited view after the others, and the same input gives the same files on ever
 C and C++ tell names apart by their case, and Ada does not.
 Where two names of a package would be the same in Ada, the later of two types or packages
 is given a numeric suffix (<tt>Hi0_2</tt>), and a variable, constant or function is
-prefixed with <tt>the_</tt>.
+prefixed with <tt>the_</tt> (<tt>int twice (int);</tt> and <tt>int Twice (int);</tt> are
+<tt>twice</tt> and <tt>the_Twice</tt>, and a third which differs so is given a suffix
+too, <tt>the_TWICE_2</tt>).
+Two functions whose parameters or results differ in type are told apart by Ada as two
+forms of one function are, and each keeps its name.
+A virtual function keeps its name; one which Ada cannot then tell from another is left
+out, with a warning, and its place among the virtual functions is kept.
 A name which is a reserved word of Ada is prefixed in the same way.
 </p>
 
@@ -1334,8 +1340,13 @@ that it is moved, and is needed for a class whose copy constructor is declared a
 be made (one with a member which is a <tt>std::vector</tt> of <tt>std::unique_ptr</tt>),
 which the compiler takes for one that can be copied.
 A function which takes, by value, an object of a class which can be neither copied nor
-moved cannot be given an object of the caller, and its wrapper does not compile:
-<tt>%ignore</tt> it.
+moved cannot be given an object of the caller.
+Where the class says so itself (it deletes its copy constructor and declares no move
+constructor, say), the function is left out, with a warning, and so is a constructor
+which takes one; a virtual function which is left out keeps its place.
+Where the class is one only for what it holds (a member which is a <tt>std::mutex</tt>),
+the tool does not know it, and the wrapper does not compile: <tt>%ignore</tt> the
+function.
 </p>
 
 <H2><a name="Ada_stl">41.6 The C++ standard library</a></H2>

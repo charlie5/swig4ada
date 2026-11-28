@@ -65,6 +65,8 @@ enum class Mode   { Off, On, Automatic = 7 };
 enum Small : unsigned char  { Tiny = 1, Huge = 200 };
 enum Octals       { Eighth = 010, Ninth, Sixteenth = 020 };                                           // values which are octal
 enum Marks        { Comma = ',', Newline = '\n', Capital = 'A', After, Escaped = '\x43' + 1 };     // values which are characters
+enum shade        { dark, dim };                                                                    // two whose names differ only in case:
+enum Shade        { Light, Bright = 5 };                                                            // the later is suffixed
 
 struct Limits {
   enum Kind { Soft, Hard = 3 };
@@ -122,3 +124,4 @@ inline int         c_flat_cube  (int i, int j, int k)   { return flat_cube  [i][
 inline double      c_real_grid  (int i, int j)          { return real_grid  [i][j]; }
 inline char        c_slashes    (int i)                 { return slashes [i]; }
 inline char        c_quoted     (int i)                 { return quoted  [i]; }
+inline Shade       brighter     (shade s)               { return s == dim ? Bright : Light; }

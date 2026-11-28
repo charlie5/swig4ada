@@ -185,6 +185,14 @@ begin
       check (the_quoted'Length = 4,                                 "and the second is prefixed");
    end characters_which_are_escaped;
 
+   enumerations_whose_names_differ_only_in_Case :
+   begin
+      --  (Until 2026-11-28 both were declared by the one name of Ada, and the spec did not compile.)
+      --
+      check (shade'Pos (dim) = 1 and Shade_2'Enum_Rep (Bright) = 5,   "of two enumerations whose names differ only in case, the later is suffixed");
+      check (brighter (dim) = Bright and brighter (dark) = Light,   "and each is passed and returned as itself");
+   end enumerations_whose_names_differ_only_in_Case;
+
    character_enumerations :
    begin
       check (mark_number (Comma) = 44 and mark_number (Capital) = 65,   "an enumeration whose values are characters");

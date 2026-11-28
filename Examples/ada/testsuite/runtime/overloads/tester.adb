@@ -1,6 +1,7 @@
 with
      overloads.Binding,
      overloads.Money,
+     overloads.Mint,
 
      swig,
      interfaces.C.Strings,
@@ -61,6 +62,18 @@ begin
 
       check (Money.of_cents (1234).cents = 1234,                       "a static member function");
    end;
+
+   names_which_differ_only_in_Case :
+   begin
+      --  'twice', 'Twice' and 'TWICE' are three functions of C++, and one name in Ada. (Until 2026-11-28 they were
+      --  bound as forms of one function, which did not compile, as their parameters are the same.)
+      --
+      check (twice (5) = 10,                                           "of functions whose names differ only in case, the first keeps its name");
+      check (the_Twice (int'(5)) = 15,                                 "the second is prefixed");
+      check (the_Twice (double'(5.0)) = 6,                             "with each of its forms");
+      check (the_TWICE_2 (5) = 20,                                     "and the third is told apart from both");
+      check (Mint.coin = 1 and Mint.the_Coin = 2,                      "as are static member functions which differ so");
+   end names_which_differ_only_in_Case;
 
    Strings.free (Text);
    finish;

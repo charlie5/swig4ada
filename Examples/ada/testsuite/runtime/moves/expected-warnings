@@ -1,2 +1,9 @@
+example.h:176: Warning 861: Unable to bind the function 'fixture_id', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:182: Warning 861: Unable to bind a constructor of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:185: Warning 861: Unable to bind the function 'count' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:186: Warning 861: Unable to bind the function 'plain' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:189: Warning 861: Unable to bind the function 'held' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:191: Warning 861: Unable to bind the function 'spare' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:197: Warning 861: Unable to bind the function 'held' of class 'Vice', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
 example.h:98: Warning 861: The member 'kept' of class 'Keeper' is a smart pointer to a type which is not known, so it only reserves its storage.
 example.h:169: Warning 861: Unable to bind the function 'owned_number', as the type 'std::unique_ptr<(int)>' of its parameter 'p' is not known.
