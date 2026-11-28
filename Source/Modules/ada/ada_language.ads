@@ -258,6 +258,7 @@ private
          template_plain_Forms : String_Vectors.Vector;
 
          wrapper_Symbols      : namespace_Sets.Set;         -- The names of the functions which the module itself adds to the wrapper file.
+         given_a_Passing      : namespace_Sets.Set;         -- The types which the module has given the typemap that moves an object which is passed by value, or asks.
 
          a_Namespaces      : namespace_sets.Set;                 -- TODO: Make a hashed set, as length ordering is no longer important.
 

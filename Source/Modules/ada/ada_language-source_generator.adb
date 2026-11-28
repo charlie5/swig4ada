@@ -2010,6 +2010,7 @@ is
                                                                        Hash            => ada.Strings.Hash,
                                                                        equivalent_Keys => "=");
       name_Counts : count_Maps.Map;       -- How many variables of the package have each name, in lower case.
+      name_Owners : name_Maps.Map;        -- The variable which has each Ada name, in lower case, by what it is known by ('Key_of').
 
 
       function leads_to_this_Package (the_other_Package : in ada_Package.view) return Boolean
@@ -2157,9 +2158,46 @@ is
       --  'second_scale'), and one which is in none keeps its name. (Until 2026-11-27 both had the one name, and the
       --  spec did not compile.)
       --
+      --  Two whose names differ only in case ('#define QUOTED "..."' and 'const char quoted [4]') are one name in Ada:
+      --  the first keeps it, and one which follows is prefixed, as a variable is which differs so from a function
+      --  ('the_quoted'). (Until 2026-11-28 both were declared, and the spec did not compile.)
+      --
       is
          the_Name : constant String := ada_Name_of (the_Variable);
          Full     :          unbounded_String := the_Variable.cpp_Name;
+
+
+         function not_yet_Taken (Name : in String) return String
+         --
+         --  The name, or the first form of it with a prefix which no other variable of the package has.
+         --
+         is
+            Owner : constant String := to_String (Key_of (the_Variable));
+         begin
+            for Attempt in 0 .. Natural'Last
+            loop
+               declare
+                  Candidate : constant String := (case Attempt is
+                                                     when 0      => Name,
+                                                     when 1      => "the_" & Name,
+                                                     when others => "the_" & Name & "_" & ada.Strings.fixed.Trim (Attempt'Image, ada.Strings.Left));
+                  Key       : constant unbounded_String := +to_Lower (Candidate);
+               begin
+                  if not name_Owners.contains (Key)
+                  then
+                     name_Owners.insert (Key, Owner);
+                     return Candidate;
+
+                  elsif name_Owners.Element (Key) = Owner
+                  then
+                     return Candidate;
+                  end if;
+               end;
+            end loop;
+
+            raise Program_Error;     -- Not reached.
+         end not_yet_Taken;
+
       begin
          if name_Counts.is_Empty
          then
@@ -2177,9 +2215,9 @@ is
            and then Index (Full, "::") /= 0
          then
             replace_All (Full, "::", "_");
-            return to_String (to_ada_Identifier (Full));
+            return not_yet_Taken (to_String (to_ada_Identifier (Full)));
          else
-            return the_Name;
+            return not_yet_Taken (the_Name);
          end if;
       end unique_Name_of;
 

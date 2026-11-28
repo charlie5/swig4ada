@@ -387,12 +387,14 @@ is
                   --  ('%apply SWIGTYPE MOVE', of 'swigmove.i'; until 2026-11-27 such an object was copied, which did
                   --  not compile).
                   --
-                  if        SwigType_isrvalue_reference (SwigType_Pointer (to_Doh (the_Type))) /= 0
-                    or else Attribute (the_Parameter, "tmap:in:moves") = "1"
+                  --  One of a type of which the tool does not see that it can be copied is copied or moved as the
+                  --  compiler says (2026-11-28).
+                  --
+                  if SwigType_isrvalue_reference (SwigType_Pointer (to_Doh (the_Type))) /= 0
                   then
                      add (to_Cpp, "SWIG_STD_MOVE (*(" & pointer_to (the_Type) & ") " & In_Ada & ")");
                   else
-                     add (to_Cpp, "*(" & pointer_to (the_Type) & ") " & In_Ada);
+                     add (to_Cpp, passed_by_Value (the_Parameter, "*(" & pointer_to (the_Type) & ") " & In_Ada));
                   end if;
                else
                   add (ada_Parameters, str (the_Type, In_Ada));

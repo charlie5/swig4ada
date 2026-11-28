@@ -28,6 +28,7 @@ namespace std {
       T* impl_M_ptr;
 
       unique_ptr ();
+      unique_ptr (const unique_ptr&) = delete;     // So that the module knows that one cannot be copied, and a class which holds one neither.
      ~unique_ptr ();
       T* get () const;
       T* release ();

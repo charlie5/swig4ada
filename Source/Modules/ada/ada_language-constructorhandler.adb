@@ -326,13 +326,9 @@ begin
                      append (construct_Call,      String' (+doh_Item (SwigType_lstr (SwigType_add_Pointer (SwigType_Pointer (doh_Copy (doh_Item (swig_Type)))),
                                                                                     const_String (-Arg)))));
 
-                     if Attribute (the_Parameter, "tmap:in:moves") /= ""
-                     then   -- The interface file asks that the object be moved from, not copied: its 'in' typemap says so, by the
-                            -- attribute 'moves' (the 'MOVE' typemap of 'swigmove.i', '%unique_ptr').
-                        append (construct_call_Args, "SWIG_STD_MOVE (*" & Arg & ")");
-                     else
-                        append (construct_call_Args, "*" & Arg);
-                     end if;
+                     --  The object is copied, or moved from where its 'in' typemap says so ('passed_by_Value').
+                     --
+                     append (construct_call_Args, passed_by_Value (the_Parameter, "*" & Arg));
 
                   elsif the_c_Type /= ""
                   then
@@ -472,7 +468,7 @@ begin
 
       name_the_Parameters;
 
-      move_what_can_only_be_moved (parameter_List);
+      move_what_cannot_be_copied (Self, parameter_List);
 
       Swig_typemap_attach_parms (const_String (-"ctype"), parameter_List, null);    -- Attach the non-standard typemaps to the parameter list.
       Swig_typemap_attach_parms (const_String (-"in"),    parameter_List, null);

@@ -29,6 +29,7 @@ is
                                    all_layout_Checks     => True,
                                    Package_namespace     => null,
                                    wrapper_Symbols       => <>,
+                                   given_a_Passing       => <>,
                                    imported_Classes_defined_here => <>,
                                    name_Map_of_module    => <>,
                                    Module_core           => <>,

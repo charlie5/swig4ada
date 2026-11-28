@@ -849,7 +849,10 @@
 // - object passed by value
 // - Ada passes a record to an imported subprogram by reference, so the wrapper takes a pointer to it
 
-%typemap (in)                       SWIGTYPE ($&1_type    argp)
+// - 'copies' tells the Ada module that this is the typemap which copies: it gives another to a type which cannot be
+//   copied, or of which it does not see that it can be (below), and leaves alone a type which has one of its own.
+
+%typemap (in, copies="1")           SWIGTYPE ($&1_type    argp)
 %{ 
    argp = ($&1_ltype) $input; 
    
@@ -864,6 +867,17 @@
 %typemap (in, moves="1")            SWIGTYPE SWIG_ADA_MOVE_ONLY
 %{
   $1 = SWIG_STD_MOVE (*($&1_ltype) $input);
+%}
+
+// - an object of a type of which the Ada module does not see that it can be copied (a class which holds a member, or
+//   has a base, of a type which the interface does not show, such as a 'std::unique_ptr', or a type which is itself
+//   not shown) is copied where the compiler says that it can be, and is moved from the object of the caller else.
+//   The module applies this typemap to each such type; 'moves' tells it that the compiler is asked, and it then has
+//   the fragment 'SwigAdaCopiedOrMoved' written, where it writes the code of a wrapper which uses the function.
+
+%typemap (in, moves="asked")        SWIGTYPE SWIG_ADA_MOVE_UNLESS_COPIED
+%{
+  $1 = swig_ada_copied_or_moved (*($&1_ltype) $input);
 %}
 
 
@@ -1258,6 +1272,30 @@
 %define %std_nodefconst_type(Type...)
 %enddef
 
+
+/* -----------------------------------------------------------------------------
+ * How an object is given to a function which takes it by value, where the compiler is asked (a fragment, which the
+ * Ada module asks for where it writes a use of the function, so that a wrapper which has none is as it was).
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaCopiedOrMoved", "header") %{
+#ifdef __cplusplus
+/* Gives an object as itself, to be copied, where its class can be copied, and else as one which may be moved from.
+   The compiler says which, as it alone knows of a class which holds what the interface does not show (a member which
+   is a 'std::unique_ptr') whether it can be copied. */
+#if __cplusplus >= 201103L
+#  include <type_traits>
+
+template <typename T>
+static typename std::conditional<std::is_copy_constructible<T>::value, T&, T&&>::type swig_ada_copied_or_moved (T& object)
+{
+  return static_cast<typename std::conditional<std::is_copy_constructible<T>::value, T&, T&&>::type> (object);
+}
+#else
+#  define swig_ada_copied_or_moved(object) (object)
+#endif
+#endif
+%}
 
 /* -----------------------------------------------------------------------------
  * What builds, in the object of the caller, a result which a function returns by

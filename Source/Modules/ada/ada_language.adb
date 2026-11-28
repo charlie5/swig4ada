@@ -164,6 +164,7 @@ is
    function  character_Value (Position  : in String) return String;
    function  enum_Value      (Self : access Item;   of_Type : in c_Type.view;   value_Text : in String) return String;
    function  number_Value    (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String;
+   function  wide_Value      (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "") return String;
    function  plain_Name      (the_Node : in Node_Pointer) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
@@ -318,7 +319,9 @@ is
 
 
 
-   procedure move_what_can_only_be_moved (the_Parameters : in ParmList_Pointer);     -- (Below, with what asks whether C++ constructs a class.)
+   procedure move_what_cannot_be_copied (Self : access Item;   the_Parameters : in ParmList_Pointer);     -- (Below, with what asks whether C++ constructs a class.)
+   function  passed_by_Value            (the_Parameter : in Node_Pointer;   the_Object : in String) return String;
+   procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer);
 
    overriding
    function top (Self : access Item;
@@ -687,9 +690,10 @@ is
          is
             Trimmed  : constant String := ada.Strings.fixed.Trim (Text, ada.Strings.Both);
             Items    : String_Vector;
-            Depth    : Natural  := 0;     -- Of brackets and of braces.
-            in_Quote : Boolean  := False;
-            First    : Positive;
+            Depth      : Natural  := 0;     -- Of brackets and of braces.
+            in_Quote   : Boolean  := False;
+            is_Escaped : Boolean  := False;     -- The character follows a backslash which escapes it.
+            First      : Positive;
 
             procedure add_Item (Item_Text : in String)
             is
@@ -717,9 +721,13 @@ is
             loop
                if in_Quote
                then
-                  if Trimmed (Place) = ''' and then Trimmed (Place - 1) /= '\'
-                  then
-                     in_Quote := False;
+                  --  A backslash escapes the character after it, which may be a backslash or a quote. (Until 2026-11-28
+                  --  a quote which followed a backslash was taken for one which is escaped, so that the quote which ends
+                  --  '\\' did not end it, and an array which held that character was left out.)
+                  --
+                  if    is_Escaped            then   is_Escaped := False;
+                  elsif Trimmed (Place) = '\' then   is_Escaped := True;
+                  elsif Trimmed (Place) = ''' then   in_Quote   := False;
                   end if;
                else
                   case Trimmed (Place)
@@ -960,6 +968,13 @@ is
                   when others =>
                      null;
                end;
+
+            elsif      is_Constant
+              and then value_Text /= ""
+              and then new_Variable.array_Bounds.is_Empty
+              and then to_String (new_Variable.my_Type.Name) = "wchar_t"
+            then   -- So is a wide character, as a '#define' of one is (until 2026-11-28 it was left out, as it has no symbol).
+               new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node));
 
             elsif      is_Constant
               and then value_Text /= ""
@@ -2236,6 +2251,10 @@ is
                   new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,     -- int arr [k];').
                                                                            noted_as => plain_Name (the_Node));
 
+               elsif to_String (new_Variable.my_Type.Name) = "wchar_t"
+               then   -- A wide character, by its position.
+                  new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node));
+
                elsif c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
                then
                   new_Variable.Value := +enum_Value (Self, new_Variable.my_Type, value_Text);
@@ -2271,6 +2290,14 @@ is
             --  size = sizeof... (Args);') has no definition unless one is written outside the class, which the wrapper
             --  cannot know of, and is not referred to.
             --
+            --  Nor can the wrapper know whether a member which is declared has its definition ('template<class T> struct
+            --  foo { static int test; };' may have none, and the parser keeps no definition which is written outside a
+            --  class), so the reference is a weak one: where there is no definition it is null, and the wrapper links.
+            --  (Until 2026-11-28 it was not, and no program which was linked with such a wrapper could be, where before
+            --  the reference was made only a program which used the variable could not.) The symbol is made weak for
+            --  the assembler, as neither an attribute nor a pragma makes the member of an instance so, and where the
+            --  object file is ELF, which is all that the directive is known for.
+            --
             if         SwigType_istemplate (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))) /= 0
               and then value_Text = ""
             then
@@ -2280,7 +2307,10 @@ is
                begin
                   print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void * const "
                                                       & to_String (wrapper_Symbol (Self, "swig_ada_keep_" & cpp_Class & "_" & Member))
-                                                      & " = (void *) &" & cpp_Class & "::" & Member & ";" & NL & NL);
+                                                      & " = (void *) &" & cpp_Class & "::" & Member & ";" & NL
+                                                      & "#if defined (__GNUC__) && defined (__ELF__)"     & NL
+                                                      & "__asm__ ("".weak " & the_Symbol & """);"          & NL
+                                                      & "#endif"                                          & NL & NL);
                end;
             end if;
          end if;
@@ -3855,11 +3885,10 @@ is
    --  True for a class which has a move constructor that can be used, and no copy constructor which can: one which
    --  deletes its copy constructor, or which declares a move constructor and no copy constructor (C++ then deletes
    --  the one which it would have given the class). An object of such a class which is passed by value is moved
-   --  from the object of the caller, as it cannot be copied ('move_what_can_only_be_moved' of 'top').
+   --  from the object of the caller, as it cannot be copied ('move_what_cannot_be_copied').
    --
-   --  What the class declares is asked of, as it is written. A class which cannot be copied for what it holds (a
-   --  member which is a 'std::unique_ptr') is not known so; the interface file says so of it, with '%apply
-   --  SWIGTYPE MOVE'.
+   --  What the class declares is asked of, as it is written. Of a class which cannot be copied for what it holds (a
+   --  member which is a 'std::unique_ptr') the compiler is asked ('is_seen_to_be_copied').
    --
    is
       the_Name          : constant String := Attribute (the_Class, "name");
@@ -3917,14 +3946,204 @@ is
 
 
 
-   procedure move_what_can_only_be_moved (the_Parameters : in ParmList_Pointer)
+   function is_seen_to_be_copied (Self : access Item;   the_Type : in SwigType_Pointer;
+                                                        in_Scope : in Symtab_Pointer;
+                                                        Depth    : in Positive := 1) return Boolean
    --
-   --  An object of a class which can only be moved cannot be copied into the argument of a function which takes it
-   --  by value, as the wrapper does with any other: it is moved. The class of each such parameter is given the
-   --  typemap which moves (that of 'ada.swg', as '%apply SWIGTYPE SWIG_ADA_MOVE_ONLY { Class };' would give it),
-   --  once, ahead of the typemaps of the parameters being sought. A parameter which the interface file has given a
-   --  typemap of its own keeps it, as that names the parameter. (Until 2026-11-27 the wrapper of such a function
-   --  copied, and did not compile, unless the interface file said that the parameter is moved.)
+   --  Whether the tool sees that an object of the type can be copied: a number, an enumeration, a pointer, or a class
+   --  of the interface which declares no copy constructor that cannot be used and no move of its own, and of which
+   --  every base class, and every member which an object of it holds, is so in turn.
+   --
+   --  False says only that it is not seen. Of a type which the interface does not show ('std::unique_ptr',
+   --  'std::mutex', a class of a header which the core is not given), and of a class which holds one, the compiler
+   --  alone knows, and is asked ('move_what_cannot_be_copied'). So nothing is lost by a False which need not be one.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type Symtab_Pointer;
+      use type c_Type.a_c_type_Kind;
+
+      Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+
+
+      function the_Model_has_it_plain return Boolean
+      --
+      --  Whether the C model knows the type as one which is plainly copied, where the core does not: a number
+      --  ('size_t', which the core has no type for), an enumeration, a pointer, or a standard type which a library
+      --  file makes known ('std::string'), each of which can be copied.
+      --
+      is
+         Key : constant unbounded_String := +doh_Item (Stood.the_Type);
+      begin
+         if not Self.swig_type_Map_of_c_type.contains (Key)
+         then
+            return False;
+         end if;
+
+         declare
+            Found : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (Key);
+            Base  : constant c_Type.view := (if Found.c_type_Kind = c_Type.Typedef then Found.ultimate_base_Type else Found);
+         begin
+            return          Base /= null
+                   and then (        Base.is_a_Number
+                             or else Base.c_type_Kind in c_Type.standard_c_Type | c_Type.Enum | c_Type.type_Pointer | c_Type.function_Pointer);
+         end;
+      end the_Model_has_it_plain;
+
+
+      function plain (Name : in String) return String
+      --
+      --  The name of a class less its scope and the arguments of an instance, as a class names itself within itself.
+      --
+      is
+         Angle  : constant Natural := ada.Strings.fixed.Index (Name, "<");
+         Head   : constant String  := (if Angle = 0 then Name else Name (Name'First .. Angle - 1));
+         Colons : constant Natural := ada.Strings.fixed.Index (Head, "::", Going => ada.Strings.Backward);
+      begin
+         return (if Colons = 0 then Head else Head (Colons + 2 .. Head'Last));
+      end plain;
+
+   begin
+      if Stood.Node = null
+      then
+         if SwigType_issimple (Stood.the_Type) = 0
+         then
+            return True;     -- A pointer, a reference, a function.
+         end if;
+
+         declare
+            Found : constant Node_Pointer := Swig_symbol_clookup (const_String (Stood.the_Type), Stood.Scope);
+         begin
+            return        (         Found /= null
+                           and then Attribute (Found, "nodeType") = "enum")
+                  or else SwigType_type (Stood.the_Type) /= T_USER     -- A number.
+                  or else the_Model_has_it_plain;
+         end;
+      end if;
+
+      if        Attribute (Stood.Node, "nodeType") /= "class"                   -- An instance which no '%template' names.
+        or else get_Attribute (Stood.Node, "has_unnamed_member") /= null     -- Whose members the core leaves out.
+        or else Depth > 32
+      then
+         return False;
+      end if;
+
+      declare
+         the_Class   : constant Node_Pointer   := Stood.Node;
+         the_Name    : constant String         := plain (Attribute (the_Class, "name"));
+         its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
+         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+         the_Child   :          Node_Pointer   := first_Child (the_Class);
+
+         function refers_to_the_Class (the_Parameter : in Node_Pointer;   by : in String) return Boolean     -- By 'r.' or 'z.', constant or not.
+         is
+            its_Type : constant String := Attribute (the_Parameter, "type");
+         begin
+            return          its_Type'Length > by'Length
+                   and then its_Type (its_Type'First .. its_Type'First + by'Length - 1) = by
+                   and then plain (without_leading_Qualifiers (its_Type (its_Type'First + by'Length .. its_Type'Last))) = the_Name;
+         end refers_to_the_Class;
+
+      begin
+         while the_Child /= null
+         loop
+            declare
+               Kind       : constant String       := Attribute (the_Child, "nodeType");
+               the_First  : constant Node_Pointer := Node_Pointer (get_Attribute (the_Child, "parms"));
+               has_One    : constant Boolean      :=          the_First /= null
+                                                     and then next_Sibling (the_First) = null;
+               is_its_Own : constant Boolean      := Attribute (the_Child, "feature:extend") = "";
+            begin
+               if         Kind = "constructor"
+                 and then is_its_Own
+                 and then has_One
+                 and then get_Attribute (the_Child, "template") = null
+               then
+                  --  A copy constructor which is deleted or not public cannot be used, and a class which declares a
+                  --  move constructor has no copy constructor but one which it declares.
+                  --
+                  if        refers_to_the_Class (the_First, by => "z.")
+                    or else (         refers_to_the_Class (the_First, by => "r.")
+                             and then (        Attribute (the_Child, "value")   = "delete"
+                                       or else Attribute (the_Child, "access") in "private" | "protected"))
+                  then
+                     return False;
+                  end if;
+
+               elsif      Kind = "cdecl"     -- A move assignment leaves the class no copy constructor either.
+                 and then is_its_Own
+                 and then has_One
+                 and then plain (Attribute (the_Child, "name")) = "operator ="
+                 and then refers_to_the_Class (the_First, by => "z.")
+               then
+                  return False;
+
+               elsif is_a_held_Member (the_Child)
+               then
+                  if not is_seen_to_be_copied (Self, SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope, Depth + 1)
+                  then
+                     return False;
+                  end if;
+               end if;
+            end;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         --  The bases are asked of by their names, as the core leaves out a base which is an instance that no
+         --  '%template' names.
+         --
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if the_Bases /= null
+               then
+                  for i in 0 .. DohLen (the_Bases) - 1
+                  loop
+                     if not is_seen_to_be_copied (Self, SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                  (if outer_Scope = null then its_Scope else outer_Scope),
+                                                  Depth + 1)
+                     then
+                        return False;
+                     end if;
+                  end loop;
+               end if;
+            end;
+         end loop;
+
+         return True;
+      end;
+   end is_seen_to_be_copied;
+
+
+
+   procedure move_what_cannot_be_copied (Self : access Item;   the_Parameters : in ParmList_Pointer)
+   --
+   --  An object of a class which cannot be copied cannot be copied into the argument of a function which takes it by
+   --  value, as the wrapper does with any other: it is moved. The type of each parameter which is passed by value is
+   --  given the typemap which fits it, ahead of the typemaps of the parameters being sought (those of 'ada.swg', as
+   --  '%apply SWIGTYPE SWIG_ADA_MOVE_ONLY { Class };' would give one):
+   --
+   --    - a class which says itself that it can only be moved ('can_only_be_moved') is moved;
+   --    - a class of which the tool does not see that it can be copied ('is_seen_to_be_copied': one which holds a
+   --      'std::unique_ptr'), and an instance of a template of the interface which no '%template' names, is copied
+   --      where the compiler says that it can be, and moved else ('SWIGTYPE SWIG_ADA_MOVE_UNLESS_COPIED', which
+   --      asks 'std::is_copy_constructible');
+   --    - any other is copied, by the typemap which it has.
+   --
+   --  The compiler is not asked of every class, so that the wrapper of a function whose class is plainly copied is
+   --  as it was. (Until 2026-11-27 the wrapper of a function which takes an object that can only be moved copied it,
+   --  and did not compile, unless the interface file said that the parameter is moved; and until 2026-11-28 so did
+   --  that of a function which takes one of a class which cannot be copied for what it holds.)
+   --
+   --  A typemap is given only to a type whose parameter would else have the one of 'ada.swg' which copies an object
+   --  that is passed by value (it says so, by its attribute 'copies'): the core's 'Swig_typemap_apply' replaces the
+   --  typemap which a type has, so one which the interface file or a library file gives the type, or the parameter,
+   --  is left alone ('std::string' has its own). (Until 2026-11-28 it was given whatever the type had, and would
+   --  have replaced a typemap of the interface file for a class which can only be moved.)
    --
    --  It is done as the functions are met, and not ahead of them all, as the core registers a typemap when it comes
    --  to it in the tree: before the tree is walked there is none to apply.
@@ -3932,40 +4151,149 @@ is
    is
       use type C.int;
       use type SwigType_Pointer;
+
       the_Parameter : Node_Pointer := Node_Pointer (the_Parameters);
+
+
+      function is_copied_by_Default (the_Parameter : in Node_Pointer) return Boolean
+      --
+      --  Whether the 'in' typemap which the parameter would be given is the one of 'ada.swg' which copies. It is
+      --  sought for a parameter of the same type and name, so that nothing is attached to the parameter itself.
+      --
+      is
+         the_Trial : constant Node_Pointer := Node_Pointer (DohNewHash);
+         Unused    :          String_Pointer with Unreferenced;
+      begin
+         set_Attribute (doh_Node (the_Trial), "type", Attribute (the_Parameter, "type"));
+
+         if Attribute (the_Parameter, "name") /= ""
+         then
+            set_Attribute (doh_Node (the_Trial), "name", Attribute (the_Parameter, "name"));
+         end if;
+
+         DohSetfile (DOH_Pointer (the_Trial), DohGetfile (DOH_Pointer (the_Parameter)));     -- Which the core asks of a node whose
+         DohSetline (DOH_Pointer (the_Trial), DohGetline (DOH_Pointer (the_Parameter)));     -- typemap it is to report ('-debug-tmused').
+
+         Unused := Swig_typemap_lookup (const_String (-"in"), the_Trial, const_String (-"arg"), null);
+
+         return Attribute (the_Trial, "tmap:in:copies") /= "";
+      end is_copied_by_Default;
+
+
+      procedure apply (the_Typemap : in String;   to : in String)
+      is
+         the_Pattern : constant Node_Pointer := Node_Pointer (DohNewHash);
+         the_Target  : constant Node_Pointer := Node_Pointer (DohNewHash);
+         Unused      :          C.int with Unreferenced;
+      begin
+         set_Attribute (doh_Node (the_Pattern), "type", "SWIGTYPE");
+         set_Attribute (doh_Node (the_Pattern), "name", the_Typemap);
+         set_Attribute (doh_Node (the_Target),  "type", to);
+
+         Unused := Swig_typemap_apply (ParmList_Pointer (the_Pattern), ParmList_Pointer (the_Target));
+      end apply;
+
    begin
+      if not Self.in_cpp_Mode     -- C has no object which cannot be copied.
+      then
+         return;
+      end if;
+
       while the_Parameter /= null
       loop
          declare
-            the_Type  : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Parameter, "type"));
-            the_Class : constant Node_Pointer     := (if the_Type = null then null else class_Node_of (the_Type));
+            the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Parameter, "type"));
+            Plain    : constant SwigType_Pointer := (if the_Type = null then null else SwigType_strip_qualifiers (the_Type));
          begin
-            if         the_Class /= null
-              and then Attribute (the_Class, "nodeType") = "class"
-              and then Attribute (the_Class, "ada:move_asked") = ""
+            if         Plain /= null
+              and then SwigType_issimple (Plain) /= 0     -- No pointer, reference or array, none of which is passed by value.
             then
-               set_Attribute (doh_Node (the_Class), "ada:move_asked", "1");
+               declare
+                  the_Class : constant Node_Pointer := class_Node_of (Plain);     -- Or its template, for an instance which no '%template' names.
+                  is_Class  : constant Boolean      :=          the_Class /= null
+                                                       and then Attribute (the_Class, "nodeType") = "class";
+               begin
+                  --  What is found of a class is kept on its node, as a class is asked of for each function which
+                  --  takes an object of it.
+                  --
+                  if         is_Class
+                    and then Attribute (the_Class, "ada:passed") = ""
+                  then
+                     set_Attribute (doh_Node (the_Class), "ada:passed", (if    can_only_be_moved (the_Class)                 then "moved"
+                                                                         elsif not is_seen_to_be_copied (Self, Plain, null) then "asked"
+                                                                         else                                                    "copied"));
+                  end if;
 
-               if can_only_be_moved (the_Class)
-               then
-                  declare
-                     the_Pattern : constant Node_Pointer := Node_Pointer (DohNewHash);
-                     the_Target  : constant Node_Pointer := Node_Pointer (DohNewHash);
-                     Unused      :          C.int with Unreferenced;
-                  begin
-                     set_Attribute (doh_Node (the_Pattern), "type", "SWIGTYPE");
-                     set_Attribute (doh_Node (the_Pattern), "name", "SWIG_ADA_MOVE_ONLY");
-                     set_Attribute (doh_Node (the_Target),  "type", Attribute (the_Class, "name"));
+                  --  A type which the interface does not show at all (it has no node) is left as it is: nothing is
+                  --  known of it, its function is not bound, and to ask the compiler of each such type would change
+                  --  the wrappers of what is bound today (those of cBound among them).
+                  --
+                  if the_Class /= null
+                  then
+                     declare
+                        Passed : constant String := (if is_Class then Attribute (the_Class, "ada:passed")
+                                                                 else "asked");     -- An instance of a template, which no '%template' names.
+                        Target : constant String := (if is_Class then Attribute (the_Class, "name")
+                                                                 else +doh_Item (Plain));
+                     begin
+                        --  A type is given its typemap once, and is not sought again.
+                        --
+                        if         Passed /= "copied"
+                          and then not Self.given_a_Passing.contains (+Target)
+                          and then is_copied_by_Default (the_Parameter)
+                        then
+                           apply ((if Passed = "moved" then "SWIG_ADA_MOVE_ONLY" else "SWIG_ADA_MOVE_UNLESS_COPIED"),
+                                  to => Target);
 
-                     Unused := Swig_typemap_apply (ParmList_Pointer (the_Pattern), ParmList_Pointer (the_Target));
-                  end;
-               end if;
+                           Self.given_a_Passing.insert (+Target);
+                        end if;
+                     end;
+                  end if;
+               end;
             end if;
          end;
 
          the_Parameter := next_Sibling (the_Parameter);
       end loop;
-   end move_what_can_only_be_moved;
+   end move_what_cannot_be_copied;
+
+
+
+   procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer)
+   --
+   --  Has the core write the function of the wrapper by which the compiler is asked whether an object is copied or
+   --  moved ('swig_ada_copied_or_moved', a fragment of 'ada.swg'), where the 'in' typemap of the parameter asks. It
+   --  is called where the code of a wrapper which uses the function is written, and the typemap does not name the
+   --  fragment itself: the typemaps of a parameter are also sought where no code is written (those of a pointer to a
+   --  function, 'typedef void (*Fn) (Box<int> b);'), and a wrapper would then have the function with no use of it.
+   --
+   is
+   begin
+      if Attribute (the_Parameter, "tmap:in:moves") = "asked"
+      then
+         Swig_fragment_emit (to_Doh ("SwigAdaCopiedOrMoved"));
+      end if;
+   end write_what_its_Passing_needs;
+
+
+
+   function passed_by_Value (the_Parameter : in Node_Pointer;   the_Object : in String) return String
+   --
+   --  An object of a class as it is given to a function which takes it by value: as itself, which is copied, as one
+   --  which is moved from, or as the compiler says. The 'in' typemap of the parameter says which, by its attribute
+   --  'moves': none, "1" (the 'MOVE' typemap of 'swigmove.i', '%unique_ptr', and that of a class which can only be
+   --  moved) or "asked" (that of a type of which the tool does not see that it can be copied). What the last needs
+   --  of the wrapper is written too.
+   --
+   is
+      Moves : constant String := Attribute (the_Parameter, "tmap:in:moves");
+   begin
+      write_what_its_Passing_needs (the_Parameter);
+
+      return (if    Moves = ""      then the_Object
+              elsif Moves = "asked" then "swig_ada_copied_or_moved (" & the_Object & ")"
+              else                       "SWIG_STD_MOVE (" & the_Object & ")");
+   end passed_by_Value;
 
 
 
@@ -4183,6 +4511,108 @@ is
          end if;
       end;
    end number_Value;
+
+
+
+   function wide_Position (the_Text : in String) return Long_Long_Integer
+   --
+   --  The position of a wide character, from what its literal stands for, which the core holds as UTF-8 ('stringval':
+   --  "a" of L'a', and the bytes of a character which the source holds so), or as the universal character name which
+   --  is written (L'\u00e9'): that of the one character which the text is. -1 where it is not one.
+   --
+   is
+      First : constant Natural := the_Text'First;
+   begin
+      if the_Text'Length = 0
+      then
+         return 0;     -- L'\0'.
+
+      elsif the_Text'Length = 1
+      then
+         return (if Character'Pos (the_Text (First)) < 16#80# then Character'Pos (the_Text (First)) else -1);
+
+      elsif      the_Text'Length in 6 | 10     -- A universal character name, which the core leaves as it is written.
+        and then the_Text (First .. First + 1) in "\u" | "\U"
+        and then (for all Each of the_Text (First + 2 .. the_Text'Last) => Each in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F')
+      then
+         return Long_Long_Integer'Value ("16#" & the_Text (First + 2 .. the_Text'Last) & "#");
+
+      elsif      Character'Pos (the_Text (First)) >= 16#C0#     -- One character, which UTF-8 holds in two bytes, three or four.
+        and then (for all Each of the_Text (First + 1 .. the_Text'Last) => Character'Pos (Each) in 16#80# .. 16#BF#)
+        and then the_Text'Length = (if    Character'Pos (the_Text (First)) >= 16#F0# then 4
+                                    elsif Character'Pos (the_Text (First)) >= 16#E0# then 3
+                                    else                                                  2)
+      then
+         declare
+            Lead   : constant Long_Long_Integer := Character'Pos (the_Text (First));
+            Result :          Long_Long_Integer := (case the_Text'Length is
+                                                       when 2      => Lead - 16#C0#,
+                                                       when 3      => Lead - 16#E0#,
+                                                       when others => Lead - 16#F0#);
+         begin
+            for Each of the_Text (First + 1 .. the_Text'Last)
+            loop
+               Result := Result * 64 + (Character'Pos (Each) - 16#80#);
+            end loop;
+
+            return Result;
+         end;
+      else
+         return -1;
+      end if;
+   end wide_Position;
+
+
+
+   function wide_Value (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "") return String
+   --
+   --  The value of a constant which is a wide character, as Ada writes it: by its position ('L'a'' is
+   --  'interfaces.c.wchar_t'Val (97)'), whether the value is a literal, whose character the core holds, or an
+   --  expression, which is worked out as the number which C makes of it. "" where it is not one which Ada can state.
+   --  Where 'noted_as' is given, the position is kept by that name, for a later expression which names it.
+   --
+   --  This is the one place which says so, for a '#define' and for a variable which is constant alike. (Until
+   --  2026-11-28 the constant wrapper alone did it, and a variable which is a wide character, 'const wchar_t mark =
+   --  L'b';', which has no symbol in C++, was left out.)
+   --
+   is
+      the_Source : constant String      := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+      is_Literal : constant Boolean     := get_Attribute (the_Node, "stringval") /= null;     -- Which the core gives a literal alone.
+      an_Int     : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (+"int");
+      Position   :          Long_Long_Integer := -1;
+   begin
+      if is_Literal
+      then
+         Position := wide_Position (Attribute (the_Node, "stringval"));
+      else
+         begin
+            Position := Long_Long_Integer'Value (number_Value (Self, the_Source, of_Type => an_Int));
+         exception
+            when others =>
+               Position := -1;
+         end;
+      end if;
+
+      if Position < 0
+      then
+         return "";
+      end if;
+
+      declare
+         the_Image : constant String := ada.Strings.fixed.Trim (Position'Image, ada.Strings.Left);
+      begin
+         if noted_as /= ""
+         then
+            declare
+               Unused : constant String := number_Value (Self, the_Image, of_Type => an_Int, noted_as => noted_as) with Unreferenced;
+            begin
+               null;
+            end;
+         end if;
+
+         return "interfaces.c.wchar_t'Val (" & the_Image & ")";
+      end;
+   end wide_Value;
 
 
 
@@ -5310,7 +5740,7 @@ is
    is
       the_C_Parameters : c_parameter.Vector;
    begin
-      move_what_can_only_be_moved (ParmList_Pointer (swig_Parameters));
+      move_what_cannot_be_copied (Self, ParmList_Pointer (swig_Parameters));
 
       -- Attach the non-standard typemaps to the parameter list.
       --

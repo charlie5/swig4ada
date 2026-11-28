@@ -290,6 +290,7 @@ begin
 
                            set_Attribute (the_Parameter, "emit:input", Arg);
 
+                           write_what_its_Passing_needs (the_Parameter);     -- The function by which the compiler is asked, where the typemap asks.
                            print_to (wrapper_Code, the_typeMap & NL);
 
                            the_Parameter := get_Attribute (the_Parameter, "tmap:in:next");
@@ -683,7 +684,7 @@ begin
 
 
       begin
-         move_what_can_only_be_moved (the_Parameters);     -- Ahead of the typemaps of the parameters being sought.
+         move_what_cannot_be_copied (Self, the_Parameters);     -- Ahead of the typemaps of the parameters being sought.
 
          Swig_typemap_attach_parms (const_String (-"ctype"),  the_Parameters, the_function_Wrapper);  -- Attach the non-standard typemaps to the parameter list.
          Swig_typemap_attach_parms (const_String (-"imtype"), the_Parameters, the_function_Wrapper);

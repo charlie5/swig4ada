@@ -18,26 +18,83 @@ is
 
    function deletes_privately return Boolean
    --
-   --  Whether the class declares an 'operator delete' which is not public, as one which is made only on the stack
-   --  does (Bullet's 'btCollisionObjectWrapper', by 'BT_DECLARE_STACK_ONLY_OBJECT', which declares it and never
-   --  defines it). An object of it is then not deleted, and the core's function of the wrapper which deletes one is
-   --  not made: it would not link. The object is destructed in its place, by the function which the module makes.
+   --  Whether 'delete' of an object of the class names an 'operator delete' which is not public, as that of a class
+   --  which is made only on the stack is (Bullet's 'btCollisionObjectWrapper', by 'BT_DECLARE_STACK_ONLY_OBJECT',
+   --  which declares it and never defines it). An object of it is then not deleted, and the core's function of the
+   --  wrapper which deletes one is not made: it would not compile, or not link. The object is destructed in its
+   --  place, by the function which the module makes.
+   --
+   --  The operator is the one which C++ finds from the class: its own, or else that of a base class, which is then
+   --  no more open than the base is inherited. One which is deleted is not public either. (Until 2026-11-28 the
+   --  class alone was looked at, so that the wrapper of a class whose base declares the operator did not compile.)
    --
    is
-      the_Child : Node_Pointer := first_Child (Self.getCurrentClass);
-   begin
-      while the_Child /= null
-      loop
-         if         Attribute (the_Child, "name") = "operator delete"
-           and then Attribute (the_Child, "access") in "private" | "protected"
+      type a_Finding is (None, Open, Closed);
+
+      the_base_Lists : constant array (1 .. 3) of unbounded_String     -- The attributes which hold the nodes of the bases
+        := [+"bases", +"protectedbases", +"privatebases"];             -- of a class, as the core found them.
+
+      function found_in (the_Class : in Node_Pointer;   Depth : in Positive) return a_Finding
+      is
+         use type C.int;
+         use type DOH_Pointer;
+
+         the_Child : Node_Pointer := first_Child (the_Class);
+         Result    : a_Finding    := None;
+      begin
+         while the_Child /= null
+         loop
+            if Attribute (the_Child, "name") = "operator delete"
+            then
+               if        Attribute (the_Child, "access") in "private" | "protected"
+                 or else Attribute (the_Child, "value")   = "delete"
+               then
+                  return Closed;
+               end if;
+
+               Result := Open;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         if        Result /= None     -- That of the class hides those of its bases.
+           or else Depth   > 32
          then
-            return True;
+            return Result;
          end if;
 
-         the_Child := next_Sibling (the_Child);
-      end loop;
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if the_Bases /= null
+               then
+                  for i in 0 .. DohLen (the_Bases) - 1
+                  loop
+                     case found_in (Node_Pointer (DohGetitem (the_Bases, i)), Depth + 1)
+                     is
+                        when None   =>   null;
+                        when Closed =>   return Closed;
+                        when Open   =>
+                           if Each /= "bases"     -- A member of a base which is not inherited publicly is not public.
+                           then
+                              return Closed;
+                           end if;
 
-      return False;
+                           Result := Open;
+                     end case;
+                  end loop;
+               end if;
+            end;
+         end loop;
+
+         return Result;
+      end found_in;
+
+   begin
+      return found_in (Self.getCurrentClass, Depth => 1) = Closed;
    end deletes_privately;
 
 begin
