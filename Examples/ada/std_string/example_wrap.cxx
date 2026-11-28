@@ -380,6 +380,20 @@ template <typename T> T SwigValueInit() {
 #  define SWIG_ADA_STRING_SHARED
 #endif
 
+/* 'swig.std_Strings.std_String' is a record with the layout which GNU libstdc++ gives a 'std::string': a pointer, a
+   length, and a buffer of sixteen characters. Another library lays a string out otherwise, and Ada would then
+   declare an object which is no string. That is found here, when the wrapper is compiled, as the layout of every
+   other record is (until 2026-11-28 it was the one layout which nothing checked). Defining
+   SWIG_ADA_NO_LAYOUT_CHECKS leaves the check out. */
+
+#if !defined (SWIG_ADA_NO_LAYOUT_CHECKS) && __cplusplus >= 201103L
+struct swig_ada_std_string_layout { void* data;  size_t length;  char buffer [16]; };
+
+static_assert (   sizeof  (std::string) == sizeof  (swig_ada_std_string_layout)
+               && alignof (std::string) == alignof (swig_ada_std_string_layout),
+               "swig4ada: the Ada record 'swig.std_Strings.std_String' has not the layout of 'std::string' on this machine.");
+#endif
+
 extern "C" {
 
 SWIG_ADA_STRING_SHARED std::string  swig_ada_std_string_construct ()                         { return std::string ();           }

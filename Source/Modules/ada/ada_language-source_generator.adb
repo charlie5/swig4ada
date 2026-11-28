@@ -2585,6 +2585,19 @@ is
                                                in_a_Ring => leads_to_this_Package (ada_Package.view (Access_to_Type_view (subType_view (the_component_Type).base_Type)
                                                                                                        .accessed_Type.declaration_Package)));
 
+                              --  A member which is a typedef of a string is written of the typedef itself, where any other
+                              --  pointer is written as an access to what it points to (see 'ada_Record_private_declaration_Text'),
+                              --  so the package which declares the typedef is needed too: it has one of its own ('typedef
+                              --  char* Label;' is 'x.Label', and the member 'x.Label.Item'). (Until 2026-11-28 only what the
+                              --  typedef points to was asked for, and the spec of a structure with such a member did not
+                              --  compile.)
+                              --
+                              if         subType_view (the_component_Type).base_Type.all not in ic_Pointer_class
+                                and then Access_to_Type_view (subType_view (the_component_Type).base_Type).accessed_Type.qualified_Name = "Character"
+                              then
+                                 the_Context.add (the_component_Type);
+                              end if;
+
                            elsif      pointed_Class (the_component_Type) /= null
                              and then ada_Package.view (pointed_Class (the_component_Type).declaration_Package) /= ada_Package.view (the_Package)
                              and then leads_to_this_Package (ada_Package.view (pointed_Class (the_component_Type).declaration_Package))

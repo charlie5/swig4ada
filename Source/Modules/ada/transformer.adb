@@ -399,11 +399,20 @@ is
 
                   dlog ("the_base_c_Type.Name: " & the_base_c_Type.Name & "[]");
 
-                  if not c_type_Map_of_ada_type.contains (name_Map_of_c_type.Element (the_base_c_Type.Name & "[]"))     -- Two C types may share a name.
-                  then
-                     c_type_Map_of_ada_type.insert (name_Map_of_c_type.Element (the_base_c_Type.Name & "[]"),   -- Register the new pointer.
-                                                    new_ada_Array.all'Access);
-                  end if;
+                  declare
+                     --  The array of the type is the one which was made with it. (Until 2026-11-28 it was sought by its
+                     --  name, 'Foo[]', which is that of the first of two types of one name: the array, the pointer and
+                     --  the pointer to a pointer of the second were given no Ada type, and a function which took one
+                     --  was left out, 'a class which is declared in one namespace and defined by its name in another'.)
+                     --
+                     the_c_Array : constant c_Type.view := (if the_base_c_Type.array_Form /= null then the_base_c_Type.array_Form
+                                                                                                  else name_Map_of_c_type.Element (the_base_c_Type.Name & "[]"));
+                  begin
+                     if not c_type_Map_of_ada_type.contains (the_c_Array)
+                     then
+                        c_type_Map_of_ada_type.insert (the_c_Array, new_ada_Array.all'Access);
+                     end if;
+                  end;
                end add_array_Type_for;
 
 
@@ -478,10 +487,15 @@ is
                      name_Map_of_ada_type.insert (new_ada_Type.qualified_Name, new_ada_Type);
                   end if;
 
-                  if not c_type_Map_of_ada_type.contains (name_Map_of_c_type.Element (the_accessed_c_Type.Name & "*"))
-                  then
-                     c_type_Map_of_ada_type.insert (name_Map_of_c_type.Element (the_accessed_c_Type.Name & "*"),  new_ada_Type);   -- Register the new pointer.
-                  end if;
+                  declare
+                     the_c_Pointer : constant c_Type.view := (if the_accessed_c_Type.pointer_Form /= null then the_accessed_c_Type.pointer_Form     -- That which was made
+                                                              else name_Map_of_c_type.Element (the_accessed_c_Type.Name & "*"));                    -- with it, as above.
+                  begin
+                     if not c_type_Map_of_ada_type.contains (the_c_Pointer)
+                     then
+                        c_type_Map_of_ada_type.insert (the_c_Pointer, new_ada_Type);   -- Register the new pointer.
+                     end if;
+                  end;
 
                   return new_ada_Type;
                end new_pointer_Type_for;
@@ -489,7 +503,8 @@ is
 
                procedure add_type_Pointer_for (the_accessed_Type : in ada_Type.view;   the_accessed_c_Type : in c_Type.view)
                is
-                  the_accessed_c_Type_Pointer : constant c_Type.view   := fetch_c_Type         (the_accessed_c_Type.Name & "*");
+                  the_accessed_c_Type_Pointer : constant c_Type.view   := (if the_accessed_c_Type.pointer_Form /= null then the_accessed_c_Type.pointer_Form
+                                                                           else fetch_c_Type (the_accessed_c_Type.Name & "*"));
                   new_ada_Type                :          ada_Type.view := new_pointer_Type_for (the_accessed_Type,
                                                                                                 the_accessed_c_Type,
                                                                                                 level_2_indirection => False);

@@ -47,6 +47,8 @@ is
                                             Ignore            => False,
                                             defined_in_main_Module => False,
                                             defining_Module        => <>,
+                                            array_Form             => null,
+                                            pointer_Form           => null,
                                             pointee_Type      => base_Type,
                                             resolved_Type     => null));
    end virtual_class_Pointer_construct;
@@ -75,6 +77,8 @@ is
                                             Ignore            => False,
                                             defined_in_main_Module => False,
                                             defining_Module        => <>,
+                                            array_Form             => null,
+                                            pointer_Form           => null,
                                             base_Type         => base_Type,
                                             resolved_Type     => null));
    end Typedef_construct;
@@ -375,6 +379,38 @@ is
    begin
       Self.my.defining_Module := the_Module;
    end is_defined_in;
+
+
+
+   function array_Form (Self : access Item) return View
+   is
+   begin
+      return Self.my.array_Form;
+   end array_Form;
+
+
+
+   function pointer_Form (Self : access Item) return View
+   is
+   begin
+      return Self.my.pointer_Form;
+   end pointer_Form;
+
+
+
+   procedure array_Form_is (Self : access Item;   Now : in View)
+   is
+   begin
+      Self.my.array_Form := Now;
+   end array_Form_is;
+
+
+
+   procedure pointer_Form_is (Self : access Item;   Now : in View)
+   is
+   begin
+      Self.my.pointer_Form := Now;
+   end pointer_Form_is;
 
 
 

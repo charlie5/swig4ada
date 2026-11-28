@@ -98,6 +98,7 @@ is
             --  dlog ("Adding C array   type for swig type '" &  to_String (array_swigType) & "'    C array name is '" & (+the_c_type_Array.qualified_Name) & "'");
 
             the_c_type_Array.add_array_Dimension;
+            the_c_Type.array_Form_is (the_c_type_Array);
 
             enter_swig_Type (+array_swigType, the_c_type_Array);
 
@@ -134,6 +135,7 @@ is
             the_c_type_Pointer := c_type.new_type_Pointer (the_c_Type.nameSpace,
                                                            the_c_Type.Name & "*",
                                                            accessed_Type => the_c_Type);
+            the_c_Type.pointer_Form_is (the_c_type_Pointer);
          end if;
 
          --  dlog ("Adding C pointer type for swig type '" &  to_String (pointer_swigType) & "'    C pointer name is '" & (+the_c_type_Pointer.qualified_Name) & "'");
@@ -237,6 +239,7 @@ is
                                                                   the_c_Type.Name & "*[]",
                                                                   element_Type => the_c_type_Pointer);
                the_c_type_pointer_Array.add_array_Dimension;
+               the_c_type_Pointer.array_Form_is (the_c_type_pointer_Array);
             end if;
 
             enter_swig_Type (+array_of_pointers_swigType, the_c_type_pointer_Array);
@@ -262,6 +265,7 @@ is
             the_c_type_pointer_Pointer := c_type.new_type_Pointer (the_c_Type.nameSpace,
                                                                    the_c_Type.Name & "**",
                                                                    accessed_Type => the_c_type_Pointer);
+            the_c_type_Pointer.pointer_Form_is (the_c_type_pointer_Pointer);
          end if;
 
          declare   -- Add pointer pointer.

@@ -174,6 +174,15 @@ is
    function  defining_Module      (Self : access Item) return unbounded_String;     -- The name of the imported module which defines a class that
    procedure is_defined_in        (Self : access Item;   the_Module : in unbounded_String);     -- another module declares; null where there is none.
 
+   function  array_Form           (Self : access Item) return View;     -- The array of the type, and the pointer to it, which are made
+   function  pointer_Form         (Self : access Item) return View;     -- with it ('register'); null where it has none of its own.
+   procedure array_Form_is        (Self : access Item;   Now : in View);
+   procedure pointer_Form_is      (Self : access Item;   Now : in View);
+   --
+   --  A type is known by its name too, and so are its array and its pointer ('Foo[]', 'Foo*'), and where two types of
+   --  different scopes share a name, that name is the first's. What is made of a type with its array and its pointer
+   --  (the Ada types of them) takes them from the type itself, and not by those names.
+
    function  ultimate_base_Type     (Self : access Item) return c_Type.view;
    function  is_ultimately_Unsigned (Self : access Item) return Boolean;
 
@@ -450,6 +459,8 @@ private
          Ignore            :        Boolean    := False;
          defined_in_main_Module :   Boolean    := False;
          defining_Module   :        unbounded_String;
+         array_Form        :        c_Type.view;
+         pointer_Form      :        c_Type.view;
 
          case c_type_Kind is
             when array_Type =>
