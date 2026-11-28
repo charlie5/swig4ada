@@ -224,5 +224,18 @@ begin
       check (mark_of (',') = Comma and mark_of ('B') = After,       "C++ returns the literal of a character");
    end character_enumerations;
 
+   the_kinds_of_Value :
+   begin
+      --  The value of a constant says what it is, and is written as that is. A truth value which is worked out is 0 or
+      --  1: until 2026-11-29 one whose expression began with a number in another base was written in that base
+      --  ('16#0#'), and whatever was not written "0" or "false" was taken for true, so 'UNEQUAL_OF_HEX' was true.
+      --
+      check (UNEQUAL_OF_HEX = c_unequal_of_hex and UNEQUAL_OF_HEX /= True,   "a truth value which is false, of an expression which begins in hexadecimal");
+      check (EQUAL_OF_HEX   = c_equal_of_hex   and EQUAL_OF_HEX    = True,   "and one which is true");
+      check (LESS_OF_OCTAL  = c_less_of_octal  and LESS_OF_OCTAL  /= True,   "and one which begins in octal");
+      check (PLAIN_LETTER = 'q' and TAB_LETTER = interfaces.C.char'Val (9),  "a character itself, and one which is given by its position");
+      check (int_size = interfaces.C.int'Size / interfaces.C.char'Size,      "the size of a type");
+   end the_kinds_of_Value;
+
    finish;
 end Tester;

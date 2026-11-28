@@ -143,3 +143,19 @@ inline Level       c_lowest     ()                      { return lowest; }
 inline char        c_slashes    (int i)                 { return slashes [i]; }
 inline char        c_quoted     (int i)                 { return quoted  [i]; }
 inline Shade       brighter     (shade s)               { return s == dim ? Bright : Light; }
+
+/* Truth values which are worked out from expressions that begin with a number in another base: each is 0 or 1,
+   whatever the base. And one of each other kind of value which is not a number as it stands: a character itself,
+   one by its position, and the size of a type. */
+
+#define UNEQUAL_OF_HEX   (0xFF != 255)
+#define EQUAL_OF_HEX     (0xFF == 255)
+#define LESS_OF_OCTAL    (010 < 8)
+#define PLAIN_LETTER     'q'
+#define TAB_LETTER       '\t'
+
+const int int_size = sizeof (int);
+
+inline bool c_unequal_of_hex ()   { return UNEQUAL_OF_HEX; }
+inline bool c_equal_of_hex   ()   { return EQUAL_OF_HEX; }
+inline bool c_less_of_octal  ()   { return LESS_OF_OCTAL; }
