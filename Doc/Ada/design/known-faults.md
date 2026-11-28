@@ -35,8 +35,9 @@ These are left. Each is of something which the tool is not shown, or which the c
 
 ## 4. Slow
 
-- `demand_c_Type_for` walks the whole map of types, asking the core to resolve each key, for every instance which is not known (`ada_language.adb:3869`).
-- *From reading:* `walk` of `c_Type.all_virtual_Bases` has no set of the classes visited, and `shared_Base` asks it of each class of a hierarchy; `pointer_Package` (`ada_language-source_generator.adb:111-160`) scans the types of its package on every call.
+None is known in the module. (The run of the generator was measured on 2026-11-29, with a profile of the binding of Bullet, which is the largest that the suite has, and of the three slowest cases of upstream's suite, in `wrapper-and-library.md`. The three places which were listed here cost under 1.3% of a run together, and two were given the plain remedy all the same. What a run spends most on is the core's seeking of typemaps, a third to a half of it, of which the module sought a part that nothing read; that part went.)
+
+What is left is the core's: the seeking of the typemaps of the parameters of each function (`Swig_typemap_attach_parms`, a quarter of the run of Bullet for the five of `emit_attach_parmmaps` alone), which every language module pays.
 
 ## 5. From reading alone
 
@@ -68,6 +69,8 @@ In the order in which the review would take them. (The first five of its list we
 1. **The rule of the ring in `depends_on`** (`ada_Dependence`, `is_Deep`): a package whose types form a ring, or lie more than ten deep, is said to depend on every other, which is the cut-off of the walk that it replaces, kept so that no spec changed. It gives a limited view where the whole would often serve, and the depth of ten is of no meaning. Work out which packages of a ring need the limited view (those which the ring leads back to), and what a binding loses or gains by the whole elsewhere; `in_a_Ring` could then go too, with the context asking one question of the graph.
 2. **Text which is still read where the model should say** (the four which the review named are done; these were seen beside them, in how the source generator writes a constant): a character constant is known by `interfaces.c.char'Val (` within its value, a `sizeof` by the value beginning `sizeof(`, a constant of an enumeration by a value which is all digits, an unsigned one has every `U` taken out of its value, and the `use type` clauses of a spec are chosen by looking for an operator in the values of its constants (`ada_language-source_generator.adb`, where the variables are written and where the context is made). The variable should say what kind of value it has, as it now says that it is the null pointer. The layout checks know a class of the standard library by `std::` at the start of its name, and a member of the implementation by `__`.
 3. **Size:** `demand_c_Type_for` (`ada_language.adb:3683-4000`) is 320 lines of fallbacks within a handler of `Constraint_Error`, and `array_Aggregate` (`:572-876`) 300 lines within `globalVariableHandler`; each should be a subunit of named steps. The lookup "plain, then resolved, then through typedefs" is twice (`ada_language-bind_the_director.adb:60-70`, `ada_language.adb:3333-3342`), and the table of the forms which are made with a type three times (`ada_language.adb:1199, 3891`, and `make_the_Class`).
+
+4. **Typemaps of the library which nothing reads.** The module seeks the typemaps `in`, `out`, `ctype`, `newfree` and `ret`, and reads `argout` and `freearg` of those which the core attaches; the core itself reads `throws` and the others of its own. `Lib/ada` defines some three hundred of other kinds, which came with the module's beginnings and which nothing seeks (`adatype`, 114, `link_symbol_code`, 60, `record_component_array_adatype`, `adatype_new`, `ctype_new`, `adaout`, `adain`, `imtype`, `adavarout`, and the `adacode`, `adabody`, `adabase`, `adaimports`, `adainterfaces` and `adaclassmodifiers` of each kind of enumeration). A change to one of them changes nothing, which a reader of the library cannot tell. Take them out, with the suite to show that no spec or wrapper changes.
 
 ## What held
 
