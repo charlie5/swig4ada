@@ -32,5 +32,37 @@ inline int   trailing_      (int a)                      { return a * 4; }
 inline int   double__under  (int a)                      { return a * 5; }
 inline int   checked        (int a)                      { return a; }
 
+/* Functions which give their caller a new object ('%newobject'), which the caller frees as the interface says: a
+   string which is made by 'new []', and an object of a class, by a typemap of the interface file. */
+
+struct Token { int number;  static int alive;  Token (int n) : number (n) { ++alive; }  ~Token () { --alive; } };
+
+inline char*  new_text    (int count)   { char* text = new char [count + 1];  for (int i = 0; i < count; i++) text [i] = 'a';  text [count] = 0;  return text; }
+inline char*  new_text    ()            { return new_text (3); }
+inline Token* new_token   (int n)       { return new Token (n); }
+inline int    tokens_alive ()           { return Token::alive; }
+
+/* A class whose objects are counted ('%refobject', '%unrefobject'): a new one has a reference for its caller, who gives
+   it back, and the object deletes itself when none is left. */
+
+struct Tally {
+  int references;
+  static int alive;
+  Tally () : references (0)               { ++alive; }
+  ~Tally ()                               { --alive; }
+  void take ()                            { ++references; }
+  void give ()                            { if (--references == 0) delete this; }
+};
+
+inline Tally* new_tally    ()             { return new Tally; }
+inline int    tallies_alive ()            { return Tally::alive; }
+
+struct Press {
+  int made;
+  Press () : made (0)                   {}
+  char*        print ()                 { ++made;  return new_text (made); }
+  static char* stamp ()                 { return new_text (5); }
+};
+
 #define      HIDDEN_LIMIT   5
 #define      SHOWN_LIMIT    6

@@ -403,9 +403,39 @@ procedure split (x     : in Interfaces.C.double;
 
 <p>
 A result which <tt>%newobject</tt> marks belongs to the caller, who frees it.
-The <tt>newfree</tt> typemap is not used: the other languages copy such a result into an
-object of their own and then free it by that typemap, where in Ada the result is the
-pointer itself.
+The other languages copy such a result into an object of their own and then free it, in
+the wrapper, by its <tt>newfree</tt> typemap; in Ada the result is the pointer itself, so
+that typemap is the body of a procedure <tt>free_&lt;function&gt;</tt>, beside the
+function, which the caller gives the result to when it is done with it:
+</p>
+
+<div class="code"><pre>
+%newobject make_name;
+char* make_name ();        // which is made by 'new []'
+</pre></div>
+
+<div class="targetlang"><pre>
+function  make_name       return Interfaces.C.Strings.chars_ptr;
+procedure free_make_name (Result : in Interfaces.C.Strings.chars_ptr);
+</pre></div>
+
+<p>
+SWIG has a <tt>newfree</tt> typemap for a <tt>char*</tt> (<tt>delete [] $1;</tt> in C++,
+and <tt>free ($1);</tt> in C); an interface file gives one for any other type
+(<tt>%typemap (newfree) Token * "delete $1;"</tt>).
+Where there is none and the result is a pointer to a class of the interface, or to a
+<tt>std::string</tt>, the procedure deletes the object, as it is a new one of its class.
+A pointer to any other type, with no such typemap, has no procedure: nothing says how it
+was made.
+Where the class of the result is one whose objects are counted (<tt>%refobject</tt>,
+<tt>%unrefobject</tt>), the procedure gives back the reference which the caller was
+given, by the <tt>unref</tt> code of the class.
+A member function has its procedure in the package of its class
+(<tt>Press.free_print</tt>), and so has an attribute of <tt>attribute.i</tt> which gives
+a new object.
+A <tt>ret</tt> typemap, which an interface file gives a function, is written into its
+wrapper after the result is given; one which frees the result frees what the caller has
+been given.
 The reference which <tt>%refobject</tt> adds to such a result is added, as it is for every
 language.
 </p>
@@ -549,6 +579,13 @@ elements is worked out: <tt>const int Sizes[] = {1, 2, 3};</tt> is
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
 taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its
 characters and the nul which ends the string.
+The elements may be numbers, characters, truth values or literals of an enumeration
+(<tt>const Hue Hues[2] = {green, blue};</tt> is
+<tt>(Hue'Enum_Val (5), Hue'Enum_Val (6))</tt>), and an element which the value does not
+give is zero, as in C: <tt>const int None[2] = {};</tt> is <tt>(others =&gt; 0)</tt>, and
+<tt>const char Empty[] = "";</tt> is its nul alone.
+An array of an enumeration which has no literal of zero, with an element which is not
+given, is left out, as Ada has no value for that element.
 One of two dimensions is a constant array of two dimensions:
 <tt>const int Grid[][3] = { {1, 2, 3}, {4, 5, 6} };</tt> has the value
 <tt>((1, 2, 3), (4, 5, 6))</tt>.

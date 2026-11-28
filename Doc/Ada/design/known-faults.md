@@ -12,7 +12,7 @@ These compile and link, and do the wrong thing.
 
 ### Classes and calls
 
-None is known. (A class with an `operator delete` of its own, which the function of the wrapper that destructs and frees an object freed by the global one, was found on 2026-11-28 and went that day, in `virtual-functions.md`. A class whose primary base, in C++, was not the parent of its type, so that a dispatching call reached another function, went on 2026-11-28, in `virtual-functions.md`. A type extension which was left to GNAT, and was larger than its class, went that day too, in `classes-and-layout.md`: one with a virtual base in it is laid out, and one which cannot be is warned of. Those which were here went on 2026-11-27: members which are hidden and declared on one line of the source, a nested class which is not public and has a base class, a member which is an object of a type extension, a member which is storage alone after one of a byte, and an array of a class whose record was larger than the class, in `classes-and-layout.md`; `operator=` through a smart pointer, in `found-by-libraries-2.md`; and a function which takes an object of its own class by value, in `virtual-functions.md`.)
+None is known. (A function which takes a wide character by value, which read through the character as an address, was found on 2026-11-28 and went that day, in `wrapper-and-library.md`. A class with an `operator delete` of its own, which the function of the wrapper that destructs and frees an object freed by the global one, was found on 2026-11-28 and went that day, in `virtual-functions.md`. A class whose primary base, in C++, was not the parent of its type, so that a dispatching call reached another function, went on 2026-11-28, in `virtual-functions.md`. A type extension which was left to GNAT, and was larger than its class, went that day too, in `classes-and-layout.md`: one with a virtual base in it is laid out, and one which cannot be is warned of. Those which were here went on 2026-11-27: members which are hidden and declared on one line of the source, a nested class which is not public and has a base class, a member which is an object of a type extension, a member which is storage alone after one of a byte, and an array of a class whose record was larger than the class, in `classes-and-layout.md`; `operator=` through a smart pointer, in `found-by-libraries-2.md`; and a function which takes an object of its own class by value, in `virtual-functions.md`.)
 
 ### Constants
 
@@ -50,10 +50,10 @@ These are left. Each is of something which the tool is not shown, or which the c
 
 ## 6. What a user of a binding lacks
 
-- **A `%newobject` result cannot be freed.** Since `aaed6e7` the `newfree` typemap is not written, and the result belongs to the caller: a `char*` of `strdup` with `%typemap (newfree) char * "free ($1);"` has no `free` in the binding, and neither has a `std::string*`. `up_li_attribute`'s tester turns the leak check off over two whole blocks for it. Bind a function which frees the result, or at least warn (863) where a `newfree` typemap is dropped.
-- A `ret` typemap of an interface file is looked up and never written (older).
-- The arrays `const char s[] = "";`, `= {}`, of `bool` and of an enumeration are not given their values.
-- `char16_t` and `char32_t` are not known types: a function which takes one is left out, with a warning, and so is `const char16_t mark = u'c';`. Ada has `interfaces.C.char16_t` and `char32_t` for them.
+(Three which were here went on 2026-11-28: the result of a `%newobject` function, which `free_<function>` now frees, and the `ret` typemap, in `wrapper-and-library.md`; and the arrays of truth values and of an enumeration, of empty braces and of the empty string, in `constants-and-variables.md`.)
+
+- `char16_t` and `char32_t` are not known types: a function which takes one is left out, with a warning, and so is `const char16_t mark = u'c';`; a structure with a member of one is bound with that member left out, and warning 862. Ada has `interfaces.C.char16_t` and `char32_t` for them. Each wants the typemaps which `wchar_t` has (its `ctype`, `in` and `out` are of 2026-11-28), its types in the tables of `ada_language-forge.adb`, and its pointer types in `swig.pointers`, whose copy in cBound must follow.
+- An object of a class with no virtual destructor, which C++ made with `new`, has nothing in the binding which frees it, unless the function which gave it is marked `%newobject` (which binds `free_<function>`): `destruct` of such a class destructs the object where it is, as `destruct_0` does, and frees nothing. A procedure which destructs and frees, in the package of each such class, would serve a library whose interface marks nothing.
 
 ## 7. The test suite
 

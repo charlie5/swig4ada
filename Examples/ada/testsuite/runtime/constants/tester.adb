@@ -185,6 +185,23 @@ begin
       check (the_quoted'Length = 4,                                 "and the second is prefixed");
    end characters_which_are_escaped;
 
+   further_Arrays :
+   begin
+      --  (Until 2026-11-28 each of these was left out, with a warning.)
+      --
+      check ((for all i in switches'Range => switches (i) = c_switches (int (i))) and switches (0) /= 0 and switches (1) = 0,
+                                                                     "an array of truth values is given its value");
+      check ((for all i in levels'Range => levels (i) = c_levels (int (i))),   "and so is an array of an enumeration");
+      check (levels (0) = High and levels (1) = Low and levels (2) = Middle,   "whose element which the value does not give is that of zero");
+      check ((for all i in ladder'Range (1) => (for all j in ladder'Range (2) => ladder (i, j) = c_ladder (int (i), int (j)))),
+                                                                     "one of two dimensions");
+      check (lowest = Low and lowest = c_lowest,                     "a constant of a literal which is below zero is given its value");
+      check (nothing (0) = 0 and nothing (1) = 0 and nothing'Length = 2,   "an array whose value is empty braces is all zero");
+      check (no_reals (0) = 0.0 and no_reals (1) = 0.0,              "of real numbers too");
+      check (no_text'Length = 1 and no_text (0) = nul,               "an array whose value is the empty string is its nul");
+      check (blank'Length = 3 and (for all Each of blank => Each = nul),   "and one of a given length is all nul");
+   end further_Arrays;
+
    enumerations_whose_names_differ_only_in_Case :
    begin
       --  (Until 2026-11-28 both were declared by the one name of Ada, and the spec did not compile.)

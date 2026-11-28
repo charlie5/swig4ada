@@ -2,9 +2,12 @@ with
      directives.Binding,
      directives.Sensor,
      directives.Reading,
+     directives.Token,
+     directives.Press,
+     directives.Tally,
 
      swig,
-     interfaces.C,
+     interfaces.C.Strings,
 
      Checks;
 
@@ -76,6 +79,53 @@ begin
       check (sum_bytes (Data (0)'unchecked_Access, 3) = 230,        "a parameter whose typemap is applied from another type");
       check (checked (5) = 5,                                       "a plain function among them");
    end others_directives;
+
+   new_Objects :
+   declare
+      use type interfaces.C.Strings.chars_ptr;
+      use type Token.Pointer;
+
+      the_Text  : constant interfaces.C.Strings.chars_ptr := new_text (4);
+      a_Text    : constant interfaces.C.Strings.chars_ptr := new_text;
+      the_Token : constant Token.Pointer                  := new_token (7);
+      the_Press : aliased  Press.Item                     := Press.construct;
+   begin
+      --  The address sanitizer, which each case is run under, fails the case for an object which is not freed, and for
+      --  one which is freed otherwise than it was made. (Until 2026-11-28 the 'newfree' typemap of such a function was
+      --  dropped, and the binding had nothing which frees its result.)
+      --
+      check (String'(interfaces.C.Strings.Value (the_Text)) = "aaaa",   "a function which '%newobject' marks gives its caller a new string");
+      free_new_text (the_Text);
+      free_new_text (a_Text);
+      check (True,                                                  "which 'free_<function>' frees as its typemap says, whichever form made it");
+
+      check (the_Token.number = 7 and tokens_alive = 1,             "and one gives a new object of a class");
+      free_new_token (the_Token);
+      check (tokens_alive = 0,                                      "which a typemap of the interface file deletes");
+
+      declare
+         Printed : constant interfaces.C.Strings.chars_ptr := Press.print (the_Press);
+         Stamped : constant interfaces.C.Strings.chars_ptr := Press.stamp;
+      begin
+         check (String'(interfaces.C.Strings.Value (Printed)) = "a" and String'(interfaces.C.Strings.Value (Stamped)) = "aaaaa",
+                                                                    "a member function and a static one give new strings");
+         Press.free_print (Printed);
+         Press.free_stamp (Stamped);
+         check (the_Press.made = 1,                                 "each of which has its own procedure in the package of its class");
+      end;
+
+      declare
+         use type Tally.Pointer;
+         the_Tally : constant Tally.Pointer := new_tally;
+      begin
+         --  (A first form of the procedure ran what the core gives for the typemap, which for such a class is the
+         --  code that adds the reference: it added a second, and the object was never freed.)
+         --
+         check (the_Tally.references = 1 and tallies_alive = 1,     "a new object of a class which is counted has a reference for its caller");
+         free_new_tally (the_Tally);
+         check (tallies_alive = 0,                                  "which its procedure gives back, and the object deletes itself");
+      end;
+   end new_Objects;
 
    finish;
 end Tester;

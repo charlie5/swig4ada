@@ -55,6 +55,12 @@ const int    open_grid  [][2]     = {1, 2, 3};
 const int    flat_cube  [2][2][2] = {{1, 2, {3, 4}}, 5};
 const double real_grid  [2][2]    = {1.5, 2.5, 3.5};
 
+const bool   switches [3]         = { true, false, true };    /* An array of truth values.                       */
+const int    nothing  [2]         = {};                       /* Empty braces: each element is zero.             */
+const double no_reals [2]         = {};
+const char   no_text  []          = "";                       /* The empty string, which is its nul alone.       */
+const char   blank    [3]         = "";
+
 const char   slashes [2]          = { '\\', 'a' };                /* A backslash, which is written with another, */
 const char   quoted  [4]          = { 'b', '\\', '\'', 'c' };      /* and a quote after one.                      */
 
@@ -67,6 +73,10 @@ enum Octals       { Eighth = 010, Ninth, Sixteenth = 020 };                     
 enum Marks        { Comma = ',', Newline = '\n', Capital = 'A', After, Escaped = '\x43' + 1 };     // values which are characters
 enum shade        { dark, dim };                                                                    // two whose names differ only in case:
 enum Shade        { Light, Bright = 5 };                                                            // the later is suffixed
+
+const Level  levels   [3]         = { High, Low };            /* Arrays of an enumeration, with a literal below zero, */
+const Level  ladder   [2][2]      = { { Low, Middle }, { Top } };     /* whose elements which are not given are 'Middle'. */
+const Level  lowest               = Low;                      /* And a constant of that literal.                      */
 
 struct Limits {
   enum Kind { Soft, Hard = 3 };
@@ -122,6 +132,10 @@ inline int         c_mixed_grid (int i, int j)          { return mixed_grid [i][
 inline int         c_open_grid  (int i, int j)          { return open_grid  [i][j]; }
 inline int         c_flat_cube  (int i, int j, int k)   { return flat_cube  [i][j][k]; }
 inline double      c_real_grid  (int i, int j)          { return real_grid  [i][j]; }
+inline bool        c_switches   (int i)                 { return switches [i]; }
+inline Level       c_levels     (int i)                 { return levels   [i]; }
+inline Level       c_ladder     (int i, int j)          { return ladder   [i][j]; }
+inline Level       c_lowest     ()                      { return lowest; }
 inline char        c_slashes    (int i)                 { return slashes [i]; }
 inline char        c_quoted     (int i)                 { return quoted  [i]; }
 inline Shade       brighter     (shade s)               { return s == dim ? Bright : Light; }

@@ -21,3 +21,25 @@ typedef int (*Operation) (int, int);
 inline int           add        (int a, int b)              { return a + b; }
 inline int           apply      (Operation op, int a, int b)       { return op (a, b); }
 inline int           apply_raw  (int (*op) (int, int), int a, int b)  { return op (a, b); }
+
+/* A wide character is passed and returned by value, as any number is: to a function, to a constructor and to the
+   functions of a class. */
+
+inline wchar_t       after_wide (wchar_t c)                 { return (wchar_t) (c + 1); }
+inline int           wide_code  (wchar_t c)                 { return (int) c; }
+
+struct Glyph {
+  wchar_t sign;
+  int     step;
+  Glyph (wchar_t c, int n) : sign (c), step (n)             {}
+  wchar_t        stepped (wchar_t c) const                  { return (wchar_t) (c + step); }
+  static wchar_t first   ()                                 { return L'a'; }
+};
+
+/* A function with a 'ret' typemap, which the interface file gives, and which runs once the result has been given. */
+
+static int counted_returns = 0;
+
+inline int           counted         ()                     { return 7; }
+inline int           returns_counted ()                     { return counted_returns; }
+

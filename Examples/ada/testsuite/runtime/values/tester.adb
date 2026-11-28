@@ -1,6 +1,7 @@
 with
      values.Binding,
      values.Point,
+     values.Glyph,
 
      Callbacks,
 
@@ -62,6 +63,29 @@ begin
       check (apply     (Callbacks.multiply'Access, 3, 4) = 12,   "C++ calls an Ada function");
       check (apply_raw (Callbacks.multiply'Access, 5, 6) = 30,   "C++ calls an Ada function through a pointer type with no typedef");
    end functions_called_by_Cpp;
+
+   wide_Characters :
+   declare
+      the_Glyph : aliased Glyph.Item := Glyph.construct (wchar_t'Val (16#E9#), 2);
+   begin
+      --  (Until 2026-11-28 a wide character had no typemaps of its own, and was taken for a class: the wrapper took
+      --  a pointer where Ada gives the character, and read through the character as an address.)
+      --
+      check (wchar_t'Pos (after_wide (wchar_t'Val (97))) = 98,          "a wide character is passed by value, and returned");
+      check (wide_code (wchar_t'Val (16#20AC#)) = 16#20AC#,             "one which is beyond a byte among them");
+      check (wchar_t'Pos (the_Glyph.sign) = 16#E9# and the_Glyph.step = 2,   "a constructor takes one");
+      check (wchar_t'Pos (Glyph.stepped (the_Glyph, wchar_t'Val (97))) = 99,   "and so does a member function");
+      check (wchar_t'Pos (Glyph.first) = 97,                           "a static member function returns one");
+   end wide_Characters;
+
+   a_ret_Typemap :
+   begin
+      --  (Until 2026-11-28 the typemap was sought and never written.)
+      --
+      check (returns_counted = 0,                                      "a function with a 'ret' typemap has not been called");
+      check (counted = 7 and returns_counted = 1,                      "its typemap runs when it returns");
+      check (counted = 7 and returns_counted = 2,                      "each time");
+   end a_ret_Typemap;
 
    finish;
 end Tester;
