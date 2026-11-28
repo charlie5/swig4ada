@@ -1434,19 +1434,29 @@ An object of a class which can only be moved (it declares a move constructor, an
 constructor which can be used) cannot be copied: it is moved, and the object of the
 caller is left as its class leaves one which has been moved from.
 A class may be one which cannot be copied for what it holds, and declare neither
-constructor: one with a member which is a <tt>std::unique_ptr</tt>, a member of such a
-class, or a base class which is one.
-The tool does not see into what an interface does not show it, so the wrapper has the
-compiler say (<tt>std::is_copy_constructible</tt>): an object of such a class is copied
-where its class can be copied, and moved where it cannot.
-The compiler is asked only where the tool does not see that the type can be copied: of
-such a class of the interface, and of a type which the interface does not show at all,
-so that the wrapper of a function which takes one compiles, though the function is not
-bound until its type is shown.
+constructor: one with a member which is a <tt>std::unique_ptr</tt>, or a container of
+the standard library of them (a <tt>std::vector</tt> of <tt>std::unique_ptr</tt>), a
+member of such a class, or a base class which is one. An object of it is moved too.
+The tool knows these types of the standard library by their names, written with
+<tt>std</tt>, as an interface seldom shows them.
+A class which writes its own copy constructor is copied by it, whatever it holds.
+Of any other class which the tool does not see can be copied (one which holds a type
+that the interface does not show), the wrapper has the compiler say
+(<tt>std::is_copy_constructible</tt>): an object of it is copied where its class can be
+copied, and moved where it cannot. So it is of a type which the interface does not show
+at all, so that the wrapper of a function which takes one compiles, though the function
+is not bound until its type is shown.
+The argument of a class which is moved, or of which the compiler is asked, is
+constructed from the object of the caller, and nothing is assigned to it: the class need
+have no assignment.
 <tt>%apply SWIGTYPE MOVE { Crate c };</tt>, of <tt>swigmove.i</tt>, says of a parameter
-that it is moved, and is needed for a class whose copy constructor is declared and cannot
-be made (one with a member which is a <tt>std::vector</tt> of <tt>std::unique_ptr</tt>),
-which the compiler takes for one that can be copied.
+that it is moved. It is needed only for a class whose copy constructor is declared and
+cannot be made, which the compiler takes for one that can be copied, where the tool does
+not know what it holds: a container of another library of what is only moved, or one of
+the standard library which is written without <tt>std</tt>.
+</p>
+
+<p>
 A function which takes, by value, an object of a class which can be neither copied nor
 moved cannot be given an object of the caller.
 Where the class says so itself (it deletes its copy constructor and declares no move
@@ -1455,7 +1465,13 @@ which takes one; a virtual function which is left out keeps its place.
 So it is where the class is one for what it holds: a member, or a base class, which is
 such a class, or a type of the standard library which can be neither copied nor moved (a
 <tt>std::mutex</tt>, a <tt>std::atomic</tt>, a <tt>std::condition_variable</tt> and the
-like), which the tool knows by its name. Such a class is one which C++ constructs.
+like). And so it is of a class which holds what is only moved, and has no move
+constructor: C++ gives one only to a class which declares no destructor, no copy
+constructor and no assignment, so a class with a <tt>std::unique_ptr</tt> and a
+destructor is neither copied nor moved, unless it declares its move constructor.
+Such a class is one which C++ constructs.
+A copy constructor which a class leaves to C++ (<tt>= default</tt>) is left out, with a
+warning, where the class holds what cannot be copied: C++ deletes it, or cannot make it.
 Where what the class holds is a type which the interface does not show, and which is not
 of the standard library, the tool does not know it: the wrapper then does not compile,
 and says why (a static assertion). <tt>%ignore</tt> the function.

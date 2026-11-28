@@ -1,20 +1,28 @@
-example.h:191: Warning 861: Unable to bind the function 'fixture_id', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:197: Warning 861: Unable to bind a constructor of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:200: Warning 861: Unable to bind the function 'count' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:201: Warning 861: Unable to bind the function 'plain' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:204: Warning 861: Unable to bind the function 'held' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:206: Warning 861: Unable to bind the function 'spare' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:212: Warning 861: Unable to bind the function 'held' of class 'Vice', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:233: Warning 861: Unable to bind the function 'guarded_value', as its parameter 'g' is an object of class 'Guarded', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:234: Warning 861: Unable to bind the function 'tallied_value', as its parameter 't' is an object of class 'Tallied', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:235: Warning 861: Unable to bind the function 'vault_value', as its parameter 'v' is an object of class 'Vault', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:236: Warning 861: Unable to bind the function 'sealed_value', as its parameter 's' is an object of class 'Sealed', which can be neither copied nor moved, so that no object of the caller can be given to it.
-example.h:100: Warning 861: The member 'kept' of class 'Keeper' is a smart pointer to a type which is not known, so it only reserves its storage.
-example.h:228: Warning 862: The member 'count' of class 'Tallied' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-example.h:227: Warning 862: The member 'lock' of class 'Guarded' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-example.h:227: Warning 861: Unable to bind the type 'std::mutex', which is not known.
-example.h:228: Warning 861: Unable to bind the type 'std::atomic<(int)>', which is not known.
-example.h:184: Warning 861: Unable to bind the type 'Unseen', which is not known.
-example.h:184: Warning 861: Unable to bind the function 'unseen_number', as the type 'Unseen' of its parameter 'u' is not known.
-example.h:171: Warning 861: Unable to bind the function 'owned_number', as the type 'std::unique_ptr<(int)>' of its parameter 'p' is not known.
+example.h:192: Warning 861: Unable to bind the function 'fixture_id', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:198: Warning 861: Unable to bind a constructor of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:201: Warning 861: Unable to bind the function 'count' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:202: Warning 861: Unable to bind the function 'plain' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:205: Warning 861: Unable to bind the function 'held' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:207: Warning 861: Unable to bind the function 'spare' of class 'Bench', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:213: Warning 861: Unable to bind the function 'held' of class 'Vice', as its parameter 'f' is an object of class 'Fixture', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:234: Warning 861: Unable to bind the function 'guarded_value', as its parameter 'g' is an object of class 'Guarded', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:235: Warning 861: Unable to bind the function 'tallied_value', as its parameter 't' is an object of class 'Tallied', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:236: Warning 861: Unable to bind the function 'vault_value', as its parameter 'v' is an object of class 'Vault', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:237: Warning 861: Unable to bind the function 'sealed_value', as its parameter 's' is an object of class 'Sealed', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:282: Warning 861: Unable to bind the function 'ledger_sum', as its parameter 'l' is an object of class 'Ledger', which can be neither copied nor moved, so that no object of the caller can be given to it.
+example.h:292: Warning 861: Unable to bind the copy constructor of class 'Twin', which is left to C++ and cannot be made, as the class holds what cannot be copied.
+example.h:101: Warning 861: The member 'kept' of class 'Keeper' is a smart pointer to a type which is not known, so it only reserves its storage.
+example.h:292: Warning 861: The member 'owned' of class 'Twin' is a smart pointer to a type which is not known, so it only reserves its storage.
+example.h:229: Warning 862: The member 'count' of class 'Tallied' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+example.h:291: Warning 862: The member 'lock' of class 'Mover' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+example.h:228: Warning 862: The member 'lock' of class 'Guarded' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+example.h:228: Warning 861: Unable to bind the type 'std::mutex', which is not known.
+example.h:229: Warning 861: Unable to bind the type 'std::atomic<(int)>', which is not known.
+example.h:185: Warning 861: Unable to bind the type 'Unseen', which is not known.
+example.h:185: Warning 861: Unable to bind the function 'unseen_number', as the type 'Unseen' of its parameter 'u' is not known.
+example.h:172: Warning 861: Unable to bind the function 'owned_number', as the type 'std::unique_ptr<(int)>' of its parameter 'p' is not known.
+example.h:258: Warning 862: The member 'items' of class 'Listed' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+example.h:261: Warning 862: The member 'items' of class 'Ledger' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+example.h:262: Warning 862: The member 'items' of class 'Copier' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 example.i:1: Warning 862: Unable to lay out 'moves.Sealed' as C++ does, as the size of one of its members is not known, or its bases are not as its record has them. Its record may not match the layout of its class.
+example.i:1: Warning 862: Unable to lay out 'moves.Rack' as C++ does, as the size of one of its members is not known, or its bases are not as its record has them. Its record may not match the layout of its class.

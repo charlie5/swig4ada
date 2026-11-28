@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <mutex>
+#include <vector>
 #include <atomic>
 
 /* A buffer which owns its storage: it can be moved, and cannot be copied. */
@@ -240,3 +241,62 @@ inline int borrowed_value (Borrower b)    { return b.held; }
 
 inline Guarded* new_guarded  ()           { return new Guarded; }
 inline void     drop_guarded (Guarded* g) { delete g; }
+
+
+/* A class whose copy constructor is declared and cannot be made. A container of the standard library declares its
+   copy constructor whatever its elements are, so the compiler takes a vector of pointers which own their objects
+   for a type that can be copied, and likewise a class which holds one and declares nothing of how it is copied. The
+   tool is not shown the container, and knows it by its name: an object of such a class is moved, as is one of a
+   class which holds such a class or is derived from it. A class which holds one and declares a destructor is given
+   no move constructor by C++, so it can be neither copied nor moved, and its function is left out. One which
+   writes its own copy constructor is copied as it says. */
+
+typedef std::vector<std::unique_ptr<int> > Owned;
+
+inline void fill (Owned& items, int count)   { for (int i = 0;  i < count;  ++i)  items.push_back (std::unique_ptr<int> (new int (i))); }
+
+struct Listed         { Owned items;    int held;   Listed () : held (3) {} };
+struct Shelf          { Listed inner; };
+struct Rack : Listed  { int more;                   Rack   () : more (8) {} };
+struct Ledger         { Owned items;    int held;   Ledger () : held (4) {}   ~Ledger () {} };
+struct Copier         { Owned items;    int held;   Copier () : held (6) {}   Copier (const Copier& other) : held (other.held) {} };
+
+inline Listed* new_listed   (int count)   { Listed* l = new Listed;   fill (l->items, count);         return l; }
+inline Shelf*  new_shelf    (int count)   { Shelf*  s = new Shelf;    fill (s->inner.items, count);   return s; }
+inline Rack*   new_rack     (int count)   { Rack*   r = new Rack;     fill (r->items, count);         return r; }
+inline Copier* new_copier   (int count)   { Copier* c = new Copier;   fill (c->items, count);         return c; }
+
+inline int     listed_count (Listed* l)   { return (int) l->items.size (); }
+inline int     shelf_count  (Shelf*  s)   { return (int) s->inner.items.size (); }
+inline int     rack_count   (Rack*   r)   { return (int) r->items.size (); }
+inline int     copier_count (Copier* c)   { return (int) c->items.size (); }
+
+inline void    drop_listed  (Listed* l)   { delete l; }
+inline void    drop_shelf   (Shelf*  s)   { delete s; }
+inline void    drop_rack    (Rack*   r)   { delete r; }
+inline void    drop_copier  (Copier* c)   { delete c; }
+
+inline int     listed_sum   (Listed l)    { return l.held       + (int) l.items.size (); }
+inline int     shelf_sum    (Shelf  s)    { return s.inner.held + (int) s.inner.items.size (); }
+inline int     rack_sum     (Rack   r)    { return r.more       + (int) r.items.size (); }
+inline int     ledger_sum   (Ledger l)    { return l.held; }
+inline int     copier_sum   (Copier c)    { return c.held       + (int) c.items.size (); }     // Its copy has no items, as the class says.
+
+
+/* A class which is moved and to which nothing can be assigned: it declares its move constructor and no assignment,
+   and holds a mutex. Its argument is constructed in the wrapper from the object of the caller, and not assigned.
+   And a class which leaves its copy constructor to C++ ('= default') and holds a pointer which owns its object:
+   C++ deletes that constructor, which is left out, and the class is moved by the other. */
+
+struct Mover   { std::mutex lock;   int held;   Mover () : held (7) {}   Mover (Mover&& other) : held (other.held) { other.held = 0; } };
+struct Twin    { std::unique_ptr<int> owned;    Twin  () : owned (new int (2)) {}   Twin (const Twin&) = default;   Twin (Twin&&) = default; };
+
+inline Mover*  new_mover   ()             { return new Mover; }
+inline Twin*   new_twin    ()             { return new Twin; }
+inline int     mover_held  (Mover* m)     { return m->held; }
+inline bool    twin_owns   (Twin*  t)     { return t->owned.get () != 0; }
+inline void    drop_mover  (Mover* m)     { delete m; }
+inline void    drop_twin   (Twin*  t)     { delete t; }
+
+inline int     mover_sum   (Mover m)      { return m.held; }
+inline int     twin_sum    (Twin  t)      { return *t.owned; }

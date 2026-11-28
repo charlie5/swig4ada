@@ -11,6 +11,12 @@ with
      moves.Lender,
      moves.Guarded,
      moves.Borrower,
+     moves.Listed,
+     moves.Shelf,
+     moves.Rack,
+     moves.Copier,
+     moves.Mover,
+     moves.Twin,
      moves.Safe,
      moves.Carton,
      moves.Bench,
@@ -271,6 +277,61 @@ begin
 
       drop_guarded (the_Guarded);
    end what_holds_a_Lock;
+
+   what_holds_a_Container_of_Owners :
+   declare
+      the_Listed : constant Listed.Pointer := new_listed (2);
+      the_Shelf  : constant Shelf .Pointer := new_shelf  (3);
+      the_Rack   : constant Rack  .Pointer := new_rack   (4);
+      the_Copier : constant Copier.Pointer := new_copier (5);
+   begin
+      --  'Listed' holds a vector of pointers which own their objects. The compiler says that it can be copied, as the
+      --  copy constructor of a vector is declared whatever its elements are, and cannot make the copy. The tool
+      --  knows the vector by its name, and moves. (Until 2026-11-29 the compiler was asked, and the wrapper copied
+      --  and did not compile, unless the interface file said that the parameter is moved.)
+      --
+      check (listed_sum (the_Listed.all) = 3 + 2,      "a class which holds a vector of owning pointers is passed by value");
+      check (listed_count (the_Listed)   = 0,          "and is moved: the object of the caller has no items left");
+
+      check (shelf_sum (the_Shelf.all)   = 3 + 3,      "so is a class which holds such a class");
+      check (shelf_count (the_Shelf)     = 0,          "which is moved too");
+
+      check (rack_sum (the_Rack.all)     = 8 + 4,      "and a class which is derived from one");
+      check (rack_count (the_Rack)       = 0,          "which is moved too");
+
+      --  'Copier' writes its own copy constructor, so it is copied as it says: its copy has no items, and the object
+      --  of the caller keeps its own. 'Ledger' declares a destructor, so C++ gives it no move constructor: its
+      --  function is left out (the warnings of this case).
+      --
+      check (copier_sum (the_Copier.all) = 6 + 0,      "a class which writes its own copy constructor is copied by it");
+      check (copier_count (the_Copier)   = 5,          "and the object of the caller is as it was");
+
+      drop_listed (the_Listed);
+      drop_shelf  (the_Shelf);
+      drop_rack   (the_Rack);
+      drop_copier (the_Copier);
+   end what_holds_a_Container_of_Owners;
+
+   what_has_no_Assignment :
+   declare
+      the_Mover : constant Mover.Pointer := new_mover;
+      the_Twin  : constant Twin .Pointer := new_twin;
+   begin
+      --  Nothing can be assigned to a 'Mover', which declares its move constructor alone and holds a mutex: its
+      --  argument is constructed in the wrapper. (The wrapper assigned to it, and did not compile.)
+      --
+      check (mover_sum (the_Mover.all) = 7,            "a class which is moved and has no assignment is passed by value");
+      check (mover_held (the_Mover)    = 0,            "and is moved, by its own constructor");
+
+      --  The copy constructor of 'Twin' is left to C++, which deletes it for the pointer that the class holds: it
+      --  is left out (a warning of this case), and the class is moved by its other constructor.
+      --
+      check (twin_sum (the_Twin.all)   = 2,            "a class whose copy constructor C++ deletes is passed by value");
+      check (twin_owns (the_Twin) = swig.bool'Val (0), "and is moved: its pointer owns nothing now");
+
+      drop_mover (the_Mover);
+      drop_twin  (the_Twin);
+   end what_has_no_Assignment;
 
    finish;
 end Tester;
