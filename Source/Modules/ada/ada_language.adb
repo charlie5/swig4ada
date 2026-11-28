@@ -4254,14 +4254,14 @@ is
    --  '%apply SWIGTYPE SWIG_ADA_MOVE_ONLY { Class };' would give one):
    --
    --    - a class which says itself that it can only be moved ('declared_Passing') is moved;
-   --    - a class of which the tool does not see that it can be copied ('is_seen_to_be_copied': one which holds a
-   --      'std::unique_ptr'), and an instance of a template of the interface which no '%template' names, is copied
-   --      where the compiler says that it can be, and moved else ('SWIGTYPE SWIG_ADA_MOVE_UNLESS_COPIED', which
-   --      asks 'std::is_copy_constructible');
+   --    - a type of which the tool does not see that it can be copied ('is_seen_to_be_copied': a class which holds a
+   --      'std::unique_ptr', an instance of a template which no '%template' names, a type which the interface does
+   --      not show) is copied where the compiler says that it can be, and moved else ('SWIGTYPE
+   --      SWIG_ADA_MOVE_UNLESS_COPIED', which asks 'std::is_copy_constructible');
    --    - any other is copied, by the typemap which it has.
    --
-   --  The compiler is not asked of every class, so that the wrapper of a function whose class is plainly copied is
-   --  as it was. (Until 2026-11-27 the wrapper of a function which takes an object that can only be moved copied it,
+   --  The compiler is not asked of a class which the tool sees can be copied, so that the wrapper of a function whose
+   --  class is plainly copied is as it was. (Until 2026-11-27 the wrapper of a function which takes an object that can only be moved copied it,
    --  and did not compile, unless the interface file said that the parameter is moved; and until 2026-11-28 so did
    --  that of a function which takes one of a class which cannot be copied for what it holds.)
    --
@@ -4328,31 +4328,33 @@ is
                                                                                                                                                       else "asked")));
                   end if;
 
-                  --  A type which the interface does not show at all (it has no node) is left as it is: nothing is
-                  --  known of it, its function is not bound, and to ask the compiler of each such type would change
-                  --  the wrappers of what is bound today (those of cBound among them).
+                  --  Of a type which is no class of the interface the compiler is asked too, unless the tool sees
+                  --  that it can be copied (a number, an enumeration, a pointer through a typedef): an instance of
+                  --  a template which no '%template' names, and a type which the interface does not show at all
+                  --  ('std::unique_ptr<int>' with no 'std_unique_ptr.i', or a class of a header which the tool is
+                  --  not given). The function which takes one is not bound, and its wrapper must compile all the
+                  --  same. (Until 2026-11-28 a type which is not shown was left as it was, so that the wrappers of
+                  --  cBound did not change; its wrapper copied, and did not compile where the type cannot be.)
                   --
-                  if the_Class /= null
-                  then
-                     declare
-                        Passed : constant String := (if is_Class then Attribute (the_Class, "ada:passed")
-                                                                 else "asked");     -- An instance of a template, which no '%template' names.
-                        Target : constant String := (if is_Class then Attribute (the_Class, "name")
-                                                                 else +doh_Item (Plain));
-                     begin
-                        --  A type is given its typemap once, and is not sought again.
-                        --
-                        if         Passed in "moved" | "asked"
-                          and then not Self.given_a_Passing.contains (+Target)
-                          and then is_copied_by_Default (the_Parameter)
-                        then
-                           apply ((if Passed = "moved" then "SWIG_ADA_MOVE_ONLY" else "SWIG_ADA_MOVE_UNLESS_COPIED"),
-                                  to => Target);
+                  declare
+                     Passed : constant String := (if    is_Class                                 then Attribute (the_Class, "ada:passed")
+                                                  elsif is_seen_to_be_copied (Self, Plain, null) then "copied"
+                                                  else                                                "asked");
+                     Target : constant String := (if is_Class then Attribute (the_Class, "name")
+                                                              else +doh_Item (Plain));
+                  begin
+                     --  A type is given its typemap once, and is not sought again.
+                     --
+                     if         Passed in "moved" | "asked"
+                       and then not Self.given_a_Passing.contains (+Target)
+                       and then is_copied_by_Default (the_Parameter)
+                     then
+                        apply ((if Passed = "moved" then "SWIG_ADA_MOVE_ONLY" else "SWIG_ADA_MOVE_UNLESS_COPIED"),
+                               to => Target);
 
-                           Self.given_a_Passing.insert (+Target);
-                        end if;
-                     end;
-                  end if;
+                        Self.given_a_Passing.insert (+Target);
+                     end if;
+                  end;
                end;
             end if;
          end;
