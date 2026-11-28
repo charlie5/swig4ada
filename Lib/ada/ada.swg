@@ -724,6 +724,15 @@
 
 
 
+// - a wide character is passed and returned by value, as any number is. (Until 2026-11-28 it had no typemaps of its
+//   own, and was taken for a class: the wrapper took a pointer to it, where Ada gives the character itself, so that a
+//   function which takes one by value read through the character as an address.)
+
+%typemap (ctype)                          wchar_t              "wchar_t"
+%typemap (in)                             wchar_t              %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            wchar_t              %{ $result = $1; %}
+
+
 // tbd: use single typemap with multiple types
 //
 %typemap (out)                            bool                 %{ $result = $1; %}     

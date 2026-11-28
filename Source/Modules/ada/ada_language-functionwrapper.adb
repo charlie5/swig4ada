@@ -565,9 +565,11 @@ begin
 
          procedure write_the_remaining_Cleanup
          --
-         --  The 'ret' typemap of the result.
+         --  The 'ret' typemap of the result, which the interface file gives, and which runs once the result has been
+         --  given: it is written as it is, so one which frees the result frees what the caller has been given.
          --
-         --  The 'newfree' typemap of a result which '%newobject' marks is not written: it frees the result once the other
+         --  The 'newfree' typemap of a result which '%newobject' marks is not written here ('bind_what_frees_its_Result'
+         --  makes it the body of a procedure which the caller calls): it frees the result once the other
          --  languages have copied it into an object of their own ('delete $1;' of '%attributestring', '%typemap (newfree)
          --  char *' of an input), and the Ada result is the pointer itself, which the caller is given and owns. Until
          --  later on 2026-11-27 it was written, and the wrapper returned what it had freed ('char_strings'' 'GetNewCharString').
@@ -604,9 +606,20 @@ begin
                                                                                              const_String (-"result"),
                                                                                              null));
                begin
+                  --  It is written after the result has been given, ahead of the return. (Until 2026-11-28 it was sought
+                  --  and never written.) Where the result is constructed in the object of the caller the wrapper has no
+                  --  'result' for it to name, and it is left out, with a warning.
+                  --
                   if the_typeMap /= ""
                   then
-                     dlog ("CLEANUP '" & (+the_typeMap) &  "'");
+                     if         built_in_Place
+                       and then not has_exception_Code
+                     then
+                        warn (Unsupported,   "The 'ret' typemap of the function '" & sym_Name
+                                           & "' is not written, as its result is constructed in the object of the caller.");
+                     else
+                        print_to (wrapper_Code, the_typeMap & NL);
+                     end if;
                   end if;
                end;
             end if;
@@ -672,6 +685,8 @@ begin
                   Self.current_Module.C.new_c_Declarations.append (the_new_Function.all'Access);
 
                   Self.prior_c_Declaration := the_new_Function.all'Access;
+
+                  bind_what_frees_its_Result (Self, the_Node, the_new_Function);     -- Where it gives a new object, and the interface says how it is freed.
                end;
             end if;
 
@@ -689,7 +704,12 @@ begin
                                                                      else Self.accessor_member_Name),
                                                        Self.current_c_Class.nameSpace.all'Access,
                                                        is_Destructor => False);
-                  pragma Unreferenced (the_Accessor);
+
+                  if not is_Setter
+                  then   -- What the 'get' function makes anew is freed as the interface says ('%attributeval', whose function
+                         -- gives a new object of the value which it returns).
+                     bind_what_frees_its_Result (Self, the_Node, the_Accessor);
+                  end if;
                end;
             end if;
          end add_to_the_Model;

@@ -30,6 +30,7 @@ is
                                    Package_namespace     => null,
                                    wrapper_Symbols       => <>,
                                    given_a_Passing       => <>,
+                                   results_Freed         => <>,
                                    imported_Classes_defined_here => <>,
                                    name_Map_of_module    => <>,
                                    Module_core           => <>,

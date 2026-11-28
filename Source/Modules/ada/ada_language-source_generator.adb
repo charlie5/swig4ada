@@ -381,6 +381,26 @@ is
 
 
 
+   function element_Type_of (the_Type : in ada_Type.view) return ada_Type.view
+   --
+   --  The type of the elements of an array type, of however many dimensions, as it is named or through a subtype.
+   --
+   is
+   begin
+      if the_Type.all in an_Array_class
+      then
+         return an_Array_view (the_Type).element_Type;
+
+      elsif the_Type.all in ada_Type.a_subType.item'Class
+      then
+         return element_Type_of (subType_view (the_Type).base_Type);
+      else
+         return the_Type;
+      end if;
+   end element_Type_of;
+
+
+
    function by_Number (the_Type : in ada_Type.view) return String
    --
    --  The attribute which gives a value of an enumeration by its number: ''Enum_Val', by its representation, or
@@ -3174,9 +3194,21 @@ is
                                 & "'Size / interfaces.C.char'Size");
                      elsif      the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
                        and then the_Value'Length > 0
-                       and then (for all Each of the_Value => Each in '0' .. '9')
-                     then   -- A constant of an enumeration type, whose value is known by its representation.
+                       and then (for all Each of the_Value (the_Value'First + (if the_Value (the_Value'First) = '-' then 1 else 0) .. the_Value'Last)
+                                 => Each in '0' .. '9')
+                       and then the_Value /= "-"
+                     then   -- A constant of an enumeration type, whose value is known by its representation, which may be below zero.
                         append (spec_Source,  " := " & the_Variable.my_Type.qualified_Name & by_Number (the_Variable.my_Type) & " (" & the_Value & ")");
+
+                     elsif Index (the_Variable.Value, the_enumeration_Marker) /= 0
+                     then   -- An array of an enumeration: each element is given by its number, of the type of the elements.
+                        declare
+                           the_Element : constant ada_Type.view    := element_Type_of (the_Variable.my_Type);
+                           its_Value   :          unbounded_String := the_Variable.Value;
+                        begin
+                           replace_All (its_Value, the_enumeration_Marker, to_String (the_Element.qualified_Name) & by_Number (the_Element));
+                           append (spec_Source,  " := " & its_Value);
+                        end;
                      else
                         append (spec_Source,  " := " & the_Variable.Value);
                      end if;

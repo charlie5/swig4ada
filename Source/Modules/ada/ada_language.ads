@@ -173,6 +173,14 @@ private
 
 
 
+   the_enumeration_Marker : constant String := "$element'by_number";
+   --
+   --  What stands, in the value of an array of an enumeration, for the name of the Ada type of its elements and the
+   --  attribute which gives a value of that type by its number ('x.Hue'Enum_Val'). The module writes the value while
+   --  it gathers the declarations, and the Ada model names the type later, so the source generator puts it in.
+
+
+
    ------------------
    --- namespace_Sets
    --
@@ -259,6 +267,7 @@ private
 
          wrapper_Symbols      : namespace_Sets.Set;         -- The names of the functions which the module itself adds to the wrapper file.
          given_a_Passing      : namespace_Sets.Set;         -- The types which the module has given the typemap that moves an object which is passed by value, or asks.
+         results_Freed        : namespace_Sets.Set;         -- The functions, each by its class, name and type of result, for which a procedure that frees a result is bound.
 
          a_Namespaces      : namespace_sets.Set;                 -- TODO: Make a hashed set, as length ordering is no longer important.
 

@@ -323,6 +323,7 @@ is
    function  passed_by_Value            (the_Parameter : in Node_Pointer;   the_Object : in String) return String;
    procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer);
    function  what_cannot_be_given       (Self : access Item;   the_Function : in Node_Pointer) return String;
+   procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
 
    overriding
    function top (Self : access Item;
@@ -606,6 +607,14 @@ is
       --  which the value does not give are zero, as in C. A value which leaves out the braces of a dimension within fills
       --  its rows in order, as in C (later on 2026-11-27). An element of another type is not worked out.
       --
+      --  An array of truth values, and one of an enumeration, are given their values too, and so are one whose value
+      --  is empty braces ('const int none [2] = {};', each element of which is zero) and one whose value is the empty
+      --  string ('const char empty [] = "";', which is its nul alone). (Until 2026-11-28 each was left out, with a
+      --  warning.) An element of an enumeration is written by its number, of a type which the Ada model names later:
+      --  'the_enumeration_Marker' stands for that type and the attribute which gives a value of it by its number, and
+      --  the source generator puts them in its place. An element which the value does not give is zero, which an
+      --  enumeration must then have a literal for.
+      --
       is
          use type c_Type.a_c_type_Kind;
 
@@ -629,10 +638,23 @@ is
             Name : constant String := to_String (the_Element.Name);
          begin
             if        the_Element.is_an_Integer
-              or else Name in "signed char" | "unsigned char" | "char"
+              or else Name in "signed char" | "unsigned char" | "char" | "bool"
               or else the_Element.is_a_Real
             then
                return number_Value (Self, Text, of_Type => the_Element);     -- Of the type of the element, as C converts it.
+
+            elsif the_Element.c_type_Kind = c_Type.Enum
+            then
+               declare
+                  its_Number : constant String := enum_Value (Self, the_Element, Text);
+               begin
+                  if its_Number = ""
+                  then
+                     raise Constraint_Error;     -- A number which no literal of the enumeration has is no value of its Ada type.
+                  end if;
+
+                  return the_enumeration_Marker & " (" & its_Number & ")";
+               end;
             else
                raise Constraint_Error;
             end if;
@@ -659,19 +681,27 @@ is
             elsif the_Element.is_a_Real
             then
                return "0.0";
+
+            elsif the_Element.c_type_Kind = c_Type.Enum
+            then
+               return element_Value ("0");     -- Which raises where the enumeration has no literal of zero.
             else
                return "0";
             end if;
          end zero_of;
 
-         function closed (Elements : in String;   Count : in Positive;   Bound : in Integer;   Dimension : in Positive) return String
+         function closed (Elements : in String;   Count : in Natural;   Bound : in Integer;   Dimension : in Positive) return String
          --
          --  The aggregate of the elements which are given, of a dimension whose upper bound is 'Bound', with zeros for those
          --  which are not.
          --
          is
          begin
-            if Count < Bound + 1
+            if Count = 0     -- Empty braces, of an array whose length is given.
+            then
+               return "(others => " & zero_of (Dimension) & ")";
+
+            elsif Count < Bound + 1
             then
                return "(" & Elements & ", others => " & zero_of (Dimension) & ")";
 
@@ -685,8 +715,8 @@ is
 
          function items_of (Text : in String) return String_Vector
          --
-         --  The items of a value in braces ('{1, {2, 3}, 4}' gives '1', '{2, 3}' and '4'), each trimmed. Raises where it is
-         --  not in braces, holds a string or an empty item, or has no item.
+         --  The items of a value in braces ('{1, {2, 3}, 4}' gives '1', '{2, 3}' and '4'), each trimmed, and none for
+         --  empty braces. Raises where it is not in braces, or holds a string or an empty item.
          --
          is
             Trimmed  : constant String := ada.Strings.fixed.Trim (Text, ada.Strings.Both);
@@ -753,11 +783,6 @@ is
                add_Item (Trimmed (First .. Trimmed'Last - 1));
             end if;
 
-            if Items.is_Empty
-            then
-               raise Constraint_Error;
-            end if;
-
             return Items;
          end items_of;
 
@@ -816,6 +841,11 @@ is
 
             if Bound = -1
             then
+               if Count = 0
+               then
+                  raise Constraint_Error;     -- An array of no length and no element, which C++ does not allow.
+               end if;
+
                Bound := Count - 1;
                the_Variable.array_Bounds.replace_Element (Dimension, Bound);
             end if;
@@ -858,7 +888,8 @@ is
                add (character_Value (Natural'Image (Character'Pos (Each))));
             end loop;
 
-            if Count /= Bound + 1     -- C leaves out the nul where the string fills the array ('char s [3] = "abc";').
+            if        Bound = -1             -- An array of no given length holds the nul, be it all that it holds ('char s [] = "";').
+              or else Count /= Bound + 1     -- C leaves out the nul where the string fills the array ('char s [3] = "abc";').
             then
                add ("interfaces.c.nul");
             end if;
@@ -1832,6 +1863,8 @@ is
                                                                    and then Attribute (the_Node, "feature:extend") = ""        -- A function which '%extend' adds is no member, and
                                                                    and then Attribute (overriding_Value, "feature:extend") = "");     -- neither overrides nor is overridden.
 
+         bind_what_frees_its_Result (Self, the_Node, the_new_Function);     -- Where the function gives a new object, and the interface says how it is freed.
+
          if         through_its_Wrapper
            and then not Self.current_c_Class.has_an_unknown_Base      -- Whose places are not known, so none can be held.
            and then not is_Overriding                                 -- One which overrides a function of the parent of the Ada type has its place.
@@ -1940,6 +1973,8 @@ is
             then
                Self.prior_c_Declaration := the_new_Function.all'Access;
             end if;
+
+            bind_what_frees_its_Result (Self, the_Node, the_new_Function);
          end;
       end if;
 
@@ -2680,6 +2715,150 @@ is
       Self.wrapper_Symbols.insert (the_Symbol);
       return the_Symbol;
    end wrapper_Symbol;
+
+
+
+   procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view)
+   --
+   --  A function which '%newobject' marks gives its caller a new object, which the caller then owns, and must free.
+   --  The interface says how, by the 'newfree' typemap of the result (the core has one for a 'char*', 'delete [] $1;'
+   --  in C++ and 'free ($1);' in C, and '%attributeval' one for what its function makes). The other languages run that
+   --  typemap in the wrapper, once they have copied the result into an object of their own. Ada is given the result
+   --  itself, so the typemap is not run there (see 'write_the_remaining_Cleanup' of 'functionWrapper'): it is the
+   --  body of a procedure 'free_<function>', beside the function, which takes a result of the function and frees it.
+   --
+   --  (Until 2026-11-28 the typemap was dropped, and nothing of the binding freed such a result: 'delete []' is not
+   --  what 'interfaces.C.Strings.free' does.) One is made for each name and type of result, so the forms of one
+   --  function share it.
+   --
+   --  Where the interface gives no such typemap, and the result is a pointer to a class which it shows, or to a string
+   --  of the standard library, the procedure deletes the object, as the other languages do through the object of
+   --  their own which then owns it ('delete $1;', and 'free ($1);' in C): '%attributeval' gives a new object of its
+   --  class so, with no typemap. A pointer to any other type has no procedure, as nothing says how it was made.
+   --  An object of a class whose objects are counted is given back, by the 'unref' feature of its class.
+   --
+   is
+      use type C.int;
+      use type c_Function.view;
+      use type c_Type.view;
+      use type SwigType_Pointer;
+
+      the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Node, "type"));
+   begin
+      if        the_Function = null
+        or else get_Attribute (the_Node, "feature:new") = null
+        or else the_Type = null
+        or else the_Function.return_Type = null
+        or else not (        SwigType_isPointer   (the_Type) /= 0     -- What is given by value is no object which is freed.
+                     or else SwigType_isReference (the_Type) /= 0)
+      then
+         return;
+      end if;
+
+      declare
+         function what_frees_it return String
+         --
+         --  The code which frees the result, which it names 'result', as the wrapper of the function does, and as a
+         --  typemap may ('delete [] result;' of 'typemap_various'): the 'unref' feature of its class, where it has
+         --  one; or else its 'newfree' typemap; or else what deletes a new object of a class.
+         --
+         is
+            use type c_Type.a_c_type_Kind;
+
+            Pointee   : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Type)));
+            Unused    :          SwigType_Pointer with Unreferenced;
+            Sought    :          String_Pointer   with Unreferenced;
+            the_Class :          Node_Pointer;
+         begin
+            Unused := (if SwigType_isPointer (the_Type) /= 0 then SwigType_del_pointer   (Pointee)
+                                                             else SwigType_del_reference (Pointee));
+            the_Class := (if SwigType_issimple (SwigType_strip_qualifiers (Pointee)) /= 0 then class_Node_of (Pointee)
+                                                                                           else null);     -- A pointer to a pointer, say, is to no class.
+
+            --  An object of a class whose objects are counted ('%refobject', '%unrefobject') is not deleted: the
+            --  wrapper of the function has added a reference for the caller ('write_the_remaining_Cleanup'), which
+            --  the caller gives back. (The core puts the code which adds that reference ahead of the 'newfree'
+            --  typemap which it is asked for, so what it returns is not what frees: the typemap itself is the
+            --  attribute which the core leaves on the node.)
+            --
+            if         the_Class /= null
+              and then String'(+doh_Item (Swig_unref_call (the_Class))) /= ""
+            then
+               return   String'(+doh_Item (SwigType_lstr (the_Type, const_String (-"arg1")))) & " = result;" & NL     -- The core's code names
+                      & "  " & String'(+doh_Item (Swig_unref_call (the_Class)));                                       -- the object 'arg1'.
+            end if;
+
+            set_Attribute (doh_Node (the_Node), "tmap:newfree", "");
+            Sought := Swig_typemap_lookup (const_String (-"newfree"), the_Node, const_String (-"result"), null);
+
+            if Attribute (the_Node, "tmap:newfree") /= ""
+            then
+               return Attribute (the_Node, "tmap:newfree");
+            end if;
+
+            if SwigType_isPointer (the_Type) = 0
+            then
+               return "";
+            end if;
+
+            declare
+               Key       : constant unbounded_String := +as_a_standard_String (+doh_Item (SwigType_strip_qualifiers (Pointee)));
+               is_String : constant Boolean          :=          Self.swig_type_Map_of_c_type.contains (Key)
+                                                        and then Self.swig_type_Map_of_c_type.Element (Key).c_type_Kind = c_Type.standard_c_Type
+                                                        and then Self.swig_type_Map_of_c_type.Element (Key).is_constructed_by_Cpp;
+               is_Class  : constant Boolean          :=          the_Class /= null
+                                                        and then Attribute (the_Class, "nodeType") = "class"
+                                                        and then get_Attribute (the_Class, "allocate:private_destructor")         = null
+                                                        and then get_Attribute (the_Class, "allocate:deleted_default_destructor") = null;
+            begin
+               return (if    not (is_Class or is_String) then ""
+                       elsif Self.in_cpp_Mode            then "delete result;"
+                       else                                   "free (result);");
+            end;
+         end what_frees_it;
+
+         the_Code : constant String           := what_frees_it;
+         in_Class : constant Boolean          := Self.is_wrapping_Class /= 0;
+         the_Name : constant unbounded_String := "free_" & the_Function.Name;
+         Key      : constant unbounded_String :=   (if in_Class then Self.current_c_Class.Name else +"") & "::" & the_Name
+                                                 & " " & the_Function.return_Type.Name;
+      begin
+         if        the_Code = ""
+           or else Self.results_Freed.contains (Key)
+         then
+            return;
+         end if;
+
+         Self.results_Freed.insert (Key);
+
+         declare
+            the_Symbol : constant unbounded_String := wrapper_Symbol (Self, "ada_free_" & Attribute (the_Node, "wrap:name"));
+            the_Result : constant String           := +doh_Item (SwigType_lstr (the_Type, const_String (-"result")));     -- As the wrapper of the function holds it.
+            the_Freer  : constant c_Function.view  := c_Function.new_c_Function (the_Name,
+                                                                                 Self.name_Map_of_c_type.Element (+"void"));
+         begin
+            print_to (DOH_Pointer (Self.f_Ada),   (if Self.in_cpp_Mode then "extern ""C"" " else "")
+                                                & "void " & to_String (the_Symbol) & " (" & the_Result & ")" & NL
+                                                & "{"                                                       & NL
+                                                & "  " & the_Code                                           & NL
+                                                & "}"                                                       & NL & NL);
+
+            the_Freer.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Result",
+                                                                      the_Type => the_Function.return_Type));
+            the_Freer.link_Symbol   := the_Symbol;
+            the_Freer.is_in_Wrapper := True;
+            the_Freer.is_Static     := True;
+
+            if in_Class
+            then
+               Self.current_c_Class.nameSpace.add (the_Freer.all'Access);
+            else
+               Self.current_Module.C.new_c_Functions   .append (the_Freer);
+               Self.current_Module.C.new_c_Declarations.append (the_Freer.all'Access);
+            end if;
+         end;
+      end;
+   end bind_what_frees_its_Result;
 
 
 
@@ -4591,12 +4770,22 @@ is
          end if;
       end if;
 
-      if not (for all Each of to_String (the_Value) => Each in '0' .. '9')
-      then
-         return "";
-      end if;
+      --  The number is given in digits, with its sign where it is below zero ('enum Level { Low = -1, ... }'; until
+      --  2026-11-28 a number with a sign was taken for no number, and a constant of such a literal was left out).
+      --
+      declare
+         the_Text : constant String := to_String (the_Value);
+         Digit_1  : constant Natural := (if the_Text'Length > 0 and then the_Text (the_Text'First) = '-' then the_Text'First + 1
+                                                                                                         else the_Text'First);
+      begin
+         if        Digit_1 > the_Text'Last
+           or else not (for all Each of the_Text (Digit_1 .. the_Text'Last) => Each in '0' .. '9')
+         then
+            return "";
+         end if;
 
-      return to_String (the_Value);
+         return the_Text;
+      end;
    end enum_Value;
 
 
