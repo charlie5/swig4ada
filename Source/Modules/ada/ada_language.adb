@@ -1254,11 +1254,17 @@ is
                                         elsif the_Base in "short" | "unsigned short"                                        then 16
                                         elsif the_Base in "long"  | "unsigned long" | "long long" | "unsigned long long"    then 64
                                         else  0);
+
+               if the_Base in "unsigned char" | "bool" | "unsigned short" | "unsigned int" | "unsigned long" | "unsigned long long"
+               then
+                  new_c_Enum.enum_is_Unsigned;
+               end if;
             end;
          end if;
 
          Self.current_c_Enum        := new_c_Enum;
          Self.last_c_enum_rep_Value := -1;
+         Self.last_c_enum_is_Known  := True;
       end;
 
 
@@ -1341,11 +1347,13 @@ is
       declare
          enum_value_Text : constant unbounded_String := +Attribute (the_Node, "enumvalue");
          the_prior_Node  : constant doh_Node         := Self.current_c_Node;
+         is_Known        :          Boolean          := True;
       begin
          Self.current_c_Node := doh_Node (the_Node);     -- In whose scope its value is worked out, and is kept.
 
          if enum_value_Text = ""
-         then
+         then   -- One more than the literal before it, where that is known.
+            is_Known                   := Self.last_c_enum_is_Known;
             Self.last_c_enum_rep_Value := Self.last_c_enum_rep_Value + 1;
 
          else
@@ -1353,23 +1361,70 @@ is
                Self.last_c_enum_rep_Value := Value (integer_Value_of (Self, to_String (enum_value_Text)));
             exception
                when constraint_Error =>
-                  --  Such as a value which depends upon a template parameter. The next value is used, as it is for a literal
-                  --  given no value, which keeps the literals of the enumeration distinct.
+                  --  Such as the call of a function, or a value which depends upon a template parameter. The compiler
+                  --  alone knows it, so the literal is given no value here, nor are those after it which follow from
+                  --  it: the wrapper gives each its value, and the enumeration is an integer type, of which each is a
+                  --  constant ('c_Type.is_open_Enum'). (Until 2026-11-28 such a literal was given the next value in
+                  --  sequence, which was not its value, and so were those after it: 'enum Marks { One = twice (3), Two
+                  --  };' had 0 and 1, where C++ has 6 and 7.)
                   --
-                  Self.last_c_enum_rep_Value := Self.last_c_enum_rep_Value + 1;
+                  is_Known := False;
 
-                  warn (Value, "Unable to evaluate the value '" & enum_value_Text & "' of the enumeration literal '" & symName
-                             & "', which is given the value" & Self.last_c_enum_rep_Value'Image & ".");
+                  warn (Value,   "Unable to evaluate the value '" & enum_value_Text & "' of the enumeration literal '" & symName
+                               & "'. Its enumeration is bound as an integer type, and each literal as a constant of it, which"
+                               & " has its value from the wrapper where it is not known.");
             end;
          end if;
 
-         --  The value is kept by the name of the literal within its scope, as a literal of the same name may belong to
-         --  an enumeration of another scope.
-         --
-         note_the_Value (Self, plain_Name (the_Node), c_Expressions.to_Value (to_Integer (Self.last_c_enum_rep_Value)));
+         Self.last_c_enum_is_Known := is_Known;
 
-         Self.current_c_Enum.add_Literal (Name  => symName,
-                                          Value => to_Integer (Self.last_c_enum_rep_Value));
+         if is_Known
+         then
+            --  The value is kept by the name of the literal within its scope, as a literal of the same name may belong
+            --  to an enumeration of another scope.
+            --
+            note_the_Value (Self, plain_Name (the_Node), c_Expressions.to_Value (to_Integer (Self.last_c_enum_rep_Value)));
+
+            Self.current_c_Enum.add_Literal (Name  => symName,
+                                             Value => to_Integer (Self.last_c_enum_rep_Value));
+         else
+            --  A constant of the wrapper holds the value, of the type which the enumeration is bound as, unless a wrapper
+            --  cannot name the literal (it is of a class, and is not public).
+            --
+            declare
+               use type swig_Module.swig_Module_view;
+
+               is_Public  : constant Boolean := not (         Self.getCurrentClass /= null
+                                                     and then Self.cplus_Mode      /= swigMod.Dispatcher.Public);
+               the_Symbol : constant unbounded_String
+                 := (if is_Public then wrapper_Symbol (Self, "ada_literal_" & Attribute (the_Node, "value"))
+                                  else null_unbounded_String);
+               its_Type   : constant String
+                 := (case Self.current_c_Enum.enum_Size
+                     is
+                        when 8      => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned char"      else "signed char"),
+                        when 16     => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned short"     else "short"),
+                        when 64     => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned long long" else "long long"),
+                        when others => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned int"       else "int"));
+            begin
+               if         is_Public
+                 and then Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+               then
+                  print_to (DOH_Pointer (Self.f_Ada),
+                              (if Self.in_cpp_Mode then "extern ""C"" { extern const " else "const ")
+                            & its_Type & " " & to_String (the_Symbol)
+                            & " = (" & its_Type & ") (" & Attribute (the_Node, "value") & ");"
+                            & (if Self.in_cpp_Mode then " }" else "")
+                            & NL & NL);
+               end if;
+
+               Self.current_c_Enum.add_Literal (Name     => symName,
+                                                Value    => to_Integer (0),
+                                                is_Known => False,
+                                                Symbol   => the_Symbol);
+            end;
+         end if;
+
          Self.current_c_Node := the_prior_Node;
       end;
 
@@ -4021,6 +4076,11 @@ is
       loop
          if Each.Name = the_Literal
          then
+            if not Each.is_Known
+            then
+               raise Constraint_Error with "The value of the literal is not known.";
+            end if;
+
             the_Value := +Image (Each.Value);
             is_Found  := True;
          end if;
@@ -4031,9 +4091,11 @@ is
          the_Value := +Image (integer_Value_of (Self, value_Text));
 
          --  A number which no literal of the enumeration has is no value of the Ada type ('Mode g = Mode (0)', where
-         --  no literal is 0: until 2026-11-27 it was given as ''Enum_Val (0)', which raises when it is used).
+         --  no literal is 0: until 2026-11-27 it was given as ''Enum_Val (0)', which raises when it is used). It is
+         --  one of an enumeration which is bound as an integer type.
          --
-         if not (for some Each of of_Type.Literals => Image (Each.Value) = to_String (the_Value))
+         if         not of_Type.is_open_Enum
+           and then not (for some Each of of_Type.Literals => Image (Each.Value) = to_String (the_Value))
          then
             return "";
          end if;
@@ -4107,10 +4169,16 @@ is
          then
             return Image (the_Value.Whole);
 
-         elsif is_Real (as_Given)     -- A real number is written as it is worked out, and Ada rounds it to the type
-         then                         -- once, as C does.
+         elsif      is_Real (as_Given)                     -- A real number is written as it is worked out, and Ada rounds
+           and then the_Value.its_Type /= a_long_double    -- it to the type once, as C does, where the type is no wider.
+         then
             return Image (as_Given);
          else
+            --  A 'long double' is written as it is, with the digits which give it back. One which is worked out as a
+            --  'double' is not the number which the digits of the 'double' say ('const long double tenth = 0.1;' is
+            --  the 'double' nearest a tenth, where '1.00000000000000E-01', which was written until 2026-11-28, is
+            --  the 'long double' nearest it).
+            --
             return Image (the_Value);
          end if;
       end;

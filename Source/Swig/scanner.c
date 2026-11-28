@@ -1115,7 +1115,9 @@ static int look(Scanner *s) {
       else if ((c == 'f') || (c == 'F')) {
         return SWIG_TOKEN_FLOAT;
       } else if ((c == 'l') || (c == 'L')) {
-        Delitem(s->text, DOH_END);
+        /* swig4ada: the suffix is kept. Upstream takes it off ('Delitem(s->text, DOH_END);'), for the languages whose
+           numbers have none: the Ada module works the value out as C does, and a 'double' in an expression with a
+           'long double' ('0.1 + 1.0L') is then no longer told from one. */
         return SWIG_TOKEN_LONGDOUBLE;
       } else {
         retract(s, 1);
@@ -1256,7 +1258,9 @@ static int look(Scanner *s) {
       else if ((c == 'f') || (c == 'F')) {
         return SWIG_TOKEN_FLOAT;
       } else if ((c == 'l') || (c == 'L')) {
-        Delitem(s->text, DOH_END);
+        /* swig4ada: the suffix is kept. Upstream takes it off ('Delitem(s->text, DOH_END);'), for the languages whose
+           numbers have none: the Ada module works the value out as C does, and a 'double' in an expression with a
+           'long double' ('0.1 + 1.0L') is then no longer told from one. */
         return SWIG_TOKEN_LONGDOUBLE;
       } else {
         retract(s, 1);

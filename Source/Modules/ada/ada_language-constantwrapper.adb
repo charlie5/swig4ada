@@ -246,9 +246,9 @@ is
    --  it. One whose type is taken from its value (a '#define', which the core marks 'typefromvalue') has the value
    --  which C gives it, whatever the core takes its type for: the core types a number with no suffix as an 'int'
    --  ('#define F 0x80000000'), and an expression by one of its operands ('#define SH ((short) 30000 + (short)
-   --  30000)', which it takes for a 'short'). Such a constant keeps the type of the core where that holds the value,
-   --  and where it is an 'int', which Ada declares as a number of no type; otherwise it is of the type which C
-   --  gives the value.
+   --  30000)', which it takes for a 'short'). Such a constant is of the type which C gives its value ('SH' is an
+   --  'int'; until 2026-11-28 it kept the type of the core where that held the value), but where the core takes it
+   --  for an 'int', which Ada declares as a number of no type, and where it is a character alone.
    --
    is
       use c_Expressions;
@@ -295,11 +295,14 @@ is
 
       elsif     the_Declared.Kind /= a_known_Type
         or else the_Declared.its_Type = an_int
-        or else fits (as_Given, the_Declared.its_Type)
+        or else the_Declared.its_Type = as_Given.its_Type
+        or else (         the_Declared.its_Type = a_char                     -- A character alone, which is a 'char' of Ada as it is
+                 and then get_Attribute (the_Node, "stringval") /= null     -- of C++, though C takes it for an 'int'.
+                 and then fits (as_Given, a_char))
       then
          the_Value := as_Given;
 
-      else   -- The core takes the constant for one of a type which does not hold its value.
+      else   -- The core takes the constant for one of another type than C gives its value.
          declare
             its_Type : constant c_Type.view := model_Type_of (as_Given.its_Type);
          begin
@@ -331,7 +334,10 @@ is
             strip_c_integer_literal_qualifiers_in (as_Written);
             make_Real (as_Written);
 
-            value_Text := (if         is_a_plain_Number (to_String (as_Written))
+            value_Text := (if         the_Value.its_Type = a_long_double        -- A value which is made a 'long double' is written
+                             and then as_Given.its_Type /= a_long_double         -- as one: the digits of a 'double' are not its number.
+                           then +Image (the_Value)
+                           elsif      is_a_plain_Number (to_String (as_Written))
                              and then is_a_real_Literal (to_String (as_Written))
                            then as_Written
                            elsif is_Real (as_Given) then +Image (as_Given)       -- Which Ada rounds to the type once, as C does.

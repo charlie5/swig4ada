@@ -441,8 +441,6 @@ is
       the_type_Text    : unbounded_String := expression_Type;
       array_Multiplier : Positive         := 1;
 
-      required_sizeof_not_defined : exception;
-
       procedure replace_All (the_Text : in out unbounded_String;   Pattern : in String;   By : in String)
       is
          Place : Natural := Index (the_Text, Pattern);
@@ -499,11 +497,15 @@ is
          then
             return Bytes (the_Standard.its_Type) * array_Multiplier;
          else
-            log (+"Cannot determine size of " & new_expression_Type);
-            log ("Please add the following line to your swig interface file ('.i'), where <n> is the appropriate size");
-            log ( "%constant   int   sizeof_" & new_expression_Type & " = <n>;");
+            --  The size is not known (that of a class, say, or of a structure which is declared and not defined), so the
+            --  expression is refused, as whatever is not worked out is. An interface file may state the size. (Until
+            --  2026-11-28 an exception of its own was raised here, which nothing handled: 'enum { N = sizeof (struct
+            --  hidden) };' ended the run.)
+            --
+            dlog (+"The size of '" & new_expression_Type & "' is not known. An interface file may state it: '%constant int sizeof_"
+                  & new_expression_Type & " = <n>;'.");
 
-            raise required_sizeof_not_defined with "sizeof_" & to_String (new_expression_Type);
+            raise Constraint_Error with "The size of '" & to_String (new_expression_Type) & "' is not known.";
          end if;
       end;
    end sizeof_Value;
@@ -518,7 +520,6 @@ is
                       known_Values   : in value_Maps.Map;
                       Scope          : in String      := "";
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
-                      Reals_are      : in a_real_Type := a_double;
                       is_Cpp         : in Boolean     := True) return a_Value
    is
       Text  : constant String  := the_Expression;
@@ -987,7 +988,7 @@ is
          if is_Real
          then
             declare
-               the_Type : a_real_Type := Reals_are;     -- Unless its suffix says another.
+               the_Type : a_real_Type := a_double;     -- Unless its suffix says another.
                the_Real : Real;
             begin
                if    Place <= Text'Last and then Text (Place) in 'f' | 'F' then   the_Type := a_float;         Place := Place + 1;

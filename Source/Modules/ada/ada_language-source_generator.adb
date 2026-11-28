@@ -381,6 +381,21 @@ is
 
 
 
+   function by_Number (the_Type : in ada_Type.view) return String
+   --
+   --  The attribute which gives a value of an enumeration by its number: ''Enum_Val', by its representation, or
+   --  ''Val' of one which is written as an integer type ('is_Open'), whose values are their numbers.
+   --
+   is
+      the_Resolved : constant ada_Type.view := (if the_Type.resolved_Type /= null then the_Type.resolved_Type else the_Type);
+   begin
+      return (if         the_Resolved.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+                and then ada_Type.elementary.scalar.discrete.enumeration.view (the_Resolved).is_Open then "'Val"
+                                                                                                     else "'Enum_Val");
+   end by_Number;
+
+
+
    function is_Fitted (the_Record : in ada_Type.composite.a_record.view) return Boolean
    --
    --  True for a type extension whose record is written to be of the size of its class (see 'ada_Layout.fits_its_Class').
@@ -954,6 +969,55 @@ is
       package Sorter is new ada_Type.elementary.scalar.discrete.enumeration.enum_literal_Vectors.Generic_Sorting ("<");
 
    begin
+      if Self.is_Open
+      then
+         --  An enumeration with a literal whose value is not known (it is given by the call of a function, say, or
+         --  depends on a parameter of a template) is no enumeration type, whose values the spec must state: it is an
+         --  integer type of the size of the enumeration, and each literal a constant of it. One whose value is not
+         --  known is a constant of the wrapper, where the compiler gives it its value. (Until 2026-11-28 such a
+         --  literal was given the next value in sequence, which was not its value.)
+         --
+         declare
+            the_Integer : constant String
+              := (case Self.object_Size
+                  is
+                     when 8      => (if Self.is_Unsigned then "interfaces.Unsigned_8"  else "interfaces.Integer_8"),
+                     when 16     => (if Self.is_Unsigned then "interfaces.Unsigned_16" else "interfaces.Integer_16"),
+                     when 64     => (if Self.is_Unsigned then "interfaces.Unsigned_64" else "interfaces.Integer_64"),
+                     when others => (if Self.is_Unsigned then "interfaces.C.unsigned"  else "interfaces.C.int"));
+            the_Imports : unbounded_String;
+         begin
+            append (the_Source,   "   type " & Self.Name & " is new " & the_Integer & ";" & NL
+                                & "   --"                                                      & NL
+                                & "   --  An enumeration, a literal of which has a value that the compiler alone knows: it is an"  & NL
+                                & "   --  integer type, and each literal a constant of it, which the wrapper gives its value"       & NL
+                                & "   --  where none is given here."                                                              & NL
+                                & NL);
+
+            for Each of Self.Literals
+            loop
+               if Each.is_Known
+               then
+                  append (the_Source,  "   " & Each.Name & " : constant " & Self.Name & " := " & Image (Each.Value) & ";" & NL);
+
+               elsif Each.Symbol /= ""
+               then
+                  append (the_Source,  "   " & Each.Name & " : constant " & Self.Name & ";" & NL);
+                  append (the_Imports, "   pragma Import (C, " & Each.Name & ", """ & Each.Symbol & """);" & NL);
+               else
+                  append (the_Source,  "   --  '" & Each.Name & "' has a value which is not known, and a wrapper cannot name it." & NL);
+               end if;
+            end loop;
+
+            if the_Imports /= ""
+            then
+               append (the_Source,  NL & the_Imports);
+            end if;
+
+            return to_String (the_Source);
+         end;
+      end if;
+
       Sorter.sort (the_Literals);
 
       append (the_Source,  "   type " & Self.Name & " is (");
@@ -1486,7 +1550,7 @@ is
                      if the_Parameter.default_is_Literal
                      then   -- A literal of an enumeration, by its number, of the type as it is named above.
                         append (the_Source,   " := " & name_in (declaration_Package, the_Parameter.my_Type)
-                                            & "'Enum_Val (" & the_Parameter.Default & ")");
+                                            & by_Number (the_Parameter.my_Type) & " (" & the_Parameter.Default & ")");
 
                      elsif the_Parameter.default_is_Null
                      then   -- As the type of the parameter has it. One which has no null is given no default.
@@ -1804,8 +1868,17 @@ is
                      loop
                         if not (for some Prior in 1 .. Each - 1 => Element (the_Literals, Prior).Name = Element (the_Literals, Each).Name)
                         then
-                           append (the_Text,   NL & "   function " & Element (the_Literals, Each).Name & " return " & Self.Name
-                                             & " renames " & Self.base_Type.declaration_Package.qualified_Name & "." & Element (the_Literals, Each).Name & ";");
+                           if not the_Enumeration.is_Open
+                           then
+                              append (the_Text,   NL & "   function " & Element (the_Literals, Each).Name & " return " & Self.Name
+                                                & " renames " & Self.base_Type.declaration_Package.qualified_Name & "." & Element (the_Literals, Each).Name & ";");
+
+                           elsif      Element (the_Literals, Each).is_Known     -- Of an enumeration which is an integer type, a literal
+                             or else Element (the_Literals, Each).Symbol /= ""  -- is a constant, where it is declared at all.
+                           then
+                              append (the_Text,   NL & "   " & Element (the_Literals, Each).Name & " : " & Self.Name
+                                                & " renames " & Self.base_Type.declaration_Package.qualified_Name & "." & Element (the_Literals, Each).Name & ";");
+                           end if;
                         end if;
                      end loop;
 
@@ -3065,7 +3138,7 @@ is
                        and then the_Value'Length > 0
                        and then (for all Each of the_Value => Each in '0' .. '9')
                      then   -- A constant of an enumeration type, whose value is known by its representation.
-                        append (spec_Source,  " := " & the_Variable.my_Type.qualified_Name & "'Enum_Val (" & the_Value & ")");
+                        append (spec_Source,  " := " & the_Variable.my_Type.qualified_Name & by_Number (the_Variable.my_Type) & " (" & the_Value & ")");
                      else
                         append (spec_Source,  " := " & the_Variable.Value);
                      end if;

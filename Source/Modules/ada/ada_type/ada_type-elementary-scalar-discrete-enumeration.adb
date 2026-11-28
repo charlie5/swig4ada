@@ -23,14 +23,42 @@ is
    --  Attributes
    --
 
-   procedure add_Literal (Self : access Item;   Name  : in unbounded_String;
-                                                Value : in gmp.discrete.Integer)
+   procedure add_Literal (Self : access Item;   Name     : in unbounded_String;
+                                                Value    : in gmp.discrete.Integer;
+                                                is_Known : in Boolean          := True;
+                                                Symbol   : in unbounded_String := null_unbounded_String)
    is
       use enum_literal_Vectors;
    begin
-      append (Self.Literals, enum_Literal'(Name  => Name,
-                                           Value => Value));
+      append (Self.Literals, enum_Literal'(Name     => Name,
+                                           Value    => Value,
+                                           is_Known => is_Known,
+                                           Symbol   => Symbol));
    end add_Literal;
+
+
+
+   function is_Open (Self : access Item) return Boolean
+   is
+   begin
+      return (for some Each of Self.Literals => not Each.is_Known);
+   end is_Open;
+
+
+
+   procedure is_Unsigned (Self : access Item)
+   is
+   begin
+      Self.is_Unsigned := True;
+   end is_Unsigned;
+
+
+
+   function is_Unsigned (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_Unsigned;
+   end is_Unsigned;
 
 
 
@@ -120,8 +148,8 @@ is
 
       for Each in 1 .. Natural (Length (Self.Literals))
       loop
-         replace_Element (Self.Literals, Each, (Name  => to_ada_Identifier (Element (Self.Literals, Each).Name),
-                                                Value => Element (Self.Literals, Each).Value));
+         replace_Element (Self.Literals, Each, (Element (Self.Literals, Each) with delta
+                                                  Name => to_ada_Identifier (Element (Self.Literals, Each).Name)));
       end loop;
 
       correct_any_name_Clash:
@@ -153,7 +181,10 @@ is
 
          package Sorter is new enum_literal_vectors.generic_Sorting ("<" => less_than);
       begin
-         Sorter.sort (Self.Literals);
+         if not Self.is_Open     -- Whose literals are not all of a value which is known, and are kept as they are declared.
+         then
+            Sorter.sort (Self.Literals);
+         end if;
       end sort_Literals;
    end verify;
 

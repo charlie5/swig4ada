@@ -36,15 +36,28 @@ is
 
    type enum_Literal is
       record
-         Name  : unbounded_String;
-         Value : gmp.discrete.Integer;
+         Name     : unbounded_String;
+         Value    : gmp.discrete.Integer;
+         is_Known : Boolean := True;      -- Its value is worked out. Where it is not, this constant of the wrapper holds
+         Symbol   : unbounded_String;     -- it (none, where a wrapper cannot name the literal).
       end record;
 
    package enum_literal_Vectors is new ada.containers.Vectors (Positive, enum_Literal);
 
 
    procedure add_Literal                  (Self : access Item;   Name         : in unbounded_String;
-                                                                 Value        : in gmp.discrete.Integer);
+                                                                 Value        : in gmp.discrete.Integer;
+                                                                 is_Known     : in Boolean          := True;
+                                                                 Symbol       : in unbounded_String := null_unbounded_String);
+   function  is_Open                      (Self : access Item) return Boolean;
+   --
+   --  Whether a literal of the enumeration has a value which is not known. It is then written as an integer type, of
+   --  which each literal is a constant, as the values of an enumeration type of Ada must be stated.
+
+   procedure is_Unsigned                  (Self : access Item);
+   function  is_Unsigned                  (Self : access Item) return Boolean;
+   --
+   --  Whether the underlying type which the C++ enumeration names has no sign.
    function  contains_Literal             (Self : access Item;   Named        : in String)           return Boolean;
 
    procedure add_transformed_Literal      (Self : access Item;   literal_Name : in unbounded_String);
@@ -76,6 +89,7 @@ private
          Literals                   : enum_literal_vectors.Vector;
          transformed_literals_Names : unbounded_string_vectors.Vector;
          object_Size                : Natural := 0;
+         is_Unsigned                : Boolean := False;
       end record;
 
 end ada_Type.elementary.scalar.discrete.enumeration;

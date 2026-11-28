@@ -971,6 +971,11 @@ is
                         begin
                            new_ada_Enumeration.object_Size_is (the_c_Type.enum_Size);
 
+                           if the_c_Type.enum_is_Unsigned
+                           then
+                              new_ada_Enumeration.is_Unsigned;
+                           end if;
+
                            if is_moved_Out
                            then
                               declare
@@ -1028,7 +1033,17 @@ is
 
                                     the_literal_Name : constant unbounded_String := ada_literal_Name;
                                  begin
-                                    if the_literal_value_Map_of_literal_Name.Contains (the_Literal.Value)
+                                    if the_c_Type.is_open_Enum
+                                    then
+                                       --  A literal of an enumeration with a value which is not known: the enumeration is
+                                       --  an integer type, and each literal a constant of it, whatever its value.
+                                       --
+                                       new_ada_Enumeration.add_Literal (Name     => the_literal_Name,
+                                                                        Value    => the_Literal.Value,
+                                                                        is_Known => the_Literal.is_Known,
+                                                                        Symbol   => the_Literal.Symbol);
+
+                                    elsif the_literal_value_Map_of_literal_Name.Contains (the_Literal.Value)
                                     then   -- Transform the duplicate valued literal to a constant enumeration variable.
                                        declare
                                           use ada_Variable;

@@ -141,21 +141,14 @@ is
          return (Kind => not_a_Type, its_Type => an_int);
       end Type_of;
 
-      --  The core takes the suffix off a literal which is a 'long double', and says of the value of a declaration
-      --  what type it takes it for ('valuetype', and the type of a constant which has its type from its value): where
-      --  that is a 'long double', a real number with no suffix is read as one. (A 'double' within such a value is then
-      --  read as one too, which need not be the same number.)
-      --
-      use type swig_Core.Pointers.Node_Pointer;
-
-      is_long_Double : constant Boolean :=          Self.current_c_Node /= null
-                                           and then (        Attribute (Self.current_c_Node, "valuetype") = "long double"
-                                                     or else (         get_Attribute (Self.current_c_Node, "typefromvalue") /= null
-                                                              and then Attribute (Self.current_c_Node, "type") = "long double"));
    begin
+      --  A real number is of the type which its suffix says, which the scanner of the core leaves on it (a local
+      --  change, 2026-11-28). Until then the core took the suffix off a 'long double', and said only that the whole
+      --  value was one, so every real number of such a value was read as a 'long double': 'const long double m = 0.1
+      --  + 1.0L;' was given the sum of two of them, which is not the sum of a 'double' and one.
+      --
       return Value_of (the_Expression, Self.known_Values, Scope, Type_of'Access,
-                       Reals_are => (if is_long_Double then a_long_double else a_double),
-                       is_Cpp    => Self.in_cpp_Mode);
+                       is_Cpp => Self.in_cpp_Mode);
    end Value_of;
 
 

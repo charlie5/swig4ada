@@ -207,15 +207,24 @@ is
 
    type enum_Literal is
       record
-         Name  : unbounded_String;
-         Value : gmp.discrete.Integer;
+         Name     : unbounded_String;
+         Value    : gmp.discrete.Integer;
+         is_Known : Boolean := True;      -- Its value is worked out. Where it is not, the compiler alone knows it, and
+         Symbol   : unbounded_String;     -- this constant of the wrapper holds it (none, where a wrapper cannot name the literal).
       end record;
 
    package enum_literal_Vectors is new ada.containers.Vectors (Positive, enum_Literal);
 
 
    procedure add_Literal                  (Self : access Item;   Name         : in unbounded_String;
-                                                                 Value        : in gmp.discrete.Integer);
+                                                                 Value        : in gmp.discrete.Integer;
+                                                                 is_Known     : in Boolean          := True;
+                                                                 Symbol       : in unbounded_String := null_unbounded_String);
+   function  is_open_Enum                 (Self : access Item) return Boolean;
+   --
+   --  Whether a literal of the enumeration has a value which is not worked out (it is given by the call of a function,
+   --  say, or depends on a parameter of a template). Such an enumeration is no enumeration type of Ada, whose values
+   --  the spec must state: it is an integer type, and each literal a constant of it.
    function  contains_Literal             (Self : access Item;   Named        : in String)            return Boolean;
 
    procedure add_transformed_Literal      (Self : access Item;   literal_Name : in unbounded_String);
@@ -227,6 +236,11 @@ is
    function  enum_Size                    (Self : access Item) return Natural;
    --
    --  The size of an enumeration which names its underlying type ('enum Small : unsigned char'), or 0.
+
+   procedure enum_is_Unsigned             (Self : access Item);
+   function  enum_is_Unsigned             (Self : access Item) return Boolean;
+   --
+   --  Whether the underlying type which an enumeration names has no sign.
 
    procedure enum_Scope_is                (Self : access Item;   Name : in unbounded_String);
    function  enum_Scope                   (Self : access Item) return unbounded_String;
@@ -464,6 +478,7 @@ private
                Literals                   : enum_literal_vectors.Vector;
                transformed_literals_Names : unbounded_string_vectors.Vector;
                enum_Size                  : Natural := 0;
+               enum_is_Unsigned           : Boolean := False;
                enum_Scope                 : unbounded_String;
 
             when function_Pointer =>

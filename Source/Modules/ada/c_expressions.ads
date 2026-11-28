@@ -143,16 +143,13 @@ is
                       known_Values   : in value_Maps.Map;
                       Scope          : in String      := "";
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
-                      Reals_are      : in a_real_Type := a_double;
                       is_Cpp         : in Boolean     := True) return a_Value;
    --
    -- The value of the expression, of the type which C gives it, or C++ where the two differ: a character is a 'char'
    -- in C++ and an 'int' in C, and a comparison gives a 'bool' in C++ and an 'int' in C. Their values are the same,
    -- and the size of each is not ('sizeof ('c')' is 1 in C++, and 4 in C).
    --
-   -- A real number with no suffix is a 'double'. It is given another type by 'Reals_are' where what it is read from
-   -- has lost the suffix of a 'long double', as the text which the swig core keeps of a value has ('1.0L / 3' is
-   -- kept as '1.0/3').
+   -- A real number with no suffix is a 'double', and one with a suffix is what that says.
    --
    -- A name is sought within the scope ('geometry::Shape::', with its last colons), then within each scope which
    -- holds that one, then as it is written, and then likewise by its last part alone, as a literal of an

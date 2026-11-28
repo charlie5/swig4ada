@@ -69,6 +69,7 @@ is
 
                                    current_c_enum         => <>,
                                    last_c_enum_rep_value  => <>,
+                                   last_c_enum_is_Known   => <>,
                                    anonymous_c_enum_Count => <>,
 
                                    -- old ...

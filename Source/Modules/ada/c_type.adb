@@ -873,8 +873,8 @@ is
          when Enum =>
             for Each in 1 .. Natural (Length (Self.my.Literals))
             loop
-               replace_Element (Self.my.Literals, Each, (name  => to_ada_Identifier (Element (Self.my.Literals, Each).Name),
-                                                         value => Element (Self.my.Literals, Each).Value));
+               replace_Element (Self.my.Literals, Each, (Element (Self.my.Literals, Each) with delta
+                                                           Name => to_ada_Identifier (Element (Self.my.Literals, Each).Name)));
             end loop;
 
             correct_any_name_Clash :
@@ -906,7 +906,10 @@ is
 
                package Sorter is new enum_literal_vectors.generic_Sorting ("<" => less_than);
             begin
-               Sorter.sort (Self.my.Literals);
+               if not Self.is_open_Enum     -- Whose literals are not all of a value which is known, and are kept as they are declared.
+               then
+                  Sorter.sort (Self.my.Literals);
+               end if;
             end sort_Literals;
       end case;
    end verify;
@@ -1004,13 +1007,38 @@ is
    --  'Enum' Subprograms
    --
 
-   procedure add_Literal (Self : access Item;   Name  : in unbounded_String;
-                                                Value : in gmp.discrete.Integer)
+   procedure add_Literal (Self : access Item;   Name     : in unbounded_String;
+                                                Value    : in gmp.discrete.Integer;
+                                                is_Known : in Boolean          := True;
+                                                Symbol   : in unbounded_String := null_unbounded_String)
    is
    begin
-      append (Self.my.Literals, enum_Literal'(name => Name,
-                                              value => Value));
+      append (Self.my.Literals, enum_Literal'(Name     => Name,
+                                              Value    => Value,
+                                              is_Known => is_Known,
+                                              Symbol   => Symbol));
    end add_Literal;
+
+
+
+   function is_open_Enum (Self : access Item) return Boolean
+   is
+   begin
+      if Self.my.c_type_Kind /= Enum
+      then
+         return False;
+      end if;
+
+      for Each in 1 .. Natural (Length (Self.my.Literals))
+      loop
+         if not Element (Self.my.Literals, Each).is_Known
+         then
+            return True;
+         end if;
+      end loop;
+
+      return False;
+   end is_open_Enum;
 
 
 
@@ -1056,6 +1084,22 @@ is
    begin
       return Self.my.Literals;
    end Literals;
+
+
+
+   procedure enum_is_Unsigned (Self : access Item)
+   is
+   begin
+      Self.my.enum_is_Unsigned := True;
+   end enum_is_Unsigned;
+
+
+
+   function enum_is_Unsigned (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.enum_is_Unsigned;
+   end enum_is_Unsigned;
 
 
 
