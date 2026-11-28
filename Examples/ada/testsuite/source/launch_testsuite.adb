@@ -2622,6 +2622,13 @@ begin
       --
       run_Step ("that a module which imports a case knows it as its own run did", "./check_imports");
 
+      --  The core reports the typemaps which are used ('-debug-tmused') with the place of each parameter list which
+      --  they are sought for, and ends the run on an assertion where a list has none. One which the module makes itself,
+      --  from a type, must be given a place. './check_tmused' runs each case with the option. (Until 2026-11-29 twenty
+      --  of them ended so.)
+      --
+      run_Step ("that the typemaps which each case uses can be reported", "./check_tmused");
+
       --  The tool is itself a class of Ada which is derived from one of C++ ('Language'), by a binding which it made.
       --  The order of the virtual functions of that binding is checked as that of any other is (see './check_vtables'):
       --  where it is wrong the core calls another function of the module than the one which it means to.

@@ -35,7 +35,7 @@ cd Examples/ada/class && ./builder
 
 `Examples/ada/current_c_bug` and `current_cpp_bug` are scratch areas for reproducing the problem currently being worked on (edit `example.i`/`example.h`, run `./builder`; `./cleaner` removes generated files).
 
-**Test suite** — `Examples/ada/testsuite` runs the generator over upstream's `Examples/test-suite/*.i`, compiles the specs and wrappers, compares them with an accepted baseline, builds and runs the run-time cases (bindings which are linked and executed, under AddressSanitizer), the unit tests, the compiler-backed checks (`check_vtables`, `check_calls`, `check_links`, the imported symbols), the check that a module which imports a case knows it as its own run did (`check_imports`), the examples and cBound.
+**Test suite** — `Examples/ada/testsuite` runs the generator over upstream's `Examples/test-suite/*.i`, compiles the specs and wrappers, compares them with an accepted baseline, builds and runs the run-time cases (bindings which are linked and executed, under AddressSanitizer), the unit tests, the compiler-backed checks (`check_vtables`, `check_calls`, `check_links`, the imported symbols), the check that a module which imports a case knows it as its own run did (`check_imports`), the check that each case can be generated with the core's report of the typemaps which it uses (`check_tmused`), the examples and cBound.
 
 ```sh
 cd Examples/ada/testsuite

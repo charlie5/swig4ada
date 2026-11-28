@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+#
+#  Checks, for each case of the suite, that the generator can report the typemaps which it uses.
+#
+#  The core's option '-debug-tmused' reports each typemap as it is used, with the place (the file and the line) of
+#  the parameter list which it is sought for, and requires that place: a list which has none ends the run on an
+#  assertion of the core. A list which the module makes itself, from a type (that of a pointer to a function which it
+#  resolves, or of a function which a constant declares), is given the place of what it is made for, and this shows
+#  that each is. (Until 2026-11-29 twenty of the cases ended so: eighteen for lists of the module's, and two for
+#  the arguments of a parameter pack, which the core left with no place, in upstream's SWIG as here.)
+#
+#  The cases are those of the launcher ('the_cases.py'), each with the language and the options which it is given
+#  there. A case whose run fails without the option too is passed over, as the launcher reports it.
+#
+#  Usage:  ./check_tmused [<case> ...]        (every case).
+#
+#  Writes what it finds to 'unit-build/tmused/report.txt', and exits with a failure status where a run fails with
+#  the option alone.
+#
+
+import os, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
+
+from the_cases import the_Cases, Here, Root
+
+Tool  = os.path.join(Root, "ada-build", "swig4ada")
+Build = os.path.join(Here, "unit-build", "tmused")
+Only  = sys.argv[1:]
+
+
+def check(the_Case):
+    """Generates the case with the option. Returns the name, and what is wrong: nothing, or the last of what the run
+       said; None where the case fails without the option too."""
+
+    Name, Input, is_Cpp, Options = the_Case
+
+    Folder = os.path.join(Build, Name)
+    shutil.rmtree(Folder, ignore_errors=True)
+    os.makedirs(Folder)
+
+    Environment = dict(os.environ)
+
+    for Each in ("SWIG4ADA_DEBUG", "SWIG4ADA_IMPORTED_SPECS", "SWIG4ADA_CLASS_NAMES"):
+        Environment.pop(Each, None)
+
+    def generate(Further):
+        return subprocess.run([Tool, "-ada"] + (["-c++"] if is_Cpp else []) + Further + Options
+                              + ["-outdir", Folder, "-o", os.path.join(Folder, "the_wrap." + ("cxx" if is_Cpp else "c")), Input],
+                              cwd=Folder, env=Environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+    Reported = generate(["-debug-tmused"])
+
+    if Reported.returncode == 0:
+        shutil.rmtree(Folder, ignore_errors=True)     # Nothing to look at.
+        return Name, ""
+
+    if generate([]).returncode != 0:
+        return Name, None
+
+    open(os.path.join(Folder, "run.log"), "w").write(Reported.stdout)
+
+    Last = [Line for Line in Reported.stdout.split("\n") if Line.strip()][-3:]
+    return Name, " | ".join(Each.strip()[:160] for Each in Last)
+
+
+os.makedirs(Build, exist_ok=True)
+
+with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
+    Results = list(Pool.map(check, the_Cases(Only)))
+
+Passed_over = [Name for Name, Wrong in Results if Wrong is None]
+Failures    = [(Name, Wrong) for Name, Wrong in Results if Wrong]
+
+with open(os.path.join(Build, "report.txt"), "w") as Report:
+    for Name, Wrong in Failures:
+        Report.write(Name + ": " + Wrong + "\n")
+
+    for Name in Passed_over:
+        Report.write(Name + ": passed over, as its run fails without the option too\n")
+
+print("Cases whose typemaps are reported: %d (%d passed over).   Cases which fail with the option alone: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), len(Failures)))
+
+for Name, Wrong in Failures[:20]:
+    print("   " + Name + ": " + Wrong)
+
+sys.exit(1 if Failures else 0)

@@ -22,9 +22,7 @@ Of the module's own none is known. (A truth value which is false, of an expressi
 
 ## 2. Ends the run
 
-One is known, under an option of the core which is for debugging. (A typemap of the kind `adatype_new` ended the run however it was written, until 2026-11-29, in `wrapper-and-library.md`. The three which the review found, a director of a function with a parameter which is an rvalue reference, a real `#define` which overflows and a shift by a great count, were repaired on 2026-11-27; `sizeof` of a type whose size is not known, in the value of a literal of an enumeration, which was found on 2026-11-28, was repaired that day, in `constants-and-variables.md`.)
-
-- With the core's `-debug-tmused`, which reports each typemap that is used, `template_default` ends on an assertion of the core (`typemap_search_multi: Assertion 'Getfile(parms) && Len(Getfile(parms)) > 0'`, at a parameter of a function of `std::vector` whose place is `:EOF`): the option wants a file of every parameter list which typemaps are sought for. Found on 2026-11-28, with the tool as it was installed; no other input which was tried does so.
+None is known. (With the core's `-debug-tmused` twenty cases of the suite ended on an assertion of the core, for a parameter list with no file, until 2026-11-29, in `wrapper-and-library.md`. A typemap of the kind `adatype_new` ended the run however it was written, until the same day, in the same file. The three which the review found, a director of a function with a parameter which is an rvalue reference, a real `#define` which overflows and a shift by a great count, were repaired on 2026-11-27; `sizeof` of a type whose size is not known, in the value of a literal of an enumeration, which was found on 2026-11-28, was repaired that day, in `constants-and-variables.md`.)
 
 ## 3. Specs or wrappers which do not compile
 
