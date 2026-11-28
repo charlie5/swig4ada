@@ -109,6 +109,10 @@ is
 
 
    Generated : ada_Package.Vector;     -- The packages whose specs are made, or are being made (see 'generate').
+   Surveyed  : ada_Package.Vector;     -- The packages of imported modules whose specs are made and not written, for what they
+   Unmade    : ada_Package.Vector;     -- say of their neighbours (see 'origin_Package'), and those of them which could not be made.
+
+   the_Language   : access ada_Language.item;     -- That whose specs are being generated (see 'generate').
 
    the_Dependence : ada_Dependence.item;     -- Of the packages on each other, which each of them asks of as its spec is made.
    Known     : String_Vectors.Vector;  -- The qualified name of every package of the modules, in lower case (see 'generate').
@@ -1206,6 +1210,14 @@ is
 
 
 
+   procedure emit_Spec (the_Package      : access ada_Package.item'Class;
+                        in_cpp_Mode      : in     Boolean;
+                        with_IC_Pointers : in     Boolean;
+                        the_ada_Lang     : access ada_Language.item;
+                        is_Written       : in     Boolean := True);
+
+
+
    function origin_Package (the_Subprogram : access ada_Subprogram.item'Class) return ada_Package.view
    --
    --  The package of the function which the subprogram overrides, at the root of what overrides what, where its spec
@@ -1214,6 +1226,17 @@ is
    --  override, though its own package has the whole of that one, and where it names the pointer type
    --  ('tinyxml2.XMLVisitor.Pointer') so must the override, though its own package would have only a limited view of
    --  that one. (Until 2026-11-25 each package chose for itself, and the specs of tinyxml2's nodes did not compile.)
+   --
+   --  The origin may be a function of a class of an imported module, whose spec is not made in this run: it was made
+   --  when its own module was generated. Its spec is then made here too, and not written, so that the package says of
+   --  its neighbours what this run knows it to say. (Until 2026-11-28 the origin of such an override was not known,
+   --  the override chose its own view, and where that was another the spec of a class which overrides a function of
+   --  an imported base class did not compile.)
+   --
+   --  This run knows less of an imported class than its own run did: its member variables and its virtual functions
+   --  are collected, and no other member. Where the view which its package has of another hangs on a member which is
+   --  not collected (a constructor, or a function which is not virtual, that takes an enumeration of the other class),
+   --  the override is still written otherwise than its origin (see the known faults).
    --
    is
       the_Origin : access ada_Subprogram.item'Class := the_Subprogram;
@@ -1232,7 +1255,37 @@ is
       declare
          the_Package : constant ada_Package.view := ada_Package.view (the_Origin.Parameters.first_Element.my_Type.declaration_Package);
       begin
-         return (if Generated.contains (the_Package) then the_Package else null);
+         if Generated.contains (the_Package)
+         then
+            return the_Package;
+         end if;
+
+         if        the_Language = null
+           or else the_Package.cpp_class_Type = null
+           or else the_Language.Module_top.Ada.new_Packages.contains (the_Package)     -- One of this module, whose spec is yet to be made.
+         then
+            return null;
+         end if;
+
+         if not Surveyed.contains (the_Package)
+         then
+            Surveyed.append (the_Package);     -- Ahead of the making of it, so that it is made once.
+
+            begin
+               Logger.be_Silent (True);     -- Its warnings were given when its own module was generated.
+               emit_Spec (the_Package, the_Language.in_cpp_Mode, with_IC_Pointers => True, the_ada_Lang => the_Language, is_Written => False);
+               Logger.be_Silent (False);
+            exception
+               when Error : others =>
+                  Logger.be_Silent (False);
+                  Unmade.append (the_Package);     -- Nothing is known of it, and the override chooses for itself, as it did.
+
+                  dlog (  "'origin_Package': the spec of '" & to_String (the_Package.qualified_Name)
+                        & "' could not be made: " & ada.Exceptions.Exception_Information (Error));
+            end;
+         end if;
+
+         return (if Unmade.contains (the_Package) then null else the_Package);
       end;
    end origin_Package;
 
@@ -1251,6 +1304,7 @@ is
    begin
       if        the_Origin = null
         or else the_Type   = null
+        or else the_Type.resolved_Type = null     -- Which was not asked until 2026-11-28, and would have ended the run.
         or else the_Type.resolved_Type.all not in ada_Type.elementary.an_access.to_Type.item'Class
         or else to_Lower (the_Type.qualified_Name) = "interfaces.c.strings.chars_ptr"
       then
@@ -1997,7 +2051,8 @@ is
    procedure emit_Spec (the_Package      : access ada_Package.item'Class;
                         in_cpp_Mode      : in     Boolean;
                         with_IC_Pointers : in     Boolean;
-                        the_ada_Lang     : access ada_Language.item)
+                        the_ada_Lang     : access ada_Language.item;
+                        is_Written       : in     Boolean := True)
    is
       use ada_subprogram.Vectors,
           ada_Type      .Vectors,
@@ -3437,8 +3492,11 @@ is
 
       append (spec_Source,  NL & NL & "end " & the_Package.qualified_Name & ";");
 
-      write_Spec (for_Package => the_Package.qualified_Name,
-                  Source      => spec_Source);
+      if is_Written     -- That of a package of an imported module is made for what it says of its neighbours alone ('origin_Package').
+      then
+         write_Spec (for_Package => the_Package.qualified_Name,
+                     Source      => spec_Source);
+      end if;
    end emit_Spec;
 
 
@@ -3776,6 +3834,8 @@ is
    begin
       Known.clear;
       the_Dependence.clear;
+
+      the_Language := Self;
 
       for each_Package of Self.c_namespace_Map_of_ada_Package
       loop

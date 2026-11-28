@@ -9,6 +9,12 @@ is
    use ada.Text_IO;
 
 
+   Silences : Natural := 0;     -- How many have asked for silence, and not yet given it back (see 'be_Silent').
+
+   function is_Silent return Boolean     -- The user's log and the warnings go to the debug log alone.
+   is (Silences > 0);
+
+
    -----------------
    --- User logging.
    --
@@ -24,8 +30,12 @@ is
    function log (Message : in String) return Boolean
    is
    begin
-      put_Line (Message);
-      dlog     (Message);
+      if not is_Silent
+      then
+         put_Line (Message);
+      end if;
+
+      dlog (Message);
 
       return True;
    end log;
@@ -111,6 +121,11 @@ is
    begin
       dlog ("Warning" & Positive'Image (Number (Kind)) & ": " & Message);
 
+      if is_Silent
+      then
+         return;
+      end if;
+
       if the_Reporter = null
       then
          put_Line (File & ":" & ada.Strings.fixed.Trim (Line'Image, ada.Strings.Left) & ": Warning" & Positive'Image (Number (Kind)) & ": " & Message);
@@ -142,6 +157,21 @@ is
    begin
       the_Reporter := Now;
    end Reporter_is;
+
+
+
+   procedure be_Silent (Now : in Boolean)
+   is
+   begin
+      if Now
+      then
+         Silences := Silences + 1;
+
+      elsif Silences > 0
+      then
+         Silences := Silences - 1;
+      end if;
+   end be_Silent;
 
 
 

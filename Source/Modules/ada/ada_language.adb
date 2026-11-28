@@ -586,11 +586,31 @@ is
       type_Text     : constant String  := +DOH_Pointer (the_swig_Type);
       Storage       : constant String  :=  Attribute (the_Node, "storage");
 
-      --  An array of constants is constant too ('const char name [8]', which swig writes 'a(8).q(const).char').
+      function is_an_Array_of_Constants return Boolean
       --
-      is_constant_Array : constant Boolean :=          type_Text'Length > 2
-                                              and then type_Text (type_Text'First .. type_Text'First + 1) = "a("
-                                              and then ada.Strings.fixed.Index (type_Text, ").q(const).") /= 0;
+      --  An array of constants is constant too ('const char name [8]', which swig writes 'a(8).q(const).char'): what is
+      --  left of its type once its dimensions are taken off is constant, as written or through a typedef. (Until
+      --  2026-11-28 the qualifier was sought anywhere in the text of the type, so an array of pointers to functions
+      --  which return a constant, 'const int (*fns [2]) (int)', whose elements are not constant, was taken for one.)
+      --
+      is
+         Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (the_swig_Type)));
+         Unused :          SwigType_Pointer with Unreferenced;
+      begin
+         if SwigType_isArray (Pad) = 0
+         then
+            return False;
+         end if;
+
+         while SwigType_isArray (Pad) /= 0
+         loop
+            Unused := SwigType_del_array (Pad);
+         end loop;
+
+         return SwigType_isConst (Pad) /= 0;
+      end is_an_Array_of_Constants;
+
+      is_constant_Array : constant Boolean := is_an_Array_of_Constants;
 
       has_no_Symbol : constant Boolean :=         ada.Strings.fixed.Index (Storage, "static") /= 0
                                           or else (         Self.in_cpp_Mode
@@ -1931,6 +1951,7 @@ is
       the_Node    : Node_Pointer renames N;
       Status      : C.int with Unreferenced;
       member_Name : constant String := Attribute (the_Node, "sym:name");     -- The base handler gives the node the name of its wrapper.
+      was_Static  : Boolean;
    begin
       indent_Log;
       dlog (+"");
@@ -1955,6 +1976,7 @@ is
          end if;
       end;
 
+      was_Static  := Self.static_Flag;
       Self.static_Flag := True;
       Status := swigMod.Language.item (Self.all).staticMemberFunctionHandler (the_Node);
 
@@ -1980,7 +2002,7 @@ is
          end;
       end if;
 
-      Self.static_Flag := False;
+      Self.static_Flag := was_Static;     -- As it was, and not as it is taken to have been.
 
       unindent_Log;
       return SWIG_OK;
@@ -2002,6 +2024,8 @@ is
 
 
 
+   upstream_Namings : Natural := 0;     -- How many times 'name_Accessors_as_Upstream' has been asked for upstream's names, and not yet for the module's.
+
    procedure name_Accessors_as_Upstream (Yes : in Boolean)
    --
    --  Has the core name the functions which read and set a variable as upstream names them ('%n%v_get', '%n%v_set'),
@@ -2009,10 +2033,23 @@ is
    --  interface file defines, by upstream's names ('ExtendMe_ExtendVar_get', as the manual and every other language
    --  have them), and the core calls them by the names which are registered.
    --
+   --  The names are the module's again when each which asked for upstream's has given them back, so one which asks
+   --  within another does not end what the other asked for. (Until 2026-11-28 the names were set to the module's
+   --  whatever they had been.)
+   --
    is
    begin
-      swig_Name_register (const_String (-"set"),   const_String (-(if Yes then "%n%v_set" else "set_%v")));
-      swig_Name_register (const_String (-"get"),   const_String (-(if Yes then "%n%v_get" else "get_%v")));
+      if Yes
+      then
+         upstream_Namings := upstream_Namings + 1;
+
+      elsif upstream_Namings > 0
+      then
+         upstream_Namings := upstream_Namings - 1;
+      end if;
+
+      swig_Name_register (const_String (-"set"),   const_String (-(if upstream_Namings > 0 then "%n%v_set" else "set_%v")));
+      swig_Name_register (const_String (-"get"),   const_String (-(if upstream_Namings > 0 then "%n%v_get" else "get_%v")));
    end name_Accessors_as_Upstream;
 
 
@@ -2201,6 +2238,21 @@ is
             Self.accessor_member_Name  := null_unbounded_String;
          end;
 
+      --  One which '%extend' adds to that class is not read through the smart pointer. The core would have its
+      --  functions of the wrapper call those which read and set it by the name of the class of the smart pointer
+      --  ('Handle_doubled_get', where the interface file defines 'Gauge_doubled_get'), which do not exist. It is
+      --  left out of the smart pointer, and is read and set through the class itself. (Until 2026-11-28 it matched
+      --  no branch here, and nothing said that it was left out.)
+      --
+      elsif      Self.is_smart_Pointer /= 0
+        and then Attribute (the_Node, "feature:extend") /= ""
+        and then Self.current_Module = Self.Module_top'Access
+      then
+         warn (not_Bound,   "Unable to bind the variable '" & to_String (variable_Name) & "', which '%extend' adds to class '"
+                          & Attribute (Self.getCurrentClass, "allocate:smartpointerpointeeclassname")
+                          & "', through the smart pointer '" & Attribute (Self.getCurrentClass, "name")
+                          & "'. It is read and set through the class itself.");
+
       --  A member variable which the interface file adds with '%extend' ('%extend ExtendMe { double ExtendVar; }', and
       --  those of '%attribute') is no data member: it is read and set by functions which the interface file defines
       --  ('ExtendMe_ExtendVar_get' and '_set'), which the core's functions of the wrapper call, as for the other
@@ -2282,7 +2334,8 @@ is
                   or else C."=" (SwigType_isConst (SwigType_Pointer (the_swigType)), 0))
       then
          declare
-            Status : C.int with Unreferenced;
+            Status     :          C.int with Unreferenced;
+            was_Static : constant Boolean := Self.static_Flag;
          begin
             Self.accessor_member_Name := variable_Name;
             Self.static_Flag          := True;     -- The functions take no 'Self', and the core gives them no 'this'.
@@ -2291,7 +2344,7 @@ is
             Status := swigMod.Language.item (Self.all).staticMemberVariableHandler (the_Node);
 
             name_Accessors_as_Upstream (Yes => False);
-            Self.static_Flag          := False;
+            Self.static_Flag          := was_Static;
             Self.accessor_member_Name := null_unbounded_String;
          end;
 
@@ -5918,6 +5971,7 @@ is
    begin
       the_ada_subProgram := new_ada_subProgram (ada_Utility.to_ada_Identifier (the_c_Function.Name),
                                                 Self.c_type_Map_of_ada_type.Element (the_c_Function.return_Type));
+      the_ada_subProgram.c_Name             := the_c_Function.Name;
       the_ada_subProgram.link_Symbol        := the_c_Function.link_Symbol;
       the_ada_subProgram.is_in_Wrapper      := the_c_Function.is_in_Wrapper;
       the_ada_subProgram.constructor_Symbol := the_c_Function.constructor_Symbol;

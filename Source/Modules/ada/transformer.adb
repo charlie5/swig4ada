@@ -1771,13 +1771,21 @@ is
                                                 is_Unknown := True;
                                              end if;
 
+                                             --  The function is sought by the name which C has it by, and takes the name which it
+                                             --  has in Ada: one which is prefixed in its class, as it would be taken for a type of
+                                             --  that class ('mode ()' beside an enumeration 'Mode'), is overridden under that name,
+                                             --  in a class which has no such type too. (Until 2026-11-28 it was sought by its Ada
+                                             --  name, was not found, and the function which overrides it was left out, with a
+                                             --  warning that the one which it overrides is not bound.)
+                                             --
                                              for Each of the_Class.declaration_Package.Subprograms
                                              loop
-                                                if         Each.Name              = the_ada_subProgram.Name
+                                                if         Each.c_Name            = the_ada_subProgram.c_Name
                                                   and then Each.Parameters.Length = the_ada_subProgram.Parameters.Length
                                                   and then (for all Place in 2 .. Natural (Each.Parameters.Length)
                                                             => Each.Parameters.Element (Place).my_Type = the_ada_subProgram.Parameters.Element (Place).my_Type)
                                                 then
+                                                   the_ada_subProgram.Name        := Each.Name;
                                                    the_ada_subProgram.return_Type := Each.return_Type;
                                                    the_ada_subProgram.Overridden  := Each;
                                                    is_Found                       := True;
@@ -1808,7 +1816,7 @@ is
                                              begin
                                                 for Each of the_Class.declaration_Package.Subprograms
                                                 loop
-                                                   if         Each.Name              = the_ada_subProgram.Name
+                                                   if         Each.c_Name            = the_ada_subProgram.c_Name
                                                      and then Each.Parameters.Length = the_ada_subProgram.Parameters.Length
                                                    then
                                                       Candidates := Candidates + 1;
@@ -1822,6 +1830,7 @@ is
 
                                                 if Candidate /= null
                                                 then
+                                                   the_ada_subProgram.Name        := Candidate.Name;
                                                    the_ada_subProgram.return_Type := Candidate.return_Type;
                                                    the_ada_subProgram.Overridden  := Candidate;
                                                    is_Found                       := True;

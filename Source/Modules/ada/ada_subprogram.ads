@@ -22,6 +22,7 @@ is
    type Item is tagged
       record
          Name               : unbounded_String;
+         c_Name             : unbounded_String;      -- The name which C has it by, which its Ada name may differ from (a prefix, where it would be taken for another).
          Parameters         : ada_Parameter.Vector;
          return_Type        : ada_Type.view;
 

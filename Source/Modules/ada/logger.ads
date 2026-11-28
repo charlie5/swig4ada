@@ -52,6 +52,13 @@ is
    --
    --  The procedure which gives a warning to the swig core. Until there is one, a warning is printed.
 
+   procedure be_Silent (Now : in Boolean);
+   --
+   --  While it is silent, the user's log and the warnings are written to the debug log alone: for work which is done
+   --  again, to learn what it finds, and whose warnings have been given (the spec of a package of an imported module,
+   --  which the source generator makes and does not write). It is silent until each which asked for silence has
+   --  given it back, so one which asks within another does not end the silence of the other.
+
 
    -- Debug log.
    --

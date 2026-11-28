@@ -185,6 +185,15 @@ is
          end loop;
       end loop;
 
+      --  A variable of the package which is an object of a class needs the whole of the package of that class, as its
+      --  declaration names the type ('struct A { static B shared; };'). (Until 2026-11-28 the variables were not
+      --  asked of: where 'B' named 'A' in turn, each was given the whole of the other, and neither spec compiled.)
+      --
+      for each_Variable of From.Variables
+      loop
+         add (each_Variable.my_Type);
+      end loop;
+
       Self.Needed.insert (From, the_Needed);
    end note_what_it_Needs;
 
@@ -599,8 +608,19 @@ is
          end if;
       end loop;
 
+      --  A variable of the package is of a type whose package this one needs, as it needs that of the type of a
+      --  parameter ('struct A { static B shared; };': until 2026-11-28 the package of 'B' was not counted, as it was
+      --  not by the walk which this replaces, so where 'B' named 'A' in turn each had the whole of the other, and
+      --  neither spec compiled).
+      --
       for each_Variable of the_Package.Variables
       loop
+         if each_Variable.my_Type /= null
+         then
+            note_the_Package_of ((if each_Variable.my_Type.resolved_Type /= null then each_Variable.my_Type.resolved_Type
+                                                                                 else each_Variable.my_Type));
+         end if;
+
          add (each_Variable.my_Type, Steps => 1);
       end loop;
 
