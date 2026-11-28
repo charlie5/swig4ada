@@ -5,8 +5,12 @@ with
      namespaces.Figure,
      namespaces.Box,
      namespaces.Box.Guards,
+     namespaces.Part_2,
+     namespaces.Tag,
+     namespaces.Label,
+     namespaces.Pointers,
 
-     interfaces.C,
+     interfaces.C.Strings,
 
      Checks;
 
@@ -59,6 +63,42 @@ begin
    end a_virtual_class;
 
    check (figures_alive = 0,                     "the guard has called the virtual destructor, by its C++ symbol");
+
+   two_types_of_one_Name :
+   declare
+      use interfaces.C.Strings;
+      use type Part_2.Pointer;
+
+      First   : aliased Part_2.Item          := (n => 3, w => 0.5);
+      Second  : aliased Part_2.Item          := (n => 9, w => 1.5);
+      Parts   : aliased Part_2.Pointer_Array := [First'unchecked_Access, Second'unchecked_Access];
+      Numbers : aliased Label_2_array        := [4, 5, 6];
+      Labels  : aliased Label.Item_Array     := [new_String ("one"), new_String ("two"), null_Ptr];
+      the_Tag : aliased Tag.Item;
+   begin
+      --  'hidden::Part' is declared and never shown, and 'shown::Part' is defined: the second is 'Part_2'. 'Tag::Label'
+      --  is an 'int', where '::Label' is a string: the second is 'Label_2'. (Until 2026-11-28 the array and the pointers
+      --  of the second of two such types were sought by the name which they share with those of the first, and were
+      --  given no Ada type: 'second_of', 'next_part' and 'number_at' were each left out, with a warning of a type which
+      --  is not known. And the spec of 'Tag' did not compile, as nothing asked for the package of '::Label', which its
+      --  member is of.)
+      --
+      check (is_given (null) = 0,                            "a pointer to a class which is declared and never shown");
+      check (second_of (Parts (0)'unchecked_Access) = 9,     "a pointer to a pointer of a class which has the name of that one");
+
+      next_part (Parts (0)'unchecked_Access, Second'unchecked_Access);
+      check (Parts (0) = Second'unchecked_Access,            "which a function sets");
+
+      check (number_at (Numbers (0)'unchecked_Access, 2) = 6,     "a pointer to a typedef of a class which has the name of one outside it");
+      check (label_count (Labels (0)'unchecked_Access) = 2,       "and a pointer to that one, which is a string");
+
+      fill_tag (the_Tag'unchecked_Access);
+      check (the_Tag.number = 7,                             "a member of the typedef of the class");
+      check (String'(Value (the_Tag.text)) = "seven",        "and one of the typedef outside it, of the package of that typedef");
+
+      Free (Labels (0));
+      Free (Labels (1));
+   end two_types_of_one_Name;
 
    finish;
 end Tester;

@@ -43,3 +43,31 @@ namespace geometry {
   inline int corners_of (Figure* f)   { return f->corners (); }
   inline int figures_alive ()         { return Figure::alive; }
 }
+
+/* Two types of one name in different scopes. A class which is declared in one namespace, and never shown, has the name
+   of one which another namespace defines; and a typedef of a class has the name of one outside it. Each has an array
+   and pointers of its own, though they are known by one name: a function which takes a pointer to a pointer of the
+   second of the two, or a pointer to its typedef, is bound as any other is. */
+
+namespace hidden { class Part; }
+
+namespace shown {
+  struct Part { int n;  double w; };
+}
+
+inline int  is_given    (const hidden::Part* p)             { return p ? 1 : 0; }
+inline int  second_of   (shown::Part** list)                { return list [1]->n; }
+inline void next_part   (shown::Part** at, shown::Part* p)  { *at = p; }
+
+typedef const char* Label;
+
+struct Tag {
+  typedef int Label;
+  Label   number;
+  ::Label text;          /* A member of the typedef of a string, which has a package of its own. */
+};
+
+inline void  fill_tag    (Tag* t)                           { t->number = 7;  t->text = "seven"; }
+inline int   number_at   (Tag::Label* numbers, int i)       { return numbers [i]; }
+inline int   label_count (::Label* labels)                  { int n = 0;  while (labels [n]) ++n;  return n; }
+

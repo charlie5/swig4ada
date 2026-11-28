@@ -225,7 +225,8 @@ standard C types).
 <li><tt>swig.Guards</tt>, a generic which destructs an object of a C++ class when it
 leaves its scope.
 <li><tt>swig.std_Strings</tt>, the binding of <tt>std::string</tt>, needed where the
-interface file includes <tt>std_string.i</tt>.
+interface file includes <tt>std_string.i</tt>. Its record has the layout which GNU
+libstdc++ gives a string, and the wrapper file checks that when it is compiled.
 </ul>
 
 <p>

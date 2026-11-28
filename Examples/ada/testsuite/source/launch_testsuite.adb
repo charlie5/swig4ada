@@ -71,19 +71,20 @@ is
 
    the_Cases          : case_Vectors.Vector;
 
-   generator_Failures : Natural := 0;
-   syntax_Failures    : Natural := 0;
-   wrapper_Failures   : Natural := 0;
-   compile_Failures   : Natural := 0;
-   runtime_Cases      : Natural := 0;
-   runtime_Failures   : Natural := 0;
-   example_Count      : Natural := 0;
-   example_Failures   : Natural := 0;
-   unit_Count         : Natural := 0;
-   unit_Failures      : Natural := 0;
-   unexpected_Passes  : Natural := 0;
-   baseline_Changes   : Natural := 0;
-   has_Baseline       : Boolean := False;
+   generator_Failures  : Natural := 0;
+   syntax_Failures     : Natural := 0;
+   wrapper_Failures    : Natural := 0;
+   compile_Failures    : Natural := 0;
+   runtime_Cases       : Natural := 0;
+   runtime_Failures    : Natural := 0;
+   runtime_passed_Over : Natural := 0;     -- The run-time cases of libraries which are not installed.
+   example_Count       : Natural := 0;
+   example_Failures    : Natural := 0;
+   unit_Count          : Natural := 0;
+   unit_Failures       : Natural := 0;
+   unexpected_Passes   : Natural := 0;
+   baseline_Changes    : Natural := 0;
+   has_Baseline        : Boolean := False;
 
 
 
@@ -342,13 +343,14 @@ is
                generate_Options : unbounded_String;
 
             when a_runtime_Case =>
-               binds_CPP   : Boolean;
-               Imported    : unbounded_String;
-               Options     : unbounded_String;
-               Input       : unbounded_String;
-               Library     : unbounded_String;
-               Also_Link   : unbounded_String;
-               Cxx_Options : unbounded_String;
+               binds_CPP     : Boolean;
+               check_Classes : Boolean;
+               Imported      : unbounded_String;
+               Options       : unbounded_String;
+               Input         : unbounded_String;
+               Library       : unbounded_String;
+               Also_Link     : unbounded_String;
+               Cxx_Options   : unbounded_String;
 
             when a_Step =>
                Command : unbounded_String;
@@ -728,13 +730,14 @@ is
 
 
 
-   procedure run (the_Case : in String;   use_CPP     : in Boolean := True;
-                                          Imported    : in String  := "";
-                                          Options     : in String  := "";
-                                          Input       : in String  := "";
-                                          Library     : in String  := "";
-                                          Also_Link   : in String  := "";
-                                          Cxx_Options : in String  := "")
+   procedure run (the_Case : in String;   use_CPP       : in Boolean := True;
+                                          Imported      : in String  := "";
+                                          Options       : in String  := "";
+                                          Input         : in String  := "";
+                                          Library       : in String  := "";
+                                          Also_Link     : in String  := "";
+                                          Cxx_Options   : in String  := "";
+                                          check_Classes : in Boolean := True)
    --
    --  Notes a run-time case, to be run: its binding is generated, and its tester built and run. 'Imported' names an
    --  interface file of the case ('base' for 'base.i') whose module the case imports, and which is
@@ -746,18 +749,27 @@ is
    --
    --  The warnings which the Ada module gives (those numbered from 861) must be those of the file
    --  'expected-warnings' of the case, each less the folder of its file. A case with no such file must give none.
+   --  A warning of a header of the system (one which is named from the root) is compared less its line too, which
+   --  is that of the version which is installed (until 2026-11-28 it was kept, and a later version of a library
+   --  failed its case for nothing).
+   --
+   --  The classes of a case which binds C++ are then checked against the compiler, as those of the cases which are
+   --  generated are ('./check_vtables', './check_calls'): the order of the virtual functions of each, and whether
+   --  C++ constructs it. 'check_Classes' is False for a case of upstream's suite, whose classes are checked there.
+   --  (Until 2026-11-28 the classes of the run-time cases and of the libraries were checked by hand, when at all.)
    --
    is
    begin
-      Pending.append (a_Job'(Kind        => a_runtime_Case,
-                             Name        => +the_Case,
-                             binds_CPP   => use_CPP,
-                             Imported    => +Imported,
-                             Options     => +Options,
-                             Input       => +Input,
-                             Library     => +Library,
-                             Also_Link   => +Also_Link,
-                             Cxx_Options => +Cxx_Options));
+      Pending.append (a_Job'(Kind          => a_runtime_Case,
+                             Name          => +the_Case,
+                             binds_CPP     => use_CPP,
+                             check_Classes => check_Classes and use_CPP,
+                             Imported      => +Imported,
+                             Options       => +Options,
+                             Input         => +Input,
+                             Library       => +Library,
+                             Also_Link     => +Also_Link,
+                             Cxx_Options   => +Cxx_Options));
    end run;
 
 
@@ -785,6 +797,24 @@ is
       Build : constant String := "runtime-build/" & the_Case;
       Log   : constant String := "runtime-build/" & the_Case & ".log";
 
+      function as_Words (the_Options : in String) return String
+      --
+      --  Options which are given by commas, as a command takes them.
+      --
+      is
+         Result : String := the_Options;
+      begin
+         for Each of Result
+         loop
+            if Each = ','
+            then
+               Each := ' ';
+            end if;
+         end loop;
+
+         return Result;
+      end as_Words;
+
       function as_Switches (Names : in String) return String
       --
       --  The switches of the linker for libraries named by commas ('-lBulletCollision,-lLinearMath'), as the
@@ -811,7 +841,7 @@ is
                   & "; } > generate.log 2>&1 || { cat generate.log; false; }"
                   & " && cat generate.log"
                   & " && echo 'Checking the warnings.'"
-                  & " && { grep 'Warning 86' generate.log || true; } | sed 's|^[^ ]*/||' > warnings.txt"
+                  & " && { grep 'Warning 86' generate.log || true; } | sed -E 's|^(/[^ :]*):[0-9]+:|\1:|; s|^[^ ]*/||' > warnings.txt"
                   & " && if [ -f " & Expected & " ]; then diff " & Expected & " warnings.txt;"
                   &    " elif [ -s warnings.txt ]; then echo 'These warnings are not expected:'; cat warnings.txt; false; fi"
                   & " && echo 'Building.'"
@@ -820,7 +850,11 @@ is
                   &          (if Also_Link   = "" then "" else " -XLINK="        & as_Switches (Also_Link))
                   &          (if Cxx_Options = "" then "" else " -XCXX_OPTIONS=" & Cxx_Options)
                   & " && echo 'Running.'"
-                  & " && ./tester",
+                  & " && ./tester"
+                  & (if not the_Job.check_Classes then ""
+                     else   " && echo 'Checking the classes against the compiler.'"
+                          & " && ../../check_vtables . -I../../runtime/" & the_Case & " " & as_Words (Cxx_Options)
+                          & " && ../../check_calls   . -I../../runtime/" & the_Case & " " & as_Words (Cxx_Options)),
                   Log)
       then
          keep (Log, as_Log => "generated/" & the_Case & "-runtime.log");
@@ -828,6 +862,19 @@ is
          say (Outcome, "   The run-time case failed !");
       end if;
    end run;
+
+
+
+   procedure pass_over (the_Case : in String;   absent : in String)
+   --
+   --  Says, in its place, that a run-time case is not run, as the library which it binds is not installed, and
+   --  counts it: a run which passes over a case has not checked what that case checks.
+   --
+   is
+   begin
+      note (absent & " is not installed, so the run-time case '" & the_Case & "' is passed over.");
+      runtime_passed_Over := runtime_passed_Over + 1;
+   end pass_over;
 
 
 
@@ -842,10 +889,11 @@ is
    is
    begin
       run ("up_" & the_Case,
-           use_CPP     => use_CPP,
-           Options     => "-I../../../../test-suite",
-           Input       => "../../../../test-suite/" & the_Case & ".i",
-           Cxx_Options => Cxx_Options);
+           use_CPP       => use_CPP,
+           Options       => "-I../../../../test-suite",
+           Input         => "../../../../test-suite/" & the_Case & ".i",
+           Cxx_Options   => Cxx_Options,
+           check_Classes => False);     -- They are those of a case which is generated, and are checked with it.
    end run_Upstream;
 
 
@@ -2290,7 +2338,7 @@ begin
               Options => "-I/usr/include",
               Library => "leveldb");
       else
-         note ("LevelDB is not installed, so the run-time case 'leveldb' is passed over.");
+         pass_over ("leveldb", absent => "LevelDB");
       end if;
 
       --  Likewise pugixml, from its one header: small classes which are handles, passed and returned by value,
@@ -2303,7 +2351,7 @@ begin
               Options => "-I/usr/include",
               Library => "pugixml");
       else
-         note ("pugixml is not installed, so the run-time case 'pugixml' is passed over.");
+         pass_over ("pugixml", absent => "pugixml");
       end if;
 
       --  Likewise TagLib, from the headers of its core: classes each of which holds the pointer to its
@@ -2316,7 +2364,7 @@ begin
               Options => "-I/usr/include",
               Library => "tag");
       else
-         note ("TagLib is not installed, so the run-time case 'taglib' is passed over.");
+         pass_over ("taglib", absent => "TagLib");
       end if;
 
       --  Likewise jsoncpp: a value whose private members are of classes nested in it, read from a document by a reader
@@ -2328,7 +2376,7 @@ begin
               Options => "-I/usr/include",
               Library => "jsoncpp");
       else
-         note ("jsoncpp is not installed, so the run-time case 'jsoncpp' is passed over.");
+         pass_over ("jsoncpp", absent => "jsoncpp");
       end if;
 
       --  Likewise yaml-cpp: a node which holds a shared pointer, loaded from text and written out again, and a document
@@ -2340,7 +2388,7 @@ begin
               Options => "-I/usr/include",
               Library => "yaml-cpp");
       else
-         note ("yaml-cpp is not installed, so the run-time case 'yamlcpp' is passed over.");
+         pass_over ("yamlcpp", absent => "yaml-cpp");
       end if;
 
       --  Likewise tinyxml2, from its one header: a document which owns its nodes, which are of a hierarchy of classes
@@ -2353,7 +2401,7 @@ begin
               Options => "-I/usr/include",
               Library => "tinyxml2");
       else
-         note ("tinyxml2 is not installed, so the run-time case 'tinyxml2' is passed over.");
+         pass_over ("tinyxml2", absent => "tinyxml2");
       end if;
 
       --  Likewise Bullet, from its headers: its vectors and transforms, shapes and rigid bodies of hierarchies of classes
@@ -2369,7 +2417,7 @@ begin
               Also_Link   => "BulletCollision,LinearMath",
               Cxx_Options => "-I/usr/include/bullet");
       else
-         note ("Bullet is not installed, so the run-time case 'bullet' is passed over.");
+         pass_over ("bullet", absent => "Bullet");
       end if;
 
       --  Likewise Assimp, from its headers: an importer which reads a scene of plain structures with arrays, and a
@@ -2381,7 +2429,7 @@ begin
               Options => "-I/usr/include",
               Library => "assimp");
       else
-         note ("Assimp is not installed, so the run-time case 'assimp' is passed over.");
+         pass_over ("assimp", absent => "Assimp");
       end if;
 
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
@@ -2526,6 +2574,7 @@ begin
                     use_CPP => False);
       run_Upstream ("cpp11_using_functor");       -- Operators of two bases, renamed, which 'using' declarations bring in.
       run_Upstream ("li_attribute");              -- The attributes of 'attribute.i', of numbers, pointers, structures and strings.
+      run_Upstream ("refcount");                  -- Objects which are counted, and the functions which give a new one.
    end if;
 
 
@@ -2673,6 +2722,12 @@ begin
 
    put_Line ("Run-time cases:               " & runtime_Cases   'Image);
    put_Line ("Run-time cases which fail:    " & runtime_Failures'Image);
+
+   if runtime_passed_Over > 0
+   then
+      put_Line ("Run-time cases passed over:   " & runtime_passed_Over'Image);
+   end if;
+
    put_Line ("Unit tests:                   " & unit_Count      'Image);
    put_Line ("Unit tests which fail:        " & unit_Failures   'Image);
    put_Line ("Examples:                     " & example_Count   'Image);

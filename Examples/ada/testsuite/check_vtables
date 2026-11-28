@@ -18,9 +18,16 @@
 #  Writes what it finds to 'unit-build/vtables/report.txt'. The classes which differ must be the lines of the
 #  file 'expected-vtable-differences'; exits with a failure status if they are not.
 #
-#  A folder other than 'generated' is that of another binding (one of the tool's own, say), whose wrapper is
-#  compiled with the options which are given. Its report is 'unit-build/vtables-<folder>/report.txt', and
-#  it is expected to have no differences.
+#  A folder other than 'generated' is that of another binding (one of the tool's own, a run-time case, a
+#  library), whose wrapper is compiled with the options which are given. Its report is
+#  'unit-build/vtables-<folder>/report.txt', and it is expected to have no differences.
+#
+#  A class is passed over where the wrapper does not name it, or the compiler shows no table of it: the check
+#  then says nothing of it, and a class which it once checked may come to be one. So what the check covers is
+#  held too (2026-11-28; until then its count went to a log which nothing compared). The file
+#  'expected-coverage' has a line for a check, '<name of its report folder> <classes checked>', and after it,
+#  indented, each class which it passes over, which must be as the check finds; a check with no line there
+#  must pass over no class.
 #
 
 import os, re, subprocess, sys
@@ -34,6 +41,66 @@ Build     = os.path.join(Here, "unit-build", "vtables" if is_Suite else "vtables
 Suite     = os.path.join(Here, "..", "..", "test-suite")
 
 os.makedirs(Build, exist_ok=True)
+
+
+#  What the check covers must be what is recorded of it: 'expected-coverage' has, for a check, a line with the name
+#  of its report folder and the number of classes which it checks (or the name alone, for a binding which grows
+#  with the suite), and after it, indented, each class which it passes over. A check with no line there must
+#  pass over no class.
+#
+def recorded_Coverage(Name):
+    """The number of classes which the check of the name is recorded to cover, and those which it is recorded to
+       pass over; (None, []) where nothing is recorded of it."""
+    File = os.path.join(Here, "expected-coverage")
+    Count, Passed, Ours = None, [], False
+
+    for Line in (open(File).read().split("\n") if os.path.exists(File) else []):
+        if not Line.strip() or Line.startswith("#"):
+            continue
+
+        if Line[0] != " ":
+            Ours = Line.split()[0] == Name
+
+            if Ours and len(Line.split()) > 1:     # A check of a binding which grows with the suite is held by what it passes over alone.
+                Count = int(Line.split()[1])
+
+        elif Ours:
+            Passed.append(Line.strip())
+
+    return Count, Passed
+
+
+def check_the_Coverage(Checked, Passed_over, Reasons={}):
+    """Fails where the check covers otherwise than is recorded of it."""
+    Count, Recorded = recorded_Coverage(os.path.basename(Build))
+    Newly  = sorted(set(Passed_over) - set(Recorded))
+    Longer = sorted(set(Recorded) - set(Passed_over))
+
+    if not Newly and not Longer and Count in (None, Checked):
+        return
+
+    if Count not in (None, Checked):
+        print(f"   {Checked} classes are checked, where 'expected-coverage' records {Count}.")
+
+    for Each in Newly:
+        print(f"   is passed over, and is not recorded to be: {Each}" + (f", as {Reasons[Each]}" if Each in Reasons else ""))
+
+    for Each in Longer:
+        print(f"   is no longer passed over: {Each}")
+
+    print(f"(see '{os.path.relpath(os.path.join(Build, 'report.txt'), Here)}', and 'expected-coverage')")
+    sys.exit(1)
+
+
+def parts(Package):
+    """The module of the package of a class, and the name of the class: the last part of the name is the class, as
+       the packages of a binding may be within another ('-namespace'), and the director of a class is named with it."""
+    if Package.endswith(".director"):
+        Module, _, Class = Package[:-len(".director")].rpartition(".")
+        return Module, Class + ".director"
+
+    Module, _, Class = Package.rpartition(".")
+    return Module, Class
 
 
 def dump(Wrapper):
@@ -248,13 +315,27 @@ def cpp_names(Wrapper, Case):
             Functions[Match.group(1)] = Self.group(1).replace(" ", "")
 
     for Package, Class in Specs.items():
-        Module, _, Bound = Package.partition(".")
+        Module, Bound = parts(Package)
 
         if (not is_Suite or Module == Case.lower()) and Bound and "." not in Bound and Bound not in Names:
             Taken = [Functions[Symbol] for Symbol in re.findall(r'"Ada_(\w+)"', Class[3]) if Symbol in Functions]
 
             if Taken:
                 Names[Bound] = max(set(Taken), key=Taken.count)
+
+    #  A class of which the wrapper has no such function is named by the check of its layout, which says the name that
+    #  its record is known by, where that is the name of one class alone (2026-11-28).
+    #
+    Laid_out = {}
+
+    for Match in re.finditer(r"typedef (.+?) swig_ada_layout_\d+;\s*SWIG_ADA_LAYOUT_CHECK \(sizeof [^\n]*?the Ada record of '([^']+)'", Text):
+        Laid_out.setdefault(Match.group(2).lower(), set()).add(Match.group(1).replace(" ", ""))
+
+    for Package in Specs:
+        Module, Bound = parts(Package)
+
+        if (not is_Suite or Module == Case.lower()) and Bound and "." not in Bound and Bound not in Names and len(Laid_out.get(Bound, ())) == 1:
+            Names[Bound] = next(iter(Laid_out[Bound]))
 
     #  The director of a class (the package 'Director' of that of the class) is the class which the wrapper declares
     #  after a comment which names the class.
@@ -343,6 +424,7 @@ def same(Ada, Cpp):
 
 
 Checked, Differences, Report = 0, [], []
+Covered, Unchecked           = set(), {}     # The classes which are checked, and why each of the others is not.
 
 for Wrapper in Wrappers:
     Case   = os.path.basename(Wrapper)[:-len("_wrap.cxx")]
@@ -350,10 +432,17 @@ for Wrapper in Wrappers:
     Names  = cpp_names(Wrapper, Case)
 
     for Package in sorted(Specs):
-        Module, _, Class = Package.partition(".")
+        Module, Class = parts(Package)
 
-        if (is_Suite and Module != Case.lower()) or ("." in Class and not Class.endswith(".director")) or Class not in Names or Names[Class] not in Tables:     # The specs of another binding need not be named after its wrapper.
+        if (is_Suite and Module != Case.lower()) or ("." in Class and not Class.endswith(".director")):     # The specs of another binding need not be named after its wrapper.
             continue
+
+        if Class not in Names or Names[Class] not in Tables:
+            Unchecked[Package] = ("the wrapper does not name its class" if Class not in Names
+                                  else f"the compiler shows no table of '{Names[Class]}'")
+            continue
+
+        Covered.add(Package)
 
         Cpp = Tables[Names[Class]]
         Ada = [Each[0] for Each in slots(Package)]
@@ -372,15 +461,25 @@ for Wrapper in Wrappers:
                 Differences.append(Package)
                 Report.append(f"{Package}: place {Wrong[0] + 1} is '{Ada[Wrong[0]]}' in Ada and '{Cpp[Wrong[0]]}' in C++\n      Ada: {' '.join(Ada)}\n      C++: {' '.join(Each or '?' for Each in Cpp)}")
 
+#  The classes which no wrapper let be checked: those of a module whose wrapper is named otherwise are among them.
+#
+Passed_over = sorted(Each for Each in Specs
+                     if Each not in Covered and "." in Each)
+
+for Each in Passed_over:
+    Report.append(f"{Each}: is passed over, as {Unchecked.get(Each, 'no wrapper is of its module')}")
+
 open(os.path.join(Build, "report.txt"), "w").write("\n".join(Report) + ("\n" if Report else ""))
 
 Expected_file = os.path.join(Here, "expected-vtable-differences")
 Expected      = open(Expected_file).read().split() if is_Suite and os.path.exists(Expected_file) else []
 
-print(f"Classes with virtual functions which are checked: {Checked}, of which differ: {len(Differences)}.")
+print(f"Classes with virtual functions which are checked: {Checked}, of which differ: {len(Differences)}. Passed over: {len(Passed_over)}.")
 
 New  = sorted(set(Differences) - set(Expected))
 Gone = sorted(set(Expected) - set(Differences))
+
+check_the_Coverage (Checked, Passed_over, Unchecked)
 
 if New or Gone:
     for Each in New:

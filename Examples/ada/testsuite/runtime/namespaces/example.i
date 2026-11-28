@@ -5,6 +5,7 @@
 %{
 #include "example.h"
 int geometry::Figure::alive = 0;
+namespace hidden { class Part {}; }     // Which SWIG is not shown.
 %}
 
 %include "example.h"

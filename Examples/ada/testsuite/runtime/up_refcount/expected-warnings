@@ -1,0 +1,4 @@
+refcount.i:69: Warning 862: The member '_a' of class 'B' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+refcount.i:94: Warning 861: Unable to bind the type 'RCPtr<(A)>', which is not known.
+refcount.i:56: Warning 862: The base class 'A2' of class 'A3' is ignored, as multiple inheritance is not supported.
+refcount.i:94: Warning 861: Unable to bind the function 'get_rca' of class 'B', as one of its types is not known.

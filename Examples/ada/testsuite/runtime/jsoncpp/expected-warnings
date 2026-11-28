@@ -1,2 +1,0 @@
-value.h:872: Warning 861: Unable to bind the array type 'size_t*[]', as its element type is not known.
-value.h:872: Warning 861: Unable to bind the pointer type 'size_t**', as the type it points to is not known.
