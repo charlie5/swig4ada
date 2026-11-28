@@ -195,6 +195,14 @@ begin
       end if;
    end;
 
+   if copies_what_cannot_be (the_Node, Self.getCurrentClass)
+   then   -- The copy constructor which C++ would make, of a class which holds what cannot be copied: there is none.
+      warn (not_Bound,   "Unable to bind the copy constructor of class '" & Attribute (Self.getCurrentClass, "name")
+                       & "', which is left to C++ and cannot be made, as the class holds what cannot be copied.");
+      unindent_Log;
+      return SWIG_OK;
+   end if;
+
    if not (   check_Attribute (the_Node, "access", "protected")
            or check_Attribute (the_Node, "access", "private")
            or for_abstract_Class)     -- The core's wrapper makes a new object of the class, which an abstract class cannot have.

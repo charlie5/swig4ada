@@ -727,6 +727,7 @@ is
    function  passed_by_Value            (the_Parameter : in Node_Pointer;   the_Object : in String) return String;
    procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer);
    function  what_cannot_be_given       (Self : access Item;   the_Function : in Node_Pointer) return String;
+   function  copies_what_cannot_be      (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean;
    procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
 
    overriding
@@ -3995,6 +3996,56 @@ is
                                                         the_Instance : in     SwigType_Pointer;
                                                         Asked        : in out node_Vectors.Vector) return Boolean;
 
+   function standard_Template (the_Type : in SwigType_Pointer) return String
+   --
+   --  The name of the template of the standard library which the type is an instance of ('vector', for
+   --  'std::vector<(int)>'), and "" for any other type. An interface seldom shows the tool these templates, so one is
+   --  known by its name, as it is written with 'std'.
+   --
+   is
+      use type C.int;
+   begin
+      if        SwigType_issimple   (the_Type) = 0
+        or else SwigType_istemplate (the_Type) = 0
+        or else String'(+doh_Item (SwigType_templatesuffix (the_Type))) /= ""     -- A type within an instance.
+      then
+         return "";
+      end if;
+
+      declare
+         Prefix  : constant String   := +doh_Item (SwigType_templateprefix (the_Type));
+         First   : constant Positive := (if         Prefix'Length > 2
+                                           and then Prefix (Prefix'First .. Prefix'First + 1) = "::"
+                                         then Prefix'First + 2
+                                         else Prefix'First);
+         Last    : constant Natural  := (if         Prefix'Length > 0
+                                           and then Prefix (Prefix'Last) = '<'
+                                         then Prefix'Last - 1
+                                         else Prefix'Last);
+         Written : constant String   := Prefix (First .. Last);
+      begin
+         return (if         Written'Length > 5
+                   and then Written (Written'First .. Written'First + 4) = "std::"
+                   and then ada.Strings.fixed.Index (Written (Written'First + 5 .. Written'Last), "::") = 0
+                 then Written (Written'First + 5 .. Written'Last)
+                 else "");
+      end;
+   end standard_Template;
+
+
+
+   function is_a_standard_Container (the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether the type is a container of the standard library, or one which is made of a container: each of which
+   --  has a destructor, and a copy constructor that is declared whatever its elements are.
+   --
+   is (standard_Template (the_Type) in   "vector"        | "deque"              | "list"          | "forward_list"
+                                       | "set"           | "multiset"           | "map"           | "multimap"
+                                       | "unordered_set" | "unordered_multiset" | "unordered_map" | "unordered_multimap"
+                                       | "stack"         | "queue"              | "priority_queue");
+
+
+
    function is_fixed_in_the_standard_Library (the_Type : in String) return Boolean
    --
    --  Whether the name is that of a type of the standard library of which no object can be copied or moved, as the
@@ -4097,7 +4148,8 @@ is
          --  record, which './check_calls' found when a run-time case first had one.)
          --
          if         Stood.the_Type /= null
-           and then is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
+           and then (        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
+                     or else is_a_standard_Container (Stood.the_Type))     -- Which has a destructor.
          then
             return True;
          end if;
@@ -4591,74 +4643,156 @@ is
 
 
 
-   function can_be_neither (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean
+   function writes_its_own_Copy (the_Class : in Node_Pointer) return Boolean
    --
-   --  Whether no object of the class can be copied or moved: it says so itself ('declared_Passing'), or each object
-   --  of it holds, as a member or as a base, one of a class which can be neither. That class is one of the interface,
-   --  or one of the standard library which the standard has so ('std::mutex', 'std::atomic<int>'). No object of the
-   --  caller can be given to a function which takes one by value, which is left out ('what_cannot_be_given').
+   --  Whether the class declares a copy constructor which it writes itself: an object of it is then copied as the
+   --  class says, whatever it holds. One which is defaulted ('= default') is the one that C++ gives the class, which
+   --  copies each of what the class holds.
    --
-   --  (Until 2026-11-29 only what a class declares was asked. Of a class with a mutex the compiler was asked whether
-   --  it can be copied, and its object was then moved, which it cannot be either: the wrapper did not compile.)
+   is
+      the_Child : Node_Pointer := first_Child (the_Class);
+   begin
+      while the_Child /= null
+      loop
+         declare
+            the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Child, "parms"));
+         begin
+            if         Attribute (the_Child, "nodeType") = "constructor"
+              and then the_First /= null
+              and then next_Sibling (the_First) = null
+              and then get_Attribute (the_Child, "template")   = null
+              and then Attribute (the_Child, "feature:extend") = ""
+              and then Attribute (the_Child, "value") not in "delete" | "default"
+              and then refers_to_its_Class (the_First, the_Class, by => "r.")
+            then
+               return True;
+            end if;
+         end;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      return False;
+   end writes_its_own_Copy;
+
+
+
+   function is_given_a_Move (the_Class : in Node_Pointer) return Boolean
    --
-   --  A class which holds a type that is fixed and is not of the standard library, and which the interface does not
-   --  show, is not known so: the compiler alone knows, and the wrapper says so when it is compiled (the fragment
-   --  'SwigAdaCopiedOrMoved' of 'ada.swg').
+   --  Whether the class has a move constructor: one which it declares, and which can be used, or the one which C++
+   --  gives a class that declares no move constructor, no copy constructor, no assignment of either kind and no
+   --  destructor (in any form: one which is defaulted is declared too). An object of a class which has none is moved
+   --  by its copy constructor.
+   --
+   is
+      the_Child     : Node_Pointer := first_Child (the_Class);
+
+      move_Declared : Boolean := False;
+      move_Usable   : Boolean := False;
+      is_given_None : Boolean := False;     -- It declares what keeps C++ from giving it a move constructor.
+
+      function plain (Name : in String) return String     -- The name of a member less its scope ('Foo::operator =').
+      is
+         Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
+      begin
+         return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
+      end plain;
+
+   begin
+      while the_Child /= null
+      loop
+         declare
+            Kind       : constant String       := Attribute (the_Child, "nodeType");
+            the_First  : constant Node_Pointer := Node_Pointer (get_Attribute (the_Child, "parms"));
+            has_One    : constant Boolean      :=          the_First /= null
+                                                  and then next_Sibling (the_First) = null;
+            is_its_Own : constant Boolean      := Attribute (the_Child, "feature:extend") = "";     -- Not one which '%extend' adds.
+         begin
+            if         Kind = "constructor"
+              and then has_One
+              and then is_its_Own
+              and then get_Attribute (the_Child, "template") = null
+            then
+               if refers_to_its_Class (the_First, the_Class, by => "z.")
+               then
+                  move_Declared := True;
+                  move_Usable   :=        move_Usable
+                                   or (         Attribute (the_Child, "value")  /= "delete"
+                                       and then Attribute (the_Child, "access") not in "private" | "protected");
+
+               elsif refers_to_its_Class (the_First, the_Class, by => "r.")
+               then
+                  is_given_None := True;
+               end if;
+
+            elsif      Kind = "cdecl"
+              and then has_One
+              and then is_its_Own
+              and then plain (Attribute (the_Child, "name")) = "operator ="
+              and then (        refers_to_its_Class (the_First, the_Class, by => "r.")
+                        or else refers_to_its_Class (the_First, the_Class, by => "z.")
+                        or else   plain_class_Name (without_leading_Qualifiers (Attribute (the_First, "type")))     -- Which takes its
+                                = plain_class_Name (Attribute (the_Class, "name")))                                 -- argument by value.
+            then
+               is_given_None := True;
+
+            elsif      Kind = "destructor"
+              and then is_its_Own
+              and then get_Attribute (the_Class, "allocate:implicit_destructor") = null     -- Not the one which the core adds.
+            then
+               is_given_None := True;
+            end if;
+         end;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      return (if move_Declared then move_Usable
+                               else not is_given_None);
+   end is_given_a_Move;
+
+
+
+   type a_seen_Passing is (Unseen, Moved_alone, Never);     -- In the order of how much each forbids.
+
+   function seen_Passing (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer;
+                                                            Depth    : in Positive := 1) return a_seen_Passing;
+
+
+   function class_Passing (the_Class : in Node_Pointer;   Depth : in Positive := 1) return a_seen_Passing
+   --
+   --  What the tool sees of how an object of a class of the interface is passed by value (see 'seen_Passing'): what
+   --  the class says itself, and then what it holds, as a member or as a base.
    --
    is
       use type C.int;
       use type DOH_Pointer;
-      use type SwigType_Pointer;
       use type Symtab_Pointer;
-
-      function is_so (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
-      is
-         Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
-      begin
-         if         Stood.Node /= null
-           and then Attribute (Stood.Node, "nodeType") = "class"
-         then
-            return can_be_neither (Stood.Node, Depth + 1);
-         end if;
-
-         return          Stood.the_Type /= null
-                and then is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type));
-      end is_so;
-
    begin
-      if        the_Class = null
-        or else Attribute (the_Class, "nodeType") /= "class"
-        or else Depth > 32
-      then
-         return False;
-      end if;
+      case declared_Passing (the_Class)
+      is
+         when Moved_alone          => return Moved_alone;
+         when Never                => return Never;
+         when As_its_Members_allow => null;
+      end case;
 
-      --  A class of the standard library is as the standard has it, and not as a library file declares it for the
-      --  tool: 'std_unique_ptr.i' gives 'std::unique_ptr' a copy constructor which is not public and no other, though
-      --  it is moved. (The first form of this asked what such a class declares, and a function which takes by value a
-      --  class with a 'std::unique_ptr' that the interface names was left out: 'lent_sum' of the 'moves' case.)
-      --
-      if ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") = 1
+      if writes_its_own_Copy (the_Class)
       then
-         return is_fixed_in_the_standard_Library (Attribute (the_Class, "name"));
-      end if;
-
-      if declared_Passing (the_Class) = Never
-      then
-         return True;
+         return Unseen;
       end if;
 
       declare
          its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
          outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
          the_Child   :          Node_Pointer   := first_Child (the_Class);
+         Held        :          a_seen_Passing := Unseen;                                                       -- The most which any of what it holds forbids.
       begin
          while the_Child /= null
          loop
-            if         is_a_held_Member (the_Child)
-              and then is_so (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope)
+            if is_a_held_Member (the_Child)
             then
-               return True;
+               Held := a_seen_Passing'Max (Held,
+                                           seen_Passing (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope, Depth + 1));
             end if;
 
             the_Child := next_Sibling (the_Child);
@@ -4673,19 +4807,108 @@ is
                then
                   for i in 0 .. DohLen (the_Bases) - 1
                   loop
-                     if is_so (SwigType_Pointer (DohGetitem (the_Bases, i)),
-                               (if outer_Scope = null then its_Scope else outer_Scope))
-                     then
-                        return True;
-                     end if;
+                     Held := a_seen_Passing'Max (Held,
+                                                 seen_Passing (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                               (if outer_Scope = null then its_Scope else outer_Scope),
+                                                               Depth + 1));
                   end loop;
                end if;
             end;
          end loop;
-      end;
 
-      return False;
-   end can_be_neither;
+         --  What is only moved is moved by the move constructor of the class which holds it. A class which has none
+         --  is moved by its copy constructor, which cannot copy such a member.
+         --
+         return (if         Held = Moved_alone
+                   and then not is_given_a_Move (the_Class)
+                 then Never
+                 else Held);
+      end;
+   end class_Passing;
+
+
+
+   function seen_Passing (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer;
+                                                            Depth    : in Positive := 1) return a_seen_Passing
+   --
+   --  What the tool sees of how an object of the type is passed by value, which is what C++ allows:
+   --
+   --    - 'Never': it can be neither copied nor moved, so that no object of the caller can be given to a function
+   --      which takes one by value, and the function is left out ('what_cannot_be_given'). A type of the standard
+   --      library which the standard has so ('std::mutex', 'std::atomic<int>'); a class which says so itself
+   --      ('declared_Passing'); a class which holds, as a member or as a base, an object of a type that is so; and a
+   --      class which holds what is only moved and has no move constructor ('is_given_a_Move': one which declares a
+   --      destructor, say, is given none by C++).
+   --    - 'Moved_alone': it can be moved and cannot be copied. A 'std::unique_ptr'; a container of the standard
+   --      library of which an argument cannot be copied (a container is moved whatever it holds); a class which says
+   --      so itself; and a class which holds an object of a type that is so, and has a move constructor.
+   --    - 'Unseen': the tool sees neither. The type is copied where the tool sees that it can be
+   --      ('is_seen_to_be_copied'), and the compiler is asked else ('move_what_cannot_be_copied').
+   --
+   --  A class which writes its own copy constructor is copied as it says, whatever it holds.
+   --
+   --  The compiler cannot be asked of all of these. A container of the standard library declares its copy
+   --  constructor whatever its elements are, so 'std::is_copy_constructible' is true of
+   --  'std::vector<std::unique_ptr<int> >', and of a class which holds one and declares nothing of how it is
+   --  copied, though the copy constructor of neither can be made. (Until 2026-11-29 the compiler was asked: the
+   --  wrapper of 'int listed (Listed l);', where 'Listed' holds such a vector, copied, and did not compile unless
+   --  the interface file said that the parameter is moved. And until then only what a class declares said that it
+   --  can be neither: of a class with a mutex the compiler was asked whether it can be copied, and its object was
+   --  then moved, which it cannot be either.)
+   --
+   --  A type of the standard library is as the standard has it, and is known by its name, as an interface seldom
+   --  shows it; it is not as a library file declares it for the tool. 'std_unique_ptr.i' gives 'std::unique_ptr' a
+   --  copy constructor which is not public and no other, though it is moved. (The first form of this asked what
+   --  such a class declares, and a function which takes by value a class with a 'std::unique_ptr' that the
+   --  interface names was left out: 'lent_sum' of the 'moves' case.)
+   --
+   --  A class which holds a type that is fixed and is not of the standard library, and which the interface does not
+   --  show, is not known so: the compiler alone knows, and the wrapper says so when it is compiled (the fragment
+   --  'SwigAdaCopiedOrMoved' of 'ada.swg').
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+
+      Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+   begin
+      if        Stood.the_Type = null
+        or else Depth > 32
+        or else SwigType_issimple (Stood.the_Type) = 0     -- A pointer, a reference or a function, each of which is copied.
+      then
+         return Unseen;
+      end if;
+
+      if is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
+      then
+         return Never;
+
+      elsif standard_Template (Stood.the_Type) = "unique_ptr"
+      then
+         return Moved_alone;
+
+      elsif is_a_standard_Container (Stood.the_Type)
+      then
+         declare
+            Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (Stood.the_Type))));
+         begin
+            return (if          Arguments /= null
+                       and then (for some i in 0 .. DohLen (Arguments) - 1
+                                 => seen_Passing (SwigType_Pointer (DohGetitem (Arguments, i)), Stood.Scope, Depth + 1) /= Unseen)
+                    then Moved_alone
+                    else Unseen);
+         end;
+
+      elsif      Stood.Node /= null
+        and then Attribute (Stood.Node, "nodeType") = "class"
+        and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1     -- Which is as the standard has it.
+      then
+         return class_Passing (Stood.Node, Depth + 1);
+      end if;
+
+      return Unseen;
+   end seen_Passing;
 
 
 
@@ -4876,6 +5099,70 @@ is
 
 
 
+   function copies_what_cannot_be (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean
+   --
+   --  Whether the constructor is the copy constructor of its class as C++ makes it ('X (const X&) = default;'), where
+   --  the class holds what the tool sees cannot be copied. C++ then deletes it (of a class with a 'std::unique_ptr'),
+   --  or cannot make it (of one with a container of them). It is left out, as its wrapper would not compile.
+   --
+   is
+      the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Constructor, "parms"));
+   begin
+      return          Attribute (the_Constructor, "value") = "default"
+             and then the_First /= null
+             and then next_Sibling (the_First) = null
+             and then refers_to_its_Class (the_First, the_Class, by => "r.")
+             and then ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") /= 1     -- No class of a library file.
+             and then class_Passing (the_Class) /= Unseen;
+   end copies_what_cannot_be;
+
+
+
+   function Passing_of (Self : access Item;   the_Class : in Node_Pointer;   its_Type : in SwigType_Pointer) return String
+   --
+   --  How an object of a class is given to a function which takes one by value: "never" (the function is left out),
+   --  "moved", "copied", or "asked" (of the compiler, in the wrapper). It is decided in one order: what the tool sees
+   --  of the class and of what it holds ('seen_Passing'), then whether the tool sees that it can be copied
+   --  ('is_seen_to_be_copied'), and then the compiler.
+   --
+   --  What is found is kept on the node of the class ('ada:passed'), as a class is asked of for each function which
+   --  takes an object of it.
+   --
+   is
+      is_Standard : constant Boolean := ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") = 1;
+   begin
+      if Attribute (the_Class, "ada:passed") = ""
+      then
+         set_Attribute (doh_Node (the_Class),
+                        "ada:passed",
+                        (case a_seen_Passing'(if is_Standard then seen_Passing (its_Type, null)     -- By its name.
+                                                             else class_Passing (the_Class))
+                         is
+                            when Never       => "never",
+                            when Moved_alone => "moved",
+                            when Unseen      => (case declared_Passing (the_Class)     -- Which says no more of a class of the interface: this is for
+                                                 is                                    -- a class of the standard library, as a library file declares it.
+                                                    when Moved_alone          => "moved",
+                                                    when Never                => "never",
+                                                    when As_its_Members_allow => (if is_seen_to_be_copied (Self, its_Type, null) then "copied"
+                                                                                                                                 else "asked"))));
+
+         --  The argument of such a class is constructed from the object of the caller, and never assigned to: a class
+         --  which is moved, or which holds what cannot be copied, need have no assignment (one which declares a move
+         --  constructor and no assignment has none, nor has one with a mutex). The core's value wrapper does so, and
+         --  is asked for here, as the core uses it by itself only for a class which declares that it is not assigned.
+         --
+         if Attribute (the_Class, "ada:passed") in "moved" | "asked"
+         then
+            set_Attribute (doh_Node (the_Class), "feature:valuewrapper", "1");
+         end if;
+      end if;
+
+      return Attribute (the_Class, "ada:passed");
+   end Passing_of;
+
+
+
    procedure move_what_cannot_be_copied (Self : access Item;   the_Parameters : in ParmList_Pointer)
    --
    --  An object of a class which cannot be copied cannot be copied into the argument of a function which takes it by
@@ -4944,22 +5231,6 @@ is
                   is_Class  : constant Boolean      :=          the_Class /= null
                                                        and then Attribute (the_Class, "nodeType") = "class";
                begin
-                  --  What is found of a class is kept on its node, as a class is asked of for each function which
-                  --  takes an object of it.
-                  --
-                  if         is_Class
-                    and then Attribute (the_Class, "ada:passed") = ""
-                  then
-                     set_Attribute (doh_Node (the_Class), "ada:passed", (if can_be_neither (the_Class)     -- Its function is left out ('what_cannot_be_given').
-                                                                         then "never"
-                                                                         else (case declared_Passing (the_Class)
-                                                                               is
-                                                                                  when Moved_alone          => "moved",
-                                                                                  when Never                => "never",
-                                                                                  when As_its_Members_allow => (if is_seen_to_be_copied (Self, Plain, null) then "copied"
-                                                                                                                                                            else "asked"))));
-                  end if;
-
                   --  Of a type which is no class of the interface the compiler is asked too, unless the tool sees
                   --  that it can be copied (a number, an enumeration, a pointer through a typedef): an instance of
                   --  a template which no '%template' names, and a type which the interface does not show at all
@@ -4969,8 +5240,9 @@ is
                   --  cBound did not change; its wrapper copied, and did not compile where the type cannot be.)
                   --
                   declare
-                     Passed : constant String := (if    is_Class                                 then Attribute (the_Class, "ada:passed")
-                                                  elsif is_seen_to_be_copied (Self, Plain, null) then "copied"
+                     Passed : constant String := (if    is_Class                                 then Passing_of (Self, the_Class, Plain)
+                                                  elsif seen_Passing (Plain, null) /= Unseen     then "moved"     -- Its function is not bound, and its wrapper
+                                                  elsif is_seen_to_be_copied (Self, Plain, null) then "copied"    -- compiles where the type can be moved.
                                                   else                                                "asked");
                      Target : constant String := (if is_Class then Attribute (the_Class, "name")
                                                               else +doh_Item (Plain));
@@ -5044,7 +5316,7 @@ is
    --
    --  A parameter which the interface file has given an 'in' typemap of its own is left to it. A class which can be
    --  neither for what it holds is one too, where what it holds is of the interface or of the standard library
-   --  ('can_be_neither'); of any other the compiler alone knows, and the wrapper says so when it is compiled.
+   --  ('seen_Passing'); of any other the compiler alone knows, and the wrapper says so when it is compiled.
    --
    is
       use type C.int;
@@ -5072,8 +5344,7 @@ is
                begin
                   if         the_Class /= null
                     and then Attribute (the_Class, "nodeType") = "class"
-                    and then (        declared_Passing (the_Class) = Never
-                              or else can_be_neither (the_Class))
+                    and then Passing_of (Self, the_Class, Plain) = "never"
                     and then is_copied_by_Default (the_Parameter)
                   then
                      return   (if the_Name = "" then "a parameter of it" else "its parameter '" & the_Name & "'")
