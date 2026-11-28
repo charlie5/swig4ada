@@ -905,9 +905,21 @@ There are two destructors:
 <li><tt>destruct_0</tt> destructs the object and leaves its storage. It is the one for an
 object which Ada declared or allocated.
 <li><tt>destruct</tt> destructs the object and then frees it with <tt>operator
-delete</tt>. It is only for an object which C++ allocated with <tt>new</tt>.
+delete</tt>: that of its class, where the class or a base class declares one, and the
+global one else, as <tt>delete</tt> does in C++, whether or not the call dispatches.
+It is only for an object which C++ allocated with <tt>new</tt>.
 For a class whose destructor is not virtual the two are the same.
 </ul>
+
+<p>
+Where a class has an <tt>operator delete</tt> which is not public, the wrapper reaches it
+as the destructor of the class does, and is compiled with access opened
+(<tt>-fno-access-control</tt>, of GCC), as it is where it wraps any member which is not
+public.
+An object of a type which is derived in Ada, and which Ada allocated, is not given to C++
+to delete where its class has an <tt>operator delete</tt> of its own: that operator would
+be given storage which the class did not allocate.
+</p>
 
 <p>
 A class whose <tt>operator delete</tt> is not public, as that of a class which is made

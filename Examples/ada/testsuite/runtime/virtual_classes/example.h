@@ -1,3 +1,7 @@
+#include <cstdlib>
+#include <cstddef>
+#include <new>
+
 /* A small class hierarchy with virtual functions. */
 
 class Shape {
@@ -409,3 +413,106 @@ public:
 
 inline int staged_count ()            { return Staged::staged; }
 inline int kind_of      (Pooled& p)   { return p.kind (); }
+
+
+/* Classes with an allocator of their own. An object which C++ makes is made by the 'operator new' of its class, and
+   is freed by the 'operator delete' which its class has, its own or that of a base class, whether Ada destructs it
+   by a call which dispatches or by one which does not: the destructor of each is defined in its class, so the
+   wrapper makes the function which destructs and frees. */
+
+struct Arena {
+  static int given;                             /* The objects which the classes have given out and not yet taken back. */
+  static int sized;                             /* The size which the last operator that takes one was told. */
+  static int lined;                             /* The alignment which the last operator that takes one was told. */
+
+  static void* take (std::size_t size)          { ++given;  return std::malloc (size); }
+  static void  give (void* p)                   { --given;  std::free (p); }
+};
+
+class Slotted {                                 /* An operator of its own. */
+public:
+  int slot;
+  Slotted ()                 : slot (1) {}
+  virtual ~Slotted ()        {}
+  virtual int kind ()        { return 1; }
+  static void* operator new    (std::size_t size)   { return Arena::take (size); }
+  static void  operator delete (void* p)            { Arena::give (p); }
+};
+
+class Racked : public Slotted {                 /* That of its base class. */
+public:
+  int rack;
+  Racked ()                  : rack (2) {}
+  virtual int kind ()        { return 2; }
+};
+
+class Measured {                                /* One which is told the size of the object. */
+public:
+  int a, b, c;
+  Measured ()                : a (1), b (2), c (3) {}
+  virtual ~Measured ()       {}
+  static void* operator new    (std::size_t size)            { return Arena::take (size); }
+  static void  operator delete (void* p, std::size_t size)   { Arena::sized = (int) size;  Arena::give (p); }
+};
+
+class Lined {                                   /* One which is told the alignment of the class, and no other. */
+public:
+  int line;
+  Lined ()                   : line (7) {}
+  virtual ~Lined ()          {}
+  static void* operator new    (std::size_t size)                      { return Arena::take (size); }
+  static void  operator delete (void* p, std::align_val_t alignment)   { Arena::lined = (int) alignment;  Arena::give (p); }
+};
+
+class Sealed {                                  /* One which is protected, as that of a class which frees itself is. */
+public:
+  int seal;
+  virtual ~Sealed ()         {}
+  static Sealed* make ()     { return new Sealed; }
+protected:
+  Sealed ()                  : seal (4) {}
+  static void* operator new    (std::size_t size)   { return Arena::take (size); }
+  static void  operator delete (void* p)            { Arena::give (p); }
+};
+
+#ifndef SWIG
+class Unshown {                                 /* A base class which the interface does not show, and its operator. */
+public:
+  int unshown;
+  Unshown ()                 : unshown (5) {}
+  virtual ~Unshown ()        {}
+  static void* operator new    (std::size_t size)   { return Arena::take (size); }
+  static void  operator delete (void* p)            { Arena::give (p); }
+};
+#endif
+
+class Fronted : public Unshown {
+public:
+  int front;
+  Fronted ()                 : front (6) {}
+  virtual ~Fronted ()        {}
+};
+
+template <typename T>
+class Crated {                                  /* An instance of a template. */
+public:
+  T item;
+  Crated ()                  : item () {}
+  virtual ~Crated ()         {}
+  static void* operator new    (std::size_t size)   { return Arena::take (size); }
+  static void  operator delete (void* p)            { Arena::give (p); }
+};
+
+inline Slotted*      new_slotted  ()   { return new Slotted; }
+inline Slotted*      new_racked   ()   { return new Racked; }
+inline Racked*       a_new_racked ()   { return new Racked; }
+inline Measured*     new_measured ()   { return new Measured; }
+inline Lined*        new_lined    ()   { return new Lined; }
+inline Fronted*      new_fronted  ()   { return new Fronted; }
+inline Crated<int>*  new_crated   ()   { return new Crated<int>; }
+
+inline int arena_given        ()   { return Arena::given; }
+inline int arena_sized        ()   { return Arena::sized; }
+inline int size_of_measured   ()   { return (int) sizeof (Measured); }
+inline int arena_lined        ()   { return Arena::lined; }
+inline int alignment_of_lined ()   { return (int) alignof (Lined); }

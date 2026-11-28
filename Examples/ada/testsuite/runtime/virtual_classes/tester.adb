@@ -27,6 +27,13 @@ with
      virtual_classes.Upstaged,
      virtual_classes.Drawn,
      virtual_classes.Returned,
+     virtual_classes.Slotted,
+     virtual_classes.Racked,
+     virtual_classes.Measured,
+     virtual_classes.Lined,
+     virtual_classes.Sealed,
+     virtual_classes.Fronted,
+     virtual_classes.Crated_int,
 
      swig.Pointers,
 
@@ -447,6 +454,78 @@ begin
       Returned.destruct_0 (the_Returned);
       check (staged_count = 0,                                           "as are those of the classes with virtual functions");
    end classes_which_are_not_deleted;
+
+   classes_with_an_Allocator_of_their_own :
+   begin
+      --  The destructor of each of these classes is defined in its class, so the wrapper makes the function which
+      --  destructs an object and frees it, and which a call that does not dispatch reaches. It frees as C++ does, by
+      --  the 'operator delete' which the class has. (Until 2026-11-28 it called the global one whatever the class
+      --  declares: each object here was then freed by another allocator than made it, which the address sanitizer
+      --  reports, and the class was never given it back.)
+      --
+      check (arena_given = 0,                                            "no class has given out an object at the start");
+
+      declare
+         the_Slotted : constant Slotted.Pointer := new_slotted;
+      begin
+         check (arena_given = 1 and the_Slotted.kind = 1,                "C++ makes an object by the 'operator new' of its class");
+
+         Slotted.destruct (Slotted.Item (the_Slotted.all));              -- A call which does not dispatch.
+         check (arena_given = 0,                                         "which Ada destructs by a call that does not dispatch, and its class frees it");
+      end;
+
+      declare
+         the_Slotted : constant Slotted.Pointer := new_racked;           -- Of a class which is derived from it.
+      begin
+         check (arena_given = 1 and the_Slotted.kind = 2,                "C++ makes one of a class which is derived from it");
+
+         Slotted.destruct (the_Slotted.all);                             -- A call which dispatches, to the destructor of C++.
+         check (arena_given = 0,                                         "which a call that dispatches destructs, and its class frees it");
+      end;
+
+      declare
+         the_Racked : constant Racked.Pointer := a_new_racked;
+      begin
+         Racked.destruct (Racked.Item (the_Racked.all));
+         check (arena_given = 0,                                         "a class which has the operator from its base class frees by it");
+      end;
+
+      declare
+         the_Measured : constant Measured.Pointer := new_measured;
+      begin
+         Measured.destruct (Measured.Item (the_Measured.all));
+         check (arena_given = 0,                                         "an operator which takes the size of the object is called");
+         check (arena_sized = size_of_measured,                          "and is told the size of the class");
+      end;
+
+      declare
+         the_Lined : constant Lined.Pointer := new_lined;
+      begin
+         Lined.destruct (Lined.Item (the_Lined.all));
+         check (arena_given = 0 and arena_lined = alignment_of_lined,    "one which takes the alignment of the class, and no other, is told it");
+      end;
+
+      declare
+         the_Sealed : constant Sealed.Pointer := Sealed.make;
+      begin
+         Sealed.destruct (Sealed.Item (the_Sealed.all));
+         check (arena_given = 0,                                         "one which is protected is called, as the destructor of C++ calls it");
+      end;
+
+      declare
+         the_Fronted : constant Fronted.Pointer := new_fronted;
+      begin
+         Fronted.destruct (Fronted.Item (the_Fronted.all));
+         check (arena_given = 0,                                         "that of a base class which the interface does not show is found by the compiler");
+      end;
+
+      declare
+         the_Crated : constant Crated_int.Pointer := new_crated;
+      begin
+         Crated_int.destruct (Crated_int.Item (the_Crated.all));
+         check (arena_given = 0,                                         "and an instance of a template frees by its own");
+      end;
+   end classes_with_an_Allocator_of_their_own;
 
    finish;
 end Tester;

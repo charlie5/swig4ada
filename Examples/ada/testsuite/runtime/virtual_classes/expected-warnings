@@ -1,0 +1,1 @@
+example.h:489: Warning 862: The base class 'Unshown' of class 'Fronted' is not known, and is ignored. The layout of the record does not match that of the class.
