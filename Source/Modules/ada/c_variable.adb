@@ -15,6 +15,8 @@ is
                    Name             => Name,
                    my_Type          => of_Type,
                    Value            => <>,
+                   value_Kind       => as_Written,
+                   sized_Type       => null,
                    is_empty_String  => False,
                    is_null_Pointer  => False,
                    from_Wrapper     => False,

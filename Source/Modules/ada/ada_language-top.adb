@@ -406,8 +406,6 @@ begin
    if ada.Environment_Variables.exists ("SWIG4ADA_CLASS_NAMES")
    then
       declare
-         use ada.Text_IO;
-
          the_Wrapper : constant String  := Attribute (the_Node, "outfile");
          the_Slash   : constant Natural := ada.Strings.fixed.Index (the_Wrapper, "/", Going => ada.Strings.Backward);
          the_Dot     : constant Natural := ada.Strings.fixed.Index (the_Wrapper, ".", Going => ada.Strings.Backward);

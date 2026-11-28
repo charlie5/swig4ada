@@ -20,6 +20,8 @@ is
 
    the_Type       : c_Type.view;
    new_c_Constant : c_Variable.view;
+   the_Kind       : c_Variable.a_value_Kind := c_Variable.as_Written;     -- What the text of the value is, as each step which makes it says.
+   the_sized_Type : c_Type.view;                                          -- The type whose size the value is, where it is one.
 
 
    function literal_Text return String
@@ -345,6 +347,7 @@ is
                            then as_Written
                            elsif is_Real (as_Given) then +Image (as_Given)       -- Which Ada rounds to the type once, as C does.
                            else                          +Image (the_Value));
+            the_Kind   := c_Variable.a_Number;
          end;
       end if;
 
@@ -366,13 +369,33 @@ is
    is
       is_Negative : constant Boolean := the_Value < gmp.discrete.to_Integer (0);
    begin
+      --  A truth value and the size of a type are given in terms of Ada by the source generator, so the text is kept,
+      --  and the constant says which it is.
+      --
       if        value_Text = "true"
         or else value_Text = "false"
-        or else (         Index (value_Text, "sizeof(") = 1
-                 and then Index (value_Text, ")")       = Length (value_Text)
-                 and then Self.name_Map_of_c_type.contains (unbounded_Slice (value_Text, 8, Length (value_Text) - 1)))
       then
-         return value_Text;     -- The source generator gives these in terms of Ada, so the text is kept.
+         the_Kind := c_Variable.a_Truth;
+         return value_Text;
+
+      elsif      Index (value_Text, "sizeof(") = 1
+        and then Index (value_Text, ")")       = Length (value_Text)
+        and then Self.name_Map_of_c_type.contains (unbounded_Slice (value_Text, 8, Length (value_Text) - 1))
+      then
+         the_Kind       := c_Variable.a_Size;
+         the_sized_Type := Self.name_Map_of_c_type.Element (unbounded_Slice (value_Text, 8, Length (value_Text) - 1));
+         return value_Text;
+      end if;
+
+      the_Kind := c_Variable.a_Number;
+
+      if to_String (the_Type.Name) = "bool"
+      then
+         --  A truth value which is worked out is 0 or 1, in whatever base its expression begins ('#define UNEQUAL 0xFF
+         --  != 255'). (Until 2026-11-29 it was written in that base, '16#0#', and the source generator, which took any
+         --  text but "0" and "false" for true, wrote 1: the constant was true where C has it false.)
+         --
+         return +Image (the_Value);
 
       elsif      Length (value_Text) >= 2
         and then Slice (value_Text, 1, 2) in "0x" | "0X"
@@ -553,6 +576,9 @@ is
          else
             value_Text := +"interfaces.c.char'Val (8#" & Slice (value_Text, 2, Length (value_Text)) & "#)";
          end if;
+
+      else
+         the_Kind := c_Variable.a_Character;     -- The character itself, which Ada writes between quotes.
       end if;
    end make_Character;
 
@@ -763,6 +789,7 @@ begin
 
          elsif is_Numeric
          then   -- The value is given as it is written, where that can be made an expression of Ada.
+            the_Kind := c_Variable.as_Written;
             strip_c_integer_literal_qualifiers_in (value_Text);
 
             if Index (value_Text, "<=>") /= 0
@@ -816,6 +843,8 @@ begin
          end if;
 
          new_c_Constant.Value           := value_Text;
+         new_c_Constant.value_Kind      := the_Kind;
+         new_c_Constant.sized_Type      := the_sized_Type;
          new_c_Constant.is_empty_String := value_Text = "" and then not is_Numeric;     -- '#define EMPTY ""'.
          Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
          Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);

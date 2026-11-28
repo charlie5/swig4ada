@@ -457,6 +457,15 @@ is
 
 
 
+   function is_of_the_standard_Library (Self : access Item) return Boolean
+   is
+   begin
+      return          Length (Self.layout_Name) >= 5
+             and then Slice  (Self.layout_Name, 1, 5) = "std::";
+   end is_of_the_standard_Library;
+
+
+
    function is_layout_Pod (Self : access Item) return Boolean
    is
    begin

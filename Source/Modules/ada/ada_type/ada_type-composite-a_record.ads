@@ -59,6 +59,7 @@ is
    function  layout_Name            (Self : access Item) return unbounded_String;     -- The name of the class in the wrapper file, or null.
    procedure cpp_Name_is            (Self : access Item;   Now : in unbounded_String);
    function  cpp_Name               (Self : access Item) return unbounded_String;     -- The name by which C++ knows the class, or null.
+   function  is_of_the_standard_Library (Self : access Item) return Boolean;          -- Its class is of the namespace 'std', which its name in the wrapper file begins with.
    function  is_layout_Pod          (Self : access Item) return Boolean;
    --
    --  The C++ class declares a destructor or a copy constructor.

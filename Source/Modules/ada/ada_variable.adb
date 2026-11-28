@@ -17,6 +17,8 @@ is
       return Item' (Name      => the_Name,
                     my_Type   => the_Type,
                     Value     => Value,
+                    value_Kind => as_Written,
+                    sized_Type => null,
                     is_empty_String => False,
                     is_null_Pointer => False,
                     from_Wrapper    => False,
@@ -56,6 +58,15 @@ is
              or else Self.is_empty_String
              or else Self.is_null_Pointer;
    end is_Constant;
+
+
+
+   function is_of_the_Implementation (Self : in Item'Class) return Boolean
+   is
+   begin
+      return          Length (Self.member_Name) >= 2
+             and then Slice  (Self.member_Name, 1, 2) = "__";
+   end is_of_the_Implementation;
 
 
 

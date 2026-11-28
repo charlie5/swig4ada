@@ -16,11 +16,22 @@ is
 
    undefined_Bitfield : constant := -1;
 
+   --  What the text of the value of a constant is, which says how it is written (see 'c_Variable').
+   --
+   type a_value_Kind is (as_Written,       -- What Ada writes as it stands: a name, a character by its position, a string.
+                         a_Number,         -- A number which has been worked out, as Ada writes it.
+                         a_Character,      -- The character itself, which is written between quotes.
+                         a_Truth,          -- 'true' or 'false', as C writes them, which are 1 and 0 of 'swig.bool'.
+                         a_Size,           -- The size of a C type, which is given by the size of the Ada type, 'sized_Type'.
+                         an_Aggregate);    -- The elements of an array, in which one of an enumeration is marked.
+
    type Item is tagged
       record
          Name      : unbounded_String;
          my_Type   : ada_Type.view;
          Value     : unbounded_String;
+         value_Kind : a_value_Kind := as_Written;
+         sized_Type : ada_Type.view;         -- The type whose size the value is, where it is one and the type is known.
          is_empty_String : Boolean := False; -- A constant whose value is a string of no characters, which 'Value' cannot tell from no value.
          is_null_Pointer : Boolean := False; -- A constant pointer which is null, which is written as its type has it (see 'null_of').
          from_Wrapper    : Boolean := False; -- A constant which the wrapper defines, which is imported (see 'c_Variable').
@@ -61,6 +72,11 @@ is
    --
 
    function is_Constant (Self : in Item'Class) return Boolean;
+
+   function is_of_the_Implementation (Self : in Item'Class) return Boolean;
+   --
+   --  Whether a member is one of the implementation of C, which its name says: one which begins with two underscores
+   --  is reserved for it ('__int_p_cs_precedes' of 'struct lconv'), and may be named otherwise where a wrapper is compiled.
 
 
    --  Operations

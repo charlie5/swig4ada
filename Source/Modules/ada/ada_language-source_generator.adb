@@ -2303,18 +2303,6 @@ is
          end if;
       end unique_Name_of;
 
-      use_of_iC_Int_type_Required                 : Boolean  := False;     -- 'use type interfaces.c.Int;' is required for variables with explicit signed values.
-      use_of_iC_signed_Char_type_Required         : Boolean  := False;     -- ditto
-      use_of_iC_unsigned_Char_type_Required       : Boolean  := False;     -- ditto
-      use_of_iC_unsigned_Short_type_Required      : Boolean  := False;     -- ditto
-      use_of_iC_Size_t_type_Required              : Boolean  := False;     -- ditto
-      use_of_iC_Unsigned_type_Required            : Boolean  := False;     -- ditto
-      use_of_iC_Long_type_Required                : Boolean  := False;     -- ditto
-      use_of_iC_Double_type_Required              : Boolean  := False;     -- ditto
-      use_of_iC_long_Double_type_Required         : Boolean  := False;     -- ditto
-      use_of_iCe_long_Long_type_Required          : Boolean  := False;     -- ditto
-      use_of_iCe_unsigned_long_Long_type_Required : Boolean  := False;     -- ditto
-
    begin
       dlog ("");
       log  ("Creating package '"            & to_String (the_Package.qualified_Name) & "'");
@@ -2488,47 +2476,6 @@ is
                  and then is_an_Address (the_Variable.my_Type, the_ada_Lang)
                then
                   with_of_system_Required := True;     -- Its value is the null address.
-               end if;
-
-               if        Index (the_Variable.Value,  "+")  /= 0
-                 or else Index (the_Variable.Value,  "-")  /= 0
-                 or else Index (the_Variable.Value,  "*")  /= 0
-                 or else Index (the_Variable.Value,  "/")  /= 0
-                 or else Index (the_Variable.Value,  "**") /= 0
-               then
-                  if    the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.Int" then
-                     use_of_iC_Int_type_Required                 := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.signed_Char" then
-                     use_of_iC_signed_Char_type_Required         := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.unsigned_Char" then
-                     use_of_iC_unsigned_Char_type_Required       := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.unsigned_Short" then
-                     use_of_iC_unsigned_Short_type_Required      := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.Size_t" then
-                     use_of_iC_Size_t_type_Required              := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.Unsigned" then
-                     use_of_iC_Unsigned_type_Required            := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.long" then
-                     use_of_iC_Long_type_Required                := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.Double" then
-                     use_of_iC_Double_type_Required              := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.long_Double" then
-                     use_of_iC_long_Double_type_Required         := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "swig.long_Long" then
-                     use_of_iCe_long_Long_type_Required          := True;
-
-                  elsif the_Variable.my_Type.resolved_Type.qualified_Name = "swig.unsigned_long_Long" then
-                     use_of_iCe_unsigned_long_Long_type_Required := True;
-                  end if;
                end if;
             end;
          end loop;
@@ -3069,17 +3016,6 @@ is
       --
       append (spec_Source,  NL & NL & NL);
 
-      if use_of_iC_Int_type_Required                 then   append (spec_Source,  "   use type interfaces.C.int;"                           & NL & NL);   end if;
-      if use_of_iC_signed_Char_type_Required         then   append (spec_Source,  "   use type interfaces.C.signed_Char;"                   & NL & NL);   end if;
-      if use_of_iC_unsigned_Char_type_Required       then   append (spec_Source,  "   use type interfaces.C.unsigned_Char;"                 & NL & NL);   end if;
-      if use_of_iC_unsigned_Short_type_Required      then   append (spec_Source,  "   use type interfaces.C.unsigned_Short;"                & NL & NL);   end if;
-      if use_of_iC_Size_t_type_Required              then   append (spec_Source,  "   use type interfaces.C.Size_t;"                        & NL & NL);   end if;
-      if use_of_iC_Unsigned_type_Required            then   append (spec_Source,  "   use type interfaces.C.Unsigned;"                      & NL & NL);   end if;
-      if use_of_iC_Long_type_Required                then   append (spec_Source,  "   use type interfaces.C.Long;"                          & NL & NL);   end if;
-      if use_of_iC_Double_type_Required              then   append (spec_Source,  "   use type interfaces.C.Double;"                        & NL & NL);   end if;
-      if use_of_iC_long_Double_type_Required         then   append (spec_Source,  "   use type interfaces.C.long_Double;"                   & NL & NL);   end if;
-      if use_of_iCe_long_Long_type_Required          then   append (spec_Source,  "   use type interfaces.c.extensions.long_Long;"          & NL & NL);   end if;
-      if use_of_iCe_unsigned_long_Long_type_Required then   append (spec_Source,  "   use type interfaces.c.extensions.unsigned_long_Long;" & NL & NL);   end if;
 
 
       for Each in 1 .. Natural (Length (all_Variables))
@@ -3227,68 +3163,57 @@ is
                then
                   append (spec_Source,  " := interfaces.c.strings.new_String (""" & the_Variable.Value & """)");
 
-               elsif Index (the_Variable.Value, "interfaces.c.char'Val (") /= 0
-               then
-                  append (spec_Source,  " := " & the_Variable.Value);
-
-               elsif the_Variable.my_Type.resolved_Type.qualified_Name = "Character"
-               then
-                  append (spec_Source,  " := '" & the_Variable.Value & "'");
-
-               elsif the_Variable.my_Type.qualified_Name = "swig.bool"
-               then
-                  if to_String (the_Variable.Value) in "false" | "0"
-                  then
-                     append (spec_Source,  " := 0");
-                  else
-                     append (spec_Source,  " := 1");
-                  end if;
-
                else
-                  if the_variable.my_Type.resolved_Type.is_ultimately_Unsigned
-                  then
-                     replace_All (the_Variable.Value, "U", "");          -- todo: Do we need a 'u' replace also ?
-                  end if;
+                  --  The variable says what the text of its value is, and so how it is written. (Until 2026-11-29 the
+                  --  text was read for it: a character by its position was known by 'char'Val (' within it, the size
+                  --  of a type by 'sizeof(' at its start, a number of an enumeration by its being all digits, and every
+                  --  'U' was taken out of the value of an unsigned constant, which none had.)
+                  --
+                  case the_Variable.value_Kind
+                  is
+                     when ada_Variable.a_Character =>
+                        append (spec_Source,  " := '" & the_Variable.Value & "'");
 
-                  declare
-                     --  The size of a C type ('sizeof(int)') is given by the size of its Ada type.
-                     --
-                     the_Value   : constant String := to_String (the_Variable.Value);
-                     is_a_sizeof : constant Boolean :=          the_Value'Length > 8
-                                                       and then the_Value (the_Value'First .. the_Value'First + 6) = "sizeof("
-                                                       and then the_Value (the_Value'Last) = ')';
-                  begin
-                     if         is_a_sizeof
-                       and then the_ada_Lang.name_Map_of_c_type.contains (+the_Value (the_Value'First + 7 .. the_Value'Last - 1))
-                       and then the_ada_Lang.c_type_Map_of_ada_type.contains (the_ada_Lang.name_Map_of_c_type.Element
-                                                                                (+the_Value (the_Value'First + 7 .. the_Value'Last - 1)))
-                     then
-                        append (spec_Source,
-                                  " := "
-                                & the_ada_Lang.c_type_Map_of_ada_type.Element (the_ada_Lang.name_Map_of_c_type.Element
-                                                                                 (+the_Value (the_Value'First + 7 .. the_Value'Last - 1))).qualified_Name
-                                & "'Size / interfaces.C.char'Size");
-                     elsif      the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
-                       and then the_Value'Length > 0
-                       and then (for all Each of the_Value (the_Value'First + (if the_Value (the_Value'First) = '-' then 1 else 0) .. the_Value'Last)
-                                 => Each in '0' .. '9')
-                       and then the_Value /= "-"
-                     then   -- A constant of an enumeration type, whose value is known by its representation, which may be below zero.
-                        append (spec_Source,  " := " & the_Variable.my_Type.qualified_Name & by_Number (the_Variable.my_Type) & " (" & the_Value & ")");
+                     when ada_Variable.a_Truth =>
+                        append (spec_Source,  (if the_Variable.Value = "false" then " := 0" else " := 1"));
 
-                     elsif Index (the_Variable.Value, the_enumeration_Marker) /= 0
-                     then   -- An array of an enumeration: each element is given by its number, of the type of the elements.
+                     when ada_Variable.a_Size =>
+                        --  The size of a C type ('sizeof(int)') is given by the size of its Ada type.
+                        --
+                        if the_Variable.sized_Type /= null
+                        then
+                           append (spec_Source,  " := " & the_Variable.sized_Type.qualified_Name & "'Size / interfaces.C.char'Size");
+                        else
+                           append (spec_Source,  " := " & the_Variable.Value);
+                        end if;
+
+                     when ada_Variable.a_Number =>
+                        if the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+                        then   -- A constant of an enumeration type, whose value is known by its representation, which may be below zero.
+                           append (spec_Source,  " := " & the_Variable.my_Type.qualified_Name & by_Number (the_Variable.my_Type) & " (" & the_Variable.Value & ")");
+                        else
+                           append (spec_Source,  " := " & the_Variable.Value);
+                        end if;
+
+                     when ada_Variable.an_Aggregate =>
+                        --  An array, of which each element of an enumeration is given by its number, of the type of the
+                        --  elements, which is named here.
+                        --
                         declare
                            the_Element : constant ada_Type.view    := element_Type_of (the_Variable.my_Type);
                            its_Value   :          unbounded_String := the_Variable.Value;
                         begin
-                           replace_All (its_Value, the_enumeration_Marker, to_String (the_Element.qualified_Name) & by_Number (the_Element));
+                           if the_Element /= null
+                           then
+                              replace_All (its_Value, the_enumeration_Marker, to_String (the_Element.qualified_Name) & by_Number (the_Element));
+                           end if;
+
                            append (spec_Source,  " := " & its_Value);
                         end;
-                     else
+
+                     when ada_Variable.as_Written =>
                         append (spec_Source,  " := " & the_Variable.Value);
-                     end if;
-                  end;
+                  end case;
                end if;
             end if;
 
@@ -3770,7 +3695,7 @@ is
                                 & ", ""swig4ada: the Ada record of '" & the_Name & "' has not the size of its class."")" & NL);
 
             if         not the_Record.is_Union
-              and then ada.Strings.fixed.Index (the_Name, "std::") /= 1     -- A library file gives the members of a standard class names of its own.
+              and then not the_Record.is_of_the_standard_Library     -- A library file gives the members of a standard class names of its own.
             then
                for Each in 1 .. the_Record.component_Count
                loop
@@ -3780,8 +3705,8 @@ is
                      if         the_Component.member_Name /= ""
                        and then the_Component.bit_Field < 0
                        and then not the_Component.is_base_Class
-                       and then Index (the_Component.member_Name, "__") /= 1     -- A name which belongs to the implementation may differ where
-                     then                                                           -- the wrapper is compiled ('__int_p_cs_precedes' of 'struct lconv').
+                       and then not the_Component.is_of_the_Implementation     -- Whose name may differ where the wrapper is compiled.
+                     then
                         append (the_Checks,   "SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (" & the_Type & ", " & to_String (the_Component.member_Name) & ") =="
                                             & Natural'Image (the_Places (Each).First / 8)
                                             & ", ""swig4ada: the member '" & to_String (the_Component.member_Name) & "' of the Ada record of '" & the_Name

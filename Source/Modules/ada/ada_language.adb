@@ -406,8 +406,7 @@ is
    --  'std_vector.i' gives a vector are those of a vector which a module that imports its first reader makes.
    --
    is
-      use type swig_Module.swig_Module_view,
-               DOH_Pointer;
+      use type DOH_Pointer;
 
       function named_Import_of (the_Node : in Node_Pointer) return Node_Pointer
       --
@@ -1361,8 +1360,9 @@ is
                --  constant was left out.)
                --
                begin
-                  new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
-                                                                           noted_as => plain_Name (the_Node));     -- Which may raise.
+                  new_Variable.Value      := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
+                                                                                noted_as => plain_Name (the_Node));     -- Which may raise.
+                  new_Variable.value_Kind := c_Variable.a_Number;
                exception
                   when others =>
                      null;     -- The value is not worked out, so the constant is imported.
@@ -1395,7 +1395,8 @@ is
               and then c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
             then   -- (Until 2026-11-26 such a constant was left out, in C and in C++, but for a static member.)
                begin
-                  new_Variable.Value := +enum_Value (Self, new_Variable.my_Type, value_Text);
+                  new_Variable.Value      := +enum_Value (Self, new_Variable.my_Type, value_Text);
+                  new_Variable.value_Kind := c_Variable.a_Number;     -- That of one of its literals.
                exception
                   when others =>
                      null;
@@ -1407,8 +1408,9 @@ is
               and then new_Variable.my_Type.is_a_Real
             then
                begin
-                  new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
-                                                                           noted_as => plain_Name (the_Node));
+                  new_Variable.Value      := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
+                                                                                noted_as => plain_Name (the_Node));
+                  new_Variable.value_Kind := c_Variable.a_Number;
                exception
                   when others =>
                      null;     -- The value is not a plain number.
@@ -1454,7 +1456,8 @@ is
               and then Natural (new_Variable.array_Bounds.Length) >= 1
               and then value_Text /= ""
             then
-               new_Variable.Value := +array_Aggregate (new_Variable);
+               new_Variable.Value      := +array_Aggregate (new_Variable);
+               new_Variable.value_Kind := c_Variable.an_Aggregate;
             end if;
 
          end if;
@@ -2931,6 +2934,11 @@ is
                   new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,     -- int arr [k];').
                                                                            noted_as => plain_Name (the_Node));
 
+                  if to_String (new_Variable.my_Type.Name) /= "char"     -- A 'char' is given by its position, which is no number.
+                  then
+                     new_Variable.value_Kind := c_Variable.a_Number;
+                  end if;
+
                elsif to_String (new_Variable.my_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
                then   -- A wide character, by its position.
                   new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node),
@@ -2938,7 +2946,8 @@ is
 
                elsif c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
                then
-                  new_Variable.Value := +enum_Value (Self, new_Variable.my_Type, value_Text);
+                  new_Variable.Value      := +enum_Value (Self, new_Variable.my_Type, value_Text);
+                  new_Variable.value_Kind := c_Variable.a_Number;     -- That of one of its literals.
                end if;
             exception
                when others =>
@@ -6598,6 +6607,13 @@ is
       the_ada_Variable.is_anonymous_Bits := the_c_Variable.is_anonymous_Bits;
       the_ada_Variable.is_empty_String   := the_c_Variable.is_empty_String;
       the_ada_Variable.is_null_Pointer   := the_c_Variable.is_null_Pointer;
+      the_ada_Variable.value_Kind        := ada_Variable.a_value_Kind'Val (c_Variable.a_value_Kind'Pos (the_c_Variable.value_Kind));     -- The two are alike.
+
+      if         c_Type."/=" (the_c_Variable.sized_Type, null)
+        and then Self.c_type_Map_of_ada_type.contains (the_c_Variable.sized_Type)
+      then
+         the_ada_Variable.sized_Type := Self.c_type_Map_of_ada_type.Element (the_c_Variable.sized_Type);
+      end if;
       the_ada_Variable.cpp_Name          := the_c_Variable.cpp_Name;
       the_ada_Variable.from_Wrapper      := the_c_Variable.from_Wrapper;
 

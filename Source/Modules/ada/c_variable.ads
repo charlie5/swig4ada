@@ -18,11 +18,24 @@ is
 
    undefined_Bitfield : constant := -1;
 
+   --  What the text of the value of a constant is, which says how Ada writes it: the source generator asks this, and
+   --  does not read the text. (Until 2026-11-29 it did: a character by its position was known by 'char'Val (' within
+   --  the text, the size of a type by 'sizeof(' at its start, and a number by its being all digits.)
+   --
+   type a_value_Kind is (as_Written,       -- What Ada writes as it stands: a name, a character by its position, a string.
+                         a_Number,         -- A number which has been worked out, as Ada writes it.
+                         a_Character,      -- The character itself, which Ada writes between quotes.
+                         a_Truth,          -- 'true' or 'false', as C writes them.
+                         a_Size,           -- The size of a C type ('sizeof(int)'), which 'sized_Type' is.
+                         an_Aggregate);    -- The elements of an array, in which one of an enumeration is marked.
+
    type Item is new c_Declarable.Item with
       record
          Name             : unbounded_String;
          my_Type          : c_Type.view;
          Value            : unbounded_String;
+         value_Kind       : a_value_Kind := as_Written;
+         sized_Type       : c_Type.view;          -- The type whose size the value is, where it is one.
          is_empty_String  : Boolean := False;     -- A constant whose value is a string of no characters, which 'Value' cannot tell from no value.
          is_null_Pointer  : Boolean := False;     -- A constant pointer which is null, which is written as its Ada type has it.
          from_Wrapper     : Boolean := False;     -- A constant with no value which Ada can state, which the wrapper defines and Ada imports.
