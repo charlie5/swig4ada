@@ -11,8 +11,7 @@ with
 
 package body ada_Dependence
 is
-   use type ada_Type.view,
-            ada_Type.Package_view,
+   use type ada_Type.Package_view,
             ada_Type.composite.a_record.view,
             ada.Strings.unbounded.unbounded_String;
 
@@ -26,8 +25,6 @@ is
       Self.Needed  .clear;
       Self.Reached .clear;
       Self.Made_of .clear;
-      Self.Depths  .clear;
-      Self.Entered .clear;
    end clear;
 
 
@@ -391,8 +388,6 @@ is
    --  What a package is made of.
    --
 
-   deepest_followed : constant := 10;     -- A record which is deeper than this, from a package, was not followed.
-
    subtype a_Record_class     is ada_Type.composite.a_record                   .item'Class;
    subtype an_Array_class     is ada_Type.composite.an_array                   .item'Class;
    subtype a_subType_class    is ada_Type.a_subType                            .item'Class;
@@ -406,15 +401,6 @@ is
    subtype a_Callback_view    is ada_Type.elementary.an_access.to_subProgram   .view;
 
 
-   function deeper (the_Depth : in a_Depth;   By : in Positive) return a_Depth
-   --
-   --  The depth of what is so deep from a type, from what is 'By' steps above that type.
-   --
-   is (if    the_Depth = no_Record then no_Record
-       elsif the_Depth = a_Ring    then a_Ring
-       else                             the_Depth + By);
-
-
    function points_to_its_own_Record (the_component_Type : in ada_Type.view;
                                       the_Record         : in a_Record_view) return Boolean
    --
@@ -426,11 +412,10 @@ is
 
 
    generic
-      with procedure follow (the_Type : in ada_Type.view;   Steps : in Positive);
+      with procedure follow (the_Type : in ada_Type.view);
    procedure follow_what_it_is_made_Of (the_Type : in ada_Type.view);
    --
-   --  Calls 'follow' for each type which a type is made of directly, with the number of steps which it is below
-   --  the type (a parameter of a function which is pointed to is three below the pointer).
+   --  Calls 'follow' for each type which a type is made of directly.
 
    procedure follow_what_it_is_made_Of (the_Type : in ada_Type.view)
    is
@@ -444,27 +429,27 @@ is
             loop
                if not points_to_its_own_Record (Each.my_Type, the_Record)
                then
-                  follow (Each.my_Type, Steps => 1);
+                  follow (Each.my_Type);
                end if;
             end loop;
 
             for each_Base of the_Record.base_Classes
             loop
-               follow (each_Base, Steps => 1);
+               follow (each_Base);
             end loop;
          end;
 
       elsif the_Type.all in a_Pointer_class
       then
-         follow (a_Pointer_view (the_Type).accessed_Type, Steps => 1);
+         follow (a_Pointer_view (the_Type).accessed_Type);
 
       elsif the_Type.all in a_subType_class
       then
-         follow (a_subType_view (the_Type).base_Type, Steps => 1);
+         follow (a_subType_view (the_Type).base_Type);
 
       elsif the_Type.all in an_Array_class
       then
-         follow (an_Array_view (the_Type).element_Type, Steps => 1);
+         follow (an_Array_view (the_Type).element_Type);
 
       elsif the_Type.all in a_Callback_class
       then
@@ -473,12 +458,12 @@ is
          begin
             if the_Subprogram.is_Function
             then
-               follow (the_Subprogram.return_Type, Steps => 2);
+               follow (the_Subprogram.return_Type);
             end if;
 
             for each_Parameter of the_Subprogram.Parameters
             loop
-               follow (each_Parameter.my_Type.resolved_Type, Steps => 3);
+               follow (each_Parameter.my_Type.resolved_Type);
             end loop;
          end;
       end if;
@@ -486,55 +471,13 @@ is
 
 
 
-   function Depth_of (Self : in out Item;   the_Type : in ada_Type.view) return a_Depth
-   --
-   --  The depth of the deepest record within a type, from the type: none for a record which has no other within
-   --  it, 'no_Record' where there is none, and 'a_Ring' where one is met again within itself.
-   --
-   is
-      the_Depth : a_Depth := no_Record;
-
-      procedure follow (the_inner_Type : in ada_Type.view;   Steps : in Positive)
-      is
-      begin
-         if the_inner_Type /= null
-         then
-            the_Depth := a_Depth'Max (the_Depth,
-                                      deeper (Depth_of (Self, the_inner_Type), By => Steps));
-         end if;
-      end follow;
-
-      procedure follow_each is new follow_what_it_is_made_Of (follow);
-
-   begin
-      if Self.Depths.contains (the_Type)
-      then
-         return Self.Depths.Element (the_Type);
-      end if;
-
-      if Self.Entered.contains (the_Type)
-      then
-         return a_Ring;
-      end if;
-
-      if the_Type.all in a_Record_class
-      then
-         the_Depth := 0;
-      end if;
-
-      Self.Entered.insert (the_Type);
-      follow_each (the_Type);
-      Self.Entered.delete (the_Type);
-
-      Self.Depths.insert (the_Type, the_Depth);
-      return the_Depth;
-   end Depth_of;
-
-
-
    procedure note_what_it_is_made_Of (Self : in out Item;   the_Package : in ada_Package.view)
+   --
+   --  Notes the package of each type which a declaration of the package is made of, to any depth: a type is
+   --  followed once, so a ring of types is followed to where it closes, and no further.
+   --
    is
-      the_Making : what_it_is_made_Of;
+      the_Making : package_Sets.Set;
       Followed   : type_Sets.Set;
 
       procedure note_the_Package_of (the_Type : in ada_Type.view)
@@ -543,15 +486,14 @@ is
          if         the_Type /= null
            and then the_Type.declaration_Package /= null
          then
-            the_Making.Packages.include (ada_Package.view (the_Type.declaration_Package));
+            the_Making.include (ada_Package.view (the_Type.declaration_Package));
          end if;
       end note_the_Package_of;
 
       procedure follow (the_Type : in ada_Type.view);
 
-      procedure note_and_follow (the_Type : in ada_Type.view;   Steps : in Positive)
+      procedure note_and_follow (the_Type : in ada_Type.view)
       is
-         pragma Unreferenced (Steps);
       begin
          note_the_Package_of (the_Type);
          follow              (the_Type);
@@ -570,22 +512,10 @@ is
          end if;
       end follow;
 
-      procedure add (the_Type : in ada_Type.view;   Steps : in Positive)
+      procedure add (the_Type : in ada_Type.view)
+        renames follow;
       --
-      --  A type which a declaration of the package is of, which is so many steps below the package.
-      --
-      is
-      begin
-         if the_Type /= null
-         then
-            if deeper (Depth_of (Self, the_Type), By => Steps) > deepest_followed
-            then
-               the_Making.is_Deep := True;
-            end if;
-
-            follow (the_Type);
-         end if;
-      end add;
+      --  A type which a declaration of the package is of.
 
    begin
       if Self.Made_of.contains (the_Package)
@@ -598,13 +528,13 @@ is
          for each_Parameter of each_Subprogram.Parameters
          loop
             note_the_Package_of (each_Parameter.my_Type.resolved_Type);
-            add                 (each_Parameter.my_Type.resolved_Type, Steps => 2);
+            add                 (each_Parameter.my_Type.resolved_Type);
          end loop;
 
          if each_Subprogram.return_Type /= null
          then
             note_the_Package_of (each_Subprogram.return_Type.resolved_Type);
-            add                 (each_Subprogram.return_Type, Steps => 1);
+            add                 (each_Subprogram.return_Type);
          end if;
       end loop;
 
@@ -621,12 +551,12 @@ is
                                                                                  else each_Variable.my_Type));
          end if;
 
-         add (each_Variable.my_Type, Steps => 1);
+         add (each_Variable.my_Type);
       end loop;
 
       for each_Type of the_Package.Types
       loop
-         add (each_Type, Steps => 1);
+         add (each_Type);
       end loop;
 
       Self.Made_of.insert (the_Package, the_Making);
@@ -640,8 +570,7 @@ is
    begin
       note_what_it_is_made_Of (Self, the_Package);
 
-      return        Self.Made_of.constant_Reference (the_Package).is_Deep
-            or else Self.Made_of.constant_Reference (the_Package).Packages.contains (Another);
+      return Self.Made_of.constant_Reference (the_Package).contains (Another);
    end depends_on;
 
 end ada_Dependence;

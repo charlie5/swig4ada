@@ -74,10 +74,12 @@ is
    -- a base class, an element, or what a pointer of it points to, to any depth. The context of a package asks
    -- this of each package whose types it only points to, and takes a limited view of one which depends on it.
    --
-   -- It is also True, of every other package, where the types which the package is made of form a ring, or are
-   -- more than some ten deep: until 2026-11-27 the types were walked anew for each question, to a depth of ten,
-   -- beyond which the answer was True, and a package of a ring was thereby given a limited view of whatever it
-   -- points to. The bindings rely on that, so it is kept, as a rule and no longer as the end of a search.
+   -- The types are followed to their end, and a ring of them to where it closes, so a package depends on those
+   -- which its types lead to and on no other. (Until 2026-11-29 a package whose types formed a ring, or were more
+   -- than some ten deep, was said to depend on every other package: until 2026-11-27 the types were walked anew
+   -- for each question, to a depth of ten, beyond which the answer was True, and that end of a search was kept as
+   -- a rule when the graph was first kept, so that no spec changed. It gave every package which only points to
+   -- such a one a limited view of it, and so an anonymous access type where the pointer type of the class serves.)
 
 
 
@@ -97,27 +99,11 @@ private
    package vector_Maps is new ada.Containers.hashed_Maps (ada_Package.view, package_Vectors.Vector, to_Hash, "=");
 
 
-   --  How deep the types are which a type is made of.
-   --
    use type ada_Type.view;
 
    function to_Hash is new pointer_Hash (ada_Type.view);
 
-   subtype a_Depth is Integer range -1 .. Integer'Last;
-
-   no_Record : constant a_Depth := -1;                -- No record is met.
-   a_Ring    : constant a_Depth := a_Depth'Last;      -- A record is met again within itself.
-
-   package depth_Maps is new ada.Containers.hashed_Maps (ada_Type.view, a_Depth, to_Hash, "=");
-   package type_Sets  is new ada.Containers.hashed_Sets (ada_Type.view,          to_Hash, "=");
-
-   type what_it_is_made_Of is
-      record
-         is_Deep  : Boolean := False;     -- Its types form a ring, or are deeper than is followed.
-         Packages : package_Sets.Set;     -- Those of the types which its declarations are made of.
-      end record;
-
-   package made_of_Maps is new ada.Containers.hashed_Maps (ada_Package.view, what_it_is_made_Of, to_Hash, "=");
+   package type_Sets is new ada.Containers.hashed_Sets (ada_Type.view, to_Hash, "=");
 
 
    type Item is tagged limited
@@ -128,9 +114,7 @@ private
          Needed   : vector_Maps.Map;     -- Those which a package needs the whole of.
          Reached  : set_Maps   .Map;     -- Those which a package leads to, through those which it needs.
 
-         Made_of  : made_of_Maps.Map;    -- What the declarations of a package are made of.
-         Depths   : depth_Maps  .Map;    -- The depth of the deepest record within a type, from the type.
-         Entered  : type_Sets   .Set;    -- The types whose depth is being worked out.
+         Made_of  : set_Maps   .Map;     -- Those of the types which the declarations of a package are made of, to any depth.
       end record;
 
 end ada_Dependence;
