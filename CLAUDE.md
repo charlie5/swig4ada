@@ -40,10 +40,10 @@ cd Examples/ada/class && ./builder
 ```sh
 cd Examples/ada/testsuite
 gprbuild -P testsuite.gpr
-SWIG_LIB=<repository>/Lib ./launch_testsuite     # output lands in ./generated; ten to fifteen minutes
+SWIG_LIB=<repository>/Lib ./launch_testsuite     # output lands in ./generated; some five minutes on a machine with thirty-two processors
 ```
 
-- `GPR_PROJECT_PATH` must hold the project directories of `lace` (every directory with a `.gpr` under `/eden/forge/component/lace`) and `aShell` (`/eden/forge/component/aShell/library`).
+- The cases are done several at a time, as many as there are processors (`TESTSUITE_JOBS=<n>` says otherwise), and are reported in the order of the launcher.
 - A run fails where a spec or wrapper differs from the baseline. **Read `generated/baseline-report.log` and `generated/baseline-changes.log` before `./launch_testsuite accept`**, and commit `baseline.sha` with the change which caused the differences.
 - A change to how a wrapper function is written is best checked by keeping the `generated/*_wrap.*` files of a run and comparing them.
 - How the launcher and its checks work: `.claude/rules/testsuite.md` (loaded with any file of the suite). The procedures are the skills `run-testsuite`, `single-case` and `add-upstream-case`.

@@ -1,11 +1,16 @@
 with
-     lace.Environ.Paths,
      ada.Command_Line,
      ada.Containers.indefinite_Vectors,
+     ada.Containers.Vectors,
      ada.Directories,
+     ada.Environment_Variables,
+     ada.Exceptions,
+     ada.Finalization,
      ada.Strings.fixed,
+     ada.Strings.unbounded,
      ada.Text_IO,
-     gnat.OS_Lib;
+     gnat.OS_Lib,
+     system.Multiprocessors;
 
 
 procedure launch_testsuite
@@ -25,9 +30,13 @@ procedure launch_testsuite
 --  and an Ada tester, which is built with the address sanitizer and run. A failure leaves a log
 --  named 'generated/<case>-runtime.log'.
 --
+--  The cases are done several at a time, as many as the machine has processors (or as the environment
+--  variable 'TESTSUITE_JOBS' says), and are reported in the order in which they are named below, so that
+--  what is printed does not depend on how many were done at once (see 'do_what_is_Pending').
+--
 is
-   use lace.Environ,
-       ada.Strings.fixed,
+   use ada.Strings.fixed,
+       ada.Strings.unbounded,
        ada.Text_IO;
 
    do_C                : constant Boolean := True;
@@ -82,27 +91,32 @@ is
    --
    --  Runs the command in a shell, with its output sent to the 'Log' file. Returns True if the command succeeds.
    --
+   --  The shell is given the log as its name ('$0'), and sends its own output there. (Until 2026-11-28 the launcher
+   --  did so, by 'Spawn' with an output file, which points the output of the launcher itself at the file for the
+   --  time of the command: two commands at once would then each write into the log of the other.)
+   --
+   --  Several tasks run commands at once (see 'for_each'). The run-time library advises against that in general, as
+   --  what a new process inherits differs from one system to another. Here it is sound: on Linux the new process
+   --  has the one thread which made it, and does nothing but become the shell, and the launcher redirects nothing
+   --  of its own and waits for that process alone.
+   --
    is
       use gnat.OS_Lib;
 
       Arguments : Argument_List := [new String'("-c"),
-                                    new String'(Command)];
-      Success   : Boolean;
+                                    new String'("exec > ""$0"" 2>&1; " & Command),
+                                    new String'(Log)];
       Status    : Integer;
    begin
-      Spawn (program_Name => "/bin/sh",
-             Args         => Arguments,
-             output_File  => Log,
-             Success      => Success,
-             return_Code  => Status,
-             err_to_Out   => True);
+      Status := Spawn (program_Name => "/bin/sh",
+                       Args         => Arguments);
 
       for Each of Arguments
       loop
          Free (Each);
       end loop;
 
-      return Success and then Status = 0;
+      return Status = 0;
    end run;
 
 
@@ -298,11 +312,204 @@ is
 
 
 
+   function "+" (the_Text : in String) return unbounded_String
+     renames to_unbounded_String;
+
+
+
+   ---------
+   --- Jobs
+   --
+   --  A case is not done where it is named: it is noted, with what it is given, and the cases which are pending are
+   --  done together, several at a time ('do_what_is_Pending'). Each works in a folder of its own and writes logs of
+   --  its own, and says how it ended in an outcome, which nothing else touches. The outcomes are then reported, by
+   --  the launcher itself, in the order in which the cases were named: what is printed and what is counted is as it
+   --  would be were they done one after another. A line which is printed between cases is noted among them, so that
+   --  it keeps its place. (Until 2026-11-28 each case was done where it was named, and a run took nineteen minutes
+   --  on a machine with thirty-two processors.)
+   --
+   type job_Kind is (a_Note, a_generated_Case, a_runtime_Case, an_Example);
+
+   type a_Job (Kind : job_Kind := a_Note) is
+      record
+         Name : unbounded_String;     -- That of the case or the example, or the line which is to be printed.
+
+         case Kind is
+            when a_generated_Case =>
+               generates_CPP    : Boolean;
+               wrapper_Compiles : Boolean;
+               check_Layout     : Boolean;
+               generate_Options : unbounded_String;
+
+            when a_runtime_Case =>
+               binds_CPP   : Boolean;
+               Imported    : unbounded_String;
+               Options     : unbounded_String;
+               Input       : unbounded_String;
+               Library     : unbounded_String;
+               Also_Link   : unbounded_String;
+               Cxx_Options : unbounded_String;
+
+            when a_Note | an_Example =>
+               null;
+         end case;
+      end record;
+
+   package job_Vectors is new ada.Containers.Vectors (Positive, a_Job);
+
+   Pending : job_Vectors.Vector;     -- The cases which are named and not yet done, and the lines between them.
+
+
+   type an_Outcome is     -- How a job ended. Each is written by the task which does its job, and read once that is done.
+      record
+         Said                : unbounded_String;     -- What is printed of it, after the line which names it.
+         Specs               : unbounded_String;     -- The specs which a case generated, by spaces.
+
+         generator_Failed    : Boolean := False;
+         has_a_syntax_Error  : Boolean := False;
+         wrapper_Failed      : Boolean := False;
+         wrapper_now_Passes  : Boolean := False;
+         has_Failed          : Boolean := False;     -- A run-time case, or an example.
+
+         Error               : unbounded_String;     -- Of an exception which ended the job, which the launcher then raises.
+      end record;
+
+   procedure say (Outcome : in out an_Outcome;   the_Line : in String)
+   is
+   begin
+      append (Outcome.Said, the_Line & ASCII.LF);
+   end say;
+
+
+
+   function job_Count return Positive
+   --
+   --  How many jobs are done at once: as many as there are processors, or as 'TESTSUITE_JOBS' says.
+   --
+   is
+      use ada.Environment_Variables;
+   begin
+      if exists ("TESTSUITE_JOBS")
+      then
+         return Positive'Value (Value ("TESTSUITE_JOBS"));
+      end if;
+
+      return Positive (system.Multiprocessors.Number_of_CPUs);
+   end job_Count;
+
+
+
+   procedure for_each (Count  : in Natural;
+                       Work   : not null access procedure (Index : in Positive);
+                       Report : not null access procedure (Index : in Positive))
+   --
+   --  Does the work of each index, several at a time, and reports each in the order of the indices, as soon as it and
+   --  all before it are done. The work of an index is done by one task, and the reports are made by the caller.
+   --
+   is
+      type Flags is array (Positive range <>) of Boolean;
+
+      protected Progress
+      is
+         procedure take (Index : out Natural);          -- The next index to be worked on; 0 where none is left.
+         procedure note_Done (Index : in Positive);
+         entry     await_the_next (Index : out Positive);     -- The next in order, once its work is done.
+      private
+         Taken    : Natural := 0;
+         Reported : Natural := 0;
+         is_Done  : Flags (1 .. Count) := [others => False];
+      end Progress;
+
+      protected body Progress
+      is
+         procedure take (Index : out Natural)
+         is
+         begin
+            if Taken < Count
+            then
+               Taken := Taken + 1;
+               Index := Taken;
+            else
+               Index := 0;
+            end if;
+         end take;
+
+         procedure note_Done (Index : in Positive)
+         is
+         begin
+            is_Done (Index) := True;
+         end note_Done;
+
+         entry await_the_next (Index : out Positive)
+           when Reported < Count and then is_Done (Reported + 1)
+         is
+         begin
+            Reported := Reported + 1;
+            Index    := Reported;
+         end await_the_next;
+      end Progress;
+
+
+      task type Worker
+        with Storage_Size => 32 * 1024 * 1024;     -- A command and the contents of a log are strings, of any length.
+
+      task body Worker
+      is
+         Index : Natural;
+      begin
+         loop
+            Progress.take (Index);
+            exit when Index = 0;
+
+            begin
+               Work (Index);
+            exception
+               when others =>
+                  null;     -- The work notes what ends it ('do_what_is_Pending'); the index is done all the same, so that the launcher goes on.
+            end;
+
+            Progress.note_Done (Index);
+         end loop;
+      end Worker;
+
+   begin
+      if Count = 0
+      then
+         return;
+      end if;
+
+      declare
+         Workers : array (1 .. Natural'Min (Count, job_Count)) of Worker with Unreferenced;
+         Index   : Positive;
+      begin
+         for Each in 1 .. Count
+         loop
+            Progress.await_the_next (Index);
+            Report (Index);
+         end loop;
+      end;
+   end for_each;
+
+
+
+   procedure note (the_Line : in String)
+   --
+   --  Prints a line in its place among the cases which are pending.
+   --
+   is
+   begin
+      Pending.append (a_Job'(Kind => a_Note, Name => +the_Line));
+   end note;
+
+
+
    procedure generate (swig_Module      : in String;
                        use_CPP          : in Boolean := False;
                        wrapper_Compiles : in Boolean := True;
                        check_Layout     : in Boolean := True;
                        Options          : in String  := "")
+   --
+   --  Notes a case of upstream's suite, to be generated.
    --
    --  'Options' are further options of the generator, which the input of a few cases requires ('-DFOO', '-std=c23').
    --
@@ -313,104 +520,163 @@ is
    --  to compile. 'check_Layout' is False for a case whose input is made so that one cannot ('-no-check-layout').
    --
    is
-      use lace.Environ.Paths;
+   begin
+      Pending.append (a_Job'(Kind             => a_generated_Case,
+                             Name             => +swig_Module,
+                             generates_CPP    => use_CPP,
+                             wrapper_Compiles => wrapper_Compiles,
+                             check_Layout     => check_Layout,
+                             generate_Options => +Options));
+   end generate;
+
+
+
+   Raw : constant String := "work/as_generated";     -- The specs of every case, as they were generated, until they are tidied.
+   Up  : constant String := "../../";                -- From that folder, or from that of a case, to the 'generated' folder.
+
+
+   procedure generate (the_Case : in a_Job;   Outcome : in out an_Outcome)
+   --
+   --  Generates a case and compiles its wrapper. The case writes into a folder of its own
+   --  ('generated/work/<case>'), so that what it has written is known (until 2026-11-28 that was whatever was newer
+   --  than a marker, which holds only while one case is generated at a time), and so that it shares no file with a
+   --  case which is done at the same time. What it wrote is then moved to the 'generated' folder.
+   --
+   is
+      swig_Module : constant String := to_String (the_Case.Name);
+      use_CPP     : constant Boolean := the_Case.generates_CPP;
+      Options     : constant String := to_String (the_Case.generate_Options);
 
       Stem      : constant String := swig_Module (swig_Module'First .. swig_Module'Last - 2);     -- Less the '.i'.
       Wrapper   : constant String := Stem & "_wrap." & (if use_CPP then "cxx" else "c");
-      Step_Log  : constant String := "step.log";
-      Specs_Log : constant String := "specs.log";
+      Work      : constant String := "work/" & Stem;                               -- As seen from the 'generated' folder.
+      Step_Log  : constant String := "generated/work/" & Stem & ".step.log";      -- Beside the folder of the case, which
+      Specs_Log : constant String := "generated/work/" & Stem & ".specs.log";     -- holds what the case writes alone.
    begin
-      put_Line ("Generating swig module '" & swig_Module & "'.");
-
-      ensure_Folder (+"./generated");
-      go_to_Folder  (+"./generated");
-
-      --  Generate.
-      --
-      if not run ("touch marker", Step_Log)
+      if not run ("cd generated && rm -rf " & Work & " && mkdir " & Work, Step_Log)
       then
          raise Program_Error with "Unable to write into the 'generated' folder.";
       end if;
 
-      if not run (  Root & "/ada-build/swig4ada -ada" & (if check_Layout then "" else " -no-check-layout")
+      --  Generate, from the 'generated' folder, as the paths of the options of a case are written for it.
+      --
+      if not run (  "cd generated && "
+                  & Root & "/ada-build/swig4ada -ada" & (if the_Case.check_Layout then "" else " -no-check-layout")
                   & (if use_CPP then " -c++" else "")
                   & (if Options = "" then "" else " " & Options)
-                  & " -outdir . -o ./" & Wrapper
+                  & " -outdir " & Work & " -o " & Work & "/" & Wrapper
                   & " -I/usr/include "
                   & "../../../test-suite/" & swig_Module,
                   Step_Log)
       then
-         keep (Step_Log, as_Log => swig_Module & "-generator.log");
-         generator_Failures := generator_Failures + 1;
-         put_Line ("   The generator failed !");
+         keep (Step_Log, as_Log => "generated/" & swig_Module & "-generator.log");
+         Outcome.generator_Failed := True;
+         say (Outcome, "   The generator failed !");
       end if;
 
-      --  Find the specs which were generated, tidy them and check their syntax.
+      --  Find the specs which were generated.
       --
-      if not run ("find . -maxdepth 1 -name '*.ads' -newer marker | sort", Specs_Log)
+      if not run ("cd generated/" & Work & " && find . -maxdepth 1 -name '*.ads' | sort", Specs_Log)
       then
          raise Program_Error with "Unable to list the generated specs.";
       end if;
 
-      declare
-         Specs : constant String := Contents (of_File => Specs_Log);
-      begin
-         if Specs /= ""
-         then
-            if        not run (  "gnatpp --replace"
-                               & " --layout=default"
-                               & " --max-line-length=120"
-                               & " --based-grouping=3"
-                               & " --decimal-grouping=3"
-                               & " --par-threshold=2"
-                               & " --call-threshold=2"
-                               & " -I" & Root & " "
-                               & Specs,
-                               Step_Log)
-              or else Index (Contents (of_File => Step_Log), "Syntax errors in") /= 0
-            then
-               keep (Step_Log, as_Log => swig_Module & "-pretty_print.log");
-               syntax_Failures := syntax_Failures + 1;
-               put_Line ("   A spec has a syntax error !");
-            end if;
-         end if;
-
-         the_Cases.append (a_Case'(name_Length  => swig_Module'Length,
-                                   specs_Length => Specs'Length,
-                                   Name         => swig_Module,
-                                   Specs        => Specs));
-      end;
+      Outcome.Specs := +Contents (of_File => Specs_Log);
 
       --  Compile the wrapper.
       --
       if         check_Wrappers
-        and then ada.Directories.exists (Wrapper)
+        and then ada.Directories.exists ("generated/" & Work & "/" & Wrapper)
       then
          declare
             --  The Ada module wraps the protected members of a class, and such a wrapper needs access to them.
             --
-            Compiles : constant Boolean := run (  (if use_CPP then "g++ -fno-access-control" else "gcc -std=gnu17")
-                                                & " -fsyntax-only -w -I../../../test-suite -I. " & Wrapper,
+            Compiles : constant Boolean := run (  "cd generated/" & Work & " && "
+                                                & (if use_CPP then "g++ -fno-access-control" else "gcc -std=gnu17")
+                                                & " -fsyntax-only -w -I" & Up & "../../../test-suite -I. " & Wrapper,
                                                 Step_Log);
          begin
-            if         wrapper_Compiles
+            if         the_Case.wrapper_Compiles
               and then not Compiles
             then
-               keep (Step_Log, as_Log => swig_Module & "-wrapper.log");
-               wrapper_Failures := wrapper_Failures + 1;
-               put_Line ("   The wrapper does not compile !");
+               keep (Step_Log, as_Log => "generated/" & swig_Module & "-wrapper.log");
+               Outcome.wrapper_Failed := True;
+               say (Outcome, "   The wrapper does not compile !");
 
             elsif      Compiles
-              and then not wrapper_Compiles
+              and then not the_Case.wrapper_Compiles
             then
-               unexpected_Passes := unexpected_Passes + 1;
-               put_Line ("   The wrapper now compiles, and need no longer be marked as failing to.");
+               Outcome.wrapper_now_Passes := True;
+               say (Outcome, "   The wrapper now compiles, and need no longer be marked as failing to.");
             end if;
          end;
       end if;
 
-      go_to_Folder (to_Folder (".."));
+      --  What the case wrote joins that of the other cases: its specs those which are yet to be tidied ('tidy'), and
+      --  the rest the 'generated' folder.
+      --
+      if not run (  "cd generated"
+                  & " && find " & Work & " -mindepth 1 -maxdepth 1     -name '*.ads' -exec mv -t " & Raw & " {} +"
+                  & " && find " & Work & " -mindepth 1 -maxdepth 1 -not -name '*.ads' -exec mv -t . {} +"
+                  & " && rmdir " & Work
+                  & " && rm -f " & Work & ".specs.log",
+                  Step_Log)
+      then
+         raise Program_Error with "Unable to move what '" & swig_Module & "' generated to the 'generated' folder.";
+      end if;
+
+      ada.Directories.delete_File (Step_Log);
    end generate;
+
+
+
+   procedure tidy (the_Case : in a_Job;   Outcome : in out an_Outcome)
+   --
+   --  Tidies the specs of a case and checks their syntax, once every case has been generated. The pretty printer
+   --  writes a name as it is declared, where it finds the spec which declares it, so what it writes of a case which
+   --  imports another module depends on what it can see. It reads the specs as they were generated, of every case,
+   --  from a folder which nothing writes into meanwhile, and writes the tidied ones into the 'generated' folder. (Until
+   --  2026-11-28 it tidied each case in place as it was generated, and saw of the other cases those which came before
+   --  it in the launcher.)
+   --
+   is
+      swig_Module : constant String := to_String (the_Case.Name);
+      Specs       : constant String := to_String (Outcome.Specs);
+      Stem        : constant String := swig_Module (swig_Module'First .. swig_Module'Last - 2);
+      Step_Log    : constant String := "generated/work/" & Stem & ".tidy.log";
+   begin
+      if Specs = ""
+      then
+         return;
+      end if;
+
+      if        not run (  "cd generated/" & Raw
+                         & " && gnatpp --output-dir=" & Up
+                         & " --layout=default"
+                         & " --max-line-length=120"
+                         & " --based-grouping=3"
+                         & " --decimal-grouping=3"
+                         & " --par-threshold=2"
+                         & " --call-threshold=2"
+                         & " -I" & Up & Root & " "
+                         & Specs,
+                         Step_Log)
+        or else Index (Contents (of_File => Step_Log), "Syntax errors in") /= 0
+      then
+         keep (Step_Log, as_Log => "generated/" & swig_Module & "-pretty_print.log");
+         Outcome.has_a_syntax_Error := True;
+         say (Outcome, "   A spec has a syntax error !");
+      end if;
+
+      --  A spec which could not be tidied is kept as it was generated, to be compiled and compared as the others are.
+      --
+      if not run ("cd generated/" & Raw & " && for Each in " & Specs & "; do [ -f " & Up & "$Each ] || cp $Each " & Up & "; done", Step_Log)
+      then
+         raise Program_Error with "Unable to keep the specs of '" & swig_Module & "' which could not be tidied.";
+      end if;
+
+      ada.Directories.delete_File (Step_Log);
+   end tidy;
 
 
 
@@ -422,7 +688,7 @@ is
                                           Also_Link   : in String  := "";
                                           Cxx_Options : in String  := "")
    --
-   --  Generates the binding of a run-time case, builds its tester and runs it. 'Imported' names an
+   --  Notes a run-time case, to be run: its binding is generated, and its tester built and run. 'Imported' names an
    --  interface file of the case ('base' for 'base.i') whose module the case imports, and which is
    --  generated first. 'Options' are further options of the generator. 'Input' is the interface file, as it is
    --  named from the folder in which the case is built, where it is not the 'example.i' of the case.
@@ -434,6 +700,35 @@ is
    --  'expected-warnings' of the case, each less the folder of its file. A case with no such file must give none.
    --
    is
+   begin
+      Pending.append (a_Job'(Kind        => a_runtime_Case,
+                             Name        => +the_Case,
+                             binds_CPP   => use_CPP,
+                             Imported    => +Imported,
+                             Options     => +Options,
+                             Input       => +Input,
+                             Library     => +Library,
+                             Also_Link   => +Also_Link,
+                             Cxx_Options => +Cxx_Options));
+   end run;
+
+
+
+   procedure run (the_Job : in a_Job;   Outcome : in out an_Outcome)
+   --
+   --  Generates the binding of a run-time case, builds its tester and runs it, in the folder of the case
+   --  ('runtime-build/<case>').
+   --
+   is
+      the_Case    : constant String  := to_String (the_Job.Name);
+      use_CPP     : constant Boolean := the_Job.binds_CPP;
+      Imported    : constant String  := to_String (the_Job.Imported);
+      Options     : constant String  := to_String (the_Job.Options);
+      Input       : constant String  := to_String (the_Job.Input);
+      Library     : constant String  := to_String (the_Job.Library);
+      Also_Link   : constant String  := to_String (the_Job.Also_Link);
+      Cxx_Options : constant String  := to_String (the_Job.Cxx_Options);
+
       Generator : constant String :=   "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "")
                                      & (if Options = "" then "" else " " & Options) & " -outdir .";
       Expected  : constant String := "../../runtime/" & the_Case & "/expected-warnings";
@@ -455,11 +750,6 @@ is
       end as_Switches;
 
    begin
-      put_Line ("Running the run-time case '" & the_Case & "'.");
-      runtime_Cases := runtime_Cases + 1;
-
-      ada.Directories.create_Path ("runtime-build");     -- The log is written there.
-
       if not run (  "mkdir -p " & Build
                   & " && cd " & Build
                   & " && rm -rf obj tester *.ads *_wrap.cxx *_wrap.c"
@@ -485,10 +775,9 @@ is
                   & " && ./tester",
                   Log)
       then
-         ada.Directories.create_Path ("generated");
          keep (Log, as_Log => "generated/" & the_Case & "-runtime.log");
-         runtime_Failures := runtime_Failures + 1;
-         put_Line ("   The run-time case failed !");
+         Outcome.has_Failed := True;
+         say (Outcome, "   The run-time case failed !");
       end if;
    end run;
 
@@ -515,24 +804,175 @@ is
 
    procedure run_Example (the_Example : in String)
    --
+   --  Notes an example of 'Examples/ada', to be run.
+   --
+   is
+   begin
+      Pending.append (a_Job'(Kind => an_Example, Name => +the_Example));
+   end run_Example;
+
+
+
+   procedure run_Example (the_Job : in a_Job;   Outcome : in out an_Outcome)
+   --
    --  Runs the builder of an example of 'Examples/ada', which regenerates its binding, builds its tester and runs it.
    --
    is
-      Log : constant String := "runtime-build/" & the_Example & "-example.log";
+      the_Example : constant String := to_String (the_Job.Name);
+      Log         : constant String := "runtime-build/" & the_Example & "-example.log";
    begin
-      put_Line ("Running the example '" & the_Example & "'.");
-      example_Count := example_Count + 1;
-
-      ada.Directories.create_Path ("runtime-build");     -- The log is written there.
-
       if not run ("cd ../" & the_Example & " && ./builder", Log)
       then
-         ada.Directories.create_Path ("generated");
          keep (Log, as_Log => "generated/" & the_Example & "-example.log");
-         example_Failures := example_Failures + 1;
-         put_Line ("   The example failed !");
+         Outcome.has_Failed := True;
+         say (Outcome, "   The example failed !");
       end if;
    end run_Example;
+
+
+
+   procedure do_what_is_Pending
+   --
+   --  Does the cases which have been named and are not yet done, several at a time, and reports each in its place.
+   --
+   is
+      type job_Array is array (Positive range <>) of a_Job;
+
+      the_Jobs : job_Array (1 .. Natural (Pending.Length));     -- An array, as the tasks read it: a container is not theirs to share.
+      Outcomes : array (the_Jobs'Range) of an_Outcome;
+
+      procedure work (Index : in Positive)
+      is
+         the_Job : a_Job renames the_Jobs (Index);
+      begin
+         case the_Job.Kind
+         is
+            when a_Note           => null;
+            when a_generated_Case => generate    (the_Job, Outcomes (Index));
+            when a_runtime_Case   => run         (the_Job, Outcomes (Index));
+            when an_Example       => run_Example (the_Job, Outcomes (Index));
+         end case;
+
+      exception
+         when Error : others =>
+            Outcomes (Index).Error := +ada.Exceptions.Exception_Information (Error);
+      end work;
+
+      procedure tidy (Index : in Positive)
+      is
+      begin
+         if         the_Jobs (Index).Kind = a_generated_Case
+           and then Outcomes (Index).Error = ""
+         then
+            tidy (the_Jobs (Index), Outcomes (Index));
+         end if;
+
+      exception
+         when Error : others =>
+            Outcomes (Index).Error := +ada.Exceptions.Exception_Information (Error);
+      end tidy;
+
+      procedure report_Nothing (Index : in Positive) is null;
+
+      procedure report (Index : in Positive)
+      is
+         the_Job : a_Job      renames the_Jobs (Index);
+         Outcome : an_Outcome renames Outcomes (Index);
+         Name    : constant String := to_String (the_Job.Name);
+      begin
+         case the_Job.Kind
+         is
+            when a_Note =>
+               put_Line (Name);
+
+            when a_generated_Case =>
+               put_Line ("Generating swig module '" & Name & "'.");
+
+               the_Cases.append (a_Case'(name_Length  => Name'Length,
+                                         specs_Length => Length (Outcome.Specs),
+                                         Name         => Name,
+                                         Specs        => to_String (Outcome.Specs)));
+
+               generator_Failures := generator_Failures + Boolean'Pos (Outcome.generator_Failed);
+               syntax_Failures    := syntax_Failures    + Boolean'Pos (Outcome.has_a_syntax_Error);
+               wrapper_Failures   := wrapper_Failures   + Boolean'Pos (Outcome.wrapper_Failed);
+               unexpected_Passes  := unexpected_Passes  + Boolean'Pos (Outcome.wrapper_now_Passes);
+
+            when a_runtime_Case =>
+               put_Line ("Running the run-time case '" & Name & "'.");
+
+               runtime_Cases    := runtime_Cases    + 1;
+               runtime_Failures := runtime_Failures + Boolean'Pos (Outcome.has_Failed);
+
+            when an_Example =>
+               put_Line ("Running the example '" & Name & "'.");
+
+               example_Count    := example_Count    + 1;
+               example_Failures := example_Failures + Boolean'Pos (Outcome.has_Failed);
+         end case;
+
+         put (to_String (Outcome.Said));
+
+         if Outcome.Error /= ""
+         then
+            raise Program_Error with "The job of '" & Name & "' ended on an exception: " & to_String (Outcome.Error);
+         end if;
+      end report;
+
+   begin
+      for Each in the_Jobs'Range
+      loop
+         the_Jobs (Each) := Pending (Each);
+      end loop;
+
+      Pending.clear;     -- Ahead of the doing of them, so that what ends the launcher meanwhile does not have them done again.
+
+      if the_Jobs'Length = 0
+      then
+         return;
+      end if;
+
+      --  The folders which the jobs share are made once, here.
+      --
+      if not run ("rm -rf generated/work && mkdir -p generated/" & Raw & " runtime-build", "/dev/null")
+      then
+         raise Program_Error with "Unable to make the folders in which the cases work.";
+      end if;
+
+      if (for some Each of the_Jobs => Each.Kind = a_generated_Case)
+      then   -- The specs are tidied once every case is generated (see 'tidy'), and a case is reported once its own are.
+         for_each (Count  => the_Jobs'Length,
+                   Work   => work          'Access,
+                   Report => report_Nothing'Access);
+
+         for_each (Count  => the_Jobs'Length,
+                   Work   => tidy  'Access,
+                   Report => report'Access);
+      else
+         for_each (Count  => the_Jobs'Length,
+                   Work   => work  'Access,
+                   Report => report'Access);
+      end if;
+
+      if not run ("rm -rf generated/work", "/dev/null")
+      then
+         raise Program_Error with "Unable to remove the folders in which the cases worked.";
+      end if;
+   end do_what_is_Pending;
+
+
+
+   type Flusher is new ada.Finalization.Limited_Controlled with null record;
+   --
+   --  Has the cases which are still pending done when the launcher ends, however it ends: a case which is named ahead
+   --  of a 'return', to be run alone, is then run.
+
+   overriding
+   procedure Finalize (Self : in out Flusher)
+   is
+   begin
+      do_what_is_Pending;
+   end Finalize;
 
 
 
@@ -673,30 +1113,62 @@ is
 
 
    procedure compile_all_Specs
+   --
+   --  Compiles the specs of each case, those of several cases at a time.
+   --
    is
-      use lace.Environ.Paths;
-      Step_Log : constant String := "step.log";
+      subtype Places is Positive range 1 .. Natural (the_Cases.Length);
+
+      Names      : array (Places) of unbounded_String;     -- Arrays, as the tasks read them: a container is not theirs to share.
+      Specs      : array (Places) of unbounded_String;
+      has_Failed : array (Places) of Boolean := [others => False];
+
+      procedure compile (Index : in Positive)
+      is
+         Name     : constant String := to_String (Names (Index));
+         Step_Log : constant String := "generated/" & Name & "-compile-step.log";
+      begin
+         if Specs (Index) /= ""
+         then
+            if not run ("cd generated && gcc -c -gnatc -gnat2022 -I" & Root & " " & to_String (Specs (Index)), Step_Log)
+            then
+               keep (Step_Log, as_Log => "generated/" & Name & "-compile.log");
+               has_Failed (Index) := True;
+            end if;
+
+            ada.Directories.delete_File (Step_Log);
+         end if;
+      end compile;
+
+      procedure report (Index : in Positive)
+      is
+      begin
+         if has_Failed (Index)
+         then
+            compile_Failures := compile_Failures + 1;
+            put_Line ("A spec of '" & to_String (Names (Index)) & "' does not compile !");
+         end if;
+      end report;
+
    begin
+      for Each in Places
+      loop
+         Names (Each) := +the_Cases (Each).Name;
+         Specs (Each) := +the_Cases (Each).Specs;
+      end loop;
+
       new_Line;
       put_Line ("Compiling the generated specs.");
       new_Line;
 
-      go_to_Folder (+"./generated");
-
-      for Each of the_Cases
-      loop
-         if         Each.Specs /= ""
-           and then not run ("gcc -c -gnatc -gnat2022 -I" & Root & " " & Each.Specs, Step_Log)
-         then
-            keep (Step_Log, as_Log => Each.Name & "-compile.log");
-            compile_Failures := compile_Failures + 1;
-            put_Line ("A spec of '" & Each.Name & "' does not compile !");
-         end if;
-      end loop;
-
-      go_to_Folder (to_Folder (".."));
+      for_each (Count  => Natural (the_Cases.Length),
+                Work   => compile'Access,
+                Report => report 'Access);
    end compile_all_Specs;
 
+
+
+   the_Flusher : Flusher with Unreferenced;     -- The last to be declared, and so the first to end: what it has done uses the rest.
 
 begin
    if ada.Command_Line.Argument_Count = 1 and then ada.Command_Line.Argument (1) = "accept"
@@ -725,8 +1197,8 @@ begin
    then
       -- C Tests
       --
-      put_Line ("Generating C tests.");
-      new_Line;
+      note ("Generating C tests.");
+      note ("");
       generate ("aggregate.i");
       generate ("allowexcept.i",                    use_CPP => True);
       generate ("argout.i",                         use_CPP => True);
@@ -778,10 +1250,10 @@ begin
    --
    if do_Cxx
    then
-      new_Line;
-      new_Line;
-      put_Line ("Generating C++ tests.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating C++ tests.");
+      note ("");
 
       generate ("abstract_access.i",                use_CPP => True);
       generate ("abstract_inherit.i",               use_CPP => True);
@@ -941,10 +1413,10 @@ begin
    --
    if do_uncompilable_C
    then
-      new_Line;
-      new_Line;
-      put_Line ("Generating uncompilable C tests.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating uncompilable C tests.");
+      note ("");
 
       generate ("li_carrays.i");
       generate ("li_cmalloc.i");
@@ -958,10 +1430,10 @@ begin
    --
    if do_uncompilable_Cxx
    then
-      new_Line;
-      new_Line;
-      put_Line ("Generating uncompilable C++ tests.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating uncompilable C++ tests.");
+      note ("");
 
       generate ("abstract_virtual.i",               use_CPP => True);
       generate ("clientdata_prop_b.i",              use_CPP => True);
@@ -1001,10 +1473,10 @@ begin
    --
    if do_broken_C
    then
-      new_Line;
-      new_Line;
-      put_Line ("Generating broken C tests.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating broken C tests.");
+      note ("");
 
       generate ("anonymous_bitfield.i");
       generate ("apply_signed_char.i",              use_CPP => True);
@@ -1055,10 +1527,10 @@ begin
    --
    if do_broken_Cxx
    then
-      new_Line;
-      new_Line;
-      put_Line ("Generating broken C++ tests.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating broken C++ tests.");
+      note ("");
 
       generate ("add_link.i",                       use_CPP => True);
       generate ("allprotected.i",                   use_CPP => True);
@@ -1168,10 +1640,10 @@ begin
    --
    if do_Newer
    then
-      new_Line;
-      new_Line;
-      put_Line ("Generating the C tests which were added with SWIG 4.5.1.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating the C tests which were added with SWIG 4.5.1.");
+      note ("");
 
       generate ("charptr_fragment.i");
       generate ("command_line_define.i",                      Options => "-DFOO -DBAR=123 -DBAZ -UBAZ -UNOTSET");
@@ -1186,10 +1658,10 @@ begin
       generate ("preproc_predefined.i");
       generate ("preproc_predefined_stdc.i",                  Options => "-std=c23");
 
-      new_Line;
-      new_Line;
-      put_Line ("Generating the C++ tests which were added with SWIG 4.5.1.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating the C++ tests which were added with SWIG 4.5.1.");
+      note ("");
 
       generate ("abstract_basecast.i",                        use_CPP => True);
       generate ("abstract_inherit_using.i",                   use_CPP => True);
@@ -1334,10 +1806,10 @@ begin
    --
    if do_Older
    then
-      new_Line;
-      new_Line;
-      put_Line ("Generating the older C tests.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating the older C tests.");
+      note ("");
 
       generate ("bom_utf8.i");
       generate ("c_delete.i");
@@ -1366,10 +1838,10 @@ begin
       generate ("typedef_classforward_same_name.i");
       generate ("union_parameter.i");
 
-      new_Line;
-      new_Line;
-      put_Line ("Generating the older C++ tests.");
-      new_Line;
+      note ("");
+      note ("");
+      note ("Generating the older C++ tests.");
+      note ("");
 
       generate ("allprotected_not.i",                         use_CPP => True);
       generate ("argcargvtest.i",                             use_CPP => True);
@@ -1635,6 +2107,10 @@ begin
    end if;
 
 
+   do_what_is_Pending;     -- The cases are generated: the specs are compiled once every one is, as a case which imports
+                           -- another module needs the specs of that module.
+
+
    -----------------
    --- Compile check
    --
@@ -1658,9 +2134,9 @@ begin
    --
    if do_Runtime
    then
-      new_Line;
-      put_Line ("Running the run-time cases.");
-      new_Line;
+      note ("");
+      note ("Running the run-time cases.");
+      note ("");
 
       run ("values");              -- References, pointers, enumerations, plain structures and callbacks.
       run ("class_values");        -- A class which is not trivial, constructed, returned and passed by value.
@@ -1706,7 +2182,7 @@ begin
               Options => "-I/usr/include",
               Library => "leveldb");
       else
-         put_Line ("LevelDB is not installed, so the run-time case 'leveldb' is passed over.");
+         note ("LevelDB is not installed, so the run-time case 'leveldb' is passed over.");
       end if;
 
       --  Likewise pugixml, from its one header: small classes which are handles, passed and returned by value,
@@ -1719,7 +2195,7 @@ begin
               Options => "-I/usr/include",
               Library => "pugixml");
       else
-         put_Line ("pugixml is not installed, so the run-time case 'pugixml' is passed over.");
+         note ("pugixml is not installed, so the run-time case 'pugixml' is passed over.");
       end if;
 
       --  Likewise TagLib, from the headers of its core: classes each of which holds the pointer to its
@@ -1732,7 +2208,7 @@ begin
               Options => "-I/usr/include",
               Library => "tag");
       else
-         put_Line ("TagLib is not installed, so the run-time case 'taglib' is passed over.");
+         note ("TagLib is not installed, so the run-time case 'taglib' is passed over.");
       end if;
 
       --  Likewise jsoncpp: a value whose private members are of classes nested in it, read from a document by a reader
@@ -1744,7 +2220,7 @@ begin
               Options => "-I/usr/include",
               Library => "jsoncpp");
       else
-         put_Line ("jsoncpp is not installed, so the run-time case 'jsoncpp' is passed over.");
+         note ("jsoncpp is not installed, so the run-time case 'jsoncpp' is passed over.");
       end if;
 
       --  Likewise yaml-cpp: a node which holds a shared pointer, loaded from text and written out again, and a document
@@ -1756,7 +2232,7 @@ begin
               Options => "-I/usr/include",
               Library => "yaml-cpp");
       else
-         put_Line ("yaml-cpp is not installed, so the run-time case 'yamlcpp' is passed over.");
+         note ("yaml-cpp is not installed, so the run-time case 'yamlcpp' is passed over.");
       end if;
 
       --  Likewise tinyxml2, from its one header: a document which owns its nodes, which are of a hierarchy of classes
@@ -1769,7 +2245,7 @@ begin
               Options => "-I/usr/include",
               Library => "tinyxml2");
       else
-         put_Line ("tinyxml2 is not installed, so the run-time case 'tinyxml2' is passed over.");
+         note ("tinyxml2 is not installed, so the run-time case 'tinyxml2' is passed over.");
       end if;
 
       --  Likewise Bullet, from its headers: its vectors and transforms, shapes and rigid bodies of hierarchies of classes
@@ -1785,7 +2261,7 @@ begin
               Also_Link   => "BulletCollision,LinearMath",
               Cxx_Options => "-I/usr/include/bullet");
       else
-         put_Line ("Bullet is not installed, so the run-time case 'bullet' is passed over.");
+         note ("Bullet is not installed, so the run-time case 'bullet' is passed over.");
       end if;
 
       --  Likewise Assimp, from its headers: an importer which reads a scene of plain structures with arrays, and a
@@ -1797,12 +2273,12 @@ begin
               Options => "-I/usr/include",
               Library => "assimp");
       else
-         put_Line ("Assimp is not installed, so the run-time case 'assimp' is passed over.");
+         note ("Assimp is not installed, so the run-time case 'assimp' is passed over.");
       end if;
 
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
-      new_Line;
+      note ("");
       run_Upstream ("using_inherit");             -- Overloads which a derived class redefines, and those of its base.
       run_Upstream ("ret_by_value");              -- A structure which is returned by value.
       run_Upstream ("return_const_value");        -- A smart pointer which is returned by value, and as a constant.
@@ -1944,6 +2420,8 @@ begin
       run_Upstream ("li_attribute");              -- The attributes of 'attribute.i', of numbers, pointers, structures and strings.
    end if;
 
+   do_what_is_Pending;
+
 
    --------------
    --- Unit tests
@@ -2013,9 +2491,9 @@ begin
    --
    if do_Examples
    then
-      new_Line;
-      put_Line ("Running the examples.");
-      new_Line;
+      note ("");
+      note ("Running the examples.");
+      note ("");
 
       run_Example ("addlink");
       run_Example ("anonymous_bitfield");
@@ -2034,6 +2512,8 @@ begin
       run_Example ("typedef");
       run_Example ("variables");
    end if;
+
+   do_what_is_Pending;
 
    --  cBound is the one user of the tool which is at hand, and a change which breaks one of its bindings is best seen
    --  before the tool is installed. './check_cbound' generates each binding of a copy of it again, with the tool as it

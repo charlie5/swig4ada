@@ -1,5 +1,3 @@
-with "lace_environ";
-
 project Testsuite is
 
    for Source_Dirs use ("source");
