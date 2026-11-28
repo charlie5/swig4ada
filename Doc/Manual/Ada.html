@@ -962,8 +962,26 @@ object which Ada declared or allocated.
 delete</tt>: that of its class, where the class or a base class declares one, and the
 global one else, as <tt>delete</tt> does in C++, whether or not the call dispatches.
 It is only for an object which C++ allocated with <tt>new</tt>.
-For a class whose destructor is not virtual the two are the same.
+For a class whose destructor is not virtual the two are the same, and neither frees.
 </ul>
+
+<p>
+An object which C++ allocated with <tt>new</tt> is destructed and freed by <tt>delete</tt>
+of the package of its class, which is given the pointer to it, as <tt>delete</tt> of C++
+is, whether its class has a virtual destructor or not:
+</p>
+
+<div class="targetlang"><pre>
+the_Shape : constant Shape.Pointer := new_square (3.0);     -- Which C++ makes with 'new'.
+...
+Shape.delete (the_Shape);
+</pre></div>
+
+<p>
+A class whose destructor is not public, or which may not be deleted (below), has none.
+Where the interface gives the class an <tt>unref</tt> feature, or a destructor by
+<tt>%extend</tt>, <tt>delete</tt> does what that says.
+</p>
 
 <p>
 Where a class has an <tt>operator delete</tt> which is not public, the wrapper reaches it

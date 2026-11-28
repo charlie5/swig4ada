@@ -6,6 +6,7 @@
 
 %{
 #include "example.h"
+int Ticket::freed = 0;
 %}
 
 %include "example.h"

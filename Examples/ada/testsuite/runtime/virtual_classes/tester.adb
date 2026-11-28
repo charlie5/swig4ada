@@ -103,6 +103,16 @@ begin
       check (shape_count = 0,                  "C++ has deleted the shape");
    end an_object_made_by_Cpp;
 
+   an_object_which_Ada_deletes :
+   declare
+      the_Shape : constant Shape.Pointer := new_square (3.0);
+   begin
+      check (shape_count = 1,                  "C++ has made another shape");
+
+      Shape.delete (the_Shape);                -- Through the class which it is known by, as 'delete' of C++.
+      check (shape_count = 0,                  "which 'delete' of the package of its base class destructs and frees");
+   end an_object_which_Ada_deletes;
+
    a_class_derived_in_Ada :
    declare
       the_Triangle : aliased Triangles.Item := (Square.construct (1.0) with Base   => 4.0,     -- The parent part is made by its C++ constructor.

@@ -50,10 +50,9 @@ These are left. Each is of something which the tool is not shown, or which the c
 
 ## 6. What a user of a binding lacks
 
-(Four which were here went on 2026-11-28: the result of a `%newobject` function, which `free_<function>` now frees, and the `ret` typemap, in `wrapper-and-library.md`; the arrays of truth values and of an enumeration, of empty braces and of the empty string, in `constants-and-variables.md`; and `char16_t` and `char32_t`, which are known types, in `types-and-templates.md`.)
+(An object of a class with no virtual destructor which C++ made, and which nothing freed, is deleted by `delete` of the package of its class, in `wrapper-and-library.md`: it went on 2026-11-28, with four before it that day: the result of a `%newobject` function, which `free_<function>` now frees, and the `ret` typemap, in `wrapper-and-library.md`; the arrays of truth values and of an enumeration, of empty braces and of the empty string, in `constants-and-variables.md`; and `char16_t` and `char32_t`, which are known types, in `types-and-templates.md`.)
 
 - A `#define` of a character of UTF-16 or of UTF-32 (`#define MARK u'c'`) is a `wchar_t` of that position, and not a `char16_t` or a `char32_t`: the core's parser writes every character literal with a prefix as `L'...'`, of type `wchar_t` (`parser.y`, the rule of `WCHARCONST`), so the prefix does not reach the module. A constant variable has the type which it is declared with.
-- An object of a class with no virtual destructor, which C++ made with `new`, has nothing in the binding which frees it, unless the function which gave it is marked `%newobject` (which binds `free_<function>`): `destruct` of such a class destructs the object where it is, as `destruct_0` does, and frees nothing. A procedure which destructs and frees, in the package of each such class, would serve a library whose interface marks nothing.
 
 ## 7. The test suite
 

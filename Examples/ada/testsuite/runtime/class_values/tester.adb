@@ -2,6 +2,7 @@ with
      class_values.Binding,
      class_values.Buffer,
      class_values.Token,
+     class_values.Ticket,
 
      swig.std_Strings,
      interfaces.C,
@@ -64,6 +65,28 @@ begin
       Token.destruct (T);
       Token.destruct (U);
    end a_class_with_no_assignment;
+
+   objects_which_Cpp_made :
+   declare
+      the_Token  : constant Token .Pointer := new_token (7);
+      the_Buffer : constant Buffer.Pointer := new_buffer (3);
+      the_Ticket : constant Ticket.Pointer := new_ticket (9);
+   begin
+      --  Each of these is made by 'new', and holds storage of its own. The address sanitizer, which the case is run
+      --  under, fails it for an object which is not freed. (Until 2026-11-28 a class with no virtual destructor had
+      --  nothing which frees an object that C++ made: its 'destruct' destructs the object where it is.)
+      --
+      check (Token.get (the_Token.all) = 7,          "C++ makes an object of a class with no virtual destructor");
+      Token.delete (the_Token);
+      check (True,                                   "which 'delete' of its package destructs and frees");
+
+      check (the_Buffer.count = 3,                   "and one of a class with a string as a member");
+      Buffer.delete (the_Buffer);
+
+      check (the_Ticket.number = 9 and tickets_freed = 0,   "one of a class with an 'operator delete' of its own is made");
+      Ticket.delete (the_Ticket);
+      check (tickets_freed = 1,                      "and is freed by that operator");
+   end objects_which_Cpp_made;
 
    finish;
 end Tester;

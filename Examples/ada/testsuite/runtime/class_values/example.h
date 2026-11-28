@@ -29,3 +29,27 @@ public:
   Token next ()          { return Token (*value + 1); }     // a member which returns its class by value
 };
 inline Token make_token (int v)   { return Token (v); }     // a function which returns the class by value
+
+
+/* Objects which C++ makes with 'new'. Each is destructed and freed by 'delete' of the package of its class: neither
+   class has a virtual destructor, so that 'destruct' of it destructs an object where it is, and frees nothing. */
+
+inline Token*  new_token  (int v)       { return new Token (v); }
+inline Buffer* new_buffer (int n)       { return new Buffer (n); }
+
+/* One of a class with an 'operator delete' of its own, which 'delete' of an object of it calls. */
+
+#include <cstdlib>
+
+class Ticket {
+public:
+  int number;
+  static int freed;                     // By the operator of the class.
+  Ticket (int n) : number (n)           {}
+  static void* operator new    (std::size_t size)   { return std::malloc (size); }
+  static void  operator delete (void* p)            { ++freed;  std::free (p); }
+};
+
+inline Ticket* new_ticket  (int n)      { return new Ticket (n); }
+inline int     tickets_freed ()         { return Ticket::freed; }
+
