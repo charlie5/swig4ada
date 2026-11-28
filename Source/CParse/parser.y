@@ -2533,6 +2533,9 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		 if ($def_args.numval) Setattr($$, "numval", $def_args.numval);
 		 Setattr($$, "storage", "%constant");
 		 SetFlag($$, "feature:immutable");
+		 /* swig4ada: the parameters of a constant which is a function are kept, for their names, which the type
+		    has not: the Ada module binds the function by them where the interface declares it nowhere else. */
+		 if ($declarator.have_parms && $declarator.parms) Setattr($$, "ada:parms", $declarator.parms);
 		 add_symbols($$);
                }
 	       /* Member function pointers with qualifiers. eg.
@@ -7760,9 +7763,12 @@ exprsimple     : exprnum
 		  }
 	       }
 	       | WCHARCONST {
+		  /* swig4ada: the literal is written with its own prefix ('u', 'U', 'u8'), where upstream writes each as
+		   * 'L'...'': the Ada module tells a character of UTF-16 or of UTF-32 from a wide one by it. */
+		  String *prefix = Getmeta($WCHARCONST, "prefix");
 		  $$ = default_dtype;
 		  $$.stringval = $WCHARCONST;
-		  $$.val = NewStringf("L'%(escape)s'", $WCHARCONST);
+		  $$.val = NewStringf("%s'%(escape)s'", (prefix && Len(prefix)) ? Char(prefix) : "L", $WCHARCONST);
 		  $$.type = T_WCHAR;
 	       }
 

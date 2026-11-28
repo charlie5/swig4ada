@@ -35,6 +35,7 @@ struct Scanner {
   int error_line;  /* Error line number */
   int freeze_line; /* Suspend line number updates */
   List *brackets;  /* Current level of < > brackets on each level */
+  char char_prefix[4]; /* swig4ada: the prefix of the last character literal which had one ('L', 'u', 'U' or 'u8') */
 };
 
 typedef struct Locator {
@@ -68,6 +69,7 @@ Scanner *NewScanner(void) {
   s->error_line = 0;
   s->freeze_line = 0;
   s->brackets = NewList();
+  s->char_prefix[0] = 0;
   brackets_push(s);
   return s;
 }
@@ -494,6 +496,13 @@ static void get_escape(Scanner *s) {
     case 20:
       if (!isxdigit(c)) {
         retract(s, 1);
+        if (result > 255) {
+          /* swig4ada: a hexadecimal escape of a wide character may be of more than a byte ('L'\x1F600''), which
+           * upstream keeps the last byte of. It is kept whole, as the universal character name of the same number,
+           * which is left as it is written (below). */
+          Printf(s->text, "\\U%08X", (unsigned int) result);
+          return;
+        }
         Putc((char)result, s->text);
         return;
       }
@@ -1046,6 +1055,14 @@ static int look(Scanner *s) {
         Clear(s->text);
         state = 78;
       } else if (c == '\'') {
+        {
+          /* swig4ada: the prefix is kept, as it says what type the literal is of: the text is the prefix and the quote. */
+          int length = Len(s->text) - 1;
+          if (length < 0) length = 0;
+          if (length > 3) length = 3;
+          strncpy(s->char_prefix, Char(s->text), (size_t) length);
+          s->char_prefix[length] = 0;
+        }
         s->start_line = s->line;
         Clear(s->text);
         state = 79;
@@ -1508,6 +1525,16 @@ int Scanner_token(Scanner *s) {
 
 String *Scanner_text(Scanner *s) {
   return s->text;
+}
+
+/* -----------------------------------------------------------------------------
+ * Scanner_char_prefix()
+ *
+ * swig4ada: the prefix of the last character literal which had one ("L", "u", "U" or "u8").
+ * ----------------------------------------------------------------------------- */
+
+const char *Scanner_char_prefix(Scanner *s) {
+  return s->char_prefix;
 }
 
 /* -----------------------------------------------------------------------------

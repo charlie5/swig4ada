@@ -704,10 +704,13 @@ begin
                   the_Accessor := Self.new_c_Function (the_Node,
                                                        (if is_Setter then "set_" & Self.accessor_member_Name
                                                                      else Self.accessor_member_Name),
-                                                       Self.current_c_Class.nameSpace.all'Access,
+                                                       Self.namespace_of_a_Member,
                                                        is_Destructor => False);
 
-                  if not is_Setter
+                  note_what_is_Added (Self, the_Accessor);
+
+                  if         not is_Setter
+                    and then not Self.adds_to_an_imported_Class
                   then   -- What the 'get' function makes anew is freed as the interface says ('%attributeval', whose function
                          -- gives a new object of the value which it returns).
                      bind_what_frees_its_Result (Self, the_Node, the_Accessor);

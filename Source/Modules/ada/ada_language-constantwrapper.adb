@@ -1,3 +1,6 @@
+with
+     ada.Characters.handling;
+
 separate (ada_Language)
 
 
@@ -555,6 +558,92 @@ is
 
 
 
+   function binds_the_Function_which_it_names return Boolean
+   --
+   --  A constant which is a pointer to a function is the access of a function of the binding ('%constant int
+   --  (*ADD) (int, int) = add;' is 'ADD : constant ... := add'Access'), so there must be one. Where the interface
+   --  declares that function nowhere else ('%constant int addf (int x, int y);', of a function which is defined in a
+   --  '%{ ... %}' block, as upstream's callbacks are), it is bound here, by the profile which the constant gives it:
+   --  the core is given a declaration of it, as if the interface had one. True where the constant has the name of
+   --  the function: the function itself is then what the constant stands for, as its access is taken in Ada, and
+   --  no constant is made beside it, which Ada could not tell from it. (Until 2026-11-28 such a constant was left
+   --  out, with a warning that its value names no function of its package.)
+   --
+   is
+      use type C.int;
+
+      the_Value    : constant String := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+      the_Function : Node_Pointer;
+      Status       : C.int with Unreferenced;
+      Unused       : C.int with Unreferenced;
+   begin
+      if        SwigType_isfunctionpointer (the_swigType) = 0
+        or else Self.getCurrentClass /= null
+        or else the_Value = ""
+        or else (for some Each of the_Value => not (ada.Characters.handling.is_alphanumeric (Each) or else Each = '_'))     -- No plain name: 'nullptr' is one,
+        or else the_Value in "nullptr" | "NULL" | "0"                                                                     -- and names none.
+      then
+         return False;
+      end if;
+
+      declare
+         Declared : constant Node_Pointer := Swig_symbol_clookup (const_String (-the_Value), null);
+      begin
+         if         Declared /= null
+           and then Declared /= the_Node
+         then   -- The interface declares the function, here or further on, and its own handler binds it.
+            return False;
+         end if;
+      end;
+
+      declare
+         the_Type   : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (the_swigType)));     -- 'p.f(int,int).int',
+         Pointer    : constant SwigType_Pointer := SwigType_del_pointer (the_Type) with Unreferenced;            -- then 'f(int,int).int',
+         Declarator : constant SwigType_Pointer := SwigType_pop_function (the_Type);                             -- then 'int', and 'f(int,int).'.
+      begin
+         the_Function := Node_Pointer (DohNewHash);
+
+         set_Attribute (the_Function, "nodeType", "cdecl");
+         set_Attribute (the_Function, "kind",     "function");
+         set_Attribute (the_Function, "name",     the_Value);
+         set_Attribute (the_Function, "sym:name", the_Value);
+         set_Attribute (the_Function, "type",     String_Pointer (the_Type));
+         set_Attribute (the_Function, "decl",     String_Pointer (Declarator));
+         set_Attribute (the_Function, "parms",    String_Pointer (SwigType_function_parms (Declarator, the_Function)));
+
+         declare     -- The parameters have the names which the constant gives them ('x' and 'y' above), which its type has not.
+            Each  : Node_Pointer := Node_Pointer (get_Attribute (the_Function, "parms"));
+            Named : Node_Pointer := Node_Pointer (get_Attribute (the_Node,     "ada:parms"));
+         begin
+            while    Each  /= null
+              and then Named /= null
+            loop
+               if Attribute (Named, "name") /= ""
+               then
+                  set_Attribute (Each, "name", Attribute (Named, "name"));
+               end if;
+
+               Each  := next_Sibling (Each);
+               Named := next_Sibling (Named);
+            end loop;
+         end;
+
+         Unused := DohSetattr (DOH_Pointer (the_Function), DOH_Pointer (to_Doh ("parentNode")), DOH_Pointer (parent_Node (the_Node)));     -- By which its module is known.
+
+         DohSetfile (DOH_Pointer (the_Function), DohGetfile (DOH_Pointer (the_Node)));
+         DohSetline (DOH_Pointer (the_Function), DohGetline (DOH_Pointer (the_Node)));
+      end;
+
+      Status := swigMod.Language.item (Self.all).globalfunctionHandler (the_Function);
+
+      Self.current_c_Node := doh_Node (the_Node);     -- The constant is the declaration which is being dealt with again.
+      locate (doh_Node (the_Node));
+
+      return the_Value = to_String (the_Name);
+   end binds_the_Function_which_it_names;
+
+
+
    function left_Out (Reason : in String) return C.int
    --
    --  Says why the constant is not bound.
@@ -578,7 +667,38 @@ begin
 
    Self.current_c_Node := doh_Node (the_Node);
    locate (doh_Node (the_Node));
+
+   if binds_the_Function_which_it_names
+   then
+      unindent_Log;
+      return SWIG_OK;
+   end if;
+
    the_Type            := Self.demand_c_Type_for (doh_swigType (the_swigType));     -- An unknown type is pruned later.
+
+   --  The core takes each character literal with a prefix for a 'wchar_t'. One which is given no other type (a
+   --  '#define') is of the type which its prefix says: 'u'c'' is a 'char16_t' and 'U'c'' a 'char32_t'. The core
+   --  writes the literal with its prefix for this. (Until 2026-11-28 it wrote each as 'L'...'', and such a constant
+   --  was a 'wchar_t' of the same position.)
+   --
+   if         the_Type.Name = "wchar_t"
+     and then get_Attribute (the_Node, "typefromvalue") /= null
+     and then get_Attribute (the_Node, "stringval")     /= null
+   then
+      declare
+         the_Literal : constant String := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+         its_Type    : constant String := (if    the_Literal'Length > 1 and then the_Literal (the_Literal'First .. the_Literal'First + 1) = "u'" then "char16_t"
+                                           elsif the_Literal'Length > 1 and then the_Literal (the_Literal'First .. the_Literal'First + 1) = "U'" then "char32_t"
+                                           else                                                                                                         "");
+      begin
+         if         its_Type /= ""
+           and then Self.swig_type_Map_of_c_type.contains (+its_Type)
+         then
+            the_Type := Self.swig_type_Map_of_c_type.Element (+its_Type);
+         end if;
+      end;
+   end if;
+
    new_c_Constant      := c_variable.new_c_Variable (Name    => the_Name,
                                                      of_Type => the_Type);
    dlog ("the_Type.Name => '" & the_Type.Name & "'");
@@ -620,14 +740,12 @@ begin
          return left_Out (the_Reason);
 
       else
-         if the_Type.Name = "wchar_t"
+         if to_String (the_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
          then
             --  A wide character is given by its position ('#define W L'a'' is 'interfaces.c.wchar_t'Val (97)'), whether
             --  it is a literal, whose character the core holds, or an expression. (Until 2026-11-27 the text between
             --  the quotes of a literal was written as it stands, 'a', which named nothing, or a constant of that name.)
-            --
-            --  The core takes each wide literal for a 'wchar_t', and writes it as one ('#define M u'c'' has the value
-            --  'L'c''), so a '#define' of a character of UTF-16 or of UTF-32 is a 'wchar_t' of the same position.
+            --  So is one of UTF-16 or of UTF-32, of its own type (above).
             --
             value_Text := +wide_Value (Self, the_Node, of_Type => to_String (the_Type.Name));
 

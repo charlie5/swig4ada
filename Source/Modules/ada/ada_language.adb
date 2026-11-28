@@ -333,15 +333,7 @@ is
    --  run. (Until 2026-11-28 the member variables and the virtual functions of an imported class were collected by a
    --  step of the class handler, and nothing else: see 'Doc/Ada/design/generated-output.md'.)
    --
-   type a_Modelling is     -- What is kept while a declaration of an imported module is handed on.
-      record
-         is_Begun      : Boolean := False;
-         was_Importing : C.int   := 0;
-         the_Wrappers  : swig_Core.Pointers.File_Pointer;
-         the_Ada       : swig_Core.Pointers.File_Pointer;
-         a_Header      : swig_Core.Pointers.File_Pointer;     -- Which takes the place of the header, and is thrown away.
-      end record;
-
+   function  module_which_adds     (Self : access Item;   the_Extension : in Node_Pointer) return swig_Module.swig_Module_view;
    function  module_of             (Self : access Item;   the_Node : in doh_Node) return swig_Module.swig_Module_view;
    function  is_of_an_imported_Module
                                    (Self : access Item;   the_Node : in Node_Pointer) return Boolean;
@@ -374,6 +366,141 @@ is
 
       return False;
    end is_of_a_nameless_Import;
+
+
+
+   function module_which_adds (Self : access Item;   the_Extension : in Node_Pointer) return swig_Module.swig_Module_view
+   --
+   --  The module which an '%extend' is of, where it is written outside the module of its class
+   --  ('%import "base.i"  %extend Node { int thrice (); }'), and null where it is written in that module, as most are.
+   --  The core puts an extension among the members of its class, whoever wrote it and in whichever form (within the
+   --  class, after it, or ahead of it, which the core keeps until the class is declared), so its writer is told by the
+   --  file of its members: the module is that of the '%import' which the file is read within, or the main module where
+   --  it is within none. (A file is read once in a run, so it is of one module.) An extension which the module of a
+   --  template writes is part of the template, and so of each instance, whichever module makes that: the members which
+   --  'std_vector.i' gives a vector are those of a vector which a module that imports its first reader makes.
+   --
+   is
+      use type swig_Module.swig_Module_view,
+               DOH_Pointer;
+
+      function named_Import_of (the_Node : in Node_Pointer) return Node_Pointer
+      --
+      --  The '%import' with a module name which the node is, or is within: null where it is of the main module.
+      --  (What is imported with no module name is bound with the module which imports it.)
+      --
+      is
+         the_Import : Node_Pointer := the_Node;
+      begin
+         while the_Import /= null
+           and then not (         Attribute (the_Import, "nodeType") = "import"
+                         and then Attribute (the_Import, "module")  /= "")
+         loop
+            the_Import := parent_Node (the_Import);
+         end loop;
+
+         return the_Import;
+      end named_Import_of;
+
+
+      function Reader_of (the_File : in String;   Within : in Node_Pointer) return Node_Pointer
+      --
+      --  The '%include' or the '%import' which reads the file. It is sought where a file may be read: among the
+      --  declarations of a file, of a namespace and of an 'extern' block.
+      --
+      is
+         the_Child : Node_Pointer := first_Child (Within);
+         Found     : Node_Pointer;
+      begin
+         while the_Child /= null
+         loop
+            declare
+               Kind : constant String := Attribute (the_Child, "nodeType");
+            begin
+               if         Kind in "include" | "import"
+                 and then Attribute (the_Child, "name") = the_File
+               then
+                  return the_Child;
+               end if;
+
+               if Kind in "include" | "import" | "namespace" | "extern"
+               then
+                  Found := Reader_of (the_File, Within => the_Child);
+
+                  if Found /= null
+                  then
+                     return Found;
+                  end if;
+               end if;
+            end;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         return null;
+      end Reader_of;
+
+
+      function Adder return swig_Module.swig_Module_view
+      is
+         the_Class  : constant Node_Pointer := parent_Node (the_Extension);
+         the_Member : constant Node_Pointer := first_Child (the_Extension);
+      begin
+         if        the_Class  = null
+           or else the_Member = null
+         then
+            return null;
+         end if;
+
+         declare
+            its_File     : constant String       := +DohGetfile (DOH_Pointer (the_Member));
+            its_Import   : constant Node_Pointer := named_Import_of (the_Class);
+            the_Template : constant Node_Pointer := Node_Pointer (get_Attribute (the_Class, "template"));     -- Which the class is an instance of.
+            the_Top      :          Node_Pointer := the_Extension;
+            the_Reader   :          Node_Pointer;
+            the_Writer   :          Node_Pointer;
+         begin
+            if        its_Import = null                                               -- The class is of the main module.
+              or else String'(+DohGetfile (DOH_Pointer (the_Class))) = its_File       -- The extension is written in the file of its class.
+            then
+               return null;
+            end if;
+
+            while parent_Node (the_Top) /= null
+            loop
+               the_Top := parent_Node (the_Top);
+            end loop;
+
+            the_Reader := Reader_of (its_File, Within => the_Top);
+
+            if the_Reader = null
+            then
+               return null;
+            end if;
+
+            the_Writer := named_Import_of (the_Reader);
+
+            if        the_Writer = its_Import
+              or else (         the_Template /= null
+                       and then the_Writer = named_Import_of (the_Template))
+            then
+               return null;
+            end if;
+
+            return (if the_Writer = null then Self.Module_top'Access
+                                         else Self.demand_Module (+Attribute (the_Writer, "module")));
+         end;
+      end Adder;
+
+   begin
+      if the_Extension /= Self.asked_Extension     -- The members of an extension are met one after another.
+      then
+         Self.its_Adder       := Adder;
+         Self.asked_Extension := the_Extension;
+      end if;
+
+      return Self.its_Adder;
+   end module_which_adds;
 
 
 
@@ -416,8 +543,10 @@ is
                was_Importing => swigMod.ImportMode,
                the_Wrappers  => Self.f_Wrappers,
                the_Ada       => Self.f_Ada,
-               a_Header      => swig_Core.Pointers.File_Pointer (-("")));
+               a_Header      => swig_Core.Pointers.File_Pointer (-("")),
+               Silences      => 0);
 
+      Self.Modelling      := Kept;     -- For what is done meanwhile of the module itself (see 'extendDirective').
       Self.only_the_Model := True;
       Self.f_Wrappers     := swig_Core.Pointers.File_Pointer (-(""));
       Self.f_Ada          := swig_Core.Pointers.File_Pointer (-(""));
@@ -457,6 +586,86 @@ is
 
       Kept.is_Begun := False;
    end end_the_Model_alone;
+
+
+
+   procedure suspend_the_Model_alone (Self : access Item;   Scratch : out a_Modelling)
+   --
+   --  Has what is written be kept again, for the time of a declaration of the module itself which is met among those
+   --  of an imported module: a member which the module adds to an imported class.
+   --
+   is
+   begin
+      Scratch := (is_Begun      => True,
+                  was_Importing => swigMod.ImportMode,
+                  the_Wrappers  => Self.f_Wrappers,
+                  the_Ada       => Self.f_Ada,
+                  a_Header      => Self.Modelling.a_Header,
+                  Silences      => 0);
+
+      Self.f_Wrappers     := Self.Modelling.the_Wrappers;
+      Self.f_Ada          := Self.Modelling.the_Ada;
+      Self.only_the_Model := False;
+
+      --  What the core writes into the header for such a member (the code of the function which '%extend' gives) goes
+      --  among the functions of the wrapper, ahead of the one which calls it: the class is met where its module is
+      --  imported, which is before the header has what the module itself puts there ('#include "base.h"'), and the
+      --  functions of the wrapper follow the whole of the header.
+      --
+      swig_register_FileByName (const_String (-"header"), Self.f_Wrappers);
+      Swig_fragment_suspend (0);
+
+      Swig_error_silent (0);
+      Logger.suspend_Silence (Scratch.Silences);     -- However many are silent: the handler of the class is, as well as what hands on its members.
+   end suspend_the_Model_alone;
+
+
+
+   procedure resume_the_Model_alone (Self : access Item;   Scratch : in a_Modelling)
+   is
+   begin
+      Logger.resume_Silence (Scratch.Silences);
+      Swig_error_silent (1);
+
+      Swig_fragment_suspend (1);
+      swig_register_FileByName (const_String (-"header"), Scratch.a_Header);
+
+      Self.only_the_Model := True;
+      Self.f_Ada          := Scratch.the_Ada;
+      Self.f_Wrappers     := Scratch.the_Wrappers;
+   end resume_the_Model_alone;
+
+
+
+   function namespace_of_a_Member (Self : access Item) return c_nameSpace.view
+   --
+   --  Where the model of a member of the current class goes: the class, or, for a member which a module adds to a
+   --  class of a module which it imports, the module which adds it, of which it is then a function of no class that
+   --  takes the object.
+   --
+   is
+   begin
+      return (if Self.adds_to_an_imported_Class then Self.nameSpace_std
+                                                else c_nameSpace.view (Self.current_c_Class.nameSpace));
+   end namespace_of_a_Member;
+
+
+
+   procedure note_what_is_Added (Self : access Item;   the_Function : in c_Function.view)
+   --
+   --  Has a function which a module adds to a class of a module which it imports be one of the functions of the
+   --  module which adds it.
+   --
+   is
+      use type c_Function.view;
+   begin
+      if         Self.adds_to_an_imported_Class
+        and then the_Function /= null
+      then
+         Self.adding_Module.C.new_c_Functions   .append (the_Function);
+         Self.adding_Module.C.new_c_Declarations.append (the_Function.all'Access);
+      end if;
+   end note_what_is_Added;
 
 
 
@@ -1360,6 +1569,95 @@ is
 
 
    overriding
+   function extendDirective (Self : access Item;
+                             N    : in     Node_Pointer) return C.int
+   --
+   --  The members which an '%extend' adds to a class. Where the class is of an imported module and another module
+   --  adds them, they are declarations of the module which adds them, and each is bound as a function of its 'Binding'
+   --  package which takes the object, as the package of the class is one which the run of that module does not write
+   --  ('adds_to_an_imported_Class'). Where the main module adds them, what is written of them is kept, though their
+   --  class is handed on for its model alone; where a module which is itself imported adds them, they are handed on
+   --  for their model alone as its other declarations are, and it is the model which its own run had. (Until
+   --  2026-11-28 such a member was not bound at all.)
+   --
+   is
+      use type swig_Module.swig_Module_view;
+
+      the_Adder : constant swig_Module.swig_Module_view := (if Self.only_the_Model then Self.module_which_adds (N)
+                                                                                   else null);
+      Status    : C.int;
+      Scratch   : a_Modelling;
+
+
+      procedure leave_out_what_cannot_be_Added
+      --
+      --  A function and a variable are added so, as functions of the module which adds them. Nothing else can be: a
+      --  constructor and a destructor are of the package of the class, which no function of another package can
+      --  stand for (and the destructor would have the symbol of the one which the module of the class has), and a
+      --  type which is declared so is no type of the class in C++. Each is left out with a warning, and the core
+      --  passes over it ('feature:ignore').
+      --
+      is
+         the_Member : Node_Pointer := first_Child (N);
+      begin
+         while the_Member /= null
+         loop
+            declare
+               Kind : constant String := Attribute (the_Member, "nodeType");
+               What : constant String := (if    Kind = "constructor" then "constructor"
+                                          elsif Kind = "destructor"  then "destructor"
+                                          elsif Kind = "enum"        then "enumeration"
+                                          elsif Kind = "class"       then "class"
+                                          elsif Kind = "cdecl" and then Attribute (the_Member, "storage") = "typedef" then "type"
+                                          else  "");
+            begin
+               if         What /= ""
+                 and then Attribute (the_Member, "feature:ignore") = ""
+               then
+                  Self.current_c_Node := doh_Node (the_Member);
+                  locate (doh_Node (the_Member));
+
+                  warn (not_Bound,   "Unable to bind the " & What & " which '%extend' adds to the class '" & Attribute (parent_Node (N), "name")
+                                   & "' of an imported module: a module adds functions and variables alone to a class of another. Add it in the module of the class"
+                                   & (if What = "constructor" then ", or bind a function which returns the object." else "."));
+
+                  set_Attribute (the_Member, "feature:ignore", "1");
+               end if;
+            end;
+
+            the_Member := next_Sibling (the_Member);
+         end loop;
+      end leave_out_what_cannot_be_Added;
+
+   begin
+      if the_Adder = null
+      then
+         return swigMod.Language.item (Self.all).extendDirective (N);
+      end if;
+
+      Self.adding_Module             := the_Adder;
+      Self.adds_to_an_imported_Class := True;
+
+      if the_Adder = Self.Module_top'Access
+      then
+         suspend_the_Model_alone (Self, Scratch);
+         leave_out_what_cannot_be_Added;
+         Status := swigMod.Language.item (Self.all).extendDirective (N);
+         resume_the_Model_alone  (Self, Scratch);
+      else
+         leave_out_what_cannot_be_Added;     -- Of which nothing is said, as of the rest of an imported module.
+         Status := swigMod.Language.item (Self.all).extendDirective (N);
+      end if;
+
+      Self.adds_to_an_imported_Class := False;
+      Self.adding_Module             := null;
+
+      return Status;
+   end extendDirective;
+
+
+
+   overriding
    function cDeclaration (Self : access Item;
                           N    : in     Node_Pointer) return C.int
    --
@@ -2118,7 +2416,7 @@ is
       begin
          the_new_Function := Self.new_c_Function (doh_Node (the_Node),
                                                   +Attribute (the_Node, "sym:name"),
-                                                  Self.current_c_Class.nameSpace.all'Access,
+                                                  Self.namespace_of_a_Member,
                                                   is_Destructor => False,
                                                   is_Overriding =>          is_Overriding
                                                                    and then get_Attribute (the_Node, "defaultargs") = null     -- Only the form of all its arguments is virtual.
@@ -2127,7 +2425,12 @@ is
                                                                    and then Attribute (the_Node, "feature:extend") = ""        -- A function which '%extend' adds is no member, and
                                                                    and then Attribute (overriding_Value, "feature:extend") = "");     -- neither overrides nor is overridden.
 
-         bind_what_frees_its_Result (Self, the_Node, the_new_Function);     -- Where the function gives a new object, and the interface says how it is freed.
+         note_what_is_Added (Self, the_new_Function);
+
+         if not Self.adds_to_an_imported_Class
+         then
+            bind_what_frees_its_Result (Self, the_Node, the_new_Function);     -- Where the function gives a new object, and the interface says how it is freed.
+         end if;
 
          if         through_its_Wrapper
            and then not Self.current_c_Class.has_an_unknown_Base      -- Whose places are not known, so none can be held.
@@ -2232,7 +2535,7 @@ is
          begin
             the_new_Function := Self.new_c_Function (doh_Node (the_Node),
                                                      +member_Name,
-                                                     Self.current_c_Class.nameSpace.all'Access,
+                                                     Self.namespace_of_a_Member,
                                                      is_Destructor => False);
 
             if c_Function."/=" (the_new_Function, null)
@@ -2240,7 +2543,12 @@ is
                Self.prior_c_Declaration := the_new_Function.all'Access;
             end if;
 
-            bind_what_frees_its_Result (Self, the_Node, the_new_Function);
+            note_what_is_Added (Self, the_new_Function);
+
+            if not Self.adds_to_an_imported_Class
+            then
+               bind_what_frees_its_Result (Self, the_Node, the_new_Function);
+            end if;
          end;
       end if;
 
@@ -2616,7 +2924,8 @@ is
          new_Variable.is_class_Pointer := SwigType_isPointer   (the_swig_Type) /= 0;
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
                                           or else SwigType_isrvalue_reference (the_swig_Type) /= 0;     -- An rvalue reference ('T&&') is bound as a reference is.
-         new_Variable.owner_Class      := Self.current_c_Class;
+         new_Variable.owner_Class      := (if Self.adds_to_an_imported_Class then null     -- One which a module adds to a class of another is a constant of that module.
+                                                                                 else Self.current_c_Class);
 
          strip_all_qualifiers (DOH_Pointer (the_swig_Type));
 
@@ -5248,6 +5557,17 @@ is
          return "";
       end if;
 
+      --  'interfaces.C.wchar_t' and 'char16_t' are wide characters of Ada, which has 65,536 of them, whatever the size
+      --  of a 'wchar_t' of C (four bytes, with GCC on Linux): a character beyond them is one which Ada cannot state of
+      --  either type, and a 'char32_t' holds it. (Until 2026-11-28 it was written all the same, 'wchar_t'Val
+      --  (128512)', and the spec did not compile.)
+      --
+      if         of_Type in "wchar_t" | "char16_t"
+        and then Position > 16#FFFF#
+      then
+         return "";
+      end if;
+
       declare
          the_Image : constant String := ada.Strings.fixed.Trim (Position'Image, ada.Strings.Left);
       begin
@@ -5581,6 +5901,12 @@ is
             while the_Parent /= null
             loop
                parent_node_Type := +node_Type (the_Parent);
+
+               if parent_node_Type = "extend"
+               then   -- A member which a module adds to a class of a module which it imports is a declaration of the module which adds it.
+                  the_Module := Self.module_which_adds (Node_Pointer (the_Parent));
+                  exit when swig_Module."/=" (the_Module, null);
+               end if;
 
                if parent_node_Type = "import"
                then

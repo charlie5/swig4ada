@@ -616,6 +616,12 @@ static int yylook(void) {
       if (Len(yylval.str) == 0) {
         Swig_error(cparse_file, cparse_line, "Empty character constant\n");
       }
+      {
+        /* swig4ada: the literal is given its prefix, which the parser writes it with. */
+        String *prefix = NewString(Scanner_char_prefix(scan));
+        Setmeta(yylval.str, "prefix", prefix);
+        Delete(prefix);
+      }
       return WCHARCONST;
 
       /* Numbers */

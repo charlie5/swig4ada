@@ -174,6 +174,23 @@ is
 
 
 
+   procedure suspend_Silence (Depth : out Natural)
+   is
+   begin
+      Depth    := Silences;
+      Silences := 0;
+   end suspend_Silence;
+
+
+
+   procedure resume_Silence (Depth : in Natural)
+   is
+   begin
+      Silences := Depth;
+   end resume_Silence;
+
+
+
    overriding
    procedure Initialize (Self : in out Silence)
    is

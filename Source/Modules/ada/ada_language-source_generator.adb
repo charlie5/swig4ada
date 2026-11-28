@@ -1529,8 +1529,14 @@ is
                   append (the_Source,  the_Mode & " ");
 
 
-                  if declaration_Package.type_name_needs_Standard_prefix (to_String (the_parameter_Name),
-                                                                          the_Parameter.my_Type.resolved_Type)
+                  --  A parameter hides a package of its name from its own declaration to the end of the profile: its
+                  --  type, and that of each parameter after it, is named from 'Standard' where it is of such a package.
+                  --  (Until 2026-11-28 only the parameter's own name was asked of, so 'do_op (x : in int; op : in
+                  --  x.Operation)', of a module 'x', did not compile.)
+                  --
+                  if (for some Index in all_Parameters.first_Index .. ada_Parameter.Vectors.to_Index (Cursor)
+                      => declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
+                                                                              the_Parameter.my_Type.resolved_Type))
                   then
                      if namespace_Prefix = ""
                      then
@@ -1675,7 +1681,9 @@ is
             end if;
 
 
-            if declaration_Package.type_name_needs_Standard_prefix ("",  Self.return_Type.resolved_Type)
+            if        declaration_Package.type_name_needs_Standard_prefix ("",  Self.return_Type.resolved_Type)
+              or else (for some Each of all_Parameters     -- A parameter hides a package of its name in the result too.
+                       => declaration_Package.type_name_needs_Standard_prefix (to_String (Each.Name),  Self.return_Type.resolved_Type))
             then
                if namespace_Prefix = ""
                then

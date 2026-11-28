@@ -98,6 +98,9 @@ is
    function importDirective             (Self : access Item;
                                          n    : in     Node_Pointer) return C.int;
    overriding
+   function extendDirective             (Self : access Item;
+                                         n    : in     Node_Pointer) return C.int;
+   overriding
    function cDeclaration                (Self : access Item;
                                          n    : in     Node_Pointer) return C.int;
    overriding
@@ -240,6 +243,17 @@ private
    ---------------------
    --- ada_Language Item
    --
+   type a_Modelling is     -- What is kept while a declaration of an imported module is handed on (see 'begin_the_Model_alone').
+      record
+         is_Begun      : Boolean := False;
+         was_Importing : C.int   := 0;
+         the_Wrappers  : swig_Core.Pointers.File_Pointer;
+         the_Ada       : swig_Core.Pointers.File_Pointer;
+         a_Header      : swig_Core.Pointers.File_Pointer;     -- Which takes the place of the header, and is thrown away.
+         Silences      : Natural := 0;                         -- How deep the silence of the logger was, where it is suspended.
+      end record;
+
+
    type Item is new swigMod.Language.item with
       record
          --  Maps
@@ -318,6 +332,11 @@ private
          variable_wrapper_flag         : Boolean := False;       -- Flag for wrapping a nonstatic member variable. TODO: possibly oboslete.
          doing_constructorDeclaration  : Boolean := False;
          only_the_Model                : Boolean := False;       -- The members of a class of an imported module are being handed on: what is written of them is thrown away.
+         Modelling                     : a_Modelling;            -- What is kept meanwhile.
+         adding_Module                 : swig_Module.swig_Module_view;     -- The module which adds, by '%extend', the members being handed on to a class of a module which it imports.
+         adds_to_an_imported_Class     : Boolean := False;       -- Whether there is one.
+         asked_Extension               : Node_Pointer;           -- The '%extend' which 'module_which_adds' was last asked of,
+         its_Adder                     : swig_Module.swig_Module_view;     -- and what it answered.
 
          --  C Runtime
          --

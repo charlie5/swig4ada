@@ -89,6 +89,11 @@ is
 
                                    doing_constructorDeclaration => False,
                                    only_the_Model               => False,
+                                   Modelling                    => <>,
+                                   adding_Module                => null,
+                                   adds_to_an_imported_Class    => False,
+                                   asked_Extension              => null,
+                                   its_Adder                    => null,
 
                                    anonymous_enum_Count     => 0,
                                    known_Values             => c_Expressions.value_Maps.empty_Map,

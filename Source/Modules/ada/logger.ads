@@ -60,6 +60,12 @@ is
    --  which the source generator makes and does not write). It is silent until each which asked for silence has
    --  given it back, so one which asks within another does not end the silence of the other.
 
+   procedure suspend_Silence (Depth :    out Natural);
+   procedure resume_Silence  (Depth : in     Natural);
+   --
+   --  Ends the silence for a time, however many have asked for it, and has it again as it was: for what is to be
+   --  said of a declaration which is met among those that nothing is said of.
+
    type Silence (Wanted : Boolean) is new ada.Finalization.Limited_Controlled with null record;
    --
    --  While an object of it is declared, the logger is silent, where that is wanted of it: silence for a scope, which
