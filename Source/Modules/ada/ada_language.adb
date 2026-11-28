@@ -195,6 +195,8 @@ is
    procedure add_hidden_Members                  (Self : access Item;   Before    : in Node_Pointer;   of_Class : in Node_Pointer := null);
    procedure add_hidden_Virtuals                 (Self : access Item;   Before    : in Node_Pointer);
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
+   procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
+   function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
 
 
@@ -924,6 +926,11 @@ is
 
 
 
+   function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   the_Variable : in c_Variable.view) return String
+   is separate;
+
+
+
    overriding
    function globalVariableHandler (Self : access Item;
                                    N    : in     Node_Pointer) return C.int
@@ -974,327 +981,6 @@ is
                                           or else (         Self.in_cpp_Mode
                                                    and then (is_Constant or is_constant_Array)
                                                    and then ada.Strings.fixed.Index (Storage, "extern") = 0);
-
-
-      function array_Aggregate (the_Variable : in c_Variable.view) return String
-      --
-      --  The value of an array of constants as an Ada aggregate ('(1, 2, 3)', and '((1, 2, 3), (4, 5, 6))' of two
-      --  dimensions; later on 2026-11-26), where it is an array of numbers or characters and each element is worked out
-      --  as the constant of its type would be, or an array of characters of one dimension whose value is a string
-      --  ('const char name [8] = "FIX.a.a";', its characters and the nul which ends it); otherwise "". An array whose
-      --  first length is not given ('const int arr1 [] = {1, 2, 3};') takes the length of its value, and the elements
-      --  which the value does not give are zero, as in C. A value which leaves out the braces of a dimension within fills
-      --  its rows in order, as in C (later on 2026-11-27). An element of another type is not worked out.
-      --
-      --  An array of truth values, and one of an enumeration, are given their values too, and so are one whose value
-      --  is empty braces ('const int none [2] = {};', each element of which is zero) and one whose value is the empty
-      --  string ('const char empty [] = "";', which is its nul alone). (Until 2026-11-28 each was left out, with a
-      --  warning.) An element of an enumeration is written by its number, of a type which the Ada model names later:
-      --  'the_enumeration_Marker' stands for that type and the attribute which gives a value of it by its number, and
-      --  the source generator puts them in its place. An element which the value does not give is zero, which an
-      --  enumeration must then have a literal for.
-      --
-      is
-         use type c_Type.a_c_type_Kind;
-
-         the_Element : constant c_Type.view := (if         the_Variable.my_Type /= null
-                                                  and then the_Variable.my_Type.c_type_Kind = c_Type.array_Type
-                                                then the_Variable.my_Type.element_Type
-                                                else null);
-         Bound       : constant Integer     := the_Variable.array_Bounds.First_Element;     -- -1 where the length is not given.
-         Elements    : unbounded_String;
-         Count       : Natural := 0;
-
-         procedure add (Element : in String)
-         is
-         begin
-            append (Elements, (if Count = 0 then "" else ", ") & Element);
-            Count := Count + 1;
-         end add;
-
-         function element_Value (Text : in String) return String
-         is
-            Name : constant String := to_String (the_Element.Name);
-         begin
-            if        the_Element.is_an_Integer
-              or else Name in "signed char" | "unsigned char" | "char" | "bool"
-              or else the_Element.is_a_Real
-            then
-               return number_Value (Self, Text, of_Type => the_Element);     -- Of the type of the element, as C converts it.
-
-            elsif the_Element.c_type_Kind = c_Type.Enum
-            then
-               declare
-                  its_Number : constant String := enum_Value (Self, the_Element, Text);
-               begin
-                  if its_Number = ""
-                  then
-                     raise Constraint_Error;     -- A number which no literal of the enumeration has is no value of its Ada type.
-                  end if;
-
-                  return the_enumeration_Marker & " (" & its_Number & ")";
-               end;
-            else
-               raise Constraint_Error;
-            end if;
-         end element_Value;
-
-
-         Dimensions : constant Positive := Positive (the_Variable.array_Bounds.Length);
-
-         function zero_of (Dimension : in Positive) return String
-         --
-         --  The value of an element of the dimension which the value does not give, which is zero, as in C: a number, a nul,
-         --  or, for a dimension within which there is another, a whole row of zeros.
-         --
-         is
-         begin
-            if Dimension < Dimensions
-            then
-               return "(others => " & zero_of (Dimension + 1) & ")";
-
-            elsif to_String (the_Element.Name) = "char"
-            then
-               return "interfaces.c.nul";
-
-            elsif the_Element.is_a_Real
-            then
-               return "0.0";
-
-            elsif the_Element.c_type_Kind = c_Type.Enum
-            then
-               return element_Value ("0");     -- Which raises where the enumeration has no literal of zero.
-            else
-               return "0";
-            end if;
-         end zero_of;
-
-         function closed (Elements : in String;   Count : in Natural;   Bound : in Integer;   Dimension : in Positive) return String
-         --
-         --  The aggregate of the elements which are given, of a dimension whose upper bound is 'Bound', with zeros for those
-         --  which are not.
-         --
-         is
-         begin
-            if Count = 0     -- Empty braces, of an array whose length is given.
-            then
-               return "(others => " & zero_of (Dimension) & ")";
-
-            elsif Count < Bound + 1
-            then
-               return "(" & Elements & ", others => " & zero_of (Dimension) & ")";
-
-            elsif Count = 1
-            then
-               return "(0 => " & Elements & ")";     -- Ada names the element of an aggregate of one.
-            else
-               return "(" & Elements & ")";
-            end if;
-         end closed;
-
-         function items_of (Text : in String) return String_Vector
-         --
-         --  The items of a value in braces ('{1, {2, 3}, 4}' gives '1', '{2, 3}' and '4'), each trimmed, and none for
-         --  empty braces. Raises where it is not in braces, or holds a string or an empty item.
-         --
-         is
-            Trimmed  : constant String := ada.Strings.fixed.Trim (Text, ada.Strings.Both);
-            Items    : String_Vector;
-            Depth      : Natural  := 0;     -- Of brackets and of braces.
-            in_Quote   : Boolean  := False;
-            is_Escaped : Boolean  := False;     -- The character follows a backslash which escapes it.
-            First      : Positive;
-
-            procedure add_Item (Item_Text : in String)
-            is
-               Item : constant String := ada.Strings.fixed.Trim (Item_Text, ada.Strings.Both);
-            begin
-               if Item = ""
-               then
-                  raise Constraint_Error;
-               end if;
-
-               Items.append (Item);
-            end add_Item;
-
-         begin
-            if        Trimmed'Length < 2
-              or else Trimmed (Trimmed'First) /= '{'
-              or else Trimmed (Trimmed'Last)  /= '}'
-            then
-               raise Constraint_Error;
-            end if;
-
-            First := Trimmed'First + 1;
-
-            for Place in Trimmed'First + 1 .. Trimmed'Last - 1
-            loop
-               if in_Quote
-               then
-                  --  A backslash escapes the character after it, which may be a backslash or a quote. (Until 2026-11-28
-                  --  a quote which followed a backslash was taken for one which is escaped, so that the quote which ends
-                  --  '\\' did not end it, and an array which held that character was left out.)
-                  --
-                  if    is_Escaped            then   is_Escaped := False;
-                  elsif Trimmed (Place) = '\' then   is_Escaped := True;
-                  elsif Trimmed (Place) = ''' then   in_Quote   := False;
-                  end if;
-               else
-                  case Trimmed (Place)
-                  is
-                     when '''       =>   in_Quote := True;
-                     when '(' | '{' =>   Depth    := Depth + 1;
-                     when ')' | '}' =>   Depth    := Depth - 1;
-                     when '"'       =>   raise Constraint_Error;
-                     when ','       =>
-                        if Depth = 0
-                        then
-                           add_Item (Trimmed (First .. Place - 1));
-                           First := Place + 1;
-                        end if;
-                     when others    =>   null;
-                  end case;
-               end if;
-            end loop;
-
-            if ada.Strings.fixed.Trim (Trimmed (First .. Trimmed'Last - 1), ada.Strings.Both) /= ""     -- C allows a comma after
-            then                                                                                         -- the last element.
-               add_Item (Trimmed (First .. Trimmed'Last - 1));
-            end if;
-
-            return Items;
-         end items_of;
-
-
-         function level_Aggregate (Text : in String;   Dimension : in Positive) return String;
-
-
-         function filled (Items : in String_Vector;   Cursor : in out Positive;   Dimension : in Positive) return String
-         --
-         --  The aggregate of a dimension, from the items of the value in braces which begin at 'Cursor', which is moved past
-         --  those which it takes. An item of a dimension within which is in braces is a whole row of it; one which is not
-         --  begins a row whose braces are left out, as C allows ('{1, 2, 3, 4}' of '[2][2]', and '{{1, 2}, 3, 4}'), which
-         --  takes as many items as fill it (C17 6.7.9, 20). It takes as many as fill the dimension, or those which are left.
-         --  The upper bound of the first dimension is set from the value, where it is not given.
-         --
-         is
-            Bound    : Integer := the_Variable.array_Bounds.Element (Dimension);
-            Elements : unbounded_String;
-            Count    : Natural := 0;
-         begin
-            if         Bound = -1
-              and then Dimension > 1
-            then
-               raise Constraint_Error;     -- Which C does not allow.
-            end if;
-
-            while      Cursor <= Items.last_Index
-              and then (Bound = -1 or else Count <= Bound)
-            loop
-               declare
-                  Item : constant String := Items.Element (Cursor);
-               begin
-                  append (Elements, (if Count = 0 then "" else ", "));
-
-                  if Item (Item'First) = '{'
-                  then
-                     if Dimension = Dimensions
-                     then
-                        raise Constraint_Error;     -- An element in braces.
-                     end if;
-
-                     append (Elements, level_Aggregate (Item, Dimension + 1));
-                     Cursor := Cursor + 1;
-
-                  elsif Dimension < Dimensions
-                  then
-                     append (Elements, filled (Items, Cursor, Dimension + 1));     -- Its braces are left out.
-                  else
-                     append (Elements, element_Value (Item));
-                     Cursor := Cursor + 1;
-                  end if;
-               end;
-
-               Count := Count + 1;
-            end loop;
-
-            if Bound = -1
-            then
-               if Count = 0
-               then
-                  raise Constraint_Error;     -- An array of no length and no element, which C++ does not allow.
-               end if;
-
-               Bound := Count - 1;
-               the_Variable.array_Bounds.replace_Element (Dimension, Bound);
-            end if;
-
-            return closed (to_String (Elements), Count, Bound, Dimension);
-         end filled;
-
-
-         function level_Aggregate (Text : in String;   Dimension : in Positive) return String
-         --
-         --  The aggregate of the value in braces of one dimension ('{1, 2, 3}', or '{{1, 2, 3}, {4, 5, 6}}' and
-         --  '{1, 2, 3, 4, 5, 6}' of the first of two). Raises where it cannot be worked out, or the value has more items
-         --  than the dimension takes.
-         --
-         is
-            Items  : constant String_Vector := items_of (Text);
-            Cursor : Positive               := 1;
-            Result : constant String        := filled (Items, Cursor, Dimension);
-         begin
-            if Cursor <= Items.last_Index
-            then
-               raise Constraint_Error;     -- More than the dimension takes.
-            end if;
-
-            return Result;
-         end level_Aggregate;
-
-      begin
-         if the_Element = null
-         then
-            return "";
-         end if;
-
-         if         get_Attribute (the_Node, "stringval") /= null
-           and then to_String (the_Element.Name) = "char"
-           and then Dimensions = 1
-         then
-            for Each of String'(Attribute (the_Node, "stringval"))
-            loop
-               add (character_Value (Natural'Image (Character'Pos (Each))));
-            end loop;
-
-            if        Bound = -1             -- An array of no given length holds the nul, be it all that it holds ('char s [] = "";').
-              or else Count /= Bound + 1     -- C leaves out the nul where the string fills the array ('char s [3] = "abc";').
-            then
-               add ("interfaces.c.nul");
-            end if;
-         else
-            return level_Aggregate (value_Text, Dimension => 1);
-         end if;
-
-         if Count = 0
-         then
-            return "";
-
-         elsif Bound = -1
-         then
-            the_Variable.array_Bounds.replace_Element (1, Count - 1);
-
-         elsif Count > Bound + 1
-         then
-            return "";
-         end if;
-
-         return closed (to_String (Elements), Count, Bound => the_Variable.array_Bounds.First_Element, Dimension => 1);
-
-      exception
-         when others =>
-            return "";
-      end array_Aggregate;
 
    begin
       indent_Log;
@@ -1456,7 +1142,7 @@ is
               and then Natural (new_Variable.array_Bounds.Length) >= 1
               and then value_Text /= ""
             then
-               new_Variable.Value      := +array_Aggregate (new_Variable);
+               new_Variable.Value      := +array_Aggregate (Self, the_Node, new_Variable);
                new_Variable.value_Kind := c_Variable.an_Aggregate;
             end if;
 
@@ -3889,6 +3575,33 @@ is
 
 
 
+   function c_Type_behind (Self : access Item;   the_Type : in String) return c_Type.view
+   --
+   --  The type of the C model which a swig type stands for, less its leading qualifiers and through any typedefs: the
+   --  one which is entered by its name, or else by the name which the core resolves it to, and then what a typedef is
+   --  of, however many there are. Null where none is known. (Until 2026-11-29 this was written twice: where a director
+   --  is bound, and where a function is asked whether Ada can call it through the vtable.)
+   --
+   is
+      use type c_Type.a_c_type_Kind;
+
+      Plain    : constant String           := without_leading_Qualifiers (the_Type);
+      Resolved : constant unbounded_String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (Plain))));
+      Found    :          c_Type.view      := (if    Self.swig_type_Map_of_c_type.contains (+Plain)    then Self.swig_type_Map_of_c_type.Element (+Plain)
+                                               elsif Self.swig_type_Map_of_c_type.contains (Resolved) then Self.swig_type_Map_of_c_type.Element (Resolved)
+                                               else  null);
+   begin
+      while      Found /= null
+        and then Found.c_type_Kind = c_Type.Typedef
+      loop
+         Found := Found.base_Type;
+      end loop;
+
+      return Found;
+   end c_Type_behind;
+
+
+
    type name_List is array (Positive range <>) of unbounded_String;
 
    the_class_Keywords  : constant name_List := [+"struct ", +"class ", +"union "];                          -- Which C allows ahead of the name of a class.
@@ -5680,19 +5393,10 @@ is
                   declare
                      use type c_Type.a_c_type_Kind;
 
-                     Resolved  : constant unbounded_String := +doh_Item (SwigType_typedef_resolve_all (Pad));
-                     Found     :          c_Type.view      := (if    Self.swig_type_Map_of_c_type.contains (+the_Type) then Self.swig_type_Map_of_c_type.Element (+the_Type)
-                                                               elsif Self.swig_type_Map_of_c_type.contains (Resolved)  then Self.swig_type_Map_of_c_type.Element (Resolved)
-                                                               else  null);
+                     Found     : constant c_Type.view      := c_Type_behind (Self, the_Type);     -- Through any typedefs.
                      its_Scope : constant Symtab_Pointer   := Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"));
                      the_Class : constant Node_Pointer     := class_Node_of (Pad, its_Scope);
                   begin
-                     while Found /= null
-                       and then Found.c_type_Kind = c_Type.Typedef
-                     loop
-                        Found := Found.base_Type;
-                     end loop;
-
                      if         Found /= null
                        and then Found.c_type_Kind = c_Type.c_Class
                      then
@@ -6047,324 +5751,32 @@ is
 
 
 
-   function demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType) return c_Type.view
+   procedure enter_by_another_Name (Self : access Item;   Known_as : in String;   Also_as : in String)
+   --
+   --  Enters a type by another name, with each of the forms which are made with it (its array, its pointers and its
+   --  references, and those of them which are constant), where the form is entered by the first name and not by the
+   --  second. This is the one table of those forms. (Until 2026-11-29 it was written where a class takes over a type
+   --  which was made for it, where a class is entered with the typedefs of its arguments resolved, and where an
+   --  instance is found by a name which has them.)
+   --
    is
-      use type C.int;
-      the_Type : c_Type.view;
-
+      type Prefix_array is array (Positive range <>) of unbounded_String;
+      Prefixes : constant Prefix_array := [+"", +"a.", +"p.", +"a.p.", +"p.p.", +"r.", +"r.q(const).", +"p.q(const).", +"z."];
    begin
-      --  A pointer to a class member ('m(Shape).f(void).double', 'm(Shape).int') is one of the two types of 'swig'
-      --  for them, by whether its member is a function.
-      --
-      declare
-         Plain : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (to_Doh (without_leading_Qualifiers (+swig_Type)))));
-      begin
-         if SwigType_ismemberpointer (Plain) /= 0
+      for Prefix of Prefixes
+      loop
+         if         Self.swig_type_Map_of_c_type.contains (Prefix & Known_as)
+           and then not Self.swig_type_Map_of_c_type.contains (Prefix & Also_as)
          then
-            declare
-               Member : constant String_Pointer := SwigType_pop (Plain) with Unreferenced;     -- 'm(Shape).'.
-            begin
-               return Self.fetch_c_Type (+(if SwigType_isfunction (Plain) /= 0 then "member_function_Pointer" else "member_data_Pointer"));
-            end;
+            Self.swig_type_Map_of_c_type.insert (Prefix & Also_as, Self.swig_type_Map_of_c_type.Element (Prefix & Known_as));
          end if;
-      end;
+      end loop;
+   end enter_by_another_Name;
 
-      the_Type := Self.swig_type_Map_of_c_type.Element (+swig_Type);
-      return the_Type;
 
-   exception
-      when constraint_Error =>   -- No element in map.
-         --  It may name a standard string as an instance of its template (see 'as_a_standard_String').
-         --
-         declare
-            the_String : constant String := as_a_standard_String (+swig_Type);
-         begin
-            if         the_String /= String'(+swig_Type)
-              and then Self.swig_type_Map_of_c_type.contains (+the_String)
-            then
-               return Self.swig_type_Map_of_c_type.Element (+the_String);
-            end if;
-         end;
 
-         --  The type may name a template instance with the default arguments of its template given.
-         --
-         declare
-            in_its_other_Form : constant c_Type.view := Self.known_in_another_template_Form (+String'(+swig_Type));
-         begin
-            if in_its_other_Form /= null
-            then
-               return in_its_other_Form;
-            end if;
-         end;
-
-         --  A name which is written from the outermost scope ('::FooType') is that of the type with no such mark.
-         --
-         declare
-            the_Name : constant String  := +swig_Type;
-            Colons   : constant Natural := ada.Strings.fixed.Index (the_Name, "::");
-         begin
-            if         Colons /= 0
-              and then (        Colons = the_Name'First
-                        or else the_Name (Colons - 1) = '.')
-              and then Self.swig_type_Map_of_c_type.contains (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)))
-            then
-               return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)));
-            end if;
-         end;
-
-         --  A type of the C library which is named in the namespace 'std' ('std::size_t', 'std::int32_t', as the C++
-         --  headers have them) is the type itself, where that is a number which the module knows, or one of the
-         --  library's types of numbers (whose names end in '_t'). (Until 2026-11-25
-         --  it was not known: yaml-cpp's 'ostream_wrapper' lost four of its members so.)
-         --
-         declare
-            the_Name : constant String  := +swig_Type;
-            First    : constant Natural := ada.Strings.fixed.Index (the_Name, "std::");
-         begin
-            if         First /= 0
-              and then (        First = the_Name'First
-                        or else the_Name (First - 1) = '.')
-              and then ada.Strings.fixed.Index (the_Name (First + 5 .. the_Name'Last), "::") = 0
-              and then Self.swig_type_Map_of_c_type.contains (+the_Name (First + 5 .. the_Name'Last))
-              and then (        Self.swig_type_Map_of_c_type.Element (+the_Name (First + 5 .. the_Name'Last)).is_a_Number
-                        or else ada.Strings.fixed.Tail (the_Name, 2) = "_t")      -- 'ptrdiff_t', 'int32_t' ...
-              and then Self.swig_type_Map_of_c_type.contains (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)))
-            then
-               return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)));
-            end if;
-         end;
-
-         --  A pointer or reference to, or an array of, a type which is not known yet (a class which is used ahead
-         --  of its declaration): the type itself is made, not known, with its pointer and array types, so that
-         --  they are those of the class once it is declared. Without this the pointer alone was made, and stayed
-         --  unknown when the class came.
-         --
-         declare
-            the_Name : constant String  := +swig_Type;
-            First    :          Natural := the_Name'First;
-         begin
-            loop
-               if    First + 1 <= the_Name'Last and then the_Name (First .. First + 1) in "p." | "r." | "z."
-               then
-                  First := First + 2;
-
-               elsif First + 1 <= the_Name'Last and then the_Name (First .. First + 1) = "q("
-               then
-                  declare
-                     Close : constant Natural := ada.Strings.fixed.Index (the_Name, ").", From => First);
-                  begin
-                     exit when Close = 0;
-                     First := Close + 2;
-                  end;
-               else
-                  exit;
-               end if;
-            end loop;
-
-            if         First > the_Name'First
-              and then First <= the_Name'Last
-              and then ada.Strings.fixed.Index (the_Name (First .. the_Name'Last), "(") /= First + 1     -- Not a function, an array or a member pointer.
-            then
-               declare
-                  the_Base : constant c_Type.view := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (First .. the_Name'Last)))) with Unreferenced;
-               begin
-                  if Self.swig_type_Map_of_c_type.contains (+swig_Type)
-                  then
-                     return Self.swig_type_Map_of_c_type.Element (+swig_Type);
-                  end if;
-               end;
-            end if;
-         end;
-
-         --  A name which the module has not been given may be a typedef which the core can follow: one which a
-         --  'using' declaration brings into another namespace ('using Foo::Integer;'), or one of a class template.
-         --  The type is then the one which the name stands for.
-         --
-         declare
-            Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (swig_Type)));
-         begin
-            if         Resolved /= String'(+swig_Type)
-              and then Self.swig_type_Map_of_c_type.contains (+Resolved)
-            then
-               return Self.swig_type_Map_of_c_type.Element (+Resolved);
-
-            --  The name may stand for a type with a qualifier, which makes no difference to a value of it (a typedef
-            --  of a template parameter, 'iterator_base<const iterator_value>::value_type').
-            --
-            elsif      Resolved /= String'(+swig_Type)
-              and then without_leading_Qualifiers (Resolved) /= Resolved
-              and then Self.swig_type_Map_of_c_type.contains (+without_leading_Qualifiers (Resolved))
-            then
-               return Self.swig_type_Map_of_c_type.Element (+without_leading_Qualifiers (Resolved));
-
-            --  The core may give an instance within the name with the default arguments of its template, where the
-            --  module knows it without them ('__normal_iterator<node**, std::vector<node*, std::allocator<node*> > >',
-            --  through a typedef of 'std::vector<node*>').
-            --
-            elsif      Resolved /= String'(+swig_Type)
-              and then Self.known_in_another_template_Form (+Resolved) /= null
-            then
-               return Self.known_in_another_template_Form (+Resolved);
-
-            --  A qualifier within it, as a typedef of a template instance whose argument is a pointer gives (Bullet's
-            --  'btAlignedAllocator<const T*, 16>::reference', which is 'r.p.q(const).T'), makes no other type of it
-            --  here, as a type is entered with its qualifiers taken off ('register'). (Until 2026-11-25 such a typedef
-            --  was not known, and the functions of the allocators which used one were left out.)
-            --
-            elsif      Resolved /= String'(+swig_Type)
-              and then Self.swig_type_Map_of_c_type.contains (+without_all_Qualifiers (Resolved))
-            then
-               the_Type := Self.swig_type_Map_of_c_type.Element (+without_all_Qualifiers (Resolved));
-               Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);     -- A later step may seek it by this name (the
-               return the_Type;                                                         -- resolution of the function pointers).
-            end if;
-         end;
-
-         --  A template instance which a template names with the typedefs of its arguments resolved ('aiMatrix4x4t<(float)>',
-         --  as a constructor of Assimp's 'aiMatrix3x3t' names it) may be known by a name which has them ('aiMatrix4x4t<
-         --  (ai_real)>', which a typedef named first): the type of that name is it, and it is entered by this one too.
-         --  (Until 2026-11-25 a second type was made, which stayed one that is not known when the class took over the
-         --  first, and the functions which took it were left out.)
-         --
-         declare
-            the_Name  : constant String := +swig_Type;
-            Found_Key :          unbounded_String;
-         begin
-            if         ada.Strings.fixed.Index (the_Name, "<(") /= 0
-              and then (the_Name'Length < 2 or else the_Name (the_Name'First + 1) /= '.')     -- Not 'p.', 'r.', 'a.' ...
-            then
-               for Cursor in Self.swig_type_Map_of_c_type.Iterate
-               loop
-                  declare
-                     use swig_type_Maps_of_c_type;
-                     the_Key : constant String := to_String (Key (Cursor));
-                  begin
-                     if         ada.Strings.fixed.Index (the_Key, "<(") /= 0
-                       and then the_Key /= the_Name
-                       and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')
-                       and then String'(+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))))) = the_Name
-                     then
-                        the_Type  := Element (Cursor);
-                        Found_Key := Key (Cursor);
-                        exit;
-                     end if;
-                  end;
-               end loop;
-
-               if the_Type /= null
-               then   -- Once the map is no longer being walked, with the forms which were made with the type.
-                  declare
-                     type Prefix_array is array (Positive range <>) of unbounded_String;
-                     Prefixes : constant Prefix_array := [+"", +"a.", +"p.", +"a.p.", +"p.p.", +"r.", +"r.q(const).", +"p.q(const).", +"z."];
-                  begin
-                     for Prefix of Prefixes
-                     loop
-                        if         Self.swig_type_Map_of_c_type.contains (Prefix & Found_Key)
-                          and then not Self.swig_type_Map_of_c_type.contains (Prefix & the_Name)
-                        then
-                           Self.swig_type_Map_of_c_type.insert (Prefix & the_Name, Self.swig_type_Map_of_c_type.Element (Prefix & Found_Key));
-                        end if;
-                     end loop;
-                  end;
-
-                  return the_Type;
-               end if;
-            end if;
-         end;
-
-         --  A pointer of three levels or more, as the core resolves it ('Element ***', a pointer to the 'const_pointer'
-         --  of Bullet's 'btAlignedAllocator<btCollisionObject*, 16>'), is an address, as a 'void*' is: only 'char' has a
-         --  third level of its own. (Until 2026-11-25 such a type was not known, and what used it was left out.)
-         --
-         declare
-            the_Name : constant String  := without_all_Qualifiers (+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (swig_Type))));
-            Levels   :          Natural := 0;
-            Place    :          Positive := the_Name'First;
-         begin
-            while      Place + 1 <= the_Name'Last
-              and then the_Name (Place)     in 'p' | 'r' | 'z'
-              and then the_Name (Place + 1) = '.'
-            loop
-               Levels := Levels + 1;
-               Place  := Place  + 2;
-            end loop;
-
-            if         the_Type = null
-              and then Levels >= 3
-              and then Self.swig_type_Map_of_c_type.contains (+"p.void")
-            then
-               the_Type := Self.swig_type_Map_of_c_type.Element (+"p.void");
-               Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);     -- As above.
-               return the_Type;
-            end if;
-         end;
-
-         --  A type which is entered by its name less its qualifiers, as 'register' enters one ('p.f(r.int,int).int', for
-         --  the type of a parameter, where the type of a '%constant' is 'p.f(r.q(const).int,int).int'), is that type.
-         --  (Until 2026-11-26 another was made, which 'register' then refused, so that it was held by nothing and stayed
-         --  not known: such a constant was left out, 'funcptr_cpp'.)
-         --
-         if         the_Type = null
-           and then without_all_Qualifiers (+swig_Type) /= String'(+swig_Type)
-           and then Self.swig_type_Map_of_c_type.contains (+without_all_Qualifiers (+swig_Type))
-         then
-            the_Type := Self.swig_type_Map_of_c_type.Element (+without_all_Qualifiers (+swig_Type));
-
-            if not Self.swig_type_Map_of_c_type.contains (+String'(+swig_Type))
-            then
-               Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);
-            end if;
-
-            return the_Type;
-         end if;
-
-         --  A name which the core resolves to a template instance which is not known yet (an alias template, 'Box<(int)>'
-         --  for 'Container<(int)>', named by a function ahead of the '%template' of the instance) is the type which is made
-         --  for that instance, which the class takes over when it is declared (see 'make_the_Class'). (Until 2026-11-26 a
-         --  type of this name was made, which nothing took over, and the functions which used it were left out,
-         --  'cpp11_alias_templates'.) Only a name of another template is so: an instance whose arguments are typedefs
-         --  ('Base<(INTEGER)>' for 'Base<(int)>') is the one which its class takes over by either name (above).
-         --
-         declare
-            the_Name : constant String := +swig_Type;
-            Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (swig_Type)));
-
-            function template_Name (Name : in String) return String
-            is (if ada.Strings.fixed.Index (Name, "<(") = 0 then Name
-                                                             else Name (Name'First .. ada.Strings.fixed.Index (Name, "<(") - 1));
-         begin
-            if         the_Type = null
-              and then Resolved /= the_Name
-              and then ada.Strings.fixed.Index (Resolved, "<(") /= 0
-              and then template_Name (Resolved) /= template_Name (the_Name)
-              and then Resolved (Resolved'Last) = '>'                                         -- Each an instance, and not a type
-              and then the_Name (the_Name'Last) = '>'                                         -- of one ('...::const_iterator').
-              and then (Resolved'Length < 2 or else Resolved (Resolved'First + 1) /= '.')     -- Not 'p.', 'r.', 'a.' ...
-              and then (the_Name'Length < 2 or else the_Name (the_Name'First + 1) /= '.')
-            then
-               the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (Resolved)));
-
-               if not Self.swig_type_Map_of_c_type.contains (+the_Name)
-               then
-                  Self.swig_type_Map_of_c_type.insert (+the_Name, the_Type);
-               end if;
-
-               return the_Type;
-            end if;
-         end;
-
-         if the_Type = null
-         then   -- C type has not yet been declared, so create it as an 'unknown' C type.
-            the_Type := c_type.new_unknown_Type;        -- 'Unknown' type is a mutable variant record, so it can be morphed.
-
-            the_Type.nameSpace_is (Self.current_c_Namespace);
-            the_Type.Name_is      (+swig_Type);
-
-            Self.register (the_Type, swig_Type);
-         end if;
-
-         return the_Type;
-   end demand_c_Type_for;
+   function demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType) return c_Type.view
+   is separate;
 
 
 

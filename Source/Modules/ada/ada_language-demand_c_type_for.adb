@@ -1,0 +1,419 @@
+separate (ada_Language)
+
+
+function demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType) return c_Type.view
+--
+--  The type of the C model which a type of the core names. It is the one which is entered by that name, where there
+--  is one. Otherwise the type may be known by another name, of which there are ten kinds, each a step below, tried in
+--  the order in which they are declared: the first which knows the type gives it, and some then enter it by this name
+--  too, for whatever seeks it so later. Where none does, the type is made, as one which is not known, for the
+--  declaration which is yet to come (a class which is used ahead of its declaration), or to be pruned.
+--
+--  (Until 2026-11-29 the steps were one handler of the exception which the map raises for a name that it has not, of
+--  three hundred lines.)
+--
+is
+   use type C.int;
+
+   the_Name : constant String := +swig_Type;
+
+
+   function as_Entered return c_Type.view
+   --
+   --  A pointer to a class member ('m(Shape).f(void).double', 'm(Shape).int') is one of the two types of 'swig' for
+   --  them, by whether its member is a function. Any other type is the one which is entered by its name. Raises
+   --  where there is none.
+   --
+   is
+      Plain : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (to_Doh (without_leading_Qualifiers (+swig_Type)))));
+   begin
+      if SwigType_ismemberpointer (Plain) /= 0
+      then
+         declare
+            Member : constant String_Pointer := SwigType_pop (Plain) with Unreferenced;     -- 'm(Shape).'.
+         begin
+            return Self.fetch_c_Type (+(if SwigType_isfunction (Plain) /= 0 then "member_function_Pointer" else "member_data_Pointer"));
+         end;
+      end if;
+
+      return Self.swig_type_Map_of_c_type.Element (+swig_Type);
+   end as_Entered;
+
+
+
+   function the_standard_String return c_Type.view
+   --
+   --  It may name a standard string as an instance of its template (see 'as_a_standard_String').
+   --
+   is
+      the_String : constant String := as_a_standard_String (+swig_Type);
+   begin
+      if         the_String /= String'(+swig_Type)
+        and then Self.swig_type_Map_of_c_type.contains (+the_String)
+      then
+         return Self.swig_type_Map_of_c_type.Element (+the_String);
+      end if;
+
+      return null;
+   end the_standard_String;
+
+
+
+   function in_another_template_Form return c_Type.view
+   --
+   --  The type may name a template instance with the default arguments of its template given.
+   --
+   is
+   begin
+      return Self.known_in_another_template_Form (+String'(+swig_Type));
+   end in_another_template_Form;
+
+
+
+   function less_the_outermost_Scope return c_Type.view
+   --
+   --  A name which is written from the outermost scope ('::FooType') is that of the type with no such mark.
+   --
+   is
+      Colons : constant Natural := ada.Strings.fixed.Index (the_Name, "::");
+   begin
+      if         Colons /= 0
+        and then (        Colons = the_Name'First
+                  or else the_Name (Colons - 1) = '.')
+        and then Self.swig_type_Map_of_c_type.contains (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)))
+      then
+         return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)));
+      end if;
+
+      return null;
+   end less_the_outermost_Scope;
+
+
+
+   function of_the_C_Library return c_Type.view
+   --
+   --  A type of the C library which is named in the namespace 'std' ('std::size_t', 'std::int32_t', as the C++
+   --  headers have them) is the type itself, where that is a number which the module knows, or one of the
+   --  library's types of numbers (whose names end in '_t'). (Until 2026-11-25
+   --  it was not known: yaml-cpp's 'ostream_wrapper' lost four of its members so.)
+   --
+   is
+      First : constant Natural := ada.Strings.fixed.Index (the_Name, "std::");
+   begin
+      if         First /= 0
+        and then (        First = the_Name'First
+                  or else the_Name (First - 1) = '.')
+        and then ada.Strings.fixed.Index (the_Name (First + 5 .. the_Name'Last), "::") = 0
+        and then Self.swig_type_Map_of_c_type.contains (+the_Name (First + 5 .. the_Name'Last))
+        and then (        Self.swig_type_Map_of_c_type.Element (+the_Name (First + 5 .. the_Name'Last)).is_a_Number
+                  or else ada.Strings.fixed.Tail (the_Name, 2) = "_t")      -- 'ptrdiff_t', 'int32_t' ...
+        and then Self.swig_type_Map_of_c_type.contains (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)))
+      then
+         return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)));
+      end if;
+
+      return null;
+   end of_the_C_Library;
+
+
+
+   function with_what_it_points_to return c_Type.view
+   --
+   --  A pointer or reference to, or an array of, a type which is not known yet (a class which is used ahead
+   --  of its declaration): the type itself is made, not known, with its pointer and array types, so that
+   --  they are those of the class once it is declared. Without this the pointer alone was made, and stayed
+   --  unknown when the class came.
+   --
+   is
+      First : Natural := the_Name'First;
+   begin
+      loop
+         if    First + 1 <= the_Name'Last and then the_Name (First .. First + 1) in "p." | "r." | "z."
+         then
+            First := First + 2;
+
+         elsif First + 1 <= the_Name'Last and then the_Name (First .. First + 1) = "q("
+         then
+            declare
+               Close : constant Natural := ada.Strings.fixed.Index (the_Name, ").", From => First);
+            begin
+               exit when Close = 0;
+               First := Close + 2;
+            end;
+         else
+            exit;
+         end if;
+      end loop;
+
+      if         First > the_Name'First
+        and then First <= the_Name'Last
+        and then ada.Strings.fixed.Index (the_Name (First .. the_Name'Last), "(") /= First + 1     -- Not a function, an array or a member pointer.
+      then
+         declare
+            the_Base : constant c_Type.view := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (First .. the_Name'Last)))) with Unreferenced;
+         begin
+            if Self.swig_type_Map_of_c_type.contains (+swig_Type)
+            then
+               return Self.swig_type_Map_of_c_type.Element (+swig_Type);
+            end if;
+         end;
+      end if;
+
+      return null;
+   end with_what_it_points_to;
+
+
+
+   function as_the_Core_resolves_it return c_Type.view
+   --
+   --  A name which the module has not been given may be a typedef which the core can follow: one which a
+   --  'using' declaration brings into another namespace ('using Foo::Integer;'), or one of a class template.
+   --  The type is then the one which the name stands for.
+   --
+   is
+      Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (swig_Type)));
+      the_Type :          c_Type.view;
+   begin
+      if Resolved = the_Name
+      then
+         return null;
+      end if;
+
+      if Self.swig_type_Map_of_c_type.contains (+Resolved)
+      then
+         return Self.swig_type_Map_of_c_type.Element (+Resolved);
+
+      --  The name may stand for a type with a qualifier, which makes no difference to a value of it (a typedef
+      --  of a template parameter, 'iterator_base<const iterator_value>::value_type').
+      --
+      elsif      without_leading_Qualifiers (Resolved) /= Resolved
+        and then Self.swig_type_Map_of_c_type.contains (+without_leading_Qualifiers (Resolved))
+      then
+         return Self.swig_type_Map_of_c_type.Element (+without_leading_Qualifiers (Resolved));
+
+      --  The core may give an instance within the name with the default arguments of its template, where the
+      --  module knows it without them ('__normal_iterator<node**, std::vector<node*, std::allocator<node*> > >',
+      --  through a typedef of 'std::vector<node*>').
+      --
+      elsif Self.known_in_another_template_Form (+Resolved) /= null
+      then
+         return Self.known_in_another_template_Form (+Resolved);
+
+      --  A qualifier within it, as a typedef of a template instance whose argument is a pointer gives (Bullet's
+      --  'btAlignedAllocator<const T*, 16>::reference', which is 'r.p.q(const).T'), makes no other type of it
+      --  here, as a type is entered with its qualifiers taken off ('register'). (Until 2026-11-25 such a typedef
+      --  was not known, and the functions of the allocators which used one were left out.)
+      --
+      elsif Self.swig_type_Map_of_c_type.contains (+without_all_Qualifiers (Resolved))
+      then
+         the_Type := Self.swig_type_Map_of_c_type.Element (+without_all_Qualifiers (Resolved));
+         Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);     -- A later step may seek it by this name (the
+         return the_Type;                                                         -- resolution of the function pointers).
+      end if;
+
+      return null;
+   end as_the_Core_resolves_it;
+
+
+
+   function by_a_Name_with_Typedefs return c_Type.view
+   --
+   --  A template instance which a template names with the typedefs of its arguments resolved ('aiMatrix4x4t<(float)>',
+   --  as a constructor of Assimp's 'aiMatrix3x3t' names it) may be known by a name which has them ('aiMatrix4x4t<
+   --  (ai_real)>', which a typedef named first): the type of that name is it, and it is entered by this one too.
+   --  (Until 2026-11-25 a second type was made, which stayed one that is not known when the class took over the
+   --  first, and the functions which took it were left out.)
+   --
+   is
+      the_Type  : c_Type.view;
+      Found_Key : unbounded_String;
+   begin
+      if not (         ada.Strings.fixed.Index (the_Name, "<(") /= 0
+              and then (the_Name'Length < 2 or else the_Name (the_Name'First + 1) /= '.'))     -- Not 'p.', 'r.', 'a.' ...
+      then
+         return null;
+      end if;
+
+      for Cursor in Self.swig_type_Map_of_c_type.Iterate
+      loop
+         declare
+            use swig_type_Maps_of_c_type;
+            the_Key : constant String := to_String (Key (Cursor));
+         begin
+            if         ada.Strings.fixed.Index (the_Key, "<(") /= 0
+              and then the_Key /= the_Name
+              and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')
+              and then String'(+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))))) = the_Name
+            then
+               the_Type  := Element (Cursor);
+               Found_Key := Key (Cursor);
+               exit;
+            end if;
+         end;
+      end loop;
+
+      if the_Type /= null
+      then   -- Once the map is no longer being walked, with the forms which were made with the type.
+         enter_by_another_Name (Self, Known_as => to_String (Found_Key), Also_as => the_Name);
+      end if;
+
+      return the_Type;
+   end by_a_Name_with_Typedefs;
+
+
+
+   function as_an_Address return c_Type.view
+   --
+   --  A pointer of three levels or more, as the core resolves it ('Element ***', a pointer to the 'const_pointer'
+   --  of Bullet's 'btAlignedAllocator<btCollisionObject*, 16>'), is an address, as a 'void*' is: only 'char' has a
+   --  third level of its own. (Until 2026-11-25 such a type was not known, and what used it was left out.)
+   --
+   is
+      Resolved : constant String  := without_all_Qualifiers (+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (swig_Type))));
+      Levels   :          Natural := 0;
+      Place    :          Positive := Resolved'First;
+      the_Type :          c_Type.view;
+   begin
+      while      Place + 1 <= Resolved'Last
+        and then Resolved (Place)     in 'p' | 'r' | 'z'
+        and then Resolved (Place + 1) = '.'
+      loop
+         Levels := Levels + 1;
+         Place  := Place  + 2;
+      end loop;
+
+      if         Levels >= 3
+        and then Self.swig_type_Map_of_c_type.contains (+"p.void")
+      then
+         the_Type := Self.swig_type_Map_of_c_type.Element (+"p.void");
+         Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);     -- For a later step, as above.
+         return the_Type;
+      end if;
+
+      return null;
+   end as_an_Address;
+
+
+
+   function less_its_Qualifiers return c_Type.view
+   --
+   --  A type which is entered by its name less its qualifiers, as 'register' enters one ('p.f(r.int,int).int', for
+   --  the type of a parameter, where the type of a '%constant' is 'p.f(r.q(const).int,int).int'), is that type.
+   --  (Until 2026-11-26 another was made, which 'register' then refused, so that it was held by nothing and stayed
+   --  not known: such a constant was left out, 'funcptr_cpp'.)
+   --
+   is
+      the_Type : c_Type.view;
+   begin
+      if         without_all_Qualifiers (+swig_Type) /= String'(+swig_Type)
+        and then Self.swig_type_Map_of_c_type.contains (+without_all_Qualifiers (+swig_Type))
+      then
+         the_Type := Self.swig_type_Map_of_c_type.Element (+without_all_Qualifiers (+swig_Type));
+
+         if not Self.swig_type_Map_of_c_type.contains (+String'(+swig_Type))
+         then
+            Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);
+         end if;
+
+         return the_Type;
+      end if;
+
+      return null;
+   end less_its_Qualifiers;
+
+
+
+   function of_another_Template return c_Type.view
+   --
+   --  A name which the core resolves to a template instance which is not known yet (an alias template, 'Box<(int)>'
+   --  for 'Container<(int)>', named by a function ahead of the '%template' of the instance) is the type which is made
+   --  for that instance, which the class takes over when it is declared (see 'make_the_Class'). (Until 2026-11-26 a
+   --  type of this name was made, which nothing took over, and the functions which used it were left out,
+   --  'cpp11_alias_templates'.) Only a name of another template is so: an instance whose arguments are typedefs
+   --  ('Base<(INTEGER)>' for 'Base<(int)>') is the one which its class takes over by either name (above).
+   --
+   is
+      Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (swig_Type)));
+      the_Type :          c_Type.view;
+
+      function template_Name (Name : in String) return String
+      is (if ada.Strings.fixed.Index (Name, "<(") = 0 then Name
+                                                       else Name (Name'First .. ada.Strings.fixed.Index (Name, "<(") - 1));
+   begin
+      if         Resolved /= the_Name
+        and then ada.Strings.fixed.Index (Resolved, "<(") /= 0
+        and then template_Name (Resolved) /= template_Name (the_Name)
+        and then Resolved (Resolved'Last) = '>'                                         -- Each an instance, and not a type
+        and then the_Name (the_Name'Last) = '>'                                         -- of one ('...::const_iterator').
+        and then (Resolved'Length < 2 or else Resolved (Resolved'First + 1) /= '.')     -- Not 'p.', 'r.', 'a.' ...
+        and then (the_Name'Length < 2 or else the_Name (the_Name'First + 1) /= '.')
+      then
+         the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (Resolved)));
+
+         if not Self.swig_type_Map_of_c_type.contains (+the_Name)
+         then
+            Self.swig_type_Map_of_c_type.insert (+the_Name, the_Type);
+         end if;
+
+         return the_Type;
+      end if;
+
+      return null;
+   end of_another_Template;
+
+
+
+   function made_as_not_Known return c_Type.view
+   --
+   --  The type has not yet been declared, so it is made as one which is not known. (Such a type is a mutable
+   --  variant record, so it can be made into what its declaration says.)
+   --
+   is
+      the_Type : constant c_Type.view := c_type.new_unknown_Type;
+   begin
+      the_Type.nameSpace_is (Self.current_c_Namespace);
+      the_Type.Name_is      (+swig_Type);
+
+      Self.register (the_Type, swig_Type);
+
+      return the_Type;
+   end made_as_not_Known;
+
+
+
+   --  The names by which a type may be known, in the order in which they are tried.
+   --
+   Ways : constant array (Positive range <>) of access function return c_Type.view
+     := [the_standard_String     'Access,
+         in_another_template_Form'Access,
+         less_the_outermost_Scope'Access,
+         of_the_C_Library        'Access,
+         with_what_it_points_to  'Access,
+         as_the_Core_resolves_it 'Access,
+         by_a_Name_with_Typedefs 'Access,
+         as_an_Address           'Access,
+         less_its_Qualifiers     'Access,
+         of_another_Template     'Access];
+
+   the_Type : c_Type.view;
+
+begin
+   begin
+      return as_Entered;
+   exception
+      when Constraint_Error =>
+         null;     -- It is not entered by this name.
+   end;
+
+   for Each of Ways
+   loop
+      the_Type := Each.all;
+
+      if the_Type /= null
+      then
+         return the_Type;
+      end if;
+   end loop;
+
+   return made_as_not_Known;
+end demand_c_Type_for;

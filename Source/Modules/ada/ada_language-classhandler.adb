@@ -104,17 +104,8 @@ is
       --  another.
       --
       is
-         type Prefix_array is array (Positive range <>) of unbounded_String;
-         Prefixes : constant Prefix_array := [+"", +"a.", +"p.", +"a.p.", +"p.p.", +"r.", +"r.q(const).", +"p.q(const).", +"z."];
       begin
-         for Prefix of Prefixes
-         loop
-            if         Self.swig_type_Map_of_c_type.contains (Prefix & Known_as)
-              and then not Self.swig_type_Map_of_c_type.contains (Prefix & its_Form)
-            then
-               Self.swig_type_Map_of_c_type.insert (Prefix & its_Form, Self.swig_type_Map_of_c_type.Element (Prefix & Known_as));
-            end if;
-         end loop;
+         enter_by_another_Name (Self, Known_as => Known_as, Also_as => its_Form);
       end enter_by_its_own_Name;
 
    begin
@@ -195,19 +186,7 @@ is
       --
       if resolved_Form /= its_Form
       then
-         declare
-            type Prefix_array is array (Positive range <>) of unbounded_String;
-            Prefixes : constant Prefix_array := [+"", +"a.", +"p.", +"a.p.", +"p.p.", +"r.", +"r.q(const).", +"p.q(const).", +"z."];
-         begin
-            for Prefix of Prefixes
-            loop
-               if         Self.swig_type_Map_of_c_type.contains (Prefix & its_Form)
-                 and then not Self.swig_type_Map_of_c_type.contains (Prefix & resolved_Form)
-               then
-                  Self.swig_type_Map_of_c_type.insert (Prefix & resolved_Form, Self.swig_type_Map_of_c_type.Element (Prefix & its_Form));
-               end if;
-            end loop;
-         end;
+         enter_by_another_Name (Self, Known_as => its_Form, Also_as => resolved_Form);
       end if;
    end make_the_Class;
 

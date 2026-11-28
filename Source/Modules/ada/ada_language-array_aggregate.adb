@@ -1,0 +1,324 @@
+separate (ada_Language)
+
+
+function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   the_Variable : in c_Variable.view) return String
+--
+--  The value of an array of constants as an Ada aggregate ('(1, 2, 3)', and '((1, 2, 3), (4, 5, 6))' of two
+--  dimensions; later on 2026-11-26), where it is an array of numbers or characters and each element is worked out
+--  as the constant of its type would be, or an array of characters of one dimension whose value is a string
+--  ('const char name [8] = "FIX.a.a";', its characters and the nul which ends it); otherwise "". An array whose
+--  first length is not given ('const int arr1 [] = {1, 2, 3};') takes the length of its value, and the elements
+--  which the value does not give are zero, as in C. A value which leaves out the braces of a dimension within fills
+--  its rows in order, as in C (later on 2026-11-27). An element of another type is not worked out.
+--
+--  An array of truth values, and one of an enumeration, are given their values too, and so are one whose value
+--  is empty braces ('const int none [2] = {};', each element of which is zero) and one whose value is the empty
+--  string ('const char empty [] = "";', which is its nul alone). (Until 2026-11-28 each was left out, with a
+--  warning.) An element of an enumeration is written by its number, of a type which the Ada model names later:
+--  'the_enumeration_Marker' stands for that type and the attribute which gives a value of it by its number, and
+--  the source generator puts them in its place. An element which the value does not give is zero, which an
+--  enumeration must then have a literal for.
+--
+is
+   use type c_Type.a_c_type_Kind;
+
+   value_Text  : constant String := Attribute (the_Node, "value");
+
+   the_Element : constant c_Type.view := (if         the_Variable.my_Type /= null
+                                            and then the_Variable.my_Type.c_type_Kind = c_Type.array_Type
+                                          then the_Variable.my_Type.element_Type
+                                          else null);
+   Bound       : constant Integer     := the_Variable.array_Bounds.First_Element;     -- -1 where the length is not given.
+   Elements    : unbounded_String;
+   Count       : Natural := 0;
+
+   procedure add (Element : in String)
+   is
+   begin
+      append (Elements, (if Count = 0 then "" else ", ") & Element);
+      Count := Count + 1;
+   end add;
+
+   function element_Value (Text : in String) return String
+   is
+      Name : constant String := to_String (the_Element.Name);
+   begin
+      if        the_Element.is_an_Integer
+        or else Name in "signed char" | "unsigned char" | "char" | "bool"
+        or else the_Element.is_a_Real
+      then
+         return number_Value (Self, Text, of_Type => the_Element);     -- Of the type of the element, as C converts it.
+
+      elsif the_Element.c_type_Kind = c_Type.Enum
+      then
+         declare
+            its_Number : constant String := enum_Value (Self, the_Element, Text);
+         begin
+            if its_Number = ""
+            then
+               raise Constraint_Error;     -- A number which no literal of the enumeration has is no value of its Ada type.
+            end if;
+
+            return the_enumeration_Marker & " (" & its_Number & ")";
+         end;
+      else
+         raise Constraint_Error;
+      end if;
+   end element_Value;
+
+
+   Dimensions : constant Positive := Positive (the_Variable.array_Bounds.Length);
+
+   function zero_of (Dimension : in Positive) return String
+   --
+   --  The value of an element of the dimension which the value does not give, which is zero, as in C: a number, a nul,
+   --  or, for a dimension within which there is another, a whole row of zeros.
+   --
+   is
+   begin
+      if Dimension < Dimensions
+      then
+         return "(others => " & zero_of (Dimension + 1) & ")";
+
+      elsif to_String (the_Element.Name) = "char"
+      then
+         return "interfaces.c.nul";
+
+      elsif the_Element.is_a_Real
+      then
+         return "0.0";
+
+      elsif the_Element.c_type_Kind = c_Type.Enum
+      then
+         return element_Value ("0");     -- Which raises where the enumeration has no literal of zero.
+      else
+         return "0";
+      end if;
+   end zero_of;
+
+   function closed (Elements : in String;   Count : in Natural;   Bound : in Integer;   Dimension : in Positive) return String
+   --
+   --  The aggregate of the elements which are given, of a dimension whose upper bound is 'Bound', with zeros for those
+   --  which are not.
+   --
+   is
+   begin
+      if Count = 0     -- Empty braces, of an array whose length is given.
+      then
+         return "(others => " & zero_of (Dimension) & ")";
+
+      elsif Count < Bound + 1
+      then
+         return "(" & Elements & ", others => " & zero_of (Dimension) & ")";
+
+      elsif Count = 1
+      then
+         return "(0 => " & Elements & ")";     -- Ada names the element of an aggregate of one.
+      else
+         return "(" & Elements & ")";
+      end if;
+   end closed;
+
+   function items_of (Text : in String) return String_Vector
+   --
+   --  The items of a value in braces ('{1, {2, 3}, 4}' gives '1', '{2, 3}' and '4'), each trimmed, and none for
+   --  empty braces. Raises where it is not in braces, or holds a string or an empty item.
+   --
+   is
+      Trimmed  : constant String := ada.Strings.fixed.Trim (Text, ada.Strings.Both);
+      Items    : String_Vector;
+      Depth      : Natural  := 0;     -- Of brackets and of braces.
+      in_Quote   : Boolean  := False;
+      is_Escaped : Boolean  := False;     -- The character follows a backslash which escapes it.
+      First      : Positive;
+
+      procedure add_Item (Item_Text : in String)
+      is
+         Item : constant String := ada.Strings.fixed.Trim (Item_Text, ada.Strings.Both);
+      begin
+         if Item = ""
+         then
+            raise Constraint_Error;
+         end if;
+
+         Items.append (Item);
+      end add_Item;
+
+   begin
+      if        Trimmed'Length < 2
+        or else Trimmed (Trimmed'First) /= '{'
+        or else Trimmed (Trimmed'Last)  /= '}'
+      then
+         raise Constraint_Error;
+      end if;
+
+      First := Trimmed'First + 1;
+
+      for Place in Trimmed'First + 1 .. Trimmed'Last - 1
+      loop
+         if in_Quote
+         then
+            --  A backslash escapes the character after it, which may be a backslash or a quote. (Until 2026-11-28
+            --  a quote which followed a backslash was taken for one which is escaped, so that the quote which ends
+            --  '\\' did not end it, and an array which held that character was left out.)
+            --
+            if    is_Escaped            then   is_Escaped := False;
+            elsif Trimmed (Place) = '\' then   is_Escaped := True;
+            elsif Trimmed (Place) = ''' then   in_Quote   := False;
+            end if;
+         else
+            case Trimmed (Place)
+            is
+               when '''       =>   in_Quote := True;
+               when '(' | '{' =>   Depth    := Depth + 1;
+               when ')' | '}' =>   Depth    := Depth - 1;
+               when '"'       =>   raise Constraint_Error;
+               when ','       =>
+                  if Depth = 0
+                  then
+                     add_Item (Trimmed (First .. Place - 1));
+                     First := Place + 1;
+                  end if;
+               when others    =>   null;
+            end case;
+         end if;
+      end loop;
+
+      if ada.Strings.fixed.Trim (Trimmed (First .. Trimmed'Last - 1), ada.Strings.Both) /= ""     -- C allows a comma after
+      then                                                                                         -- the last element.
+         add_Item (Trimmed (First .. Trimmed'Last - 1));
+      end if;
+
+      return Items;
+   end items_of;
+
+
+   function level_Aggregate (Text : in String;   Dimension : in Positive) return String;
+
+
+   function filled (Items : in String_Vector;   Cursor : in out Positive;   Dimension : in Positive) return String
+   --
+   --  The aggregate of a dimension, from the items of the value in braces which begin at 'Cursor', which is moved past
+   --  those which it takes. An item of a dimension within which is in braces is a whole row of it; one which is not
+   --  begins a row whose braces are left out, as C allows ('{1, 2, 3, 4}' of '[2][2]', and '{{1, 2}, 3, 4}'), which
+   --  takes as many items as fill it (C17 6.7.9, 20). It takes as many as fill the dimension, or those which are left.
+   --  The upper bound of the first dimension is set from the value, where it is not given.
+   --
+   is
+      Bound    : Integer := the_Variable.array_Bounds.Element (Dimension);
+      Elements : unbounded_String;
+      Count    : Natural := 0;
+   begin
+      if         Bound = -1
+        and then Dimension > 1
+      then
+         raise Constraint_Error;     -- Which C does not allow.
+      end if;
+
+      while      Cursor <= Items.last_Index
+        and then (Bound = -1 or else Count <= Bound)
+      loop
+         declare
+            Item : constant String := Items.Element (Cursor);
+         begin
+            append (Elements, (if Count = 0 then "" else ", "));
+
+            if Item (Item'First) = '{'
+            then
+               if Dimension = Dimensions
+               then
+                  raise Constraint_Error;     -- An element in braces.
+               end if;
+
+               append (Elements, level_Aggregate (Item, Dimension + 1));
+               Cursor := Cursor + 1;
+
+            elsif Dimension < Dimensions
+            then
+               append (Elements, filled (Items, Cursor, Dimension + 1));     -- Its braces are left out.
+            else
+               append (Elements, element_Value (Item));
+               Cursor := Cursor + 1;
+            end if;
+         end;
+
+         Count := Count + 1;
+      end loop;
+
+      if Bound = -1
+      then
+         if Count = 0
+         then
+            raise Constraint_Error;     -- An array of no length and no element, which C++ does not allow.
+         end if;
+
+         Bound := Count - 1;
+         the_Variable.array_Bounds.replace_Element (Dimension, Bound);
+      end if;
+
+      return closed (to_String (Elements), Count, Bound, Dimension);
+   end filled;
+
+
+   function level_Aggregate (Text : in String;   Dimension : in Positive) return String
+   --
+   --  The aggregate of the value in braces of one dimension ('{1, 2, 3}', or '{{1, 2, 3}, {4, 5, 6}}' and
+   --  '{1, 2, 3, 4, 5, 6}' of the first of two). Raises where it cannot be worked out, or the value has more items
+   --  than the dimension takes.
+   --
+   is
+      Items  : constant String_Vector := items_of (Text);
+      Cursor : Positive               := 1;
+      Result : constant String        := filled (Items, Cursor, Dimension);
+   begin
+      if Cursor <= Items.last_Index
+      then
+         raise Constraint_Error;     -- More than the dimension takes.
+      end if;
+
+      return Result;
+   end level_Aggregate;
+
+begin
+   if the_Element = null
+   then
+      return "";
+   end if;
+
+   if         get_Attribute (the_Node, "stringval") /= null
+     and then to_String (the_Element.Name) = "char"
+     and then Dimensions = 1
+   then
+      for Each of String'(Attribute (the_Node, "stringval"))
+      loop
+         add (character_Value (Natural'Image (Character'Pos (Each))));
+      end loop;
+
+      if        Bound = -1             -- An array of no given length holds the nul, be it all that it holds ('char s [] = "";').
+        or else Count /= Bound + 1     -- C leaves out the nul where the string fills the array ('char s [3] = "abc";').
+      then
+         add ("interfaces.c.nul");
+      end if;
+   else
+      return level_Aggregate (value_Text, Dimension => 1);
+   end if;
+
+   if Count = 0
+   then
+      return "";
+
+   elsif Bound = -1
+   then
+      the_Variable.array_Bounds.replace_Element (1, Count - 1);
+
+   elsif Count > Bound + 1
+   then
+      return "";
+   end if;
+
+   return closed (to_String (Elements), Count, Bound => the_Variable.array_Bounds.First_Element, Dimension => 1);
+
+exception
+   when others =>
+      return "";
+end array_Aggregate;

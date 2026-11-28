@@ -56,21 +56,7 @@ is
    --
    --  The type of the C model which the swig type stands for, through any typedefs. Null where none is known.
    --
-   is
-      Plain    : constant String           := without_leading_Qualifiers (the_Type);
-      Resolved : constant unbounded_String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (Plain))));
-      Found    :          c_Type.view      := (if    Self.swig_type_Map_of_c_type.contains (+Plain) then Self.swig_type_Map_of_c_type.Element (+Plain)
-                                               elsif Self.swig_type_Map_of_c_type.contains (Resolved) then Self.swig_type_Map_of_c_type.Element (Resolved)
-                                               else  null);
-   begin
-      while      Found /= null
-        and then Found.c_type_Kind = c_Type.Typedef
-      loop
-         Found := Found.base_Type;
-      end loop;
-
-      return Found;
-   end c_Type_of;
+   is (c_Type_behind (Self, the_Type));
 
 
    function is_passed_by_Address (the_Type : in String) return Boolean
