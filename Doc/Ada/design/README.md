@@ -11,6 +11,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `virtual-functions.md` — vtable places and place holders, overriding, `using` declarations, virtual bases, abstract classes, directors.
 - `types-and-templates.md` — registration, `demand_c_Type_for`, typedefs, template instances, pointers to members, arrays, references.
 - `constants-and-variables.md` — C expressions and casts, constants, global and static variables, `%extend` and smart pointer members, default arguments, C++ symbols.
+- `constants-and-variables-2.md` — what follows it: a number as one token of the preprocessor.
 - `wrapper-and-library.md` — the `_wrap` file, exceptions, `std::string`, the `Lib/ada` files, typemaps.
 - `found-by-libraries-1.md` — LevelDB, pugixml, TagLib, jsoncpp.
 - `found-by-libraries-2.md` — yaml-cpp, tinyxml2.

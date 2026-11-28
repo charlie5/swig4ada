@@ -237,5 +237,17 @@ begin
       check (int_size = interfaces.C.int'Size / interfaces.C.char'Size,      "the size of a type");
    end the_kinds_of_Value;
 
+   numbers_which_hold_the_name_of_a_Macro :
+   begin
+      --  A number is one token to the preprocessor. (Until 2026-11-29 the core, as upstream's does, took the letters
+      --  after the digits of a number for an identifier, and replaced one which is the name of a macro: 'UL' was
+      --  4242, the mask was 3, and the thousand 17, each with no warning.)
+      --
+      check (UL = 42 and UL = c_ul,                                   "a number whose suffix is the name of its own macro");
+      check (MASK_AB = 16#AB# and MASK_AB = c_mask_ab,                "a hexadecimal number whose digits are the name of a macro");
+      check (THOUSAND = 1000.0 and THOUSAND = c_thousand,             "a real number whose exponent is the name of one");
+      check (SEVEN_UL = 7 and SEVEN_UL = c_seven_ul,                  "and a number which is joined to its suffix by a macro");
+   end numbers_which_hold_the_name_of_a_Macro;
+
    finish;
 end Tester;

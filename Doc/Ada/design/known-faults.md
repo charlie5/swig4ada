@@ -16,9 +16,7 @@ None is known. (A function which takes a wide character by value, which read thr
 
 ### Constants
 
-One is known, and is the core's. A `#define` whose name is the suffix of its own number (`#define UL 42UL`, `#define L 5L`) is given by the core with the name replaced within the number (`4242UL`, `55L`): the constant is 4242, and 55, in every language (upstream's SWIG 4.5.1 gives Python the same). A constant which names it (`const unsigned long w = UL;`) has the right value. Found on 2026-11-29, by a probe whose constant was so named.
-
-Of the module's own none is known. (A truth value which is false, of an expression that begins with a number in another base, which was bound as true, was found on 2026-11-29 and went that day, in `constants-and-variables.md`. The wrong values which the review found were where four evaluators of one grammar met, and went with them on 2026-11-27. The three which were left went on 2026-11-28, in `constants-and-variables.md`: a literal of an enumeration whose value is not worked out, which has it from the wrapper; a `long double` value with a `double` in it; and a `#define` of another type than C gives its value.)
+None is known. (A number which held the name of a macro was given that macro within it by the core's preprocessor, as upstream's does, so `#define UL 42UL` was 4242: found on 2026-11-29, and repaired in the core that day, in `constants-and-variables-2.md`. A truth value which is false, of an expression that begins with a number in another base, which was bound as true, was found on 2026-11-29 and went that day, in `constants-and-variables.md`. The wrong values which the review found were where four evaluators of one grammar met, and went with them on 2026-11-27. The three which were left went on 2026-11-28, in `constants-and-variables.md`: a literal of an enumeration whose value is not worked out, which has it from the wrapper; a `long double` value with a `double` in it; and a `#define` of another type than C gives its value.)
 
 ## 2. Ends the run
 

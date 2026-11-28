@@ -159,3 +159,19 @@ const int int_size = sizeof (int);
 inline bool c_unequal_of_hex ()   { return UNEQUAL_OF_HEX; }
 inline bool c_equal_of_hex   ()   { return EQUAL_OF_HEX; }
 inline bool c_less_of_octal  ()   { return LESS_OF_OCTAL; }
+
+/* A number is one token, whatever macros there are of the names of the letters which it holds: its suffix, the
+   mark of its base with its digits, and its exponent. */
+
+#define UL            42UL
+#define xAB           3
+#define e3            7
+#define MASK_AB       0xAB
+#define THOUSAND      1e3
+#define PASTE_UL(a)   a##UL
+#define SEVEN_UL      PASTE_UL (7)
+
+inline unsigned long c_ul        ()   { return UL; }
+inline int           c_mask_ab   ()   { return MASK_AB; }
+inline double        c_thousand  ()   { return THOUSAND; }
+inline unsigned long c_seven_ul  ()   { return SEVEN_UL; }

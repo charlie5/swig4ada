@@ -85,7 +85,7 @@ The lookup maps tying the two models together (`name_Map_of_c_type`, `c_type_Map
 | Classes, layout, constructors | `Doc/Ada/design/classes-and-layout.md` |
 | Virtual functions, virtual bases, directors | `Doc/Ada/design/virtual-functions.md` |
 | Types, typedefs, templates | `Doc/Ada/design/types-and-templates.md` |
-| Constants, expressions, variables, default arguments | `Doc/Ada/design/constants-and-variables.md` |
+| Constants, expressions, variables, default arguments | `Doc/Ada/design/constants-and-variables.md`, `-2.md` |
 | The wrapper file, exceptions, `Lib/ada` | `Doc/Ada/design/wrapper-and-library.md` |
 | What binding LevelDB, pugixml, TagLib, jsoncpp, yaml-cpp, tinyxml2, Bullet and Assimp found | `Doc/Ada/design/found-by-libraries-1.md`, `-2.md`, `-3.md` |
 | What the cases of upstream's suite found | `Doc/Ada/design/testsuite-history.md` |
