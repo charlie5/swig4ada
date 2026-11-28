@@ -36,6 +36,31 @@ struct Glyph {
   static wchar_t first   ()                                 { return L'a'; }
 };
 
+/* The characters of UTF-16 and of UTF-32 are known as a wide character is: each is passed and returned by value, is a
+   member of a structure, is reached through a pointer as a string, and is a constant. */
+
+inline char16_t        after_16      (char16_t c)             { return (char16_t) (c + 1); }
+inline char32_t        after_32      (char32_t c)             { return (char32_t) (c + 1); }
+
+struct Runes {
+  char16_t small;
+  char32_t large;
+  char16_t word [3];
+  int      count;
+};
+
+inline int             size_of_runes ()                       { return (int) sizeof (Runes); }
+inline int             large_of      (const Runes& r)         { return (int) r.large; }
+inline int             word_of       (const Runes& r, int i)  { return (int) r.word [i]; }
+
+inline const char16_t* text_16       ()                       { return u"ab\u20ac"; }
+inline const char32_t* text_32       ()                       { return U"a\U0001F600"; }
+inline int             length_16     (const char16_t* text)   { int n = 0;  while (text [n]) n++;  return n; }
+inline int             length_32     (const char32_t* text)   { int n = 0;  while (text [n]) n++;  return n; }
+
+const char16_t         euro_16 = u'\u20ac';
+const char32_t         grin_32 = U'\U0001F600';
+
 /* A function with a 'ret' typemap, which the interface file gives, and which runs once the result has been given. */
 
 static int counted_returns = 0;

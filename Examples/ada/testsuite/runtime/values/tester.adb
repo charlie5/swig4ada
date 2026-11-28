@@ -2,6 +2,9 @@ with
      values.Binding,
      values.Point,
      values.Glyph,
+     values.Runes,
+
+     swig.Pointers,
 
      Callbacks,
 
@@ -77,6 +80,34 @@ begin
       check (wchar_t'Pos (Glyph.stepped (the_Glyph, wchar_t'Val (97))) = 99,   "and so does a member function");
       check (wchar_t'Pos (Glyph.first) = 97,                           "a static member function returns one");
    end wide_Characters;
+
+   characters_of_UTF_16_and_UTF_32 :
+   declare
+      use swig.Pointers;
+
+      the_Runes : aliased Runes.Item := (small => char16_t'Val (97),
+                                         large => char32_t'Val (16#1F600#),
+                                         word  => [char16_t'Val (120), char16_t'Val (16#20AC#), char16_t'Val (0)],
+                                         count => 3);
+      the_Text  : constant char16_t_Pointer := text_16;
+      wide_Text : constant char32_t_Pointer := text_32;
+   begin
+      --  (Until 2026-11-28 'char16_t' and 'char32_t' were types which are not known: a function which takes one was
+      --  left out, and so was a member of a structure, whose record was then smaller than the structure.)
+      --
+      check (char16_t'Pos (after_16 (char16_t'Val (16#20AB#))) = 16#20AC#,   "a character of UTF-16 is passed by value, and returned");
+      check (char32_t'Pos (after_32 (char32_t'Val (16#1F5FF#))) = 16#1F600#,   "and so is one of UTF-32, beyond 16 bits");
+
+      check (int (Runes.Item'Size / 8) = size_of_runes,                "a structure with members of them has the size which C++ has");
+      check (large_of (the_Runes'unchecked_Access) = 16#1F600#,        "and C++ reads a member which Ada set");
+      check (word_of (the_Runes'unchecked_Access, 1) = 16#20AC#,       "and an element of a member which is an array of them");
+
+      check (length_16 (the_Text) = 3 and char16_t'Pos (the_Text.all) = 97,   "a string of UTF-16 is reached through a pointer");
+      check (char16_t'Pos (c_char16_t_Pointers.Value (the_Text) (2)) = 16#20AC#,   "whose characters are read");
+      check (length_32 (wide_Text) = 2 and char32_t'Pos (c_char32_t_Pointers.Value (wide_Text) (1)) = 16#1F600#,   "and so is one of UTF-32");
+
+      check (char16_t'Pos (euro_16) = 16#20AC# and char32_t'Pos (grin_32) = 16#1F600#,   "constants of them are given by their positions");
+   end characters_of_UTF_16_and_UTF_32;
 
    a_ret_Typemap :
    begin

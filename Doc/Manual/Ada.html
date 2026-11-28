@@ -725,6 +725,17 @@ frees it, and reads one with <tt>Value</tt>.
 </p>
 
 <p>
+A wide character is <tt>Interfaces.C.wchar_t</tt>, and the characters of UTF-16 and of
+UTF-32 are <tt>Interfaces.C.char16_t</tt> and <tt>Interfaces.C.char32_t</tt>.
+Each is passed and returned by value, as a number is, and a pointer to one
+(<tt>const char16_t*</tt>, a string of UTF-16) is <tt>swig.Pointers.char16_t_Pointer</tt>,
+whose package of <tt>Interfaces.C.Pointers</tt> reads it
+(<tt>swig.Pointers.c_char16_t_Pointers.Value</tt>).
+A <tt>#define</tt> of one character with a prefix (<tt>u'c'</tt>, <tt>U'c'</tt>) is a
+<tt>wchar_t</tt> of that position, as SWIG reads every such literal as a wide character.
+</p>
+
+<p>
 The classes which <tt>%array_class</tt> of <tt>carrays.i</tt> makes are made and freed by
 functions of the binding package, in C and in C++, and are used through the pointer which the
 first returns:
