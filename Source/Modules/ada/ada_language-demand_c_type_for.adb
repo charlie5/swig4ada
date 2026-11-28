@@ -4,7 +4,7 @@ separate (ada_Language)
 function demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType) return c_Type.view
 --
 --  The type of the C model which a type of the core names. It is the one which is entered by that name, where there
---  is one. Otherwise the type may be known by another name, of which there are ten kinds, each a step below, tried in
+--  is one. Otherwise the type may be known by another name, of which there are eleven kinds, each a step below, tried in
 --  the order in which they are declared: the first which knows the type gives it, and some then enter it by this name
 --  too, for whatever seeks it so later. Where none does, the type is made, as one which is not known, for the
 --  declaration which is yet to come (a class which is used ahead of its declaration), or to be pruned.
@@ -114,6 +114,39 @@ is
 
       return null;
    end of_the_C_Library;
+
+
+
+   function of_UTF_8 return c_Type.view
+   --
+   --  A character of UTF-8 ('char8_t' of C++20) is a 'char' in Ada, which has no other type for one, so a pointer
+   --  to one, a reference and an array are those of a 'char' too, and a string of them is a string: the type is the
+   --  one which the name gives with 'char' in the place of 'char8_t'. (Until 2026-11-29 it was a type which is not
+   --  known, and what used it was left out.) The core is not told of it as a typedef, as it would then cast an
+   --  argument to a pointer to 'char', which C++ does not take for one to 'char8_t'. A typedef of that name which an
+   --  interface file has (C23 has one, of 'unsigned char') is entered by it, and is found before this.
+   --
+   is
+      Mark     : constant String := "char8_t";
+      the_Type :          c_Type.view;
+   begin
+      if not (         the_Name'Length >= Mark'Length
+              and then the_Name (the_Name'Last - Mark'Length + 1 .. the_Name'Last) = Mark
+              and then (        the_Name'Length = Mark'Length
+                        or else the_Name (the_Name'Last - Mark'Length) = '.'))
+      then
+         return null;
+      end if;
+
+      the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (the_Name'First .. the_Name'Last - Mark'Length) & "char")));
+
+      if not Self.swig_type_Map_of_c_type.contains (+the_Name)
+      then
+         Self.swig_type_Map_of_c_type.insert (+the_Name, the_Type);
+      end if;
+
+      return the_Type;
+   end of_UTF_8;
 
 
 
@@ -388,6 +421,7 @@ is
          in_another_template_Form'Access,
          less_the_outermost_Scope'Access,
          of_the_C_Library        'Access,
+         of_UTF_8                'Access,
          with_what_it_points_to  'Access,
          as_the_Core_resolves_it 'Access,
          by_a_Name_with_Typedefs 'Access,

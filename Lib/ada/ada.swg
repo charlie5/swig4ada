@@ -326,6 +326,18 @@
 %typemap (in)                             char32_t             %{ $1 = ($1_ltype) $input; %}
 %typemap (out)                            char32_t             %{ $result = $1; %}
 
+// - and a character of UTF-8 ('char8_t' of C++20), which Ada has as a 'char'. A pointer to one, a reference and an
+//   array are passed as those of a 'char' are, and are of its own type in the wrapper, as C++ does not take a
+//   pointer to 'char' for one to 'char8_t'.
+
+%typemap (ctype)                          char8_t              "char8_t"
+%typemap (in)                             char8_t              %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            char8_t              %{ $result = $1; %}
+
+%typemap (ctype)                          char8_t *, char8_t [ANY], char8_t [], const char8_t &     "char8_t *"
+%typemap (in)                             char8_t *, char8_t [ANY], char8_t [], const char8_t &     %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            char8_t *, char8_t [ANY], char8_t [], const char8_t &     %{ $result = $1; %}
+
 
 // tbd: use single typemap with multiple types
 //

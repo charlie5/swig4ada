@@ -703,9 +703,10 @@ begin
    the_Type            := Self.demand_c_Type_for (doh_swigType (the_swigType));     -- An unknown type is pruned later.
 
    --  The core takes each character literal with a prefix for a 'wchar_t'. One which is given no other type (a
-   --  '#define') is of the type which its prefix says: 'u'c'' is a 'char16_t' and 'U'c'' a 'char32_t'. The core
-   --  writes the literal with its prefix for this. (Until 2026-11-28 it wrote each as 'L'...'', and such a constant
-   --  was a 'wchar_t' of the same position.)
+   --  '#define') is of the type which its prefix says: 'u'c'' is a 'char16_t', 'U'c'' a 'char32_t', and 'u8'c'' a
+   --  character of UTF-8, which is a 'char' (2026-11-29; it was a 'wchar_t' still). The core writes the literal
+   --  with its prefix for this. (Until 2026-11-28 it wrote each as 'L'...'', and such a constant was a 'wchar_t' of
+   --  the same position.)
    --
    if         the_Type.Name = "wchar_t"
      and then get_Attribute (the_Node, "typefromvalue") /= null
@@ -713,9 +714,10 @@ begin
    then
       declare
          the_Literal : constant String := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
-         its_Type    : constant String := (if    the_Literal'Length > 1 and then the_Literal (the_Literal'First .. the_Literal'First + 1) = "u'" then "char16_t"
-                                           elsif the_Literal'Length > 1 and then the_Literal (the_Literal'First .. the_Literal'First + 1) = "U'" then "char32_t"
-                                           else                                                                                                         "");
+         its_Type    : constant String := (if    the_Literal'Length > 1 and then the_Literal (the_Literal'First .. the_Literal'First + 1) = "u'"  then "char16_t"
+                                           elsif the_Literal'Length > 1 and then the_Literal (the_Literal'First .. the_Literal'First + 1) = "U'"  then "char32_t"
+                                           elsif the_Literal'Length > 2 and then the_Literal (the_Literal'First .. the_Literal'First + 2) = "u8'" then "char"
+                                           else                                                                                                          "");
       begin
          if         its_Type /= ""
            and then Self.swig_type_Map_of_c_type.contains (+its_Type)
