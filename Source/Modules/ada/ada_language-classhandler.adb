@@ -11,7 +11,8 @@ is
    class_Name     : constant String           := +DOH_Pointer (class_Name_Doh);
    new_c_Class    :          c_Type.view;
    Status         :          C.int with Unreferenced;
-   use type C.int;
+   Quiet          :          Logger.Silence (Wanted => Self.is_of_an_imported_Module (N)) with Unreferenced;     -- What there is to say of an imported
+   use type C.int;                                                                                                -- class, its own run said.
    procedure make_the_Class
    --
    --  Makes the class of the C model, or completes one which has been declared ahead.
@@ -160,14 +161,27 @@ is
          --  a class of the module which declared it, whose own binding knows it only as an incomplete class, so
          --  the specification of its package is generated along with those of the module which defines it.
          --
+         --  Where the module which defines it is itself imported, by a third, the package is of that module all the
+         --  same, as its own run made it ('class C;' of 'mod_a', which 'mod_b' defines, is 'mod_b.C' in a module which
+         --  imports 'mod_b' too). (Until 2026-11-28 it was then taken to be of the module which declares it, 'mod_a.C',
+         --  a package which no run writes.)
+         --
          declare
             use type swig_Module.swig_Module_view;
+            the_Module : constant swig_Module.swig_Module_view := Self.current_Module;
          begin
-            if         Self.current_Module = Self.Module_top'Access
+            if         the_Module = Self.Module_top'Access
               and then not Self.Module_top.C.new_c_Types.contains (new_c_Class)
             then
                Self.imported_Classes_defined_here.append (new_c_Class);
                new_c_Class.is_defined_in_main_Module;
+
+            elsif      the_Module /= null
+              and then the_Module /= Self.Module_top 'Access
+              and then the_Module /= Self.Module_core'Access
+              and then not the_Module.C.new_c_Types.contains (new_c_Class)
+            then
+               new_c_Class.is_defined_in (the_Module.Name);
             end if;
          end;
       else
@@ -205,8 +219,8 @@ is
    --
    is
    begin
-      --  Note whether the class declares a virtual member, as the member functions
-      --  of a class in an imported module are not collected.
+      --  Note whether the class declares a virtual member, from its declaration: it is asked of before its members
+      --  are handed on.
       --
       declare
          the_Child : Node_Pointer := first_Child (the_Node);
@@ -565,104 +579,6 @@ is
 
 
 
-   procedure collect_the_Members_of_an_imported_Class
-   --
-   --  The core hands on no member of a class of an imported module, as nothing of that module is wrapped here.
-   --  Its member variables are needed all the same: a class of this module which is derived from it, or has a
-   --  member of it, is laid out by the place and size of each. They are taken from the nodes of the class, as
-   --  'memberVariableHandler' takes one which the core hands on. So are its virtual functions (below). (Until 2026-11-23 such a class was taken to
-   --  have a layout which is not known, and a class derived from it was laid out as GNAT would.)
-   --
-   --
-   --  A node which the core has not handed on is as the parser left it: its type is that of the declaration
-   --  ('int', of 'int *p;' and of 'int f ();'), and its declarator is apart ('p.', 'f().'). The core joins
-   --  them before it calls a handler, and so it is done here, for the time of the call.
-   --
-   is
-      use type DOH_Pointer;
-
-      the_Member : Node_Pointer := first_Child (the_Node);
-      Status     : C.int with Unreferenced;
-      Unused     : C.int with Unreferenced;
-   begin
-      while the_Member /= null
-      loop
-         declare
-            Storage     : constant String      := Attribute (the_Member, "storage");
-            the_Type    : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Member, "type"));
-            the_Decl    : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Member, "decl"));
-            is_Function : constant Boolean     :=          the_Decl /= null
-                                                  and then SwigType_isFunction (SwigType_Pointer (the_Decl)) /= 0;
-         begin
-            if         Attribute (the_Member, "nodeType") = "cdecl"
-              and then Attribute (the_Member, "sym:name") /= ""
-              and then Attribute (the_Member, "feature:ignore") = ""     -- An ignored member is added with the hidden ones.
-              and then Attribute (the_Member, "feature:extend") = ""
-              and then the_Type /= null
-              and then ada.Strings.fixed.Index (Storage, "static")  = 0
-              and then ada.Strings.fixed.Index (Storage, "typedef") = 0
-              and then ada.Strings.fixed.Index (Storage, "friend")  = 0
-              and then ada.Strings.fixed.Index (Storage, "extern")  = 0
-            then
-               declare
-                  the_whole_Type : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (the_Type));
-               begin
-                  if the_Decl /= null
-                  then
-                     DohIncref (the_Decl);                                   -- It is taken from the node below, and put back.
-                     SwigType_push (the_whole_Type, String_Pointer (the_Decl));
-                  end if;
-
-                  DohIncref (the_Type);
-
-                  if not is_Function
-                  then
-                     Unused := DohSetattr (DOH_Pointer (the_Member), DOH_Pointer (to_Doh ("type")), DOH_Pointer (the_whole_Type));
-                     Unused := DohDelattr (DOH_Pointer (the_Member), DOH_Pointer (to_Doh ("decl")));
-
-                     Status := Self.memberVariableHandler (the_Member);
-
-                     if the_Decl /= null
-                     then
-                        Unused := DohSetattr (DOH_Pointer (the_Member), DOH_Pointer (to_Doh ("decl")), the_Decl);
-                     end if;
-
-                  elsif is_declared_Virtual (the_Member)
-                  then
-                     --  A virtual function is collected too, with no function of the wrapper: a function of this module
-                     --  which overrides it must have its parameter and result types, which may be written otherwise in
-                     --  C++ and be the same (see the transformer). The other member functions are not needed here.
-                     --
-                     if SwigType_isqualifier (the_whole_Type) /= 0
-                     then
-                        declare
-                           Qualifier : constant String_Pointer := SwigType_pop (the_whole_Type) with Unreferenced;
-                        begin
-                           null;
-                        end;
-                     end if;
-
-                     declare
-                        the_Function : constant SwigType_Pointer := SwigType_pop_function (the_whole_Type) with Unreferenced;
-                     begin
-                        null;
-                     end;
-
-                     Unused := DohSetattr (DOH_Pointer (the_Member), DOH_Pointer (to_Doh ("type")), DOH_Pointer (the_whole_Type));
-                     Status := Self.memberFunctionHandler (the_Member);
-                  end if;
-
-                  Unused := DohSetattr (DOH_Pointer (the_Member), DOH_Pointer (to_Doh ("type")), the_Type);
-               end;
-            end if;
-         end;
-
-         the_Member := next_Sibling (the_Member);
-      end loop;
-   end collect_the_Members_of_an_imported_Class;
-
-
-
 begin
    indent_Log;
    dlog (+"");
@@ -716,33 +632,35 @@ begin
    Self.virtuals_placed_upto := null;
    Self.destructor_is_Bound  := False;
 
-   Status := swigMod.Language.item (Self.all).classHandler (the_Node);     -- Process all class members.
-
-   declare
-      use type swig_Module.swig_Module_view;
-   begin
-      if Self.current_Module /= Self.Module_top'Access
-      then
-         collect_the_Members_of_an_imported_Class;
-      end if;
-   end;
-
-   add_hidden_Virtuals (Self, before => null);                             -- Those which follow the last member function.
-
-   add_hidden_Members (Self, before => null);                              -- Those which follow the last member.
-
-   bind_constructors_of_abstract_Class (Self, the_Node);
-
-   --  That step makes the constructor of a concrete class from a node of its own, which is of no module, and leaves
-   --  it the current node, of which 'current_Module' is worked out. The steps which follow ask which module they are
-   --  in, so the class is made the current node again. (Until 2026-11-24 it was not, and a second base of an abstract
-   --  class was given no 'as_<base>', as the class was taken for one of another module.)
+   --  The members of a class of an imported module are handed on as those of a class of the module itself are, for
+   --  the model, and what is written of them is thrown away (see 'begin_the_Model_alone').
    --
-   Self.current_c_Node := doh_Node (the_Node);
-   locate (doh_Node (the_Node));
+   declare
+      Kept : a_Modelling;
+   begin
+      begin_the_Model_alone (Self, of_Node => the_Node, Kept => Kept);
 
-   bind_the_Director                   (Self, the_Node);
-   bind_other_base_Classes             (Self, the_Node);
+      Status := swigMod.Language.item (Self.all).classHandler (the_Node);     -- Process all class members.
+
+      add_hidden_Virtuals (Self, before => null);                             -- Those which follow the last member function.
+
+      add_hidden_Members (Self, before => null);                              -- Those which follow the last member.
+
+      bind_constructors_of_abstract_Class (Self, the_Node);
+
+      --  That step makes the constructor of a concrete class from a node of its own, which is of no module, and leaves
+      --  it the current node, of which 'current_Module' is worked out. The steps which follow ask which module they are
+      --  in, so the class is made the current node again. (Until 2026-11-24 it was not, and a second base of an abstract
+      --  class was given no 'as_<base>', as the class was taken for one of another module.)
+      --
+      Self.current_c_Node := doh_Node (the_Node);
+      locate (doh_Node (the_Node));
+
+      bind_the_Director                   (Self, the_Node);
+      bind_other_base_Classes             (Self, the_Node);
+
+      end_the_Model_alone (Self, Kept);
+   end;
 
    --  new ...
    --

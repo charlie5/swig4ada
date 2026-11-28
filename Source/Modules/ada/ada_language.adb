@@ -320,6 +320,174 @@ is
 
 
 
+   --  An imported module is known as its own run knew it.
+   --
+   --  The core hands on little of an imported module: its types, and its classes with no member. The module needs more,
+   --  as what it writes of its own declarations depends on those of the imported module: the record of a class which is
+   --  derived from an imported class is laid out from the members of that class, an array is of a length which a constant
+   --  of the imported module may give, and a function which overrides one of an imported class is written as that one
+   --  is, which depends on the view which each package of the imported module has of the others, and so on every
+   --  declaration of every one of them. A declaration of an imported module is therefore handed on as one of the module
+   --  itself is, to the same handlers, so that the model is the same, and what they write of it is thrown away:
+   --  nothing of an imported module is in the wrapper of this one, and what there is to say of it was said in its own
+   --  run. (Until 2026-11-28 the member variables and the virtual functions of an imported class were collected by a
+   --  step of the class handler, and nothing else: see 'Doc/Ada/design/generated-output.md'.)
+   --
+   type a_Modelling is     -- What is kept while a declaration of an imported module is handed on.
+      record
+         is_Begun      : Boolean := False;
+         was_Importing : C.int   := 0;
+         the_Wrappers  : swig_Core.Pointers.File_Pointer;
+         the_Ada       : swig_Core.Pointers.File_Pointer;
+         a_Header      : swig_Core.Pointers.File_Pointer;     -- Which takes the place of the header, and is thrown away.
+      end record;
+
+   function  module_of             (Self : access Item;   the_Node : in doh_Node) return swig_Module.swig_Module_view;
+   function  is_of_an_imported_Module
+                                   (Self : access Item;   the_Node : in Node_Pointer) return Boolean;
+
+   procedure begin_the_Model_alone (Self : access Item;   of_Node : in     Node_Pointer;
+                                                          Kept    :    out a_Modelling);
+   procedure end_the_Model_alone   (Self : access Item;   Kept    : in out a_Modelling);
+
+   function  is_Modelled           (Self : access Item) return Boolean;
+   function  symbol_Scope          (Self : access Item) return DOHs.const_String_or_char_ptr.Item;
+
+
+
+   function is_of_a_nameless_Import (the_Node : in Node_Pointer) return Boolean
+   --
+   --  Whether the declaration is of a file which is imported with no module name ('%import "shapes.h"').
+   --
+   is
+      the_Parent : Node_Pointer := parent_Node (the_Node);
+   begin
+      while the_Parent /= null
+      loop
+         if Attribute (the_Parent, "nodeType") = "import"
+         then
+            return Attribute (the_Parent, "module") = "";
+         end if;
+
+         the_Parent := parent_Node (the_Parent);
+      end loop;
+
+      return False;
+   end is_of_a_nameless_Import;
+
+
+
+   function is_of_an_imported_Module (Self : access Item;   the_Node : in Node_Pointer) return Boolean
+   --
+   --  Whether the declaration is of a module which this one imports, and which has a binding of its own.
+   --
+   is
+      use type swig_Module.swig_Module_view;
+      the_Module : constant swig_Module.swig_Module_view := Self.module_of (doh_Node (the_Node));
+   begin
+      return          the_Module /= null     -- A node which the module has made itself is of none.
+             and then the_Module /= Self.Module_top 'Access
+             and then the_Module /= Self.Module_core'Access;
+   end is_of_an_imported_Module;
+
+
+
+   procedure begin_the_Model_alone (Self : access Item;   of_Node : in     Node_Pointer;
+                                                          Kept    :    out a_Modelling)
+   --
+   --  Where the declaration is of an imported module, has the core hand it on, and what it holds, as it does those of
+   --  the module itself, and has what is written of them thrown away: what the module writes ('f_Wrappers', 'f_Ada'),
+   --  what the core writes into the header (the code of a function which '%extend' adds), and the fragments, which
+   --  the core is told not to emit, as one which is emitted is emitted once, and would be lost to the module itself.
+   --  It does nothing within another such.
+   --
+   is
+   begin
+      Kept := (others => <>);
+
+      if        Self.only_the_Model
+        or else not Self.is_of_an_imported_Module (of_Node)
+        or else is_of_a_nameless_Import (of_Node)     -- Of which the module which imports it binds the types alone, in its own run too.
+      then
+         return;
+      end if;
+
+      Kept := (is_Begun      => True,
+               was_Importing => swigMod.ImportMode,
+               the_Wrappers  => Self.f_Wrappers,
+               the_Ada       => Self.f_Ada,
+               a_Header      => swig_Core.Pointers.File_Pointer (-("")));
+
+      Self.only_the_Model := True;
+      Self.f_Wrappers     := swig_Core.Pointers.File_Pointer (-(""));
+      Self.f_Ada          := swig_Core.Pointers.File_Pointer (-(""));
+      swigMod.ImportMode  := 0;
+
+      swig_register_FileByName (const_String (-"header"), Kept.a_Header);
+      Swig_fragment_suspend (1);
+
+      Logger.be_Silent (True);     -- The log of the module, its warnings,
+      Swig_error_silent (1);       -- and those of the core.
+   end begin_the_Model_alone;
+
+
+
+   procedure end_the_Model_alone (Self : access Item;   Kept : in out a_Modelling)
+   is
+   begin
+      if not Kept.is_Begun
+      then
+         return;
+      end if;
+
+      Swig_error_silent (0);
+      Logger.be_Silent (False);
+
+      Swig_fragment_suspend (0);
+      swig_register_FileByName (const_String (-"header"), Self.f_Header);
+
+      DohDelete (DOH_Pointer (Kept.a_Header));
+      DohDelete (DOH_Pointer (Self.f_Wrappers));
+      DohDelete (DOH_Pointer (Self.f_Ada));
+
+      swigMod.ImportMode  := Kept.was_Importing;
+      Self.f_Ada          := Kept.the_Ada;
+      Self.f_Wrappers     := Kept.the_Wrappers;
+      Self.only_the_Model := False;
+
+      Kept.is_Begun := False;
+   end end_the_Model_alone;
+
+
+
+   function is_Modelled (Self : access Item) return Boolean
+   --
+   --  Whether the whole of the model of the current declaration is made: it is of the module which is being generated,
+   --  or of an imported module and handed on for its model.
+   --
+   is
+      use type swig_Module.swig_Module_view;
+   begin
+      return        Self.only_the_Model
+            or else Self.current_Module = Self.Module_top'Access;
+   end is_Modelled;
+
+
+
+   function symbol_Scope (Self : access Item) return DOHs.const_String_or_char_ptr.Item
+   --
+   --  The scope of the language's table of symbols which the current declaration is entered in: that of the module, or
+   --  one of its own for each imported module. A declaration of the module is then not taken for one which an imported
+   --  module has by the same name (two modules may each declare what a header holds), and is not left out for it.
+   --
+   is
+   begin
+      return DOHs.const_String_or_char_ptr.Item (to_Doh (if Self.only_the_Model then "imported " & to_String (Self.current_Module.Name)
+                                                                                 else ""));
+   end symbol_Scope;
+
+
+
    procedure move_what_cannot_be_copied (Self : access Item;   the_Parameters : in ParmList_Pointer);     -- (Below, with what asks whether C++ constructs a class.)
    function  passed_by_Value            (the_Parameter : in Node_Pointer;   the_Object : in String) return String;
    procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer);
@@ -535,7 +703,7 @@ is
       dlog (+"");
       dlog (+"'nativeDirective'");
 
-      if Self.addSymbol (wrap_Name, the_Node) = 0
+      if Self.addSymbol (wrap_Name, the_Node, Self.symbol_Scope) = 0
       then
          return SWIG_ERROR;
       end if;
@@ -1156,12 +1324,79 @@ is
             new_Variable.link_Symbol := +full_Name;
          end if;
 
-         Self.Module_top.C.new_c_Variables.append (new_Variable);
+         Self.current_Module.C.new_c_Variables.append (new_Variable);     -- Of the module which declares it, which may be an imported one.
 
          unindent_Log;
          return SWIG_OK;
       end;
    end globalVariableHandler;
+
+
+
+   overriding
+   function importDirective (Self : access Item;
+                             N    : in     Node_Pointer) return C.int
+   --
+   --  A module which is imported is known from the first of its declarations which is met. One which has none that is
+   --  bound is made known here, once its file has been walked, so that it follows the modules which it imports in turn,
+   --  as each must be transformed after those: every imported module is then known, as its own run knew it.
+   --
+   is
+      Status : constant C.int  := swigMod.Language.item (Self.all).importDirective (N);
+      Name   : constant String := Attribute (N, "module");
+   begin
+      if Name /= ""
+      then
+         declare
+            the_Module : constant swig_Module.swig_Module_view := Self.demand_Module (+Name) with Unreferenced;
+         begin
+            null;
+         end;
+      end if;
+
+      return Status;
+   end importDirective;
+
+
+
+   overriding
+   function cDeclaration (Self : access Item;
+                          N    : in     Node_Pointer) return C.int
+   --
+   --  A function or a variable of an imported module, of no class, is handed on for its model, as a member of an
+   --  imported class is (see 'begin_the_Model_alone'): a function is of the 'Binding' package of its module, whose
+   --  context it is part of, and the value of a constant variable may be named by a declaration of this module.
+   --
+   is
+      Kept   : a_Modelling;
+      Status : C.int;
+   begin
+      begin_the_Model_alone (Self, of_Node => N, Kept => Kept);
+      Status := swigMod.Language.item (Self.all).cDeclaration (N);
+      end_the_Model_alone (Self, Kept);
+
+      return Status;
+   end cDeclaration;
+
+
+
+   overriding
+   function constantDirective (Self : access Item;
+                               N    : in     Node_Pointer) return C.int
+   --
+   --  So is a constant of an imported module ('#define', '%constant'), whose value a declaration of this module may
+   --  name: the length of an array, the value of another constant.
+   --
+   is
+      Kept   : a_Modelling;
+      Status : C.int;
+   begin
+      begin_the_Model_alone (Self, of_Node => N, Kept => Kept);
+      Status := swigMod.Language.item (Self.all).constantDirective (N);
+      end_the_Model_alone (Self, Kept);
+
+      return Status;
+   end constantDirective;
 
 
 
@@ -1173,6 +1408,7 @@ is
       doh_swig_Type : SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Node, "enumtype"));
       new_c_Enum    : c_Type.view;
       Status        : C.int with Unreferenced;
+      Quiet         : Logger.Silence (Wanted => Self.is_of_an_imported_Module (N)) with Unreferenced;     -- What there is to say of it, its own run said.
    begin
       indent_Log;
       dlog (+"");
@@ -1378,8 +1614,14 @@ is
                the_Literal := next_Sibling (the_Literal);
             end loop;
          end;
-      else
-         Status := swigMod.Language.item (Self.all).enumDeclaration (the_Node);     -- Process each enum element (ie the enum literals).
+      else   -- Those of an enumeration of an imported module are handed on too, for their values (see 'begin_the_Model_alone').
+         declare
+            Kept : a_Modelling;
+         begin
+            begin_the_Model_alone (Self, of_Node => the_Node, Kept => Kept);
+            Status := swigMod.Language.item (Self.all).enumDeclaration (the_Node);     -- Process each enum element (ie the enum literals).
+            end_the_Model_alone (Self, Kept);
+         end;
       end if;
 
       --  new ...
@@ -2176,8 +2418,8 @@ is
          --
          if         Self.in_cpp_Mode
            and then (has_virtual_Base or else is_of_a_type_Extension)
-           and then not check_Attribute (the_Node, "access", "private")     -- No wrapper is made for a private member,
-           and then Self.current_Module = Self.Module_top'Access            -- nor for one of a class of an imported module.
+           and then not check_Attribute (the_Node, "access", "private")     -- No wrapper is made for a private member.
+           and then Self.is_Modelled
          then
             declare
                Status : C.int with Unreferenced;
@@ -2222,7 +2464,7 @@ is
       --
       elsif      Self.is_smart_Pointer /= 0
         and then Attribute (the_Node, "feature:extend") = ""
-        and then Self.current_Module = Self.Module_top'Access
+        and then Self.is_Modelled
         and then (         parent_Node (the_Node) = null
                   or else ada.Strings.fixed.Index (Attribute (parent_Node (the_Node), "name"), "std::") /= 1)
       then
@@ -2246,7 +2488,7 @@ is
       --
       elsif      Self.is_smart_Pointer /= 0
         and then Attribute (the_Node, "feature:extend") /= ""
-        and then Self.current_Module = Self.Module_top'Access
+        and then Self.is_Modelled
       then
          warn (not_Bound,   "Unable to bind the variable '" & to_String (variable_Name) & "', which '%extend' adds to class '"
                           & Attribute (Self.getCurrentClass, "allocate:smartpointerpointeeclassname")
@@ -2261,7 +2503,7 @@ is
       --
       elsif      Self.is_smart_Pointer = 0
         and then Attribute (the_Node, "feature:extend") /= ""
-        and then Self.current_Module = Self.Module_top'Access
+        and then Self.is_Modelled
       then
          declare
             Status : C.int with Unreferenced;
@@ -2316,7 +2558,7 @@ is
       --
       if        not Self.in_cpp_Mode
         or else Self.getCurrentClass = null
-        or else Self.current_Module /= Self.Module_top'Access
+        or else not Self.is_Modelled
         or else Attribute (the_Node, "access") in "private" | "protected"
       then
          unindent_Log;
@@ -2463,7 +2705,7 @@ is
             end if;
          end if;
 
-         Self.Module_top.C.new_c_Variables.append (new_Variable);
+         Self.current_Module.C.new_c_Variables.append (new_Variable);     -- Of the module which declares it, which may be an imported one.
       end;
 
       unindent_Log;
@@ -3108,7 +3350,7 @@ is
       parent_Found :          Boolean       := False;
    begin
       if        not Self.in_cpp_Mode
-        or else Self.current_Module /= Self.Module_top'Access
+        or else not Self.is_Modelled
         or else get_Attribute (the_Class, "bases") = null
       then
          return;
@@ -5317,12 +5559,22 @@ is
 
    function current_Module (Self : access Item) return swig_Module.swig_Module_view
    is
+   begin
+      return Self.module_of (Self.current_c_Node);
+   end current_Module;
+
+
+
+   function module_of (Self : access Item;   the_Node : in doh_Node) return swig_Module.swig_Module_view
+   --
+   --  The module which the declaration is of: that of the '%import' which it is within, or the module itself.
+   --
+   is
       the_Module : swig_Module.swig_Module_view;
    begin
-      if Self.current_c_Node /= null
+      if the_Node /= null
       then
          declare
-            the_Node         : doh_Node  renames Self.current_c_Node;
             the_Parent       : doh_Node  :=      parent_Node (the_Node);
             parent_node_Type : unbounded_String;
          begin
@@ -5335,15 +5587,17 @@ is
                   declare
                      parent_module_Name : constant String := Attribute (the_Parent, "module");
                   begin
-                     if parent_module_Name = ""
-                     then   -- A file imported without a module name has no binding of its own in which its
-                            -- declarations could be found, so they are bound along with those of the main module.
-                        the_Module := Self.Module_top'Access;
-                     else
+                     if parent_module_Name /= ""
+                     then
                         the_Module := Self.demand_Module (+parent_module_Name);
+                        exit;
                      end if;
 
-                     exit;
+                     --  A file imported without a module name has no binding of its own in which its declarations could
+                     --  be found, so they are bound along with those of the module which imports it: the main module, or
+                     --  an imported one, which is sought further up. (Until 2026-11-28 it was the main module always, so
+                     --  that a type of such a file was of another module in a run which imports its module than in its
+                     --  module's own.)
                   end;
 
                elsif parent_node_Type = "top"
@@ -5361,7 +5615,7 @@ is
       end if;
 
       return the_Module;
-   end current_Module;
+   end module_of;
 
 
 
@@ -5960,6 +6214,14 @@ is
    begin
       return Self.Module_top.Ada.Package_top;
    end main_Package;
+
+
+
+   function top_Package_of (Self : access Item;   the_Module : in unbounded_String) return ada_Package.view
+   is
+   begin
+      return Self.demand_Module (the_Module).Ada.Package_top;
+   end top_Package_of;
 
 
 

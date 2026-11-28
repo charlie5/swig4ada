@@ -1,8 +1,7 @@
 with
      ada.Text_IO,
      ada.Strings.fixed,
-     ada.Environment_Variables,
-     ada.Finalization;
+     ada.Environment_Variables;
 
 package body Logger
 is
@@ -172,6 +171,30 @@ is
          Silences := Silences - 1;
       end if;
    end be_Silent;
+
+
+
+   overriding
+   procedure Initialize (Self : in out Silence)
+   is
+   begin
+      if Self.Wanted
+      then
+         be_Silent (True);
+      end if;
+   end Initialize;
+
+
+
+   overriding
+   procedure Finalize (Self : in out Silence)
+   is
+   begin
+      if Self.Wanted
+      then
+         be_Silent (False);
+      end if;
+   end Finalize;
 
 
 

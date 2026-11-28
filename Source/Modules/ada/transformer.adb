@@ -803,11 +803,13 @@ is
 
                            --  A class which is declared in an imported module, and defined in the main module, has its
                            --  package in the main module. The imported module declares the name as an incomplete class.
+                           --  So has one which another imported module defines its package in that module.
                            --
                            new_ada_Package  : constant ada_package.view
                              := ada_Package.new_ada_Package (name   => to_String (to_ada_Identifier (the_c_Type.Name)),
-                                                             parent => (if the_c_Type.is_defined_in_main_Module then Self.main_Package
-                                                                                                                else Result.Package_top));
+                                                             parent => (if    the_c_Type.is_defined_in_main_Module then Self.main_Package
+                                                                        elsif the_c_Type.defining_Module /= ""     then Self.top_Package_of (the_c_Type.defining_Module)
+                                                                        else                                            Result.Package_top));
 
                            new_ada_Record   : constant ada_Type.composite.a_record.view
                              := ada_Type.composite.a_record.new_Item (new_ada_Package,

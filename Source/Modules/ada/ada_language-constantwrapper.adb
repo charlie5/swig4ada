@@ -711,7 +711,7 @@ begin
    begin
       freshen_current_module_Package (Self, the_Node);
 
-      if Self.addSymbol (-the_Name, the_Node) = 0
+      if Self.addSymbol (-the_Name, the_Node, Self.symbol_Scope) = 0
       then
          return SWIG_ERROR;
       end if;

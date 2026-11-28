@@ -171,6 +171,9 @@ is
    function  is_defined_in_main_Module (Self : access Item) return Boolean;     -- True for a class declared in an imported module
    procedure is_defined_in_main_Module (Self : access Item);                    -- and defined in the module which imports it.
 
+   function  defining_Module      (Self : access Item) return unbounded_String;     -- The name of the imported module which defines a class that
+   procedure is_defined_in        (Self : access Item;   the_Module : in unbounded_String);     -- another module declares; null where there is none.
+
    function  ultimate_base_Type     (Self : access Item) return c_Type.view;
    function  is_ultimately_Unsigned (Self : access Item) return Boolean;
 
@@ -446,6 +449,7 @@ private
          resolved_Type     :        c_Type.view;                           -- todo: Move this to 'Unknown' variant.
          Ignore            :        Boolean    := False;
          defined_in_main_Module :   Boolean    := False;
+         defining_Module   :        unbounded_String;
 
          case c_type_Kind is
             when array_Type =>

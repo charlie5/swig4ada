@@ -1051,6 +1051,8 @@ package swig_Core.Binding is
 
    procedure Swig_fragment_emit (name : in swig_Core.Pointers.String_Pointer);
 
+   procedure Swig_fragment_suspend (suspended : in Interfaces.C.int);
+
    function Swig_extend_hash return swig_Core.Pointers.Hash_Pointer;
 
    procedure Swig_extend_merge
@@ -1706,6 +1708,7 @@ private
      (C, Swig_typemap_attach_parms, "Ada_Swig_typemap_attach_parms");
    pragma Import (C, Swig_fragment_register, "Ada_Swig_fragment_register");
    pragma Import (C, Swig_fragment_emit, "Ada_Swig_fragment_emit");
+   pragma Import (C, Swig_fragment_suspend, "Ada_Swig_fragment_suspend");
    pragma Import (C, Swig_extend_hash, "Ada_Swig_extend_hash");
    pragma Import (C, Swig_extend_merge, "Ada_Swig_extend_merge");
    pragma Import

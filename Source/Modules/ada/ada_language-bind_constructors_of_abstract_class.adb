@@ -107,7 +107,7 @@ begin
    if        not Self.in_cpp_Mode
      or else the_Abstracts = null
      or else DohLen (the_Abstracts) = 0
-     or else Self.current_Module /= Self.Module_top'Access                 -- The wrapper of an imported module is not written here.
+     or else not Self.is_Modelled
      or else get_Attribute (the_Class, "allocate:private_destructor") /= null
      or else get_Attribute (the_Class, "allocate:nonew")              /= null
      or else get_Attribute (the_Class, "feature:notabstract")         /= null     -- The core has given it its constructors.

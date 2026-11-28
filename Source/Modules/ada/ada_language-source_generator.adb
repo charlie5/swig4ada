@@ -29,6 +29,7 @@ with a_Namespace,
      ada.Strings.unbounded.Hash,
      ada.Strings.Hash,
      ada.Exceptions,
+     ada.Environment_Variables,
      ada.Text_IO,
      pointer_Hash;
 
@@ -113,6 +114,11 @@ is
    Unmade    : ada_Package.Vector;     -- say of their neighbours (see 'origin_Package'), and those of them which could not be made.
 
    the_Language   : access ada_Language.item;     -- That whose specs are being generated (see 'generate').
+
+   is_Surveying   : Boolean := False;     -- The spec which is being made is of a package of an imported module, and is not written
+                                          -- (see 'survey').
+   survey_Folder  : unbounded_String;     -- Where such a spec is written all the same, for the check of the suite that this run
+                                          -- knows an imported module as its own run did ('SWIG4ADA_IMPORTED_SPECS').
 
    the_Dependence : ada_Dependence.item;     -- Of the packages on each other, which each of them asks of as its spec is made.
    Known     : String_Vectors.Vector;  -- The qualified name of every package of the modules, in lower case (see 'generate').
@@ -1210,11 +1216,10 @@ is
 
 
 
-   procedure emit_Spec (the_Package      : access ada_Package.item'Class;
-                        in_cpp_Mode      : in     Boolean;
-                        with_IC_Pointers : in     Boolean;
-                        the_ada_Lang     : access ada_Language.item;
-                        is_Written       : in     Boolean := True);
+   procedure survey (the_Package : in ada_Package.view;   with_IC_Pointers : in Boolean := True);
+   --
+   --  Makes the spec of a package of an imported module, once, for the context which that gives the package, and does
+   --  not write it (the body is below, after the procedures which make a spec).
 
 
 
@@ -1228,15 +1233,11 @@ is
    --  that one. (Until 2026-11-25 each package chose for itself, and the specs of tinyxml2's nodes did not compile.)
    --
    --  The origin may be a function of a class of an imported module, whose spec is not made in this run: it was made
-   --  when its own module was generated. Its spec is then made here too, and not written, so that the package says of
-   --  its neighbours what this run knows it to say. (Until 2026-11-28 the origin of such an override was not known,
-   --  the override chose its own view, and where that was another the spec of a class which overrides a function of
-   --  an imported base class did not compile.)
-   --
-   --  This run knows less of an imported class than its own run did: its member variables and its virtual functions
-   --  are collected, and no other member. Where the view which its package has of another hangs on a member which is
-   --  not collected (a constructor, or a function which is not virtual, that takes an enumeration of the other class),
-   --  the override is still written otherwise than its origin (see the known faults).
+   --  when its own module was generated. Its spec is then made here too, and not written ('survey'), so that the
+   --  package says of its neighbours what it said then: this run has the model of an imported module which its own
+   --  run had (see 'begin_the_Model_alone' of the module body), so the spec is the same. (Until 2026-11-28 the origin
+   --  of such an override was not known, the override chose its own view, and where that was another the spec of a
+   --  class which overrides a function of an imported base class did not compile.)
    --
    is
       the_Origin : access ada_Subprogram.item'Class := the_Subprogram;
@@ -1267,23 +1268,7 @@ is
             return null;
          end if;
 
-         if not Surveyed.contains (the_Package)
-         then
-            Surveyed.append (the_Package);     -- Ahead of the making of it, so that it is made once.
-
-            begin
-               Logger.be_Silent (True);     -- Its warnings were given when its own module was generated.
-               emit_Spec (the_Package, the_Language.in_cpp_Mode, with_IC_Pointers => True, the_ada_Lang => the_Language, is_Written => False);
-               Logger.be_Silent (False);
-            exception
-               when Error : others =>
-                  Logger.be_Silent (False);
-                  Unmade.append (the_Package);     -- Nothing is known of it, and the override chooses for itself, as it did.
-
-                  dlog (  "'origin_Package': the spec of '" & to_String (the_Package.qualified_Name)
-                        & "' could not be made: " & ada.Exceptions.Exception_Information (Error));
-            end;
-         end if;
+         survey (the_Package);
 
          return (if Unmade.contains (the_Package) then null else the_Package);
       end;
@@ -2011,14 +1996,24 @@ is
 
    procedure write_Spec (for_Package : in unbounded_String;
                          Source      : in unbounded_String)
+   --
+   --  The spec of a package of an imported module is not written: it was, by the run of its own module. It is made for
+   --  what it says of the other packages alone (see 'survey'), and is written only where the suite asks to see it.
+   --
    is
       use swigMod.Binding;
 
-      output_Directory : unbounded_String := +SWIG_output_directory.all'Access;
+      output_Directory : unbounded_String := (if is_Surveying then survey_Folder else +SWIG_output_directory.all'Access);
       lowcase_Name     : unbounded_String := for_Package;
       the_File         : ada.Text_IO.File_type;
 
    begin
+      if         is_Surveying
+        and then survey_Folder = ""
+      then
+         return;
+      end if;
+
       if output_Directory = ""
       then
          append (output_Directory,  ".");
@@ -2051,8 +2046,7 @@ is
    procedure emit_Spec (the_Package      : access ada_Package.item'Class;
                         in_cpp_Mode      : in     Boolean;
                         with_IC_Pointers : in     Boolean;
-                        the_ada_Lang     : access ada_Language.item;
-                        is_Written       : in     Boolean := True)
+                        the_ada_Lang     : access ada_Language.item)
    is
       use ada_subprogram.Vectors,
           ada_Type      .Vectors,
@@ -2751,7 +2745,8 @@ is
             end loop;
          end;
 
-         if the_Context.Withs (the_ada_Lang.Package_swig_std_strings)
+         if         the_Context.Withs (the_ada_Lang.Package_swig_std_strings)
+           and then not is_Surveying     -- A spec of an imported module is in the care of the wrapper of that module.
          then   -- The wrapper must then hold the functions which that package imports (see 'top').
             the_ada_Lang.uses_std_Strings := True;
          end if;
@@ -3492,11 +3487,8 @@ is
 
       append (spec_Source,  NL & NL & "end " & the_Package.qualified_Name & ";");
 
-      if is_Written     -- That of a package of an imported module is made for what it says of its neighbours alone ('origin_Package').
-      then
-         write_Spec (for_Package => the_Package.qualified_Name,
-                     Source      => spec_Source);
-      end if;
+      write_Spec (for_Package => the_Package.qualified_Name,
+                  Source      => spec_Source);
    end emit_Spec;
 
 
@@ -3829,6 +3821,45 @@ is
 
 
 
+   procedure survey (the_Package : in ada_Package.view;   with_IC_Pointers : in Boolean := True)
+   is
+      was_Surveying : constant Boolean := is_Surveying;     -- The spec of one such package may ask for that of another.
+   begin
+      if Surveyed.contains (the_Package)
+      then
+         return;
+      end if;
+
+      Surveyed.append (the_Package);     -- Ahead of the making of it, so that it is made once.
+
+      Logger.be_Silent (True);           -- Its warnings were given when its own module was generated.
+      is_Surveying := True;
+
+      emit_Spec (the_Package, the_Language.in_cpp_Mode, with_IC_Pointers => with_IC_Pointers, the_ada_Lang => the_Language);
+
+      if         survey_Folder /= ""     -- The specs which go with that of a class, for the suite to see.
+        and then the_Package.cpp_class_Type /= null
+      then
+         emit_pointer_Spec  (the_Package);
+         emit_guard_Spec    (the_Package);
+         emit_director_Spec (the_Package,  the_ada_Lang => the_Language);
+      end if;
+
+      is_Surveying := was_Surveying;
+      Logger.be_Silent (False);
+
+   exception
+      when Error : others =>
+         is_Surveying := was_Surveying;
+         Logger.be_Silent (False);
+         Unmade.append (the_Package);     -- Nothing is known of it, and an override of one of its functions chooses for itself.
+
+         dlog (  "'survey': the spec of '" & to_String (the_Package.qualified_Name)
+               & "' could not be made: " & ada.Exceptions.Exception_Information (Error));
+   end survey;
+
+
+
    procedure generate (Self : access ada_Language.item)
    is
    begin
@@ -3836,6 +3867,11 @@ is
       the_Dependence.clear;
 
       the_Language := Self;
+
+      if ada.Environment_Variables.exists ("SWIG4ADA_IMPORTED_SPECS")
+      then
+         survey_Folder := +ada.Environment_Variables.Value ("SWIG4ADA_IMPORTED_SPECS");
+      end if;
 
       for each_Package of Self.c_namespace_Map_of_ada_Package
       loop
@@ -3904,6 +3940,24 @@ is
             emit_director_Spec (the_Package,  the_ada_Lang => Self);
          end;
       end loop;
+
+      --  For the suite: the spec of each class of the imported modules, as this run knows it.
+      --
+      if survey_Folder /= ""
+      then
+         for each_Module of Self.new_Modules
+         loop
+            survey (each_Module.Ada.Package_top,              with_IC_Pointers => False);
+            survey (each_Module.Ada.Package_binding,          with_IC_Pointers => False);
+            survey (each_Module.Ada.Package_pointers,         with_IC_Pointers => True);
+            survey (each_Module.Ada.Package_pointer_pointers, with_IC_Pointers => True);
+
+            for each_Package of each_Module.Ada.new_Packages
+            loop
+               survey (each_Package);
+            end loop;
+         end loop;
+      end if;
    end generate;
 
 

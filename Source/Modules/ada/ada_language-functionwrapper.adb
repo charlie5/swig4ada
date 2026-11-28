@@ -16,12 +16,13 @@ is
 begin
    Self.current_c_Node := doh_Node (the_Node);     -- By which the current module is known.
 
-   if         Self.current_Module /= null
+   if         Self.current_Module /= null     -- A node which the module has made itself is of none.
      and then Self.current_Module /= Self.Module_top'Access
      and then Self.current_Module /= Self.Module_core'Access
+     and then not Self.only_the_Model
    then
-      --  Nothing of an imported module is wrapped here. The virtual functions of its classes are given to their
-      --  handler all the same, for the model (see the class handler), which brings them to this point.
+      --  A function of an imported module is wrapped where it is handed on for its model, and what is written of it is
+      --  then thrown away (see 'begin_the_Model_alone'). One which comes here otherwise ('%native') is passed over.
       --
       return SWIG_OK;
    end if;
@@ -66,7 +67,7 @@ begin
          --  a protected 's'). The later of the two is left out. (Until 2026-11-23 the core's error ended the run.)
          --
          declare
-            Other : constant Node_Pointer := Self.symbolLookup (String_Pointer (get_Attribute (the_Node, "sym:name")));
+            Other : constant Node_Pointer := Self.symbolLookup (String_Pointer (get_Attribute (the_Node, "sym:name")), Self.symbol_Scope);
          begin
             if         Other /= null
               and then Other /= the_Node
@@ -78,7 +79,8 @@ begin
          end;
 
          if Self.addSymbol (String_Pointer (get_Attribute (the_Node, "sym:name")),
-                            the_Node) = 0
+                            the_Node,
+                            Self.symbol_Scope) = 0
          then
             unindent_Log;
             return SWIG_ERROR;

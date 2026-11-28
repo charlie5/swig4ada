@@ -46,6 +46,7 @@ is
                                             import_Convention => Unknown,
                                             Ignore            => False,
                                             defined_in_main_Module => False,
+                                            defining_Module        => <>,
                                             pointee_Type      => base_Type,
                                             resolved_Type     => null));
    end virtual_class_Pointer_construct;
@@ -73,6 +74,7 @@ is
                                             import_Convention => Unknown,
                                             Ignore            => False,
                                             defined_in_main_Module => False,
+                                            defining_Module        => <>,
                                             base_Type         => base_Type,
                                             resolved_Type     => null));
    end Typedef_construct;
@@ -357,6 +359,22 @@ is
    begin
       Self.my.defined_in_main_Module := True;
    end is_defined_in_main_Module;
+
+
+
+   function defining_Module (Self : access Item) return unbounded_String
+   is
+   begin
+      return Self.my.defining_Module;
+   end defining_Module;
+
+
+
+   procedure is_defined_in (Self : access Item;   the_Module : in unbounded_String)
+   is
+   begin
+      Self.my.defining_Module := the_Module;
+   end is_defined_in;
 
 
 

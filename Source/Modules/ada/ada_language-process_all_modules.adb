@@ -66,8 +66,6 @@ is
       new_ada_subPrograms                  : ada_subProgram.vector;
       the_ada_subprogram_Map_of_c_function : swig_Module.ada_subprogram_Maps_of_c_function.Map;
    begin
-      resolve_function_Pointers (the_Module);
-
       Transformer.transform (From                                       => the_Module.C,
                              Self                                       => Self,
                              name_Map_of_c_type                         => Self.name_Map_of_c_type,
@@ -83,11 +81,27 @@ is
    end process;
 
 begin
-   --  Process imported modules.
+   --  The function pointers of every module are resolved ahead of the pruning, which would otherwise remove them
+   --  and the functions which use them.
+   --
+   for each_Module of Self.new_Modules
+   loop
+      resolve_function_Pointers (each_Module);
+   end loop;
+
+   resolve_function_Pointers (Self.Module_top'unchecked_Access);
+
+   --  Prune out unknown C types and declarations which depend on such, of every module, ahead of the transforming of
+   --  any: an imported module is transformed from the model which its own run had of it.
+   --
+   Self.prune_unknown_C_Types;
+
+   --  Process imported modules. What there is to say of one, its own run said.
    --
    declare
       use swig_Module.module_Vectors;
       Cursor : swig_Module.module_vectors.Cursor := Self.new_Modules.First;
+      Quiet  : Logger.Silence (Wanted => True) with Unreferenced;
    begin
       while has_Element (Cursor)
       loop
@@ -101,15 +115,6 @@ begin
          next             (Cursor);
       end loop;
    end;
-
-   --  The function pointers of the main module are resolved ahead of the pruning, which would otherwise
-   --  remove them and the functions which use them.
-   --
-   resolve_function_Pointers (Self.Module_top'unchecked_Access);
-
-   -- Prune out unknown C types and declarations which depend on such.
-   --
-   Self.prune_unknown_C_Types;
 
    --  Process the main module.
    --

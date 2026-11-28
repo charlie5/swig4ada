@@ -95,6 +95,15 @@ is
    function constantWrapper             (Self : access Item;
                                          n    : in     Node_Pointer) return C.int;
    overriding
+   function importDirective             (Self : access Item;
+                                         n    : in     Node_Pointer) return C.int;
+   overriding
+   function cDeclaration                (Self : access Item;
+                                         n    : in     Node_Pointer) return C.int;
+   overriding
+   function constantDirective           (Self : access Item;
+                                         n    : in     Node_Pointer) return C.int;
+   overriding
    function classHandler                (Self : access Item;
                                          n    : in     Node_Pointer) return C.int;
    overriding
@@ -151,6 +160,7 @@ is
    --
 
    function main_Package      (Self : access Item) return ada_Package.view;     -- The top package of the main module.
+   function top_Package_of    (Self : access Item;   the_Module : in unbounded_String) return ada_Package.view;     -- That of the module of the name.
 
    function to_ada_subProgram (Self : access Item;   the_c_Function   : in c_Function.view)    return ada_subProgram.view;
    function to_ada_Parameters (Self : access Item;   the_c_Parameters : in c_parameter.Vector) return ada_Parameter .vector;
@@ -307,6 +317,7 @@ private
          accessor_member_Name          : unbounded_String;       -- The member variable whose 'get' and 'set' functions are being wrapped, if any.
          variable_wrapper_flag         : Boolean := False;       -- Flag for wrapping a nonstatic member variable. TODO: possibly oboslete.
          doing_constructorDeclaration  : Boolean := False;
+         only_the_Model                : Boolean := False;       -- The members of a class of an imported module are being handed on: what is written of them is thrown away.
 
          --  C Runtime
          --

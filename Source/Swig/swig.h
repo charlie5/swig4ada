@@ -435,6 +435,7 @@ extern void Swig_typemap_attach_parms(const_String_or_char_ptr tmap_method, Parm
 
 extern void Swig_fragment_register(Node *fragment);
 extern void Swig_fragment_emit(String *name);
+extern void Swig_fragment_suspend(int suspended);	/* swig4ada */
 extern void Swig_fragment_clear(String *section);
 
 /* --- Extension support --- */

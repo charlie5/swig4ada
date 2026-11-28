@@ -618,7 +618,7 @@ begin
    locate (doh_Node (the_Class));                   -- an abstract class was made by its step, and is of no module.
 
    if        not Self.in_cpp_Mode
-     or else Self.current_Module /= Self.Module_top'Access                 -- The wrapper of an imported module is not written here.
+     or else not Self.is_Modelled
      or else not is_a_Director
      or else the_c_Class.has_an_unknown_Base                               -- The places of its virtual functions are not known.
      or else the_c_Class.has_virtual_Bases                                 -- A type derived in Ada from it would not find its virtual bases.

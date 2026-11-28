@@ -1,5 +1,6 @@
 with
-     ada.Strings.unbounded;
+     ada.Strings.unbounded,
+     ada.Finalization;
 
 package Logger
 is
@@ -58,6 +59,16 @@ is
    --  again, to learn what it finds, and whose warnings have been given (the spec of a package of an imported module,
    --  which the source generator makes and does not write). It is silent until each which asked for silence has
    --  given it back, so one which asks within another does not end the silence of the other.
+
+   type Silence (Wanted : Boolean) is new ada.Finalization.Limited_Controlled with null record;
+   --
+   --  While an object of it is declared, the logger is silent, where that is wanted of it: silence for a scope, which
+   --  ends however the scope is left ('Quiet : Logger.Silence (Wanted => is_Imported) with Unreferenced;').
+
+   overriding
+   procedure Initialize (Self : in out Silence);
+   overriding
+   procedure Finalize   (Self : in out Silence);
 
 
    -- Debug log.

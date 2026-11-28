@@ -50,6 +50,22 @@ is
 
 
 
+   procedure warn_of (the_Class : in c_Type.view;   Kind    : in Logger.warning_Kind;
+                                                    Message : in unbounded_String)
+   --
+   --  Warns of a class of the module itself. What there is to say of a class of an imported module, its own run said.
+   --
+   is
+   begin
+      if        Self.Module_top.C.new_c_Types.contains (the_Class)
+        or else the_Class.is_defined_in_main_Module
+      then
+         c_Declarable.warn (the_Class, Kind, Message);
+      end if;
+   end warn_of;
+
+
+
    procedure keep_the_Storage (of_Class : in c_Type.view;
                                Index    : in Positive;
                                Words    : in Positive)
@@ -66,7 +82,7 @@ is
    begin
       if the_Member.member_Name /= ""     -- A public member, which a program may have used.
       then
-         c_Declarable.warn (of_Class, not_Bound,   "The member '" & the_Member.Name & "' of class '" & of_Class.Name
+         warn_of (of_Class, not_Bound,   "The member '" & the_Member.Name & "' of class '" & of_Class.Name
                                                  & "' is a smart pointer to a type which is not known, so it only reserves its storage.");
       end if;
 
@@ -93,6 +109,92 @@ is
       end loop;
    end keep_the_Storage;
 
+   procedure prune (the_Module : in swig_Module.swig_Module_view)
+   --
+   --  Takes out of the module the types which are not fully known, and the variables and the functions which are
+   --  of such a type or take one.
+   --
+   is
+   begin
+      -- Rid not fully known C types from the module.
+      --
+      log (+"");
+      log (+"Pruning out unknown C types.");
+
+      for Each of not_fully_known_Types
+      loop
+         declare
+            use c_Type.Vectors;
+            i : constant Natural := the_Module.C.new_c_Types.find_Index (Each);
+         begin
+            if i /= no_Index
+            then
+               if          (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')      -- Not a pointer to, or an array of, such a type,
+                 and then not smart_Pointer (SwigType_Pointer (to_Doh (to_String (Each.Name)))).is_One     -- which would say the same again, nor a smart
+               then                                                                                        -- pointer, of which a member is kept as storage.
+                  c_Declarable.warn (Each, not_Bound, "Unable to bind the type '" & to_String (Each.Name) & "', which is not known.");
+               else
+                  dlog ("Unable to bind unknown C type: " & Each.Name);
+               end if;
+
+               the_Module.C.new_c_Types.delete (i);
+            end if;
+         end;
+      end loop;
+
+      -- Rid variables from the module with not fully known C types.
+      --
+      log (+"");
+      log (+"Pruning out C variables.");
+
+      for i in reverse 1 .. the_Module.C.new_c_Variables.last_Index
+      loop
+         declare
+            Variable      : constant c_Variable.view := the_Module.C.new_c_Variables.Element (i);
+            variable_Type : constant c_Type    .view := Variable.my_Type;
+         begin
+            if not_fully_known_Types.contains (variable_Type)
+            then
+               c_Declarable.warn (Variable, not_Bound, "Unable to bind the variable '" & to_String (Variable.Name) & "', as its type '" & to_String (variable_Type.Name) & "' is not known.");
+               the_Module.C.new_c_Variables.delete (i);
+            end if;
+         end;
+      end loop;
+
+      -- Rid functions from the module whose parameters or return type are not fully known C types.
+      --
+      log (+"");
+      log (+"Pruning out C functions.");
+
+      for i in reverse 1 .. the_Module.C.new_c_Functions.last_Index
+      loop
+         declare
+            the_Function  : constant c_Function.view := the_Module.C.new_c_Functions.Element (i);
+            return_Type   : constant c_Type    .view := the_Function.return_Type;
+         begin
+            if not_fully_known_Types.contains (return_Type)
+            then
+               c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as its result type '"
+                                                           & to_String (return_Type.Name) & "' is not known.");
+               the_Module.C.new_c_Functions.delete (i);
+            else
+               for Each of the_Function.Parameters
+               loop
+                  if not_fully_known_Types.contains (Each.my_Type)
+                  then
+                     c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as the type '"
+                                                                 & to_String (Each.my_Type.Name) & "' of its parameter '" & to_String (Each.Name) & "' is not known.");
+                     the_Module.C.new_c_Functions.delete (i);
+                     exit;     -- The function is gone: a second such parameter would take the function which is now in its place.
+                  end if;
+               end loop;
+            end if;
+         end;
+      end loop;
+   end prune;
+
+
+
 begin
    find_the_not_fully_known_Types;
 
@@ -111,7 +213,7 @@ begin
          then
             for the_Base of Each.unknown_Bases
             loop
-               c_Declarable.warn (Each, Layout,   "The base class '" & the_Base & "' of class '" & Each.Name & "' is not known, and is ignored."
+               warn_of (Each, Layout,   "The base class '" & the_Base & "' of class '" & Each.Name & "' is not known, and is ignored."
                                                 & " The layout of the record does not match that of the class."
                                                 & Each.kind_is_a_Guess);
             end loop;
@@ -171,7 +273,7 @@ begin
                if         not_fully_known_Types.contains (Each.Components (i).my_Type)
                  and then Each.Components (i).my_Type /= Each     -- Not the class itself, where that is what is not known.
                then
-                  c_Declarable.warn (Each, Layout,   (if Each.Components (i).is_ignored_Member
+                  warn_of (Each, Layout,   (if Each.Components (i).is_ignored_Member
                                                       then "The ignored member '" & Each.Components (i).Name & "' of class '" & Each.Name
                                                          & "' has a type which is not known, so its storage is left out."
                                                       else "The member '" & Each.Components (i).Name & "' of class '" & Each.Name
@@ -189,79 +291,19 @@ begin
       find_the_not_fully_known_Types;
    end;
 
-   -- Rid not fully known C types from top module.
+   --  The imported modules are pruned as the module itself is, so that each is transformed from the model which its
+   --  own run had of it. What is said of them was said in that run. (Until 2026-11-28 only the module itself was
+   --  pruned, and the imported modules were transformed first: a member which is a smart pointer of the standard
+   --  library, whose storage is kept here, was left out of the record of an imported class.)
    --
-   log (+"");
-   log (+"Pruning out unknown C types.");
+   declare
+      Quiet : Logger.Silence (Wanted => True) with Unreferenced;
+   begin
+      for each_Module of Self.new_Modules
+      loop
+         prune (each_Module);
+      end loop;
+   end;
 
-   for Each of not_fully_known_Types
-   loop
-      declare
-         use c_Type.Vectors;
-         i : constant Natural := Self.Module_top.C.new_c_Types.find_Index (Each);
-      begin
-         if i /= no_Index
-         then
-            if          (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')      -- Not a pointer to, or an array of, such a type,
-              and then not smart_Pointer (SwigType_Pointer (to_Doh (to_String (Each.Name)))).is_One     -- which would say the same again, nor a smart
-            then                                                                                        -- pointer, of which a member is kept as storage.
-               c_Declarable.warn (Each, not_Bound, "Unable to bind the type '" & to_String (Each.Name) & "', which is not known.");
-            else
-               dlog ("Unable to bind unknown C type: " & Each.Name);
-            end if;
-
-            Self.Module_top.C.new_c_Types.delete (i);
-         end if;
-      end;
-   end loop;
-
-   -- Rid variables from top module with not fully known C types.
-   --
-   log (+"");
-   log (+"Pruning out C variables.");
-
-   for i in reverse 1 .. Self.Module_top.C.new_c_Variables.last_Index
-   loop
-      declare
-         Variable      : constant c_Variable.view := Self.Module_top.C.new_c_Variables.Element (i);
-         variable_Type : constant c_Type    .view := Variable.my_Type;
-      begin
-         if not_fully_known_Types.contains (variable_Type)
-         then
-            c_Declarable.warn (Variable, not_Bound, "Unable to bind the variable '" & to_String (Variable.Name) & "', as its type '" & to_String (variable_Type.Name) & "' is not known.");
-            Self.Module_top.C.new_c_Variables.delete (i);
-         end if;
-      end;
-   end loop;
-
-   -- Rid functions from top module whose parameters or return type are not fully known C types.
-   --
-   log (+"");
-   log (+"Pruning out C functions.");
-
-   for i in reverse 1 .. Self.Module_top.C.new_c_Functions.last_Index
-   loop
-      declare
-         the_Function  : constant c_Function.view := Self.Module_top.C.new_c_Functions.Element (i);
-         return_Type   : constant c_Type    .view := the_Function.return_Type;
-      begin
-         if not_fully_known_Types.contains (return_Type)
-         then
-            c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as its result type '"
-                                                        & to_String (return_Type.Name) & "' is not known.");
-            Self.Module_top.C.new_c_Functions.delete (i);
-         else
-            for Each of the_Function.Parameters
-            loop
-               if not_fully_known_Types.contains (Each.my_Type)
-               then
-                  c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as the type '"
-                                                              & to_String (Each.my_Type.Name) & "' of its parameter '" & to_String (Each.Name) & "' is not known.");
-                  Self.Module_top.C.new_c_Functions.delete (i);
-                  exit;     -- The function is gone: a second such parameter would take the function which is now in its place.
-               end if;
-            end loop;
-         end if;
-      end;
-   end loop;
+   prune (Self.Module_top'unchecked_Access);
 end prune_unknown_C_Types;

@@ -84,6 +84,16 @@ static char *char_index(char *str, char c) {
   return (c == *str) ? str : 0;
 }
 
+/* swig4ada: while emission is suspended, no fragment is emitted. The Ada module hands on the declarations of an
+ * imported module as it does those of the module itself, for their model alone, and nothing of them is written:
+ * a fragment is emitted once, so one which were emitted then would be lost to the module itself. */
+
+static int emission_is_suspended = 0;
+
+void Swig_fragment_suspend(int suspended) {
+  emission_is_suspended = suspended;
+}
+
 void Swig_fragment_emit(Node *n) {
   String *code;
   char *pc, *tok;
@@ -91,6 +101,10 @@ void Swig_fragment_emit(Node *n) {
   String *mangle = 0;
   String *name = 0;
   String *type = 0;
+
+  if (emission_is_suspended) {		/* swig4ada */
+    return;
+  }
 
   name = Getattr(n, "value");
   if (!name) {

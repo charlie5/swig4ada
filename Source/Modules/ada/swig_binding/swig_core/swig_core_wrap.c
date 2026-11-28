@@ -6488,6 +6488,23 @@ DllExport void SWIGSTDCALL Ada_Swig_fragment_emit (
 
 
 
+DllExport void SWIGSTDCALL Ada_Swig_fragment_suspend (
+  int a_arg1
+  )
+{
+  int arg1 ;
+  
+  
+  arg1 = (int) a_arg1; 
+  
+  
+  Swig_fragment_suspend(arg1);
+  
+  
+}
+
+
+
 DllExport void* SWIGSTDCALL Ada_Swig_extend_hash (
   )
 {
