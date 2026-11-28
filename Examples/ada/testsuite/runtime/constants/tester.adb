@@ -168,6 +168,23 @@ begin
       check (Real  and real_grid (1, 1) = 0.0,                      "and one of real numbers");
    end elided_braces;
 
+   characters_which_are_escaped :
+   begin
+      --  A backslash escapes the character after it, a backslash among them. (Until 2026-11-28 the quote which ends
+      --  '\\' was taken for one which is escaped, and an array which held that character was left out.)
+      --
+      check (slashes (0) = c_slashes (0) and slashes (0) = char'Val (92),   "an array of characters which begins with a backslash is given its value");
+      check (slashes (1) = 'a' and slashes'Length = 2,              "with the character after it");
+      check ((for all i in the_quoted'Range => the_quoted (i) = c_quoted (int (i))),   "and so is one which has a quote after a backslash, each of them escaped");
+      check (the_quoted (1) = char'Val (92) and the_quoted (2) = char'Val (39) and the_quoted (3) = 'c',   "each in its place");
+
+      --  C tells 'QUOTED' from 'quoted', and Ada does not. (Until 2026-11-28 both were declared, and the spec did not
+      --  compile.)
+      --
+      check (String'(interfaces.C.Strings.Value (QUOTED)) = "a ""quoted"" word",   "of two constants whose names differ only in case, the first keeps its name");
+      check (the_quoted'Length = 4,                                 "and the second is prefixed");
+   end characters_which_are_escaped;
+
    character_enumerations :
    begin
       check (mark_number (Comma) = 44 and mark_number (Capital) = 65,   "an enumeration whose values are characters");

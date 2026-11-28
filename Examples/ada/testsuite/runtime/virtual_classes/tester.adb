@@ -23,6 +23,10 @@ with
      virtual_classes.House,
      virtual_classes.Chest,
      virtual_classes.Street,
+     virtual_classes.Staged,
+     virtual_classes.Upstaged,
+     virtual_classes.Drawn,
+     virtual_classes.Returned,
 
      swig.Pointers,
 
@@ -413,6 +417,36 @@ begin
 
       Street.destruct (the_Street);
    end a_type_extension_of_the_size_of_its_Class;
+
+   classes_which_are_not_deleted :
+   declare
+      the_Staged   : aliased Staged  .Item := Staged  .construct;
+      the_Upstaged : aliased Upstaged.Item := Upstaged.construct;
+      the_Drawn    : aliased Drawn   .Item := Drawn   .Item (Drawn   .construct);
+      the_Returned : aliased Returned.Item := Returned.Item (Returned.construct);
+   begin
+      --  'delete' of an object names the 'operator delete' which its class finds: its own, or that of a base. Where
+      --  that is not public the wrapper has no 'delete' of the class. (Until 2026-11-28 the class alone was asked, so
+      --  the wrapper deleted an 'Upstaged', which has from its base an operator that is never defined, and this
+      --  program was not linked; neither that wrapper nor that of 'Drawn' compiled where access is not opened.)
+      --
+      check (staged_count = 4,                                           "classes whose 'operator delete' is not public are constructed");
+      check (the_Staged.marks = 1,                                       "one which declares it so");
+      check (the_Upstaged.more = 2,                                      "one which has it from its base");
+      check (Drawn.taken (the_Drawn'Access) = 4,                         "one whose base has it protected");
+      check (kind_of (the_Drawn'unchecked_Access) = 2,                   "which dispatches");
+      check (kind_of (the_Returned'unchecked_Access) = 3,                "and one which makes it public again");
+
+      Staged.destruct (the_Staged);
+      check (staged_count = 3,                                           "an object of the first is destructed where it is");
+
+      Upstaged.destruct (the_Upstaged);
+      check (staged_count = 2,                                           "and so is one of the class which is derived from it");
+
+      Drawn   .destruct_0 (the_Drawn);
+      Returned.destruct_0 (the_Returned);
+      check (staged_count = 0,                                           "as are those of the classes with virtual functions");
+   end classes_which_are_not_deleted;
 
    finish;
 end Tester;

@@ -5,6 +5,7 @@
 %{
 #include "example.h"
 int Shape::count = 0;
+int Staged::staged = 0;
 %}
 
 %ignore Guarded::hidden;     // A virtual function which is not bound keeps its place among the others.

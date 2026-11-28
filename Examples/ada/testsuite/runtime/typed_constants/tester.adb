@@ -3,6 +3,7 @@ with
      typed_constants.Limits,
      typed_constants.Pool8,
      typed_constants.Graded,
+     typed_constants.Signs,
 
      interfaces,
 
@@ -156,6 +157,14 @@ begin
       check (wchar_t'Pos (WIDE_NEWLINE) = 10,                                    "as is one which is written as an escape");
       check (wchar_t'Pos (WIDE_ACCENT)  = code_of_accent,                        "one which is beyond a 'char'");
       check (wchar_t'Pos (WIDE_EURO)    = code_of_euro and code_of_euro = 16#20AC#,   "and one which is beyond a byte");
+
+      --  A variable which is a wide character has no symbol in C++. (Until 2026-11-28 it was left out, where a
+      --  '#define' of one was bound.)
+      --
+      check (wchar_t'Pos (wide_mark)  = code_of_mark  and code_of_mark  = 98,    "a variable which is a wide character is given by its position too");
+      check (wchar_t'Pos (wide_next)  = code_of_next  and code_of_next  = 99,    "as is one whose value is an expression");
+      check (wchar_t'Pos (wide_sharp) = code_of_sharp and code_of_sharp = 16#DF#,   "and one which is beyond a 'char'");
+      check (wchar_t'Pos (Signs.separator) = code_of_separator and code_of_separator = 47,   "and so is a static member of a class");
    end wide_Characters;
 
    a_long_double_with_a_double_in_it :

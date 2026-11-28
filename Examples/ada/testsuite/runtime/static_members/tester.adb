@@ -5,6 +5,7 @@ with
      static_members.Dial,
      static_members.Shelf,
      static_members.int_Pool,
+     static_members.int_Ledger,
 
      interfaces.C.Strings,
      swig,
@@ -76,6 +77,12 @@ begin
 
       int_Pool.size := 12;
       check (int_Pool.read_size = 12,                               "in a template instance");
+
+      --  The wrapper refers to each static member of an instance, so that C++ makes it. 'Ledger<int>::entries' is
+      --  declared and never defined: the reference is a weak one, or this program would not be linked. (Until
+      --  2026-11-28 none which was linked with such a wrapper could be.)
+      --
+      check (int_Ledger.pages = 3,                                  "an instance with a static member which is never defined is bound, and its program linked");
 
       Dial.destruct_0 (the_Dial);
    end kinds_of_class;

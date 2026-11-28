@@ -1,0 +1,2 @@
+example.h:98: Warning 861: The member 'kept' of class 'Keeper' is a smart pointer to a type which is not known, so it only reserves its storage.
+example.h:169: Warning 861: Unable to bind the function 'owned_number', as the type 'std::unique_ptr<(int)>' of its parameter 'p' is not known.

@@ -9,3 +9,4 @@
 %include "example.h"
 
 %template (int_Pool) Pool<int>;
+%template (int_Ledger) Ledger<int>;

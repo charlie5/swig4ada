@@ -482,6 +482,8 @@ namespace: <tt>metric::unit</tt> and <tt>imperial::unit</tt> are <tt>metric_unit
 <tt>imperial_unit</tt>, as are two variables of one name.
 A wide character (<tt>#define ACCENT L'\u00e9'</tt>) is given by its position,
 <tt>interfaces.c.wchar_t'Val (233)</tt>.
+So is a constant variable which is one (<tt>const wchar_t mark = L'b';</tt>), and a static
+member of a class with its value in the class.
 The three way comparison of C++20 is worked out where it is compared, as C++ allows
 (<tt>(4 &lt;=&gt; 2) &gt; 0</tt> is 1).
 A cast is applied as C applies it, in each of its forms: <tt>(unsigned) -1</tt>,
@@ -838,6 +840,9 @@ A static member which is constant and has its value in the class
 (<tt>static const int limit = 16;</tt>, and likewise one of a <tt>bool</tt>, a
 <tt>char</tt> or an enumeration, or one which is <tt>constexpr</tt>) is a constant with
 that value, as C++ need give it no symbol.
+A static member of a template instance which is declared and never defined
+(<tt>template&lt;class T&gt; struct foo { static int test; };</tt>) is bound as any other,
+and a program which does not use it is linked all the same.
 </p>
 
 <p>
@@ -903,6 +908,12 @@ object which Ada declared or allocated.
 delete</tt>. It is only for an object which C++ allocated with <tt>new</tt>.
 For a class whose destructor is not virtual the two are the same.
 </ul>
+
+<p>
+A class whose <tt>operator delete</tt> is not public, as that of a class which is made
+only on the stack is, has no object which may be deleted, and neither has a class which
+is derived from it and declares no public one of its own: the wrapper deletes none.
+</p>
 
 <p>
 An object of a class which C++ constructs, and which is declared with no initial value,
@@ -1297,9 +1308,22 @@ An object which a function takes by value is copied from the object of the calle
 An object of a class which can only be moved (it declares a move constructor, and no copy
 constructor which can be used) cannot be copied: it is moved, and the object of the
 caller is left as its class leaves one which has been moved from.
-A class which cannot be copied for what it holds, and declares neither constructor, is
-not known to be so; <tt>%apply SWIGTYPE MOVE { Crate c };</tt>, of <tt>swigmove.i</tt>,
-says it of a parameter.
+A class may be one which cannot be copied for what it holds, and declare neither
+constructor: one with a member which is a <tt>std::unique_ptr</tt>, a member of such a
+class, or a base class which is one.
+The tool does not see into what an interface does not show it, so the wrapper has the
+compiler say (<tt>std::is_copy_constructible</tt>): an object of such a class is copied
+where its class can be copied, and moved where it cannot.
+The compiler is asked of a class of the interface, only where the tool does not see that
+it can be copied; a type which the interface does not show at all is copied, and a
+function which takes one is not bound in any case.
+<tt>%apply SWIGTYPE MOVE { Crate c };</tt>, of <tt>swigmove.i</tt>, says of a parameter
+that it is moved, and is needed for a class whose copy constructor is declared and cannot
+be made (one with a member which is a <tt>std::vector</tt> of <tt>std::unique_ptr</tt>),
+which the compiler takes for one that can be copied.
+A function which takes, by value, an object of a class which can be neither copied nor
+moved cannot be given an object of the caller, and its wrapper does not compile:
+<tt>%ignore</tt> it.
 </p>
 
 <H2><a name="Ada_stl">41.6 The C++ standard library</a></H2>

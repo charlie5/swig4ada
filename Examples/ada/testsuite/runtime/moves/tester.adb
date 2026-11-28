@@ -5,6 +5,13 @@ with
      moves.Holder,
      moves.Fixture,
      moves.Crate,
+     moves.Keeper,
+     moves.Outer,
+     moves.Kin,
+     moves.Lender,
+     moves.Safe,
+     moves.Carton,
+     moves.Labelled,
 
      swig,
      interfaces.C,
@@ -153,6 +160,77 @@ begin
 
       Crate.destruct (the_Crate);
    end what_can_only_be_moved;
+
+   what_cannot_be_copied_for_what_it_holds :
+   declare
+      function is_True (the_Flag : in swig.bool) return Boolean
+      is (the_Flag /= swig.bool'Val (0));
+
+      the_Keeper : aliased Keeper.Item := Keeper.construct;
+      the_Outer  : aliased Outer .Item := Outer .construct;
+      the_Kin    : aliased Kin   .Item := Kin   .construct;
+      the_Lender : aliased Lender.Item := Lender.construct;
+      Spare      : aliased Keeper.Item := Keeper.construct;
+   begin
+      --  None of these classes declares a copy or a move constructor, and none can be copied, as each holds a
+      --  'std::unique_ptr'. The tool does not see into that, so the wrapper has the compiler say whether the object
+      --  is copied or moved. (Until 2026-11-28 it copied, and did not compile, unless the interface file said that
+      --  the parameter is moved.)
+      --
+      check (buffers_alive = 1 and not is_True (Keeper.is_empty (the_Keeper)),   "objects of classes which hold a pointer that owns are made");
+
+      check (kept_by (the_Keeper) = 5,                    "one is passed by value, though its class says nothing of how");
+      check (is_True (Keeper.is_empty (the_Keeper)),      "and is moved from, as the compiler says that it cannot be copied");
+
+      check (outer_sum (the_Outer) = 7,                   "so is one which has a member of that class");
+      check (is_True (Outer.is_empty (the_Outer)),        "which is left empty");
+
+      check (kin_sum (the_Kin) = 8,                       "and one which is derived from it");
+      check (is_True (kin_is_empty (the_Kin'unchecked_Access)),   "likewise");
+
+      check (lent_sum (the_Lender) = 3,                   "one whose pointer the interface names is moved too");
+      check (is_True (Lender.is_empty (the_Lender)) and buffers_alive = 0,   "and the function has freed what it owned");
+
+      declare
+         the_Safe : aliased Safe.Item := Safe.construct (Spare, 10);
+      begin
+         check (Safe.total (the_Safe) = 15,               "a class is constructed with one, passed by value");
+         check (is_True (Keeper.is_empty (Spare)),        "which is moved from that of the caller");
+
+         Safe.destruct (the_Safe);
+      end;
+
+      Keeper.destruct (Spare);
+      Lender.destruct (the_Lender);
+      Kin   .destruct (the_Kin);
+      Outer .destruct (the_Outer);
+      Keeper.destruct (the_Keeper);
+   end what_cannot_be_copied_for_what_it_holds;
+
+   what_is_copied_as_the_compiler_says :
+   declare
+      the_Carton : aliased Carton.Item := Carton.construct;
+   begin
+      --  The compiler is asked of a class which declares a move of its own too, and says of this one that it can be
+      --  copied: it is copied, though it could be moved.
+      --
+      check (carton_weight (the_Carton) = 9,              "an object of a class which can be both copied and moved is passed by value");
+      check (the_Carton.weight = 9,                       "and is copied, as the compiler says that it can be: that of the caller is as it was");
+
+      Carton.destruct (the_Carton);
+   end what_is_copied_as_the_compiler_says;
+
+   what_is_seen_to_be_copied :
+   declare
+      the_Labelled : aliased Labelled.Item := Labelled.construct;
+      its_Length   : constant int          := Labelled.length (the_Labelled);
+   begin
+      check (its_Length > 15 and the_Labelled.count = 4,  "an object of a class which holds a string is made");
+      check (emptied (the_Labelled) = its_Length + 4,     "and is passed by value to a function which empties its own");
+      check (Labelled.length (the_Labelled) = its_Length, "that of the caller is as it was, as the object was copied");
+
+      Labelled.destruct (the_Labelled);
+   end what_is_seen_to_be_copied;
 
    finish;
 end Tester;

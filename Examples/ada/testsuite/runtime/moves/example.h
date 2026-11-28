@@ -2,6 +2,7 @@
 
 #include <utility>
 #include <memory>
+#include <string>
 
 /* A buffer which owns its storage: it can be moved, and cannot be copied. */
 class Buffer {
@@ -87,3 +88,82 @@ public:
 
 inline int weigh (Crate c)          { return c.weight; }
 inline int look  (const Crate& c)   { return c.weight; }     // Which leaves it as it is.
+
+
+/* Classes which cannot be copied for what they hold, and declare nothing of it: one with a member which is a
+   'std::unique_ptr', one with a member of that class, one which is derived from it, and one whose pointer the
+   interface names. The tool does not see whether such a class can be copied, so the wrapper has the compiler say,
+   and moves from the object of the caller where it cannot be. */
+
+class Keeper {
+public:
+  std::unique_ptr<int> kept;
+  Keeper ()                  : kept (new int (5)) {}
+  bool is_empty () const     { return !kept; }
+};
+
+class Outer {
+public:
+  Keeper inner;
+  int    extra;
+  Outer ()                   : extra (2) {}
+  bool is_empty () const     { return inner.is_empty (); }
+};
+
+class Kin : public Keeper {
+public:
+  int more;
+  Kin ()                     : more (3) {}
+};
+
+class Lender {
+public:
+  std::unique_ptr<Buffer> lent;
+  Lender ()                  : lent (new Buffer (2)) {}
+  bool is_empty () const     { return !lent; }
+};
+
+inline int  kept_by      (Keeper k)       { return *k.kept; }
+inline int  outer_sum    (Outer  o)       { return *o.inner.kept + o.extra; }
+inline int  kin_sum      (Kin    k)       { return *k.kept + k.more; }
+inline int  lent_sum     (Lender l)       { return l.lent->sum (); }
+inline bool kin_is_empty (const Kin& k)   { return !k.kept; }
+
+/* A class which is constructed with one, by value. */
+class Safe {
+  int sum;
+public:
+  Safe (Keeper k, int n)     : sum (*k.kept + n) {}
+  int total () const         { return sum; }
+};
+
+/* A class which declares both a copy and a move constructor: the tool asks the compiler of it too, as it does of any
+   class which declares a move of its own, and the compiler says that it can be copied. The object of the caller is
+   then copied, and left as it is. */
+class Carton {
+public:
+  int weight;
+  Carton ()                              : weight (9) {}
+  Carton (const Carton& other)           : weight (other.weight) {}
+  Carton (Carton&& other)                : weight (other.weight) { other.weight = 0; }
+  Carton& operator= (const Carton& other)   { weight = other.weight;  return *this; }
+  Carton& operator= (Carton&& other)        { weight = other.weight;  other.weight = 0;  return *this; }
+};
+
+inline int carton_weight (Carton c)   { return c.weight; }
+
+/* A class which holds a string, which the tool knows can be copied: it is copied by the typemap which it has, and the
+   object of the caller is left as it is. */
+class Labelled {
+public:
+  std::string label;
+  int         count;
+  Labelled ()                : label ("a label which is too long for a string to hold within itself"), count (4) {}
+  int length () const        { return (int) label.size (); }
+};
+
+inline int emptied (Labelled l)   { int n = (int) l.label.size ();  l.label.clear ();  return n + l.count; }
+
+/* An instance of a template of the interface which no '%template' names, passed by value: its function is not bound,
+   and its wrapper compiles, as the compiler is asked of it too. */
+inline int owned_number (std::unique_ptr<int> p)   { return *p; }

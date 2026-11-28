@@ -358,3 +358,54 @@ struct Chest {
 inline int    size_of_chest ()            { return sizeof (Chest); }
 inline int    chest_coins   (Chest* c)    { return c->coins; }
 inline double chest_weight  (Chest* c)    { return c->held.weight; }
+
+
+/* Classes of which an object is not deleted: one which declares an 'operator delete' that is not public and never
+   defines it, as a class which is made only on the stack does, one which is derived from it, one whose operator is
+   protected, and one which is derived from that. The wrapper deletes none of them: a 'delete' of the first two would
+   not link, and none of the four would compile where access is not opened. An object is destructed where it is. A
+   class which makes the operator public again is deleted as any other is. */
+
+class Staged {
+public:
+  static int staged;                            /* Those which are constructed and not yet destructed. */
+  int marks;
+  Staged ()                  : marks (1) { ++staged; }
+  ~Staged ()                 { --staged; }
+private:
+  void operator delete (void*);                 /* Never defined. */
+};
+
+class Upstaged : public Staged {                /* Which finds the operator of its base, and may not use it. */
+public:
+  int more;
+  Upstaged ()                : more (2) {}
+};
+
+class Pooled {
+public:
+  int slot;
+  Pooled ()                  : slot (3) { ++Staged::staged; }
+  virtual ~Pooled ()         { --Staged::staged; }
+  virtual int kind ()        { return 1; }
+protected:
+  static void operator delete (void* p)   { ::operator delete (p); }
+};
+
+class Drawn : public Pooled {                   /* Which may use it within itself, where no other may. */
+public:
+  int taken;
+  Drawn ()                   : taken (4) {}
+  virtual int kind ()        { return 2; }
+};
+
+class Returned : public Pooled {                /* Which has one of its own, that any may use. */
+public:
+  int given;
+  Returned ()                : given (5) {}
+  virtual int kind ()        { return 3; }
+  static void operator delete (void* p)   { ::operator delete (p); }
+};
+
+inline int staged_count ()            { return Staged::staged; }
+inline int kind_of      (Pooled& p)   { return p.kind (); }

@@ -55,6 +55,9 @@ const int    open_grid  [][2]     = {1, 2, 3};
 const int    flat_cube  [2][2][2] = {{1, 2, {3, 4}}, 5};
 const double real_grid  [2][2]    = {1.5, 2.5, 3.5};
 
+const char   slashes [2]          = { '\\', 'a' };                /* A backslash, which is written with another, */
+const char   quoted  [4]          = { 'b', '\\', '\'', 'c' };      /* and a quote after one.                      */
+
 enum Level        { Low = -1, Middle, High = 10, Top };
 enum              { anonymous_one = 1, anonymous_five = 5 };
 enum Flags        { None = 0, Read = 1, Write = 2, Execute = 4, All = Read | Write | Execute };
@@ -117,3 +120,5 @@ inline int         c_mixed_grid (int i, int j)          { return mixed_grid [i][
 inline int         c_open_grid  (int i, int j)          { return open_grid  [i][j]; }
 inline int         c_flat_cube  (int i, int j, int k)   { return flat_cube  [i][j][k]; }
 inline double      c_real_grid  (int i, int j)          { return real_grid  [i][j]; }
+inline char        c_slashes    (int i)                 { return slashes [i]; }
+inline char        c_quoted     (int i)                 { return quoted  [i]; }

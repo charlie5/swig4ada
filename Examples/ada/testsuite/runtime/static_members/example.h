@@ -80,3 +80,12 @@ public:
 };
 
 template <typename T> int Pool<T>::size = 11;
+
+/* A static member of a template which is declared and never defined. Nothing may use it, and the wrapper, which
+   refers to each static member of an instance so that C++ makes it, is linked all the same. */
+template <typename T>
+class Ledger {
+public:
+  static int entries;
+  static int pages ()             { return 3; }
+};

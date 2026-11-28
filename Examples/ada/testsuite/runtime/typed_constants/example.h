@@ -146,6 +146,20 @@ inline int     code_of_letter ()   { return (int) WIDE_LETTER; }
 inline int     code_of_accent ()   { return (int) WIDE_ACCENT; }
 inline int     code_of_euro   ()   { return (int) WIDE_EURO; }
 
+/* A wide character which is a variable has no symbol in C++, and is given by its position as a '#define' of one is:
+   a literal, an expression, one beyond a 'char', and a static member of a class. */
+
+const wchar_t wide_mark   = L'b';
+const wchar_t wide_next   = L'b' + 1;
+const wchar_t wide_sharp  = L'\u00df';
+
+struct Signs { static const wchar_t separator = L'/';   int used; };
+
+inline int     code_of_mark      ()   { return (int) wide_mark; }
+inline int     code_of_next      ()   { return (int) wide_next; }
+inline int     code_of_sharp     ()   { return (int) wide_sharp; }
+inline int     code_of_separator ()   { return (int) Signs::separator; }
+
 
 /* A 'long double' whose value has a 'double' in it: each number is of the type which its suffix says, and a 'double'
    is rounded as one before it is made a 'long double'. */
