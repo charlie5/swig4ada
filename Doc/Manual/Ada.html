@@ -859,7 +859,8 @@ constructor (and has no base class or member which does), is a plain record, as 
 structure is. Ada may copy and assign it.
 <li>A class which declares a destructor, or a copy or move constructor (one which is not
 defaulted), which can be neither copied nor moved (it deletes its copy constructor, or
-declares a move assignment and neither constructor), or which has a virtual base class, is
+declares a move assignment and neither constructor, or holds a <tt>std::mutex</tt>), or
+which has a virtual base class, is
 passed and returned by
 C++ through a hidden pointer. So is a class with a base class or a member which is one, or
 with a member which is an array of them. It is a <em>limited</em> record of convention
@@ -1451,9 +1452,13 @@ moved cannot be given an object of the caller.
 Where the class says so itself (it deletes its copy constructor and declares no move
 constructor, say), the function is left out, with a warning, and so is a constructor
 which takes one; a virtual function which is left out keeps its place.
-Where the class is one only for what it holds (a member which is a <tt>std::mutex</tt>),
-the tool does not know it, and the wrapper does not compile: <tt>%ignore</tt> the
-function.
+So it is where the class is one for what it holds: a member, or a base class, which is
+such a class, or a type of the standard library which can be neither copied nor moved (a
+<tt>std::mutex</tt>, a <tt>std::atomic</tt>, a <tt>std::condition_variable</tt> and the
+like), which the tool knows by its name. Such a class is one which C++ constructs.
+Where what the class holds is a type which the interface does not show, and which is not
+of the standard library, the tool does not know it: the wrapper then does not compile,
+and says why (a static assertion). <tt>%ignore</tt> the function.
 </p>
 
 <H2><a name="Ada_stl">41.6 The C++ standard library</a></H2>

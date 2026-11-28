@@ -3,6 +3,8 @@
 #include <utility>
 #include <memory>
 #include <string>
+#include <mutex>
+#include <atomic>
 
 /* A buffer which owns its storage: it can be moved, and cannot be copied. */
 class Buffer {
@@ -215,3 +217,26 @@ public:
 inline Vice*  new_vice  ()                   { return new Vice; }
 inline void   drop_vice (Vice* v)            { delete v; }
 
+
+/* A class which can be neither copied nor moved for what it holds, and declares nothing of it: a mutex of the
+   standard library, or a number which is read and written by several threads at once. The tool is not shown those
+   types, and knows them by their names. A class which holds one of these classes, or is derived from one, is so
+   too. A function which takes one of them by value is left out, as one of 'Fixture' is; one which takes a pointer
+   to it is bound, and so is one which takes by value a class that only points to such a class. */
+
+struct Guarded    { std::mutex lock;   int held;   Guarded () : held (5) {} };
+struct Tallied    { std::atomic<int> count;        Tallied () : count (6) {} };
+struct Vault      { Guarded inner; };
+struct Sealed : Guarded { int more;                Sealed  () : more (7) {} };
+struct Borrower   { Guarded* lent;   int held; };
+
+inline int guarded_value  (Guarded g)     { return g.held; }
+inline int tallied_value  (Tallied t)     { return t.count; }
+inline int vault_value    (Vault v)       { return v.inner.held; }
+inline int sealed_value   (Sealed s)      { return s.more; }
+
+inline int guarded_held   (Guarded* g)    { std::lock_guard<std::mutex> the_Lock (g->lock);  return g->held; }
+inline int borrowed_value (Borrower b)    { return b.held; }
+
+inline Guarded* new_guarded  ()           { return new Guarded; }
+inline void     drop_guarded (Guarded* g) { delete g; }

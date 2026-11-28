@@ -9,6 +9,8 @@ with
      moves.Outer,
      moves.Kin,
      moves.Lender,
+     moves.Guarded,
+     moves.Borrower,
      moves.Safe,
      moves.Carton,
      moves.Bench,
@@ -253,6 +255,22 @@ begin
       drop_vice (a_Vice);
       Bench.destruct_0 (the_Bench);
    end what_can_be_given_no_Object;
+
+   what_holds_a_Lock :
+   declare
+      the_Guarded  : constant Guarded.Pointer := new_guarded;
+      the_Borrower : constant Borrower.Item   := (lent => the_Guarded, held => 9);
+   begin
+      --  'Guarded' holds a mutex, and so can be neither copied nor moved, though it declares nothing of it: the tool
+      --  knows the mutex by its name. The four functions which take such a class by value are left out (the warnings
+      --  of this case). (Until 2026-11-29 each was bound: the compiler was asked whether the class can be copied, and
+      --  its object was then moved, which it cannot be either, so the wrapper did not compile.)
+      --
+      check (guarded_held (the_Guarded) = 5,       "a class which holds a mutex is reached through a pointer");
+      check (borrowed_value (the_Borrower) = 9,    "and one which only points to such a class is passed by value");
+
+      drop_guarded (the_Guarded);
+   end what_holds_a_Lock;
 
    finish;
 end Tester;
