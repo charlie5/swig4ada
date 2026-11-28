@@ -1298,6 +1298,77 @@ static typename std::conditional<std::is_copy_constructible<T>::value, T&, T&&>:
 %}
 
 /* -----------------------------------------------------------------------------
+ * How the storage of an object is freed, where the compiler is asked which 'operator delete' its class has (a fragment,
+ * which the Ada module asks for where it writes a use of the function, so that a wrapper which has none is as it was).
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaFree", "header") %{
+#ifdef __cplusplus
+/* Frees the storage of an object which has been destructed, as 'delete' of an object of its class does: by the
+   'operator delete' of the class, where it or a base class declares one (which is given the size of the class, and
+   its alignment, where it is declared to take them: the form which takes the object alone is sought first, as C++
+   seeks it for a class of no greater alignment than 'new' gives), and else by the global one. The compiler says which.
+
+   'swig_ada_free_by_its_class' is for a class which the Ada module sees to have one: it names no other, so that it
+   does not compile where the operator cannot be reached. The class is asked as from within itself, as the destructor
+   of C++ which frees an object asks it, so where its operator is not public the wrapper is compiled with access
+   opened, as it is for any member which is not public. 'swig_ada_free' is for a class with a base class which the
+   interface does not show, which may have one or none: it takes the global one where the class has none. */
+#include <new>
+#include <cstddef>
+
+#if __cplusplus >= 201103L
+template <int Rank> struct swig_ada_rank : swig_ada_rank<Rank - 1> {};
+template <>         struct swig_ada_rank<0> {};
+
+template <typename T>
+static auto swig_ada_class_free (T* object, swig_ada_rank<3>) -> decltype (T::operator delete ((void*) object), void ())
+{
+  T::operator delete ((void*) object);
+}
+
+template <typename T>
+static auto swig_ada_class_free (T* object, swig_ada_rank<2>) -> decltype (T::operator delete ((void*) object, sizeof (T)), void ())
+{
+  T::operator delete ((void*) object, sizeof (T));
+}
+
+#  if defined (__cpp_aligned_new)     /* The forms which are told the alignment, where the class declares no other. */
+template <typename T>
+static auto swig_ada_class_free (T* object, swig_ada_rank<1>) -> decltype (T::operator delete ((void*) object, std::align_val_t (alignof (T))), void ())
+{
+  T::operator delete ((void*) object, std::align_val_t (alignof (T)));
+}
+
+template <typename T>
+static auto swig_ada_class_free (T* object, swig_ada_rank<0>) -> decltype (T::operator delete ((void*) object, sizeof (T), std::align_val_t (alignof (T))), void ())
+{
+  T::operator delete ((void*) object, sizeof (T), std::align_val_t (alignof (T)));
+}
+#  endif
+
+template <typename T>
+static auto swig_ada_any_free (T* object, swig_ada_rank<1>) -> decltype (swig_ada_class_free (object, swig_ada_rank<3> ()), void ())
+{
+  swig_ada_class_free (object, swig_ada_rank<3> ());
+}
+
+template <typename T>
+static void swig_ada_any_free (T* object, swig_ada_rank<0>)
+{
+  ::operator delete ((void*) object);
+}
+
+#  define swig_ada_free_by_its_class(object) swig_ada_class_free (object, swig_ada_rank<3> ())
+#  define swig_ada_free(object)              swig_ada_any_free   (object, swig_ada_rank<1> ())
+#else   /* Before C++11 the compiler cannot be asked, and the global one is taken, as it was until 2026-11-28. */
+#  define swig_ada_free_by_its_class(object) ::operator delete ((void*) (object))
+#  define swig_ada_free(object)              ::operator delete ((void*) (object))
+#endif
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * What builds, in the object of the caller, a result which a function returns by
  * value. It is added to the wrapper where a function has such a result (the Ada
  * module asks for it), so that a wrapper which has none is as it was.

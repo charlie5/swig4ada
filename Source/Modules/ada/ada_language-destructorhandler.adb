@@ -16,6 +16,77 @@ is
    delete_Symbol   : unbounded_String;     -- The function of the wrapper which destructs an object and frees it, likewise.
    class_cpp_Name  : constant String := (if Self.in_cpp_Mode then +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name")) else "");
 
+   type a_Finding is (None, Open, Closed);     -- Of an 'operator delete': there is none, one which is public, or one which is not.
+
+   the_base_Lists : constant array (1 .. 3) of unbounded_String     -- The attributes which hold the nodes of the bases
+     := [+"bases", +"protectedbases", +"privatebases"];             -- of a class, as the core found them.
+
+
+   function found_in (the_Class : in Node_Pointer;   Depth : in Positive) return a_Finding
+   --
+   --  The 'operator delete' which 'delete' of an object of the class names, as C++ finds it: that of the class, or
+   --  else that of a base class, which is then no more open than the base is inherited. One which is deleted is not
+   --  public either. None, where the class and the base classes which the core has found declare none.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+
+      the_Child : Node_Pointer := first_Child (the_Class);
+      Result    : a_Finding    := None;
+   begin
+      while the_Child /= null
+      loop
+         if Attribute (the_Child, "name") = "operator delete"
+         then
+            if        Attribute (the_Child, "access") in "private" | "protected"
+              or else Attribute (the_Child, "value")   = "delete"
+            then
+               return Closed;
+            end if;
+
+            Result := Open;
+         end if;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      if        Result /= None     -- That of the class hides those of its bases.
+        or else Depth   > 32
+      then
+         return Result;
+      end if;
+
+      for Each of the_base_Lists
+      loop
+         declare
+            the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+         begin
+            if the_Bases /= null
+            then
+               for i in 0 .. DohLen (the_Bases) - 1
+               loop
+                  case found_in (Node_Pointer (DohGetitem (the_Bases, i)), Depth + 1)
+                  is
+                     when None   =>   null;
+                     when Closed =>   return Closed;
+                     when Open   =>
+                        if Each /= "bases"     -- A member of a base which is not inherited publicly is not public.
+                        then
+                           return Closed;
+                        end if;
+
+                        Result := Open;
+                  end case;
+               end loop;
+            end if;
+         end;
+      end loop;
+
+      return Result;
+   end found_in;
+
+
    function deletes_privately return Boolean
    --
    --  Whether 'delete' of an object of the class names an 'operator delete' which is not public, as that of a class
@@ -24,78 +95,33 @@ is
    --  wrapper which deletes one is not made: it would not compile, or not link. The object is destructed in its
    --  place, by the function which the module makes.
    --
-   --  The operator is the one which C++ finds from the class: its own, or else that of a base class, which is then
-   --  no more open than the base is inherited. One which is deleted is not public either. (Until 2026-11-28 the
-   --  class alone was looked at, so that the wrapper of a class whose base declares the operator did not compile.)
+   --  (Until 2026-11-28 the class alone was looked at, and not its base classes, so that the wrapper of a class
+   --  whose base declares the operator did not compile.)
    --
-   is
-      type a_Finding is (None, Open, Closed);
+   is (found_in (Self.getCurrentClass, Depth => 1) = Closed);
 
-      the_base_Lists : constant array (1 .. 3) of unbounded_String     -- The attributes which hold the nodes of the bases
-        := [+"bases", +"protectedbases", +"privatebases"];             -- of a class, as the core found them.
 
-      function found_in (the_Class : in Node_Pointer;   Depth : in Positive) return a_Finding
-      is
-         use type C.int;
-         use type DOH_Pointer;
-
-         the_Child : Node_Pointer := first_Child (the_Class);
-         Result    : a_Finding    := None;
-      begin
-         while the_Child /= null
-         loop
-            if Attribute (the_Child, "name") = "operator delete"
-            then
-               if        Attribute (the_Child, "access") in "private" | "protected"
-                 or else Attribute (the_Child, "value")   = "delete"
-               then
-                  return Closed;
-               end if;
-
-               Result := Open;
-            end if;
-
-            the_Child := next_Sibling (the_Child);
-         end loop;
-
-         if        Result /= None     -- That of the class hides those of its bases.
-           or else Depth   > 32
-         then
-            return Result;
-         end if;
-
-         for Each of the_base_Lists
-         loop
-            declare
-               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
-            begin
-               if the_Bases /= null
-               then
-                  for i in 0 .. DohLen (the_Bases) - 1
-                  loop
-                     case found_in (Node_Pointer (DohGetitem (the_Bases, i)), Depth + 1)
-                     is
-                        when None   =>   null;
-                        when Closed =>   return Closed;
-                        when Open   =>
-                           if Each /= "bases"     -- A member of a base which is not inherited publicly is not public.
-                           then
-                              return Closed;
-                           end if;
-
-                           Result := Open;
-                     end case;
-                  end loop;
-               end if;
-            end;
-         end loop;
-
-         return Result;
-      end found_in;
-
-   begin
-      return found_in (Self.getCurrentClass, Depth => 1) = Closed;
-   end deletes_privately;
+   function the_freeing_Function return String
+   --
+   --  The function of C++ by which the storage of an object of the class is freed, once it is destructed, as the
+   --  destructor of C++ which frees an object frees it: by the 'operator delete' which its class has, its own or
+   --  that of a base class, and else by the global one.
+   --
+   --    - Where the tool sees that the class has one, the compiler is asked which form of it ('swig_ada_free_by_its_
+   --      class', a function of the fragment 'SwigAdaFree' of 'ada.swg', which names no other operator, so that
+   --      the wrapper does not compile where that of the class cannot be reached).
+   --    - Where it sees that the class has none, it is the global one, written as it always was, so that the
+   --      wrapper of such a class is as it was.
+   --    - Where a base class is one which the interface does not show, the tool does not see, and the compiler is
+   --      asked whether the class has one ('swig_ada_free').
+   --
+   --  (Until 2026-11-28 the global one was called whatever the class declares, so that an object which C++ had made
+   --  by the 'operator new' of its class, and which Ada destructed by a call that does not dispatch, was freed by
+   --  another allocator than made it.)
+   --
+   is (if    found_in (Self.getCurrentClass, Depth => 1) /= None then "swig_ada_free_by_its_class"
+       elsif Self.current_c_Class.has_an_unknown_Base            then "swig_ada_free"
+       else                                                           "::operator delete");
 
 begin
    if not Self.in_cpp_Mode
@@ -224,7 +250,13 @@ begin
    then
       declare
          the_Class : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
+         the_Free  : constant String := the_freeing_Function;
       begin
+         if the_Free /= "::operator delete"
+         then
+            Swig_fragment_emit (to_Doh ("SwigAdaFree"));     -- Asked for here, so that a wrapper which has no use of it is as it was.
+         end if;
+
          destruct_Symbol := wrapper_Symbol (Self, "ada_destruct_" & class_cpp_Name);
          delete_Symbol   := wrapper_Symbol (Self, "ada_delete_"   & class_cpp_Name);
 
@@ -237,7 +269,7 @@ begin
                                              & "{"                                                                              & NL
                                              & "  typedef " & the_Class & " swig_ada_class;"                                    & NL
                                              & "  self->swig_ada_class::~swig_ada_class ();"                                    & NL
-                                             & "  ::operator delete (self);"                                                    & NL
+                                             & "  " & the_Free & " (self);"                                                     & NL
                                              & "}"                                                                              & NL & NL);
       end;
    end if;
