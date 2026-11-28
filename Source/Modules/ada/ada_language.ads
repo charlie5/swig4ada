@@ -148,9 +148,6 @@ is
    overriding
    function includeDirective            (Self : access Item;
                                          n    : in     Node_Pointer) return C.int;
-   overriding
-   function typemapDirective            (Self : access Item;
-                                         n    : in     Node_Pointer) return C.int;
 
    overriding
    function nestedClassesSupport        (Self : access Item) return swigMod.Language.NestedClassSupport;

@@ -752,49 +752,6 @@ is
    --
 
    overriding
-   function typemapDirective (Self : access Item;
-                              N    : in     Node_Pointer) return C.int
-   is
-      the_Node   :          Node_Pointer renames N;
-      the_Method : constant unbounded_String := +Attribute (the_Node, "method");
-      the_Code   : constant unbounded_String := +Attribute (the_Node, "code");
-   begin
-      indent_Log;
-
-      if the_Method = "adatype_new"
-      then
-         declare
-            Pattern      : Node_Pointer    := Node_Pointer (doh_ParmList (first_Child (the_Node)));
-            pattern_Type : unbounded_String;
-            pattern_Name : unbounded_String;
-            new_Key      : unbounded_String;
-         begin
-            while exists (doh_Item (Pattern))
-            loop
-               pattern_Type := +Attribute (get_Attribute (Pattern, "pattern"), "type");
-               pattern_Name := +Attribute (get_Attribute (Pattern, "pattern"), "name");
-
-               new_Key := pattern_Type;
-
-               if pattern_Name /= ""
-               then                      -- TODO: Investigate and document what this is for.
-                  append (new_Key, " " & pattern_Name);
-               end if;
-
-               Self.c_type_Map_of_ada_type.insert (Self.swig_type_Map_of_c_type.Element (Key => pattern_Type),
-                                                   Self.name_Map_of_ada_type   .Element (Key => the_Code));
-               Pattern := next_Sibling (Pattern);
-            end loop;
-         end;
-      end if;
-
-      unindent_Log;
-      return swigMod.Language.item (Self.all).typemapDirective (the_Node);
-   end typemapDirective;
-
-
-
-   overriding
    function moduleDirective (Self : access Item;
                              N    : in     Node_Pointer) return C.int
    is
