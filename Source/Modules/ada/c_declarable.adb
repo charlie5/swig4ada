@@ -34,4 +34,20 @@ is
       warn (Self, Kind, ada.Strings.unbounded.to_String (Message));
    end warn;
 
+
+
+   function its_File (Self : access Item'Class) return String
+   is
+   begin
+      return ada.Strings.unbounded.to_String (Self.File);
+   end its_File;
+
+
+
+   function its_Line (Self : access Item'Class) return Natural
+   is
+   begin
+      return Self.Line;
+   end its_Line;
+
 end c_Declarable;

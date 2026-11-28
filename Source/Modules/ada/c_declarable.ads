@@ -64,6 +64,11 @@ is
    --
    --  Gives a warning about the declaration, at the file and the line which were being read when it was made.
 
+   function its_File (Self : access Item'Class) return String;
+   function its_Line (Self : access Item'Class) return Natural;
+   --
+   --  The file and the line which were being read when the declaration was made.
+
 
 
 private

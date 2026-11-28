@@ -629,6 +629,9 @@ is
       begin
          the_Function := Node_Pointer (DohNewHash);
 
+         DohSetfile (DOH_Pointer (the_Function), DohGetfile (DOH_Pointer (the_Node)));     -- Ahead of its parameters, which are given
+         DohSetline (DOH_Pointer (the_Function), DohGetline (DOH_Pointer (the_Node)));     -- its place as they are made.
+
          set_Attribute (the_Function, "nodeType", "cdecl");
          set_Attribute (the_Function, "kind",     "function");
          set_Attribute (the_Function, "name",     the_Value);
@@ -655,9 +658,6 @@ is
          end;
 
          Unused := DohSetattr (DOH_Pointer (the_Function), DOH_Pointer (to_Doh ("parentNode")), DOH_Pointer (parent_Node (the_Node)));     -- By which its module is known.
-
-         DohSetfile (DOH_Pointer (the_Function), DohGetfile (DOH_Pointer (the_Node)));
-         DohSetline (DOH_Pointer (the_Function), DohGetline (DOH_Pointer (the_Node)));
       end;
 
       Status := swigMod.Language.item (Self.all).globalfunctionHandler (the_Function);

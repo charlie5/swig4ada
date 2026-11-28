@@ -41,6 +41,25 @@ is
                      new_c_Function         : c_Function.view;
                      new_c_function_Pointer : c_Type.view;
                   begin
+                     --  The parameters are made from the type, and are of no place: they are given the place at which
+                     --  the type was first named. The core has a place for each parameter list which typemaps are
+                     --  sought for, and says it where it reports the typemaps which are used ('-debug-tmused'). (Until
+                     --  2026-11-29 they had none, and with that option the run ended on an assertion of the core.)
+                     --
+                     if the_c_Type.its_File /= ""
+                     then
+                        declare
+                           Each : Node_Pointer := Node_Pointer (function_Parameters);
+                        begin
+                           while Each /= null
+                           loop
+                              DohSetfile (DOH_Pointer (Each), DOH_Pointer (to_Doh (the_c_Type.its_File)));
+                              DohSetline (DOH_Pointer (Each), C.int (the_c_Type.its_Line));
+                              Each := next_Sibling (Each);
+                           end loop;
+                        end;
+                     end if;
+
                      new_c_Function            := c_function.new_c_Function   (to_unbounded_String ("anonymous"),
                                                                                Self.swig_type_Map_of_c_type.Element (+function_return_Type));
                      new_c_Function.Parameters := Self.to_c_Parameters        (function_Parameters);

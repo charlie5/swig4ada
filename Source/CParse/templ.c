@@ -91,6 +91,13 @@ static void expand_variadic_parms(Node *n, const char *attribute, Parm *unexpand
         Replaceid(newtype, unexpanded_name, Getattr(ep, "type"));
         Setattr(ep, "type", newtype);
         Setattr(ep, "name", name ? NewStringf("%s%d", name, ++i) : 0);
+        /* swig4ada: an argument of the pack has the place of the parameter which it takes the place of. It is copied
+           from an argument of the template, which has none, and the core requires a place of each parameter list which
+           typemaps are sought for where it reports those that are used (-debug-tmused ended on that assertion). */
+        if (Getfile(variadic)) {
+          Setfile(ep, Getfile(variadic));
+          Setline(ep, Getline(variadic));
+        }
         ep = nextSibling(ep);
       }
       /* Splice the expanded list into p in place of the variadic parm.  Function parameter
