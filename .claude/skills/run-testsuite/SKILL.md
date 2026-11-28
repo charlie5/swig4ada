@@ -13,7 +13,7 @@ description: Run the full swig4ada test suite, read its reports, accept the base
    SWIG_LIB=/eden/forge/applet/tool/swig/swig4ada/Lib ./launch_testsuite > <scratch>/full.log 2>&1
    ```
 
-   It takes some five minutes (the cases are done several at a time, as many as there are processors; `TESTSUITE_JOBS=<n>` says otherwise).
+   It takes some three minutes (the cases and the checks are done several at a time, as many as there are processors; `TESTSUITE_JOBS=<n>` says otherwise).
 4. Read the counts at the end of the log. A failure leaves a log in `generated/`: `<case>-generator.log`, `-pretty_print.log`, `-wrapper.log`, `-compile.log`, `<case>-runtime.log`, `<unit>-unit.log`, `<example>-example.log`.
 5. Where the baseline differs, read **all** of:
    - `generated/baseline-report.log` (what may break a program which uses a binding);

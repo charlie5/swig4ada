@@ -328,7 +328,7 @@ is
    --  it keeps its place. (Until 2026-11-28 each case was done where it was named, and a run took nineteen minutes
    --  on a machine with thirty-two processors.)
    --
-   type job_Kind is (a_Note, a_generated_Case, a_runtime_Case, an_Example);
+   type job_Kind is (a_Note, a_generated_Case, a_runtime_Case, an_Example, a_Unit, a_Step);
 
    type a_Job (Kind : job_Kind := a_Note) is
       record
@@ -350,7 +350,11 @@ is
                Also_Link   : unbounded_String;
                Cxx_Options : unbounded_String;
 
-            when a_Note | an_Example =>
+            when a_Step =>
+               Command : unbounded_String;
+               After   : unbounded_String;     -- The step which must be done first, as this one uses what it makes; none, as a rule.
+
+            when a_Note | an_Example | a_Unit =>
                null;
          end case;
       end record;
@@ -369,7 +373,7 @@ is
          has_a_syntax_Error  : Boolean := False;
          wrapper_Failed      : Boolean := False;
          wrapper_now_Passes  : Boolean := False;
-         has_Failed          : Boolean := False;     -- A run-time case, or an example.
+         has_Failed          : Boolean := False;     -- A run-time case, an example, a unit test or a step.
 
          Error               : unbounded_String;     -- Of an exception which ended the job, which the launcher then raises.
       end record;
@@ -401,19 +405,50 @@ is
 
    procedure for_each (Count  : in Natural;
                        Work   : not null access procedure (Index : in Positive);
-                       Report : not null access procedure (Index : in Positive))
+                       Report : not null access procedure (Index : in Positive);
+                       Needs  : access function (Index : in Positive) return Natural := null;
+                       First  : access function (Index : in Positive) return Boolean := null)
    --
    --  Does the work of each index, several at a time, and reports each in the order of the indices, as soon as it and
    --  all before it are done. The work of an index is done by one task, and the reports are made by the caller.
    --
+   --  'First' says which are begun ahead of the others: those whose work is long, so that the others are done beside
+   --  them, and not before them. 'Needs' gives the index whose work must be done before that of another is begun,
+   --  or 0: one which is begun before it (an earlier index, and among the first where this one is), so that it has
+   --  been taken when it is waited for.
+   --
    is
-      type Flags is array (Positive range <>) of Boolean;
+      type Flags  is array (Positive range <>) of Boolean;
+      type Places is array (Positive range <>) of Positive;
+
+      function in_the_Order_of_Work return Places
+      is
+         Result : Places (1 .. Count);
+         Last   : Natural := 0;
+      begin
+         for Wanted in reverse Boolean     -- Those which are begun first, and then the others.
+         loop
+            for Index in 1 .. Count
+            loop
+               if (First /= null and then First (Index)) = Wanted
+               then
+                  Last          := Last + 1;
+                  Result (Last) := Index;
+               end if;
+            end loop;
+         end loop;
+
+         return Result;
+      end in_the_Order_of_Work;
+
+      Order : constant Places := in_the_Order_of_Work;
 
       protected Progress
       is
-         procedure take (Index : out Natural);          -- The next index to be worked on; 0 where none is left.
+         procedure take (Index : out Natural);                 -- The next index to be worked on; 0 where none is left.
          procedure note_Done (Index : in Positive);
-         entry     await_the_next (Index : out Positive);     -- The next in order, once its work is done.
+         entry     await (1 .. Count);                         -- Until the work of the index is done.
+         entry     await_the_next (Index : out Positive);      -- The next in order, once its work is done.
       private
          Taken    : Natural := 0;
          Reported : Natural := 0;
@@ -428,7 +463,7 @@ is
             if Taken < Count
             then
                Taken := Taken + 1;
-               Index := Taken;
+               Index := Order (Taken);
             else
                Index := 0;
             end if;
@@ -439,6 +474,13 @@ is
          begin
             is_Done (Index) := True;
          end note_Done;
+
+         entry await (for Index in 1 .. Count)
+           when is_Done (Index)
+         is
+         begin
+            null;
+         end await;
 
          entry await_the_next (Index : out Positive)
            when Reported < Count and then is_Done (Reported + 1)
@@ -462,6 +504,12 @@ is
             exit when Index = 0;
 
             begin
+               if         Needs /= null
+                 and then Needs (Index) in 1 .. Count
+               then
+                  Progress.await (Needs (Index));
+               end if;
+
                Work (Index);
             exception
                when others =>
@@ -831,6 +879,69 @@ is
 
 
 
+   procedure run_Unit (the_Unit : in String)
+   --
+   --  Notes the test of one unit of the Ada module, to be built and run.
+   --
+   is
+   begin
+      Pending.append (a_Job'(Kind => a_Unit, Name => +the_Unit));
+   end run_Unit;
+
+
+
+   procedure run_Unit (the_Job : in a_Job;   Outcome : in out an_Outcome)
+   --
+   --  Builds and runs the test of one unit of the Ada module, which is tested apart from the tool: 'unit/<unit>'
+   --  holds '<unit>_test.gpr' and its main program, which makes its checks through the 'Checks' package.
+   --
+   is
+      the_Unit : constant String := to_String (the_Job.Name);
+      Log      : constant String := "unit-build/" & the_Unit & ".log";
+   begin
+      if not run (  "gprbuild -q -p -P unit/" & the_Unit & "/" & the_Unit & "_test.gpr"
+                  & " && unit-build/" & the_Unit & "/" & the_Unit & "_test",
+                  Log)
+      then
+         keep (Log, as_Log => "generated/" & the_Unit & "-unit.log");
+         Outcome.has_Failed := True;
+         say (Outcome, "   The unit test failed !");
+      end if;
+   end run_Unit;
+
+
+
+   procedure run_Step (Name : in String;   Command : in String;
+                                           After   : in String := "")
+   --
+   --  Notes a check which is a command of its own, counted with the unit tests. 'After' names the step which it
+   --  must follow, where it uses what that one makes.
+   --
+   is
+   begin
+      Pending.append (a_Job'(Kind    => a_Step,
+                             Name    => +Name,
+                             Command => +Command,
+                             After   => +After));
+   end run_Step;
+
+
+
+   procedure run_Step (the_Job : in a_Job;   Outcome : in out an_Outcome)
+   is
+      Name : constant String := to_String (the_Job.Name);
+      Log  : constant String := "unit-build/" & Name & ".log";
+   begin
+      if not run (to_String (the_Job.Command), Log)
+      then
+         keep (Log, as_Log => "generated/" & Name & "-check.log");
+         Outcome.has_Failed := True;
+         say (Outcome, "   The check failed !");
+      end if;
+   end run_Step;
+
+
+
    procedure do_what_is_Pending
    --
    --  Does the cases which have been named and are not yet done, several at a time, and reports each in its place.
@@ -851,6 +962,8 @@ is
             when a_generated_Case => generate    (the_Job, Outcomes (Index));
             when a_runtime_Case   => run         (the_Job, Outcomes (Index));
             when an_Example       => run_Example (the_Job, Outcomes (Index));
+            when a_Unit           => run_Unit    (the_Job, Outcomes (Index));
+            when a_Step           => run_Step    (the_Job, Outcomes (Index));
          end case;
 
       exception
@@ -871,6 +984,36 @@ is
          when Error : others =>
             Outcomes (Index).Error := +ada.Exceptions.Exception_Information (Error);
       end tidy;
+
+      function needs (Index : in Positive) return Natural
+      --
+      --  The job which must be done before this one: the step which a step is said to follow, where it is pending too.
+      --
+      is
+      begin
+         if         the_Jobs (Index).Kind = a_Step
+           and then the_Jobs (Index).After /= ""
+         then
+            for Each in 1 .. Index - 1
+            loop
+               if         the_Jobs (Each).Kind = a_Step
+                 and then the_Jobs (Each).Name = the_Jobs (Index).After
+               then
+                  return Each;
+               end if;
+            end loop;
+         end if;
+
+         return 0;
+      end needs;
+
+      function is_Long (Index : in Positive) return Boolean
+      --
+      --  A step is begun ahead of the cases: it is a check of every case, or of cBound, and takes as long as many of
+      --  them. (Left to its place, the check of cBound was begun when most of the run-time cases were done, and the
+      --  run waited for it alone for a minute.)
+      --
+      is (the_Jobs (Index).Kind = a_Step);
 
       procedure report_Nothing (Index : in Positive) is null;
 
@@ -909,6 +1052,18 @@ is
 
                example_Count    := example_Count    + 1;
                example_Failures := example_Failures + Boolean'Pos (Outcome.has_Failed);
+
+            when a_Unit =>
+               put_Line ("Running the unit test '" & Name & "'.");
+
+               unit_Count    := unit_Count    + 1;
+               unit_Failures := unit_Failures + Boolean'Pos (Outcome.has_Failed);
+
+            when a_Step =>
+               put_Line ("Checking " & Name & ".");
+
+               unit_Count    := unit_Count    + 1;
+               unit_Failures := unit_Failures + Boolean'Pos (Outcome.has_Failed);
          end case;
 
          put (to_String (Outcome.Said));
@@ -934,7 +1089,7 @@ is
 
       --  The folders which the jobs share are made once, here.
       --
-      if not run ("rm -rf generated/work && mkdir -p generated/" & Raw & " runtime-build", "/dev/null")
+      if not run ("rm -rf generated/work && mkdir -p generated/" & Raw & " runtime-build unit-build", "/dev/null")
       then
          raise Program_Error with "Unable to make the folders in which the cases work.";
       end if;
@@ -950,8 +1105,10 @@ is
                    Report => report'Access);
       else
          for_each (Count  => the_Jobs'Length,
-                   Work   => work  'Access,
-                   Report => report'Access);
+                   Work   => work   'Access,
+                   Report => report 'Access,
+                   Needs  => needs  'Access,
+                   First  => is_Long'Access);
       end if;
 
       if not run ("rm -rf generated/work", "/dev/null")
@@ -973,55 +1130,6 @@ is
    begin
       do_what_is_Pending;
    end Finalize;
-
-
-
-   procedure run_Unit (the_Unit : in String)
-   --
-   --  Builds and runs the test of one unit of the Ada module, which is tested apart from the tool: 'unit/<unit>'
-   --  holds '<unit>_test.gpr' and its main program, which makes its checks through the 'Checks' package.
-   --
-   is
-      Log : constant String := "unit-build/" & the_Unit & ".log";
-   begin
-      put_Line ("Running the unit test '" & the_Unit & "'.");
-      unit_Count := unit_Count + 1;
-
-      ada.Directories.create_Path ("unit-build");     -- The log is written there.
-
-      if not run (  "gprbuild -q -p -P unit/" & the_Unit & "/" & the_Unit & "_test.gpr"
-                  & " && unit-build/" & the_Unit & "/" & the_Unit & "_test",
-                  Log)
-      then
-         ada.Directories.create_Path ("generated");
-         keep (Log, as_Log => "generated/" & the_Unit & "-unit.log");
-         unit_Failures := unit_Failures + 1;
-         put_Line ("   The unit test failed !");
-      end if;
-   end run_Unit;
-
-
-
-   procedure run_Step (Name : in String;   Command : in String)
-   --
-   --  Runs a check which is a command of its own, counted with the unit tests.
-   --
-   is
-      Log : constant String := "unit-build/" & Name & ".log";
-   begin
-      put_Line ("Checking " & Name & ".");
-      unit_Count := unit_Count + 1;
-
-      ada.Directories.create_Path ("unit-build");
-
-      if not run (Command, Log)
-      then
-         ada.Directories.create_Path ("generated");
-         keep (Log, as_Log => "generated/" & Name & "-check.log");
-         unit_Failures := unit_Failures + 1;
-         put_Line ("   The check failed !");
-      end if;
-   end run_Step;
 
 
 
@@ -2420,15 +2528,13 @@ begin
       run_Upstream ("li_attribute");              -- The attributes of 'attribute.i', of numbers, pointers, structures and strings.
    end if;
 
-   do_what_is_Pending;
-
 
    --------------
    --- Unit tests
    --
    if do_Units
    then
-      new_Line;
+      note ("");
       run_Unit ("layout");          -- The layout engine: the place of each member of a class or structure.
       run_Unit ("expressions");     -- The value of a C expression, against the value which a C compiler gives.
       run_Unit ("mangling");        -- The symbol of a C++ entity, against the symbol which a C++ compiler gives.
@@ -2469,7 +2575,8 @@ begin
          --  runs a program for each case which 'with's every spec of it, with the object of its wrapper (which the
          --  check above has made): whatever a spec refers to must then be there.
          --
-         run_Step ("that the specs of each case build and link", "./check_links");
+         run_Step ("that the specs of each case build and link", "./check_links",
+                   After => "that the symbols which the specs import exist");     -- Whose objects it links.
 
          --  A tagged type of convention CPP has a place in its vtable for each primitive, in the order of the spec, which
          --  must be the order of the C++ vtable. Where it is not, nothing fails to compile or to link: a dispatching call
@@ -2513,17 +2620,21 @@ begin
       run_Example ("variables");
    end if;
 
-   do_what_is_Pending;
-
    --  cBound is the one user of the tool which is at hand, and a change which breaks one of its bindings is best seen
    --  before the tool is installed. './check_cbound' generates each binding of a copy of it again, with the tool as it
    --  is built, and runs cBound's own checks. What is then generated differently is listed, and is no failure.
    --
    if do_cBound
    then
-      new_Line;
+      note ("");
       run_Step ("that cBound works with the tool", "./check_cbound");
+   end if;
 
+   do_what_is_Pending;     -- The run-time cases, the unit tests, the checks, the examples and cBound, together: each works
+                           -- in a folder of its own, and none uses what another makes but the step which says so ('After').
+
+   if do_cBound
+   then
       if ada.Directories.exists ("unit-build/that cBound works with the tool.log")
       then
          declare
