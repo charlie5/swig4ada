@@ -1090,14 +1090,18 @@ num_common:
             Append(s, "\"\"");
             yylval.str = s;
             return OPERATOR;
-          } else if (nexttok == SWIG_TOKEN_ID) {
+          } else if (nexttok == SWIG_TOKEN_ID || nexttok == SWIG_TOKEN_DCOLON) {
             /* We have an identifier.  It could be "new" or "delete",
              * potentially followed by "[]", or it could be a conversion
              * operator (it can't be "and_eq" or similar as those are returned
              * as SWIG_TOKEN_ANDEQUAL, etc by Scanner_token()).  To deal with
              * this we read tokens until we encounter a suitable terminating
              * token.  Some care is needed for formatting. */
-            int needspace = 1;
+            /* swig4ada: the type of a conversion operator may be written from the outermost scope
+               ('operator ::FLAC__StreamDecoderState () const', of FLAC++), and then begins with '::' and no
+               identifier. Upstream took no such operator for one: the declaration was read as a function which is
+               named as the type is, of a type '::', and its wrapper did not compile. No space follows the '::'. */
+            int needspace = (nexttok == SWIG_TOKEN_ID);
             int termtoken = 0;
             const char *termvalue = 0;
 

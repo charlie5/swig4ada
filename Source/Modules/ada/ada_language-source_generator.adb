@@ -938,16 +938,28 @@ is
                            is_Unsigned   : constant Boolean :=        ada.Strings.fixed.Index (the_type_Name, "unsigned") /= 0
                                                                or else ada.Strings.fixed.Index (the_type_Name, "size_t")   /= 0;
                            the_Bits      : constant String  := Natural'Image (the_Component.bit_Field);
+
+                           --  The bounds are written as the numbers which they are, and not as powers of two: a number
+                           --  is of any integer type, where an expression of the type needs its operators, which the
+                           --  spec sees only of the types that it names in a 'use type' clause. (Until 2026-11-29 a
+                           --  bit-field of another type than 'int', 'unsigned', 'unsigned char' and 'bool' gave a spec
+                           --  which did not compile: 'uint32_t type : 1;', of FLAC's 'format.h'.)
+                           --
+                           function as_Written (the_Number : in Long_Long_Long_Integer) return String
+                           is (ada.Strings.fixed.Trim (Long_Long_Long_Integer'Image (the_Number), ada.Strings.Left));
                         begin
                            if is_a_Char
                            then
                               append (the_Source,   " range " & type_Name & "'Val (0) .. " & type_Name & "'Val (2**" & the_Bits & " - 1)");
                            elsif is_Unsigned
                            then
-                              append (the_Source,   " range 0 .. 2**" & the_Bits & " - 1");
+                              append (the_Source,   " range 0 .. " & as_Written (2 ** the_Component.bit_Field - 1));
                            else
-                              append (the_Source,   " range -2**" & Natural'Image (the_Component.bit_Field - 1)
-                                                  & " .. 2**"     & Natural'Image (the_Component.bit_Field - 1) & " - 1");
+                              --  The least value is given by its position, as a number with a sign is an expression
+                              --  of the type too, to GNAT: within ''Val' it is of no type.
+                              --
+                              append (the_Source,   " range " & type_Name & "'Val (-" & as_Written (2 ** (the_Component.bit_Field - 1)) & ")"
+                                                  & " .. "    & as_Written (2 ** (the_Component.bit_Field - 1) - 1));
                            end if;
                         end;
                      end if;
