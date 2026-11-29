@@ -44,3 +44,31 @@ typedef unsigned char byte_t;
 inline const text_t* motto      ()                      { return "ada"; }
 inline int           count_of   (const text_t* text)    { return (int) std::char_traits<char>::length (text); }
 inline int           first_byte (const byte_t* bytes)   { return bytes [0]; }
+
+/* Views of strings (C++17): the pointer to some characters and their number, which owns nothing. A view is passed
+   and returned by value, as a plain structure is, fills an array, and is a member. */
+
+#include <string_view>
+
+inline int              view_length (std::string_view text)                              { return (int) text.size (); }
+inline std::string_view first_word  (std::string_view text)                              { return text.substr (0, text.find (' ')); }
+inline bool             begins_with (std::string_view text, std::string_view start)      { return text.substr (0, start.size ()) == start; }
+
+inline int words_of (std::string_view text, std::string_view* words, int room)
+{
+  int count = 0;
+
+  while (count < room  &&  !text.empty ())
+    {
+      std::string_view::size_type end = text.find (' ');
+
+      words [count++] = text.substr (0, end);
+      text            = (end == std::string_view::npos ? std::string_view () : text.substr (end + 1));
+    }
+
+  return count;
+}
+
+struct Token { std::string_view text;   int line; };
+
+inline Token token_of (std::string_view text, int line)   { Token t = { text, line };   return t; }

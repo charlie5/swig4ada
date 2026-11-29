@@ -3,6 +3,7 @@
 %module strings
 
 %include <std_string.i>
+%include <std_string_view.i>
 
 %{
 #include "example.h"

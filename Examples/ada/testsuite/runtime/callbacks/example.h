@@ -98,3 +98,22 @@ inline int weigh_all (Chain* chain, Weigher weigher)
 
   return sum;
 }
+
+// A callback which is declared by an alias of a function type, and not of a pointer to one, as the hooks of RE2 are:
+// a function takes and returns a pointer to it.
+//
+struct Budget { long room;   int states; };
+
+using Spender = void (const Budget&);
+
+inline Spender*& the_spender ()                { static Spender* held = 0;   return held; }
+inline void      set_spender (Spender* s)      { the_spender () = s; }
+inline Spender*  get_spender ()                { return the_spender (); }
+
+inline void spend (long room, int states)
+{
+  Budget b = { room, states };
+
+  if (the_spender ())
+    the_spender () (b);
+}

@@ -2,6 +2,7 @@ with
      callbacks.Sample,
      callbacks.Listener,
      callbacks.Link,
+     callbacks.Budget,
 
      swig,
      interfaces.C.Strings;
@@ -21,5 +22,8 @@ is
    procedure tell      (To         : in Listener.Pointer;   What : in int)                      with Convention => C;
    procedure reset     (the_Sample : in Sample.Pointer)                                         with Convention => C;
    function  weight_of (the_Link   : in Link.Pointer)                      return int           with Convention => C;
+   procedure note_what (was_spent  : in Budget.Pointer)                                         with Convention => C;
+
+   Spent : long := 0;     -- What 'note_what' was last told.
 
 end ada_Functions;

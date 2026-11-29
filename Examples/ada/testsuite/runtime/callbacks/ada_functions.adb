@@ -63,4 +63,12 @@ is
 
 
 
+   procedure note_what (was_spent : in Budget.Pointer)
+   is
+   begin
+      Spent := was_spent.room + long (was_spent.states);
+   end note_what;
+
+
+
 end ada_Functions;

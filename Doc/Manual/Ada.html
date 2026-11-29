@@ -590,6 +590,8 @@ Where its value is worked out it is a constant of that value (a number, a
 <tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, or a pointer, to an object
 or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>),
 and otherwise it is left out with a warning.
+A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
+and is left out with a warning likewise, unless it is such a constant.
 An array of such constants, of one dimension, is a constant array where each of its
 elements is worked out, whether its elements are constant as written or through a
 <tt>typedef</tt>: <tt>const int Sizes[] = {1, 2, 3};</tt> is
@@ -793,6 +795,9 @@ A pointer to a function is an access to subprogram type of convention <tt>C</tt>
 package named after its typedef.
 An Ada function which is to be called by the library must be declared at library
 level, with <tt>pragma Convention (C, ...)</tt>.
+A typedef or an alias of a function type itself
+(<tt>typedef int Visitor (Shape* s);</tt>, <tt>using Visitor = int (Shape* s);</tt>),
+to which a function takes a pointer (<tt>Visitor* v</tt>), gives the same access type.
 </p>
 
 <div class="code"><pre>
@@ -1490,6 +1495,18 @@ a string, whether or not the interface file includes <tt>std_string.i</tt>.
 A header which names a string as an instance of its template
 (<tt>std::basic_string&lt;char&gt;</tt>, or <tt>std::basic_string&lt;wchar_t&gt;</tt> for the
 <tt>wstring</tt> of <tt>std_wstring.i</tt>) names the same type.
+</p>
+
+<p>
+<tt>std::string_view</tt> (C++17, <tt>std_string_view.i</tt>) is a plain record of the
+pointer to some characters and their number, with the layout of the GNU libstdc++ view,
+which the wrapper checks. It owns nothing: it is passed and returned by value, may be
+assigned, and needs no destructing. It is made of a C string, or of some of its characters
+(<tt>string_view.construct (the_Text)</tt>, <tt>construct (the_Text, 5)</tt>), which
+must outlast it, and is read by <tt>data</tt> and <tt>size</tt>, as its characters need
+end with no nul (<tt>interfaces.C.Strings.Value (data (v), size (v))</tt>).
+A library which names the view through a namespace of its own says so in the interface
+file (<tt>namespace absl { using std::string_view; }</tt>).
 </p>
 
 <p>

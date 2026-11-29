@@ -1,6 +1,8 @@
 example.h:11: Warning 863: Unable to evaluate the value 'twice(3)' of the enumeration literal 'One'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it is not known.
 example.h:13: Warning 861: Unable to bind the constant 'ODD', as its value ((1/0)) is not one which Ada can state.
 example.h:33: Warning 861: Unable to bind the constant 'WIDE_FACE', as its value (L'\\U0001F600') is not one which Ada can state.
+example.h:39: Warning 861: Unable to bind the variable 'per_thread', of which each thread has its own ('thread_local'): it has no one address which Ada can import.
+example.h:41: Warning 861: Unable to bind the static member variable 'tally' of class 'Tallied', of which each thread has its own ('thread_local'): it has no one address which Ada can import.
 example.h:22: Warning 862: The base class 'Box<(int)>' of class 'Holder' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:25: Warning 862: The member 'box' of class 'Keeper' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:23: Warning 862: The member 'box' of class 'Owner' has a type which is not known, so it is left out. The layout of the record does not match that of the class.

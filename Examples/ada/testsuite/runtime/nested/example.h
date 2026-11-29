@@ -117,3 +117,21 @@ public:
 
   static int size_of_portcullis ()   { return sizeof (Portcullis); }
 };
+
+/* A structure which is nested in a class and has a member of an enumeration of that class, to which a function of the
+   class takes a pointer: the structure needs the whole of the class, so the class has a limited view of it. */
+class Sorter {
+public:
+  enum Fault { None = 0, Unsorted, Empty };
+  struct Report { Fault fault;   int examined; };
+
+  int limit;
+  Sorter () : limit (5) {}
+
+  bool examine (int count, Report* report) const
+  {
+    report->fault    = (count == 0 ? Empty : count > limit ? Unsorted : None);
+    report->examined = count;
+    return report->fault == None;
+  }
+};

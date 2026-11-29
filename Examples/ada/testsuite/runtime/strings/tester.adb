@@ -2,6 +2,10 @@ with
      strings.Binding,
      strings.Person,
      strings.Pointers,
+     strings.string_view,
+     strings.Token,
+
+     swig,
 
      swig.std_Strings,
      interfaces.C.Strings,
@@ -122,6 +126,40 @@ begin
              "and one to a typedef of 'unsigned char' is a pointer to bytes");
       free (Text);
    end a_C_string_of_a_typedef_of_char;
+
+   views_of_Strings :
+   declare
+      use type swig.bool;
+
+      function "+" (the_View : in string_view.Item) return String
+      is (interfaces.C.Strings.Value (string_view.data (the_View),
+                                      string_view.size (the_View)));
+
+      Text     : aliased  char_array       := to_C ("hello brave world");
+      Start    : aliased  char_array       := to_C ("hello there");
+
+      the_View : constant string_view.Item := string_view.construct (interfaces.C.Strings.to_chars_ptr (Text 'unchecked_Access));
+      Hello    : constant string_view.Item := string_view.construct (interfaces.C.Strings.to_chars_ptr (Start'unchecked_Access), 5);
+
+      Words    : aliased  string_view.Item_Array (0 .. 3);
+      the_Token :         Token.Item;
+   begin
+      --  A view is a plain record of the pointer to some characters and their number, as GNU libstdc++ lays it out,
+      --  which the wrapper checks. (Until 2026-11-29 there was no library file for it, and a function which takes
+      --  one was left out: all of the matching of RE2, which takes its texts so.)
+      --
+      check (view_length (the_View) = 17,                           "a view of a string is passed by value");
+      check (string_view.size (Hello) = 5,                          "and one is made of some of the characters of a text");
+      check (+first_word (the_View) = "hello",                      "a view is returned by value, of a part of the text which no nul ends");
+      check (begins_with (the_View, Hello) /= swig.bool'Val (0),    "and two are compared by C++");
+
+      check (words_of (the_View, Words (0)'unchecked_Access, 4) = 3,   "an array of views which Ada declares is filled");
+      check (+Words (1) = "brave" and +Words (2) = "world",            "each with a part of the text");
+
+      the_Token := token_of (the_View, 7);
+      check (+the_Token.text = "hello brave world",                 "a structure with a member which is a view is returned by value");
+      check (the_Token.line = 7,                                    "and the member after the view is in its place");
+   end views_of_Strings;
 
    finish;
 end Tester;

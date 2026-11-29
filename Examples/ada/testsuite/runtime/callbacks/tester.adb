@@ -10,6 +10,7 @@ with
      callbacks.Reader,
      callbacks.Chain,
      callbacks.Link,
+     callbacks.Spender_pointer,
 
      ada_Functions,
 
@@ -30,7 +31,8 @@ is
        Checks;
 
    use type Measure.Item,
-            Namer.Item;
+            Namer.Item,
+            Spender_pointer.Item;
 
 begin
    parameters :
@@ -148,6 +150,22 @@ begin
       check (weigh_all (the_Chain'unchecked_Access, ada_Functions.weight_of'Access) = 7,
                                                                     "a callback which points to a structure of a ring takes its pointer type");
    end a_callback_which_points_to_a_ring;
+
+   a_callback_of_an_alias_of_a_function_type :
+   begin
+      --  'Spender' is an alias of a function type ('using Spender = void (const Budget&);'), and 'set_spender' takes
+      --  a pointer to it. (Until 2026-11-29 the parser of the core took the parameters off such an alias, in every
+      --  language, so that it was an alias of 'void' and its pointer one to nothing: no procedure of Ada could be
+      --  given. Found by the hooks of RE2.)
+      --
+      set_spender (ada_Functions.note_what'Access);
+      check (get_spender = ada_Functions.note_what'Access,        "a procedure of Ada is given as a callback whose type is an alias of a function type");
+
+      spend (40, 2);
+      check (ada_Functions.Spent = 42,                            "and C++ calls it, with a structure by reference");
+
+      set_spender (null);
+   end a_callback_of_an_alias_of_a_function_type;
 
    finish;
 end Tester;

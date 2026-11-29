@@ -2454,6 +2454,21 @@ begin
          pass_over ("assimp", absent => "Assimp");
       end if;
 
+      --  Likewise RE2, from its headers: an expression which can be neither copied nor moved and holds bit-fields, its
+      --  options, a set of expressions, and the views of strings which all of them take and fill. Its headers need
+      --  C++17.
+      --
+      if ada.Directories.exists ("/usr/include/re2/re2.h")
+      then
+         run ("re2",
+              Options     => "-I/usr/include",
+              Library     => "re2",
+              Also_Link   => "absl_base,absl_raw_logging_internal,absl_spinlock_wait",     -- For what the header of RE2 calls of Abseil in line.
+              Cxx_Options => "-std=c++17");
+      else
+         pass_over ("re2", absent => "RE2");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

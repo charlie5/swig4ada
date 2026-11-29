@@ -9,6 +9,10 @@ with
      nested.Holder,
      nested.Gate,
      nested.Castle,
+     nested.Sorter,
+     nested.Report,
+
+     swig,
 
      interfaces.C,
 
@@ -26,7 +30,8 @@ is
        interfaces.C,
        Checks;
 
-   use type Engine.State;
+   use type Engine.State,
+            Sorter.Fault;
 
    the_Engine : aliased Engine.Item := Engine.construct;
 begin
@@ -124,6 +129,25 @@ begin
 
       Castle.destruct_0 (the_Castle);
    end a_nested_class_which_is_not_public_and_has_a_base;
+
+   a_nested_structure_which_its_class_points_to :
+   declare
+      the_Sorter : aliased Sorter.Item := Sorter.construct;
+      the_Report : aliased Report.Item := (fault => Sorter.Unsorted,   examined => 0);
+   begin
+      --  'Report' is nested in 'Sorter' and has a member of its enumeration 'Fault', and a function of 'Sorter' takes
+      --  a pointer to a report. (Until 2026-11-29 the specs of the two named each other, and neither compiled: the
+      --  class was given a limited view of the structure only where it took one by value. Found by 'Set' of RE2.)
+      --
+      check (swig.bool'Pos (Sorter.examine (the_Sorter, 3, the_Report'Access)) = 1,
+                                                                   "a function of a class takes a pointer to a structure which is nested in it");
+      check (the_Report.fault = Sorter.None,                       "whose member is of an enumeration of the class");
+      check (the_Report.examined = 3,                              "and the member after it is filled too");
+
+      check (swig.bool'Pos (Sorter.examine (the_Sorter, 0, the_Report'Access)) = 0,
+                                                                   "and again");
+      check (the_Report.fault = Sorter.Empty,                      "with another literal");
+   end a_nested_structure_which_its_class_points_to;
 
    finish;
 end Tester;

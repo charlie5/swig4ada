@@ -255,6 +255,9 @@ begin
       Query      : constant a_Class := new_Class ("Query");
       query_Node : constant a_Class := new_Class ("query_Node");
       Apart      : constant a_Class := new_Class ("Apart");
+      Sorter     : constant a_Class := new_Class ("Sorter");
+      Report     : constant a_Class := new_Class ("Report");
+      Keeper     : constant a_Class := new_Class ("Keeper");
    begin
       the_Dependence.clear;
 
@@ -274,6 +277,12 @@ begin
 
       check (    is_mutually_dependent (Node, Query.Pointer),                 "a class and one which leads back to it need each other");
       check (not is_mutually_dependent (Node, Apart.Pointer),                 "a class and one which has nothing of it do not");
+
+      holds (Report, Sorter.Level);             -- struct Sorter { enum Level {...};   struct Report { Level held; };   bool examine (Report*); };
+      holds (Keeper, Sorter.Pointer);           -- struct Keeper { Sorter* held; };
+
+      check (    is_mutually_dependent (Sorter, Report.Pointer),              "a class and one which has a member of a type of it need each other");
+      check (not is_mutually_dependent (Sorter, Keeper.Pointer),              "one whose member only points to it does not need it so");
       check (not is_mutually_dependent (Node, Node.Pointer),                  "nor a class and itself");
       check (not is_mutually_dependent (Node, Whole (Query)),                 "nor is it asked of what is no pointer");
       check (not is_mutually_dependent (Node, Int),                           "or is a number");
