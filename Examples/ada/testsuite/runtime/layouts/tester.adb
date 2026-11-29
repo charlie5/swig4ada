@@ -21,6 +21,8 @@ with
      layouts.Page,
      layouts.Pointing,
      layouts.Referring,
+     layouts.Locked,
+     layouts.Keeping,
 
      System,
 
@@ -295,6 +297,31 @@ begin
       Page .destruct (the_Page);
       Shelf.destruct (the_Shelf);
    end members_of_a_known_Size_and_a_Type_which_is_not_shown;
+
+   a_class_whose_Layout_is_not_known :
+   declare
+      the_Locked  : constant Locked .Pointer := Locked .new_Item (5);
+      a_Locked    : constant Locked .Pointer := Locked .new_Item;
+      the_Keeping : constant Keeping.Pointer := Keeping.new_Item;
+   begin
+      --  'Locked' holds a mutex, whose size the tool does not know, so its record cannot be of the size of its class:
+      --  its type has unknown discriminants, and C++ makes each object of it. (Until 2026-11-29 it was a record of 8
+      --  bytes for a class of 48, which Ada could declare and construct: the constructor of C++ wrote beyond the
+      --  object, and the member after the mutex was read from another place. The compiler refuses both now.)
+      --
+      check (size_of_locked > 8,                                   "a class with a member whose size is not known is larger than what Ada knows of it");
+      check (level_of (the_Locked) = 5,                            "C++ makes an object of it, by a constructor which is given its argument");
+      check (level_of (a_Locked)   = 1,                            "and by the one which takes none");
+      check (Locked.doubled (the_Locked.all) = 10,                 "a function of the class is called on the object which C++ made");
+      check (after_of (the_Keeping) = 9 + 1,                       "so is an object of a class which holds one made by C++");
+
+      make_locked (7, Result => a_Locked);
+      check (level_of (a_Locked) = 7,                              "a function which returns one by value builds it in an object which C++ made");
+
+      Keeping.delete (the_Keeping);
+      Locked .delete (a_Locked);
+      Locked .delete (the_Locked);
+   end a_class_whose_Layout_is_not_known;
 
    finish;
 end Tester;

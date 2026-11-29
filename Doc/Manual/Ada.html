@@ -1141,9 +1141,7 @@ none (<tt>with null record</tt>).
 The record is so of the size of its class, and an array of such objects
 (<tt>Circle.Item_Array</tt>) is laid out as C++ has it.
 This is so for a class with a virtual base in it too.
-A class with a member whose size is not known still has a component for each member
-(<tt>radius_storage</tt>), which only reserves the storage; its record may not be of the
-size of its class, and a warning says so.
+A class whose layout is not known is bound otherwise: see below.
 A member of another class which is an object of a class of either kind
 (<tt>Circle rim;</tt>) is bytes of the size of the class, <tt>rim_storage</tt>, and is
 reached by a function, <tt>rim (Self)</tt>, which returns a pointer to it.
@@ -1169,8 +1167,39 @@ may be overridden, and nothing else of it is.
 </p>
 
 <p>
-A member whose type is not known is left out, and its record no longer matches its class
-(warning 862), unless it is a smart pointer of the standard library
+A class whose layout the tool does not know is one which C++ alone makes. That is a class
+with a member or a base class of a type which the interface does not show, and whose size
+is not known either (a class of a header which SWIG is not given, a <tt>std::mutex</tt>);
+a class which holds an object of such a class, or is derived from one; and a class whose
+bases C++ places otherwise than its record has them.
+Its type is private and has unknown discriminants
+(<tt>type Item (&lt;&gt;) is limited private;</tt>), so Ada can declare no object of it and
+no array of them, and has none of its members: an object which Ada declared would be
+smaller than the class, and C++ would write beyond it.
+Each of its constructors is a function, <tt>new_Item</tt>, which has C++ make the object
+and returns the pointer to it, and <tt>delete</tt> frees it; a structure of C is given
+storage of its size by <tt>new_Item</tt> likewise.
+</p>
+
+<div class="code"><pre>
+the_Guarded : constant Guarded.Pointer := Guarded.new_Item;
+...
+Guarded.delete (the_Guarded);
+</pre></div>
+
+<p>
+The functions of the class are called on the object (<tt>the_Guarded.all</tt>), and a
+function which takes one by value or by reference is given it.
+A variable of such a class, and a function which returns one by value where the class is
+taken for a plain structure, are left out, with a warning; the class has no guard and no
+director. A warning (862) names each such class.
+Declaring the missing type in the interface file, for its members, makes the class a
+record again, which the wrapper checks against the compiler.
+</p>
+
+<p>
+A member whose type is not known is left out (warning 862), and its class is then of
+that kind, unless it is a smart pointer of the standard library
 (<tt>std::unique_ptr</tt>, <tt>std::shared_ptr</tt> or <tt>std::weak_ptr</tt>, written
 with <tt>std::</tt> or, after <tt>using namespace std;</tt>, without it), as the
 pointer to the implementation of a class most often is

@@ -26,17 +26,21 @@ is
    function as_Foo is new ada.unchecked_Conversion (System.Address, Pointers.Foo_Pointer);
 
    the_Foo  : constant Pointers.Foo_Pointer := new_Foo;
-   the_Bar  : aliased  Bar.Item             := Bar.Item  (Bar.construct);
-   the_Spam : aliased  Spam.Item            := Spam.Item (Spam.construct);
-   as_Bar   : constant Bar.Pointer          := the_Spam'unchecked_Access;
+   --  'Bar' is derived from a class which the tool is not shown, so its layout is not known, nor that of 'Spam',
+   --  which is derived from it: C++ alone makes an object of either. (Until 2026-11-29 each was constructed in an
+   --  object which Ada declared, of a record which had nothing of the base.)
+   --
+   the_Bar  : constant Bar .Pointer         := Bar .new_Item;
+   the_Spam : constant Spam.Pointer         := Spam.new_Item;
+   as_Bar   : constant Bar .Pointer         := Bar.Pointer (the_Spam);
 begin
    check (String'(Value (do_blah (the_Foo)))                  = "Foo::blah",    "the function of the base which is not known");
-   check (String'(Value (do_blah (as_Foo (the_Bar'Address))))  = "Bar::blah",    "that of a class which is derived from it, called by C++ through the base");
-   check (String'(Value (do_blah (as_Foo (the_Spam'Address)))) = "Spam::blah",   "and of a class derived from that");
+   check (String'(Value (do_blah (as_Foo (the_Bar .all'Address)))) = "Bar::blah",    "that of a class which is derived from it, called by C++ through the base");
+   check (String'(Value (do_blah (as_Foo (the_Spam.all'Address)))) = "Spam::blah",   "and of a class derived from that");
    check (String'(Value (as_Bar.blah))                        = "Spam::blah",   "which Ada dispatches to as well");
 
    delete_Foo (the_Foo);
-   Spam.destruct_0 (the_Spam);
-   Bar.destruct_0  (the_Bar);
+   Spam.delete (the_Spam);
+   Bar .delete (the_Bar);
    finish;
 end Tester;

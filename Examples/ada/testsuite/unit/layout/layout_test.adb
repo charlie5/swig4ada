@@ -430,5 +430,34 @@ begin
       check (fence_Places (3).First = 128 and Size = 192,                     "and the virtual base is last, in a class of the size of C++");
    end a_primary_base_with_no_virtual_function;
 
+   a_record_which_lacks_what_its_class_has :
+   declare
+      the_Whole   : constant Records.view := new_Record ("Whole");
+      the_Lacking : constant Records.view := new_Record ("Lacking");
+      the_Holder  : constant Records.view := new_Record ("Holding");
+      the_Pointer : constant Records.view := new_Record ("Pointing");
+      the_Child   : constant Records.view := new_Record ("Child");
+   begin
+      add (the_Whole,   "w", Int);
+
+      add (the_Lacking, "l", Int);     -- struct Lacking { Unknown u;  int l; };
+      the_Lacking.lose_Layout;
+
+      add (the_Holder,  "first", Int);                          -- struct Holding { int first;  Lacking held; };
+      add (the_Holder,  "held",  the_Lacking.all'Access);
+
+      add (the_Pointer, "first", Int);                          -- struct Pointing { int first;  Whole held; };
+      add (the_Pointer, "held",  the_Whole.all'Access);
+
+      add (the_Child,   "Lacking_storage", the_Lacking.all'Access, is_a_Base => True);     -- struct Child : Lacking { int c; };
+      add (the_Child,   "c",               Int);
+
+      check (not is_Unsized (the_Whole),                                      "a record with all that its class has is of its size");
+      check (    is_Unsized (the_Lacking),                                    "one which has lost a member is not");
+      check (    is_Unsized (the_Holder),                                     "nor is one which holds such a record");
+      check (not is_Unsized (the_Pointer),                                    "one which holds a whole record is");
+      check (    is_Unsized (the_Child),                                      "and one which is derived from a record that lacks a member is not");
+   end a_record_which_lacks_what_its_class_has;
+
    finish;
 end layout_Test;

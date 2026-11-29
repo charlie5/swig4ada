@@ -4,6 +4,8 @@ with
      c_library.Number,
      c_library.Node,
      c_library.Shape,
+     c_library.Info,
+     c_library.Outer,
 
      Callbacks,
 
@@ -140,6 +142,27 @@ begin
       check (int (LIMIT) = int'Last,                             "one which is a name of a header that is not read");
       check (FIXED = 3 and reach_number (FIXED) = 3,            "and one whose value is known is given it");
    end literals_whose_values_the_compiler_alone_knows;
+
+   a_structure_whose_Layout_is_not_known :
+   declare
+      the_Info  : constant Info .Pointer := Info .new_Item;
+      the_Outer : constant Outer.Pointer := Outer.new_Item;
+   begin
+      --  'Info' has a member of a structure which the tool is not shown, and 'Outer' holds an 'Info': neither can be
+      --  an object of Ada's, as its record lacks the member. The wrapper makes the storage of each, and frees it.
+      --  (Until 2026-11-29 Ada declared one, of 8 bytes where C has 56, and C wrote beyond it.)
+      --
+      check (size_of_info > 8,                             "a structure with a member whose type is not shown is larger than what Ada knows of it");
+
+      info_fill (the_Info, 3);
+      check (info_count (the_Info) = 3 + 3,                "its storage is made by the wrapper, and C fills and reads all of it");
+
+      outer_fill (the_Outer);
+      check (outer_sum (the_Outer) = 4 + 3 + 6,            "so is that of a structure which holds one");
+
+      Outer.delete (the_Outer);
+      Info .delete (the_Info);
+   end a_structure_whose_Layout_is_not_known;
 
    finish;
 end Tester;

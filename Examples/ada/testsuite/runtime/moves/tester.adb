@@ -264,7 +264,7 @@ begin
 
    what_holds_a_Lock :
    declare
-      the_Guarded  : constant Guarded.Pointer := new_guarded;
+      the_Guarded  : constant Guarded.Pointer := Guarded.new_Item;     -- Which C++ makes, as the size of a mutex is not known.
       the_Borrower : constant Borrower.Item   := (lent => the_Guarded, held => 9);
    begin
       --  'Guarded' holds a mutex, and so can be neither copied nor moved, though it declares nothing of it: the tool
@@ -275,7 +275,7 @@ begin
       check (guarded_held (the_Guarded) = 5,       "a class which holds a mutex is reached through a pointer");
       check (borrowed_value (the_Borrower) = 9,    "and one which only points to such a class is passed by value");
 
-      drop_guarded (the_Guarded);
+      Guarded.delete (the_Guarded);
    end what_holds_a_Lock;
 
    what_holds_a_Container_of_Owners :
@@ -314,7 +314,7 @@ begin
 
    what_has_no_Assignment :
    declare
-      the_Mover : constant Mover.Pointer := new_mover;
+      the_Mover : constant Mover.Pointer := Mover.new_Item;
       the_Twin  : constant Twin .Pointer := new_twin;
    begin
       --  Nothing can be assigned to a 'Mover', which declares its move constructor alone and holds a mutex: its
@@ -329,7 +329,7 @@ begin
       check (twin_sum (the_Twin.all)   = 2,            "a class whose copy constructor C++ deletes is passed by value");
       check (twin_owns (the_Twin) = swig.bool'Val (0), "and is moved: its pointer owns nothing now");
 
-      drop_mover (the_Mover);
+      Mover.delete (the_Mover);
       drop_twin  (the_Twin);
    end what_has_no_Assignment;
 

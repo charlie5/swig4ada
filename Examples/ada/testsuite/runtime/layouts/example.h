@@ -269,3 +269,37 @@ struct Sorted                                      // An order of the program's 
   std::set<int, std::function<bool (int, int)> >   ordered;
   int                                              last;
 };
+
+
+/* A class with a member of a type which the tool is not shown, and whose size it cannot know (a mutex, whose size
+   is the machine's): its layout is not known, so C++ alone makes an object of it, as it does of a class which holds
+   one. Ada has a pointer to the object: it can declare none, and has no array of them, and none of the members. */
+
+#include <mutex>
+
+struct Locked
+{
+  char         first;
+  std::mutex   lock;
+  int          level;
+
+  Locked ()            : first ('l'), level (1)     {}
+  Locked (int level)   : first ('l'), level (level) {}
+
+  int doubled () const   { return level * 2; }
+};
+
+struct Keeping
+{
+  Locked   held;
+  int      after;
+
+  Keeping () : after (9) {}
+};
+
+inline int    size_of_locked ()                    { return (int) sizeof (Locked); }
+inline int    level_of       (const Locked& l)     { return l.level; }
+inline int    after_of       (Keeping* k)          { return k->after + k->held.level; }
+inline Locked make_locked    (int level)           { return Locked (level); }
+
+static Locked the_locked;                          // A variable of the class, which is left out.
