@@ -3746,16 +3746,17 @@ is
 
 
 
-   the_Allocators : unbounded_String;     -- The functions of the wrapper which make, with 'new', an object of a class that C++ alone makes.
+   the_Allocators : unbounded_String;     -- The functions of the wrapper for a class that C++ alone makes: those which make an object, and those which reach a member.
 
 
    function allocator_Code return String
    is (if the_Allocators = "" then ""
        else   NL
-            & "/* The functions which make, in storage of C++, an object of a class whose layout the Ada module does not know:" & NL
-            & "   a member or a base class of it is of a type which the interface file does not show, so its record is" & NL
-            & "   not of its size, and no object of it can be one of Ada's. Each returns the pointer which Ada has to it." & NL
-            & "   Showing the type gives the class its record, and a constructor which Ada calls for an object of its own. */" & NL
+            & "/* The functions of a class whose layout the Ada module does not know: a member or a base class of it is of a" & NL
+            & "   type which the interface file does not show, so its record is not of its size, and no object of it can be" & NL
+            & "   one of Ada's. One makes an object of it, in storage of its own, and returns the pointer which Ada has to it;" & NL
+            & "   one returns the pointer to a member, which the compiler alone can place. Showing the type gives the class" & NL
+            & "   its record, with its members, and a constructor which Ada calls for an object of its own. */" & NL
             & NL
             & "#include <stdlib.h>"   & NL
             & NL
@@ -3879,6 +3880,36 @@ is
       end class_Name;
 
 
+      function pointer_to (the_Type : in ada_Type.view) return ada_Type.view
+      --
+      --  The type of the binding which is a pointer to the type, or null where it has none: that which was made with
+      --  the type of C that the type stands for ('pointer_Form' of 'c_Type'). Of the types of C which share one type
+      --  of Ada, that of the least name is asked, so that the answer does not follow the order of a map of addresses.
+      --
+      is
+         use swig_Module.c_type_Maps_of_ada_type;
+         use type c_Type.view;
+
+         the_c_Type : c_Type.view;
+      begin
+         for Cursor in Self.c_type_Map_of_ada_type.Iterate
+         loop
+            if         Element (Cursor) = the_Type
+              and then (        the_c_Type = null
+                        or else Key (Cursor).Name < the_c_Type.Name)
+            then
+               the_c_Type := Key (Cursor);
+            end if;
+         end loop;
+
+         return (if         the_c_Type /= null
+                   and then the_c_Type.pointer_Form /= null
+                   and then Self.c_type_Map_of_ada_type.contains (the_c_Type.pointer_Form)
+                 then Self.c_type_Map_of_ada_type.Element (the_c_Type.pointer_Form)
+                 else null);
+      end pointer_to;
+
+
       procedure convert (the_Package : in ada_Package.view;   Kind : in an_unsized_Kind;   is_Said : in Boolean)
       --
       --  Makes the class of the package one which C++ alone makes.
@@ -3888,7 +3919,8 @@ is
          was_Abstract    : constant Boolean                          := the_Record.is_Abstract;
          the_Subprograms : constant ada_Subprogram.Vector            := the_Package.Subprograms;
          the_Pointer     :          ada_Type.view;
-         Made            :          Natural := 0;
+         Made            :          Natural := 0;     -- The functions which make an object of it.
+         Reached         :          Natural := 0;     -- The members which are reached by a function.
       begin
          for Each of the_Package.Types
          loop
@@ -3897,6 +3929,57 @@ is
                the_Pointer := Each;
             end if;
          end loop;
+
+         --  Each member which the class shows is reached by a function of the wrapper which returns a pointer to it,
+         --  as C++ alone knows where it is: 'the_Guarded.held' is 'Guarded.held (the_Guarded).all', to read and to
+         --  write. It takes the pointer to the object, and so is no primitive of the type. A member which is an array
+         --  or a bit-field has none, nor one whose type has no pointer type in the binding.
+         --
+         if         the_Pointer /= null
+           and then the_Record.layout_Name /= ""
+         then
+            for Each in 1 .. the_Record.component_Count
+            loop
+               declare
+                  the_Member  : constant access ada_Variable.item'Class := the_Record.Components (Each);
+                  its_Pointer : constant ada_Type.view                  := (if         the_Member.member_Name /= ""
+                                                                              and then the_Member.bit_Field < 0
+                                                                              and then not the_Member.is_base_Class
+                                                                              and then not the_Member.is_raw_Storage
+                                                                              and then the_Member.array_Bounds.is_Empty
+                                                                            then pointer_to (the_Member.my_Type)
+                                                                            else null);
+               begin
+                  if its_Pointer /= null
+                  then
+                     declare
+                        the_Symbol   : constant String              :=   "ada_member_"
+                                                                       & to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))
+                                                                       & "_" & to_String (the_Member.member_Name);
+                        the_Class    : constant String              := to_String (the_Record.layout_Name);
+                        the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_Member.Name, its_Pointer);
+                     begin
+                        the_Accessor.c_Name        := the_Member.Name;
+                        the_Accessor.link_Symbol   := +the_Symbol;
+                        the_Accessor.is_in_Wrapper := True;
+                        the_Accessor.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
+
+                        the_Package.add (the_Accessor);
+                        Reached := Reached + 1;
+
+                        if is_Said
+                        then
+                           append (the_Allocators,   "extern void * " & the_Symbol & " (" & the_Class & " * object)"                   & NL
+                                                   & "{"                                                                              & NL
+                                                   & "  return (void *) &object->" & to_String (the_Member.member_Name) & ";"          & NL
+                                                   & "}"                                                                              & NL
+                                                   & NL);
+                        end if;
+                     end;
+                  end if;
+               end;
+            end loop;
+         end if;
 
          the_Record.make_Opaque;
 
@@ -3996,7 +4079,9 @@ is
                                 when is_left_to_GNAT  => "its bases and members are not placed by C++ as its record has them",
                                 when others           => "it holds an object of a class whose layout is not known, or is derived from one")
                           & ": " & (if Self.in_cpp_Mode then "C++" else "C") & " alone makes an object of it."
-                          & " Ada has a pointer to one and none of its members; "
+                          & " Ada has a pointer to one"
+                          & (if Reached > 0 then ", and reaches its members by functions which return pointers to them; "
+                                            else " and none of its members; ")
                           & (if Made > 0 then "'new_Item' makes one, and 'delete' frees it."
                                          else "no function of the binding makes one."));
          end if;
