@@ -68,13 +68,17 @@ is
 
    procedure keep_the_Storage (of_Class : in c_Type.view;
                                Index    : in Positive;
-                               Words    : in Positive)
+                               Words    : in Positive;
+                               What     : in String := "a smart pointer to")
    --
    --  Makes the member at the index storage of so many addresses, as it is a smart pointer of the standard library
    --  whose type is not known. Such a member is most often the private pointer to the implementation of its class
    --  ('std::unique_ptr<FilePrivate> d;', in each class of TagLib), whose loss would leave the record smaller than
    --  the class, so that an object which Ada declares is too small for C++. The layout check of the class in the
    --  wrapper checks its size. (That the class is one which C++ constructs is noted by the class handler.)
+   --
+   --  So is a member which is a container of the standard library, or a pointer, whose size is known likewise
+   --  ('known_Storage' of the module body; 2026-11-29). 'What' says which it is, to a program which may have used it.
    --
    is
       the_Member  : constant c_Variable.view := c_Variable.view (of_Class.Components (Index));
@@ -83,7 +87,7 @@ is
       if the_Member.member_Name /= ""     -- A public member, which a program may have used.
       then
          warn_of (of_Class, not_Bound,   "The member '" & the_Member.Name & "' of class '" & of_Class.Name
-                                                 & "' is a smart pointer to a type which is not known, so it only reserves its storage.");
+                                                 & "' is " & What & " a type which is not known, so it only reserves its storage.");
       end if;
 
       if not the_Member.is_ignored_Member
@@ -94,6 +98,8 @@ is
 
       the_Member.my_Type     := the_Address;
       the_Member.smart_Words := 0;     -- Which is done once: the prune step may pass over the classes again.
+      the_Member.kept_as     := c_Variable.Not_kept;
+      the_Member.kept_Words  := 0;
 
       for Each in 2 .. Words
       loop
@@ -108,6 +114,33 @@ is
          end;
       end loop;
    end keep_the_Storage;
+
+   use type c_Variable.a_kept_Storage;
+
+
+   function is_not_shown (the_Type : in c_Type.view) return Boolean
+   --
+   --  Whether the type, as it is or through its typedefs, is one which the tool is not shown: one which is not
+   --  known, or a class which is declared and never defined (the typedef of an instance of a template which no
+   --  '%template' names).
+   --
+   is
+      the_Base : constant c_Type.view := (if the_Type.c_type_Kind = Typedef then the_Type.ultimate_base_Type
+                                                                            else the_Type);
+   begin
+      return        the_Base = null
+            or else the_Base.c_type_Kind in Unknown | incomplete_Class | opaque_Struct;
+   end is_not_shown;
+
+
+   function kept_What (the_Member : in c_Variable.view) return String
+   is (case the_Member.kept_as
+       is
+          when c_Variable.a_Container => "a container of the standard library of",
+          when c_Variable.a_Pointer   => "a pointer to",
+          when c_Variable.Not_kept    => "of");
+
+
 
    procedure prune (the_Module : in swig_Module.swig_Module_view)
    --
@@ -250,6 +283,16 @@ begin
                  and then Each.Components (i).my_Type.c_type_Kind /= c_Class
                then
                   keep_the_Storage (Each, i, c_Variable.view (Each.Components (i)).smart_Words);
+
+               --  A container of the standard library which the tool is not shown, as it is written or through a
+               --  typedef: its size does not depend on what it holds. One which is shown is bound as its class is.
+               --
+               elsif      c_Variable.view (Each.Components (i)).kept_as = c_Variable.a_Container
+                 and then Each.Components (i).my_Type /= Each
+                 and then is_not_shown (Each.Components (i).my_Type)
+               then
+                  keep_the_Storage (Each, i, c_Variable.view (Each.Components (i)).kept_Words,
+                                    What => kept_What (c_Variable.view (Each.Components (i))));
                end if;
             end loop;
          end if;
@@ -272,6 +315,17 @@ begin
             loop
                if         not_fully_known_Types.contains (Each.Components (i).my_Type)
                  and then Each.Components (i).my_Type /= Each     -- Not the class itself, where that is what is not known.
+                 and then c_Variable.view (Each.Components (i)).kept_as /= c_Variable.Not_kept
+               then
+                  --  A member which would be left out, and whose size is known: a pointer to a type which is not
+                  --  known, or a container of one. It keeps its storage, and the record its layout. (A pointer to a
+                  --  class which is declared and not defined is not left out, and is the pointer which it was.)
+                  --
+                  keep_the_Storage (Each, i, c_Variable.view (Each.Components (i)).kept_Words,
+                                    What => kept_What (c_Variable.view (Each.Components (i))));
+
+               elsif      not_fully_known_Types.contains (Each.Components (i).my_Type)
+                 and then Each.Components (i).my_Type /= Each
                then
                   warn_of (Each, Layout,   (if Each.Components (i).is_ignored_Member
                                                       then "The ignored member '" & Each.Components (i).Name & "' of class '" & Each.Name

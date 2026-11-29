@@ -185,6 +185,14 @@ is
 
    function  what_it_stands_for         (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_named_Type;
    function  smart_Pointer              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_smart_Pointer;
+
+   type a_known_Storage is
+      record
+         Kind  : c_Variable.a_kept_Storage := c_Variable.Not_kept;
+         Words : Natural                   := 0;
+      end record;
+
+   function  known_Storage              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_known_Storage;
    function  class_Node_of              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Node_Pointer;
    function  is_a_cpp_constructed_Class (Self : access Item;   the_Class : in Node_Pointer) return Boolean;
    function  is_a_cpp_constructed_Type  (Self : access Item;   the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Boolean;
@@ -2360,6 +2368,16 @@ is
             if Self.in_cpp_Mode
             then
                new_Variable.smart_Words := smart_Pointer (swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))).Words;
+
+               if not swig_Type_is_array     -- The storage of an array of them is not worked out.
+               then
+                  declare
+                     Known : constant a_known_Storage := known_Storage (swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+                  begin
+                     new_Variable.kept_as    := Known.Kind;
+                     new_Variable.kept_Words := Known.Words;
+                  end;
+               end if;
             end if;
 
             if bit_Field /= ""
@@ -3230,6 +3248,16 @@ is
       if Self.in_cpp_Mode     -- For the prune step, as the member handler notes it of a member which the core hands on.
       then
          new_Variable.smart_Words := smart_Pointer (the_swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))).Words;
+
+         if SwigType_isArray (the_swig_Type) = 0
+         then
+            declare
+               Known : constant a_known_Storage := known_Storage (the_swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+            begin
+               new_Variable.kept_as    := Known.Kind;
+               new_Variable.kept_Words := Known.Words;
+            end;
+         end if;
       end if;
 
       return new_Variable;
@@ -4066,6 +4094,141 @@ is
                                        | "set"           | "multiset"           | "map"           | "multimap"
                                        | "unordered_set" | "unordered_multiset" | "unordered_map" | "unordered_multimap"
                                        | "stack"         | "queue"              | "priority_queue");
+
+
+
+   function known_Storage (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_known_Storage
+   --
+   --  The storage which an object of the type takes, where that is known though the type itself may not be:
+   --
+   --    - one address for a pointer or a reference, to whatever it may be;
+   --    - for a container of the standard library what GNU libstdc++ gives it, which does not depend on what it
+   --      holds: three addresses for a 'std::vector' or a 'std::list', five for a 'std::vector<bool>', ten for a
+   --      'std::deque' and for the 'std::stack' and the 'std::queue' which are made of one, one for a
+   --      'std::forward_list', six for a set or a map, seven for one which is hashed, and four for a
+   --      'std::priority_queue'.
+   --
+   --  A member of such a type keeps its storage in the record of its class where the tool is not shown the type
+   --  ('prune_unknown_C_Types'), as one which is a smart pointer does: the record is then of the size of its class,
+   --  which the layout check of the wrapper holds against the compiler. (Until 2026-11-29 it was left out, so that an
+   --  object which Ada declared was too small for C++: 'std::vector<Elem> elem_;' of the set of RE2, and the
+   --  pointers to the maps of the groups of its expression.)
+   --
+   --  The size of a container is known where its arguments beyond what it holds are those which the standard gives
+   --  it, each of which takes no room (its allocator, the order or the hash of its keys). One with an allocator or an
+   --  order of the library's own may hold a member of it, and is not known.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+
+      Plain : constant SwigType_Pointer := (if the_Type = null then null else SwigType_strip_qualifiers (the_Type));
+
+
+      function takes_no_Room (the_Argument : in SwigType_Pointer) return Boolean
+      is (standard_Template (the_Argument) in "allocator" | "less" | "greater" | "equal_to" | "hash");
+
+
+      function container_Words (the_Container : in SwigType_Pointer) return Natural
+      is
+         the_Name  : constant String   := standard_Template (the_Container);
+         Arguments : constant doh_List := (if the_Name = "" then null
+                                                            else doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (the_Container)))));
+         Count     : constant C.int    := (if Arguments = null then 0 else DohLen (Arguments));
+
+         function Argument (Index : in C.int) return SwigType_Pointer
+         is (SwigType_Pointer (DohGetitem (Arguments, Index)));
+
+         --  The arguments from the index on are those which the standard gives the container.
+         --
+         function the_Rest_takes_no_Room (From : in C.int) return Boolean
+         is (for all i in From .. Count - 1 => takes_no_Room (Argument (i)));
+
+      begin
+         if Count = 0
+         then
+            return 0;
+         end if;
+
+         if the_Name in "vector" | "list" | "deque" | "forward_list"
+         then
+            return (if not the_Rest_takes_no_Room (From => 1)                              then 0
+                    elsif the_Name = "forward_list"                                         then 1
+                    elsif the_Name = "deque"                                                then 10
+                    elsif the_Name = "vector" and then String'(+doh_Item (Argument (0))) = "bool"    then 5     -- Which is of bits, and keeps two places among them.
+                    else                                                                         3);
+
+         elsif the_Name in "set" | "multiset" | "unordered_set" | "unordered_multiset"
+         then
+            return (if not the_Rest_takes_no_Room (From => 1)   then 0
+                    elsif the_Name in "set" | "multiset"         then 6
+                    else                                              7);
+
+         elsif the_Name in "map" | "multimap" | "unordered_map" | "unordered_multimap"
+         then
+            return (if Count < 2 or else not the_Rest_takes_no_Room (From => 2)   then 0
+                    elsif the_Name in "map" | "multimap"                           then 6
+                    else                                                                7);
+
+         elsif the_Name in "stack" | "queue"     -- Which is made of a 'std::deque', unless it is said otherwise.
+         then
+            return (if Count = 1                                                                            then 10
+                    elsif Count = 2 and then standard_Template (Argument (1)) in "deque" | "vector" | "list" then container_Words (Argument (1))
+                    else                                                                                         0);
+
+         elsif the_Name = "priority_queue"       -- A 'std::vector' and the order of its elements, which takes no room and is rounded up.
+         then
+            return (if        Count = 1
+                      or else (         Count = 3
+                               and then standard_Template (Argument (1)) = "vector"
+                               and then container_Words   (Argument (1)) = 3
+                               and then takes_no_Room     (Argument (2)))
+                    then 4
+                    else 0);
+         end if;
+
+         return 0;
+      end container_Words;
+
+   begin
+      if Plain = null
+      then
+         return (Kind => c_Variable.Not_kept, Words => 0);
+      end if;
+
+      if        SwigType_ispointer          (Plain) /= 0
+        or else SwigType_isReference        (Plain) /= 0
+        or else SwigType_isrvalue_reference (Plain) /= 0
+      then
+         return (Kind => c_Variable.a_Pointer, Words => 1);
+      end if;
+
+      if SwigType_issimple (Plain) = 0     -- An array, a function, a pointer to a member.
+      then
+         return (Kind => c_Variable.Not_kept, Words => 0);
+      end if;
+
+      declare
+         Stood : constant a_named_Type := what_it_stands_for (Plain, in_Scope);     -- Through its typedefs.
+      begin
+         if Stood.the_Type = null
+         then
+            return (Kind => c_Variable.Not_kept, Words => 0);
+
+         elsif SwigType_ispointer (Stood.the_Type) /= 0     -- A typedef of a pointer.
+         then
+            return (Kind => c_Variable.a_Pointer, Words => 1);
+
+         elsif      SwigType_issimple (Stood.the_Type) /= 0
+           and then container_Words   (Stood.the_Type)  > 0
+         then
+            return (Kind => c_Variable.a_Container, Words => container_Words (Stood.the_Type));
+         end if;
+      end;
+
+      return (Kind => c_Variable.Not_kept, Words => 0);
+   end known_Storage;
 
 
 

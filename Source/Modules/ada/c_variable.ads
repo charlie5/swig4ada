@@ -29,6 +29,13 @@ is
                          a_Size,           -- The size of a C type ('sizeof(int)'), which 'sized_Type' is.
                          an_Aggregate);    -- The elements of an array, in which one of an enumeration is marked.
 
+   --  What a member whose type is not known is, where its size is known all the same, so that it keeps its storage
+   --  in the record of its class.
+   --
+   type a_kept_Storage is (Not_kept,
+                           a_Container,     -- A container of the standard library, whose size does not depend on what it holds.
+                           a_Pointer);      -- A pointer or a reference, to whatever it may be.
+
    type Item is new c_Declarable.Item with
       record
          Name             : unbounded_String;
@@ -50,6 +57,8 @@ is
          Line              : Natural := 0;        -- The line on which a member variable is declared, where that is known.
          smart_Words       : Natural := 0;        -- The addresses of a member which is a smart pointer of the standard library
                                                   -- through a typedef ('using shared_memory_holder = std::shared_ptr<...>').
+         kept_as           : a_kept_Storage := Not_kept;     -- What a member is whose size is known where its type may not be,
+         kept_Words        : Natural        := 0;            -- and the addresses which it takes ('std::vector<Elem> elem_;' takes three).
 
          is_Static        : Boolean := False;
          is_class_Pointer : Boolean := False;
