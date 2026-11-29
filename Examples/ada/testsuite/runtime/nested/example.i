@@ -8,4 +8,9 @@
 
 // A nested class is bound as a class of the module, beside the class which holds it. Nothing asks for that here.
 
+// A conversion operator is bound where it is given a name. This one is to a type which is written from the outermost
+// scope, and is named as it is written.
+
+%rename (as_reading)   Dial::operator ::Reading;
+
 %include "example.h"

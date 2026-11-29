@@ -21,6 +21,7 @@ with
      layouts.Page,
      layouts.Pointing,
      layouts.Referring,
+     layouts.Marked,
      layouts.Locked,
      layouts.Keeping,
 
@@ -331,6 +332,32 @@ begin
       Locked .delete (a_Locked);
       Locked .delete (the_Locked);
    end a_class_whose_Layout_is_not_known;
+
+   bit_fields_of_fixed_Widths :
+   declare
+      use type interfaces.Unsigned_32,
+               interfaces.Unsigned_16,
+               interfaces.Integer_64;
+
+      the_Marked : aliased Marked.Item;
+   begin
+      --  The range of a bit-field is written as the numbers which bound it, which are of any integer type. (Until
+      --  2026-11-29 it was a power of two less one, an expression of the type of the member, and a spec sees the
+      --  operators of the types of 'Interfaces.C' alone: a 'uint32_t' of one bit did not compile.)
+      --
+      mark (the_Marked'unchecked_Access);
+
+      check (bytes (Marked.Item'Size) = size_of_marked,            "a structure with bit-fields of fixed widths has the size of C");
+      check (the_Marked.kind = 1 and the_Marked.emphasis = 0,      "Ada reads two of 'uint32_t', of a bit each");
+      check (the_Marked.level = 21 and the_Marked.grade = 6,       "one of 'uint16_t' and one of 'unsigned short'");
+      check (the_Marked.wide = -5,                                 "and one of 'int64_t', which is wider than an 'int' and holds a negative number");
+      check (the_Marked.after = 9,                                 "and the member after them is in its place");
+
+      the_Marked.level := 30;
+      the_Marked.wide  := -1_000;
+      check (marked_sum (the_Marked'unchecked_Access) = 1 + 30 + 6 - 1_000 + 9,
+                                                                   "C reads what Ada wrote into them");
+   end bit_fields_of_fixed_Widths;
 
    finish;
 end Tester;

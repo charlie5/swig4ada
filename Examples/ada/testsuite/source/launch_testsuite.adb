@@ -2483,6 +2483,20 @@ begin
          pass_over ("imath", absent => "Imath");
       end if;
 
+      --  Likewise FLAC++, from its headers and those of the C library beneath it: an encoder and a decoder with
+      --  protected virtual functions, which types that are derived in Ada override and the library calls, and the
+      --  classes of the metadata of a file.
+      --
+      if ada.Directories.exists ("/usr/include/FLAC++/decoder.h")
+      then
+         run ("flac",
+              Options   => "-I/usr/include",
+              Library   => "FLAC++",
+              Also_Link => "FLAC");
+      else
+         pass_over ("flac", absent => "FLAC++");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

@@ -135,3 +135,19 @@ public:
     return report->fault == None;
   }
 };
+
+/* A conversion operator to a type which is written from the outermost scope ('operator ::Reading () const'), as
+   FLAC++ has them. It is an operator, which is bound only where the interface file names it: the scanner of the core
+   took none of the kind for one, and read a function which is named as the type is, whose wrapper did not compile. */
+
+enum Reading { Cold = 0, Warm = 4 };
+
+class Dial {
+public:
+  Dial (::Reading reading) : reading_ (reading) {}
+
+  inline operator ::Reading () const   { return reading_; }
+  int number () const                  { return (int) reading_; }
+protected:
+  ::Reading reading_;
+};

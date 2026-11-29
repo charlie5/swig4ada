@@ -704,6 +704,9 @@ package shapes.Point is
 A union is an unchecked union.
 A structure with bit-fields is given a full record representation clause, as GNAT does
 not place bit-fields as C does.
+A bit-field is a component of its type, of any integer type of C
+(<tt>uint32_t kind : 1;</tt>), with the range which its bits allow
+(<tt>kind : Interfaces.Unsigned_32 range 0 .. 1;</tt>).
 A structure or union with no name which is declared within another is given a type of
 its own, named <tt>&lt;outer&gt;_&lt;member&gt;</tt>.
 A structure which is declared and never defined is an opaque type, used through its
@@ -1421,6 +1424,10 @@ An operator is a function with a name: <tt>operator-&gt;</tt> is <tt>dereference
 <tt>operator()</tt> is <tt>call</tt> (<tt>Functor1.call (the_Functor, 1)</tt>), and another has
 the name which the interface file gives it, as upstream's examples give <tt>operator+</tt> the
 name <tt>Plus</tt>; one which is given no name is left out, with warning 503.
+A conversion operator is named by its type, as it is written
+(<tt>%rename (as_int) Dial::operator int;</tt>, and <tt>%rename (as_state)
+State::operator ::FLAC__StreamDecoderState;</tt> for a type which is written from the
+outermost scope).
 A name which the interface file gives <tt>operator()</tt> (<tt>%rename(Functor) operator ();</tt>)
 takes the place of <tt>call</tt>, and so does that which <tt>%template</tt> gives an instance of
 an <tt>operator()</tt> which is a template.

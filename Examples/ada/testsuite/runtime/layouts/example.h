@@ -303,3 +303,24 @@ inline int    after_of       (Keeping* k)          { return k->after + k->held.l
 inline Locked make_locked    (int level)           { return Locked (level); }
 
 static Locked the_locked;                          // A variable of the class, which is left out.
+
+
+/* Bit-fields of types of a fixed width, and of others than 'int' and 'unsigned'. (FLAC's 'format.h' has 'uint32_t
+   type : 1;', and the spec of its structure did not compile: the range of such a member was written as a power of
+   two, which needs the operators of its type.) */
+
+#include <stdint.h>
+
+struct Marked
+{
+  uint32_t         kind     : 1;
+  uint32_t         emphasis : 1;
+  uint16_t         level    : 5;
+  unsigned short   grade    : 3;
+  int64_t          wide     : 40;
+  int              after;
+};
+
+inline void mark           (Marked* m)   { m->kind = 1;   m->emphasis = 0;   m->level = 21;   m->grade = 6;   m->wide = -5;   m->after = 9; }
+inline int  marked_sum     (const Marked* m)   { return (int) m->kind + (int) m->level + (int) m->grade + (int) m->wide + m->after; }
+inline int  size_of_marked ()            { return (int) sizeof (Marked); }

@@ -9,6 +9,7 @@ with
      nested.Holder,
      nested.Gate,
      nested.Castle,
+     nested.Dial,
      nested.Sorter,
      nested.Report,
 
@@ -148,6 +149,17 @@ begin
                                                                    "and again");
       check (the_Report.fault = Sorter.Empty,                      "with another literal");
    end a_nested_structure_which_its_class_points_to;
+
+   a_conversion_to_a_type_of_the_outermost_Scope :
+   declare
+      the_Dial : aliased Dial.Item := Dial.construct (Warm);
+   begin
+      --  'Dial' has 'operator ::Reading () const'. (Until 2026-11-29 the core read it as a function 'Reading' of a type
+      --  '::', and the wrapper of the module did not compile. Found by the states of FLAC++.)
+      --
+      check (Dial.number (the_Dial) = 4,                           "a class with a conversion to a type of the outermost scope is bound, and its wrapper compiles");
+      check (Dial.as_reading (the_Dial) = Warm,                    "and the conversion, which the interface names, gives the value");
+   end a_conversion_to_a_type_of_the_outermost_Scope;
 
    finish;
 end Tester;
