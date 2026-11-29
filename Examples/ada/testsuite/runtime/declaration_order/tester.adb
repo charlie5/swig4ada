@@ -16,6 +16,7 @@ with
      declaration_order.BasedInt,
      declaration_order.ClonedInt,
      declaration_order.VirtualInt,
+     declaration_order.Spanf,
 
      declaration_order.Box,
      declaration_order.Size,
@@ -198,6 +199,21 @@ begin
       Released.destruct (the_Released);
       Moved   .destruct (the_Moved);
    end classes_which_cpp_constructs;
+
+   an_instance_which_a_typedef_names_through_another :
+   declare
+      the_Span : aliased Spanf.Item := Spanf.construct;
+   begin
+      --  'Spanf' is a typedef of 'Span<Pointf>', where 'Pointf' is a typedef too, and the interface names the
+      --  instance 'Span<Point<float> >' after it. (Until 2026-11-29 the typedef was a structure of its own which is
+      --  not defined, so 'width' took a pointer to that, and the class of the instance was 'Spanf_2'. Found by the
+      --  boxes of Imath.)
+      --
+      the_Span.lower.x := 2.0;
+      the_Span.upper.x := 5.0;
+
+      check (width (the_Span'unchecked_Access) = 3.0,      "a function which takes the typedef of an instance takes the class of the instance");
+   end an_instance_which_a_typedef_names_through_another;
 
    finish;
 end Tester;

@@ -1456,6 +1456,18 @@ same way, by naming its instances within an <tt>%extend</tt> of the class:
 </pre></div>
 
 <p>
+A member template of a class template is named after the instance of the class, with the
+class named by its own namespace and each argument of the member template given, as SWIG
+finds it neither through another name of the namespace (<tt>namespace Imath =
+Imath_3_2;</tt>) nor with an argument left to its default:
+</p>
+
+<div class="code"><pre>
+%template (V3f) Imath::Vec3&lt;float&gt;;
+%extend Imath_3_2::Vec3&lt;float&gt; { %template (length) length&lt;float, 0&gt;; }
+</pre></div>
+
+<p>
 Where a function has a <tt>const</tt> overload and one which is not, the two have one
 profile in Ada, and SWIG keeps the <tt>const</tt> one (warning 516).
 The other is bound by a name of its own, given before the class by its parameters

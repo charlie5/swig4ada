@@ -16,7 +16,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `wrapper-and-library.md` — the `_wrap` file, exceptions, `std::string`, the `Lib/ada` files, typemaps.
 - `found-by-libraries-1.md` — LevelDB, pugixml, TagLib, jsoncpp.
 - `found-by-libraries-2.md` — yaml-cpp, tinyxml2.
-- `found-by-libraries-3.md` — Bullet, Assimp, RE2.
+- `found-by-libraries-3.md` — Bullet, Assimp, RE2, Imath.
 - `known-faults.md` — faults which a review found on 2026-11-27 and which are not yet fixed, with the input which shows each, and the improvements of design which it proposed.
 - `testsuite-history.md` — what the cases of upstream's suite found, batch by batch, and the baseline's counts.
 

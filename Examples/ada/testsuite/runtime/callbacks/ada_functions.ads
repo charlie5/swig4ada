@@ -23,6 +23,7 @@ is
    procedure reset     (the_Sample : in Sample.Pointer)                                         with Convention => C;
    function  weight_of (the_Link   : in Link.Pointer)                      return int           with Convention => C;
    procedure note_what (was_spent  : in Budget.Pointer)                                         with Convention => C;
+   function  twice     (Number     : in int)                               return int           with Convention => C;
 
    Spent : long := 0;     -- What 'note_what' was last told.
 

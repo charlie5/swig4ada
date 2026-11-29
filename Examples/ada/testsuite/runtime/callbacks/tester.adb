@@ -11,6 +11,7 @@ with
      callbacks.Chain,
      callbacks.Link,
      callbacks.Spender_pointer,
+     callbacks.Grid,
 
      ada_Functions,
 
@@ -166,6 +167,18 @@ begin
 
       set_spender (null);
    end a_callback_of_an_alias_of_a_function_type;
+
+   a_constructor_which_takes_a_Function :
+   declare
+      the_Grid : aliased Grid.Item := Grid.construct (ada_Functions.twice'Access, 1);
+   begin
+      --  The parameter is a pointer to a function with no typedef, whose type is written around its name. (Until
+      --  2026-11-29 the function of the wrapper for such a constructor had the name after the type, 'int (*)(int)
+      --  chooser', and the wrapper did not compile; nor did it for a pointer to an array, 'Matrix33 (const T a [3][3])'
+      --  of Imath.)
+      --
+      check (Grid.corner (the_Grid) = 10.0,                       "a constructor is given a function of Ada, by a parameter which has no typedef");
+   end a_constructor_which_takes_a_Function;
 
    finish;
 end Tester;

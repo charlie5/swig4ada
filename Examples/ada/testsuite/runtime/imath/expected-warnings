@@ -1,0 +1,5 @@
+ImathMatrix.h: Warning 861: Unable to bind the type 'p.a(3).float', which is not known.
+ImathMatrix.h: Warning 861: Unable to bind the type 'p.a(4).float', which is not known.
+ImathMatrix.h: Warning 861: Unable to bind the function 'construct' of class 'Imath_3_2::M33f', as one of its types is not known.
+ImathMatrix.h: Warning 861: Unable to bind the function 'construct' of class 'Imath_3_2::M44f', as one of its types is not known.
+ImathMatrix.h: Warning 861: Unable to bind the function 'multiply' of class 'Imath_3_2::M44f', as Ada cannot tell it from another of its name.

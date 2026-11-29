@@ -71,4 +71,12 @@ is
 
 
 
+   function twice (Number : in int) return int
+   is
+   begin
+      return 2 * Number;
+   end twice;
+
+
+
 end ada_Functions;

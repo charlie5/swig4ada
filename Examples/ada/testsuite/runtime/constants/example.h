@@ -175,3 +175,11 @@ inline unsigned long c_ul        ()   { return UL; }
 inline int           c_mask_ab   ()   { return MASK_AB; }
 inline double        c_thousand  ()   { return THOUSAND; }
 inline unsigned long c_seven_ul  ()   { return SEVEN_UL; }
+
+
+/* The specifiers of a declaration may come in any order: a 'constexpr' which follows the type, of a function and of
+   a constant. (Imath has a function so, and the parser of the core took it for a syntax error.) */
+
+inline int constexpr one_more (int number)   { return number + 1; }
+
+static int constexpr after_its_type = 7;

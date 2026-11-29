@@ -2469,6 +2469,20 @@ begin
          pass_over ("re2", absent => "RE2");
       end if;
 
+      --  Likewise Imath, from its headers: instances of class templates of vectors, boxes and matrices, each of which
+      --  writes its own copy constructor, with operators, member templates and classes which are derived from an
+      --  instance. Its headers ask for C++11 and above, which the generator is told.
+      --
+      if ada.Directories.exists ("/usr/include/Imath/ImathVec.h")
+      then
+         run ("imath",
+              Options     => "-std=c++17 -I/usr/include/Imath",
+              Library     => "Imath-3_2",
+              Cxx_Options => "-std=c++17,-I/usr/include/Imath");
+      else
+         pass_over ("imath", absent => "Imath");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

@@ -163,3 +163,19 @@ struct Moved                                            /* Which can be neither 
    Moved () : v (7) {}
    Moved& operator= (Moved&& o) { v = o.v;  return *this; }
 };
+
+
+/* An instance which a typedef names through the typedef of its argument ('typedef Span<Pointf> Spanf;'), ahead of
+   the '%template' of the interface file, which writes the argument out ('Span<Point<float> >'). The two are one
+   class, and a function which takes the typedef takes that class. Imath names its boxes so. */
+
+namespace space
+{
+  template <class T> class Point { public: T x, y;   Point () : x (0), y (0) {} };
+  typedef Point<float> Pointf;
+
+  template <class P> class Span { public: P lower, upper;   Span () {} };
+  typedef Span<Pointf> Spanf;
+
+  inline float width (const Spanf& span)   { return span.upper.x - span.lower.x; }
+}

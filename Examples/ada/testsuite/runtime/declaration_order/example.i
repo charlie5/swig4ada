@@ -17,3 +17,6 @@
 %template (BasedInt)      Based<int>;
 %template (ClonedInt)     Cloned<int>;
 %template (VirtualInt)    Virtual<int>;
+
+%template (Pointf)        space::Point<float>;
+%template (Spanf)         space::Span<space::Point<float> >;

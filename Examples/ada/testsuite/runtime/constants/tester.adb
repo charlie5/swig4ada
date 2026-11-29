@@ -249,5 +249,15 @@ begin
       check (SEVEN_UL = 7 and SEVEN_UL = c_seven_ul,                  "and a number which is joined to its suffix by a macro");
    end numbers_which_hold_the_name_of_a_Macro;
 
+   a_constexpr_which_follows_its_Type :
+   begin
+      --  'inline int constexpr one_more (int number)' and 'static int constexpr after_its_type = 7;': the specifiers
+      --  of a declaration may come in any order. (Until 2026-11-29 the parser of the core took a 'constexpr' after the
+      --  type for a syntax error, which ended the reading of the header: 'ImathMatrix.h' of Imath has a function so.)
+      --
+      check (one_more (41) = 42,                                      "a function whose 'constexpr' follows its type is bound");
+      check (after_its_type = 7,                                      "and a constant which is written so has its value");
+   end a_constexpr_which_follows_its_Type;
+
    finish;
 end Tester;

@@ -117,3 +117,19 @@ inline void spend (long room, int states)
   if (the_spender ())
     the_spender () (b);
 }
+
+// A constructor with a parameter whose type is written around its name: a pointer to a function which is given no
+// typedef, and a pointer to an array ('const float cells [3][3]', which is 'float (*cells) [3]'). The second is
+// not bound, as Ada has no type for it, and its function of the wrapper is written all the same.
+//
+struct Grid
+{
+  float cells [3][3];
+
+  Grid ()                                 { fill (0.0f); }
+  Grid (const float from [3][3])          { for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) cells [i][j] = from [i][j]; }
+  Grid (int (*chooser) (int), int seed)   { for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) cells [i][j] = (float) chooser (seed + i + j); }
+
+  void  fill   (float with)   { for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) cells [i][j] = with; }
+  float corner () const       { return cells [2][2]; }
+};
