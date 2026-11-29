@@ -358,8 +358,15 @@ is
          end if;
       end loop;
 
-      return        leads_to  (Self, From => the_other_Package, To => the_Package)     -- Through other classes.
-            or else refers_to (Self, the_other_Package, the_Package);
+      --  The class of the other package may need the whole of this one for a member of it, too: a structure which
+      --  is nested in a class, with a member of an enumeration of that class, to which a function of the class takes
+      --  a pointer ('bool Match (..., ErrorInfo* error_info) const;' of RE2's 'Set', whose 'ErrorInfo' has an
+      --  'ErrorKind'). (Until 2026-11-29 that was asked of a record which is passed by value alone, and the two
+      --  specs named each other.)
+      --
+      return        leads_to          (Self, From => the_other_Package, To => the_Package)     -- Through other classes.
+            or else refers_to         (Self, the_other_Package, the_Package)
+            or else holds_a_Member_of (Self, the_other_Package, the_Package);
    end is_mutually_dependent;
 
 

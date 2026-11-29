@@ -50,8 +50,9 @@ is
    --
    -- True when 'the_Type', which a declaration of the package names, is a pointer to a type of another package,
    -- a subprogram of which has a parameter or result of a type of this package, or whose class is derived from
-   -- that of this package, or which leads back to this one through others ('xml_node' takes a pointer to an
-   -- 'xpath_query', which takes one to an 'xpath_node', which returns an 'xml_node'). The two package
+   -- that of this package or has a member of a type of it, or which leads back to this one through others
+   -- ('xml_node' takes a pointer to an 'xpath_query', which takes one to an 'xpath_node', which returns an
+   -- 'xml_node'). The two package
    -- specifications cannot both 'with' each other, so this package uses a limited view of the other, which
    -- suffices for a pointer.
 

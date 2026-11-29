@@ -1149,6 +1149,21 @@ is
 
          end if;
 
+         --  A variable of which each thread has its own ('thread_local') has no one address, so it cannot be imported
+         --  by its name: a program which read one did not link ('TLS definition ... mismatches non-TLS reference').
+         --  A constant of the kind which is given its value has no need of the symbol. (Until 2026-11-29 it was
+         --  imported as any other variable is: 'hooks::context' of RE2, and the seven of upstream's
+         --  'cpp11_thread_local', which no tester read.)
+         --
+         if         not has_a_Value
+           and then ada.Strings.fixed.Index (Storage, "thread_local") /= 0
+         then
+            warn (not_Bound,   "Unable to bind the variable '" & to_String (the_Name)
+                             & "', of which each thread has its own ('thread_local'): it has no one address which Ada can import.");
+            unindent_Log;
+            return SWIG_OK;
+         end if;
+
          if Self.in_cpp_Mode
          then
             --  A variable which is 'static', or constant and not 'extern', has no symbol outside its own file,
@@ -2647,6 +2662,14 @@ is
             if Attribute (the_Node, "feature:extend") /= ""
             then
                warn (not_Bound, "Unable to bind the static member variable '" & variable_Name & "', which is added by '%extend', as its value cannot be worked out.");
+               unindent_Log;
+               return SWIG_OK;
+            end if;
+
+            if ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "thread_local") /= 0
+            then   -- Of which each thread has its own, and which has no one address (see 'globalVariableHandler').
+               warn (not_Bound,   "Unable to bind the static member variable '" & variable_Name & "' of class '" & class_Name
+                                & "', of which each thread has its own ('thread_local'): it has no one address which Ada can import.");
                unindent_Log;
                return SWIG_OK;
             end if;

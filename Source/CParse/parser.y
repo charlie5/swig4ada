@@ -3647,6 +3647,14 @@ c_declaration   : c_decl {
 		  Setattr($$,"type",$type);
 		  Setattr($$,"storage","typedef");
 		  Setattr($$,"name",$idcolon);
+		  /* swig4ada: an alias of a function type ('using Callback = void (const Reset&);') keeps its parameters,
+		     as a typedef of one does ('typedef void Callback (const Reset&);'). 'plain_declarator' takes the
+		     function off the declarator, which is right for a parameter, and the alias was one of 'void'. */
+		  if ($plain_declarator.parms) {
+		    SwigType_add_function($plain_declarator.type, $plain_declarator.parms);
+		    Setattr($$,"kind","function");
+		    Setattr($$,"parms",$plain_declarator.parms);
+		  }
 		  Setattr($$,"decl",$plain_declarator.type);
 		  SetFlag($$,"typealias");
 		  add_symbols($$);
