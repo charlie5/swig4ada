@@ -81,6 +81,9 @@ static int      virtual_base_seen = 0;
    is noted on its specifier ("virtual"), and the list of their names on the node of the class ("virtualbaselist"),
    beside "baselist". */
 static int      this_base_virtual = 0;
+/* swig4ada: a 'constexpr' which follows the type of a declaration ('inline Matrix33<T> constexpr operator* (...)',
+   of Imath's 'ImathMatrix.h'), which the rule of the type takes, for the rule of the declaration to note. */
+static int      constexpr_after_type = 0;
 static String  *last_cpptype = 0;
 static int      inherit_list = 0;
 static Parm    *template_parameters = 0;
@@ -3688,6 +3691,13 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
 	      Setattr($$,"type",$type);
 	      Setattr($$,"storage",$storage_class);
+	      if (constexpr_after_type) {
+		/* swig4ada: a 'constexpr' which followed the type (see the rule of 'rawtype'). */
+		String *storage = $storage_class ? NewStringf("%s constexpr", $storage_class) : NewString("constexpr");
+		Setattr($$,"storage",storage);
+		Delete(storage);
+		constexpr_after_type = 0;
+	      }
 	      Setattr($$,"name",$declarator.id);
 	      Setattr($$,"decl",decl);
 	      Setattr($$,"parms",$declarator.parms);
@@ -7211,6 +7221,13 @@ rawtype        : type_qualifier type_right {
                | type_right type_qualifier {
 		  $$ = $type_right;
 	          SwigType_push($$,$type_qualifier);
+	       }
+               | type_right CONSTEXPR {
+		  /* swig4ada: the specifiers of a declaration may come in any order, and 'constexpr' after the type is
+		     as it is ahead of it. Upstream's grammar has it ahead alone, and took the other for a syntax error,
+		     which ended the reading of the header. */
+		  $$ = $type_right;
+		  constexpr_after_type = 1;
 	       }
                | type_qualifier[type_qualifier1] type_right type_qualifier[type_qualifier2] {
 		  $$ = $type_right;

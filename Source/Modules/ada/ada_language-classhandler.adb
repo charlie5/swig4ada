@@ -34,29 +34,41 @@ is
       --  arguments are declared in it). The core could not say then what it stood for. Only a type which is not known
       --  is asked of, and its pointer and array forms are passed over, as they are named after it.
       --
+      --  So is a type which a typedef of the header made ahead of the '%template', where the typedef names the instance
+      --  with an argument that is itself a typedef ('typedef Box<V3f> Box3f;', of Imath, for the instance which the
+      --  interface names 'Box<Vec3<float> >'). (Until 2026-11-29 that type stayed apart, a structure which is not
+      --  defined: a function which took a 'Box3f' took a pointer to it, and the class of the instance was 'Box3f_2'.)
+      --
+      --  A type which is not known is sought first, as it was before: where a function has named the instance through
+      --  a typedef, it is that type which the function holds.
+      --
       is
+         the_Kinds : constant array (1 .. 2) of c_Type.a_c_type_Kind := [c_Type.Unknown, c_Type.opaque_Struct];
       begin
-         for Cursor in Self.swig_type_Map_of_c_type.Iterate
+         for Kind of the_Kinds
          loop
-            declare
-               use swig_type_Maps_of_c_type;
-               the_Key : constant String := to_String (Key (Cursor));
-            begin
-               if         Element (Cursor).c_type_Kind = c_Type.Unknown
-                 and then ada.Strings.fixed.Index (the_Key, "::") /= 0
-                 and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')     -- 'p.', 'a.', 'r.' ...
-               then
-                  declare
-                     Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))));
-                  begin
-                     if    Resolved = its_Form
-                       or else Resolved = full_Form
-                     then
-                        return the_Key;
-                     end if;
-                  end;
-               end if;
-            end;
+            for Cursor in Self.swig_type_Map_of_c_type.Iterate
+            loop
+               declare
+                  use swig_type_Maps_of_c_type;
+                  the_Key : constant String := to_String (Key (Cursor));
+               begin
+                  if         Element (Cursor).c_type_Kind = Kind
+                    and then ada.Strings.fixed.Index (the_Key, "::") /= 0
+                    and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')     -- 'p.', 'a.', 'r.' ...
+                  then
+                     declare
+                        Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))));
+                     begin
+                        if    Resolved = its_Form
+                          or else Resolved = full_Form
+                        then
+                           return the_Key;
+                        end if;
+                     end;
+                  end if;
+               end;
+            end loop;
          end loop;
 
          return "";
@@ -110,11 +122,16 @@ is
 
    begin
       if         Known_as /= ""
-        and then Self.swig_type_Map_of_c_type.Element (+Known_as).c_type_Kind = c_Type.Unknown
+        and then (        Self.swig_type_Map_of_c_type.Element (+Known_as).c_type_Kind = c_Type.Unknown
+                  or else (         Self.swig_type_Map_of_c_type.Element (+Known_as).c_type_Kind = c_Type.opaque_Struct
+                           and then Known_as not in its_Form | full_Form))     -- A name which the core takes for the class ('resolved_Name').
       then
          --  The class has been used before it is declared (a template instance ahead of its '%template', say), and
          --  was then made a type which is not known, with its pointer and array types. It becomes the class, under
          --  the name by which the class is bound, and the types which were made with it are named after it.
+         --
+         --  So does the type which a typedef made for it, through a typedef of its argument: it becomes the class,
+         --  under the name which '%template' gives the instance, and the typedef is then one of the class.
          --
          new_c_Class     := Self.swig_type_Map_of_c_type.Element (+Known_as);
          new_c_Class.all := c_Type.c_Class_construct (Namespace => Self.current_c_Namespace,

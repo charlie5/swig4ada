@@ -358,7 +358,20 @@ begin
                   then
                      replace_All (the_c_Type, "$c_classname", +doh_Item (SwigType_str (swig_Type, null)));
 
-                     append (construct_Call,      String' (+doh_Item (SwigType_lstr     (swig_Type, null))  &   "   "  &  Arg));
+                     --  The name follows the type, unless the type is written around it: a pointer to an array
+                     --  ('const float a [3][3]', which is 'float (*a) [3]') and a pointer to a function. (Until
+                     --  2026-11-29 the name followed the type always, so the function of such a constructor was
+                     --  'float (*)[3]   a', and the wrapper did not compile: 'Matrix33 (const T a [3][3])' of Imath.)
+                     --
+                     declare
+                        Plain : constant String := +doh_Item (SwigType_lstr (swig_Type, null));
+                        Named : constant String := +doh_Item (SwigType_lstr (swig_Type, const_String (-Arg)));
+                     begin
+                        append (construct_Call, (if         Named'Length > Arg'Length
+                                                   and then Named (Named'Last - Arg'Length + 1 .. Named'Last) = Arg
+                                                 then Plain & "   " & Arg
+                                                 else Named));
+                     end;
                      append (construct_call_Args, String' (+doh_Item (SwigType_rcaststr (swig_Type, const_String (-Arg)))));
                   else
                      dlog (+"no ctype typemap defined for "  &  String' (+doh_Item (swig_Type)));
