@@ -393,6 +393,23 @@ is
 
 
 
+   procedure make_Opaque (Self : access Item)
+   is
+   begin
+      Self.is_Opaque       := True;
+      Self.component_Count := 0;     -- Not one of them is where its class has it, or is known to be.
+   end make_Opaque;
+
+
+
+   function is_Opaque (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_Opaque;
+   end is_Opaque;
+
+
+
    procedure has_an_unknown_Base (Self : access Item)
    is
    begin

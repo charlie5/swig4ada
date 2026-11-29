@@ -51,6 +51,8 @@ is
    procedure is_not_layout_Pod      (Self : access Item);
    procedure lose_Layout            (Self : access Item);
    function  has_lost_Layout        (Self : access Item) return Boolean;              -- It has lost a base class or a member, and does not match its class.
+   procedure make_Opaque            (Self : access Item);
+   function  is_Opaque              (Self : access Item) return Boolean;              -- Its layout is not known: it has no component, and C++ alone makes an object of it.
    procedure has_an_unknown_Base    (Self : access Item);
    function  has_an_unknown_Base    (Self : access Item) return Boolean;              -- A base class of its class, or of one of those, was never shown to SWIG.
    procedure has_virtual_Bases      (Self : access Item);
@@ -147,6 +149,7 @@ private
          layout_Name                               : unbounded_String;
          cpp_Name                                  : unbounded_String;
          has_lost_Layout                           : Boolean := False;
+         is_Opaque                                 : Boolean := False;
          has_an_unknown_Base                       : Boolean := False;
          has_virtual_Bases                         : Boolean := False;
          parent_is_Virtual                         : Boolean := False;

@@ -102,6 +102,8 @@ is
 
    procedure add                        (Self : access Item;   new_Type       : in ada_Type.view);
    procedure rid                        (Self : access Item;   the_Type       : in ada_Type.view);
+   procedure rid                        (Self : access Item;   the_Subprogram : in ada_Subprogram.view);
+   procedure rid                        (Self : access Item;   the_Variable   : in ada_Variable.view);
 
    procedure models_cpp_class_Type      (Self : access Item;   new_Class      : in ada_Type.composite.a_record.view);
    function  cpp_class_Type             (Self : access Item)                return ada_Type.composite.a_record.view;

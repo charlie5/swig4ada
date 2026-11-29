@@ -450,6 +450,8 @@ begin
             the_Constructor.construction_Names      := plain_call_Args;
             the_Constructor.construction_Code       := ignored_Code;
             the_Constructor.construction_is_Added   := extend_Function /= "";
+            the_Constructor.construction_Function   := extend_Function;
+            the_Constructor.construction_Class      := Self.current_lStr;
          end;
       end add_to_the_Model;
 

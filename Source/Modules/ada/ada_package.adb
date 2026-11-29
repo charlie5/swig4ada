@@ -263,6 +263,26 @@ is
 
 
 
+   procedure rid (Self           : access Item;
+                  the_Subprogram : in     ada_Subprogram.view)
+   is
+      use ada_Subprogram.Vectors;
+   begin
+      Self.a_Subprograms.delete (Self.a_Subprograms.find_Index (the_Subprogram));
+   end rid;
+
+
+
+   procedure rid (Self         : access Item;
+                  the_Variable : in     ada_Variable.view)
+   is
+      use ada_Variable.Vectors;
+   begin
+      Self.a_Variables.delete (Self.a_Variables.find_Index (the_Variable));
+   end rid;
+
+
+
    procedure models_cpp_class_Type (Self      : access Item;
                                     new_Class : in     ada_Type.composite.a_record.view)
    is

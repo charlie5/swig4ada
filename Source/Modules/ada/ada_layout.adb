@@ -29,6 +29,127 @@ is
 
 
 
+   function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind
+   is
+
+      function held_Record (the_Type : in ada_Type.view) return ada_Type.composite.a_record.view
+      --
+      --  The record which an object of the type holds: the type itself, through its subtypes, or the element of an
+      --  array of them. Null for any other type, a pointer among them.
+      --
+      is
+         Resolved : ada_Type.view := (if the_Type = null                  then null
+                                      elsif the_Type.resolved_Type /= null then the_Type.resolved_Type
+                                      else                                      the_Type);
+      begin
+         for Depth in 1 .. 8     -- An array of arrays.
+         loop
+            exit when Resolved = null
+              or else Resolved.all not in ada_Type.composite.an_array.item'Class;
+
+            Resolved := ada_Type.composite.an_array.view (Resolved).element_Type;
+
+            if         Resolved /= null
+              and then Resolved.resolved_Type /= null
+            then
+               Resolved := Resolved.resolved_Type;
+            end if;
+         end loop;
+
+         return (if         Resolved /= null
+                   and then Resolved.all in ada_Type.composite.a_record.item'Class
+                 then ada_Type.composite.a_record.view (Resolved)
+                 else null);
+      end held_Record;
+
+
+      function is_left_to_GNAT (the_Record : in ada_Type.composite.a_record.view) return Boolean
+      --
+      --  True for a record which GNAT would not lay out as C++ does, and which is not laid out here either: one which
+      --  needs its places worked out (it has a bit-field, a base which takes less than its size, or members in the
+      --  tail of a base) where the class cannot be followed (its bases are not as its record has them), and a type
+      --  extension which is not written to be of the size of its class.
+      --
+      is
+         the_Places : component_Places (1 .. the_Record.component_Count);
+         the_Size   : Natural;
+         Alignment  : Natural;
+         data_Size  : Natural;
+         own_Bytes  : Natural;
+      begin
+         return        (         needs_Layout (the_Record)
+                        and then not laid_Out (the_Record, the_Places, the_Size, Alignment, data_Size))
+               or else (         not the_Record.base_Classes.is_Empty
+                        and then the_Record.component_Count > 0
+                        and then not fits_its_Class (the_Record, own_Bytes, Alignment));
+      end is_left_to_GNAT;
+
+
+      function lacks (the_Record : in ada_Type.composite.a_record.view;   Depth : in Positive) return Boolean;
+
+
+      function holds_one_which_lacks (the_Record : in ada_Type.composite.a_record.view;   Depth : in Positive) return Boolean
+      --
+      --  True where a base class of the record, or an object which it holds, is of a record which has not its layout.
+      --
+      is
+      begin
+         if Depth > 32
+         then
+            return False;
+         end if;
+
+         for Each of the_Record.base_Classes
+         loop
+            declare
+               the_Base : constant ada_Type.composite.a_record.view := held_Record (Each);
+            begin
+               if         the_Base /= null
+                 and then the_Base /= the_Record
+                 and then lacks (the_Base, Depth + 1)
+               then
+                  return True;
+               end if;
+            end;
+         end loop;
+
+         for Each in 1 .. the_Record.component_Count
+         loop
+            declare
+               the_Held : constant ada_Type.composite.a_record.view := held_Record (the_Record.Components (Each).my_Type);
+            begin
+               if         the_Held /= null
+                 and then the_Held /= the_Record
+                 and then lacks (the_Held, Depth + 1)
+               then
+                  return True;
+               end if;
+            end;
+         end loop;
+
+         return False;
+      end holds_one_which_lacks;
+
+
+      function lacks (the_Record : in ada_Type.composite.a_record.view;   Depth : in Positive) return Boolean
+      is (        the_Record.has_lost_Layout
+          or else holds_one_which_lacks (the_Record, Depth)
+          or else is_left_to_GNAT (the_Record));
+
+   begin
+      return (if    the_Record.has_lost_Layout                       then lacks_a_Member
+              elsif holds_one_which_lacks (the_Record, Depth => 1)   then holds_an_Unsized
+              elsif is_left_to_GNAT (the_Record)                     then is_left_to_GNAT
+              else                                                        Sized);
+   end unsized_Kind;
+
+
+
+   function is_Unsized (the_Record : in ada_Type.composite.a_record.view) return Boolean
+   is (unsized_Kind (the_Record) /= Sized);
+
+
+
    function is_plain_Structure (the_Record : in ada_Type.composite.a_record.view) return Boolean
    --
    --  True for a plain structure, as C++ lays one out: one whose unused tail a derived class leaves alone.

@@ -44,6 +44,15 @@ is
 
          director_Symbol      : unbounded_String;   -- That which the director of the class imports for this one (see 'c_Function').
          director_is_Abstract : Boolean := False;
+
+         --  Of a constructor, what its function of the wrapper is made of (see 'c_Function'): a function which makes
+         --  the object with 'new' is written from them, for a class which C++ alone makes.
+         --
+         construction_Parameters : unbounded_String;
+         construction_Arguments  : unbounded_String;
+         construction_Code       : unbounded_String;
+         construction_Function   : unbounded_String;
+         construction_Class      : unbounded_String;
       end record;
 
    type View is access all item'Class;

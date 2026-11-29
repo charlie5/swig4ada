@@ -399,6 +399,18 @@ begin
       end if;
    end;
 
+   --  The functions which make an object of a class whose layout is not known, and which C++ alone makes (see
+   --  'make_the_unsized_Classes_opaque' of the source generator).
+   --
+   declare
+      the_Allocators : constant String := ada_Language.source_Generator.allocator_Code;
+   begin
+      if the_Allocators /= ""
+      then
+         print_to (DOH_Pointer (Self.f_Ada), the_Allocators);
+      end if;
+   end;
+
    --  Where the test suite asks (the environment variable 'SWIG4ADA_CLASS_NAMES' is set), say which class of C++ each
    --  package binds, in a file beside the wrapper ('example_wrap.classes' for 'example_wrap.cxx'). No binding needs
    --  it: the checks of the suite ask the compiler about each class by it (see 'class_Names').

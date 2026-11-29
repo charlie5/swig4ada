@@ -19,6 +19,8 @@ with
 --
 with a_Namespace,
      ada_Context,
+     ada_Module,
+     ada_Parameter,
      ada_Type,
      ada_Variable,
 
@@ -27,6 +29,7 @@ with a_Namespace,
      ada.Characters.handling,
      ada.Containers.indefinite_hashed_Maps,
      ada.Containers.indefinite_hashed_Sets,
+     ada.Containers.Vectors,
      ada.Strings.unbounded.Hash,
      ada.Strings.Hash,
      ada.Exceptions,
@@ -988,6 +991,58 @@ is
    --      todo: Add design note.
    --      todo: Should we try to force the subtype to the same size as its base enumeration type ?
 
+   function opaque_declaration_Text (Self : in ada_Type.composite.a_record.view) return String
+   --
+   --  The declaration which a package shows of a class that C++ alone makes: a private type with unknown discriminants,
+   --  of which Ada can declare no object, no array and no component. Its record is in the private part.
+   --
+   is
+      use ada_Type.Vectors;
+
+      the_Source : unbounded_String;
+   begin
+      append (the_Source,   NL & "   --  The layout of this class is not known, so no object of it is Ada's: Ada has a pointer to one."
+                          & NL & "   --"
+                          & NL & "type " & Self.Name & " (<>) is ");
+
+      if not Self.base_Classes.is_Empty
+      then
+         if Self.is_Abstract
+         then
+            append (the_Source,  "abstract ");
+         end if;
+
+         if Self.is_Limited
+         then
+            append (the_Source,  "limited ");
+         end if;
+
+         append (the_Source,  "new ");
+
+         for Each in 1 .. Natural (Self.base_Classes.Length)
+         loop
+            if Each > 1
+            then
+               append (the_Source,  NL & "                and ");
+            end if;
+
+            append (the_Source,  Self.base_Classes.Element (Each).declaration_Package.qualified_Name & ".item");
+         end loop;
+
+         append (the_Source,  " with private;");
+
+      elsif Self.is_Virtual
+      then
+         append (the_Source,  (if Self.is_Abstract then "abstract " else "") & "tagged limited private;");
+      else
+         append (the_Source,  "limited private;");
+      end if;
+
+      return to_String (the_Source);
+   end opaque_declaration_Text;
+
+
+
    function Enum_declaration_Text (Self : ada_Type.elementary.scalar.discrete.enumeration.view) return String
    is
       use ada_Type.elementary.scalar.discrete.enumeration.enum_literal_Vectors;
@@ -1128,7 +1183,11 @@ is
             own_Bytes  :          Natural;
             Alignment  :          Natural;
          begin
-            if fits_its_Class (the_Record, own_Bytes, Alignment)
+            if the_Record.is_Opaque
+            then
+               null;     -- It has no component to place, and its size is not Ada's to say.
+
+            elsif fits_its_Class (the_Record, own_Bytes, Alignment)
             then
                if Alignment /= 0
                then   -- A type extension whose class is aligned to more than its parent is (it adds a 'long double').
@@ -1147,7 +1206,8 @@ is
                              & " class, so that an array of them has not the stride which C++ gives it.");
             end if;
 
-            if needs_Layout (the_Record)
+            if         not the_Record.is_Opaque
+              and then needs_Layout (the_Record)
             then
                declare
                   the_Places    : component_Places (1 .. the_Record.component_Count);
@@ -1201,6 +1261,7 @@ is
             if         in_cpp_Mode
               and then the_Record.component_Count = 0
               and then not the_Record.is_tagged_Type
+              and then not the_Record.is_Opaque          -- Whose size is not Ada's to say.
               and then not needs_Layout (the_Record)
             then
                append (the_Source,  "   for " & the_Record.Name & "'Size use 8;" & NL);
@@ -1875,7 +1936,7 @@ is
                         the_Record : constant ada_Type.composite.a_record.view := ada_Type.composite.a_record.view (resolved_Type);
                      begin
                         is_Abstract        := the_Record.is_Abstract;
-                        is_Limited         := the_Record.is_tagged_Type or else the_Record.is_Nontrivial;
+                        is_Limited         := the_Record.is_tagged_Type or else the_Record.is_Nontrivial or else the_Record.is_Opaque;
                         is_Tagged          := the_Record.is_tagged_Type;
                         default_Terminator := +"(others => <>)";
                      end;
@@ -2079,6 +2140,7 @@ is
 
       spec_Source         : aliased  unbounded_String;
       spec_Source_private : aliased  unbounded_String;
+      spec_Source_opaque  :          unbounded_String;     -- The record of a class which C++ alone makes, which heads the private part.
       spec_Source_final   :          unbounded_String;     -- Placed at the end of the private part, after the import pragmas.
 
       package name_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => unbounded_String,
@@ -2148,7 +2210,8 @@ is
                the_element_Type : constant ada_Type.view := an_Array_view (the_Type).element_Type;
             begin
                return        (         the_element_Type.resolved_Type.all in a_Record_class
-                              and then a_Record_view (the_element_Type.resolved_Type).is_Abstract)
+                              and then (        a_Record_view (the_element_Type.resolved_Type).is_Abstract
+                                        or else a_Record_view (the_element_Type.resolved_Type).is_Opaque))     -- Which C++ alone makes.
                      or else (         the_element_Type.all in an_Array_class
                               and then an_Array_view (the_element_Type).is_Unconstrained)
                      or else is_unusable_Array (the_element_Type);
@@ -2946,7 +3009,38 @@ is
          loop
             the_Type := Element (main_Types,  Each);
 
-            if not is_unusable_Array (the_Type)
+            if         the_Type.all in a_Record_class
+              and then a_Record_view (the_Type).is_Opaque
+            then
+               --  A class which C++ alone makes: the package shows a private type with unknown discriminants, and its
+               --  record, which has no component, is the first of the private part.
+               --
+               append (spec_Source, "   -- " & the_Type.Name       & NL);
+               append (spec_Source, "   -- "                       & NL);
+               append (spec_Source,  opaque_declaration_Text (a_Record_view (the_Type)) & NL & NL);
+
+               --  The convention of a tagged one is said of the type which the package shows, so that the package of a
+               --  class which is derived from it sees a type of C++: GNAT takes the pragma there for a tagged type.
+               --  (Said of the record in the private part, the derived type was refused: 'root type must be a CPP
+               --  type'.) That of any other is said of its record, as GNAT takes it nowhere else.
+               --
+               append (spec_Source_opaque,  declaration_Text (the_Type, the_ada_Lang) & NL & NL);
+
+               declare
+                  the_representation_Text : constant String := representation_Text (the_Type, in_cpp_Mode);
+               begin
+                  if the_representation_Text /= ""
+                  then
+                     if a_Record_view (the_Type).is_tagged_Type
+                     then
+                        append (spec_Source,         the_representation_Text & NL & NL & NL);
+                     else
+                        append (spec_Source_opaque,  the_representation_Text & NL & NL & NL);
+                     end if;
+                  end if;
+               end;
+
+            elsif not is_unusable_Array (the_Type)
             then
                if not (        Tail (the_Type.Name, 5) = "_view"
                        or else Tail (the_Type.Name, 6) = "_array"
@@ -3427,11 +3521,13 @@ is
 
       append (spec_Source_private, spec_Source_final);
 
-      if spec_Source_private /= ""
+      if        spec_Source_private /= ""
+        or else spec_Source_opaque  /= ""
       then
          append (spec_Source,   NL & NL & NL & NL & NL & NL
                               & "private"
                               & NL & NL & NL
+                              & spec_Source_opaque
                               & spec_Source_private
                               & NL & NL);
       end if;
@@ -3488,6 +3584,7 @@ is
       if        not the_Package.models_a_virtual_cpp_Class
         or else     the_Package.cpp_class_Type = null
         or else     is_interface_Type (the_Package.cpp_class_Type)
+        or else     the_Package.cpp_class_Type.is_Opaque     -- No object of which is Ada's, for a guard to destruct.
       then
          return;
       end if;
@@ -3558,6 +3655,7 @@ is
    begin
       if         the_Package.cpp_class_Type = null
         or else not the_Package.models_a_virtual_cpp_Class
+        or else the_Package.cpp_class_Type.is_Opaque     -- From which no type can be derived in Ada, as its size is not known.
       then
          return;
       end if;
@@ -3648,6 +3746,354 @@ is
 
 
 
+   the_Allocators : unbounded_String;     -- The functions of the wrapper which make, with 'new', an object of a class that C++ alone makes.
+
+
+   function allocator_Code return String
+   is (if the_Allocators = "" then ""
+       else   NL
+            & "/* The functions which make, in storage of C++, an object of a class whose layout the Ada module does not know:" & NL
+            & "   a member or a base class of it is of a type which the interface file does not show, so its record is" & NL
+            & "   not of its size, and no object of it can be one of Ada's. Each returns the pointer which Ada has to it." & NL
+            & "   Showing the type gives the class its record, and a constructor which Ada calls for an object of its own. */" & NL
+            & NL
+            & "#include <stdlib.h>"   & NL
+            & NL
+            & "#ifdef __cplusplus"    & NL
+            & "extern ""C"" {"        & NL
+            & "#endif"                & NL
+            & NL
+            & to_String (the_Allocators)
+            & "#ifdef __cplusplus"    & NL
+            & "}"                     & NL
+            & "#endif"                & NL);
+
+
+
+   function opaque_Record (the_Type : in ada_Type.view) return ada_Type.composite.a_record.view
+   --
+   --  The record of a class which C++ alone makes, where an object of the type is one, or an array of them. Null for
+   --  any other type, a pointer to such a class among them.
+   --
+   is
+      Resolved : ada_Type.view := (if the_Type = null                  then null
+                                   elsif the_Type.resolved_Type /= null then the_Type.resolved_Type
+                                   else                                      the_Type);
+   begin
+      for Depth in 1 .. 8     -- An array of arrays.
+      loop
+         exit when Resolved = null
+           or else Resolved.all not in ada_Type.composite.an_array.item'Class;
+
+         Resolved := ada_Type.composite.an_array.view (Resolved).element_Type;
+
+         if         Resolved /= null
+           and then Resolved.resolved_Type /= null
+         then
+            Resolved := Resolved.resolved_Type;
+         end if;
+      end loop;
+
+      return (if         Resolved /= null
+                and then Resolved.all in ada_Type.composite.a_record.item'Class
+                and then ada_Type.composite.a_record.view (Resolved).is_Opaque
+              then ada_Type.composite.a_record.view (Resolved)
+              else null);
+   end opaque_Record;
+
+
+
+   procedure make_the_unsized_Classes_opaque (Self : access ada_Language.item)
+   --
+   --  A class whose record lacks what the class has (a member or a base class of a type which is not known was left
+   --  out, or the class holds or is derived from such a class: 'ada_Layout.is_Unsized') is bound as a class which C++
+   --  alone makes:
+   --
+   --    - its type has unknown discriminants and is private ('type Item (<>) is limited private;'), so that Ada can
+   --      declare no object of it, no array of them, and no component of it, and has none of its members;
+   --    - each of its constructors is a function which makes the object with 'new' and returns the pointer to it
+   --      ('new_Item'), which 'delete' frees, where it was one which constructs an object of Ada's ('construct');
+   --    - a variable of the class, and a function which returns one by value as a function of Ada does, are left
+   --      out, with a warning.
+   --
+   --  An object of such a class is reached through its pointer, and used by the functions of the class. (Until
+   --  2026-11-29 the class was bound as any other, with a warning that the layout of its record does not match: the
+   --  record was smaller than the class, so the constructor of C++ wrote beyond an object which Ada declared, and a
+   --  member after the one which was left out was read from another place. 'struct Guarded { std::mutex lock;  int
+   --  held; };' had a record of 4 bytes for a class of 48.)
+   --
+   --  It is done once the Ada model is whole, as a record may lose its layout while it is transformed, and ahead of
+   --  any spec: a module which imports the class has it so too.
+   --
+   is
+      package package_Vectors is new ada.Containers.Vectors (Positive, ada_Package.view);
+
+      package kind_Vectors is new ada.Containers.Vectors (Positive, an_unsized_Kind);
+
+      all_Packages : package_Vectors.Vector;
+      main_Count   : Natural := 0;     -- The packages of the module itself are the first so many: of the others nothing is said.
+      the_Unsized  : package_Vectors.Vector;
+      the_Kinds    : kind_Vectors   .Vector;     -- Why each of those is so, which is found before any is changed.
+
+
+      procedure gather (the_Module : in ada_Module.item)
+      is
+      begin
+         if the_Module.Package_top /= null
+         then
+            all_Packages.append (the_Module.Package_top);
+         end if;
+
+         if the_Module.Package_binding /= null
+         then
+            all_Packages.append (the_Module.Package_binding);
+         end if;
+
+         for Each of the_Module.new_Packages
+         loop
+            all_Packages.append (Each);
+         end loop;
+      end gather;
+
+
+      function is_of_this_Module (Index : in Positive) return Boolean
+      --
+      --  Whether the package is one of the module itself, or of a class which an imported module declares and this
+      --  one defines: of any other nothing is said, and nothing is written into the wrapper, which its own run did.
+      --
+      is (        Index <= main_Count
+          or else (for some Each of Self.imported_Classes_defined_here
+                   => Self.c_namespace_Map_of_ada_Package.Element (Each.nameSpace.all'Access) = all_Packages.Element (Index)));
+
+
+      function class_Name (the_Record : in ada_Type.composite.a_record.view) return String
+      --
+      --  The name of the class as C++ has it, less the '::' which begins that of one in no namespace.
+      --
+      is
+         the_Name : constant String := to_String (the_Record.cpp_Name);
+      begin
+         return (if    the_Name = ""                                                   then to_String (the_Record.declaration_Package.qualified_Name)
+                 elsif the_Name'Length > 2 and then the_Name (the_Name'First .. the_Name'First + 1) = "::"   then the_Name (the_Name'First + 2 .. the_Name'Last)
+                 else                                                                       the_Name);
+      end class_Name;
+
+
+      procedure convert (the_Package : in ada_Package.view;   Kind : in an_unsized_Kind;   is_Said : in Boolean)
+      --
+      --  Makes the class of the package one which C++ alone makes.
+      --
+      is
+         the_Record      : constant ada_Type.composite.a_record.view := the_Package.cpp_class_Type;
+         was_Abstract    : constant Boolean                          := the_Record.is_Abstract;
+         the_Subprograms : constant ada_Subprogram.Vector            := the_Package.Subprograms;
+         the_Pointer     :          ada_Type.view;
+         Made            :          Natural := 0;
+      begin
+         for Each of the_Package.Types
+         loop
+            if to_Lower (to_String (Each.Name)) = "pointer"
+            then
+               the_Pointer := Each;
+            end if;
+         end loop;
+
+         the_Record.make_Opaque;
+
+         for Each of the_Subprograms
+         loop
+            if Each.is_Constructor
+            then
+               if         the_Pointer /= null
+                 and then not was_Abstract
+                 and then Each.access_Mode not in ada_Subprogram.private_Access | ada_Subprogram.protected_Access
+                 and then Each.construction_Class /= ""
+                 and then Length (Each.constructor_Symbol) > 8
+                 and then Slice (Each.constructor_Symbol, 1, 8) = "ada_new_"
+               then
+                  declare
+                     the_Symbol    : constant String              :=   "ada_allocate_"
+                                                                     & Slice (Each.constructor_Symbol, 9, Length (Each.constructor_Symbol));
+                     the_Class     : constant String              := to_String (Each.construction_Class);
+                     the_Allocator : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (+"new_Item", the_Pointer);
+                  begin
+                     the_Allocator.c_Name        := +"new_Item";
+                     the_Allocator.Parameters    := Each.Parameters;
+                     the_Allocator.link_Symbol   := +the_Symbol;
+                     the_Allocator.is_in_Wrapper := True;
+                     the_Allocator.access_Mode   := Each.access_Mode;
+
+                     the_Package.add (the_Allocator);
+                     Made := Made + 1;
+
+                     if is_Said     -- The wrapper of an imported module has the function of a class of its own.
+                     then
+                        append (the_Allocators,   "extern " & the_Class & " * " & the_Symbol & " (" & to_String (Each.construction_Parameters) & ")" & NL
+                                                & "{"                                                                                              & NL
+                                                & to_String (Each.construction_Code)
+                                                & (if Each.construction_Function /= ""     -- A constructor which '%extend' adds makes its object with 'new' itself.
+                                                   then   "  return " & to_String (Each.construction_Function) & " (" & to_String (Each.construction_Arguments) & ");"
+                                                   else   "  return new " & the_Class & " (" & to_String (Each.construction_Arguments) & ");")
+                                                & NL
+                                                & "}"                                                                                              & NL
+                                                & NL);
+                     end if;
+                  end;
+               end if;
+
+               the_Package.rid (Each);
+            end if;
+         end loop;
+
+         --  A structure of C has no constructor: its storage is made by the wrapper, with nothing in it, and freed.
+         --
+         if         not Self.in_cpp_Mode
+           and then the_Pointer /= null
+           and then the_Record.layout_Name /= ""
+         then
+            declare
+               the_Class     : constant String              := to_String (the_Record.layout_Name);
+               the_Stem      : constant String              := to_String (the_Package.Name);
+               the_Allocator : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (+"new_Item", the_Pointer);
+               the_Freer     : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (+"delete",
+                                                                                                  Self.fetch_ada_Type (+"swig.void"));
+            begin
+               the_Allocator.c_Name        := +"new_Item";
+               the_Allocator.link_Symbol   := +("ada_allocate_" & the_Stem);
+               the_Allocator.is_in_Wrapper := True;
+
+               the_Freer.c_Name            := +"delete";
+               the_Freer.link_Symbol       := +("ada_free_" & the_Stem);
+               the_Freer.is_in_Wrapper     := True;
+               the_Freer.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
+
+               the_Package.add (the_Allocator);
+               the_Package.add (the_Freer);
+               Made := Made + 1;
+
+               if is_Said
+               then
+                  append (the_Allocators,   the_Class & " * ada_allocate_" & the_Stem & " (void)"                                   & NL
+                                          & "{"                                                                                     & NL
+                                          & "  return (" & the_Class & " *) calloc (1, sizeof (" & the_Class & "));"                & NL
+                                          & "}"                                                                                     & NL
+                                          & NL
+                                          & "void ada_free_" & the_Stem & " (" & the_Class & " * object)"                           & NL
+                                          & "{"                                                                                     & NL
+                                          & "  free (object);"                                                                      & NL
+                                          & "}"                                                                                     & NL
+                                          & NL);
+               end if;
+            end;
+         end if;
+
+         if is_Said
+         then
+            warn (Layout,   "The layout of class '" & class_Name (the_Record) & "' is not known, as "
+                          & (case Kind
+                             is
+                                when lacks_a_Member   => "a member or a base class of it is of a type which is not known",
+                                when is_left_to_GNAT  => "its bases and members are not placed by C++ as its record has them",
+                                when others           => "it holds an object of a class whose layout is not known, or is derived from one")
+                          & ": " & (if Self.in_cpp_Mode then "C++" else "C") & " alone makes an object of it."
+                          & " Ada has a pointer to one and none of its members; "
+                          & (if Made > 0 then "'new_Item' makes one, and 'delete' frees it."
+                                         else "no function of the binding makes one."));
+         end if;
+      end convert;
+
+
+      procedure leave_out_what_needs_an_Object (the_Package : in ada_Package.view;   is_Said : in Boolean)
+      --
+      --  A variable of such a class, and a function which returns an object of one as a function of Ada does, cannot
+      --  be declared, as the type has unknown discriminants: each is left out.
+      --
+      is
+         the_Variables   : constant ada_Variable  .Vector := the_Package.Variables;
+         the_Subprograms : constant ada_Subprogram.Vector := the_Package.Subprograms;
+      begin
+         for Each of the_Variables
+         loop
+            if opaque_Record (Each.my_Type) /= null
+            then
+               if is_Said
+               then
+                  warn (not_Bound,   "Unable to bind the variable '" & to_String (Each.Name) & "', as it is an object of class '"
+                                   & class_Name (opaque_Record (Each.my_Type)) & "', whose layout is not known.");
+               end if;
+
+               the_Package.rid (Each);
+            end if;
+         end loop;
+
+         for Each of the_Subprograms
+         loop
+            if         not Each.is_Constructor
+              and then not Each.is_Virtual          -- Which keeps its place among the virtual functions of its class.
+              and then (        opaque_Record (Each.return_Type) /= null
+                        or else (for some Parameter of Each.Parameters
+                                 =>          Parameter.my_Type /= null
+                                    and then Parameter.my_Type.resolved_Type /= null
+                                    and then Parameter.my_Type.resolved_Type.all in ada_Type.composite.an_array.item'Class
+                                    and then opaque_Record (Parameter.my_Type) /= null))
+            then
+               if is_Said
+               then
+                  warn (not_Bound,   "Unable to bind the function '" & to_String (Each.Name) & "', as it "
+                                   & (if opaque_Record (Each.return_Type) /= null
+                                      then   "returns by value an object of class '" & class_Name (opaque_Record (Each.return_Type))
+                                      else   "takes an array of objects of a class")
+                                   & "', whose layout is not known.");
+               end if;
+
+               the_Package.rid (Each);
+            end if;
+         end loop;
+      end leave_out_what_needs_an_Object;
+
+   begin
+      the_Allocators := null_unbounded_String;
+
+      gather (Self.Module_top.Ada);
+      main_Count := Natural (all_Packages.Length);
+
+      for Each of Self.new_Modules
+      loop
+         gather (Each.Ada);
+      end loop;
+
+      --  Which classes are so is found for them all before any is changed, as a class is so for what it holds.
+      --
+      for Each of all_Packages
+      loop
+         if         Each.cpp_class_Type /= null
+           and then not Each.cpp_class_Type.is_interface_Type
+           and then not Each.cpp_class_Type.is_Opaque
+           and then is_Unsized (Each.cpp_class_Type)
+         then
+            the_Unsized.append (Each);
+            the_Kinds  .append (unsized_Kind (Each.cpp_class_Type));
+         end if;
+      end loop;
+
+      for Index in 1 .. Natural (the_Unsized.Length)
+      loop
+         convert (the_Unsized.Element (Index),
+                  Kind    => the_Kinds.Element (Index),
+                  is_Said => is_of_this_Module (all_Packages.find_Index (the_Unsized.Element (Index))));
+      end loop;
+
+      if not the_Unsized.is_Empty
+      then
+         for Index in 1 .. Natural (all_Packages.Length)
+         loop
+            leave_out_what_needs_an_Object (all_Packages.Element (Index), is_Said => is_of_this_Module (Index));
+         end loop;
+      end if;
+   end make_the_unsized_Classes_opaque;
+
+
+
    function layout_Checks (Self : access ada_Language.item) return String
    --
    --  Gives, for the wrapper file, a check of the layout which each class is taken to have: its size, and the place
@@ -3672,6 +4118,7 @@ is
          data_Size     :          Natural;
       begin
          if        the_Name = ""
+           or else the_Record.is_Opaque                                                       -- Which Ada lays out nowhere.
            or else (the_Record.component_Count = 0 and then not the_Record.is_Virtual)        -- With no members, there is nothing to misplace (and C gives it no size).
            or else (         not the_Record.base_Classes.is_Empty                             -- A type extension which is left to GNAT. One which is
                     and then not is_Fitted (the_Record))                                      -- written to be of the size of its class is checked
@@ -3881,6 +4328,8 @@ is
       loop
          Known.include (to_Lower (to_String (each_Package.qualified_Name)));
       end loop;
+
+      make_the_unsized_Classes_opaque (Self);
 
       emit_Spec (Self.Module_top.Ada.Package_top,              Self.in_cpp_Mode,  with_IC_Pointers => False, the_ada_Lang => Self);
       emit_Spec (Self.Module_top.Ada.Package_binding,          Self.in_cpp_Mode,  with_IC_Pointers => False, the_ada_Lang => Self);

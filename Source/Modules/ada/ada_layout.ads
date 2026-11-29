@@ -61,6 +61,21 @@ is
    -- parent, and 0 otherwise.
 
 
+   type an_unsized_Kind is (Sized,
+                            lacks_a_Member,       -- A member or a base class of its class was left out, as its type is not known.
+                            is_left_to_GNAT,      -- It needs its places worked out, and its class cannot be followed.
+                            holds_an_Unsized);    -- It holds an object of a record which is one of those, or is derived from one.
+
+   function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind;
+   function is_Unsized   (the_Record : in ada_Type.composite.a_record.view) return Boolean;
+   --
+   -- True for a record which has not, or may not have, the layout of its class: a member or a base class of the
+   -- class was left out, as its type is not known; or the record needs its places worked out and the class cannot be
+   -- followed, so that it is left to GNAT; or the record holds an object of a record which is so, or is derived
+   -- from one. Such a record may not be of the size of its class, and a member of it may be out of its place: C++
+   -- alone can make an object of the class.
+
+
    function is_plain_Structure (the_Record : in ada_Type.composite.a_record.view) return Boolean;
    --
    -- True for a plain structure, as C++ lays one out: one whose unused tail a derived class leaves alone.

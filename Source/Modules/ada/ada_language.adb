@@ -6575,6 +6575,12 @@ is
       the_ada_subProgram.director_Symbol      := the_c_Function.director_Symbol;
       the_ada_subProgram.director_is_Abstract := the_c_Function.director_is_Abstract;
 
+      the_ada_subProgram.construction_Parameters := the_c_Function.construction_Parameters;
+      the_ada_subProgram.construction_Arguments  := the_c_Function.construction_Arguments;
+      the_ada_subProgram.construction_Code       := the_c_Function.construction_Code;
+      the_ada_subProgram.construction_Function   := the_c_Function.construction_Function;
+      the_ada_subProgram.construction_Class      := the_c_Function.construction_Class;
+
       return the_ada_subProgram;
 
    exception
