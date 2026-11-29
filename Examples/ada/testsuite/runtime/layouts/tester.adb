@@ -17,6 +17,10 @@ with
      layouts.Chain,
      layouts.Hook,
      layouts.Tail,
+     layouts.Shelf,
+     layouts.Page,
+     layouts.Pointing,
+     layouts.Referring,
 
      System,
 
@@ -254,6 +258,43 @@ begin
       the_Hook.hooks   := 4;
       check (hook_count (the_Hook'unchecked_Access) = 7,            "C++ reads the member named 'pointer' as Ada wrote it, and the member after it");
    end arrays_of_pointers_to_the_structure_itself;
+
+   members_of_a_known_Size_and_a_Type_which_is_not_shown :
+   declare
+      the_Shelf    : aliased Shelf   .Item := Shelf.construct;
+      the_Page     : aliased Page    .Item := Page .construct;
+      the_Pointing : aliased Pointing.Item;
+
+      a_Referring  : constant Referring.Pointer := layouts.Binding.the_referring;
+   begin
+      --  A 'Shelf' holds eleven containers of the standard library, none of which the interface names. Each takes
+      --  the room which GNU libstdc++ gives it, whatever it holds, and keeps it in the record. (Until 2026-11-29 each
+      --  was left out with a warning, so that the record was 16 bytes of the 520 of its class, and the constructor of
+      --  C++ wrote beyond the object which Ada declared. Found by the set of RE2.)
+      --
+      check (bytes (Shelf.Item'Size) = size_of_shelf,                  "a class with containers which the tool is not shown has the size of its class");
+      check (the_Shelf.first = 'f' and the_Shelf.between = 11,         "C++ constructs it in an object which Ada declares, whose members are in their places");
+      check (the_Shelf.last = 99,                                      "as is the last, after them all");
+      check (fill_shelf (the_Shelf'unchecked_Access) = 10 + 11 + 99,   "and C++ fills each of its containers");
+
+      check (bytes (Page.Item'Size) = size_of_page,                    "so has a class with a container which is named through a typedef");
+      check (the_Page.number = 3,                                      "whose member after it is in its place");
+      check (lines_and_number (the_Page'unchecked_Access) = 1 + 3,     "and which C++ fills");
+
+      --  A pointer to a type which is not shown is one address, as is a reference. One to a class which is declared
+      --  and not defined was a pointer before, and is one still.
+      --
+      the_Pointing.last := 6;
+      check (bytes (Pointing.Item'Size) = size_of_pointing,            "a class with a pointer to a type which is not shown has the size of its class");
+      check (last_of_pointing (the_Pointing'unchecked_Access) = 6,     "and C++ reads the member after it as Ada wrote it");
+      check (the_Pointing.unshown = null,                              "a pointer to a class which is declared is the pointer which it was");
+
+      check (bytes (Referring.Item'Size) = size_of_referring,          "so has a class with a reference to a type which is not shown");
+      check (a_Referring.last = 55,                                    "whose member after it is where C++ has it");
+
+      Page .destruct (the_Page);
+      Shelf.destruct (the_Shelf);
+   end members_of_a_known_Size_and_a_Type_which_is_not_shown;
 
    finish;
 end Tester;

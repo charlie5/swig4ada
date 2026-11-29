@@ -1183,6 +1183,18 @@ Where its size is not known (a <tt>std::unique_ptr</tt> with a deleter which SWI
 shown, or which has members; an array of smart pointers; a smart pointer of another
 library), the member is left out as any other is, and its class is still one which C++
 constructs.
+So it is with a member which is a container of the standard library, written with
+<tt>std</tt>, whose instance the interface does not name
+(<tt>std::vector&lt;Elem&gt; items;</tt>): a container takes the same room whatever it
+holds (three addresses for a <tt>std::vector</tt> or a <tt>std::list</tt>, ten for a
+<tt>std::deque</tt>, six for a set or a map, seven for one which is hashed), so it is
+storage of that size (<tt>items_storage</tt>, <tt>items_storage_2</tt>,
+<tt>items_storage_3</tt>), and its class is one which C++ constructs.
+A pointer or a reference to a type which is not known is storage of one address.
+The record is then of the size of its class, which the wrapper checks, so an object of
+it may be declared in Ada.
+A container with an allocator or an order of the program's own, and an array of such
+members, are left out as any other member of an unknown type is.
 Where a class of that kind has no constructor in the binding, as each of its
 constructors takes a type which is not known, a base class or member of its type is
 storage too (<tt>Base_storage</tt>), and a base is reached through

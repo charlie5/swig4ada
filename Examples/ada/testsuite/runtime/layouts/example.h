@@ -173,3 +173,99 @@ inline int  hook_count (Hook* h)                 { return (h->pointer [0] == h) 
 inline int  size_of_chain ()                     { return sizeof (Chain); }
 inline int  size_of_hook  ()                     { return sizeof (Hook); }
 inline int  size_of_tail  ()                     { return sizeof (Tail); }
+
+
+/* Members of types which the tool is not shown, and whose sizes it knows all the same: a container of the standard
+   library takes the same room whatever it holds, and a pointer or a reference one address. Each keeps its storage
+   in the record, so that the record is of the size of its class, an object which Ada declares is one which C++ can
+   construct, and the members after it are in their places. A pointer to a class which is declared stays a pointer. */
+
+#include <vector>
+#include <deque>
+#include <list>
+#include <forward_list>
+#include <set>
+#include <map>
+#include <unordered_map>
+#include <unordered_set>
+#include <stack>
+#include <queue>
+#include <string>
+#include <functional>
+
+struct Unshown;
+
+struct Shelf
+{
+  char                              first;
+  std::vector<Unshown*>             items;
+  int                               between;
+  std::vector<bool>                 flags;
+  std::deque<double>                waiting;
+  std::list<long>                   chain;
+  std::forward_list<int>            single;
+  std::set<int>                     ordered;
+  std::multimap<int, std::string>   index;
+  std::unordered_map<int, double>   lookup;
+  std::unordered_set<int>           members;
+  std::stack<int>                   pile;
+  std::priority_queue<int>          urgent;
+  int                               last;
+
+  Shelf () : first ('f'), between (11), last (99) {}
+};
+
+inline int size_of_shelf ()   { return (int) sizeof (Shelf); }
+
+inline int fill_shelf (Shelf* s)          // Which has each container hold something, and gives the sum of what they hold.
+{
+  s->items.push_back (0);     s->flags.push_back (true);   s->waiting.push_back (1.5);   s->chain.push_back (2);
+  s->single.push_front (3);   s->ordered.insert (4);       s->index.insert (std::make_pair (5, std::string ("five")));
+  s->lookup [6] = 6.5;        s->members.insert (7);       s->pile.push (8);             s->urgent.push (9);
+
+  return   (int) s->items.size () + (int) s->flags.size () + (int) s->waiting.size () + (int) s->chain.size ()
+         + (int) s->ordered.size () + (int) s->index.size () + (int) s->lookup.size () + (int) s->members.size ()
+         + (int) s->pile.size ()    + (int) s->urgent.size () + s->between + s->last;
+}
+
+typedef std::vector<std::string> Lines;
+
+struct Page                               // A container through a typedef.
+{
+  Lines lines;
+  int   number;
+
+  Page () : number (3) {}
+};
+
+inline int size_of_page ()            { return (int) sizeof (Page); }
+inline int lines_and_number (Page* p) { p->lines.push_back ("one");   return (int) p->lines.size () + p->number; }
+
+struct Pointing
+{
+  char                                first;
+  const std::map<std::string, int>*   names;       // A pointer to a type which is not shown.
+  Unshown*                            unshown;     // And one to a class which is declared, which stays a pointer.
+  int                                 last;
+};
+
+inline int size_of_pointing ()            { return (int) sizeof (Pointing); }
+inline int last_of_pointing (Pointing* p) { return p->last + (p->names == 0 ? 0 : 1); }
+
+struct Referring
+{
+  char                first;
+  std::vector<int>&   shared;                      // A reference to a type which is not shown.
+  int                 last;
+
+  Referring (std::vector<int>& s) : first ('r'), shared (s), last (55) {}
+};
+
+inline int        size_of_referring ()   { return (int) sizeof (Referring); }
+inline Referring* the_referring     ()   { static std::vector<int> shared;   static Referring held (shared);   return &held; }
+
+struct Sorted                                      // An order of the program's own may hold a member: its set is not known.
+{
+  std::set<int, std::function<bool (int, int)> >   ordered;
+  int                                              last;
+};
