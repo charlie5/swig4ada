@@ -318,6 +318,15 @@ begin
       make_locked (7, Result => a_Locked);
       check (level_of (a_Locked) = 7,                              "a function which returns one by value builds it in an object which C++ made");
 
+      --  A member is where C++ has it, which the tool does not know: a function of the wrapper returns a pointer to
+      --  it, through which it is read and written. (For a day the class had none of its members.)
+      --
+      check (Locked.level (the_Locked).all = 5,                    "a member of such a class is read through the pointer which the wrapper returns");
+      Locked.level (the_Locked).all := 8;
+      check (level_of (the_Locked) = 8,                            "and written, where C++ reads it");
+      check (level_of (Keeping.held (the_Keeping)) = 1,            "a member which is an object of such a class is reached likewise");
+      check (Keeping.after (the_Keeping).all = 9,                  "as is the member after it");
+
       Keeping.delete (the_Keeping);
       Locked .delete (a_Locked);
       Locked .delete (the_Locked);

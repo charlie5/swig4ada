@@ -1174,15 +1174,21 @@ a class which holds an object of such a class, or is derived from one; and a cla
 bases C++ places otherwise than its record has them.
 Its type is private and has unknown discriminants
 (<tt>type Item (&lt;&gt;) is limited private;</tt>), so Ada can declare no object of it and
-no array of them, and has none of its members: an object which Ada declared would be
+no array of them, and its record has no component: an object which Ada declared would be
 smaller than the class, and C++ would write beyond it.
 Each of its constructors is a function, <tt>new_Item</tt>, which has C++ make the object
 and returns the pointer to it, and <tt>delete</tt> frees it; a structure of C is given
 storage of its size by <tt>new_Item</tt> likewise.
+Each of its public members is reached by a function of its name, which takes the pointer
+to the object and returns a pointer to the member, to read and to write
+(<tt>Guarded.held (the_Guarded).all</tt>); a member which is an array or a bit-field has
+none.
 </p>
 
 <div class="code"><pre>
 the_Guarded : constant Guarded.Pointer := Guarded.new_Item;
+...
+Guarded.held (the_Guarded).all := 7;
 ...
 Guarded.delete (the_Guarded);
 </pre></div>

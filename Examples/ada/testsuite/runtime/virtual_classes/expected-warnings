@@ -1,2 +1,2 @@
 example.h:489: Warning 862: The base class 'Unshown' of class 'Fronted' is not known, and is ignored. The layout of the record does not match that of the class.
-example.i:1: Warning 862: The layout of class 'Fronted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'Fronted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

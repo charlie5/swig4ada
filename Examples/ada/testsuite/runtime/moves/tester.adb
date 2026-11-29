@@ -273,6 +273,7 @@ begin
       --  its object was then moved, which it cannot be either, so the wrapper did not compile.)
       --
       check (guarded_held (the_Guarded) = 5,       "a class which holds a mutex is reached through a pointer");
+      check (Guarded.held (the_Guarded).all = 5,   "and its member after the mutex is read where C++ has it, through a function of the wrapper");
       check (borrowed_value (the_Borrower) = 9,    "and one which only points to such a class is passed by value");
 
       Guarded.delete (the_Guarded);

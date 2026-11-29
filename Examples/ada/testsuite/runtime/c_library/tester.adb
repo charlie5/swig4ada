@@ -159,6 +159,9 @@ begin
 
       outer_fill (the_Outer);
       check (outer_sum (the_Outer) = 4 + 3 + 6,            "so is that of a structure which holds one");
+      check (Info.count (the_Info).all = 3,                "a member of it is read where C has it, through a function of the wrapper");
+      Outer.after (the_Outer).all := 16;
+      check (outer_sum (the_Outer) = 4 + 3 + 16,           "and one of a structure which holds it is written");
 
       Outer.delete (the_Outer);
       Info .delete (the_Info);
