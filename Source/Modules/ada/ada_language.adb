@@ -204,6 +204,8 @@ is
    procedure add_hidden_Virtuals                 (Self : access Item;   Before    : in Node_Pointer);
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
    procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
+   procedure yield_the_Name                      (Self : access Item;   Name      : in unbounded_String);
+   function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
 
@@ -865,6 +867,8 @@ is
       Self.current_c_Node := doh_Node (the_Node);
       locate (doh_Node (the_Node));
 
+      yield_the_Name (Self, +node_Type);     -- From a type of another class which was known by this name: it is no declaration of this class.
+
       if Self.swig_type_Map_of_c_type.contains (+node_Type)
       then
          unindent_Log;
@@ -1480,8 +1484,8 @@ is
               and then Self.swig_type_Map_of_c_type.Element  (Key).c_type_Kind = c_Type.Unknown
             then
                new_c_Enum     := Self.swig_type_Map_of_c_type.Element (Key);
-               new_c_Enum.all := c_Type.Enum_construct (nameSpace => Self.current_c_Namespace,
-                                                        Name      => the_Name);
+               new_c_Enum.become (c_Type.Enum_construct (nameSpace => Self.current_c_Namespace,
+                                                         Name      => the_Name));
                Self.add_new_c_Type (new_c_Enum);     -- Moved after its class, whose package must come first, as 'register'
                                                      -- does nothing for a swig type which it has; and so are the types which
                                                      -- were made with it.
@@ -3231,11 +3235,13 @@ is
       if SwigType_isArray (the_swig_Type) /= 0
       then
          new_Variable := c_Variable.new_c_Variable (+the_Name,
-                                                    Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (strip_array_Bounds (doh_Copy (DOH_Pointer (the_swig_Type))))))));
+                                                    Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (strip_array_Bounds (doh_Copy (DOH_Pointer (the_swig_Type)))))),
+                                                                            written_in_a_Class => True));
          Self.add_array_Bounds_to (new_Variable, doh_SwigType (the_swig_Type));
       else
          new_Variable := c_Variable.new_c_Variable (+the_Name,
-                                                    Self.demand_c_Type_for (doh_SwigType (the_swig_Type)));
+                                                    Self.demand_c_Type_for (doh_SwigType (the_swig_Type),
+                                                                            written_in_a_Class => True));
       end if;
 
       new_Variable.is_class_Pointer := SwigType_isPointer (the_swig_Type) /= 0;
@@ -3416,12 +3422,21 @@ is
             declare
                the_Base  : constant Node_Pointer := Node_Pointer (DohGetitem (base_List, i - 1));
                base_Name : constant String       := Attribute (the_Base, "sym:name");
+
+               --  The base class is found by its swig type, which is its own, and else by its name: a class may have the
+               --  name of a type which is declared in another class, whose name it then is. (Until 2026-12-05 it was
+               --  sought by its name alone, and its pointer likewise: such a base class was given no function.)
+               --
+               the_base_Class : constant c_Type.view
+                 := (if    Self.swig_type_Map_of_c_type.contains (+Attribute (the_Base, "name")) then Self.swig_type_Map_of_c_type.Element (+Attribute (the_Base, "name"))
+                     elsif Self.name_Map_of_c_type     .contains (+base_Name)                    then Self.name_Map_of_c_type     .Element (+base_Name)
+                     else  null);
             begin
-               if         Self.name_Map_of_c_type.contains (+base_Name)
-                 and then the_Bases.contains (Self.name_Map_of_c_type.Element (+base_Name))
-                 and then Self.name_Map_of_c_type.contains (+base_Name & "*")
+               if         the_base_Class /= null
+                 and then the_Bases.contains (the_base_Class)
+                 and then pointer_of (Self, the_base_Class) /= null
                then
-                  if         Self.name_Map_of_c_type.Element (+base_Name) = Self.current_c_Class.ada_Parent
+                  if         the_base_Class = Self.current_c_Class.ada_Parent
                     and then not parent_Found
                   then
                      parent_Found := True;     -- The parent, which Ada reaches by a view conversion. (A base which the class
@@ -3433,7 +3448,7 @@ is
 
                         the_Function : constant c_Function.view
                           := c_Function.new_c_Function (+("as_" & base_Name),
-                                                        Self.name_Map_of_c_type.Element (+base_Name & "*"));
+                                                        pointer_of (Self, the_base_Class));
                      begin
 
                         print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" " & the_cpp_Base & " * " & to_String (the_Symbol)
@@ -6371,7 +6386,70 @@ is
 
 
 
-   function demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType) return c_Type.view
+   function pointer_of (Self : access Item;   the_Type : in c_Type.view) return c_Type.view
+   --
+   --  The pointer to a type: the one which was made with it ('register'), or else the one of its name (a typedef of
+   --  'char' has the pointer of 'char'). Null where there is none. (Until 2026-12-05 it was sought by the name alone
+   --  where a constructor, a destructor or a result which C++ builds needed it: a class with the name of a type which
+   --  is declared in another class was given the pointer of that type, so that its 'delete' took it.)
+   --
+   is
+   begin
+      if the_Type.pointer_Form /= null
+      then
+         return the_Type.pointer_Form;
+
+      elsif Self.name_Map_of_c_type.contains (the_Type.Name & "*")
+      then
+         return Self.name_Map_of_c_type.Element (the_Type.Name & "*");
+      end if;
+
+      return null;
+   end pointer_of;
+
+
+
+   procedure yield_the_Name (Self : access Item;   Name : in unbounded_String)
+   --
+   --  A type which is declared in a class ('Engine::Mode') is known by its name alone too ('Mode', see 'register'), as
+   --  long as no other type has that name. One which is declared by it outside any class has it as its own: the type
+   --  of the class then gives the name up, with those of its array, its pointers and its references, and is known by
+   --  its name within the class alone. (Until 2026-12-05 it kept them: an enumeration, a typedef or a class of the
+   --  outermost scope which was declared after a type of its name in a class was not bound, or took that type's place,
+   --  and what named it was given the type of the class, with no warning.)
+   --
+   is
+   begin
+      if not Self.member_Names.contains (Name)
+      then
+         return;
+      end if;
+
+      declare
+         use swig_type_Maps_of_c_type;
+         the_Member : constant c_Type.view := Self.member_Names.Element (Name);
+         its_Keys   :          String_Vector;
+      begin
+         for Cursor in Self.member_Names.Iterate
+         loop
+            if Element (Cursor) = the_Member
+            then
+               its_Keys.append (to_String (Key (Cursor)));
+            end if;
+         end loop;
+
+         for Each of its_Keys
+         loop
+            Self.member_Names           .delete  (+Each);
+            Self.swig_type_Map_of_c_type.exclude (+Each);
+         end loop;
+      end;
+   end yield_the_Name;
+
+
+
+   function demand_c_Type_for (Self : access Item;   swig_Type          : in doh_swigType;
+                                                     written_in_a_Class : in Boolean := False) return c_Type.view
    is separate;
 
 

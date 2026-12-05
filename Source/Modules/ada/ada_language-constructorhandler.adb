@@ -20,7 +20,7 @@ is
    begin
    if         Attribute (the_Node, "feature:extend") /= ""
      and then not Self.c_class_Stack.is_Empty
-     and then Self.name_Map_of_c_type.contains (Self.current_c_Class.Name & "*")
+     and then pointer_of (Self, Self.current_c_Class) /= null
    then
       Self.current_c_Node := doh_Node (the_Node);
       locate (doh_Node (the_Node));
@@ -33,7 +33,7 @@ is
          parameter_List :          doh_ParmList := doh_parmList (get_Attribute (the_Node, "parms"));
          the_Function   : constant c_Function.view
            := c_Function.new_c_Function (+the_Name,
-                                         Self.name_Map_of_c_type.Element (Self.current_c_Class.Name & "*"));
+                                         pointer_of (Self, Self.current_c_Class));
       begin
          if         exists (parameter_List)
            and then SwigType_type (SwigType_Pointer (get_Attribute (Node_Pointer (parameter_List), "type"))) = T_VOID

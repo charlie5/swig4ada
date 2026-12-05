@@ -283,6 +283,12 @@ private
          --  writes it as the type of a parameter. Each pair is held here, the form with the defaults first.
          --
          class_typedef_Names  : String_Vectors.Vector;     -- The names of the typedefs which are declared in classes.
+
+         --  The swig types by which a type that is declared in a class is known for its name alone ('Mode', 'p.Mode' and
+         --  the like, of 'Engine::Mode'), each with that type: a type of the name which is declared outside any class
+         --  takes them (see 'yield_the_Name').
+         --
+         member_Names         : swig_type_Maps_of_c_type.Map;
          template_full_Forms  : String_Vectors.Vector;
          template_plain_Forms : String_Vectors.Vector;
 
@@ -390,7 +396,8 @@ private
 
    function  fetch_ada_Type    (Self : access Item;   Named     : in unbounded_String) return ada_Type.view;
    function  fetch_c_Type      (Self : access Item;   Named     : in unbounded_String) return   c_Type.view;
-   function  demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType)     return   c_Type.view;
+   function  demand_c_Type_for (Self : access Item;   swig_Type          : in doh_swigType;
+                                                      written_in_a_Class : in Boolean := False) return c_Type.view;
    procedure add_new_c_Type    (Self : access Item;   new_Type  : in c_Type.view);
 
    function  known_in_another_template_Form

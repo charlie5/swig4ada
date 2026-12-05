@@ -134,8 +134,8 @@ is
          --  under the name which '%template' gives the instance, and the typedef is then one of the class.
          --
          new_c_Class     := Self.swig_type_Map_of_c_type.Element (+Known_as);
-         new_c_Class.all := c_Type.c_Class_construct (Namespace => Self.current_c_Namespace,
-                                                      Name      => +class_Name);
+         new_c_Class.become (c_Type.c_Class_construct (Namespace => Self.current_c_Namespace,
+                                                       Name      => +class_Name));
          name_after_the_Class ("a.",   "[]");
          name_after_the_Class ("p.",   "*");
          name_after_the_Class ("a.p.", "*[]");
@@ -158,8 +158,8 @@ is
       then   -- The class has been 'forward' declared, by either name (a typedef of the instance ahead of its '%template',
              -- which the core gives with the default arguments of its template: 'using Args = std::vector<PathArgument>;').
          new_c_Class     := Self.swig_type_Map_of_c_type.Element (+Known_as);                    -- Get the 'opaque' c type.
-         new_c_Class.all := c_Type.c_Class_construct (Namespace => Self.current_c_Namespace,      -- Morph it to a c class.
-                                                      Name      => new_c_Class.Name);
+         new_c_Class.become (c_Type.c_Class_construct (Namespace => Self.current_c_Namespace,     -- Morph it to a c class.
+                                                       Name      => new_c_Class.Name));
          if Known_as /= its_Form
          then
             enter_by_its_own_Name;
@@ -585,6 +585,12 @@ begin
 
    Self.current_c_Node := doh_Node (the_Node);
    locate (doh_Node (the_Node));
+
+   --  A type of another class which was known by the name of this one ('Mode', for an enumeration 'Engine::Mode')
+   --  gives it up, ahead of the making of the class: it is no declaration of the class which was made ahead. (Until
+   --  2026-12-05 it was taken for one, and became the class, so that what took the enumeration took the class.)
+   --
+   yield_the_Name (Self, +String'(+DOH_Pointer (node_Type)));
 
    make_the_Class;
 

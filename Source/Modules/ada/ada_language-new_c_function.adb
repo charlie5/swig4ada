@@ -113,12 +113,12 @@ begin
      and then not is_Constructor
      and then not is_Destructor
      and then returns_a_cpp_constructed_Type (Self, the_Node)
-     and then (        Self.name_Map_of_c_type.contains (the_return_Type.Name & "*")
+     and then (        pointer_of (Self, the_return_Type) /= null
                or else the_return_Type.c_type_Kind = c_Type.Unknown)
    then
       declare
-         the_Pointer      : constant c_Type.view      := (if Self.name_Map_of_c_type.contains (the_return_Type.Name & "*")
-                                                          then Self.name_Map_of_c_type.Element (the_return_Type.Name & "*")
+         the_Pointer      : constant c_Type.view      := (if pointer_of (Self, the_return_Type) /= null
+                                                          then pointer_of (Self, the_return_Type)
                                                           else Self.demand_c_Type_for (doh_swigType (to_Doh ("p." & String'(+doh_Item (the_swigType))))));
          result_Parameter : constant c_Parameter.view := new_c_Parameter (the_Name => to_unbounded_String ("Result"),
                                                                           the_Type => the_Pointer);

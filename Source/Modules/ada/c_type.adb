@@ -414,6 +414,18 @@ is
 
 
 
+   procedure become (Self : access Item;   Now : in Item)
+   is
+      the_Array   : constant View := Self.my.array_Form;
+      the_Pointer : constant View := Self.my.pointer_Form;
+   begin
+      Self.all             := Now;
+      Self.my.array_Form   := the_Array;
+      Self.my.pointer_Form := the_Pointer;
+   end become;
+
+
+
    procedure import_Convention_is (Self : access Item;   Now : in an_import_Convention)
    is
    begin

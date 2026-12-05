@@ -8,22 +8,86 @@ is
    Count                 : Natural := 0;
 
 
+   --  The types which are not found by their names, as another type has the name: one which is declared outside any
+   --  class by the name of a type of a class ('Mode', beside 'Engine::Mode'), with its array and its pointers. They are
+   --  found by their swig types. (Until 2026-12-05 the types were sought by their names alone: such a type which is not
+   --  known was not seen here, and reached the transformer.)
+   --
+   named_as_Another : c_Type.Vector;
+   are_Found        : Boolean := False;
+
+
+   procedure find_the_Types_named_as_Another
+   is
+   begin
+      if are_Found
+      then
+         return;
+      end if;
+
+      for Each of Self.swig_type_Map_of_c_type
+      loop
+         if         not (         Self.name_Map_of_c_type.contains (Each.Name)
+                         and then Self.name_Map_of_c_type.Element  (Each.Name) = Each)
+           and then not named_as_Another.contains (Each)
+         then
+            named_as_Another.append (Each);
+         end if;
+      end loop;
+
+      are_Found := True;
+   end find_the_Types_named_as_Another;
+
+
+
    procedure find_the_not_fully_known_Types (through_Members : in Boolean := True)
    --
    --  Without 'through_Members', a class is not taken to be not fully known for one of its members, as is the case
    --  when it is asked which members are left out: such a member is left out, and the class is then known.
    --
    is
-   begin
-      -- Build a list of all types which are unknown or which depend on types that are not fully known.
-      --
-      for Each of Self.name_Map_of_c_type
-      loop
-         if Each.c_type_Kind = Unknown
+      procedure note_if_not_Known (Each : in c_Type.view)
+      is
+      begin
+         if         Each.c_type_Kind = Unknown
+           and then not not_fully_known_Types.contains (Each)
          then
             Count := Count + 1;
             not_fully_known_Types.append (Each);
          end if;
+      end note_if_not_Known;
+
+      procedure note_if_it_depends_on_One (Each : in c_Type.view)
+      is
+      begin
+         if         not not_fully_known_Types.contains (Each)
+           and then (through_Members or else Each.c_type_Kind /= c_Class)
+         then
+            for i in 1 .. Integer (not_fully_known_Types.Length)
+            loop
+               if Each.depends_directly_on (not_fully_known_Types.Element (i).all'Access)
+               then
+                  Count := Count + 1;
+                  not_fully_known_Types.append (Each);
+                  exit;
+               end if;
+            end loop;
+         end if;
+      end note_if_it_depends_on_One;
+
+   begin
+      find_the_Types_named_as_Another;
+
+      -- Build a list of all types which are unknown or which depend on types that are not fully known.
+      --
+      for Each of Self.name_Map_of_c_type
+      loop
+         note_if_not_Known (Each);
+      end loop;
+
+      for Each of named_as_Another
+      loop
+         note_if_not_Known (Each);
       end loop;
 
       while Count /= 0
@@ -32,18 +96,12 @@ is
 
          for Each of Self.name_Map_of_c_type
          loop
-            if         not not_fully_known_Types.contains (Each)
-              and then (through_Members or else Each.c_type_Kind /= c_Class)
-            then
-               for i in 1 .. Integer (not_fully_known_Types.Length)
-               loop
-                  if Each.depends_directly_on (not_fully_known_Types.Element (i).all'Access)
-                  then
-                     Count := Count + 1;
-                     not_fully_known_Types.append (Each);
-                  end if;
-               end loop;
-            end if;
+            note_if_it_depends_on_One (Each);
+         end loop;
+
+         for Each of named_as_Another
+         loop
+            note_if_it_depends_on_One (Each);
          end loop;
       end loop;
    end find_the_not_fully_known_Types;

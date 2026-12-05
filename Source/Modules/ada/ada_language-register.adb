@@ -33,7 +33,8 @@ is
 
    --  A type is known by its swig type and also, for convenience, by its unqualified name and the names of its
    --  array, pointer and reference types. Two types of different scopes may share such a name (an enumeration
-   --  of the same name in each of two classes, say), in which case the name remains that of the first.
+   --  of the same name in each of two classes, say), in which case the name remains that of the first, unless the
+   --  other is declared outside any class, and so has the name for its swig type: it then takes it ('enter_by_Name').
    --
    procedure enter_swig_Type (Key : in unbounded_String;   the_Type : in c_Type.view)
    is
@@ -43,6 +44,25 @@ is
          Self.swig_type_Map_of_c_type.insert (Key, the_Type);
       end if;
    end enter_swig_Type;
+
+   procedure enter_by_Name (Key : in unbounded_String;   the_Type : in c_Type.view)
+   --
+   --  Enters a type, or a form of it, by its name alone, where its swig type is another ('Mode' for 'Engine::Mode').
+   --  One which is declared in a class is noted, as it holds that name only until a type which is declared by it
+   --  outside any class takes it (see 'yield_the_Name').
+   --
+   is
+   begin
+      if not Self.swig_type_Map_of_c_type.contains (Key)
+      then
+         Self.swig_type_Map_of_c_type.insert (Key, the_Type);
+
+         if not Self.c_class_Stack.is_Empty
+         then
+            Self.member_Names.insert (Key, the_c_Type);     -- With the type itself, for each of its forms.
+         end if;
+      end if;
+   end enter_by_Name;
 
    procedure enter_Name (Key : in unbounded_String;   the_Type : in c_Type.view)
    is
@@ -65,7 +85,7 @@ is
 
          if unbounded_String' (+the_swig_Type) /= the_c_Type.Name
          then
-            enter_swig_Type (the_c_Type.Name, the_c_Type);
+            enter_by_Name (the_c_Type.Name, the_c_Type);
          end if;
 
          enter_Name (the_c_Type.Name, the_c_Type);
@@ -104,7 +124,7 @@ is
 
             if unbounded_String'(+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("a." & the_c_Type.Name, the_c_Type_Array);
+               enter_by_Name ("a." & the_c_Type.Name, the_c_Type_Array);
             end if;
 
             enter_Name (the_c_type_Array.Name, the_c_type_Array);
@@ -144,7 +164,7 @@ is
 
          if unbounded_String'(+the_swig_Type) /= the_c_Type.Name
          then
-            enter_swig_Type ("p." & the_c_Type.Name, the_c_Type_Pointer);
+            enter_by_Name ("p." & the_c_Type.Name, the_c_Type_Pointer);
          end if;
 
          enter_Name (the_c_Type.Name & "*", the_c_type_Pointer);
@@ -159,7 +179,7 @@ is
 
             if unbounded_String'(+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("p.q(const)." & the_c_Type.Name, the_c_Type_Pointer);
+               enter_by_Name ("p.q(const)." & the_c_Type.Name, the_c_Type_Pointer);
             end if;
 
             enter_Name (the_c_pointer_to_const_Name, the_c_type_Pointer);
@@ -188,7 +208,7 @@ is
 
          if unbounded_String'(+the_swig_Type) /= the_c_Type.Name
          then
-            enter_swig_Type ("r." & the_c_Type.Name, the_c_Type_Pointer);
+            enter_by_Name ("r." & the_c_Type.Name, the_c_Type_Pointer);
          end if;
 
          --  An rvalue reference ('T&&', which swig writes 'z.T') is a pointer too.
@@ -208,7 +228,7 @@ is
 
             if unbounded_String'(+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("r.q(const)." & the_c_Type.Name & "&", the_c_type_Pointer);
+               enter_by_Name ("r.q(const)." & the_c_Type.Name & "&", the_c_type_Pointer);
             end if;
 
             enter_Name (the_c_reference_to_const_Name, the_c_type_Pointer);
@@ -246,7 +266,7 @@ is
 
             if unbounded_String' (+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("a.p." & the_c_Type.Name, the_c_type_pointer_Array);
+               enter_by_Name ("a.p." & the_c_Type.Name, the_c_type_pointer_Array);
             end if;
 
             enter_Name (the_c_Type.Name & "*[]", the_c_type_pointer_Array);
@@ -276,10 +296,13 @@ is
 
             if unbounded_String' (+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("p.p." & the_c_Type.Name, the_c_type_pointer_Pointer);
+               enter_by_Name ("p.p." & the_c_Type.Name, the_c_type_pointer_Pointer);
             end if;
 
-            enter_swig_Type ("r.p." & the_c_Type.Name, the_c_type_pointer_Pointer);     -- A reference to a pointer is passed as a pointer to it.
+            if unbounded_String' (+the_swig_Type) = the_c_Type.Name     -- A reference to a pointer is passed as a pointer to it.
+            then   enter_swig_Type ("r.p." & the_c_Type.Name, the_c_type_pointer_Pointer);
+            else   enter_by_Name   ("r.p." & the_c_Type.Name, the_c_type_pointer_Pointer);
+            end if;
 
             if unbounded_String' (+the_swig_Type) /= the_c_Type.Name
             then
@@ -300,7 +323,7 @@ is
 
             if unbounded_String'(+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("p.p.q(const)." & the_c_Type.Name, the_c_type_pointer_Pointer);
+               enter_by_Name ("p.p.q(const)." & the_c_Type.Name, the_c_type_pointer_Pointer);
             end if;
 
             enter_Name (the_c_pointer_to_pointer_to_const_Name, the_c_type_pointer_Pointer);
@@ -344,7 +367,7 @@ is
 
             if unbounded_String' (+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("a.p.p" & the_c_Type.Name, the_c_type_pointer_pointer_Array);
+               enter_by_Name ("a.p.p" & the_c_Type.Name, the_c_type_pointer_pointer_Array);
             end if;
 
             enter_Name (the_c_type_pointer_pointer_Array.Name, the_c_type_pointer_pointer_Array);
@@ -363,7 +386,7 @@ is
 
             if unbounded_String'(+the_swig_Type) /= the_c_Type.Name
             then
-               enter_swig_Type ("p.p.p" & the_c_Type.Name, the_c_type_pointer_pointer_Pointer);
+               enter_by_Name ("p.p.p" & the_c_Type.Name, the_c_type_pointer_pointer_Pointer);
             end if;
 
             enter_Name (the_c_type_pointer_pointer_Pointer.Name, the_c_type_pointer_pointer_Pointer);
@@ -380,6 +403,8 @@ is
 
 begin
    strip_all_Qualifiers (the_swig_Type);
+
+   yield_the_Name (Self, +the_swig_Type);     -- From a type of a class which was known by this name, as it is that of this one.
 
    if Self.swig_type_Map_of_c_type.Contains (+the_swig_Type)
    then   -- The swig type is already registered (such as by 'typedef struct foo {...} foo;').

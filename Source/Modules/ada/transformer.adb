@@ -757,7 +757,14 @@ is
                               use DOHs.Pointers;
                               use type ada_Package.view;
                               the_ada_subProgram : constant ada_subProgram.view := Self.to_ada_subProgram (the_c_type.accessed_Function.all'Access);
-                              the_type_Name      : constant unbounded_String    := to_ada_Identifier (Self.to_descriptor (DOH_Pointer (to_Doh (+the_c_type.Name))));
+
+                              --  Its name may be that of another type of the top package: a typedef of a pointer to a function
+                              --  which is declared in a class, beside one of that name which is not. The later one is suffixed.
+                              --  (Until 2026-12-05 the second was never made, see 'yield_the_Name' of the module.)
+                              --
+                              the_type_Name      : constant unbounded_String
+                                := unique_type_Name (Result.Package_top,
+                                                     to_ada_Identifier (Self.to_descriptor (DOH_Pointer (to_Doh (+the_c_type.Name)))));
                               new_ada_Type       :          ada_Type.view;
                            begin
                               the_ada_subProgram.Parameters := Self.to_ada_Parameters (the_c_type.accessed_Function.Parameters);
@@ -1247,13 +1254,23 @@ is
                               else
                                  declare
                                     --  The array of a type is named after the Ada name of that type, which may differ from its C name.
+                                    --  A typedef of an array has its own name, which another type of its package may have: one of
+                                    --  that name which is declared in a class, beside one which is not ('typedef int Row [4];' in a
+                                    --  class and 'typedef double Row [2];' outside it). The later one is suffixed. (Until 2026-12-05
+                                    --  the second was never made, see 'yield_the_Name' of the module.)
                                     --
+                                    in_the_top_Package : constant Boolean
+                                      :=        the_element_Type.declaration_Package.is_Core
+                                         or not From.new_c_Declarations.Contains (c_Declarable.view (the_c_Type.element_Type));
+
                                     array_Name : constant unbounded_String
-                                      := (if the_c_Type.Name = the_c_Type.element_Type.Name & "[]" then the_element_Type.Name & "_array"
-                                                                                                   else to_ada_Identifier (the_c_Type.Name));
+                                      := (if the_c_Type.Name = the_c_Type.element_Type.Name & "[]"
+                                          then the_element_Type.Name & "_array"
+                                          else unique_type_Name ((if in_the_top_Package then Result.Package_top
+                                                                                        else ada_Package.view (the_element_Type.declaration_Package)),
+                                                                 to_ada_Identifier (the_c_Type.Name)));
                                  begin
-                                 if       the_element_Type.declaration_Package.is_Core
-                                   or not From.new_c_Declarations.Contains (c_Declarable.view (the_c_Type.element_Type))
+                                 if in_the_top_Package
                                  then
                                     new_ada_Array := ada_Type.composite.an_array.new_Item (Result.Package_top,
                                                                                            array_Name,

@@ -1,7 +1,8 @@
 separate (ada_Language)
 
 
-function demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType) return c_Type.view
+function demand_c_Type_for (Self : access Item;   swig_Type          : in doh_swigType;
+                                                  written_in_a_Class : in Boolean := False) return c_Type.view
 --
 --  The type of the C model which a type of the core names. It is the one which is entered by that name, where there
 --  is one. Otherwise the type may be known by another name, of which there are eleven kinds, each a step below, tried in
@@ -12,16 +13,48 @@ function demand_c_Type_for (Self : access Item;   swig_Type : in doh_swigType) r
 --  (Until 2026-11-29 the steps were one handler of the exception which the map raises for a name that it has not, of
 --  three hundred lines.)
 --
+--  The core names a type with its scope ('Engine::Mode'), so a name with none is that of a type which is declared
+--  outside any class. A type of a class is known by its name alone too ('Mode', see 'register'), and is not what such a
+--  name stands for: it is passed over ('is_Known'), and gives the name up where this name is entered ('enter', and
+--  'register' for a type which is made as one that is not known). (Until 2026-12-05 it was given: a function which
+--  took a 'Mode' that the interface never declares, or declares further on, took the enumeration of the class.)
+--  'written_in_a_Class' says that the name is one which the core has not qualified, which the module read from the
+--  parse tree of a class (the type of a member of a class with no name): it may be that of a type of a class.
+--
 is
    use type C.int;
 
    the_Name : constant String := +swig_Type;
 
 
+   function is_Known (Name : in unbounded_String) return Boolean
+   is (         Self.swig_type_Map_of_c_type.contains (Name)
+       and then (        written_in_a_Class
+                 or else not Self.member_Names.contains (Name)));
+
+
+   procedure enter (Name : in unbounded_String;   the_Type : in c_Type.view)
+   --
+   --  Enters the type by this name too, for whatever seeks it so later.
+   --
+   is
+   begin
+      if not written_in_a_Class
+      then
+         yield_the_Name (Self, Name);
+      end if;
+
+      if not Self.swig_type_Map_of_c_type.contains (Name)
+      then
+         Self.swig_type_Map_of_c_type.insert (Name, the_Type);
+      end if;
+   end enter;
+
+
    function as_Entered return c_Type.view
    --
    --  A pointer to a class member ('m(Shape).f(void).double', 'm(Shape).int') is one of the two types of 'swig' for
-   --  them, by whether its member is a function. Any other type is the one which is entered by its name. Raises
+   --  them, by whether its member is a function. Any other type is the one which is entered by its name. Null
    --  where there is none.
    --
    is
@@ -36,7 +69,12 @@ is
          end;
       end if;
 
-      return Self.swig_type_Map_of_c_type.Element (+swig_Type);
+      if is_Known (+swig_Type)
+      then
+         return Self.swig_type_Map_of_c_type.Element (+swig_Type);
+      end if;
+
+      return null;
    end as_Entered;
 
 
@@ -49,7 +87,7 @@ is
       the_String : constant String := as_a_standard_String (+swig_Type);
    begin
       if         the_String /= String'(+swig_Type)
-        and then Self.swig_type_Map_of_c_type.contains (+the_String)
+        and then is_Known (+the_String)
       then
          return Self.swig_type_Map_of_c_type.Element (+the_String);
       end if;
@@ -80,7 +118,7 @@ is
       if         Colons /= 0
         and then (        Colons = the_Name'First
                   or else the_Name (Colons - 1) = '.')
-        and then Self.swig_type_Map_of_c_type.contains (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)))
+        and then is_Known (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)))
       then
          return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)));
       end if;
@@ -104,10 +142,10 @@ is
         and then (        First = the_Name'First
                   or else the_Name (First - 1) = '.')
         and then ada.Strings.fixed.Index (the_Name (First + 5 .. the_Name'Last), "::") = 0
-        and then Self.swig_type_Map_of_c_type.contains (+the_Name (First + 5 .. the_Name'Last))
+        and then is_Known (+the_Name (First + 5 .. the_Name'Last))
         and then (        Self.swig_type_Map_of_c_type.Element (+the_Name (First + 5 .. the_Name'Last)).is_a_Number
                   or else ada.Strings.fixed.Tail (the_Name, 2) = "_t")      -- 'ptrdiff_t', 'int32_t' ...
-        and then Self.swig_type_Map_of_c_type.contains (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)))
+        and then is_Known (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)))
       then
          return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)));
       end if;
@@ -138,12 +176,9 @@ is
          return null;
       end if;
 
-      the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (the_Name'First .. the_Name'Last - Mark'Length) & "char")));
+      the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (the_Name'First .. the_Name'Last - Mark'Length) & "char")), written_in_a_Class);
 
-      if not Self.swig_type_Map_of_c_type.contains (+the_Name)
-      then
-         Self.swig_type_Map_of_c_type.insert (+the_Name, the_Type);
-      end if;
+      enter (+the_Name, the_Type);
 
       return the_Type;
    end of_UTF_8;
@@ -183,9 +218,10 @@ is
         and then ada.Strings.fixed.Index (the_Name (First .. the_Name'Last), "(") /= First + 1     -- Not a function, an array or a member pointer.
       then
          declare
-            the_Base : constant c_Type.view := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (First .. the_Name'Last)))) with Unreferenced;
+            the_Base : constant c_Type.view := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (First .. the_Name'Last))),
+                                                                       written_in_a_Class) with Unreferenced;
          begin
-            if Self.swig_type_Map_of_c_type.contains (+swig_Type)
+            if is_Known (+swig_Type)
             then
                return Self.swig_type_Map_of_c_type.Element (+swig_Type);
             end if;
@@ -212,7 +248,7 @@ is
          return null;
       end if;
 
-      if Self.swig_type_Map_of_c_type.contains (+Resolved)
+      if is_Known (+Resolved)
       then
          return Self.swig_type_Map_of_c_type.Element (+Resolved);
 
@@ -220,7 +256,7 @@ is
       --  of a template parameter, 'iterator_base<const iterator_value>::value_type').
       --
       elsif      without_leading_Qualifiers (Resolved) /= Resolved
-        and then Self.swig_type_Map_of_c_type.contains (+without_leading_Qualifiers (Resolved))
+        and then is_Known (+without_leading_Qualifiers (Resolved))
       then
          return Self.swig_type_Map_of_c_type.Element (+without_leading_Qualifiers (Resolved));
 
@@ -237,11 +273,11 @@ is
       --  here, as a type is entered with its qualifiers taken off ('register'). (Until 2026-11-25 such a typedef
       --  was not known, and the functions of the allocators which used one were left out.)
       --
-      elsif Self.swig_type_Map_of_c_type.contains (+without_all_Qualifiers (Resolved))
+      elsif is_Known (+without_all_Qualifiers (Resolved))
       then
          the_Type := Self.swig_type_Map_of_c_type.Element (+without_all_Qualifiers (Resolved));
-         Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);     -- A later step may seek it by this name (the
-         return the_Type;                                                         -- resolution of the function pointers).
+         enter (+String'(+swig_Type), the_Type);     -- A later step may seek it by this name (the resolution of the
+         return the_Type;                            -- function pointers).
       end if;
 
       return null;
@@ -319,7 +355,7 @@ is
         and then Self.swig_type_Map_of_c_type.contains (+"p.void")
       then
          the_Type := Self.swig_type_Map_of_c_type.Element (+"p.void");
-         Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);     -- For a later step, as above.
+         enter (+String'(+swig_Type), the_Type);     -- For a later step, as above.
          return the_Type;
       end if;
 
@@ -339,14 +375,11 @@ is
       the_Type : c_Type.view;
    begin
       if         without_all_Qualifiers (+swig_Type) /= String'(+swig_Type)
-        and then Self.swig_type_Map_of_c_type.contains (+without_all_Qualifiers (+swig_Type))
+        and then is_Known (+without_all_Qualifiers (+swig_Type))
       then
          the_Type := Self.swig_type_Map_of_c_type.Element (+without_all_Qualifiers (+swig_Type));
 
-         if not Self.swig_type_Map_of_c_type.contains (+String'(+swig_Type))
-         then
-            Self.swig_type_Map_of_c_type.insert (+String'(+swig_Type), the_Type);
-         end if;
+         enter (+String'(+swig_Type), the_Type);
 
          return the_Type;
       end if;
@@ -381,12 +414,9 @@ is
         and then (Resolved'Length < 2 or else Resolved (Resolved'First + 1) /= '.')     -- Not 'p.', 'r.', 'a.' ...
         and then (the_Name'Length < 2 or else the_Name (the_Name'First + 1) /= '.')
       then
-         the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (Resolved)));
+         the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (Resolved)), written_in_a_Class);
 
-         if not Self.swig_type_Map_of_c_type.contains (+the_Name)
-         then
-            Self.swig_type_Map_of_c_type.insert (+the_Name, the_Type);
-         end if;
+         enter (+the_Name, the_Type);
 
          return the_Type;
       end if;
@@ -432,12 +462,12 @@ is
    the_Type : c_Type.view;
 
 begin
-   begin
-      return as_Entered;
-   exception
-      when Constraint_Error =>
-         null;     -- It is not entered by this name.
-   end;
+   the_Type := as_Entered;
+
+   if the_Type /= null
+   then
+      return the_Type;
+   end if;
 
    for Each of Ways
    loop

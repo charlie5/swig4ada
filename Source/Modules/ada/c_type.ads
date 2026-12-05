@@ -183,6 +183,13 @@ is
    --  different scopes share a name, that name is the first's. What is made of a type with its array and its pointer
    --  (the Ada types of them) takes them from the type itself, and not by those names.
 
+   procedure become               (Self : access Item;   Now : in Item);
+   --
+   --  Makes a type which was made ahead of its declaration (one which is not known, or a class which is declared and
+   --  not defined) into what the declaration says, and keeps the array and the pointer which were made with it: they
+   --  are those of the type still. (Until 2026-12-05 the type was assigned whole, and lost them, so that they were
+   --  sought by their names again, which are those of another type where two have one name.)
+
    function  ultimate_base_Type     (Self : access Item) return c_Type.view;
    function  is_ultimately_Unsigned (Self : access Item) return Boolean;
 

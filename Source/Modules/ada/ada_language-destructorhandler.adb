@@ -138,10 +138,10 @@ is
    --
    is
       the_Wrapper : constant String           := Attribute (the_Node, "wrap:name");     -- Which the core's handler leaves, where it wrote the function.
-      the_Pointer : constant unbounded_String := Self.current_c_Class.Name & "*";
+      the_Pointer : constant c_Type.view      := pointer_of (Self, Self.current_c_Class);
    begin
       if        the_Wrapper = ""
-        or else not Self.name_Map_of_c_type.contains (the_Pointer)
+        or else the_Pointer = null
       then
          return;
       end if;
@@ -151,7 +151,7 @@ is
                                                                                Self.name_Map_of_c_type.Element (+"void"));
       begin
          the_Function.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Object",     -- Not 'Self', which a primitive of the type has.
-                                                                      the_Type => Self.name_Map_of_c_type.Element (the_Pointer)));
+                                                                      the_Type => the_Pointer));
          the_Function.link_Symbol   := +the_Wrapper;
          the_Function.is_in_Wrapper := True;
          the_Function.is_Static     := True;
@@ -167,7 +167,7 @@ begin
       --
       if         Attribute (the_Node, "feature:extend") /= ""
         and then not Self.c_class_Stack.is_Empty
-        and then Self.name_Map_of_c_type.contains (Self.current_c_Class.Name & "*")
+        and then pointer_of (Self, Self.current_c_Class) /= null
         and then Self.name_Map_of_c_type.contains (+"void")
       then
          Self.current_c_Node := doh_Node (the_Node);
@@ -181,7 +181,7 @@ begin
                                             Self.name_Map_of_c_type.Element (+"void"));
          begin
             the_Function.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
-                                                                         the_Type => Self.name_Map_of_c_type.Element (Self.current_c_Class.Name & "*")));
+                                                                         the_Type => pointer_of (Self, Self.current_c_Class)));
             the_Function.link_Symbol := +("Ada_" & the_Name);
 
             Self.current_Module.C.new_c_Functions   .append (the_Function);

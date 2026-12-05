@@ -14,24 +14,98 @@ is
    known_Name : constant unbounded_String := (if Self.c_class_Stack.is_Empty then +the_doh_type_Name
                                                                              else Self.current_c_Class.Name & "::" & String'(+the_doh_type_Name));
 
+   function its_swig_Type return doh_swigType
+   --
+   --  The swig type by which a typedef of an array, of a pointer to a function or of a function is registered. One
+   --  which is declared in a class is named with its scope where it is used ('leveldb::Iterator::CleanupFunction',
+   --  'Engine::Row'), and is registered so: the core cannot be asked what such a name stands for, as it can of
+   --  another typedef, since it gives the array or the function, which has no name here. It is known by its name
+   --  alone too, as 'register' enters it, until a type of that name is declared outside any class. (Until 2026-12-05
+   --  it was registered by its name alone, and one of a pointer to a function was then entered with its scope too:
+   --  a member of a typedef of an array of its class was of a type which is not known, and a typedef of the name
+   --  which was declared outside any class afterwards was passed over, so that what named it was given the type of
+   --  the class.)
+   --
+   is
+      use type DOHs.Pointers.DOH_Pointer;
+   begin
+      if not Self.c_class_Stack.is_Empty
+      then
+         declare
+            the_Scope : constant DOH_Pointer := DOH_Pointer (Swig_symbol_qualified (the_Node));
+         begin
+            if the_Scope /= null
+            then
+               return doh_swigType (to_Doh (String'(+the_Scope) & "::" & String'(+the_doh_type_Name)));
+            end if;
+         end;
+      end if;
+
+      return doh_swigType (the_doh_type_Name);
+   end its_swig_Type;
+
    function hides_another_Type return Boolean
    --
    --  True for a typedef of a class which is not to be made although its name within its class is free: its name is
    --  that of a type which is known already, and either that is a typedef of another class (the instances of a template
    --  each have the typedefs of the template, of which the first is made) or this one is of a class or a pointer, which
    --  could not be told from the other later. One of a number or an enumeration, with the name of a type declared
-   --  outside any class, is made: it is a subtype in the package of its class.
+   --  outside any class, is made: it is a subtype of the top package, with a suffix to its name. So is one of an array
+   --  or of a pointer to a function, which is registered with its scope ('its_swig_Type'), and so is told from the
+   --  other. (Until 2026-12-05 those two were passed over: a member of such a type was left out, and its class was
+   --  one whose layout is not known.)
    --
    is
       use type c_Type.a_c_type_Kind;
+      use type C.int;
       the_Base : constant unbounded_String := +Attribute (the_Node, "type");
    begin
       return          not Self.c_class_Stack.is_Empty
              and then Self.swig_type_Map_of_c_type.contains (+the_doh_type_Name)
              and then (        Self.class_typedef_Names.contains (String'(+the_doh_type_Name))
-                       or else not (         Self.swig_type_Map_of_c_type.contains (the_Base)
-                                    and then Self.swig_type_Map_of_c_type.Element (the_Base).c_type_Kind in c_Type.standard_c_Type | c_Type.Enum));
+                       or else not (        SwigType_isArray (SwigType_Pointer (get_Attribute (the_Node, "type"))) /= 0
+                                    or else is_a_function_Pointer (doh_Item (get_Attribute (the_Node, "type")))
+                                    or else (         Self.swig_type_Map_of_c_type.contains (the_Base)
+                                             and then Self.swig_type_Map_of_c_type.Element (the_Base).c_type_Kind in c_Type.standard_c_Type | c_Type.Enum)));
    end hides_another_Type;
+
+   function is_another_Type_than_the_Member return Boolean
+   --
+   --  True for a typedef which is declared outside any class, by a name which a type that is declared in a class is
+   --  known by too ('typedef double Count;' after 'class Engine { typedef int Count; };'), where the two are not one
+   --  type. The type of the class then gives the name up, and this typedef is made (see 'yield_the_Name'). Where they
+   --  are one type ('typedef Engine::Mode Mode;', or two typedefs of 'int'), this one is passed over as it was, and
+   --  its name stands for the type of the class.
+   --
+   is
+      the_Parent : constant Node_Pointer := parent_Node (the_Node);
+   begin
+      if        not Self.c_class_Stack.is_Empty
+        or else not Self.member_Names.contains (+the_doh_type_Name)
+        or else (         the_Parent /= null                                              -- A typedef of an instance with no name
+                 and then Attribute (the_Parent, "nodeType") in "class" | "extend")       -- is met outside any class.
+      then
+         return False;
+      end if;
+
+      declare
+         the_Member : constant c_Type.view      := Self.member_Names.Element (+the_doh_type_Name);
+         the_Type   : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Node, "type"));
+         Written    : constant unbounded_String := +doh_Item (the_Type);
+         Resolved   : constant unbounded_String := +doh_Item (SwigType_typedef_resolve_all (the_Type));
+      begin
+         if Self.swig_type_Map_of_c_type.contains (Written)
+         then
+            return Self.swig_type_Map_of_c_type.Element (Written).ultimate_base_Type /= the_Member.ultimate_base_Type;
+
+         elsif Self.swig_type_Map_of_c_type.contains (Resolved)
+         then
+            return Self.swig_type_Map_of_c_type.Element (Resolved).ultimate_base_Type /= the_Member.ultimate_base_Type;
+         end if;
+
+         return True;     -- It is of a type which is not known yet: not that of the class.
+      end;
+   end is_another_Type_than_the_Member;
 
    function is_of_a_standard_Class return Boolean
    --
@@ -55,6 +129,11 @@ begin
 
    Self.current_c_Node := doh_Node (the_Node);
    locate (doh_Node (the_Node));
+
+   if is_another_Type_than_the_Member
+   then
+      yield_the_Name (Self, +the_doh_type_Name);
+   end if;
 
    --  An instance of an alias template ('%template () Boxed<int>;') has no name, and is passed over: a name which uses
    --  it is found through the core, as the instance which it stands for (see 'demand_c_Type_for'; 2026-11-26).
@@ -145,7 +224,7 @@ begin
                   end;
                end loop;
 
-               Self.register (new_c_Array, the_doh_type_Name);
+               Self.register (new_c_Array, its_swig_Type);
                Self.prior_c_Declaration := new_c_Array.all'Access;
             end;
 
@@ -174,33 +253,8 @@ begin
                                                                          accessed_Function => new_c_Function);
                new_c_Function.Parameters := Self.to_c_Parameters (function_Parameters);
 
-               Self.register (new_c_function_Pointer, the_doh_type_Name);
+               Self.register (new_c_function_Pointer, its_swig_Type);
                Self.prior_c_Declaration  := new_c_function_Pointer.all'Access;
-
-               --  One which is declared in a class ('using CleanupFunction = void (*) (void*, void*);') is named with
-               --  its scope where it is used ('leveldb::Iterator::CleanupFunction'), so it is known by that name too.
-               --  The core cannot be asked what such a name stands for, as it can of another typedef: it gives the
-               --  function pointer type, which has no name here.
-               --
-               if not Self.c_class_Stack.is_Empty
-               then
-                  declare
-                     use type DOHs.Pointers.DOH_Pointer;
-                     the_Scope : constant DOH_Pointer := DOH_Pointer (Swig_symbol_qualified (the_Node));
-                  begin
-                     if the_Scope /= null
-                     then
-                        declare
-                           full_Name : constant unbounded_String := +(String'(+the_Scope) & "::" & to_String (the_type_Name));
-                        begin
-                           if not Self.swig_type_Map_of_c_type.contains (full_Name)
-                           then
-                              Self.swig_type_Map_of_c_type.insert (full_Name, new_c_function_Pointer);
-                           end if;
-                        end;
-                     end if;
-                  end;
-               end if;
             end;
 
          elsif Swigtype_isFunction (the_doh_swigType) /= 0
@@ -235,7 +289,7 @@ begin
                                                                          Name           => the_type_Name,
                                                                          typed_Function => new_c_Function);
                Self.register (new_c_typdef_Function,
-                              the_doh_type_Name,
+                              its_swig_Type,
                               create_array_Type => False);
 
                Self.prior_c_Declaration := new_c_Typdef_function.all'Access;
