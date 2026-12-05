@@ -7,6 +7,9 @@ with
      c_library.Info,
      c_library.Outer,
      c_library.placed,
+     c_library.methods,
+     c_library.ledger,
+     c_library.reader,
 
      Callbacks,
 
@@ -198,6 +201,49 @@ begin
                                                                    "an array of them, and a pointer to one");
       check (the_Placed.stamp = 86_400,                            "and a 'time_t' after them");
    end the_integer_types_of_POSIX;
+
+   a_table_of_Functions :
+   declare
+      use type reader.Pointer;
+
+      the_Ledger  : aliased ledger.Item;
+      the_Reader  : aliased reader.Pointer;
+      Offset      : aliased int := 5;
+      own_Methods : aliased methods.Item := (open  => Callbacks.open_it'Access,
+                                             close => null,
+                                             each  => null,
+                                             hook  => null);
+   begin
+      --  'methods' is a structure of pointers to functions, which take pointers to 'ledger' and 'reader'; 'ledger'
+      --  points to its 'methods', and 'reader' to its 'ledger'. (Until 2026-12-05 the spec of the type of 'open',
+      --  which is given a 'reader **', had a limited view of the package of 'reader' and named its pointer type
+      --  through it: it did not compile. And the type of 'hook', which returns a pointer to a function whose type
+      --  'run_task' is the first to name, further on, could not be bound: the member was left out, and 'methods' was
+      --  a structure whose layout is not known. Found by SQLite, whose tables of functions are so.)
+      --
+      ledger_fill (the_Ledger'unchecked_Access);
+
+      check (the_Ledger.by.open (the_Ledger'unchecked_Access, the_Reader'unchecked_Access) = 0 and the_Ledger.opened = 1,
+                                                                   "a function of C is called through a member of a structure, with a pointer to a pointer to another");
+      check (the_Reader /= null and then the_Reader.place = 7,     "which it sets");
+      check (the_Ledger.by.close (the_Reader) = 0 and the_Ledger.opened = 0,
+                                                                   "the member after it is another function");
+      check (the_Ledger.by.each (the_Ledger'unchecked_Access, Callbacks.add_to'Access, Offset'Address) = 1 + 20 + 300 + 3 * 5,
+                                                                   "a function which is given a function calls that of Ada");
+      check (the_Ledger.by.hook (the_Ledger'unchecked_Access, 0) = null,
+                                                                   "a function which returns a function, of a type which is first named further on");
+
+      run_task (the_Ledger.by.hook (the_Ledger'unchecked_Access, 1));
+      check (hooks_run = 1,                                        "gives one which C then runs");
+
+      the_Ledger.by := own_Methods'unchecked_Access;
+      check (ledger_place (the_Ledger'unchecked_Access) = 42,      "C calls a function of Ada through a table which Ada made, and is given a structure through a pointer to a pointer");
+   end a_table_of_Functions;
+
+   --  'sum_list' takes a 'va_list', which Ada has no type for. (Until 2026-12-05 its function in the wrapper assigned
+   --  the list, which C does not allow, and the wrapper did not compile. Found by 'sqlite3_vmprintf' of SQLite.)
+   --
+   check (sum_of (0) = 0,                                          "a function of any number of arguments is bound with those which it names, where one which takes a list of them is left out");
 
    finish;
 end Tester;

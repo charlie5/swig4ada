@@ -103,3 +103,52 @@ static off_t    places_sum     (const off_t* places, int n) { off_t sum = 0;   i
 static void     placed_fill    (struct placed* p)           { p->place = 5000000000L;   p->mode = 0644;   p->ends [0] = 1;   p->ends [1] = -2;
                                                               p->next  = &p->ends [1];   p->stamp = 86400; }
 static int      size_of_placed (void)                       { return (int) sizeof (struct placed); }
+
+
+/* A table of functions, as a library of C has one: structures which name each other, and whose functions take pointers
+   to them, one a pointer to a pointer; a function which is given a function; and one which returns a function, whose
+   type is first named further on. (SQLite's 'sqlite3_module', 'sqlite3_vfs' and those of its text search are so: the
+   spec of a pointer to a function named the pointer type of a structure through a limited view, and did not compile;
+   and a function which is given one, or returns one, could not be bound where the other was named after it.) */
+
+struct ledger;
+struct reader;
+
+struct methods
+{
+  int  (*open)   (struct ledger* book, struct reader** into);
+  int  (*close)  (struct reader* from);
+  int  (*each)   (struct ledger* book, int (*seen) (int entry, void* context), void* context);
+  void (*(*hook) (struct ledger* book, int which)) (void);
+};
+
+struct ledger { const struct methods* by;   int entries [3];   int opened; };
+struct reader { struct ledger* book;   int place; };
+
+#ifndef SWIG
+static struct reader the_reader;
+static int           hooks_called = 0;
+
+static void   a_hook        (void)                                       { hooks_called += 1; }
+static int    ledger_open   (struct ledger* book, struct reader** into)  { book->opened += 1;   the_reader.book = book;   the_reader.place = 7;   *into = &the_reader;   return 0; }
+static int    ledger_close  (struct reader* from)                        { from->book->opened -= 1;   return 0; }
+static int    ledger_each   (struct ledger* book, int (*seen) (int, void*), void* context)
+                                                                         { int i, sum = 0;   for (i = 0; i < 3; i++) sum += seen (book->entries [i], context);   return sum; }
+static void (*ledger_hook   (struct ledger* book, int which)) (void)     { (void) book;   return which ? a_hook : 0; }
+
+static const struct methods the_methods = { ledger_open, ledger_close, ledger_each, ledger_hook };
+#endif
+
+static void   ledger_fill   (struct ledger* book)                        { book->by = &the_methods;   book->entries [0] = 1;   book->entries [1] = 20;   book->entries [2] = 300;   book->opened = 0; }
+static int    ledger_place  (struct ledger* book)                        { struct reader* from = 0;   book->by->open (book, &from);   return from ? from->place : -1; }
+static int    hooks_run     (void)                                       { return hooks_called; }
+static void   run_task      (void (*task) (void))                        { task (); }     /* Which first names the type that 'hook' returns. */
+
+
+/* A list of arguments is no type of Ada: a function which takes one is left out, with a warning, and its function in
+   the wrapper compiles all the same. One which takes any number of arguments is bound with those which it names. */
+
+#include <stdarg.h>
+
+static int    sum_list      (int count, va_list list)                    { int sum = 0;   while (count-- > 0) sum += va_arg (list, int);   return sum; }
+static int    sum_of        (int count, ...)                             { va_list list;   int sum;   va_start (list, count);   sum = sum_list (count, list);   va_end (list);   return sum; }

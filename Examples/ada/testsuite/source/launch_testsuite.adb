@@ -2497,6 +2497,20 @@ begin
          pass_over ("flac", absent => "FLAC++");
       end if;
 
+      --  Likewise SQLite, from its header: a library of C whose handles are never shown, which calls a function of
+      --  Ada for each row of a result and for each use of a function of SQL that the tester adds, and whose tables
+      --  of functions are structures of callbacks.
+      --
+      if ada.Directories.exists ("/usr/include/sqlite3.h")
+      then
+         run ("sqlite",
+              use_CPP => False,
+              Options => "-I/usr/include",
+              Library => "sqlite3");
+      else
+         pass_over ("sqlite", absent => "SQLite");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

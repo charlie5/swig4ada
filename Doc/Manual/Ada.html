@@ -353,6 +353,8 @@ A parameter which has no name in the header is called <tt>arg_1</tt>, or
 <p>
 A function of a variable number of arguments (<tt>int log (const char* fmt, ...);</tt>) is
 bound with the arguments which are named, and with those which <tt>%varargs</tt> names.
+One which takes a list of arguments (<tt>int vlog (const char* fmt, va_list args);</tt>) is
+left out, with warning 861, as Ada has no type for a <tt>va_list</tt>.
 </p>
 
 <p>
@@ -829,6 +831,13 @@ level, with <tt>pragma Convention (C, ...)</tt>.
 A typedef or an alias of a function type itself
 (<tt>typedef int Visitor (Shape* s);</tt>, <tt>using Visitor = int (Shape* s);</tt>),
 to which a function takes a pointer (<tt>Visitor* v</tt>), gives the same access type.
+A pointer to a function which has no typedef is named after its type
+(<tt>shapes.p_f_p_Shape_ret_int</tt>), and may itself be given a pointer to a function, or
+return one.
+A structure of pointers to functions (a table of functions, as a library of C has one) is
+a record whose members are of those types: Ada calls a function of C through a member
+(<tt>the_Table.open (...)</tt>), and C calls the functions of Ada which a program puts into
+such a record.
 </p>
 
 <div class="code"><pre>
