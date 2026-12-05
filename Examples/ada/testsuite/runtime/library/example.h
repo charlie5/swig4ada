@@ -32,6 +32,23 @@ inline void         wide_append (std::wstring& s)         { s += L" and a tail w
 inline std::wstring wide_make   ()                        { return std::wstring (L"made by C++"); }
 inline wchar_t      wide_at     (const std::wstring& s, int i) { return s [i]; }
 
+/* Strings of UTF-16, and a class which is derived from the instance of the template which such a string is, as the
+   string of Poppler is. It has from its base the types which its constructor names. */
+inline int            size_of_u16string ()                             { return sizeof (std::u16string); }
+inline size_t         units_of          (const std::u16string& s)       { return s.length (); }
+inline std::u16string twice             (const std::u16string& s)       { return s + s; }
+inline char16_t       unit_at           (const std::u16string& s, int i) { return s [i]; }
+
+class Label16 : public std::basic_string<char16_t>
+{
+public:
+   Label16 () {}
+   Label16 (size_type count, value_type unit) : std::basic_string<char16_t> (count, unit) {}
+   size_type units () const { return size (); }
+};
+
+inline Label16 labelled (int count)   { return Label16 (count, u'z'); }
+
 /* Streams, which are used by reference. */
 inline std::ostringstream* new_stream  ()                            { return new std::ostringstream; }
 inline void                delete_stream (std::ostringstream* s)     { delete s; }

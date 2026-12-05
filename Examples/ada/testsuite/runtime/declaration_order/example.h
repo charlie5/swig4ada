@@ -179,3 +179,49 @@ namespace space
 
   inline float width (const Spanf& span)   { return span.upper.x - span.lower.x; }
 }
+
+
+/* An instance which a header names by two typedefs, which spell its argument differently, each ahead of the
+   '%template' of the interface file ('typedef aiVector3t<ai_real> aiVector3D;' and 'typedef aiVector3t<float>
+   aiVector3f;', of Assimp). The two are one class, and a function which takes either takes that class.
+
+   And an instance which a typedef names and the interface never makes ('using rectf = rectangle<double>;', of
+   Poppler, with no '%template' of it). Nothing is known of it: a function which takes or returns one as it is, is
+   left out, with a warning, and one which takes a pointer or a reference to it is bound. */
+
+typedef float real;
+
+template <class T> struct Triple
+{
+   T x, y, z;
+   Triple ()              : x (),  y (),  z ()  {}
+   Triple (T a, T b, T c) : x (a), y (b), z (c) {}
+   T sum () const { return x + y + z; }
+};
+
+typedef Triple<real>   Tripled;      /* The instance as the interface names it. */
+typedef Triple<float>  Triplef;      /* The same instance, spelt otherwise. */
+typedef Triple<double> Triplex;      /* An instance which the interface does not make. */
+
+inline Triplef  twice_of     (Triplef t)        { return Triplef (t.x * 2, t.y * 2, t.z * 2); }
+inline Triplex  widened      (Triplef t)        { return Triplex (t.x, t.y, t.z); }      /* Left out. */
+inline double   narrowed     (Triplex t)        { return t.sum (); }                     /* Left out. */
+inline Triplex* new_widened  (double a)         { return new Triplex (a, a + 1, a + 2); }
+inline double   sum_of       (const Triplex& t) { return t.sum (); }
+inline void     free_widened (Triplex* t)       { delete t; }
+
+
+/* An instance which the interface names ahead of the header, by the name of the typedef which the header has for
+   it ('%template (byte_array) std::vector<char>;', ahead of Poppler's 'using byte_array = std::vector<char>;').
+   The typedef declares nothing more: there is one package of that name. */
+
+#include <vector>
+
+typedef std::vector<int> Counts;
+
+inline Counts counted_to (int last)
+{
+   Counts the_counts;
+   for (int each = 1;  each <= last;  ++each)  the_counts.push_back (each);
+   return the_counts;
+}

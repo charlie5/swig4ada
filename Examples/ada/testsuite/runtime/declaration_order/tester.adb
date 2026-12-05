@@ -17,6 +17,10 @@ with
      declaration_order.ClonedInt,
      declaration_order.VirtualInt,
      declaration_order.Spanf,
+     declaration_order.Tripled,
+     declaration_order.Triplef,
+     declaration_order.Counts,
+     declaration_order.Pointers,
 
      declaration_order.Box,
      declaration_order.Size,
@@ -214,6 +218,45 @@ begin
 
       check (width (the_Span'unchecked_Access) = 3.0,      "a function which takes the typedef of an instance takes the class of the instance");
    end an_instance_which_a_typedef_names_through_another;
+
+   an_instance_which_two_typedefs_name :
+   declare
+      use type declaration_order.Pointers.Triplex_Pointer;
+
+      the_Triple : constant Tripled.Item             := Tripled.construct (1.0, 2.0, 3.0);
+      Twice      : constant Triplef.Item             := twice_of (the_Triple);
+      Wide       : constant Pointers.Triplex_Pointer := new_widened (2.0);
+   begin
+      --  'Tripled' is a typedef of 'Triple<real>', which the interface names, and 'Triplef' one of 'Triple<float>':
+      --  the two are one class. (Until 2026-12-06 'Triplef' stayed a structure which is not defined, and 'twice_of'
+      --  was given an address where C++ takes the three numbers. Found by the vectors of Assimp.)
+      --
+      check (Twice.x = 2.0 and Twice.y = 4.0 and Twice.z = 6.0,
+                                                           "a function which takes an instance by another typedef of it takes the class, by value");
+
+      --  'Triplex' is a typedef of an instance which the interface does not make: what takes or returns one as it
+      --  is, is left out, and it is used through a pointer. (Until 2026-12-06 such a function was bound, and read
+      --  an address where C++ returns the three numbers. Found by the rectangles of Poppler.)
+      --
+      check (Wide /= null and then sum_of (Wide) = 9.0,    "an instance which the interface does not make is used through a pointer to it");
+
+      free_widened (Wide);
+   end an_instance_which_two_typedefs_name;
+
+   an_instance_which_is_named_ahead_of_its_typedef :
+   declare
+      the_Counts : aliased Counts.Item := Counts.construct;
+   begin
+      --  The interface names 'std::vector<int>' ahead of the header, by the name of the typedef which the header
+      --  has for it: there is one package of that name. (Until 2026-12-06 the typedef had a package of its own,
+      --  'Counts_2', and the function returned that. Found by the vector of bytes of Poppler.)
+      --
+      counted_to (4, the_Counts'unchecked_Access);
+
+      check (Counts.size (the_Counts) = 4 and then Counts.get (the_Counts, 3).all = 4,
+                                                           "an instance which is named ahead of its typedef, by the name of that typedef, is returned as its class");
+      Counts.destruct (the_Counts);
+   end an_instance_which_is_named_ahead_of_its_typedef;
 
    finish;
 end Tester;

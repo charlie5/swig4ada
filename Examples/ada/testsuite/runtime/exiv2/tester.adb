@@ -130,6 +130,11 @@ begin
 
          check (the_Value /= null and then the_Value.read (Four_hundred'unchecked_Access) = 0,
                                                                     "a value is made in a 'std::unique_ptr', and reads a string by a virtual function of its class");
+         check (         the_Value.toRational (0).first  = 400
+                and then the_Value.toRational (0).second = 1
+                and then floatToRationalCast (0.5).first  = 1
+                and then floatToRationalCast (0.5).second = 2,      "a fraction is an instance of a template which a typedef of a header names, and is returned as it is");
+
          ExifKey.key (the_Key, the_Name'unchecked_Access);
          check (to_Ada (the_Name) = "Exif.Photo.ISOSpeedRatings" and ExifKey.tag (the_Key'Access) = 34_855,
                                                                     "a key is an object of Ada which C++ constructs from a string");

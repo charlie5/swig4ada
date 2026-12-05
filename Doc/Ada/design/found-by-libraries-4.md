@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2
+# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -95,5 +95,26 @@ Exiv2 0.28 was bound on 2026-12-06 from seventeen of its headers: a library of C
   - an object of Ada of a class with a virtual destructor is destructed by `destruct_0`; `destruct` frees it, which is for one that C++ made;
   - an entry is found by `element` (the `operator[]`), as `findKey` returns an iterator of a list, which is not bound;
   - the functions which write to a `std::ostream` are left out, as the interface does not show one;
-  - `Rational` is a typedef of a `std::pair` which is not shown: a function which returns one is bound with an address (`known-faults.md`).
+  - `Rational` is a typedef of a `std::pair`, which the interface names with its unsigned form (`%template (Rational) std::pair<int32_t, int32_t>;`) since 2026-12-06. Until then a function which returns one was bound with an address, and nothing warned of it: Poppler found that fault, below, and the case now checks a fraction which a virtual function returns (22 checks).
 - Left out, with 106 warnings: what takes a stream, an iterator, a `std::vector` or a `std::map` which the interface names in no `%template`, and the copy constructor of three classes.
+
+## Poppler
+
+The C++ interface of Poppler 26.10 (`poppler-cpp`) was bound on 2026-12-06 from its twelve headers: a library which reads PDF documents. It is small, and written otherwise than the libraries before it: its strings are of a class which is derived from an instance of a template of the standard library (`class ustring : public std::basic_string<char16_t>`), its rectangles are instances of a template of its own which a header names by typedefs (`using rectf = rectangle<double>;`), its classes cannot be copied, and what it cannot read it reports to a function of the caller. Its case is `runtime/poppler` (23 checks): a document of one page is written into storage by the tester and read by the library; its version, its title, its keys and its date are asked for; its page gives its bounds, its text and where a word is; the page is drawn into an image, whose first dot is of the colour which the paper was given; its fonts are returned as a vector and through an object which goes from page to page; a string is made from UTF-8 and turned back into it; and what is no document is reported to a procedure of Ada, with the address which was given with it. The binding has 45 specs. It found five faults:
+
+- a function which returns a rectangle was bound with an address, where the interface makes no instance of the template: C++ wrote the four numbers of the result over the page. This is wrong at run time, and nothing warned of it (`types-and-templates-2.md`). The same fault was in the bindings of Exiv2, TagLib and yaml-cpp, and in eight cases of upstream's suite;
+- beside it, an instance which a header names by two typedefs was one class by the first alone (the vectors of Assimp), and a typedef of an instance by the name which the interface gives the instance had a package of its own (the same file);
+- the library had no file for a string of UTF-16, so the base of `ustring` was not known, and its constructor did not compile (`std_u16string.i`, in `wrapper-and-library-2.md`);
+- `page::transition ()` was left out, as the core names it `page_transition`, which is a class (`generated-output-2.md`).
+- What the interface file of the case says:
+  - `%include <std_u16string.i>`, and `%include <sys_types.i>` for the `time_t` of its dates;
+  - `%template` of the vectors which the library takes and returns: that of bytes by the name of the typedef which a header has for it, and ahead of that header;
+  - `%template` of the two rectangles, after the header which declares their template, by the names of its typedefs;
+  - the two macros by which the headers mark what the library exports, defined as nothing.
+- What a program which uses the binding meets:
+  - the bytes of a document which is read from storage (`load_from_raw_data`) must stay where they are for as long as the document is used;
+  - a string of the library is received in an object of the caller (`document.get_title (the_Document.all, the_Title'Access)`), and its characters are read through its base (`ustring.as_u16string`), or by `to_latin1` and `to_utf8`;
+  - a rectangle is a plain record, which a function returns as it is;
+  - the text of a page ends with a form feed;
+  - the functions of `std::vector<char>` take and return a character through a pointer to it (`known-faults.md`).
+- Left out, with 11 warnings: what takes a vector or a map which the interface does not name (`text_list`, `embedded_files`, `create_destination_map`, the children of an entry of the contents), and the two functions which return an iterator of such a vector.

@@ -2,3 +2,5 @@ example.h:135: Warning 861: The member 'd' of class 'Owner' is a smart pointer t
 example.h:61: Warning 861: The member 'p' of class 'Sharing' is a smart pointer to a type which is not known, so it only reserves its storage.
 example.h:154: Warning 861: The member 'd' of class 'Released' is a smart pointer to a type which is not known, so it only reserves its storage.
 example.h:147: Warning 861: The member 'd' of class 'Freed' is a smart pointer to a type which is not known, so it only reserves its storage.
+example.h:207: Warning 861: Unable to bind the function 'widened', as its type 'Triplex' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
+example.h:208: Warning 861: Unable to bind the function 'narrowed', as its type 'Triplex' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).

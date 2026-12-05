@@ -65,3 +65,22 @@ public:
 
 inline int Posting::total_with (Ledger l)   { return amount + l.balance; }
 
+
+
+/* A class whose name is that of a function of another class with the name of that class ahead of it: 'Frond_stem', and
+   the function 'stem' of 'Frond', which every language but Ada binds as 'Frond_stem' too ('page_transition' and
+   'page::transition ()', of Poppler). The two are in two packages. */
+
+class Frond_stem {
+public:
+  int length;
+  Frond_stem (int l) : length (l) {}
+};
+
+class Frond {
+  Frond_stem my_stem;
+public:
+  Frond (int l) : my_stem (l) {}
+  const Frond_stem* stem () const   { return &my_stem; }
+  int               span () const   { return my_stem.length * 2; }
+};

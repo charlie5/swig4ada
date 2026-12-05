@@ -12,14 +12,15 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `classes-and-layout-2.md` — what follows it: a class whose layout is not known, which C++ alone makes.
 - `virtual-functions.md` — vtable places and place holders, overriding, `using` declarations, virtual bases, abstract classes, directors.
 - `types-and-templates.md` — registration, `demand_c_Type_for`, typedefs, template instances, pointers to members, arrays, references.
+- `types-and-templates-2.md` — what follows it: an instance of a template which a typedef names, and which the interface does not make, makes under another spelling, or names as the typedef does.
 - `constants-and-variables.md` — C expressions and casts, constants, global and static variables, `%extend` and smart pointer members, default arguments, C++ symbols.
 - `constants-and-variables-2.md` — what follows it: a number as one token of the preprocessor.
 - `wrapper-and-library.md` — the `_wrap` file, exceptions, `std::string`, the `Lib/ada` files, typemaps.
-- `wrapper-and-library-2.md` — what follows it: the integer types of POSIX, which a file of the library declares, and a list of arguments.
+- `wrapper-and-library-2.md` — what follows it: the integer types of POSIX, which a file of the library declares, a list of arguments, and the strings of UTF-16.
 - `found-by-libraries-1.md` — LevelDB, pugixml, TagLib, jsoncpp.
 - `found-by-libraries-2.md` — yaml-cpp, tinyxml2.
 - `found-by-libraries-3.md` — Bullet, Assimp, RE2, Imath, FLAC++, SQLite.
-- `found-by-libraries-4.md` — libcurl, zlib, libpng, expat, libxml2, Exiv2.
+- `found-by-libraries-4.md` — libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler.
 - `known-faults.md` — faults which a review found on 2026-11-27 and which are not yet fixed, with the input which shows each, and the improvements of design which it proposed.
 - `testsuite-history.md` — what the cases of upstream's suite found, batch by batch, and the baseline's counts.
 

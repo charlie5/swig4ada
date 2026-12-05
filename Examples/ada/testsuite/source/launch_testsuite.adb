@@ -2595,6 +2595,20 @@ begin
          pass_over ("exiv2", absent => "Exiv2");
       end if;
 
+      --  Poppler, where its C++ interface is installed: a binding to it, made from its own headers. Its strings are of
+      --  a class which is derived from an instance of a template of the standard library, its rectangles are instances
+      --  which a typedef of the header names, and what it cannot read it reports to a procedure of Ada.
+      --
+      if ada.Directories.exists ("/usr/include/poppler/cpp/poppler-document.h")
+      then
+         run ("poppler",
+              Options     => "-I/usr/include",
+              Library     => "poppler-cpp",
+              Cxx_Options => "-std=c++17");
+      else
+         pass_over ("poppler", absent => "Poppler");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

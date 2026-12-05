@@ -1,0 +1,11 @@
+poppler-document.h: Warning 861: Unable to bind the type 'std::map<(std::string,poppler::destination)>', which is not known.
+poppler-toc.h: Warning 861: Unable to bind the type 'std::vector<(p.poppler::toc_item,std::allocator<(p.poppler::toc_item)>)>', which is not known.
+poppler-page.h: Warning 861: Unable to bind the type 'std::vector<(poppler::text_box,std::allocator<(poppler::text_box)>)>', which is not known.
+poppler-document.h: Warning 861: Unable to bind the type 'std::vector<(p.poppler::embedded_file,std::allocator<(p.poppler::embedded_file)>)>', which is not known.
+poppler-document.h: Warning 861: Unable to bind the function 'embedded_files' of class 'document', as one of its types is not known.
+poppler-document.h: Warning 861: Unable to bind the function 'create_destination_map' of class 'document', as one of its types is not known.
+poppler-page.h: Warning 861: Unable to bind the function 'text_list' of class 'page', as one of its types is not known.
+poppler-page.h: Warning 861: Unable to bind the function 'text_list' of class 'page', as one of its types is not known.
+poppler-toc.h: Warning 861: Unable to bind the function 'children' of class 'toc_item', as one of its types is not known.
+poppler-toc.h: Warning 861: Unable to bind the function 'children_begin' of class 'toc_item', as its type 'iterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.
+poppler-toc.h: Warning 861: Unable to bind the function 'children_end' of class 'toc_item', as its type 'iterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.

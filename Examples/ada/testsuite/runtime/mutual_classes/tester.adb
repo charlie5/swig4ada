@@ -5,6 +5,8 @@ with
      mutual_classes.Leaf,
      mutual_classes.Posting,
      mutual_classes.Ledger,
+     mutual_classes.Frond,
+     mutual_classes.Frond_stem,
 
      interfaces.C,
 
@@ -69,6 +71,22 @@ begin
       check (Ledger.opening.amount = 12,                     "a static member which is an object of a class that names its own is read and set");
       check (Posting.total_with (Ledger.opening, the_Ledger) = 42,   "and its function takes an object of the class which has it");
    end a_ring_through_a_Variable;
+
+   a_function_which_is_named_as_a_Class :
+   declare
+      use type mutual_classes.Frond_stem.Pointer;
+
+      the_Frond : aliased Frond.Item := Frond.construct (7);
+   begin
+      --  The core names the function 'stem' of 'Frond' by its class too, 'Frond_stem', which is the name of a class.
+      --  (Until 2026-12-06 the function was left out, as one whose name is taken. Found by the pages of Poppler.)
+      --
+      check (         Frond.stem (the_Frond) /= null
+             and then Frond.stem (the_Frond).length = 7
+             and then Frond.span (the_Frond)        = 14,          "a function whose name, with that of its class, is the name of another class is bound");
+
+      Frond.destruct (the_Frond);
+   end a_function_which_is_named_as_a_Class;
 
    finish;
 end Tester;

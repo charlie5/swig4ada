@@ -8,6 +8,7 @@
 %include <std_vector.i>
 %include <stdint.i>
 %include <std_unique_ptr.i>
+%include <std_pair.i>
 %include <std_except.i>          // 'std::exception', which the error of the library is derived from.
 
 %{
@@ -29,6 +30,12 @@
 
 /* The objects which the library gives away are owned by a 'std::unique_ptr', which is named for each class ahead of
    the functions which return one. */
+
+/* The fractions of the library are instances of a template of the standard library, which a header names by typedefs.
+   They are named here, by the names of those typedefs: a function which takes or returns one is otherwise left out. */
+
+%template (Rational)   std::pair<int32_t, int32_t>;
+%template (URational)  std::pair<uint32_t, uint32_t>;
 
 %unique_ptr (Exiv2::Image);
 %unique_ptr (Exiv2::Value);

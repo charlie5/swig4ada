@@ -20,6 +20,12 @@ tstring.h: Warning 861: Unable to bind the function 'begin' of class 'String', a
 tstring.h: Warning 861: Unable to bind the function 'cbegin' of class 'String', as one of its types is not known.
 tstring.h: Warning 861: Unable to bind the function 'a_end' of class 'String', as one of its types is not known.
 tstring.h: Warning 861: Unable to bind the function 'cend' of class 'String', as one of its types is not known.
+tbytevector.h: Warning 861: Unable to bind the function 'begin' of class 'ByteVector', as its type 'Iterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.
+tbytevector.h: Warning 861: Unable to bind the function 'cbegin' of class 'ByteVector', as its type 'ConstIterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.
+tbytevector.h: Warning 861: Unable to bind the function 'a_end' of class 'ByteVector', as its type 'Iterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.
+tbytevector.h: Warning 861: Unable to bind the function 'cend' of class 'ByteVector', as its type 'ConstIterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.
+tbytevector.h: Warning 861: Unable to bind the function 'rbegin' of class 'ByteVector', as its type 'ReverseIterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.
+tbytevector.h: Warning 861: Unable to bind the function 'rend' of class 'ByteVector', as its type 'ReverseIterator' is declared within an instance of a template and is not shown to the tool, so what it is, is not known.
 tlist.h: Warning 861: Unable to bind the function 'construct' of class 'StringList_base', as one of its types is not known.
 tlist.h: Warning 861: Unable to bind the function 'begin' of class 'StringList_base', as one of its types is not known.
 tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'StringList_base', as one of its types is not known.

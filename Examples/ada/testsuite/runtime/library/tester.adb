@@ -4,6 +4,8 @@ with
      library.int_double_Multimap,
      library.double_Complex,
      library.wstring,
+     library.u16string,
+     library.Label16,
      library.Pointers,
 
      swig,
@@ -162,6 +164,40 @@ begin
       wstring.destruct_0 (Short);
       wstring.destruct_0 (Empty);
    end wide_strings;
+
+   strings_of_UTF_16 :
+   declare
+      Text    : aliased char16_array   := to_C (Wide_String'("sixteen"));
+      Short   : aliased u16string.Item := u16string.construct (Text (Text'First)'unchecked_Access);
+      Doubled : aliased u16string.Item;
+      Three   : aliased Label16.Item   := Label16.construct (3, to_C (Wide_Character'('q')));
+      Made    : aliased Label16.Item;
+   begin
+      --  'std::u16string' is an instance of 'std::basic_string', and is declared as one: a class may be derived
+      --  from 'std::basic_string<char16_t>', as the string of Poppler is. (Until 2026-12-06 the library had no file
+      --  for it: the base of such a class was not known, and nor were the types which it has from it.)
+      --
+      check (u16string.Item'Size / Unit = Integer (size_of_u16string),         "the size of a string of UTF-16");
+
+      check (u16string.length (Short) = 7 and units_of (Short'unchecked_Access) = 7,
+                                                                               "a string of UTF-16 is made of characters of sixteen bits, and C++ reads its length");
+      twice (Short'unchecked_Access, Doubled'unchecked_Access);
+      check (         u16string.length (Doubled) = 14
+             and then unit_at (Doubled'unchecked_Access, 7) = to_C (Wide_Character'('s')),
+                                                                               "one is returned, with its characters");
+
+      check (         Label16.units (Three) = 3
+             and then u16string.length (Label16.as_u16string (Three).all) = 3
+             and then unit_at (Label16.as_u16string (Three), 2) = to_C (Wide_Character'('q')),
+                                                                               "a class which is derived from the instance has its functions, and a constructor of the types which the instance declares");
+      labelled (4, Made'unchecked_Access);
+      check (Label16.units (Made) = 4,                                         "and an object of it is returned");
+
+      Label16  .destruct_0 (Made);
+      Label16  .destruct_0 (Three);
+      u16string.destruct_0 (Doubled);
+      u16string.destruct_0 (Short);
+   end strings_of_UTF_16;
 
    streams :
    declare

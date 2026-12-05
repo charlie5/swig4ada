@@ -6,6 +6,7 @@
 %include <std_multimap.i>
 %include <std_complex.i>
 %include <std_wstring.i>
+%include <std_u16string.i>
 %include <std_sstream.i>
 
 %{

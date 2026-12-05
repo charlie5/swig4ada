@@ -1619,6 +1619,15 @@ A template is bound once an instance of it is named with <tt>%template</tt>; the
 instance is then a class like any other, with the name which <tt>%template</tt> gives it.
 The <tt>%template</tt> line may follow the functions which use the instance, as it does
 where a header is included first.
+A header often names an instance by a typedef (<tt>using rectf = rectangle&lt;double&gt;;</tt>),
+which names no instance for SWIG: the interface file does so, and may give the instance the
+name of the typedef (<tt>%template (rectf) rectangle&lt;double&gt;;</tt>), which is then the
+one package of that name.
+Other typedefs of the same instance, which spell its arguments otherwise, are packages of
+subtypes of it.
+Until an instance is named, a pointer or a reference to it is an address, and a function
+which takes or returns the instance itself is left out, with a warning, as nothing is
+known of its size.
 A member template of a class (a function, an operator or a constructor) is bound in the
 same way, by naming its instances within an <tt>%extend</tt> of the class:
 </p>
@@ -1730,6 +1739,16 @@ a string, whether or not the interface file includes <tt>std_string.i</tt>.
 A header which names a string as an instance of its template
 (<tt>std::basic_string&lt;char&gt;</tt>, or <tt>std::basic_string&lt;wchar_t&gt;</tt> for the
 <tt>wstring</tt> of <tt>std_wstring.i</tt>) names the same type.
+</p>
+
+<p>
+<tt>std::u16string</tt> and <tt>std::u32string</tt> (<tt>std_u16string.i</tt>) are the
+packages <tt>u16string</tt> and <tt>u32string</tt> of the module, each a record with the
+layout of the GNU libstdc++ string, as <tt>wstring</tt> is, which is made of a pointer to
+its characters and read by <tt>length</tt> and <tt>c_str</tt>.
+Each is declared as the instance of <tt>std::basic_string</tt> which it is, so that a class
+of a library which is derived from <tt>std::basic_string&lt;char16_t&gt;</tt> has it as its
+base, and is converted to it by <tt>as_u16string</tt>.
 </p>
 
 <p>
