@@ -5,6 +5,7 @@
 
 %include <std_string.i>
 %include <file.i>            // An encoder and a decoder may be given a 'FILE *'.
+%include <sys_types.i>       // The place of a block of metadata in its file is an 'off_t'.
 
 %{
 #include <FLAC++/decoder.h>

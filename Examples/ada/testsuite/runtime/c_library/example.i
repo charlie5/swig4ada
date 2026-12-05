@@ -6,6 +6,8 @@
 #include "example.h"
 %}
 
+%include <sys_types.i>     // 'off_t', 'ssize_t', 'mode_t' and the like, which the header uses.
+
 %include "example.h"
 
 /* A default argument, which C gives in the interface file alone: in Ada it is the default of the parameter, a literal of

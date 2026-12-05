@@ -6,6 +6,7 @@ with
      c_library.Shape,
      c_library.Info,
      c_library.Outer,
+     c_library.placed,
 
      Callbacks,
 
@@ -166,6 +167,37 @@ begin
       Outer.delete (the_Outer);
       Info .delete (the_Info);
    end a_structure_whose_Layout_is_not_known;
+
+   the_integer_types_of_POSIX :
+   declare
+      use type c_library.off_t,
+               c_library.ssize_t,
+               c_library.mode_t,
+               c_library.pid_t,
+               c_library.time_t;
+
+      the_Places : aliased off_t_array := [1, 2, 3_000_000_000];
+      the_Placed : aliased placed.Item;
+   begin
+      --  The interface includes <sys_types.i>, which declares each as the standard type that the C library has it as,
+      --  and the wrapper asks the compiler whether it is. (Until 2026-12-05 the tool had no such file, and a function
+      --  which took or returned an 'off_t' was left out, unless the interface declared the type itself.)
+      --
+      check (place_after (5_000_000_000) = 5_000_000_001,          "an 'off_t' is an integer of the size which C has it");
+      check (count_less (0) = -1,                                  "an 'ssize_t' has a sign");
+      check (mode_with (8#640#, 8#004#) = 8#644#,                  "a 'mode_t' has none");
+      check (pid_after (41) = 42,                                  "a 'pid_t'");
+      check (places_sum (the_Places (0)'unchecked_Access, 3) = 3_000_000_003,
+                                                                   "a pointer to an array of 'off_t'");
+
+      placed_fill (the_Placed'unchecked_Access);
+      check (placed.Item'Object_Size / 8 = Integer (size_of_placed),   "a structure with members of them has the size of C");
+      check (the_Placed.place = 5_000_000_000 and the_Placed.mode = 8#644#,
+                                                                   "whose members are where C has them");
+      check (the_Placed.ends (1) = -2 and the_Placed.next.all = -2,
+                                                                   "an array of them, and a pointer to one");
+      check (the_Placed.stamp = 86_400,                            "and a 'time_t' after them");
+   end the_integer_types_of_POSIX;
 
    finish;
 end Tester;

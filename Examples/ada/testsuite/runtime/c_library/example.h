@@ -84,3 +84,22 @@ typedef enum { BLOCK = sizeof (struct sealed), AFTER_BLOCK, LIMIT = INT_MAX, FIX
 static int    reach_number  (Reach e)    { return (int) e; }
 static Reach  reach_after   (Reach e)    { return (Reach) (e + 1); }
 static int    size_of_sealed (void)      { return (int) sizeof (struct sealed); }
+
+
+/* The integer types of POSIX, which the interface file takes from <sys_types.i>: each is the standard type which the C
+   library has it as, and the wrapper asks the compiler whether it is. (FLAC's 'metadata.h' gives the place of a block
+   in its file as an 'off_t', which the module did not know, so the function was left out.) */
+
+#include <sys/types.h>
+#include <time.h>
+
+struct placed { off_t place;   mode_t mode;   off_t ends [2];   off_t* next;   time_t stamp; };
+
+static off_t    place_after    (off_t at)                   { return at + 1; }
+static ssize_t  count_less     (ssize_t count)              { return count - 1; }
+static mode_t   mode_with      (mode_t mode, mode_t bits)   { return mode | bits; }
+static pid_t    pid_after      (pid_t pid)                  { return pid + 1; }
+static off_t    places_sum     (const off_t* places, int n) { off_t sum = 0;   int i;   for (i = 0; i < n; i++) sum += places [i];   return sum; }
+static void     placed_fill    (struct placed* p)           { p->place = 5000000000L;   p->mode = 0644;   p->ends [0] = 1;   p->ends [1] = -2;
+                                                              p->next  = &p->ends [1];   p->stamp = 86400; }
+static int      size_of_placed (void)                       { return (int) sizeof (struct placed); }

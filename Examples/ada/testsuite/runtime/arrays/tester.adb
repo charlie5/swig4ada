@@ -114,6 +114,28 @@ begin
       check (the_Float = 2.5,                                       "a pointer to a float");
    end standard_types;
 
+   the_integer_types_of_POSIX :
+   declare
+      use type arrays.off_t,
+               arrays.time_t,
+               arrays.uid_t,
+               arrays.ino_t;
+
+      the_Place : aliased arrays.off_t     := 4_000_000_000;
+      the_Nodes : aliased arrays.ino_t_array := [7, 16#FFFF_FFFF_FFFF_FFF0#];
+   begin
+      --  The types which <sys_types.i> declares, in C++. (Until 2026-12-05 each was a type which is not known.)
+      --
+      check (skip (4_000_000_000, -5) = 3_999_999_995,              "off_t, which is of 64 bits and has a sign");
+
+      advance (the_Place'unchecked_Access, 10);
+      check (the_Place = 4_000_000_010,                             "a reference to an off_t");
+      check (a_day_after (1_000) = 87_400,                          "time_t");
+      check (no_user = arrays.uid_t'Last,                           "uid_t, which has no sign");
+      check (node_of (the_Nodes (0)'unchecked_Access, 1) = 16#FFFF_FFFF_FFFF_FFF0#,
+                                                                    "a pointer to an array of ino_t, which is of 64 bits and has no sign");
+   end the_integer_types_of_POSIX;
+
    variables :
    begin
       check (limit = 10,                                            "a variable of C++ is read");

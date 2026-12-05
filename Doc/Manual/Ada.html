@@ -618,6 +618,32 @@ A type of the C library which a header names in the namespace <tt>std</tt>
 (<tt>std::size_t</tt>, <tt>std::int32_t</tt>) is the type itself (<tt>interfaces.C.size_t</tt>).
 </p>
 
+<p>
+The integer types of the C library which SWIG knows of itself are those of a fixed width
+(<tt>int32_t</tt> is <tt>Interfaces.Integer_32</tt>), <tt>size_t</tt>, <tt>ptrdiff_t</tt>,
+<tt>intptr_t</tt> and <tt>uintptr_t</tt>.
+The others are declared by a file of the library, which the interface file includes ahead
+of the headers that use them:
+</p>
+
+<div class="code"><pre>
+%include &lt;sys_types.i&gt;     // off_t, ssize_t, pid_t, uid_t, gid_t, mode_t, dev_t, ino_t,
+                           // blkcnt_t, clock_t, time_t and clockid_t, of POSIX.
+%include &lt;stdint.i&gt;        // intmax_t, uintmax_t, int_fast32_t, int_least16_t and the like.
+</pre></div>
+
+<p>
+Each is then a subtype, in the top package, of the standard type which the C library has it
+as on a machine of 64 bits which runs Linux (<tt>subtype off_t is Interfaces.C.long;</tt>),
+and a member, a parameter, a pointer or an array of it is bound as that of any typedef.
+The compiler alone knows what such a type is, so the wrapper file asks it of each type
+of <tt>sys_types.i</tt>, and does not compile where one is of another size, or differs in
+whether it has a sign; the interface file then declares the types itself (<tt>typedef long
+long off_t;</tt>) in the place of the file.
+A function which takes or returns one that is not declared is left out, with warning 861,
+which names the file that declares it.
+</p>
+
 <H3><a name="Ada_enums">41.4.3 Enumerations</a></H3>
 
 

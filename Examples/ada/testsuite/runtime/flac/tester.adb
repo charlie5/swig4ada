@@ -3,6 +3,7 @@ with
      flac.Decoder_Stream,
      flac.Decoder_State,
      flac.StreamInfo,
+     flac.SimpleIterator,
 
      Coders,
 
@@ -112,6 +113,26 @@ begin
 
       StreamInfo.destruct_0 (the_Info);
    end the_Metadata;
+
+   the_place_of_a_Block :
+   declare
+      use type flac.off_t,
+               flac.FLAC_a_MetadataType;
+
+      the_Iterator : aliased SimpleIterator.Item := SimpleIterator.Item (SimpleIterator.construct);
+   begin
+      --  The place of a block of metadata in its file is an 'off_t', which the interface takes from <sys_types.i>.
+      --  (Until 2026-12-05 the type was not known, and 'get_block_offset' was left out, with a warning.)
+      --
+      check (SimpleIterator.init (the_Iterator'Access, the_File, read_only => swig.bool'Val (1), preserve_file_stats => No) /= No,
+                                                                "an iterator over the blocks of metadata opens the file");
+      check (SimpleIterator.get_block_type (the_Iterator'Access) = FLAC_a_METADATA_TYPE_STREAMINFO,
+                                                                "and is at the block which says what the stream is");
+      check (SimpleIterator.get_block_offset (the_Iterator'Access) = 4,
+                                                                "whose place in the file is given as an 'off_t': after the four bytes which mark a file of FLAC");
+
+      SimpleIterator.destruct_0 (the_Iterator);
+   end the_place_of_a_Block;
 
    ada.Directories.delete_File (the_Name);
 

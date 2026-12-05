@@ -33,6 +33,16 @@ inline unsigned long      mask     (unsigned long a, unsigned long b)   { return
 inline void               toggle   (bool& b)                { b = !b; }
 inline void               halve    (float* f)               { *f /= 2; }
 
+/* The integer types of POSIX, which the interface file takes from <sys_types.i>. */
+#include <sys/types.h>
+#include <time.h>
+
+inline off_t              skip     (off_t at, off_t by)     { return at + by; }
+inline void               advance  (off_t& at, off_t by)    { at += by; }
+inline time_t             a_day_after (time_t then)         { return then + 86400; }
+inline uid_t              no_user  ()                       { return (uid_t) -1; }
+inline ino_t              node_of  (const ino_t* nodes, int i)   { return nodes [i]; }
+
 /* Variables. */
 int          limit       = 10;
 double       weights [3] = { 0.5, 1.5, 2.5 };
