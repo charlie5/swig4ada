@@ -10,6 +10,7 @@ with
      c_library.methods,
      c_library.ledger,
      c_library.reader,
+     c_library.keeper,
      c_library.craft,
      c_library.fleet,
 
@@ -285,6 +286,35 @@ begin
          check (the_Owner /= null and then the_Owner.ships = 5,    "at which Ada reads the pointer");
       end;
    end pointers_which_are_Addresses;
+
+   names_which_would_hide_a_Package :
+   declare
+      use type c_library.standing,
+               c_library.off_t;
+
+      the_Keeper : aliased keeper.Item;
+      a_Node     : aliased Node.Item;
+   begin
+      --  'C_LIBRARY' is a type of the name of the module, 'interfaces' a function, 'System' a variable, and 'Ada' and
+      --  'Standard' literals; 'keeper' has members 'interfaces', 'system' and 'c_library', and 'keeper_take' a parameter
+      --  'c_library' ahead of one whose type is a typedef of the module. (Until 2026-12-05 each of the first five hid
+      --  the package of its name from what follows it: of the module, from every spec of the binding. The types of
+      --  the members were not named from 'Standard', and that of the parameter was only where it was no typedef.
+      --  Found by libcurl, whose handle is 'typedef void CURL;', in a module 'curl'.)
+      --
+      check (handle_value (library_handle) = 5,                    "a type which has the name of the module is given a suffix, and a pointer to one is given and taken");
+      check (the_interfaces (41) = 42,                             "a function which has the name of a package of Ada is prefixed");
+      check (the_System = 3,                                       "and so is a variable");
+      check (standing_after (the_Ada) = the_Standard,              "and so are the literals of an enumeration");
+
+      keeper_fill (the_Keeper'unchecked_Access, a_Node'unchecked_Access);
+      check (the_Keeper.interfaces = 1 and the_Keeper.c_library = 2,
+                                                                   "a member which has such a name keeps it");
+      check (the_Keeper.standing = the_Standard and the_Keeper.place = 4,
+                                                                   "and the members which follow it are of their types, which are named from 'Standard'");
+      check (keeper_take (10, the_Keeper'unchecked_Access, 30) = 42,
+                                                                   "a parameter of the name of the module, ahead of one of a typedef of the module");
+   end names_which_would_hide_a_Package;
 
    --  'sum_list' takes a 'va_list', which Ada has no type for. (Until 2026-12-05 its function in the wrapper assigned
    --  the list, which C does not allow, and the wrapper did not compile. Found by 'sqlite3_vmprintf' of SQLite.)

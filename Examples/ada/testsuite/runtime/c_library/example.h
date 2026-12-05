@@ -180,3 +180,25 @@ static int    copied_tag    (struct craft* c)   { struct craft* copy = 0;   c->c
 static void   fleet_fill    (struct fleet* f)   { the_fleet.ships = 5;   f->mark.owners = &the_owner;   f->mark.rank = 2;   f->ships = 3; }
 static int    owners_ships  (struct fleet* f)   { return (*f->mark.owners)->ships; }
 static int    size_of_fleet (void)              { return (int) sizeof (struct fleet); }
+
+
+/* Declarations which have the name of the module, or of a package by which a spec names what it uses ('interfaces',
+   'system', 'ada', 'standard'): C tells names apart by their case, and Ada does not, so each would hide that package
+   from what follows it. A type, a function, a variable and a literal of such a name are given another, and a member
+   and a parameter keep theirs, the types which follow being named from 'Standard'. (libcurl's handle is 'typedef void
+   CURL;', which a module 'curl' declared as 'curl.CURL': no spec of the binding compiled.) */
+
+typedef void C_LIBRARY;
+
+enum standing { Ada = 1, Standard = 2 };
+
+struct keeper { int interfaces;   struct Node* system;   int c_library;   enum standing standing;   off_t place; };
+
+int System = 3;
+
+static C_LIBRARY*    library_handle (void)                       { static int held = 5;   return &held; }
+static int           handle_value   (C_LIBRARY* handle)          { return * (int*) handle; }
+static int           interfaces     (int count)                  { return count + 1; }
+static enum standing standing_after (enum standing s)            { return s == Ada ? Standard : Ada; }
+static void          keeper_fill    (struct keeper* k, struct Node* n)   { k->interfaces = 1;   k->system = n;   k->c_library = 2;   k->standing = Standard;   k->place = 4; }
+static off_t         keeper_take    (int c_library, struct keeper* k, off_t place)   { return c_library + k->c_library + place; }

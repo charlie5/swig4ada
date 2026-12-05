@@ -2511,6 +2511,20 @@ begin
          pass_over ("sqlite", absent => "SQLite");
       end if;
 
+      --  Likewise libcurl, from its headers: a library of C with a type of the name of its module, functions of any
+      --  number of arguments, and a function of Ada which it calls with what a transfer reads. A file is fetched by
+      --  its address, so nothing is asked of a network.
+      --
+      if ada.Directories.exists ("/usr/include/curl/curl.h")
+      then
+         run ("curl",
+              use_CPP => False,
+              Options => "-I/usr/include",
+              Library => "curl");
+      else
+         pass_over ("curl", absent => "libcurl");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

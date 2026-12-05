@@ -81,13 +81,13 @@ The lookup maps tying the two models together (`name_Map_of_c_type`, `c_type_Map
 | For | Read |
 |---|---|
 | How a construct is bound, and why | `Doc/Ada/design/README.md` (the index), then the file of the topic; `grep -rn <name> Doc/Ada/design` |
-| The shape of the specs of a module | `Doc/Ada/design/generated-output.md` |
+| The shape of the specs of a module | `Doc/Ada/design/generated-output.md`, `-2.md` |
 | Classes, layout, constructors | `Doc/Ada/design/classes-and-layout.md`, `-2.md` |
 | Virtual functions, virtual bases, directors | `Doc/Ada/design/virtual-functions.md` |
 | Types, typedefs, templates | `Doc/Ada/design/types-and-templates.md` |
 | Constants, expressions, variables, default arguments | `Doc/Ada/design/constants-and-variables.md`, `-2.md` |
 | The wrapper file, exceptions, `Lib/ada` | `Doc/Ada/design/wrapper-and-library.md`, `-2.md` |
-| What binding LevelDB, pugixml, TagLib, jsoncpp, yaml-cpp, tinyxml2, Bullet, Assimp, RE2, Imath, FLAC++ and SQLite found | `Doc/Ada/design/found-by-libraries-1.md`, `-2.md`, `-3.md` |
+| What binding LevelDB, pugixml, TagLib, jsoncpp, yaml-cpp, tinyxml2, Bullet, Assimp, RE2, Imath, FLAC++, SQLite and libcurl found | `Doc/Ada/design/found-by-libraries-1.md`, `-2.md`, `-3.md`, `-4.md` |
 | What the cases of upstream's suite found | `Doc/Ada/design/testsuite-history.md` |
 | Faults which are known and not yet fixed | `Doc/Ada/design/known-faults.md` |
 | What a user of a binding reads | `Doc/Manual/Ada.html` |

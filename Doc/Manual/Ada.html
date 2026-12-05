@@ -320,6 +320,16 @@ prefixed with <tt>the_</tt> (<tt>int twice (int);</tt> and <tt>int Twice (int);<
 too, <tt>the_TWICE_2</tt>).
 Two functions whose parameters or results differ in type are told apart by Ada as two
 forms of one function are, and each keeps its name.
+The name of the module is such a name too, and so are those of the packages of Ada by which
+a specification names what it uses (<tt>Interfaces</tt>, <tt>System</tt>, <tt>Ada</tt>,
+<tt>Standard</tt>, and <tt>swig</tt>): what has one would hide the package from all that
+follows it.
+A type of such a name is given a suffix (<tt>typedef void CURL;</tt>, in a module
+<tt>curl</tt>, is <tt>curl.CURL_2</tt>), a function, a variable, a constant and a literal of
+an enumeration are prefixed (<tt>the_System</tt>), and a class of the name of its module has
+the package <tt>c_&lt;name&gt;</tt>.
+A member of a structure and a parameter keep their names, and the types which follow them
+are named from <tt>Standard</tt>.
 A virtual function keeps its name; one which Ada cannot then tell from another is left
 out, with a warning, and its place among the virtual functions is kept.
 A member function which has the name of a type of its class, but for its case, is prefixed
@@ -359,7 +369,19 @@ A function of a variable number of arguments (<tt>int log (const char* fmt, ...)
 bound with the arguments which are named, and with those which <tt>%varargs</tt> names.
 One which takes a list of arguments (<tt>int vlog (const char* fmt, va_list args);</tt>) is
 left out, with warning 861, as Ada has no type for a <tt>va_list</tt>.
+Where the argument which follows those that are named is the one which matters
+(<tt>curl_easy_setopt (handle, option, ...)</tt>, of libcurl), the interface file leaves the
+function out and gives one for each type which a program sets:
 </p>
+
+<div class="code"><pre>
+%ignore curl_easy_setopt;
+...
+%inline %{
+static CURLcode curl_easy_setopt_long (CURL* handle, CURLoption option, long value)
+{ return curl_easy_setopt (handle, option, value); }
+%}
+</pre></div>
 
 <p>
 A default argument which the interface file gives a function of C, or one of C++ with
