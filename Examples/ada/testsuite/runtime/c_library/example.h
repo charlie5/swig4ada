@@ -281,3 +281,14 @@ static int      probe_depth  (probe p)             { return p->depth; }
 static int      reel_t_place (const reel_t* r)     { return r->place; }
 static reel_t   reel_t_made  (int have, int place) { reel_t r;   r.have = have;   r.place = place;   return r; }
 static steady_t steadied     (steady_t s)          { return s + 1; }
+
+
+/* A macro which casts a number to a typedef of numbers is a constant of that typedef, in C as in C++; one which casts
+   to a pointer is none. */
+
+typedef unsigned short mark_t;
+
+#define MARK_LAST     ((mark_t) -1)
+#define MARK_OF_NONE  ((struct reel_s*) 0)
+
+static mark_t mark_before (mark_t m)   { return (mark_t) (m - 1); }

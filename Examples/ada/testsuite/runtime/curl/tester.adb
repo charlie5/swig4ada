@@ -83,6 +83,11 @@ begin
       check (the_Info.version_num = LIBCURL_VERSION_NUM,            "and its number, in the member after it");
    end;
 
+   --  'CURL_ZERO_TERMINATED' is '#define CURL_ZERO_TERMINATED ((size_t)-1)', the length which a program gives for a
+   --  string that a nul ends. (Until 2026-12-05 a macro which casts a number to a typedef was no constant.)
+   --
+   check (CURL_ZERO_TERMINATED = size_t'Last,                        "a macro which casts a number to 'size_t' is a constant of it");
+
    --  A list, which a function makes and adds to: a structure which points to the next.
    --
    declare

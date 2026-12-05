@@ -608,8 +608,12 @@ So is a constant whose value C does not define: a division by zero, a shift by t
 of its type or more (<tt>1 &lt;&lt; 100</tt>), and a real number which is beyond the range
 of its type (<tt>#define HUGE_VAL 1.0e10000</tt>, which C takes for infinity, or
 <tt>(1e308 * 10)</tt>).
+A <tt>#define</tt> which casts a number to a type of numbers is a constant of that type, with
+the value which the cast gives (<tt>#define XML_TRUE ((XML_Bool) 1)</tt> is <tt>XML_TRUE :
+constant XML_Bool := 1;</tt>, and <tt>((size_t) (-1))</tt> is the greatest <tt>size_t</tt>).
 A <tt>#define</tt> which names something other than a value, such as a type
-(<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>), is no constant.
+(<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>, or a cast of a number
+to a typedef of a pointer), is no constant.
 Nor is a macro with arguments anything of the binding (<tt>#define deflateInit(strm, level)
 deflateInit_ ((strm), (level), ZLIB_VERSION, (int) sizeof (z_stream))</tt>, of zlib): a
 program calls what the macro calls.

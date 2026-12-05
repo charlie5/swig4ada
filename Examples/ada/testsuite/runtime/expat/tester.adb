@@ -142,6 +142,12 @@ begin
       XML_GetParsingStatus (the_Parser, the_Status'unchecked_Access);
       check (the_Status.parsing = XML_SUSPENDED and to_String (Handlers.Told) = "<doc><a></a><b>",
                                                                     "which a structure that the parser fills says, at the element where it was stopped");
+
+      --  'XML_TRUE' is '#define XML_TRUE ((XML_Bool) 1)', which the handler gave to stop the parser. (Until 2026-12-05
+      --  a macro which casts a number to a typedef was no constant, and the handler gave 1.)
+      --
+      check (XML_TRUE = 1 and XML_FALSE = 0 and the_Status.finalBuffer = XML_TRUE,
+                                                                    "and the truth values of the library, macros which cast a number to its type, are constants of that type");
       check (XML_ResumeParser (the_Parser) = XML_STATUS_OK and to_String (Handlers.Told) = "<doc><a></a><b>within</b><c></c></doc>",
                                                                     "and it is resumed, to the end of the text");
       XML_ParserFree (the_Parser);

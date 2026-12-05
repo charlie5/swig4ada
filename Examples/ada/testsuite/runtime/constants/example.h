@@ -303,3 +303,40 @@ inline int as_the_compiler_has (int which)
                                      AN_UNSIGNED_WRAPS,       A_QUOTIENT_HAS_ITS_SIGN,   MORE_THAN_AN_INT_HOLDS,   A_SHIFT_AFTER_A_LESS };
   return the_values [which];
 }
+
+
+/* A macro which casts a number to a type of numbers that has a name is a constant of that type, with the value which
+   C gives the cast: one to a typedef of an 'unsigned char' wraps as it does, and '(size_t) (-1)' is the greatest
+   'size_t'. One which casts to a pointer, or to an enumeration, is none. (The preprocessor of the core keeps out each
+   macro which holds a name, and handed on to the Ada module an expression of names alone: 'XML_TRUE' of expat,
+   '((XML_Bool) 1)', and 'PNG_SIZE_MAX' of libpng, '((size_t) (-1))', were no constants of their bindings.) Each is
+   held against the function below, which says what the compiler has it as. */
+
+#include <stddef.h>
+
+typedef unsigned char   flag_t;
+typedef unsigned int    tally_t;
+typedef double          share_t;
+typedef void          (*undo_t) (void*);
+
+#define FLAG_ON         ((flag_t) 1)
+#define FLAG_WRAPPED    ((flag_t) 300)
+#define TALLY_MOST      ((tally_t) -1)
+#define SIZE_MOST       ((size_t) (-1))
+#define SIZE_SHIFTED    ((size_t) 1 << 40)
+#define TALLY_AND_ONE   ((tally_t) FLAG_ON + 1)
+#define FLAG_AND_ONE    ((flag_t) 255 + 1)             // An 'int', as C adds two of them.
+#define SHARE_HALF      ((share_t) 1 / 2)
+
+#define UNDO_NOTHING    ((undo_t) 0)                   // A pointer to a function: no constant.
+#define UNDO_ALWAYS     ((undo_t) -1)
+
+inline unsigned long long the_cast_of_the_compiler (int which)
+{
+  static const unsigned long long the_values [] = { FLAG_ON, FLAG_WRAPPED, TALLY_MOST, SIZE_MOST, SIZE_SHIFTED, TALLY_AND_ONE, FLAG_AND_ONE };
+  return the_values [which];
+}
+
+inline double the_share_of_the_compiler ()            { return SHARE_HALF; }
+inline flag_t flag_given                (flag_t f)    { return f; }
+inline int    undone                    (undo_t u)    { return u == UNDO_NOTHING ? 0 : u == UNDO_ALWAYS ? -1 : 1; }

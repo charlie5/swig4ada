@@ -25,6 +25,21 @@ is
 
    True : constant swig.bool := swig.bool'Val (1);
 
+   --  What must be no constant of the binding. Were one of these names declared by it, the two declarations would hide
+   --  each other here, and this would not compile.
+   --
+   package not_Bound
+   is
+      UNDO_NOTHING : constant Boolean := Standard.True;     -- A cast to a pointer.
+      UNDO_ALWAYS  : constant Boolean := Standard.True;
+      AS_A_LEVEL   : constant Boolean := Standard.True;     -- A cast to an enumeration.
+      level_of     : constant Boolean := Standard.True;     -- The name of a function,
+      Level_type   : constant Boolean := Standard.True;     -- of a type,
+      level_inline : constant Boolean := Standard.True;     -- and a reserved word.
+   end not_Bound;
+
+   use not_Bound;
+
 begin
    defined_constants :
    begin
@@ -307,6 +322,40 @@ begin
       check (A_SHIFT_AFTER_A_LESS = 1 and A_SHIFT_AFTER_A_LESS = as_the_compiler_has (7),
                                                                       "and a shift to the right may follow a comparison");
    end conditionals_of_the_Preprocessor;
+
+   casts_to_named_Types :
+   declare
+      use type swig.unsigned_long_Long;
+
+      subtype Widest is swig.unsigned_long_Long;
+
+      the_Flag : constant flag_t := FLAG_ON;
+   begin
+      --  Each is a macro which casts a number to a typedef, and is held against the compiler, which reads the same
+      --  header. (Until 2026-12-05 none of them was a constant: the core's preprocessor keeps out a macro which holds a
+      --  name. Found by 'XML_TRUE' of expat and 'PNG_SIZE_MAX' of libpng.)
+      --
+      check (Widest (FLAG_ON) = the_cast_of_the_compiler (0) and flag_given (the_Flag) = 1,
+                                                                      "a macro which casts a number to a typedef is a constant of that typedef, which a function takes");
+      check (FLAG_WRAPPED = 44 and Widest (FLAG_WRAPPED) = the_cast_of_the_compiler (1),
+                                                                      "with the value which the cast gives: one to a type of a byte wraps");
+      check (Widest (TALLY_MOST) = the_cast_of_the_compiler (2) and TALLY_MOST = 4_294_967_295,
+                                                                      "a negative number which is cast to an unsigned type is the greatest of it");
+      check (Widest (SIZE_MOST) = the_cast_of_the_compiler (3) and Widest (SIZE_SHIFTED) = the_cast_of_the_compiler (4),
+                                                                      "and so is one to 'size_t', which a shift is then worked out in");
+      check (Widest (TALLY_AND_ONE) = the_cast_of_the_compiler (5) and TALLY_AND_ONE = 2,
+                                                                      "a cast of another such macro is worked out");
+      check (FLAG_AND_ONE = 256 and Widest (FLAG_AND_ONE) = the_cast_of_the_compiler (6),
+                                                                      "and an expression which begins with a cast is of the type which C gives the whole of it");
+      check (SHARE_HALF = 0.5 and double (SHARE_HALF) = the_share_of_the_compiler,
+                                                                      "a cast to a typedef of a real number is a real constant");
+
+      --  'UNDO_NOTHING' and 'UNDO_ALWAYS' are casts to a pointer to a function, and 'AS_A_LEVEL' to an enumeration.
+      --
+      check (UNDO_NOTHING and UNDO_ALWAYS and AS_A_LEVEL,             "a macro which casts to a pointer, or to an enumeration, is no constant");
+      check (level_of and Level_type and level_inline,                "nor is one which names a function, a type or a reserved word");
+      check (undone (null) = 0,                                       "and a function which takes such a pointer is bound");
+   end casts_to_named_Types;
 
    finish;
 end Tester;

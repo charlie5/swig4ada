@@ -326,6 +326,12 @@ begin
    --  'STATE_AT_START' is '#define STATE_AT_START STOPPED'. (Until 2026-12-05 the core dropped a macro which names a
    --  literal, with no warning.)
    --
+   --  'MARK_LAST' is '#define MARK_LAST ((mark_t) -1)'. (Until 2026-12-05 a macro which casts a number to a typedef
+   --  was no constant. Found by 'XML_TRUE' of expat.)
+   --
+   check (MARK_LAST = 65_535 and mark_before (MARK_LAST) = 65_534,
+                                                                   "a macro which casts a number to a typedef is a constant of that typedef, which a function takes");
+
    check (STATE_AT_START = STOPPED and advance (STATE_AT_START) = STATE_WHEN_BUSY,
                                                                    "a macro which names a literal of an enumeration is a constant of it, which a function takes");
 

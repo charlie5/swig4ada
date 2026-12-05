@@ -44,7 +44,7 @@ is
       then
          stop_at := null_unbounded_String;
 
-         if expat.Binding.XML_StopParser (the_Parser, 1) /= expat.XML_STATUS_OK     -- To be resumed.
+         if expat.Binding.XML_StopParser (the_Parser, expat.XML_TRUE) /= expat.XML_STATUS_OK     -- To be resumed.
          then
             append (Told, "!");
          end if;

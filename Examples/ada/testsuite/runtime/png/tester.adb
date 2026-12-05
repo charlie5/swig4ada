@@ -75,6 +75,12 @@ begin
    --
    check (PNG_TRANSFORM_SCALE_16 = 16#8000#,                        "and so is one which a conditional of unsigned numbers guards");
 
+   --  '#define PNG_UINT_32_MAX ((png_uint_32)(-1))' and '#define PNG_SIZE_MAX ((size_t)(-1))'. (Until 2026-12-05 a
+   --  macro which casts a number to a typedef was no constant.)
+   --
+   check (PNG_UINT_32_MAX = png_uint_32'Last and PNG_SIZE_MAX = size_t'Last and PNG_FP_MIN = -PNG_FP_MAX,
+                                                                    "and so is one which casts a number to a type of the library, with the value which the cast gives");
+
    --  The simpler interface: the image is described by a structure which the program declares, and whose first member
    --  is a handle of a structure which no header defines.
    --
