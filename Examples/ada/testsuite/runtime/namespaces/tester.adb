@@ -8,6 +8,7 @@ with
      namespaces.Part_2,
      namespaces.Tag,
      namespaces.Label,
+     namespaces.Bay,
      namespaces.Pointers,
 
      interfaces.C.Strings,
@@ -110,6 +111,19 @@ begin
       Free (Labels (0));
       Free (Labels (1));
    end two_types_of_one_Name;
+
+   a_member_named_as_its_Namespace :
+   declare
+      the_Bay : aliased Bay.Item := Bay.construct;
+   begin
+      --  'Bay' is declared in the namespace 'depot', and has a function 'depot'. (Until 2026-12-06 the wrapper called
+      --  each function of the class as '->depot::Bay::twice ()', where C++ takes 'depot' for the function, and did
+      --  not compile. Found by the handles of qpdf.)
+      --
+      check (Bay.depot (the_Bay) = 6 and Bay.twice (the_Bay) = 12,
+                                                             "a class which has a member of the name of its namespace has each of its functions called");
+      Bay.destruct (the_Bay);
+   end a_member_named_as_its_Namespace;
 
    finish;
 end Tester;

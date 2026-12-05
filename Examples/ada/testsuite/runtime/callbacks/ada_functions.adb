@@ -79,4 +79,20 @@ is
 
 
 
+   procedure count_up (By : in int)
+   is
+   begin
+      Counted := Counted + By;
+   end count_up;
+
+
+
+   function add (Left : in int;   Right : in int) return int
+   is
+   begin
+      return Left + Right;
+   end add;
+
+
+
 end ada_Functions;

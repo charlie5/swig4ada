@@ -12,6 +12,8 @@ with
      callbacks.Link,
      callbacks.Spender_pointer,
      callbacks.Grid,
+     callbacks.Teller,
+     callbacks.Adder,
 
      ada_Functions,
 
@@ -179,6 +181,23 @@ begin
       --
       check (Grid.corner (the_Grid) = 10.0,                       "a constructor is given a function of Ada, by a parameter which has no typedef");
    end a_constructor_which_takes_a_Function;
+
+   a_function_of_the_standard_Library :
+   declare
+      the_Teller : aliased Teller.Item := Teller.construct (ada_Functions.count_up'Access);
+      the_Adder  : aliased Adder .Item := Adder .construct (ada_Functions.add'Access);
+   begin
+      --  A 'std::function' is constructed from a function of Ada, and given where C++ takes one. (Until 2026-12-06
+      --  the library file declared no such constructor, so that Ada could call one which C++ made and make none.
+      --  Found by qpdf, which is told of its progress through one.)
+      --
+      check (told (the_Teller, 4) = 4 and ada_Functions.Counted = 10,   "a 'std::function' is made of a procedure of Ada, which C++ calls through it");
+      check (summed (the_Adder'unchecked_Access, 5, 6) = 11,            "and one of a function, which is taken by reference");
+      check (Adder.call (the_Adder, 20, 3) = 23,                        "and which Ada calls through it too");
+
+      Adder .destruct (the_Adder);
+      Teller.destruct (the_Teller);
+   end a_function_of_the_standard_Library;
 
    finish;
 end Tester;

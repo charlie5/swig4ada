@@ -2,6 +2,8 @@
 
 %module callbacks
 
+%include <std_function.i>
+
 %{
 #include "example.h"
 
@@ -10,6 +12,16 @@ static int by_initial (const char* name)   { return name [0]; }
 %}
 
 %include "example.h"
+
+/* A 'std::function', which is made of a function of Ada. */
+
+%template (Teller) std::function<void (int)>;
+%template (Adder)  std::function<int (int, int)>;
+
+%inline %{
+inline int told   (std::function<void (int)> tell, int times)                   { for (int each = 1;  each <= times;  ++each)  tell (each);  return times; }
+inline int summed (const std::function<int (int, int)>& add, int a, int b)      { return add (a, b); }
+%}
 
 /* Functions which the interface declares by constants alone, as upstream's callbacks are: one by its own name, which
    is then a function of the binding, and one by another, which is a constant of the access of its function. */

@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell
+# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell, qpdf
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -131,3 +131,24 @@ hunspell 1.7.6 was bound on 2026-12-06 from its six headers: a library which che
   - the deprecated forms are bound beside the others, as Ada tells them apart by their types, and the compiler of the wrapper warns of each;
   - a `#define` whose value has the size of a type in it (`MAXCONDLEN_1`) is no constant (`known-faults.md`).
 - Left out, with two warnings: an inline function which takes a `FILE*`. The preprocessor of the core worked out each conditional of the headers, and the macro which names a type (`#define FLAG unsigned short`) gave the members which are declared with it their type.
+
+## qpdf
+
+qpdf 12.4 was bound on 2026-12-06 from twenty of its headers: a library of C++ which reads, changes and writes PDF documents. Each object of a document is a handle (`QPDFObjectHandle`), a small class which holds a shared pointer and is passed and returned by value throughout; what the library gives away is in a `std::shared_ptr`; a program derives from its classes to be told of what is read and written; it takes `std::function`; and its errors are exceptions. Its case is `runtime/qpdf` (22 checks): a document of one page is written into storage by the tester and read; its trailer, its catalogue, what it says of itself, its page, the bounds and the contents of the page are asked for, each a handle; the contents are parsed, and each object of them given to a type of Ada, as a handle by value through the table of virtual functions; the document is changed, by handles which functions of the class make, and a dictionary is given to it by value; it is written into storage which a shared pointer owns, while a type of Ada, and then a procedure of Ada in a `std::function`, is told how far the writing has come; what was written is read again; and two errors each leave an exception recorded. The binding has 142 specs. It found four faults:
+
+- the tool took a handle for a class which can be neither copied nor moved, as its base declares its copy and move constructors protected, and left out the 27 functions which take one by value (`classes-and-layout-2.md`);
+- the wrapper did not compile, as the base of a handle has a function `qpdf` and is declared in the namespace `qpdf`, by which the wrapper named it after `->` (`wrapper-and-library-2.md`);
+- the library had no file for `std::shared_ptr`, and its file for `std::function` gave Ada no way to make one (the same file).
+- What the interface file of the case says:
+  - `%include <std_shared_ptr.i>` and `<std_function.i>`, with a `%template` of each instance which the case uses, and of a vector of handles, a vector of page helpers and a set of strings, each ahead of the header which names it;
+  - an `%exception` which catches `std::exception`;
+  - `%ignore` of three functions which return a class that the headers declare and do not define, which C++ cannot call (`known-faults.md`);
+  - `%ignore` of what the headers declare and the library does not export, which a program cannot link with: the functions of the base of a handle, by a `%rename` with a pattern which keeps its constructors and its member, and some fifteen others. The headers mark what is exported (`QPDF_DLL`), which SWIG cannot be told to follow.
+  - A function with a default argument is ignored in each of its forms only where the `%ignore` gives the default (`%ignore InputSource::read (size_t count, qpdf_offset_t at = -1);`), as upstream has it.
+- What a program which uses the binding meets:
+  - the class of a document has the name of the module, so its package is `qpdf.c_QPDF`;
+  - a handle which is declared with no value is constructed, and holds nothing; each is destructed (`QPDFObjectHandle.destruct`), or what it shares is never freed;
+  - a type which is derived in Ada from `ParserCallbacks` or `ProgressReporter` overrides its functions as primitives, with no director: a handle which is taken by value comes through the table of virtual functions as Ada takes a limited record;
+  - an object of such a type is given where the library takes a shared pointer by `borrowed`;
+  - the bytes of a document which is read from storage must stay where they are for as long as the document is used.
+- Left out, with 88 warnings: what takes a `std::function` or a `std::map` which the interface does not name, the stream which is a `std::ostream`, the JSON of the library, whose header the case does not include, and the iterators of a handle.

@@ -6,6 +6,9 @@ with
      library.wstring,
      library.u16string,
      library.Label16,
+     library.Gauge,
+     library.Gauge_shared,
+     library.Panel,
      library.Pointers,
 
      swig,
@@ -198,6 +201,55 @@ begin
       u16string.destruct_0 (Doubled);
       u16string.destruct_0 (Short);
    end strings_of_UTF_16;
+
+   shared_pointers :
+   declare
+      use type library.Gauge.Pointer;
+
+      Made      : aliased Gauge_shared.Item;
+      the_Gauge : aliased Gauge.Item        := Gauge.construct;     -- Which Ada declares, and no pointer is to delete.
+      Borrowed  : aliased Gauge_shared.Item;
+      the_Panel : aliased Panel.Item        := Panel.construct;
+   begin
+      --  'std_shared_ptr.i' declares 'std::shared_ptr' with the members which it has, so that an instance is a
+      --  record of its size, which a class may hold. (Until 2026-12-06 the library had no file for it, and a function
+      --  which takes or returns one was left out. Found by qpdf, which gives what it makes away in shared pointers.)
+      --
+      check (Gauge_shared.Item'Size / Unit = Integer (size_of_shared),         "the size of a shared pointer");
+
+      gauge_made (8, Made'unchecked_Access);
+      check (         Gauge_shared.get (Made) /= null
+             and then Gauge_shared.get (Made).reading = 8
+             and then Gauge_shared.use_count (Made)   = 1,                     "a shared pointer is returned, and gives the object which it owns");
+
+      check (gauge_read (Made) = 8 and gauge_holders (Made'unchecked_Access) = 1,
+                                                                               "it is taken by value, as a copy which is gone when the function returns");
+      a_Copy :
+      declare
+         the_Copy : aliased Gauge_shared.Item := Gauge_shared.construct (Made'unchecked_Access);
+      begin
+         check (Gauge_shared.use_count (Made) = 2,                             "a copy of it shares the object");
+         Gauge_shared.destruct (the_Copy);
+      end a_Copy;
+
+      Panel.fit (the_Panel, Made);
+      check (         Panel.shown (the_Panel) = 8
+             and then Gauge_shared.use_count (Made) = 2
+             and then the_Panel.tag = 9,                                       "a class holds one, and is of the size which C++ gives it");
+
+      --  An object which Ada declares is given where a shared pointer is taken, by a pointer which does not own it.
+      --
+      the_Gauge.reading := 11;
+      Gauge_shared.borrowed (the_Gauge'unchecked_Access, Borrowed'unchecked_Access);
+
+      check (         gauge_read (Borrowed) = 11
+             and then Gauge_shared.use_count (Borrowed) = 0,                   "an object of Ada is lent to a function which takes a shared pointer");
+
+      Gauge_shared.destruct (Borrowed);
+      Panel.destruct        (the_Panel);
+      Gauge.destruct_0      (the_Gauge);
+      Gauge_shared.destruct (Made);
+   end shared_pointers;
 
    streams :
    declare

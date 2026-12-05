@@ -72,3 +72,18 @@ inline void  fill_tag    (Tag* t)                           { t->number = 7;  t-
 inline int   number_at   (Tag::Label* numbers, int i)       { return numbers [i]; }
 inline int   label_count (::Label* labels)                  { int n = 0;  while (labels [n]) ++n;  return n; }
 
+
+
+/* A class which has a member of the name of the namespace which it is declared in ('QPDF* qpdf () const;' of
+   'qpdf::BaseHandle', of qpdf). A name which follows '->' is sought among the members of the class first, so the
+   wrapper names the class from the global scope where it calls a function of it. */
+
+namespace depot {
+  class Bay {
+    int held;
+  public:
+    Bay () : held (6) {}
+    int depot () const   { return held; }
+    int twice () const   { return held * 2; }
+  };
+}

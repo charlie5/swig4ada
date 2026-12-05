@@ -49,6 +49,29 @@ public:
 
 inline Label16 labelled (int count)   { return Label16 (count, u'z'); }
 
+/* Shared pointers: one which a function returns, one which is taken by value, and one which a class holds. */
+struct Gauge
+{
+   int reading;
+   Gauge () : reading (5) {}
+   virtual ~Gauge () {}
+   virtual int read () const { return reading; }
+};
+
+inline int                    size_of_shared ()                                 { return sizeof (std::shared_ptr<Gauge>); }
+inline std::shared_ptr<Gauge> gauge_made     (int reading)                      { std::shared_ptr<Gauge> g = std::make_shared<Gauge> ();  g->reading = reading;  return g; }
+inline int                    gauge_read     (std::shared_ptr<Gauge> g)         { return g ? g->read () : -1; }
+inline long                   gauge_holders  (const std::shared_ptr<Gauge>& g)  { return g.use_count (); }
+
+struct Panel
+{
+   std::shared_ptr<Gauge> gauge;
+   int                    tag;
+   Panel () : tag (9) {}
+   void fit   (std::shared_ptr<Gauge> g)   { gauge = g; }
+   int  shown () const                     { return gauge ? gauge->read () : -1; }
+};
+
 /* Streams, which are used by reference. */
 inline std::ostringstream* new_stream  ()                            { return new std::ostringstream; }
 inline void                delete_stream (std::ostringstream* s)     { delete s; }

@@ -20,6 +20,7 @@ paths:
 - A typemap which the other languages run to free a result (`newfree`) is not run in the wrapper, as Ada is given the result itself: the module makes it the body of `free_<function>`. A `ret` typemap is written as it is.
 - The fragments which the module asks for by name, each where it writes a use: `SwigAdaBuild` (a result which is built in the object of the caller), `SwigAdaCopiedOrMoved` (above) and `SwigAdaFree` (`swig_ada_free_by_its_class` and `swig_ada_free`, by which the function that destructs and frees an object calls the `operator delete` which its class has; the first names no other operator, so that it does not compile where that of the class cannot be reached).
 - A class of a library file declares what the module must see of how it is copied: `std::unique_ptr` declares its copy constructor deleted.
+- A smart pointer of the standard library is bound as a class, by a file which declares its members and the functions that Ada needs, and never by the `%shared_ptr` of the other languages, which changes how the class that it points to is bound: `std_unique_ptr.i`, and `std_shared_ptr.i` (2026-12-06), whose `borrowed` lends an object which Ada declares. A class which a library takes as a callback is made of what Ada has: `std_function.i` constructs a `std::function` from a pointer to a function of convention C.
 
 ## Support packages
 

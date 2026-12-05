@@ -22,6 +22,7 @@ with
      moves.Bench,
      moves.Vice,
      moves.Labelled,
+     moves.Token,
 
      swig,
      interfaces.C,
@@ -333,6 +334,27 @@ begin
       Mover.delete (the_Mover);
       drop_twin  (the_Twin);
    end what_has_no_Assignment;
+
+   what_a_Base_declares_protected :
+   declare
+      the_Token : aliased Token.Item := Token.construct (7);
+      Made      : aliased Token.Item;
+   begin
+      --  'Token' is derived from a class whose copy and move constructors are protected, and declares its own, which
+      --  use them. (Until 2026-12-06 the tool took a protected constructor of a base for one which cannot be used,
+      --  so that 'Token' could be neither copied nor moved, and a function which takes one by value was left out.
+      --  Found by the handles of qpdf.)
+      --
+      check (token_value  (the_Token) = 7,              "a class whose base declares its constructors protected is passed by value");
+      check (         token_shared  (the_Token) = 2
+             and then Token.holders (the_Token) = 1,    "and is copied, as two hold what it holds while the copy lives");
+
+      token_of (9, Made'unchecked_Access);
+      check (Token.value (Made) = 9,                    "and one is returned");
+
+      Token.destruct (Made);
+      Token.destruct (the_Token);
+   end what_a_Base_declares_protected;
 
    finish;
 end Tester;

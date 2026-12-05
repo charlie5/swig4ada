@@ -27,4 +27,9 @@ is
 
    Spent : long := 0;     -- What 'note_what' was last told.
 
+   procedure count_up  (By         : in int)                                                    with Convention => C;
+   function  add       (Left       : in int;   Right : in int)             return int           with Convention => C;
+
+   Counted : int := 0;    -- The sum of what 'count_up' was told.
+
 end ada_Functions;

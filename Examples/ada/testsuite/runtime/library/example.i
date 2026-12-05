@@ -7,6 +7,7 @@
 %include <std_complex.i>
 %include <std_wstring.i>
 %include <std_u16string.i>
+%include <std_shared_ptr.i>
 %include <std_sstream.i>
 
 %{
@@ -18,3 +19,5 @@
 %template (double_Complex)      std::complex<double>;
 
 %include "example.h"
+
+%template (Gauge_shared) std::shared_ptr<Gauge>;     // After the functions which take and return one.

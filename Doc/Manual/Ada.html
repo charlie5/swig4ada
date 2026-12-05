@@ -1698,6 +1698,9 @@ member of such a class, or a base class which is one. An object of it is moved t
 The tool knows these types of the standard library by their names, written with
 <tt>std</tt>, as an interface seldom shows them.
 A class which writes its own copy constructor is copied by it, whatever it holds.
+A base class which declares its copy and move constructors protected, so as not to be copied
+by itself, leaves a class which is derived from it to be copied and moved as that class
+declares.
 Of any other class which the tool does not see can be copied (one which holds a type
 that the interface does not show), the wrapper has the compiler say
 (<tt>std::is_copy_constructible</tt>): an object of it is copied where its class can be
@@ -1811,6 +1814,70 @@ is instantiated for a vector which is named without it
 <tt>swigmove.i</tt> and <tt>std_unique_ptr.i</tt> are provided for objects which can be
 moved and not copied.
 </p>
+
+<p>
+<tt>std::shared_ptr</tt> (<tt>std_shared_ptr.i</tt>) is bound as a class, of which an
+instance is named with <tt>%template</tt>; the class which it points to is bound as it is,
+beside it, and no <tt>%shared_ptr</tt> is needed or provided.
+</p>
+
+<div class="code"><pre>
+%include &lt;std_shared_ptr.i&gt;
+%template (Gauge_shared) std::shared_ptr&lt;Gauge&gt;;
+
+std::shared_ptr&lt;Gauge&gt; make_gauge ();
+int                    read_gauge (std::shared_ptr&lt;Gauge&gt; g);
+</pre></div>
+
+<div class="targetlang"><pre>
+declare
+   the_Pointer : aliased Gauge_shared.Item;
+begin
+   make_gauge (the_Pointer'unchecked_Access);     -- The result replaces the object.
+   put_Line (Gauge_shared.get (the_Pointer).reading'Image);
+   put_Line (read_gauge (the_Pointer)'Image);     -- Given by value, as a copy.
+   Gauge_shared.destruct (the_Pointer);
+end;
+</pre></div>
+
+<p>
+It has <tt>get</tt>, <tt>use_count</tt> and <tt>reset</tt>, is copied by
+<tt>construct (other)</tt>, and takes an object which <tt>new</tt> made by
+<tt>construct (p)</tt>, which the pointers then own.
+An object which is declared in Ada must not be owned so, as it is not to be deleted:
+<tt>borrowed</tt> makes a pointer to it which owns nothing, to be given where a function takes
+a shared pointer. The object must outlast every copy which the function keeps.
+</p>
+
+<div class="targetlang"><pre>
+the_Gauge : aliased Gauge.Item := Gauge.construct;
+Lent      : aliased Gauge_shared.Item;
+...
+Gauge_shared.borrowed (the_Gauge'unchecked_Access, Lent'unchecked_Access);
+put_Line (read_gauge (Lent)'Image);
+</pre></div>
+
+<p>
+<tt>std::function</tt> (<tt>std_function.i</tt>) is a class too, of which an instance is
+named with <tt>%template</tt>. Its <tt>operator()</tt> is <tt>call</tt>, and it is
+constructed from a function of Ada of convention C, which a library is then given where it
+takes one:
+</p>
+
+<div class="code"><pre>
+%include &lt;std_function.i&gt;
+%template (Teller) std::function&lt;void (int)&gt;;
+
+void watch (std::function&lt;void (int)&gt; tell);
+</pre></div>
+
+<div class="targetlang"><pre>
+procedure note (Percent : in Interfaces.C.int) with Convention =&gt; C;     -- At library level.
+...
+the_Teller : aliased Teller.Item := Teller.construct (note'Access);
+...
+watch (the_Teller);
+</pre></div>
 
 <H2><a name="Ada_exceptions">41.7 Exceptions</a></H2>
 

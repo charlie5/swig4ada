@@ -300,3 +300,33 @@ inline void    drop_twin   (Twin*  t)     { delete t; }
 
 inline int     mover_sum   (Mover m)      { return m.held; }
 inline int     twin_sum    (Twin  t)      { return *t.owned; }
+
+
+/* A class whose base declares its constructors protected: the base is not to be copied by itself, and a class which
+   is derived from it is copied and moved, as its own constructors use those of the base ('qpdf::BaseHandle' and
+   'QPDFObjectHandle', of qpdf). */
+
+class Token_base {
+protected:
+  Token_base ()                  = default;
+  Token_base (const Token_base&) = default;
+  Token_base (Token_base&&)      = default;
+ ~Token_base ()                  = default;
+
+  std::shared_ptr<int> held;
+};
+
+class Token : public Token_base {
+public:
+  Token ()             = default;
+  Token (const Token&) = default;
+  Token (Token&&)      = default;
+  explicit Token (int value)   { held = std::make_shared<int> (value); }
+
+  int  value   () const        { return held ? *held : -1; }
+  long holders () const        { return held.use_count (); }
+};
+
+inline int   token_value  (Token t)     { return t.value (); }       // Takes one by value, which is a copy:
+inline long  token_shared (Token t)     { return t.holders (); }     // two hold the number while the copy lives.
+inline Token token_of     (int value)   { return Token (value); }

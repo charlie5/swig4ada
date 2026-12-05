@@ -2622,6 +2622,20 @@ begin
          pass_over ("hunspell", absent => "hunspell");
       end if;
 
+      --  qpdf, where it is installed: a binding to it, made from its own headers. An object of a document is a handle,
+      --  which is passed and returned by value; what the library gives away is in shared pointers; and it calls types
+      --  and a procedure of Ada.
+      --
+      if ada.Directories.exists ("/usr/include/qpdf/QPDF.hh")
+      then
+         run ("qpdf",
+              Options     => "-I/usr/include",
+              Library     => "qpdf",
+              Cxx_Options => "-std=c++20");
+      else
+         pass_over ("qpdf", absent => "qpdf");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");
