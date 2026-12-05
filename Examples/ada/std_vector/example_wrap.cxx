@@ -419,7 +419,7 @@ DllExport size_t SWIGSTDCALL Ada_int_vector_size (
   
   arg1 = (std::vector< int > *)a_arg1; 
   
-  result = ((std::vector< int > const *)arg1)->std::vector< int >::size();
+  result = ((std::vector< int > const *)arg1)->::std::vector< int >::size();
   jresult = result; 
   
   
@@ -440,7 +440,7 @@ DllExport size_t SWIGSTDCALL Ada_int_vector_capacity (
   
   arg1 = (std::vector< int > *)a_arg1; 
   
-  result = ((std::vector< int > const *)arg1)->std::vector< int >::capacity();
+  result = ((std::vector< int > const *)arg1)->::std::vector< int >::capacity();
   jresult = result; 
   
   
@@ -467,7 +467,7 @@ DllExport void SWIGSTDCALL Ada_int_vector_reserve (
   arg2 = (size_t) a_arg2; 
   
   
-  (arg1)->std::vector< int >::reserve(SWIG_STD_MOVE(*(&arg2)));
+  (arg1)->::std::vector< int >::reserve(SWIG_STD_MOVE(*(&arg2)));
   
   
 }
@@ -484,7 +484,7 @@ DllExport unsigned char SWIGSTDCALL Ada_int_vector_isEmpty (
   
   arg1 = (std::vector< int > *)a_arg1; 
   
-  result = (bool)((std::vector< int > const *)arg1)->std::vector< int >::empty();
+  result = (bool)((std::vector< int > const *)arg1)->::std::vector< int >::empty();
   jresult = result; 
   
   
@@ -503,7 +503,7 @@ DllExport void SWIGSTDCALL Ada_int_vector_clear (
   
   arg1 = (std::vector< int > *)a_arg1; 
   
-  (arg1)->std::vector< int >::clear();
+  (arg1)->::std::vector< int >::clear();
   
   
 }
@@ -527,7 +527,7 @@ DllExport void SWIGSTDCALL Ada_int_vector_add (
   arg2 = (int *) a_arg2;      // The reference is to the object of the caller, which Ada passes by pointer.
   
   
-  (arg1)->std::vector< int >::push_back((int const &)*arg2);
+  (arg1)->::std::vector< int >::push_back((int const &)*arg2);
   
   
 }

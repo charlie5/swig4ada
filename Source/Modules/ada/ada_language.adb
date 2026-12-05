@@ -1865,7 +1865,14 @@ is
          then
             return "";
          else   -- The class is named as C++ knows it ('Base< int >'), which for a template instance is not the name it is bound by.
-            return String'(+doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))))) & "::";
+                --
+                -- It is named from the global scope ('->::qpdf::BaseHandle::size ()'). A name which follows '->' is
+                -- sought among the members of the class first, and a class may have a member of the name of the
+                -- namespace which it is declared in ('QPDF* qpdf () const;' of 'qpdf::BaseHandle', of qpdf). (Until
+                -- 2026-12-06 the call of each function of such a class was then no call, and the wrapper did not compile.)
+                --
+            return   from_the_global_Scope (String'(+doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))))))
+                   & "::";
          end if;
       end get_Namespace;
 
@@ -4857,7 +4864,7 @@ is
 
    type a_declared_Passing is (As_its_Members_allow, Moved_alone, Never);
 
-   function declared_Passing (the_Class : in Node_Pointer) return a_declared_Passing
+   function declared_Passing (the_Class : in Node_Pointer;   as_a_Base : in Boolean := False) return a_declared_Passing
    --
    --  What a class says itself of how an object of it is passed by value, by what it declares:
    --
@@ -4874,6 +4881,12 @@ is
    --  A constructor which is not public cannot be used, as one which is deleted cannot. (Until 2026-11-28 this was
    --  'can_only_be_moved', which told the first from the others, so that a function which takes one of the second by
    --  value had a wrapper which did not compile.)
+   --
+   --  Where the class is asked of as the base of another ('as_a_Base'), a constructor which is protected can be used,
+   --  as the class which is derived from it uses it: a base which is not to be copied by itself declares its
+   --  constructors so ('BaseHandle (BaseHandle const&) = default;', protected, of qpdf, whose 'QPDFObjectHandle' is
+   --  copied and moved). (Until 2026-12-06 it could not, and a function which takes a 'QPDFObjectHandle' was left
+   --  out, as one to which no object of the caller can be given.)
    --
    is
       the_Child       : Node_Pointer := first_Child (the_Class);
@@ -4905,7 +4918,8 @@ is
             has_One   : constant Boolean      :=          the_First /= null
                                                  and then next_Sibling (the_First) = null;
             is_Usable : constant Boolean      :=          Attribute (the_Child, "value")  /= "delete"
-                                                 and then Attribute (the_Child, "access") not in "private" | "protected";
+                                                 and then Attribute (the_Child, "access") /= "private"
+                                                 and then (as_a_Base or else Attribute (the_Child, "access") /= "protected");
          begin
             if         Kind = "constructor"
               and then has_One
@@ -5060,21 +5074,24 @@ is
 
    type a_seen_Passing is (Unseen, Moved_alone, Never);     -- In the order of how much each forbids.
 
-   function seen_Passing (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer;
-                                                            Depth    : in Positive := 1) return a_seen_Passing;
+   function seen_Passing (the_Type : in SwigType_Pointer;   in_Scope  : in Symtab_Pointer;
+                                                            Depth     : in Positive := 1;
+                                                            as_a_Base : in Boolean  := False) return a_seen_Passing;
 
 
-   function class_Passing (the_Class : in Node_Pointer;   Depth : in Positive := 1) return a_seen_Passing
+   function class_Passing (the_Class : in Node_Pointer;   Depth     : in Positive := 1;
+                                                          as_a_Base : in Boolean  := False) return a_seen_Passing
    --
    --  What the tool sees of how an object of a class of the interface is passed by value (see 'seen_Passing'): what
-   --  the class says itself, and then what it holds, as a member or as a base.
+   --  the class says itself, and then what it holds, as a member or as a base. A base is asked of as one
+   --  ('as_a_Base'), as a class uses the protected constructors of its base.
    --
    is
       use type C.int;
       use type DOH_Pointer;
       use type Symtab_Pointer;
    begin
-      case declared_Passing (the_Class)
+      case declared_Passing (the_Class, as_a_Base)
       is
          when Moved_alone          => return Moved_alone;
          when Never                => return Never;
@@ -5115,7 +5132,8 @@ is
                      Held := a_seen_Passing'Max (Held,
                                                  seen_Passing (SwigType_Pointer (DohGetitem (the_Bases, i)),
                                                                (if outer_Scope = null then its_Scope else outer_Scope),
-                                                               Depth + 1));
+                                                               Depth + 1,
+                                                               as_a_Base => True));
                   end loop;
                end if;
             end;
@@ -5133,8 +5151,9 @@ is
 
 
 
-   function seen_Passing (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer;
-                                                            Depth    : in Positive := 1) return a_seen_Passing
+   function seen_Passing (the_Type : in SwigType_Pointer;   in_Scope  : in Symtab_Pointer;
+                                                            Depth     : in Positive := 1;
+                                                            as_a_Base : in Boolean  := False) return a_seen_Passing
    --
    --  What the tool sees of how an object of the type is passed by value, which is what C++ allows:
    --
@@ -5209,7 +5228,7 @@ is
         and then Attribute (Stood.Node, "nodeType") = "class"
         and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1     -- Which is as the standard has it.
       then
-         return class_Passing (Stood.Node, Depth + 1);
+         return class_Passing (Stood.Node, Depth + 1, as_a_Base);
       end if;
 
       return Unseen;

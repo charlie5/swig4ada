@@ -436,7 +436,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_emit_one (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::emit_one(arg2);
+  result = (int)(arg1)->::Dispatcher::emit_one(arg2);
   jresult = result; 
   
   
@@ -463,7 +463,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_emit_children (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::emit_children(arg2);
+  result = (int)(arg1)->::Dispatcher::emit_children(arg2);
   jresult = result; 
   
   
@@ -490,7 +490,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_defaultHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::defaultHandler(arg2);
+  result = (int)(arg1)->::Dispatcher::defaultHandler(arg2);
   jresult = result; 
   
   
@@ -544,7 +544,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_applyDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::applyDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::applyDirective(arg2);
   jresult = result; 
   
   
@@ -571,7 +571,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_clearDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::clearDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::clearDirective(arg2);
   jresult = result; 
   
   
@@ -598,7 +598,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_constantDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::constantDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::constantDirective(arg2);
   jresult = result; 
   
   
@@ -625,7 +625,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_extendDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::extendDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::extendDirective(arg2);
   jresult = result; 
   
   
@@ -652,7 +652,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_fragmentDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::fragmentDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::fragmentDirective(arg2);
   jresult = result; 
   
   
@@ -679,7 +679,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_importDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::importDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::importDirective(arg2);
   jresult = result; 
   
   
@@ -706,7 +706,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_includeDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::includeDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::includeDirective(arg2);
   jresult = result; 
   
   
@@ -733,7 +733,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_insertDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::insertDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::insertDirective(arg2);
   jresult = result; 
   
   
@@ -760,7 +760,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_moduleDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::moduleDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::moduleDirective(arg2);
   jresult = result; 
   
   
@@ -787,7 +787,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_nativeDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::nativeDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::nativeDirective(arg2);
   jresult = result; 
   
   
@@ -814,7 +814,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_pragmaDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::pragmaDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::pragmaDirective(arg2);
   jresult = result; 
   
   
@@ -841,7 +841,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_typemapDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::typemapDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::typemapDirective(arg2);
   jresult = result; 
   
   
@@ -868,7 +868,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_typemapitemDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::typemapitemDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::typemapitemDirective(arg2);
   jresult = result; 
   
   
@@ -895,7 +895,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_typemapcopyDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::typemapcopyDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::typemapcopyDirective(arg2);
   jresult = result; 
   
   
@@ -922,7 +922,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_typesDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::typesDirective(arg2);
+  result = (int)(arg1)->::Dispatcher::typesDirective(arg2);
   jresult = result; 
   
   
@@ -949,7 +949,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_cDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::cDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::cDeclaration(arg2);
   jresult = result; 
   
   
@@ -976,7 +976,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_externDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::externDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::externDeclaration(arg2);
   jresult = result; 
   
   
@@ -1003,7 +1003,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_enumDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::enumDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::enumDeclaration(arg2);
   jresult = result; 
   
   
@@ -1030,7 +1030,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_enumvalueDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::enumvalueDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::enumvalueDeclaration(arg2);
   jresult = result; 
   
   
@@ -1057,7 +1057,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_enumforwardDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::enumforwardDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::enumforwardDeclaration(arg2);
   jresult = result; 
   
   
@@ -1084,7 +1084,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_classDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::classDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::classDeclaration(arg2);
   jresult = result; 
   
   
@@ -1111,7 +1111,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_classforwardDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::classforwardDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::classforwardDeclaration(arg2);
   jresult = result; 
   
   
@@ -1138,7 +1138,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_constructorDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::constructorDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::constructorDeclaration(arg2);
   jresult = result; 
   
   
@@ -1165,7 +1165,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_destructorDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::destructorDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::destructorDeclaration(arg2);
   jresult = result; 
   
   
@@ -1192,7 +1192,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_accessDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::accessDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::accessDeclaration(arg2);
   jresult = result; 
   
   
@@ -1219,7 +1219,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_usingDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::usingDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::usingDeclaration(arg2);
   jresult = result; 
   
   
@@ -1246,7 +1246,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_namespaceDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::namespaceDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::namespaceDeclaration(arg2);
   jresult = result; 
   
   
@@ -1273,7 +1273,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_templateDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::templateDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::templateDeclaration(arg2);
   jresult = result; 
   
   
@@ -1300,7 +1300,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_lambdaDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::lambdaDeclaration(arg2);
+  result = (int)(arg1)->::Dispatcher::lambdaDeclaration(arg2);
   jresult = result; 
   
   
@@ -1327,7 +1327,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_accessModeFromString (
   
   arg2 = (String *)a_arg2; 
   
-  result = (Dispatcher::AccessMode)(arg1)->Dispatcher::accessModeFromString(arg2);
+  result = (Dispatcher::AccessMode)(arg1)->::Dispatcher::accessModeFromString(arg2);
   jresult = (int) result; 
   
   
@@ -1354,7 +1354,7 @@ DllExport int SWIGSTDCALL Ada_Dispatcher_abstractClassTest (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Dispatcher::abstractClassTest(arg2);
+  result = (int)(arg1)->::Dispatcher::abstractClassTest(arg2);
   jresult = result; 
   
   
@@ -1396,7 +1396,7 @@ DllExport int SWIGSTDCALL Ada_Language_emit_one (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::emit_one(arg2);
+  result = (int)(arg1)->::Language::emit_one(arg2);
   jresult = result; 
   
   
@@ -1423,7 +1423,7 @@ DllExport void* SWIGSTDCALL Ada_Language_directorClassName (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (String *)(arg1)->Language::directorClassName(arg2);
+  result = (String *)(arg1)->::Language::directorClassName(arg2);
   jresult = (void*) result;
   
   
@@ -1456,7 +1456,7 @@ DllExport void SWIGSTDCALL Ada_Language_main (
   
   arg3      = (char **) a_arg3; 
   
-  (arg1)->Language::main(arg2,arg3);
+  (arg1)->::Language::main(arg2,arg3);
   
   
 }
@@ -1479,7 +1479,7 @@ DllExport int SWIGSTDCALL Ada_Language_top (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::top(arg2);
+  result = (int)(arg1)->::Language::top(arg2);
   jresult = result; 
   
   
@@ -1506,7 +1506,7 @@ DllExport int SWIGSTDCALL Ada_Language_applyDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::applyDirective(arg2);
+  result = (int)(arg1)->::Language::applyDirective(arg2);
   jresult = result; 
   
   
@@ -1533,7 +1533,7 @@ DllExport int SWIGSTDCALL Ada_Language_clearDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::clearDirective(arg2);
+  result = (int)(arg1)->::Language::clearDirective(arg2);
   jresult = result; 
   
   
@@ -1560,7 +1560,7 @@ DllExport int SWIGSTDCALL Ada_Language_constantDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::constantDirective(arg2);
+  result = (int)(arg1)->::Language::constantDirective(arg2);
   jresult = result; 
   
   
@@ -1587,7 +1587,7 @@ DllExport int SWIGSTDCALL Ada_Language_extendDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::extendDirective(arg2);
+  result = (int)(arg1)->::Language::extendDirective(arg2);
   jresult = result; 
   
   
@@ -1614,7 +1614,7 @@ DllExport int SWIGSTDCALL Ada_Language_fragmentDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::fragmentDirective(arg2);
+  result = (int)(arg1)->::Language::fragmentDirective(arg2);
   jresult = result; 
   
   
@@ -1641,7 +1641,7 @@ DllExport int SWIGSTDCALL Ada_Language_importDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::importDirective(arg2);
+  result = (int)(arg1)->::Language::importDirective(arg2);
   jresult = result; 
   
   
@@ -1668,7 +1668,7 @@ DllExport int SWIGSTDCALL Ada_Language_includeDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::includeDirective(arg2);
+  result = (int)(arg1)->::Language::includeDirective(arg2);
   jresult = result; 
   
   
@@ -1695,7 +1695,7 @@ DllExport int SWIGSTDCALL Ada_Language_insertDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::insertDirective(arg2);
+  result = (int)(arg1)->::Language::insertDirective(arg2);
   jresult = result; 
   
   
@@ -1722,7 +1722,7 @@ DllExport int SWIGSTDCALL Ada_Language_moduleDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::moduleDirective(arg2);
+  result = (int)(arg1)->::Language::moduleDirective(arg2);
   jresult = result; 
   
   
@@ -1749,7 +1749,7 @@ DllExport int SWIGSTDCALL Ada_Language_nativeDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::nativeDirective(arg2);
+  result = (int)(arg1)->::Language::nativeDirective(arg2);
   jresult = result; 
   
   
@@ -1776,7 +1776,7 @@ DllExport int SWIGSTDCALL Ada_Language_pragmaDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::pragmaDirective(arg2);
+  result = (int)(arg1)->::Language::pragmaDirective(arg2);
   jresult = result; 
   
   
@@ -1803,7 +1803,7 @@ DllExport int SWIGSTDCALL Ada_Language_typemapDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::typemapDirective(arg2);
+  result = (int)(arg1)->::Language::typemapDirective(arg2);
   jresult = result; 
   
   
@@ -1830,7 +1830,7 @@ DllExport int SWIGSTDCALL Ada_Language_typemapcopyDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::typemapcopyDirective(arg2);
+  result = (int)(arg1)->::Language::typemapcopyDirective(arg2);
   jresult = result; 
   
   
@@ -1857,7 +1857,7 @@ DllExport int SWIGSTDCALL Ada_Language_typesDirective (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::typesDirective(arg2);
+  result = (int)(arg1)->::Language::typesDirective(arg2);
   jresult = result; 
   
   
@@ -1884,7 +1884,7 @@ DllExport int SWIGSTDCALL Ada_Language_cDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::cDeclaration(arg2);
+  result = (int)(arg1)->::Language::cDeclaration(arg2);
   jresult = result; 
   
   
@@ -1911,7 +1911,7 @@ DllExport int SWIGSTDCALL Ada_Language_externDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::externDeclaration(arg2);
+  result = (int)(arg1)->::Language::externDeclaration(arg2);
   jresult = result; 
   
   
@@ -1938,7 +1938,7 @@ DllExport int SWIGSTDCALL Ada_Language_enumDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::enumDeclaration(arg2);
+  result = (int)(arg1)->::Language::enumDeclaration(arg2);
   jresult = result; 
   
   
@@ -1965,7 +1965,7 @@ DllExport int SWIGSTDCALL Ada_Language_enumvalueDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::enumvalueDeclaration(arg2);
+  result = (int)(arg1)->::Language::enumvalueDeclaration(arg2);
   jresult = result; 
   
   
@@ -1992,7 +1992,7 @@ DllExport int SWIGSTDCALL Ada_Language_enumforwardDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::enumforwardDeclaration(arg2);
+  result = (int)(arg1)->::Language::enumforwardDeclaration(arg2);
   jresult = result; 
   
   
@@ -2019,7 +2019,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDeclaration(arg2);
+  result = (int)(arg1)->::Language::classDeclaration(arg2);
   jresult = result; 
   
   
@@ -2046,7 +2046,7 @@ DllExport int SWIGSTDCALL Ada_Language_classforwardDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classforwardDeclaration(arg2);
+  result = (int)(arg1)->::Language::classforwardDeclaration(arg2);
   jresult = result; 
   
   
@@ -2073,7 +2073,7 @@ DllExport int SWIGSTDCALL Ada_Language_constructorDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::constructorDeclaration(arg2);
+  result = (int)(arg1)->::Language::constructorDeclaration(arg2);
   jresult = result; 
   
   
@@ -2100,7 +2100,7 @@ DllExport int SWIGSTDCALL Ada_Language_destructorDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::destructorDeclaration(arg2);
+  result = (int)(arg1)->::Language::destructorDeclaration(arg2);
   jresult = result; 
   
   
@@ -2127,7 +2127,7 @@ DllExport int SWIGSTDCALL Ada_Language_accessDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::accessDeclaration(arg2);
+  result = (int)(arg1)->::Language::accessDeclaration(arg2);
   jresult = result; 
   
   
@@ -2154,7 +2154,7 @@ DllExport int SWIGSTDCALL Ada_Language_namespaceDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::namespaceDeclaration(arg2);
+  result = (int)(arg1)->::Language::namespaceDeclaration(arg2);
   jresult = result; 
   
   
@@ -2181,7 +2181,7 @@ DllExport int SWIGSTDCALL Ada_Language_usingDeclaration (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::usingDeclaration(arg2);
+  result = (int)(arg1)->::Language::usingDeclaration(arg2);
   jresult = result; 
   
   
@@ -2208,7 +2208,7 @@ DllExport int SWIGSTDCALL Ada_Language_functionHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::functionHandler(arg2);
+  result = (int)(arg1)->::Language::functionHandler(arg2);
   jresult = result; 
   
   
@@ -2235,7 +2235,7 @@ DllExport int SWIGSTDCALL Ada_Language_globalfunctionHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::globalfunctionHandler(arg2);
+  result = (int)(arg1)->::Language::globalfunctionHandler(arg2);
   jresult = result; 
   
   
@@ -2262,7 +2262,7 @@ DllExport int SWIGSTDCALL Ada_Language_memberfunctionHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::memberfunctionHandler(arg2);
+  result = (int)(arg1)->::Language::memberfunctionHandler(arg2);
   jresult = result; 
   
   
@@ -2289,7 +2289,7 @@ DllExport int SWIGSTDCALL Ada_Language_staticmemberfunctionHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::staticmemberfunctionHandler(arg2);
+  result = (int)(arg1)->::Language::staticmemberfunctionHandler(arg2);
   jresult = result; 
   
   
@@ -2316,7 +2316,7 @@ DllExport int SWIGSTDCALL Ada_Language_callbackfunctionHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::callbackfunctionHandler(arg2);
+  result = (int)(arg1)->::Language::callbackfunctionHandler(arg2);
   jresult = result; 
   
   
@@ -2343,7 +2343,7 @@ DllExport int SWIGSTDCALL Ada_Language_variableHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::variableHandler(arg2);
+  result = (int)(arg1)->::Language::variableHandler(arg2);
   jresult = result; 
   
   
@@ -2370,7 +2370,7 @@ DllExport int SWIGSTDCALL Ada_Language_globalvariableHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::globalvariableHandler(arg2);
+  result = (int)(arg1)->::Language::globalvariableHandler(arg2);
   jresult = result; 
   
   
@@ -2397,7 +2397,7 @@ DllExport int SWIGSTDCALL Ada_Language_membervariableHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::membervariableHandler(arg2);
+  result = (int)(arg1)->::Language::membervariableHandler(arg2);
   jresult = result; 
   
   
@@ -2424,7 +2424,7 @@ DllExport int SWIGSTDCALL Ada_Language_staticmembervariableHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::staticmembervariableHandler(arg2);
+  result = (int)(arg1)->::Language::staticmembervariableHandler(arg2);
   jresult = result; 
   
   
@@ -2451,7 +2451,7 @@ DllExport int SWIGSTDCALL Ada_Language_memberconstantHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::memberconstantHandler(arg2);
+  result = (int)(arg1)->::Language::memberconstantHandler(arg2);
   jresult = result; 
   
   
@@ -2478,7 +2478,7 @@ DllExport int SWIGSTDCALL Ada_Language_constructorHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::constructorHandler(arg2);
+  result = (int)(arg1)->::Language::constructorHandler(arg2);
   jresult = result; 
   
   
@@ -2505,7 +2505,7 @@ DllExport int SWIGSTDCALL Ada_Language_copyconstructorHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::copyconstructorHandler(arg2);
+  result = (int)(arg1)->::Language::copyconstructorHandler(arg2);
   jresult = result; 
   
   
@@ -2532,7 +2532,7 @@ DllExport int SWIGSTDCALL Ada_Language_destructorHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::destructorHandler(arg2);
+  result = (int)(arg1)->::Language::destructorHandler(arg2);
   jresult = result; 
   
   
@@ -2559,7 +2559,7 @@ DllExport int SWIGSTDCALL Ada_Language_classHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classHandler(arg2);
+  result = (int)(arg1)->::Language::classHandler(arg2);
   jresult = result; 
   
   
@@ -2586,7 +2586,7 @@ DllExport int SWIGSTDCALL Ada_Language_typedefHandler (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::typedefHandler(arg2);
+  result = (int)(arg1)->::Language::typedefHandler(arg2);
   jresult = result; 
   
   
@@ -2613,7 +2613,7 @@ DllExport int SWIGSTDCALL Ada_Language_constantWrapper (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::constantWrapper(arg2);
+  result = (int)(arg1)->::Language::constantWrapper(arg2);
   jresult = result; 
   
   
@@ -2640,7 +2640,7 @@ DllExport int SWIGSTDCALL Ada_Language_variableWrapper (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::variableWrapper(arg2);
+  result = (int)(arg1)->::Language::variableWrapper(arg2);
   jresult = result; 
   
   
@@ -2667,7 +2667,7 @@ DllExport int SWIGSTDCALL Ada_Language_functionWrapper (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::functionWrapper(arg2);
+  result = (int)(arg1)->::Language::functionWrapper(arg2);
   jresult = result; 
   
   
@@ -2694,7 +2694,7 @@ DllExport int SWIGSTDCALL Ada_Language_nativeWrapper (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::nativeWrapper(arg2);
+  result = (int)(arg1)->::Language::nativeWrapper(arg2);
   jresult = result; 
   
   
@@ -2721,7 +2721,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirector (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirector(arg2);
+  result = (int)(arg1)->::Language::classDirector(arg2);
   jresult = result; 
   
   
@@ -2748,7 +2748,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorInit (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorInit(arg2);
+  result = (int)(arg1)->::Language::classDirectorInit(arg2);
   jresult = result; 
   
   
@@ -2775,7 +2775,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorEnd (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorEnd(arg2);
+  result = (int)(arg1)->::Language::classDirectorEnd(arg2);
   jresult = result; 
   
   
@@ -2830,7 +2830,7 @@ DllExport int SWIGSTDCALL Ada_Language_unrollVirtualMethods__SWIG_0 (
   arg6 = (int) a_arg6; 
   
   
-  result = (int)(arg1)->Language::unrollVirtualMethods(arg2,arg3,arg4,*arg5,arg6);
+  result = (int)(arg1)->::Language::unrollVirtualMethods(arg2,arg3,arg4,*arg5,arg6);
   jresult = result; 
   
   
@@ -2904,7 +2904,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorConstructor (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorConstructor(arg2);
+  result = (int)(arg1)->::Language::classDirectorConstructor(arg2);
   jresult = result; 
   
   
@@ -2931,7 +2931,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorDefaultConstructor (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorDefaultConstructor(arg2);
+  result = (int)(arg1)->::Language::classDirectorDefaultConstructor(arg2);
   jresult = result; 
   
   
@@ -2970,7 +2970,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorMethod (
   
   arg4 = (String *)a_arg4; 
   
-  result = (int)(arg1)->Language::classDirectorMethod(arg2,arg3,arg4);
+  result = (int)(arg1)->::Language::classDirectorMethod(arg2,arg3,arg4);
   jresult = result; 
   
   
@@ -2997,7 +2997,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorConstructors (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorConstructors(arg2);
+  result = (int)(arg1)->::Language::classDirectorConstructors(arg2);
   jresult = result; 
   
   
@@ -3024,7 +3024,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorDestructor (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorDestructor(arg2);
+  result = (int)(arg1)->::Language::classDirectorDestructor(arg2);
   jresult = result; 
   
   
@@ -3051,7 +3051,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorMethods (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorMethods(arg2);
+  result = (int)(arg1)->::Language::classDirectorMethods(arg2);
   jresult = result; 
   
   
@@ -3078,7 +3078,7 @@ DllExport int SWIGSTDCALL Ada_Language_classDirectorDisown (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::classDirectorDisown(arg2);
+  result = (int)(arg1)->::Language::classDirectorDisown(arg2);
   jresult = result; 
   
   
@@ -3105,7 +3105,7 @@ DllExport int SWIGSTDCALL Ada_Language_validIdentifier (
   
   arg2 = (String *)a_arg2; 
   
-  result = (int)(arg1)->Language::validIdentifier(arg2);
+  result = (int)(arg1)->::Language::validIdentifier(arg2);
   jresult = result; 
   
   
@@ -3144,7 +3144,7 @@ DllExport int SWIGSTDCALL Ada_Language_addSymbol__SWIG_0 (
   
   arg4 = (const_String_or_char_ptr)a_arg4; 
   
-  result = (int)(arg1)->Language::addSymbol((String const *)arg2,(Node const *)arg3,arg4);
+  result = (int)(arg1)->::Language::addSymbol((String const *)arg2,(Node const *)arg3,arg4);
   jresult = result; 
   
   
@@ -3216,7 +3216,7 @@ DllExport int SWIGSTDCALL Ada_Language_addInterfaceSymbol__SWIG_0 (
   
   arg4 = (const_String_or_char_ptr)a_arg4; 
   
-  result = (int)(arg1)->Language::addInterfaceSymbol((String const *)arg2,arg3,arg4);
+  result = (int)(arg1)->::Language::addInterfaceSymbol((String const *)arg2,arg3,arg4);
   jresult = result; 
   
   
@@ -3268,7 +3268,7 @@ DllExport void SWIGSTDCALL Ada_Language_dumpSymbols (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::dumpSymbols();
+  (arg1)->::Language::dumpSymbols();
   
   
 }
@@ -3297,7 +3297,7 @@ DllExport void* SWIGSTDCALL Ada_Language_symbolLookup__SWIG_0 (
   
   arg3 = (const_String_or_char_ptr)a_arg3; 
   
-  result = (Node *)(arg1)->Language::symbolLookup((String const *)arg2,arg3);
+  result = (Node *)(arg1)->::Language::symbolLookup((String const *)arg2,arg3);
   jresult = (void*) result;
   
   
@@ -3351,7 +3351,7 @@ DllExport void* SWIGSTDCALL Ada_Language_symbolAddScope (
   
   arg2 = (const_String_or_char_ptr)a_arg2; 
   
-  result = (Hash *)(arg1)->Language::symbolAddScope(arg2);
+  result = (Hash *)(arg1)->::Language::symbolAddScope(arg2);
   jresult = (void*) result;
   
   
@@ -3378,7 +3378,7 @@ DllExport void* SWIGSTDCALL Ada_Language_symbolScopeLookup (
   
   arg2 = (const_String_or_char_ptr)a_arg2; 
   
-  result = (Hash *)(arg1)->Language::symbolScopeLookup(arg2);
+  result = (Hash *)(arg1)->::Language::symbolScopeLookup(arg2);
   jresult = (void*) result;
   
   
@@ -3405,7 +3405,7 @@ DllExport void* SWIGSTDCALL Ada_Language_symbolScopePseudoSymbolLookup (
   
   arg2 = (const_String_or_char_ptr)a_arg2; 
   
-  result = (Hash *)(arg1)->Language::symbolScopePseudoSymbolLookup(arg2);
+  result = (Hash *)(arg1)->::Language::symbolScopePseudoSymbolLookup(arg2);
   jresult = (void*) result;
   
   
@@ -3474,7 +3474,7 @@ DllExport int SWIGSTDCALL Ada_Language_is_immutable (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::is_immutable(arg2);
+  result = (int)(arg1)->::Language::is_immutable(arg2);
   jresult = result; 
   
   
@@ -3495,7 +3495,7 @@ DllExport void* SWIGSTDCALL Ada_Language_runtimeCode (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (String *)(arg1)->Language::runtimeCode();
+  result = (String *)(arg1)->::Language::runtimeCode();
   jresult = (void*) result;
   
   
@@ -3516,7 +3516,7 @@ DllExport void* SWIGSTDCALL Ada_Language_defaultExternalRuntimeFilename (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (String *)(arg1)->Language::defaultExternalRuntimeFilename();
+  result = (String *)(arg1)->::Language::defaultExternalRuntimeFilename();
   jresult = (void*) result;
   
   
@@ -3553,7 +3553,7 @@ DllExport void SWIGSTDCALL Ada_Language_replaceSpecialVariables (
   
   arg4 = (Parm *)a_arg4; 
   
-  (arg1)->Language::replaceSpecialVariables(arg2,arg3,arg4);
+  (arg1)->::Language::replaceSpecialVariables(arg2,arg3,arg4);
   
   
 }
@@ -3568,7 +3568,7 @@ DllExport void SWIGSTDCALL Ada_Language_enable_cplus_runtime_mode (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::enable_cplus_runtime_mode();
+  (arg1)->::Language::enable_cplus_runtime_mode();
   
   
 }
@@ -3585,7 +3585,7 @@ DllExport int SWIGSTDCALL Ada_Language_cplus_runtime_mode (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (int)(arg1)->Language::cplus_runtime_mode();
+  result = (int)(arg1)->::Language::cplus_runtime_mode();
   jresult = result; 
   
   
@@ -3612,7 +3612,7 @@ DllExport void SWIGSTDCALL Ada_Language_directorLanguage__SWIG_0 (
   arg2 = (int) a_arg2; 
   
   
-  (arg1)->Language::directorLanguage(arg2);
+  (arg1)->::Language::directorLanguage(arg2);
   
   
 }
@@ -3627,7 +3627,7 @@ DllExport void SWIGSTDCALL Ada_Language_directorLanguage__SWIG_1 (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::directorLanguage();
+  (arg1)->::Language::directorLanguage();
   
   
 }
@@ -3642,7 +3642,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_protected_and_private_Members (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::allow_protected_and_private_Members();
+  (arg1)->::Language::allow_protected_and_private_Members();
   
   
 }
@@ -3665,7 +3665,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_directors__SWIG_0 (
   arg2 = (int) a_arg2; 
   
   
-  (arg1)->Language::allow_directors(arg2);
+  (arg1)->::Language::allow_directors(arg2);
   
   
 }
@@ -3680,7 +3680,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_directors__SWIG_1 (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::allow_directors();
+  (arg1)->::Language::allow_directors();
   
   
 }
@@ -3703,7 +3703,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_dirprot__SWIG_0 (
   arg2 = (int) a_arg2; 
   
   
-  (arg1)->Language::allow_dirprot(arg2);
+  (arg1)->::Language::allow_dirprot(arg2);
   
   
 }
@@ -3718,7 +3718,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_dirprot__SWIG_1 (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::allow_dirprot();
+  (arg1)->::Language::allow_dirprot();
   
   
 }
@@ -3741,7 +3741,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_allprotected__SWIG_0 (
   arg2 = (int) a_arg2; 
   
   
-  (arg1)->Language::allow_allprotected(arg2);
+  (arg1)->::Language::allow_allprotected(arg2);
   
   
 }
@@ -3756,7 +3756,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_allprotected__SWIG_1 (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::allow_allprotected();
+  (arg1)->::Language::allow_allprotected();
   
   
 }
@@ -3773,7 +3773,7 @@ DllExport int SWIGSTDCALL Ada_Language_dirprot_mode (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (int)((Language const *)arg1)->Language::dirprot_mode();
+  result = (int)((Language const *)arg1)->::Language::dirprot_mode();
   jresult = result; 
   
   
@@ -3800,7 +3800,7 @@ DllExport int SWIGSTDCALL Ada_Language_need_nonpublic_ctor (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::need_nonpublic_ctor(arg2);
+  result = (int)(arg1)->::Language::need_nonpublic_ctor(arg2);
   jresult = result; 
   
   
@@ -3827,7 +3827,7 @@ DllExport int SWIGSTDCALL Ada_Language_need_nonpublic_member (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)(arg1)->Language::need_nonpublic_member(arg2);
+  result = (int)(arg1)->::Language::need_nonpublic_member(arg2);
   jresult = result; 
   
   
@@ -3852,7 +3852,7 @@ DllExport void SWIGSTDCALL Ada_Language_setSubclassInstanceCheck (
   
   arg2 = (String *)a_arg2; 
   
-  (arg1)->Language::setSubclassInstanceCheck(arg2);
+  (arg1)->::Language::setSubclassInstanceCheck(arg2);
   
   
 }
@@ -3879,7 +3879,7 @@ DllExport void SWIGSTDCALL Ada_Language_setOverloadResolutionTemplates (
   
   arg3 = (String *)a_arg3; 
   
-  (arg1)->Language::setOverloadResolutionTemplates(arg2,arg3);
+  (arg1)->::Language::setOverloadResolutionTemplates(arg2,arg3);
   
   
 }
@@ -3919,7 +3919,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_multiple_input__SWIG_0 (
   arg2 = (int) a_arg2; 
   
   
-  (arg1)->Language::allow_multiple_input(arg2);
+  (arg1)->::Language::allow_multiple_input(arg2);
   
   
 }
@@ -3934,7 +3934,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_multiple_input__SWIG_1 (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::allow_multiple_input();
+  (arg1)->::Language::allow_multiple_input();
   
   
 }
@@ -3957,7 +3957,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_overloading__SWIG_0 (
   arg2 = (int) a_arg2; 
   
   
-  (arg1)->Language::allow_overloading(arg2);
+  (arg1)->::Language::allow_overloading(arg2);
   
   
 }
@@ -3972,7 +3972,7 @@ DllExport void SWIGSTDCALL Ada_Language_allow_overloading__SWIG_1 (
   
   arg1 = (Language *)a_arg1; 
   
-  (arg1)->Language::allow_overloading();
+  (arg1)->::Language::allow_overloading();
   
   
 }
@@ -3989,7 +3989,7 @@ DllExport int SWIGSTDCALL Ada_Language_is_wrapping_class (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (int)((Language const *)arg1)->Language::is_wrapping_class();
+  result = (int)((Language const *)arg1)->::Language::is_wrapping_class();
   jresult = result; 
   
   
@@ -4010,7 +4010,7 @@ DllExport void* SWIGSTDCALL Ada_Language_getCurrentClass (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (Node *)((Language const *)arg1)->Language::getCurrentClass();
+  result = (Node *)((Language const *)arg1)->::Language::getCurrentClass();
   jresult = (void*) result;
   
   
@@ -4031,7 +4031,7 @@ DllExport void* SWIGSTDCALL Ada_Language_getNSpace (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (String *)((Language const *)arg1)->Language::getNSpace();
+  result = (String *)((Language const *)arg1)->::Language::getNSpace();
   jresult = (void*) result;
   
   
@@ -4052,7 +4052,7 @@ DllExport void* SWIGSTDCALL Ada_Language_getClassName (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (String *)((Language const *)arg1)->Language::getClassName();
+  result = (String *)((Language const *)arg1)->::Language::getClassName();
   jresult = (void*) result;
   
   
@@ -4073,7 +4073,7 @@ DllExport void* SWIGSTDCALL Ada_Language_getClassHash (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (Hash *)((Language const *)arg1)->Language::getClassHash();
+  result = (Hash *)((Language const *)arg1)->::Language::getClassHash();
   jresult = (void*) result;
   
   
@@ -4094,7 +4094,7 @@ DllExport void* SWIGSTDCALL Ada_Language_getClassPrefix (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (String *)((Language const *)arg1)->Language::getClassPrefix();
+  result = (String *)((Language const *)arg1)->::Language::getClassPrefix();
   jresult = (void*) result;
   
   
@@ -4115,7 +4115,7 @@ DllExport void* SWIGSTDCALL Ada_Language_getEnumClassPrefix (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (String *)((Language const *)arg1)->Language::getEnumClassPrefix();
+  result = (String *)((Language const *)arg1)->::Language::getEnumClassPrefix();
   jresult = (void*) result;
   
   
@@ -4136,7 +4136,7 @@ DllExport void* SWIGSTDCALL Ada_Language_getClassType (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (String *)((Language const *)arg1)->Language::getClassType();
+  result = (String *)((Language const *)arg1)->::Language::getClassType();
   jresult = (void*) result;
   
   
@@ -4157,7 +4157,7 @@ DllExport int SWIGSTDCALL Ada_Language_is_smart_pointer (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (int)((Language const *)arg1)->Language::is_smart_pointer();
+  result = (int)((Language const *)arg1)->::Language::is_smart_pointer();
   jresult = result; 
   
   
@@ -4206,7 +4206,7 @@ DllExport void* SWIGSTDCALL Ada_Language_makeParameterName__SWIG_0 (
   arg5 = a_arg5 ? true : false; 
   
   
-  result = (String *)((Language const *)arg1)->Language::makeParameterName(arg2,arg3,arg4,arg5);
+  result = (String *)((Language const *)arg1)->::Language::makeParameterName(arg2,arg3,arg4,arg5);
   jresult = (void*) result;
   
   
@@ -4268,7 +4268,7 @@ DllExport unsigned char SWIGSTDCALL Ada_Language_extraDirectorProtectedCPPMethod
   
   arg1 = (Language *)a_arg1; 
   
-  result = (bool)((Language const *)arg1)->Language::extraDirectorProtectedCPPMethodsRequired();
+  result = (bool)((Language const *)arg1)->::Language::extraDirectorProtectedCPPMethodsRequired();
   jresult = result; 
   
   
@@ -4289,7 +4289,7 @@ DllExport int SWIGSTDCALL Ada_Language_nestedClassesSupport (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (Language::NestedClassSupport)((Language const *)arg1)->Language::nestedClassesSupport();
+  result = (Language::NestedClassSupport)((Language const *)arg1)->::Language::nestedClassesSupport();
   jresult = (int) result; 
   
   
@@ -4310,7 +4310,7 @@ DllExport unsigned char SWIGSTDCALL Ada_Language_kwargsSupport (
   
   arg1 = (Language *)a_arg1; 
   
-  result = (bool)((Language const *)arg1)->Language::kwargsSupport();
+  result = (bool)((Language const *)arg1)->::Language::kwargsSupport();
   jresult = result; 
   
   
@@ -4337,7 +4337,7 @@ DllExport unsigned char SWIGSTDCALL Ada_Language_isNonVirtualProtectedAccess (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (bool)((Language const *)arg1)->Language::isNonVirtualProtectedAccess(arg2);
+  result = (bool)((Language const *)arg1)->::Language::isNonVirtualProtectedAccess(arg2);
   jresult = result; 
   
   
@@ -4364,7 +4364,7 @@ DllExport int SWIGSTDCALL Ada_Language_use_naturalvar_mode (
   
   arg2 = (Node *)a_arg2; 
   
-  result = (int)((Language const *)arg1)->Language::use_naturalvar_mode(arg2);
+  result = (int)((Language const *)arg1)->::Language::use_naturalvar_mode(arg2);
   jresult = result; 
   
   

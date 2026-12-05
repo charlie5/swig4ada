@@ -465,7 +465,7 @@ DllExport int* SWIGSTDCALL Ada_vecint_get (
   arg2 = (int) a_arg2; 
   
   
-  result = (int *) &(arg1)->vector< int >::get(arg2);
+  result = (int *) &(arg1)->::vector< int >::get(arg2);
   jresult = (int*) result;
   
   
@@ -500,7 +500,7 @@ DllExport void SWIGSTDCALL Ada_vecint_set (
   arg3 = (int *)a_arg3;
   
   
-  (arg1)->vector< int >::set(arg2,*arg3);
+  (arg1)->::vector< int >::set(arg2,*arg3);
   
   
 }
@@ -600,7 +600,7 @@ DllExport double* SWIGSTDCALL Ada_vecdouble_get (
   arg2 = (int) a_arg2; 
   
   
-  result = (double *) &(arg1)->vector< double >::get(arg2);
+  result = (double *) &(arg1)->::vector< double >::get(arg2);
   jresult = (double*) result;
   
   
@@ -635,7 +635,7 @@ DllExport void SWIGSTDCALL Ada_vecdouble_set (
   arg3 = (double *)a_arg3;
   
   
-  (arg1)->vector< double >::set(arg2,*arg3);
+  (arg1)->::vector< double >::set(arg2,*arg3);
   
   
 }

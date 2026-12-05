@@ -34,6 +34,7 @@ namespace std {
 
     function();
     function(const function&);
+    function(RET (*the_function)(ARGS...));     // Of a function of the program, which is then called.
     ~function();
 
     RET operator()(ARGS...) const;
