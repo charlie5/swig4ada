@@ -1500,7 +1500,8 @@ static int checkpp_id(DOH *s) {
  * 'LIMIT - 1'): operands which are identifiers or numbers, the operators of arithmetic between them, and brackets.
  * checkpp_id keeps out every macro which holds an identifier, as the preprocessor cannot know what the identifier is;
  * the Ada module can, of the literals of an enumeration and of the constants which it has bound, so such a macro is
- * handed on to it. A call, a cast, a type and two operands side by side are no such expression, nor is a macro which
+ * handed on to it. So is one with a cast to a type which is named ('(XML_Bool) 1'), which the module tells from one to
+ * a pointer. A call, a type and two operands side by side are no such expression, nor is a macro which
  * names itself ('#define NAME NAME', beside a literal of that name), nor one which holds a reserved word of C or of
  * C++ ('#define FORCE_INLINE inline'), which the parser would refuse, or a name of the compiler's own.
  * ----------------------------------------------------------------------------- */
@@ -1532,6 +1533,7 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
   int wants_operand = 1;
   int names = 0;
   int ok = 1;
+  int before = 0, before_that = 0, last = 0;	/* The three tokens ahead of this one. */
 
   Scanner_clear(scan);
   Seek(text, 0, SEEK_SET);
@@ -1539,6 +1541,17 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
   while (ok && (c = Scanner_token(scan))) {
     if (c == SWIG_TOKEN_COMMENT || c == SWIG_TOKEN_ENDLINE)
       continue;
+    /* swig4ada: a name alone in brackets, with an operand after it, is the type of a cast ('((XML_Bool) 1)' of expat,
+       '((size_t) (-1))' of libpng): what follows it is its operand. The Ada module makes a constant of such a macro
+       where the name is a type of numbers, and none where it is a pointer ('SQLITE_TRANSIENT'). A sign after the
+       brackets is taken for an operator, as it may be one, and the module tells which it is by what the name is. */
+    if (!wants_operand && before_that == SWIG_TOKEN_LPAREN && before == SWIG_TOKEN_ID && last == SWIG_TOKEN_RPAREN
+        && (c == SWIG_TOKEN_ID || c == SWIG_TOKEN_LPAREN || (c >= SWIG_TOKEN_FLOAT && c <= SWIG_TOKEN_CHAR)
+            || c == SWIG_TOKEN_LONGLONG || c == SWIG_TOKEN_ULONGLONG))
+      wants_operand = 1;
+    before_that = before;
+    before = last;
+    last = c;
     if (wants_operand) {
       if (c == SWIG_TOKEN_ID) {
         if (Equal(Scanner_text(scan), own_name) || is_a_reserved_word(Scanner_text(scan)))

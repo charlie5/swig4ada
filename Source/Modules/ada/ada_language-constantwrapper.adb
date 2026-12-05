@@ -32,13 +32,50 @@ is
    the_sized_Type : c_Type.view;                                          -- The type whose size the value is, where it is one.
 
 
+   function model_Type_of (the_Standard : in c_Expressions.a_standard_Type) return c_Type.view
+   --
+   --  The type of the C model which the standard type is, or null.
+   --
+   is
+      use c_Expressions;
+
+      the_Name : constant String := (case the_Standard
+                                     is
+                                        when a_bool                => "bool",
+                                        when a_char                => "char",
+                                        when a_signed_char         => "signed char",
+                                        when an_unsigned_char      => "unsigned char",
+                                        when a_short               => "short",
+                                        when an_unsigned_short     => "unsigned short",
+                                        when an_int                => "int",
+                                        when an_unsigned_int       => "unsigned int",
+                                        when a_long                => "long",
+                                        when an_unsigned_long      => "unsigned long",
+                                        when a_long_long           => "long long",
+                                        when an_unsigned_long_long => "unsigned long long",
+                                        when a_float               => "float",
+                                        when a_double              => "double",
+                                        when a_long_double         => "long double");
+   begin
+      return (if Self.swig_type_Map_of_c_type.contains (+the_Name) then Self.swig_type_Map_of_c_type.Element (+the_Name)
+                                                                   else null);
+   end model_Type_of;
+
+
+
    function the_Type_of_a_named_Define return c_Type.view
    --
    --  The type of the constant which a '#define' of names is, or null where it is none. One which names a literal of
    --  an enumeration, and no more, is a constant of that enumeration, which a program gives where the enumeration is
    --  asked for. Any other is an 'int' where its value is worked out, as an expression of such literals and of the
-   --  constants of the module is in C. Where a name of it is not known (a function, a type, a variable, or what the
-   --  interface does not show), it is no constant.
+   --  constants of the module is in C. Where a name of it is not known (a function, a variable, or what the interface
+   --  does not show), it is no constant.
+   --
+   --  A name which is a type of numbers is the type of a cast ('#define XML_TRUE ((XML_Bool) 1)' of expat, '#define
+   --  PNG_SIZE_MAX ((size_t) (-1))' of libpng): the constant is then of the type which C gives the whole, and is
+   --  written with the first such name where that is the type ('XML_Bool', for an 'unsigned char'). A cast to any
+   --  other type is none: a pointer is no number ('#define SQLITE_TRANSIENT ((sqlite3_destructor_type) -1)'). (Until
+   --  2026-12-05 a macro with a cast to a named type was no constant, and the core's preprocessor did not hand it on.)
    --
    is
       use type c_Type.a_c_type_Kind;
@@ -90,11 +127,14 @@ is
       end if;
 
       --  Each name of it is one whose value is known: a literal of an enumeration, or a constant which has been
-      --  bound. A name which is a type makes the brackets around it a cast ('#define SQLITE_TRANSIENT
-      --  ((sqlite3_destructor_type) -1)', which is a pointer to a function and no number), and is none.
+      --  bound; or it is a type of numbers, which makes the brackets around it a cast. A name which is any other
+      --  type ('#define SQLITE_TRANSIENT ((sqlite3_destructor_type) -1)', a pointer to a function) is none.
       --
       declare
-         First : Natural := 0;
+         use c_Expressions;
+
+         First    : Natural     := 0;
+         the_Cast : c_Type.view := null;     -- The first type which a cast names.
       begin
          for Each in the_Value'First .. the_Value'Last + 1
          loop
@@ -108,15 +148,38 @@ is
 
             elsif First /= 0
             then
-               if         the_Value (First) not in '0' .. '9'
-                 and then not Self.known_Values.contains (+the_Value (First .. Each - 1))
-               then
-                  return null;
-               end if;
+               declare
+                  the_Name : constant unbounded_String := +the_Value (First .. Each - 1);
+               begin
+                  if         the_Value (First) not in '0' .. '9'
+                    and then not Self.known_Values.contains (the_Name)
+                  then
+                     if         Self.swig_type_Map_of_c_type.contains (the_Name)
+                       and then standard_Type_of (Self.swig_type_Map_of_c_type.Element (the_Name)).Kind = a_known_Type
+                     then
+                        if the_Cast = null
+                        then
+                           the_Cast := Self.swig_type_Map_of_c_type.Element (the_Name);
+                        end if;
+                     else
+                        return null;
+                     end if;
+                  end if;
+               end;
 
                First := 0;
             end if;
          end loop;
+
+         if the_Cast /= null
+         then
+            declare
+               the_whole_Type : constant a_standard_Type := Value_of (Self, the_Value).its_Type;     -- Which raises where it is not worked out.
+            begin
+               return (if standard_Type_of (the_Cast).its_Type = the_whole_Type then the_Cast
+                                                                                else model_Type_of (the_whole_Type));
+            end;
+         end if;
       end;
 
       declare
@@ -370,33 +433,6 @@ is
       the_Declared          : constant a_type_Meaning := standard_Type_of (the_Type);
       as_Given              :          a_Value;
       the_Value             :          a_Value;
-
-      function model_Type_of (the_Standard : in a_standard_Type) return c_Type.view
-      --
-      --  The type of the C model which the standard type is, or null.
-      --
-      is
-         the_Name : constant String := (case the_Standard
-                                        is
-                                           when a_bool                => "bool",
-                                           when a_char                => "char",
-                                           when a_signed_char         => "signed char",
-                                           when an_unsigned_char      => "unsigned char",
-                                           when a_short               => "short",
-                                           when an_unsigned_short     => "unsigned short",
-                                           when an_int                => "int",
-                                           when an_unsigned_int       => "unsigned int",
-                                           when a_long                => "long",
-                                           when an_unsigned_long      => "unsigned long",
-                                           when a_long_long           => "long long",
-                                           when an_unsigned_long_long => "unsigned long long",
-                                           when a_float               => "float",
-                                           when a_double              => "double",
-                                           when a_long_double         => "long double");
-      begin
-         return (if Self.swig_type_Map_of_c_type.contains (+the_Name) then Self.swig_type_Map_of_c_type.Element (+the_Name)
-                                                                      else null);
-      end model_Type_of;
 
    begin
       as_Given := Value_of (Self, to_String (value_Text));     -- Which raises where it is not worked out.
