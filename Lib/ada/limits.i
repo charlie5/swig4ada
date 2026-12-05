@@ -11,10 +11,6 @@
  * the place of this file.
  *
  * 'CHAR_MIN' and 'CHAR_MAX' are not here: a 'char' has a sign on some of the machines of 64 bits, and none on others.
- *
- * SWIG's preprocessor works a conditional out in 'long', with a sign: a number beyond the greatest 'long' is taken for
- * that one, so 'ULONG_MAX' and 'ULLONG_MAX' compare as 'LONG_MAX' does. A test of whether one of them is beyond a number
- * of 32 bits holds as it should; one of them against 'LONG_MAX', or one which shifts them, does not.
  * ----------------------------------------------------------------------------- */
 
 %{

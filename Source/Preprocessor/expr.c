@@ -19,6 +19,7 @@
 
 #include "swig.h"
 #include "preprocessor.h"
+#include <limits.h>		/* swig4ada: for the greatest signed number, below. */
 
 static Scanner *scan = 0;
 
@@ -37,6 +38,15 @@ typedef struct {
    * Otherwise unused.
    */
   String *svalue;
+  /* swig4ada: op == EXPR_VALUE && svalue == NULL: whether the value is unsigned, 'value' then holding its bits.
+   *
+   * C works a conditional out in the widest integer type, signed or unsigned: a number is unsigned where its suffix
+   * says so or where it is beyond the greatest signed number, and an operator whose operands are converted to one
+   * type gives an unsigned result where either is unsigned. Upstream works in 'long' alone, and takes a number
+   * beyond the greatest for that one: 'ULONG_MAX > LONG_MAX' was false, 'ULONG_MAX >> 63' was 0, and '-1 < 0U' was
+   * true, each of which a header may test to choose a type.
+   */
+  int isunsigned;
 } exprval;
 
 #define EXPR_TOP   1
@@ -85,6 +95,19 @@ static void init_precedence(void) {
 
 #define UNARY_OP(token) (((token) == SWIG_TOKEN_NOT) || ((token) == SWIG_TOKEN_LNOT) || ((token) == OP_UMINUS) || ((token) == OP_UPLUS))
 
+/* swig4ada: a shift, of a value which is signed or unsigned. C leaves one undefined where its count is not within
+ * the bits of the value: nothing of the value is then left, but the sign of a signed one which is shifted to the
+ * right. A signed value is shifted to the right with its sign, as GCC does it. */
+static long shifted(long value, long count, int isunsigned, int left) {
+  if (count < 0 || count >= (long) (sizeof(long) * CHAR_BIT))
+    return (!left && !isunsigned && value < 0) ? -1 : 0;
+  if (left)
+    return (long) ((unsigned long) value << count);
+  if (isunsigned)
+    return (long) ((unsigned long) value >> count);
+  return value >> count;
+}
+
 /* Reduce a single operator on the stack */
 /* return 0 on failure, 1 on success */
 static int reduce_op(void) {
@@ -122,12 +145,14 @@ static int reduce_op(void) {
     switch (stack[sp - 1].value) {
     case SWIG_TOKEN_EQUALTO:
       stack[sp - 2].value = (Strcmp(stack[sp - 2].svalue, stack[sp].svalue) == 0);
+      stack[sp - 2].isunsigned = 0;	/* swig4ada. */
       Delete(stack[sp - 2].svalue);
       Delete(stack[sp].svalue);
       sp -= 2;
       break;
     case SWIG_TOKEN_NOTEQUAL:
       stack[sp - 2].value = (Strcmp(stack[sp - 2].svalue, stack[sp].svalue) != 0);
+      stack[sp - 2].isunsigned = 0;	/* swig4ada. */
       Delete(stack[sp - 2].svalue);
       Delete(stack[sp].svalue);
       sp -= 2;
@@ -137,82 +162,114 @@ static int reduce_op(void) {
       return 0;
     }
   } else {
+    /* swig4ada: each operator is worked out as C works it out for values which are signed or unsigned (see
+       'isunsigned' of 'exprval'). 'a' and 'b' are the operands as signed numbers, 'x' and 'y' as unsigned ones, and
+       'u' says that the two are converted to an unsigned type. A sum, a difference and a product are worked out
+       unsigned either way, as their bits are the same and a signed one may not overflow in C. */
+    const long a = (sp >= 2) ? stack[sp - 2].value : 0;
+    const long b = stack[sp].value;
+    const int ua = (sp >= 2) ? stack[sp - 2].isunsigned : 0;
+    const int ub = stack[sp].isunsigned;
+    const int u = ua || ub;
+    const unsigned long x = (unsigned long) a;
+    const unsigned long y = (unsigned long) b;
+
     switch (op_token) {
     case SWIG_TOKEN_STAR:
-      stack[sp - 2].value = stack[sp - 2].value * stack[sp].value;
+      stack[sp - 2].value = (long) (x * y);
+      stack[sp - 2].isunsigned = u;
       sp -= 2;
       break;
     case SWIG_TOKEN_EQUALTO:
-      stack[sp - 2].value = stack[sp - 2].value == stack[sp].value;
+      stack[sp - 2].value = a == b;
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_NOTEQUAL:
-      stack[sp - 2].value = stack[sp - 2].value != stack[sp].value;
+      stack[sp - 2].value = a != b;
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_PLUS:
-      stack[sp - 2].value = stack[sp - 2].value + stack[sp].value;
+      stack[sp - 2].value = (long) (x + y);
+      stack[sp - 2].isunsigned = u;
       sp -= 2;
       break;
     case SWIG_TOKEN_MINUS:
-      stack[sp - 2].value = stack[sp - 2].value - stack[sp].value;
+      stack[sp - 2].value = (long) (x - y);
+      stack[sp - 2].isunsigned = u;
       sp -= 2;
       break;
     case SWIG_TOKEN_AND:
-      stack[sp - 2].value = stack[sp - 2].value & stack[sp].value;
+      stack[sp - 2].value = a & b;
+      stack[sp - 2].isunsigned = u;
       sp -= 2;
       break;
     case SWIG_TOKEN_LAND:
-      stack[sp - 2].value = stack[sp - 2].value && stack[sp].value;
+      stack[sp - 2].value = a && b;
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_OR:
-      stack[sp - 2].value = stack[sp - 2].value | stack[sp].value;
+      stack[sp - 2].value = a | b;
+      stack[sp - 2].isunsigned = u;
       sp -= 2;
       break;
     case SWIG_TOKEN_LOR:
-      stack[sp - 2].value = stack[sp - 2].value || stack[sp].value;
+      stack[sp - 2].value = a || b;
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_XOR:
-      stack[sp - 2].value = stack[sp - 2].value ^ stack[sp].value;
+      stack[sp - 2].value = a ^ b;
+      stack[sp - 2].isunsigned = u;
       sp -= 2;
       break;
     case SWIG_TOKEN_LESSTHAN:
-      stack[sp - 2].value = stack[sp - 2].value < stack[sp].value;
+      stack[sp - 2].value = u ? (x < y) : (a < b);
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_GREATERTHAN:
-      stack[sp - 2].value = stack[sp - 2].value > stack[sp].value;
+      stack[sp - 2].value = u ? (x > y) : (a > b);
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_LTEQUAL:
-      stack[sp - 2].value = stack[sp - 2].value <= stack[sp].value;
+      stack[sp - 2].value = u ? (x <= y) : (a <= b);
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_GTEQUAL:
-      stack[sp - 2].value = stack[sp - 2].value >= stack[sp].value;
+      stack[sp - 2].value = u ? (x >= y) : (a >= b);
+      stack[sp - 2].isunsigned = 0;
       sp -= 2;
       break;
     case SWIG_TOKEN_NOT:
-      stack[sp - 1].value = ~stack[sp].value;
+      stack[sp - 1].value = ~b;
+      stack[sp - 1].isunsigned = ub;
       sp--;
       break;
     case SWIG_TOKEN_LNOT:
-      stack[sp - 1].value = !stack[sp].value;
+      stack[sp - 1].value = !b;
+      stack[sp - 1].isunsigned = 0;
       sp--;
       break;
     case OP_UMINUS:
-      stack[sp - 1].value = -stack[sp].value;
+      stack[sp - 1].value = (long) (0UL - y);
+      stack[sp - 1].isunsigned = ub;
       sp--;
       break;
     case OP_UPLUS:
-      stack[sp - 1].value = stack[sp].value;
+      stack[sp - 1].value = b;
+      stack[sp - 1].isunsigned = ub;
       sp--;
       break;
     case SWIG_TOKEN_SLASH:
-      if (stack[sp].value != 0) {
-        stack[sp - 2].value = stack[sp - 2].value / stack[sp].value;
+      if (b != 0) {
+        /* The least signed number over -1 is beyond the greatest, and stops the program on some machines. */
+        stack[sp - 2].value = u ? (long) (x / y) : (b == -1) ? (long) (0UL - x) : a / b;
+        stack[sp - 2].isunsigned = u;
         sp -= 2;
       } else {
         errmsg = "Division by zero in expression";
@@ -220,8 +277,9 @@ static int reduce_op(void) {
       }
       break;
     case SWIG_TOKEN_PERCENT:
-      if (stack[sp].value != 0) {
-        stack[sp - 2].value = stack[sp - 2].value % stack[sp].value;
+      if (b != 0) {
+        stack[sp - 2].value = u ? (long) (x % y) : (b == -1) ? 0 : a % b;
+        stack[sp - 2].isunsigned = u;
         sp -= 2;
       } else {
         errmsg = "Modulo by zero in expression";
@@ -229,11 +287,13 @@ static int reduce_op(void) {
       }
       break;
     case SWIG_TOKEN_LSHIFT:
-      stack[sp - 2].value = stack[sp - 2].value << stack[sp].value;
+      stack[sp - 2].value = shifted(a, b, ua, 1);	/* Which is of the type of what is shifted. */
+      stack[sp - 2].isunsigned = ua;
       sp -= 2;
       break;
     case SWIG_TOKEN_RSHIFT:
-      stack[sp - 2].value = stack[sp - 2].value >> stack[sp].value;
+      stack[sp - 2].value = shifted(a, b, ua, 0);
+      stack[sp - 2].isunsigned = ua;
       sp -= 2;
       break;
     default:
@@ -323,6 +383,7 @@ int Preprocessor_expr(DOH *s, int *error) {
           stack[sp].value = (long)0;
         }
         stack[sp].svalue = 0;
+        stack[sp].isunsigned = 0;	/* swig4ada. */
         stack[sp].op = EXPR_VALUE;
       } else if ((token == SWIG_TOKEN_INT) || (token == SWIG_TOKEN_UINT) || (token == SWIG_TOKEN_LONG) || (token == SWIG_TOKEN_ULONG)
 		 || (token == SWIG_TOKEN_LONGLONG) || (token == SWIG_TOKEN_ULONGLONG)) {
@@ -330,12 +391,19 @@ int Preprocessor_expr(DOH *s, int *error) {
         /* swig4ada: one which is a 'long long' too ('#if LLONG_MAX > 2147483647LL'), which upstream takes for a syntax
            error, so that the conditional is false, with warning 202. */
         char *c = Char(Scanner_text(scan));
+        /* swig4ada: the number is read unsigned, so that one beyond the greatest signed number keeps its bits, and
+           is unsigned where its suffix says so or where it is such a number. Upstream reads it signed, and takes
+           one which is beyond the greatest for that one. */
+        unsigned long number;
         if (c[0] == '0' && (c[1] == 'b' || c[1] == 'B')) {
           /* strtol() doesn't handle binary constants */
-          stack[sp].value = (long)strtol(c + 2, 0, 2);
+          number = strtoul(c + 2, 0, 2);
         } else {
-          stack[sp].value = (long)strtol(c, 0, 0);
+          number = strtoul(c, 0, 0);
         }
+        stack[sp].value = (long) number;
+        stack[sp].isunsigned = (token == SWIG_TOKEN_UINT) || (token == SWIG_TOKEN_ULONG) || (token == SWIG_TOKEN_ULONGLONG)
+			       || (number > (unsigned long) LONG_MAX);
         stack[sp].svalue = 0;
         stack[sp].op = EXPR_VALUE;
       } else if ((token == SWIG_TOKEN_MINUS) || (token == SWIG_TOKEN_PLUS) || (token == SWIG_TOKEN_LNOT) || (token == SWIG_TOKEN_NOT)) {
@@ -354,6 +422,7 @@ int Preprocessor_expr(DOH *s, int *error) {
       } else if (token == SWIG_TOKEN_ENDLINE) {
       } else if (token == SWIG_TOKEN_STRING) {
         stack[sp].svalue = NewString(Scanner_text(scan));
+        stack[sp].isunsigned = 0;	/* swig4ada. */
         stack[sp].op = EXPR_VALUE;
       } else if (token == SWIG_TOKEN_ID) {
         int next_token = expr_token(scan);
@@ -372,6 +441,7 @@ int Preprocessor_expr(DOH *s, int *error) {
          */
         stack[sp].value = 0;
         stack[sp].svalue = 0;
+        stack[sp].isunsigned = 0;	/* swig4ada. */
         stack[sp].op = EXPR_VALUE;
       } else if (token == SWIG_TOKEN_FLOAT || token == SWIG_TOKEN_DOUBLE || token == SWIG_TOKEN_LONGDOUBLE) {
         errmsg = "Floating point constant in preprocessor expression";
@@ -398,7 +468,20 @@ int Preprocessor_expr(DOH *s, int *error) {
           } else
             goto syntax_error;
         }
-        return stack[sp].value;
+        /* swig4ada: a value which is not zero is given as one where the 'int' of the result would not hold it, and so
+           would be zero: '#if 1L << 32' was false. */
+        return (stack[sp].value != 0 && (int) stack[sp].value == 0) ? 1 : (int) stack[sp].value;
+      }
+      /* swig4ada: the scanner gives a '>>' as two '>' where a '<' stands ahead of it at its depth, as it must where
+         two lists of template arguments end, and upstream then refuses the whole ('#if LEAST < MOST >> 1'), with
+         warning 202. Two of them after a value are a shift: nothing else may follow a '>' there but an operand. */
+      if (token == SWIG_TOKEN_GREATERTHAN) {
+        int next_token = expr_token(scan);
+        if (next_token == SWIG_TOKEN_GREATERTHAN) {
+          token = SWIG_TOKEN_RSHIFT;
+        } else {
+          Scanner_pushtoken(scan, next_token, Scanner_text(scan));
+        }
       }
       /* Token must be an operator */
       switch (token) {
@@ -469,6 +552,7 @@ int Preprocessor_expr(DOH *s, int *error) {
         stack[sp - 1].op = EXPR_VALUE;
         stack[sp - 1].value = stack[sp].value;
         stack[sp - 1].svalue = stack[sp].svalue;
+        stack[sp - 1].isunsigned = stack[sp].isunsigned;	/* swig4ada. */
         sp--;
         break;
       case SWIG_TOKEN_LTEQUALGT:
