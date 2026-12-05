@@ -2525,6 +2525,19 @@ begin
          pass_over ("curl", absent => "libcurl");
       end if;
 
+      --  Likewise zlib, from its headers: a library of C which works in the buffers of its caller, through a
+      --  structure whose members point into them, and which calls functions of Ada for what it reads and writes.
+      --
+      if ada.Directories.exists ("/usr/include/zlib.h")
+      then
+         run ("zlib",
+              use_CPP => False,
+              Options => "-I/usr/include",
+              Library => "z");
+      else
+         pass_over ("zlib", absent => "zlib");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

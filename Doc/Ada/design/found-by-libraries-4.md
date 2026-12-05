@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl
+# Found by binding libraries (4): libcurl, zlib
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -13,3 +13,15 @@ libcurl 8.23 was bound on 2026-12-05 from nine of its headers (`curl/curl.h` and
   - `%include <sys_types.i>`, for `time_t`, and each header by its name, as the core does not follow the `#include` of one in another.
 - Left out, with warnings: `curl_multi_fdset`, which takes an `fd_set`, and the member `addr` of `curl_sockaddr`, a `struct sockaddr`, neither of which the interface shows.
 - A `#define` which names a literal of an enumeration (`#define CURLVERSION_NOW CURLVERSION_TWELFTH`, the name which a program is meant to give) was no constant of the binding, as the core made none of it. It is one since the same day (`constants-and-variables-2.md`), with fifty-eight more of the header, and the tester gives it.
+
+## zlib
+
+zlib 1.3 was bound on 2026-12-05 from `zconf.h` and `zlib.h`: a library of C which works in the buffers of its caller, through a structure whose members point into them and count what is left (`z_stream`), with functions of the program which it calls for what it reads and what it writes (`inflateBack`), sums, and compressed files. Its case is `runtime/zlib` (28 checks): a text is compressed and expanded whole; then through a stream which Ada declares and whose members point into buffers of Ada; a stream is expanded with two functions of Ada, one of which is given a pointer to a pointer to the bytes; and a file is written and read. The binding has 11 specs and 87 functions.
+
+- It found no fault: the binding compiled and ran as it was first generated. It is the first library of which that is so.
+- What the interface file of the case says: `%include <sys_types.i>` for `off_t`, and `zconf.h` ahead of `zlib.h`, as the second is written with the macros of the first.
+- What a program which uses the binding meets:
+  - `deflateInit`, `inflateInit` and their like are macros with arguments, which give the function the version of the header and the size of the structure; no macro with arguments is bound, so a program calls the function itself (`deflateInit_a (the_Stream'Access, Z_BEST_COMPRESSION, ZLIB_VERSION, z_stream.Item'Object_Size / 8)`). The name of the function ends in an underscore in C (`deflateInit_`), which no name of Ada does, and so has an `a` after it;
+  - the handle of a compressed file is an address, and not a pointer to its structure: `known-faults.md`.
+- Left out, with warnings: `gzvprintf`, which takes a list of arguments.
+- Left, in `known-faults.md`: a typedef of a pointer to a structure which is named ahead of the definition of the structure (`typedef struct gzFile_s *gzFile;`) is an address, and so is every pointer to that structure.

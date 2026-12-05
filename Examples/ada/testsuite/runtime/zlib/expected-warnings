@@ -1,0 +1,2 @@
+zlib.h: Warning 861: Unable to bind the type 'va_list', which is not known.
+zlib.h: Warning 861: Unable to bind the function 'gzvprintf', as the type 'va_list' of its parameter 'va' is not known.

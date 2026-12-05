@@ -330,6 +330,10 @@ an enumeration are prefixed (<tt>the_System</tt>), and a class of the name of it
 the package <tt>c_&lt;name&gt;</tt>.
 A member of a structure and a parameter keep their names, and the types which follow them
 are named from <tt>Standard</tt>.
+An underscore where Ada allows none, at the start or the end of a name or after another,
+is given an <tt>a</tt> beside it: <tt>_lead</tt> is <tt>a_lead</tt>, zlib's
+<tt>deflateInit_</tt> is <tt>deflateInit_a</tt>, and FLAC's <tt>FLAC__int32</tt> is
+<tt>FLAC_a_int32</tt>.
 A virtual function keeps its name; one which Ada cannot then tell from another is left
 out, with a warning, and its place among the virtual functions is kept.
 A member function which has the name of a type of its class, but for its case, is prefixed
@@ -606,6 +610,9 @@ of its type (<tt>#define HUGE_VAL 1.0e10000</tt>, which C takes for infinity, or
 <tt>(1e308 * 10)</tt>).
 A <tt>#define</tt> which names something other than a value, such as a type
 (<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>), is no constant.
+Nor is a macro with arguments anything of the binding (<tt>#define deflateInit(strm, level)
+deflateInit_ ((strm), (level), ZLIB_VERSION, (int) sizeof (z_stream))</tt>, of zlib): a
+program calls what the macro calls.
 One which names a literal of an enumeration, and no more, is a constant of that
 enumeration, and one which is an expression of literals and of constants is a number:
 </p>
