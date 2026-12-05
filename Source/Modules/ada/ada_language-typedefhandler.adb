@@ -219,17 +219,18 @@ begin
          Declared         : constant c_Type.view      := (if points_to_a_Class_which_it_declares then Self.demand_c_Type_for (doh_swigType (the_doh_swigType))
                                                                                                  else null);
 
-         --  The enumeration which the typedef names by its keyword ('typedef enum colour colour_t;'), where it does:
-         --  the core leaves the keyword on the type, and the enumeration is entered by its name without it. (Until
-         --  2026-12-05 it was not sought so, and such a typedef was made nowhere. That did no harm while what named it
-         --  was resolved by the core to the enumeration; but a typedef of that typedef, 'typedef colour_t shade_t;',
-         --  was then a structure which is declared and not defined, and so was 'colour_t': a function which took
-         --  either took an address.)
+         --  The type which the typedef names with a keyword or a qualifier, where it is known less those ('typedef enum
+         --  colour colour_t;', 'typedef struct XML_ParserStruct *XML_Parser;' after a declaration of the structure,
+         --  'typedef const int fixed_t;'): the core leaves each on the type, and a type is entered by its name without
+         --  them. (Until 2026-12-05 it was not sought so, and such a typedef was made nowhere: what named it was
+         --  resolved by the core to the type itself, so that the name by which a library gives its principal type,
+         --  'XML_Parser' of expat, was no name of its binding, in C; and a typedef of such a typedef of an enumeration,
+         --  'typedef colour_t shade_t;', was a structure which is declared and not defined, and so was 'colour_t' from
+         --  then on, so that a function which took either took an address.)
          --
          Plain            : constant swig_Type        := +without_all_Qualifiers (to_String (the_swig_Type));
-         the_Enumeration  : constant c_Type.view      := (if         Plain /= the_swig_Type
+         known_as_Plain   : constant c_Type.view      := (if         Plain /= the_swig_Type
                                                             and then Self.swig_type_Map_of_c_type.contains (Plain)
-                                                            and then Self.swig_type_Map_of_c_type.Element  (Plain).ultimate_base_Type.c_type_Kind in c_Type.Enum
                                                           then Self.swig_type_Map_of_c_type.Element (Plain)
                                                           else null);
          Pad              :          SwigType_Pointer with Unreferenced;
@@ -362,10 +363,10 @@ begin
             --
             --  Or a pointer to a class which this typedef declares, by naming it with its keyword.
             --
-            --  Or an enumeration which it names by its keyword.
+            --  Or a type which it names with a keyword or a qualifier.
             --
-            if        Declared        /= null
-              or else the_Enumeration /= null
+            if        Declared       /= null
+              or else known_as_Plain /= null
               or else Self.swig_type_Map_of_c_type.contains (the_swig_Type)
               or else Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (the_swig_Type)))     -- 'std::basic_string<(char)>'.
               or else Self.known_in_another_template_Form (the_swig_Type) /= null
@@ -375,8 +376,8 @@ begin
                declare
                   the_base_Type : constant c_Type.view := (if    Declared /= null
                                                            then  Declared
-                                                           elsif the_Enumeration /= null
-                                                           then  the_Enumeration
+                                                           elsif known_as_Plain /= null
+                                                           then  known_as_Plain
                                                            elsif Self.swig_type_Map_of_c_type.contains (the_swig_Type)
                                                            then  Self.swig_type_Map_of_c_type.Element (the_swig_Type)
                                                            elsif Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (the_swig_Type)))
