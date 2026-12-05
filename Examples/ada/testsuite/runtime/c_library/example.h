@@ -152,3 +152,31 @@ static void   run_task      (void (*task) (void))                        { task 
 
 static int    sum_list      (int count, va_list list)                    { int sum = 0;   while (count-- > 0) sum += va_arg (list, int);   return sum; }
 static int    sum_of        (int count, ...)                             { va_list list;   int sum;   va_start (list, count);   sum = sum_list (count, list);   va_end (list);   return sum; }
+
+
+/* Pointers to the pointer of a structure whose package the declaration can only see a limited view of: a parameter and
+   a result of a pointer to a function which is a member of the structure itself, and a member of a structure which
+   another holds by value. Ada has no name for the pointer which each points to there, so each is an address. (The spec
+   of each named that pointer through the limited view, and did not compile.) */
+
+struct craft { int (*copy) (struct craft** into);   struct craft** (*berth) (struct craft* of);   int tag; };
+
+struct fleet;
+struct pennant { struct fleet** owners;   int rank; };
+struct fleet   { struct pennant mark;   int ships; };
+
+#ifndef SWIG
+static struct craft   the_craft;
+static struct craft*  the_berth = &the_craft;
+static struct fleet   the_fleet;
+static struct fleet*  the_owner = &the_fleet;
+
+static int            craft_copy   (struct craft** into)   { *into = &the_craft;   return 1; }
+static struct craft** craft_berth  (struct craft* of)      { (void) of;   return &the_berth; }
+#endif
+
+static void   craft_fill    (struct craft* c)   { c->copy = craft_copy;   c->berth = craft_berth;   c->tag = 9;   the_craft.tag = 77; }
+static int    copied_tag    (struct craft* c)   { struct craft* copy = 0;   c->copy (&copy);   return copy ? copy->tag : -1; }
+static void   fleet_fill    (struct fleet* f)   { the_fleet.ships = 5;   f->mark.owners = &the_owner;   f->mark.rank = 2;   f->ships = 3; }
+static int    owners_ships  (struct fleet* f)   { return (*f->mark.owners)->ships; }
+static int    size_of_fleet (void)              { return (int) sizeof (struct fleet); }

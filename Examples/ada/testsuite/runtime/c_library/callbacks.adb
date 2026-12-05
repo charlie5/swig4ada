@@ -21,4 +21,14 @@ is
       return 0;
    end open_it;
 
+
+
+   function copy_it (Into : in System.Address) return int
+   is
+      the_Pointer : c_library.craft.Pointer with Import, Address => Into;
+   begin
+      the_Pointer := a_Craft'Access;
+      return 1;
+   end copy_it;
+
 end Callbacks;

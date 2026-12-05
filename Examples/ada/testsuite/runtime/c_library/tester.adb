@@ -10,11 +10,14 @@ with
      c_library.methods,
      c_library.ledger,
      c_library.reader,
+     c_library.craft,
+     c_library.fleet,
 
      Callbacks,
 
      swig,
      interfaces.C.Strings,
+     System,
 
      Checks;
 
@@ -239,6 +242,49 @@ begin
       the_Ledger.by := own_Methods'unchecked_Access;
       check (ledger_place (the_Ledger'unchecked_Access) = 42,      "C calls a function of Ada through a table which Ada made, and is given a structure through a pointer to a pointer");
    end a_table_of_Functions;
+
+   pointers_which_are_Addresses :
+   declare
+      use type craft.Pointer,
+               fleet.Pointer,
+               System.Address;
+
+      the_Craft : aliased craft.Item;
+      the_Copy  : aliased craft.Pointer;
+      the_Fleet : aliased fleet.Item;
+   begin
+      --  The member 'copy' of 'craft' is a pointer to a function which is given a 'craft **', and 'berth' one which
+      --  returns it; 'pennant', which 'fleet' holds by value, has a member which is a 'fleet **'. The package of each
+      --  has only a limited view of that of the structure, which needs the whole of it, and Ada has no name there for
+      --  the pointer which is pointed to: each is an address. (Until 2026-12-05 each was written through the limited
+      --  view, 'access craft.Pointer', and the three specs did not compile. Found beside the tables of SQLite.)
+      --
+      craft_fill (the_Craft'unchecked_Access);
+
+      check (the_Craft.copy (the_Copy'Address) = 1,                "a function of C is called through a member, with the address of a pointer to its own structure");
+      check (the_Copy /= null and then the_Copy.tag = 77,          "which it sets");
+
+      declare
+         the_Berth : craft.Pointer with Import, Address => the_Craft.berth (the_Craft'unchecked_Access);
+      begin
+         check (the_Berth = the_Copy,                              "one which returns such an address gives that of the pointer");
+      end;
+
+      Callbacks.a_Craft.tag := 123;
+      the_Craft.copy        := Callbacks.copy_it'Access;
+      check (copied_tag (the_Craft'unchecked_Access) = 123,        "C calls a function of Ada of that type, which sets the pointer at the address");
+
+      fleet_fill (the_Fleet'unchecked_Access);
+      check (fleet.Item'Object_Size / 8 = Integer (size_of_fleet), "a structure which holds one with such a member has the size of C");
+      check (the_Fleet.mark.rank = 2 and the_Fleet.ships = 3,      "the members beside it are where C has them");
+      check (the_Fleet.mark.owners /= System.null_Address and owners_ships (the_Fleet'unchecked_Access) = 5,
+                                                                   "and the member is the address which C set");
+      declare
+         the_Owner : fleet.Pointer with Import, Address => the_Fleet.mark.owners;
+      begin
+         check (the_Owner /= null and then the_Owner.ships = 5,    "at which Ada reads the pointer");
+      end;
+   end pointers_which_are_Addresses;
 
    --  'sum_list' takes a 'va_list', which Ada has no type for. (Until 2026-12-05 its function in the wrapper assigned
    --  the list, which C does not allow, and the wrapper did not compile. Found by 'sqlite3_vmprintf' of SQLite.)

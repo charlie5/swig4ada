@@ -1,9 +1,11 @@
 with
      c_library.ledger,
      c_library.reader,
+     c_library.craft,
 
      swig,
-     interfaces.C;
+     interfaces.C,
+     System;
 
 package Callbacks
 --
@@ -26,5 +28,14 @@ is
    --
    -- A function of a table of functions which Ada makes: it gives 'the_Reader', at the place 42, through the
    -- pointer to a pointer which C hands it.
+
+
+   a_Craft : aliased c_library.craft.Item;     -- Which 'copy_it' gives.
+
+   function copy_it (Into : in System.Address) return int
+     with Convention => C;
+   --
+   -- A function of the type of the member 'copy' of 'craft', whose parameter is a pointer to a pointer to a 'craft'
+   -- and so an address: it sets the pointer at that address to 'a_Craft'.
 
 end Callbacks;
