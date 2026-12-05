@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib, libpng
+# Found by binding libraries (4): libcurl, zlib, libpng, expat
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -43,3 +43,17 @@ libpng 1.6 was bound on 2026-12-05 from `pnglibconf.h`, `pngconf.h` and `png.h`:
   - an error of the full interface goes to a function which must not return, and libpng's own leaves by `longjmp`, to where the program called `setjmp`. Ada has neither, and `png_set_longjmp_fn` is left out with its type: a program of Ada uses the simpler interface, which returns its errors, or gives the full one input which it has checked. (An exception of Ada which is raised in such a function would pass through the frames of the library, which were not compiled for that.)
   - `PNG_IMAGE_SIZE` and the other macros with arguments are not bound; a program works the size out itself.
 - Left out, with warnings: `png_set_longjmp_fn`, and the type of the function which it takes.
+
+## expat
+
+expat 2 was bound on 2026-12-05 from `expat_external.h` and `expat.h`: a library of C which does all of its work by calling functions of the program, each with a pointer which the program gave it, and which takes its storage from functions of the program where a structure gives them. Its case is `runtime/expat` (22 checks). Functions of Ada are told of elements with their attributes (an array of strings which a null ends), of text which no nul ends, of a comment and an instruction, each with the address of a record of Ada; one of them stops the parser, which the program resumes; one describes an encoding which the parser does not know, in a structure of the library with an array of 256 numbers; one reads the declaration of an element from a tree of structures, each with a pointer to an array of its children; the parser reads from a buffer of its own which Ada fills; and a parser takes and gives back its storage through three functions of Ada, which a structure names. The binding has 30 specs and 79 functions.
+
+- The binding compiled and ran as it was first generated, as that of zlib did.
+- The name by which a program knows its parser, `XML_Parser`, was no name of the binding: it is `typedef struct XML_ParserStruct *XML_Parser;`, after a declaration of the structure, and in C a typedef which names a known type with a keyword was made nowhere. It is a package now, as in C++ (`types-and-templates.md`).
+- What the interface file of the case says: the two headers by name, and no more.
+- What a program which uses the binding meets:
+  - `XML_TRUE` and `XML_FALSE` are casts of numbers (`((XML_Bool) 1)`), of which no constant is made: a program gives 1 and 0 (`known-faults.md`);
+  - `XML_GetUserData` is a macro with an argument, and is not bound; each handler is given the pointer;
+  - the literal `XML_PARSING` of the enumeration `XML_Parsing` is `the_XML_PARSING`, as Ada does not tell the two names apart;
+  - text comes to its handler with a length and no nul (`Value (the_Text, Length)`), and the attributes as a pointer to an array of strings (`swig.Pointers.C_chars_ptr_Pointers.Value`);
+  - a handler which is called for an empty element (`<b/>`) is followed by the one for its end before the parser is stopped, as expat calls the two together.

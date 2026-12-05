@@ -745,6 +745,8 @@ An enumeration which names its underlying type (<tt>enum Small : unsigned char</
 given the size of that type.
 A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t;</tt> is
 <tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
+A typedef of a number is a subtype likewise, whether or not it is constant (<tt>typedef const
+int fixed_t;</tt>), with a pointer and an array type of its own.
 </p>
 
 <p>
@@ -825,6 +827,10 @@ it is of the size of an address, and where the structure is defined further on t
 is the pointer to its record, through which a member is read
 (<tt>typedef struct gzFile_s *gzFile;</tt> of zlib is <tt>zlib.gzFile.Item</tt>, a
 <tt>zlib.gzFile_s.Pointer</tt>).
+A typedef of a structure, or of a pointer to one, has a package of its own, whose
+<tt>Item</tt> is a subtype of the record or of the pointer: <tt>typedef struct
+XML_ParserStruct *XML_Parser;</tt> of expat is <tt>expat.XML_Parser.Item</tt>, by which its
+functions are written.
 A pointer to a type which the interface does not show at all (<tt>typedef FILE
 *stream;</tt>, with no declaration of <tt>FILE</tt>) is an address.
 A function which takes or returns such a structure itself, and not a pointer to it, is

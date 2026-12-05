@@ -2552,6 +2552,19 @@ begin
          pass_over ("png", absent => "libpng");
       end if;
 
+      --  Likewise expat, from its headers: a library of C which does all of its work by calling functions of the
+      --  program, and which takes its storage from functions of the program where a structure gives them.
+      --
+      if ada.Directories.exists ("/usr/include/expat.h")
+      then
+         run ("expat",
+              use_CPP => False,
+              Options => "-I/usr/include",
+              Library => "expat");
+      else
+         pass_over ("expat", absent => "expat");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

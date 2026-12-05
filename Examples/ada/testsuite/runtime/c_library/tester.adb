@@ -17,6 +17,8 @@ with
      c_library.reel_s,
      c_library.vault,
      c_library.holder,
+     c_library.probe,
+     c_library.reel_t,
      c_library.Pointers,
 
      Callbacks,
@@ -370,6 +372,25 @@ begin
       --
       check (darker (PALE) = MIDDLING and palest = PALE and tint_number (darker (MIDDLING)) = 2,
                                                                    "a typedef of an enumeration which is named by its keyword, and a typedef of that, are the enumeration");
+
+      --  'probe' is 'typedef struct probe_s *probe;' after 'struct probe_s;', 'reel_t' is 'typedef struct reel_s
+      --  reel_t;' after the structure, and 'steady_t' is 'typedef const int steady_t;'. (Until 2026-12-05 none of
+      --  the three was a type of the binding: what named each was written with the type which it stands for. Found
+      --  by 'XML_Parser' of expat, the name by which a program knows its parser.)
+      --
+      declare
+         use type c_library.Pointers.probe_s_Pointer;
+
+         the_Probe : constant probe .Item := probe_at;
+         a_Reel    : aliased  reel_t.Item := reel_t_made (8, 9);
+         Steady    : constant steady_t    := steadied (41);
+      begin
+         check (the_Probe /= null and then probe_depth (the_Probe) = 12,
+                                                                   "a typedef of a pointer to a structure which is declared ahead is a type of the binding, which functions give and take");
+         check (a_Reel.have = 8 and reel_t_place (a_Reel'unchecked_Access) = 9 and reel_have (a_Reel'unchecked_Access) = 8,
+                                                                   "a typedef of a structure by its keyword is the structure, which a function returns whole, and a pointer to either is one to the other");
+         check (Steady = 42,                                       "and a typedef of a number which is constant is that number");
+      end;
    end handles;
 
    --  'sum_list' takes a 'va_list', which Ada has no type for. (Until 2026-12-05 its function in the wrapper assigned

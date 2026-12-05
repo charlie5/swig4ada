@@ -258,3 +258,26 @@ typedef tint_t    hue_t;
 static tint_t darker      (tint_t t)      { return t == DEEP ? DEEP : (tint_t) (t + 1); }
 static hue_t  palest      (void)          { return PALE; }
 static int    tint_number (enum tint t)   { return (int) t; }
+
+
+/* A typedef which names a type that is declared already, with its keyword or with a qualifier, is a typedef of that
+   type, and what names the typedef is written with it. (The core leaves the keyword and the qualifier on the type, so
+   the module did not find it, and made no type for the typedef: what named it was written with the type itself, and
+   the name by which a library gives its principal type, 'XML_Parser' of expat, was no name of its binding.) */
+
+struct probe_s;
+
+typedef struct probe_s *probe;          /* A pointer to a structure which is declared ahead, and defined in no header. */
+typedef struct reel_s   reel_t;         /* A structure which is defined above. */
+typedef const int       steady_t;       /* A number which is constant. */
+
+#ifndef SWIG
+struct probe_s { int depth; };
+static struct probe_s the_probe = { 12 };
+#endif
+
+static probe    probe_at     (void)                { return &the_probe; }
+static int      probe_depth  (probe p)             { return p->depth; }
+static int      reel_t_place (const reel_t* r)     { return r->place; }
+static reel_t   reel_t_made  (int have, int place) { reel_t r;   r.have = have;   r.place = place;   return r; }
+static steady_t steadied     (steady_t s)          { return s + 1; }
