@@ -316,6 +316,12 @@ begin
                                                                    "a parameter of the name of the module, ahead of one of a typedef of the module");
    end names_which_would_hide_a_Package;
 
+   --  'STATE_AT_START' is '#define STATE_AT_START STOPPED'. (Until 2026-12-05 the core dropped a macro which names a
+   --  literal, with no warning.)
+   --
+   check (STATE_AT_START = STOPPED and advance (STATE_AT_START) = STATE_WHEN_BUSY,
+                                                                   "a macro which names a literal of an enumeration is a constant of it, which a function takes");
+
    --  'sum_list' takes a 'va_list', which Ada has no type for. (Until 2026-12-05 its function in the wrapper assigned
    --  the list, which C does not allow, and the wrapper did not compile. Found by 'sqlite3_vmprintf' of SQLite.)
    --

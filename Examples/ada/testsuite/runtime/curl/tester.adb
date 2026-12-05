@@ -71,10 +71,10 @@ begin
    --
    declare
       the_Version : constant String := Value (curl_version);
-      --  ('CURLVERSION_NOW', the name which a program is meant to give, is a '#define' of a literal of the
-      --  enumeration, which the core does not make a constant of: the first literal serves for what is read here.)
+      --  'CURLVERSION_NOW', the name which a program is meant to give, is a '#define' of a literal of the enumeration,
+      --  and so a constant of it. (Until 2026-12-05 the core dropped it, and a program gave the literal itself.)
       --
-      the_Info    : constant curl.curl_version_info_data.Pointer := curl_version_info (CURLVERSION_FIRST);
+      the_Info    : constant curl.curl_version_info_data.Pointer := curl_version_info (CURLVERSION_NOW);
    begin
       check (the_Version'Length > 8 and then the_Version (1 .. 8) = "libcurl/",
                                                                     "the version of the library is a string");

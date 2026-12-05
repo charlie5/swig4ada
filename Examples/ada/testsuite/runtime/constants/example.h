@@ -183,3 +183,21 @@ inline unsigned long c_seven_ul  ()   { return SEVEN_UL; }
 inline int constexpr one_more (int number)   { return number + 1; }
 
 static int constexpr after_its_type = 7;
+
+
+/* A '#define' whose value is an expression of names. One which names a literal of an enumeration, and no more, is a
+   constant of that enumeration; an expression of literals, and of constants, is a number; and one which names a
+   function, a type or a reserved word is no constant, and is not warned of. (The preprocessor of the core keeps out
+   every macro which holds a name, as it cannot know what the name is: libcurl's 'CURLVERSION_NOW', which a program
+   is meant to give, was no constant of the binding.) */
+
+#define USUAL_LEVEL       Middle
+#define HIGHEST_LEVEL     (Top)
+#define READ_AND_WRITE    (Read | Write)
+#define ABOVE_THE_TOP     (Top + 1)
+#define TWICE_THE_FIVE    (2 * anonymous_five)
+
+#define level_of          level_number             // A function.
+#define Level_type        Level                    // A type.
+#define level_inline      inline                   // A reserved word.
+#define AS_A_LEVEL        ((Level) -1)             // A cast.

@@ -202,3 +202,11 @@ static int           interfaces     (int count)                  { return count 
 static enum standing standing_after (enum standing s)            { return s == Ada ? Standard : Ada; }
 static void          keeper_fill    (struct keeper* k, struct Node* n)   { k->interfaces = 1;   k->system = n;   k->c_library = 2;   k->standing = Standard;   k->place = 4; }
 static off_t         keeper_take    (int c_library, struct keeper* k, off_t place)   { return c_library + k->c_library + place; }
+
+
+/* A '#define' which names a literal of an enumeration is a constant of that enumeration, in C as in C++; one which
+   names a function is none. */
+
+#define STATE_AT_START    STOPPED
+#define STATE_WHEN_BUSY   RUNNING
+#define state_after       advance

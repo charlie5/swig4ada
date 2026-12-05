@@ -606,6 +606,26 @@ of its type (<tt>#define HUGE_VAL 1.0e10000</tt>, which C takes for infinity, or
 <tt>(1e308 * 10)</tt>).
 A <tt>#define</tt> which names something other than a value, such as a type
 (<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>), is no constant.
+One which names a literal of an enumeration, and no more, is a constant of that
+enumeration, and one which is an expression of literals and of constants is a number:
+</p>
+
+<div class="code"><pre>
+enum Level { Low = -1, Middle, High = 10, Top };
+enum Flags { Read = 1, Write = 2, Execute = 4 };
+
+#define USUAL_LEVEL     Middle
+#define READ_AND_WRITE  (Read | Write)
+</pre></div>
+
+<div class="targetlang"><pre>
+USUAL_LEVEL    : aliased constant shapes.Level := shapes.Level'Enum_Val (0);
+READ_AND_WRITE : constant := 3;
+</pre></div>
+
+<p>
+A literal which such a macro names through its scope (<tt>Colour::Red</tt>) is not followed,
+and the macro is no constant.
 </p>
 
 <p>

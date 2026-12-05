@@ -259,5 +259,20 @@ begin
       check (after_its_type = 7,                                      "and a constant which is written so has its value");
    end a_constexpr_which_follows_its_Type;
 
+   defines_of_Names :
+   declare
+      use type constants.Level;
+   begin
+      --  'USUAL_LEVEL' is '#define USUAL_LEVEL Middle', a macro which names a literal of an enumeration. (Until
+      --  2026-12-05 the preprocessor of the core dropped each macro which holds a name, with no warning, so none of
+      --  these five was a constant. Found by 'CURLVERSION_NOW' of libcurl.)
+      --
+      check (USUAL_LEVEL = Middle and level_number (USUAL_LEVEL) = 0, "a macro which names a literal of an enumeration is a constant of that enumeration");
+      check (HIGHEST_LEVEL = Top,                                     "and so is one which names it within brackets");
+      check (READ_AND_WRITE = 3,                                      "an expression of two literals is a number");
+      check (ABOVE_THE_TOP = 12,                                      "and so is one of a literal and a number");
+      check (TWICE_THE_FIVE = 10,                                     "and one of a literal of an enumeration which has no name");
+   end defines_of_Names;
+
    finish;
 end Tester;
