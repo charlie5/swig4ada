@@ -191,6 +191,36 @@ is
    end is_not_shown;
 
 
+   function what_declares (Name : in String) return String
+   --
+   --  What to add to the warning of a type which is not known, where it is an integer type of the C library that a
+   --  file of SWIG's library declares: those of POSIX ('Lib/ada/sys_types.i'), and those of <stdint.h> which are of no
+   --  fixed width (upstream's 'stdint.i'). The module knows the types of a fixed width, 'size_t', 'ptrdiff_t' and the
+   --  two of the size of an address of itself, and no other. (2026-12-05: 'off_t' of FLAC's 'metadata.h' was warned
+   --  of as any type which the interface does not show, and nothing said how it is shown.)
+   --
+   is
+      function begins_with (Prefix : in String) return Boolean
+      is (         Name'Length > Prefix'Length
+          and then Name (Name'First .. Name'First + Prefix'Length - 1) = Prefix);
+   begin
+      if Name in   "off_t" | "ssize_t" | "pid_t" | "uid_t" | "gid_t"   | "mode_t"
+                 | "dev_t" | "ino_t"   | "blkcnt_t" | "clock_t" | "time_t" | "clockid_t"
+      then
+         return " '%include <sys_types.i>' declares it.";
+
+      elsif     Name in "intmax_t" | "uintmax_t"
+        or else begins_with ("int_fast")  or else begins_with ("uint_fast")
+        or else begins_with ("int_least") or else begins_with ("uint_least")
+      then
+         return " '%include <stdint.i>' declares it.";
+      end if;
+
+      return "";
+   end what_declares;
+
+
+
    function kept_What (the_Member : in c_Variable.view) return String
    is (case the_Member.kept_as
        is
@@ -223,7 +253,8 @@ is
                if          (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')      -- Not a pointer to, or an array of, such a type,
                  and then not smart_Pointer (SwigType_Pointer (to_Doh (to_String (Each.Name)))).is_One     -- which would say the same again, nor a smart
                then                                                                                        -- pointer, of which a member is kept as storage.
-                  c_Declarable.warn (Each, not_Bound, "Unable to bind the type '" & to_String (Each.Name) & "', which is not known.");
+                  c_Declarable.warn (Each, not_Bound,   "Unable to bind the type '" & to_String (Each.Name) & "', which is not known."
+                                                      & what_declares (to_String (Each.Name)));
                else
                   dlog ("Unable to bind unknown C type: " & Each.Name);
                end if;
