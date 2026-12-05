@@ -198,6 +198,15 @@ is
          function is_Taken (the_Name : in unbounded_String) return Boolean
          is
          begin
+            --  The name of the module, or of another package which the specs name by, is taken too: a type of that name
+            --  would hide the package ('typedef void CURL;', in a module 'curl'). (Until 2026-12-05 it was given the
+            --  name, and no spec of the module compiled. Found by libcurl.)
+            --
+            if the_Package.hides_a_Package (to_String (the_Name))
+            then
+               return True;
+            end if;
+
             for Each of the_Package.Types
             loop
                if to_Lower (to_String (Each.Name)) = to_Lower (to_String (the_Name))
@@ -1172,6 +1181,7 @@ is
                                        if        to_Lower (to_String (the_Name)) = to_Lower (to_String (new_ada_Enumeration.Name))
                                          or else (for some each_Type of the_declaration_Package.Types
                                                   => to_Lower (to_String (each_Type.Name)) = to_Lower (to_String (the_Name)))
+                                         or else the_declaration_Package.hides_a_Package (to_String (the_Name))     -- Or from that of the module.
                                        then
                                           return "the_" & the_Name;
                                        else
@@ -1813,9 +1823,13 @@ is
                                     --  C is case sensitive, so a member function may differ only in case from a type which is
                                     --  declared in the class (a function 'mode' and a typedef 'Mode'). The function is prefixed.
                                     --
-                                    if (for some Each of the_ada_Record.declaration_Package.Types
-                                        =>   ada.Characters.handling.to_Lower (to_String (Each.Name))
-                                           = ada.Characters.handling.to_Lower (to_String (the_ada_subProgram.Name)))
+                                    --  So is one which has the name of the module, or of another package which the spec names
+                                    --  by, which it would hide (2026-12-05).
+                                    --
+                                    if        (for some Each of the_ada_Record.declaration_Package.Types
+                                               =>   ada.Characters.handling.to_Lower (to_String (Each.Name))
+                                                  = ada.Characters.handling.to_Lower (to_String (the_ada_subProgram.Name)))
+                                      or else the_ada_Record.declaration_Package.hides_a_Package (to_String (the_ada_subProgram.Name))
                                     then
                                        the_ada_subProgram.Name := "the_" & the_ada_subProgram.Name;
                                     end if;
@@ -2110,6 +2124,15 @@ is
                   the_ada_subProgram : constant ada_subProgram.view := Self.to_ada_subProgram (the_c_Function);
                begin
                   the_ada_subProgram.Parameters := Self.to_ada_Parameters (the_c_Function.Parameters);
+
+                  --  A function which has the name of the module, or of another package which the spec names by ('int
+                  --  system (const char*);'), would hide that package: it is prefixed. (Until 2026-12-05 it was not, and
+                  --  the spec did not compile.)
+                  --
+                  if Result.Package_binding.hides_a_Package (to_String (the_ada_subProgram.Name))
+                  then
+                     the_ada_subProgram.Name := "the_" & the_ada_subProgram.Name;
+                  end if;
 
                   tell_apart_by_more_than_Case (the_ada_subProgram, in_Package => Result.Package_binding);
                   Result.Package_binding.add (the_ada_subProgram);

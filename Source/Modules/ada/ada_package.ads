@@ -111,6 +111,15 @@ is
    --  The modeled cpp_class_Type for the c++ class which the 'Self' ada_Package models.
    --  Returns 'null' when 'Self' does not model a c++ class.
 
+   function  hides_a_Package            (Self : access Item;   Name : in String)   return Boolean;
+   --
+   --  Whether a declaration of the name, in the package, would hide a package by which its spec names what it uses:
+   --  that of the module itself (or of the namespace which the module is within, which the names of its packages begin
+   --  with), 'interfaces', 'swig', 'system', 'ada' or 'standard'. C tells names apart by their case, and Ada does not,
+   --  so a module 'curl' may declare a type 'CURL', and a library of C a function 'system': within the package, and its
+   --  children, nothing could then be named through the package which is hidden ('curl.Pointers', 'system.Address').
+   --  What has such a name is given another, as what has the name of another declaration is.
+
    function  has_a_plain_Pointer        (Self : access Item)                return Boolean;
    --
    --  Whether the pointer type of the class of the package is a plain access type: that of a class which C++

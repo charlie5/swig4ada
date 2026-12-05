@@ -356,6 +356,27 @@ is
 
 
 
+   function hides_a_Package (Self : access Item;   Name : in String) return Boolean
+   is
+      the_Name : constant String := to_Lower (Name);
+      the_Root : access Item     := Self;
+   begin
+      if the_Name in "interfaces" | "swig" | "system" | "ada" | "standard"
+      then
+         return True;
+      end if;
+
+      while      the_Root.Parent /= null
+        and then the_Root.Parent.Name /= "standard"
+      loop
+         the_Root := the_Root.Parent;
+      end loop;
+
+      return to_Lower (to_String (the_Root.Name)) = the_Name;
+   end hides_a_Package;
+
+
+
    function has_a_plain_Pointer (Self : access Item) return Boolean
    is
    begin

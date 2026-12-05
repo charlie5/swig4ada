@@ -909,6 +909,25 @@ is
                         end if;
                      end if;
 
+                     --  A member hides a package of its name from its own declaration to the end of the record: its type,
+                     --  and that of each member after it, is named from 'Standard' where it is of such a package ('int
+                     --  refCount;' ahead of a pointer to a class, in a module 'refcount'; a member 'interfaces' which is an
+                     --  'int'), as the type of a parameter is. The member keeps its name. (Until 2026-12-05 the type was
+                     --  named as any other, and the spec did not compile.)
+                     --
+                     declare
+                        the_type_Name : constant String  := to_String (type_Name);
+                        Dot           : constant Natural := ada.Strings.fixed.Index (the_type_Name, ".");
+                     begin
+                        if         Dot > 1
+                          and then (for some Before in 1 .. Each
+                                    =>   to_Lower (to_String (Self.Components (Before).Name))
+                                       = to_Lower (the_type_Name (the_type_Name'First .. Dot - 1)))
+                        then
+                           type_Name := "standard." & type_Name;
+                        end if;
+                     end;
+
                      append (the_Source,  NL & "         " & the_Component.Name  & " : " & type_Modifier & " " & type_Name);
 
 
@@ -1638,9 +1657,16 @@ is
                   --  (Until 2026-11-28 only the parameter's own name was asked of, so 'do_op (x : in int; op : in
                   --  x.Operation)', of a module 'x', did not compile.)
                   --
+                  --  The package is that of the type as it is written, or of what that is a subtype of: a typedef of a
+                  --  number is named by the package which declares it ('curl.curl_off_t'), and not by that of the number.
+                  --  (Until 2026-12-05 the second alone was asked of, so 'curl_ws_send (CURL *curl, ..., curl_off_t
+                  --  fragsize, ...)', of a module 'curl', did not compile. Found by libcurl.)
+                  --
                   if (for some Index in all_Parameters.first_Index .. ada_Parameter.Vectors.to_Index (Cursor)
-                      => declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
-                                                                              the_Parameter.my_Type.resolved_Type))
+                      =>        declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
+                                                                                     the_Parameter.my_Type.resolved_Type)
+                        or else declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
+                                                                                     the_Parameter.my_Type))
                   then
                      if namespace_Prefix = ""
                      then
@@ -1791,7 +1817,8 @@ is
 
             if        declaration_Package.type_name_needs_Standard_prefix ("",  Self.return_Type.resolved_Type)
               or else (for some Each of all_Parameters     -- A parameter hides a package of its name in the result too.
-                       => declaration_Package.type_name_needs_Standard_prefix (to_String (Each.Name),  Self.return_Type.resolved_Type))
+                       =>        declaration_Package.type_name_needs_Standard_prefix (to_String (Each.Name),  Self.return_Type.resolved_Type)
+                         or else declaration_Package.type_name_needs_Standard_prefix (to_String (Each.Name),  Self.return_Type))
             then
                if namespace_Prefix = ""
                then
@@ -2293,6 +2320,14 @@ is
       is
          the_Name : constant String := to_String (to_ada_Identifier (the_Variable.Name));
       begin
+         --  So is one which has the name of the module, or of another package which the spec names by, which it would
+         --  hide ('#define SHAPE 4', in a module 'shape'; 2026-12-05).
+         --
+         if the_Package.hides_a_Package (the_Name)
+         then
+            return "the_" & the_Name;
+         end if;
+
          for each_Subprogram of all_Subprograms
          loop
             if to_Lower (to_String (each_Subprogram.Name)) = to_Lower (the_Name)
