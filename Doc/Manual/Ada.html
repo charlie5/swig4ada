@@ -208,6 +208,11 @@ SWIG's parser does not read GCC's attributes, which a library's headers may put 
 of their own (<tt>__attribute__((visibility("default")))</tt>); an interface file makes them
 nothing for SWIG's reading with <tt>#define __attribute__(x)</tt>, which changes nothing of
 what the wrapper includes.
+SWIG does not follow an <tt>#include</tt>, so an interface file names each header of a
+library with <tt>%include</tt>, each after those whose types it uses.
+A header may hold nothing unless a macro is defined which the library defines where it
+includes that header itself (<tt>tree.h</tt> of libxml2, and <tt>XML_TREE_INTERNALS</tt>); the
+interface file then defines the macro ahead of the header, and takes it away after.
 </p>
 
 <H3><a name="Ada_compiling">41.2.3 Compiling and linking</a></H3>

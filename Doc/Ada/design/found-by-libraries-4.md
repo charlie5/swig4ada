@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib, libpng, expat
+# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -57,3 +57,21 @@ expat 2 was bound on 2026-12-05 from `expat_external.h` and `expat.h`: a library
   - the literal `XML_PARSING` of the enumeration `XML_Parsing` is `the_XML_PARSING`, as Ada does not tell the two names apart;
   - text comes to its handler with a length and no nul (`Value (the_Text, Length)`), and the attributes as a pointer to an array of strings (`swig.Pointers.C_chars_ptr_Pointers.Value`);
   - a handler which is called for an empty element (`<b/>`) is followed by the one for its end before the parser is stopped, as expat calls the two together.
+
+## libxml2
+
+libxml2 2.15 was bound on 2026-12-05, from forty-two of its forty-six headers (all but the old `SAX.h`, `globals.h`, and the two of its own clients of the web): a large library of C whose documents are trees of structures which point to one another, with a path language over them, a reader and a writer of streams, a parser which calls functions of the program, parsers of HTML and of schemas, tables, and errors which come as a structure. Its case is `runtime/xml2` (30 checks). A document is read into a tree, which Ada walks by the members of its structures; a path gives a set of nodes, an array of pointers, and a number; a tree which Ada builds is written into memory which the library allocates, given through a pointer to a pointer; an error comes to a function of Ada as a structure; a text is read by three functions of Ada, given in a structure of some thirty of them; a reader and a writer are used; a table holds addresses of Ada and is scanned by a function of Ada; an address of the web is taken apart; a text of HTML is read; and a document is held against a schema. The binding has 244 specs and 1,373 functions, and the generator makes it in two seconds.
+
+- It found no fault of the tool: the binding compiled and ran as it was first generated, the largest of which that is so. Its wrapper holds 719 checks of the layout of its structures against the compiler, each of which holds, and no structure of it is one whose layout is not known.
+- What the interface file of the case says:
+  - each header by name, each after those whose types it uses, as the library includes them itself;
+  - `#define XML_TREE_INTERNALS` ahead of `tree.h`, and `#undef` after it. The header holds nothing unless that macro is defined, which the library defines where it includes the header itself (it includes `parser.h` otherwise, to keep an old order of inclusion working). With no more than `%include <libxml/tree.h>` the header was empty, with no warning, and the types of every node were ones which are not known, with hundreds of warnings;
+  - `%include <sys_types.i>`, `<limits.i>` and `<file.i>`.
+- What the suite lacked: the switches which a case gives the compiler of its wrapper (`Cxx_Options`) were given to a C++ wrapper alone. The headers of libxml2 are in a folder of their own, so the test project now gives them to a C wrapper too.
+- What a program which uses the binding meets:
+  - a string of the library is a pointer to bytes (`xmlChar*`, an `unsigned char`), `xml2.Pointers.xmlChar_Pointer`, and no `chars_ptr`: a program keeps an array of bytes with a zero at its end and gives a pointer to its first, and reads one with `C_xmlChar_Pointers.Value`. `BAD_CAST`, by which C casts a string to it, is a cast with no operand, and no constant;
+  - a member which is such a string, or a pointer to another node, is an anonymous access (`name : access xml2.xmlChar`, `next : access xml2.a_xmlNode.Item`), which a program converts to the named pointer type where a function asks for one (`xmlNode.Pointer (the_Node.next)`);
+  - a structure whose name begins with an underscore has a package with `a` ahead of it (`struct _xmlNode` is `xml2.a_xmlNode`), and its typedef a package of its own name whose types are subtypes of those (`xml2.xmlNode.Pointer`), by which the functions are written;
+  - `xmlFree` and `xmlMalloc` are variables which hold a pointer to a function, and are called through it (`xmlFree (the_Chars.all'Address)`);
+  - the options of a parser are literals of an enumeration, which a function takes as an `int`: a program gives `xmlParserOption'Enum_Rep (XML_PARSE_NOBLANKS)`, and adds two of them so.
+- Left out, with warnings: fifteen functions which take a list of arguments (`va_list`).

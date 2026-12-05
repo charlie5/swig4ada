@@ -751,7 +751,7 @@ is
    --  named from the folder in which the case is built, where it is not the 'example.i' of the case.
    --  'Library' names a library of the system which the case binds, and with which its tester is linked.
    --  'Also_Link' names the further libraries of one which is several ('BulletCollision,LinearMath'), by commas.
-   --  'Cxx_Options' are further switches of the C++ compiler for the wrapper, by commas ('-I/usr/include/bullet').
+   --  'Cxx_Options' are further switches of the compiler for the wrapper, C++ or C, by commas ('-I/usr/include/bullet').
    --
    --  The warnings which the Ada module gives (those numbered from 861) must be those of the file
    --  'expected-warnings' of the case, each less the folder of its file. A case with no such file must give none.
@@ -2563,6 +2563,21 @@ begin
               Library => "expat");
       else
          pass_over ("expat", absent => "expat");
+      end if;
+
+      --  Likewise libxml2, from its headers: a large library of C whose documents are trees of structures which point
+      --  to one another, with a path language, a reader and a writer, a parser which calls functions of the program,
+      --  tables, and errors which come as a structure. Its headers are in a folder of their own.
+      --
+      if ada.Directories.exists ("/usr/include/libxml2/libxml/parser.h")
+      then
+         run ("xml2",
+              use_CPP     => False,
+              Options     => "-I/usr/include/libxml2",
+              Library     => "xml2",
+              Cxx_Options => "-I/usr/include/libxml2");
+      else
+         pass_over ("xml2", absent => "libxml2");
       end if;
 
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.

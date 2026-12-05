@@ -1,0 +1,15 @@
+xmlstring.h: Warning 861: Unable to bind the type 'va_list', which is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatDTDInternalEntity', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatDTDAttlist', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatDTDElement', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatDTD', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatCDATA', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatPI', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatAttributeNS', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatAttribute', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatString', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatRaw', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatElementNS', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatElement', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlwriter.h: Warning 861: Unable to bind the function 'xmlTextWriterWriteVFormatComment', as the type 'va_list' of its parameter 'argptr' is not known.
+xmlstring.h: Warning 861: Unable to bind the function 'xmlStrVPrintf', as the type 'va_list' of its parameter 'ap' is not known.
