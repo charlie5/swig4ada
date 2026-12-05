@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+#
+#  Checks that the preprocessor of the core works a conditional out as the compiler does.
+#
+#  A script makes conditionals of every operator which the evaluator takes ('Source/Preprocessor/expr.c'), of numbers
+#  of each suffix and base, some of them beyond the greatest signed number, with brackets and without. Each is given
+#  to the compiler's preprocessor and to the tool's ('-E'), with a line which says whether it held; and again as a
+#  comparison of its value with zero, so that a value is held against the compiler's and not its truth alone.
+#
+#  The evaluator is upstream's, with local changes: it does each operator ahead of those which bind less tightly,
+#  takes a 'long long', works with numbers which are signed or unsigned, and takes two '>' after a value for a shift.
+#  (Until 2026-12-05 some 160 of each 3,000 conditionals were otherwise than the compiler has them, with no warning,
+#  and a few were refused: 'Doc/Ada/design/constants-and-variables-2.md'.)
+#
+#  What C leaves undefined is not made: a division by zero, and a shift by a count which is not within the bits of
+#  the value. Nor is what the evaluator refuses, with a warning: '?:', a character and a comma.
+#
+#  Usage:  ./check_conditionals [<seeds> [<conditionals of each seed>]]        (4 seeds, of 1500 each).
+#
+#  Writes what it finds to 'unit-build/conditionals/report.txt', and exits with a failure status where a conditional
+#  is worked out otherwise than the compiler has it, or is refused.
+#
+
+import os, random, shutil, subprocess, sys
+
+sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
+
+from the_cases import Here, Root
+
+Tool  = os.path.join(Root, "ada-build", "swig4ada")
+Build = os.path.join(Here, "unit-build", "conditionals")
+Seeds = int(sys.argv[1]) if len(sys.argv) > 1 else 4
+Count = int(sys.argv[2]) if len(sys.argv) > 2 else 1500
+
+Numbers = ["0", "1", "2", "3", "7", "10", "63", "255", "65535", "2147483647", "2147483648", "4294967295", "4294967296",
+           "9223372036854775807", "0x7FFFFFFFFFFFFFFF", "0x8000000000000000", "0xFFFFFFFFFFFFFFFF", "9223372036854775808",
+           "18446744073709551615UL", "1U", "0U", "5UL", "3LL", "9ULL", "4294967295U", "2147483648U", "0x80000000", "077",
+           "0b101", "1L", "0xFFFFFFFFU"]
+Divisors  = [each for each in Numbers if each not in ("0", "0U")]
+Shifts    = ["0", "1", "2", "3", "7", "31", "32", "33", "62", "63"]
+Of_two    = ["*", "+", "-", "<", ">", "<=", ">=", "==", "!=", "&", "^", "|", "&&", "||"]
+Of_one    = ["-", "~", "!", "+"]
+
+
+def bracketed (the_Expression):
+    return "(" + the_Expression + ")"
+
+
+def an_Expression (Depth):
+    if Depth == 0 or random.random () < 0.25:
+        return random.choice (Numbers)
+
+    Kind = random.random ()
+
+    if Kind < 0.18:
+        return random.choice (Of_one) + " " + bracketed (an_Expression (Depth - 1))
+
+    if Kind < 0.30:
+        return bracketed (an_Expression (Depth - 1)) + " " + random.choice (["/", "%"]) + " " + random.choice (Divisors)
+
+    if Kind < 0.44:
+        return bracketed (an_Expression (Depth - 1)) + " " + random.choice (["<<", ">>"]) + " " + random.choice (Shifts)
+
+    if Kind < 0.60:     # With no brackets, so that the order of the operators is tried.
+        return an_Expression (Depth - 1) + " " + random.choice (Of_two) + " " + an_Expression (Depth - 1)
+
+    return bracketed (an_Expression (Depth - 1)) + " " + random.choice (Of_two) + " " + bracketed (an_Expression (Depth - 1))
+
+
+def the_Results (Command, Environment = None):
+    Done = subprocess.run (Command, capture_output = True, text = True, env = Environment)
+
+    return ([each for each in Done.stdout.splitlines () if each.startswith (("HELD ", "ZERO "))],
+            Done.stderr)
+
+
+shutil.rmtree (Build, ignore_errors = True)
+os.makedirs   (Build)
+
+Wrong   = []
+Refused = 0
+Total   = 0
+
+for Seed in range (1, Seeds + 1):
+    random.seed (Seed)
+
+    the_Expressions = [an_Expression (random.randint (1, 4)) for each in range (Count)]
+    the_Lines       = []
+
+    for Index, Each in enumerate (the_Expressions):
+        the_Lines.append ("#if %s\nHELD %d 1\n#else\nHELD %d 0\n#endif\n"        % (Each, Index, Index))
+        the_Lines.append ("#if (%s) == 0\nZERO %d 1\n#else\nZERO %d 0\n#endif\n" % (Each, Index, Index))
+
+    as_C         = os.path.join (Build, "seed_%d.c" % Seed)
+    as_Interface = os.path.join (Build, "seed_%d.i" % Seed)
+
+    with open (as_C, "w") as the_File:
+        the_File.write ("".join (the_Lines))
+
+    with open (as_Interface, "w") as the_File:
+        the_File.write ("%module conditionals\n" + "".join (the_Lines))
+
+    Environment             = dict (os.environ)
+    Environment ["SWIG_LIB"] = os.path.join (Root, "Lib")
+    Environment.pop ("SWIG4ADA_DEBUG", None)
+
+    of_the_Compiler, its_Errors = the_Results (["gcc", "-E", "-P", "-w", as_C])
+    of_the_Tool,     Warnings   = the_Results ([Tool, "-ada", "-E", as_Interface], Environment)
+
+    if len (of_the_Compiler) != 2 * Count:
+        print ("The compiler did not work each conditional of seed %d out:\n%s" % (Seed, its_Errors [:2000]))
+        sys.exit (1)
+
+    Refused += Warnings.count ("Could not evaluate expression")
+    Total   += len (of_the_Compiler)
+
+    if len (of_the_Tool) != len (of_the_Compiler):
+        print ("The tool gave %d results for seed %d, where the compiler gave %d:\n%s"
+               % (len (of_the_Tool), Seed, len (of_the_Compiler), Warnings [:2000]))
+        sys.exit (1)
+
+    for Ours, Theirs in zip (of_the_Tool, of_the_Compiler):
+        if Ours != Theirs:
+            Kind, Index, Value = Theirs.split ()
+            Wrong.append ("seed %d: '%s%s' is %s to the compiler, and %s to the tool."
+                          % (Seed,
+                             the_Expressions [int (Index)] if Kind == "HELD" else "(" + the_Expressions [int (Index)] + ") == 0",
+                             "",
+                             "true" if Value == "1" else "false",
+                             "true" if Ours.split () [2] == "1" else "false"))
+
+with open (os.path.join (Build, "report.txt"), "w") as the_Report:
+    the_Report.write ("Conditionals which were worked out: %d\n" % Total)
+    the_Report.write ("Refused by the tool:                %d\n" % Refused)
+    the_Report.write ("Otherwise than the compiler has it: %d\n" % len (Wrong))
+
+    for Each in Wrong:
+        the_Report.write ("   " + Each + "\n")
+
+print ("Conditionals which were worked out: %d" % Total)
+print ("Refused by the tool:                %d" % Refused)
+print ("Otherwise than the compiler has it: %d" % len (Wrong))
+
+for Each in Wrong [:20]:
+    print ("   " + Each)
+
+sys.exit (1 if Wrong or Refused else 0)

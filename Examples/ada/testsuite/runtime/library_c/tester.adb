@@ -108,6 +108,12 @@ begin
                                                                  "and so is one by those of 'unsigned', which is beyond a signed number of that size");
       check (of_eight'Size = 8 and most_of_eight = 255,          "and one by the bits of a 'char', with a negative limit");
       check (LONG_IS_WIDE = 1,                                   "and the limits of 'long' and 'long long' are those of sixty four bits");
+
+      --  (Until 2026-12-05 SWIG worked a conditional out in a signed 'long': each of these two was 0.)
+      --
+      check (UNSIGNED_IS_BEYOND = 1 and LIMITS_ARE_EVERY_BIT = 1,
+                                                                 "an unsigned limit is beyond the signed one of its type, and is every bit of it when it is shifted");
+      check (limits_of_the_compiler = 11,                        "as the compiler has each");
    end the_limits_of_the_integer_Types;
 
    finish;

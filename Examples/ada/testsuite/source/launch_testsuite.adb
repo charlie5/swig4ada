@@ -2727,6 +2727,13 @@ begin
       --
       run_Step ("that the typemaps which each case uses can be reported", "./check_tmused");
 
+      --  The preprocessor of the core works a conditional out with an evaluator of its own, which is upstream's with
+      --  local changes. './check_conditionals' holds it against the compiler's, over conditionals which a script makes
+      --  of every operator and of numbers which are signed and unsigned. (Until 2026-12-05 some 160 of each 3,000
+      --  were otherwise than the compiler has them, with no warning, and a header chose its types by them.)
+      --
+      run_Step ("that a conditional is worked out as the compiler works it out", "./check_conditionals");
+
       --  The tool is itself a class of Ada which is derived from one of C++ ('Language'), by a binding which it made.
       --  The order of the virtual functions of that binding is checked as that of any other is (see './check_vtables'):
       --  where it is wrong the core calls another function of the module than the one which it means to.

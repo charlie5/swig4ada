@@ -238,3 +238,68 @@ static int constexpr after_its_type = 7;
 #else
 #  define THE_REST_HOLDS     0
 #endif
+
+
+/* A conditional is worked out with numbers which are signed or unsigned, as C works it out: a number is unsigned
+   where its suffix says so or where it is beyond the greatest signed number, and a result is unsigned where an
+   operand is. (The core worked in a signed 'long' alone, and took a number beyond the greatest for that one: an
+   unsigned number was never beyond a signed one, '-1' was below '0U', and a shift, a quotient and a remainder of an
+   unsigned number were those of another. A value which is not zero, and whose lower half is, was false. And a '>>'
+   which follows a '<' was refused. Upstream SWIG does the same.) Each macro is 1 where its conditional holds for the
+   preprocessor which reads this header: SWIG's, for the constant of the binding, and the compiler's, for the function
+   below, which says what each is to it. */
+
+#if 18446744073709551615UL > 9223372036854775807L
+#  define AN_UNSIGNED_IS_BEYOND     1
+#else
+#  define AN_UNSIGNED_IS_BEYOND     0
+#endif
+
+#if -1 < 0U
+#  define MINUS_ONE_IS_BELOW        1
+#else
+#  define MINUS_ONE_IS_BELOW        0
+#endif
+
+#if 18446744073709551615UL >> 63 == 1 && 1U << 63 > 0 && 1 << 63 < 0 && -1 >> 1 == -1
+#  define A_SHIFT_KEEPS_ITS_SIGN    1
+#else
+#  define A_SHIFT_KEEPS_ITS_SIGN    0
+#endif
+
+#if ~0U > 0xffffU
+#  define EVERY_BIT_IS_MANY         1
+#else
+#  define EVERY_BIT_IS_MANY         0
+#endif
+
+#if 0U - 1 > 0 && 0xFFFFFFFFFFFFFFFF == 18446744073709551615UL
+#  define AN_UNSIGNED_WRAPS         1
+#else
+#  define AN_UNSIGNED_WRAPS         0
+#endif
+
+#if 18446744073709551615UL / 2 == 9223372036854775807 && 18446744073709551615UL % 10 == 5 && -7 / 2 == -3 && -7 % 2 == -1
+#  define A_QUOTIENT_HAS_ITS_SIGN   1
+#else
+#  define A_QUOTIENT_HAS_ITS_SIGN   0
+#endif
+
+#if 1L << 32
+#  define MORE_THAN_AN_INT_HOLDS    1
+#else
+#  define MORE_THAN_AN_INT_HOLDS    0
+#endif
+
+#if 3 < 16 >> 2 && 10 > 3 >> 1
+#  define A_SHIFT_AFTER_A_LESS      1
+#else
+#  define A_SHIFT_AFTER_A_LESS      0
+#endif
+
+inline int as_the_compiler_has (int which)
+{
+  static const int the_values [] = { AN_UNSIGNED_IS_BEYOND,   MINUS_ONE_IS_BELOW,        A_SHIFT_KEEPS_ITS_SIGN,   EVERY_BIT_IS_MANY,
+                                     AN_UNSIGNED_WRAPS,       A_QUOTIENT_HAS_ITS_SIGN,   MORE_THAN_AN_INT_HOLDS,   A_SHIFT_AFTER_A_LESS };
+  return the_values [which];
+}

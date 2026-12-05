@@ -283,6 +283,29 @@ begin
       check (THE_SUM_IS_SEVEN = 1 and THE_SUM_IS_EIGHT = 0,           "a conditional does a product ahead of a sum, and both ahead of a comparison");
       check (BOTH_WITH_A_SIGN = 1 and TWO_IS_ITS_NEGATIVE = 0,        "and a comparison with a negative number ahead of the 'and' which follows it");
       check (THE_REST_HOLDS = 1,                                      "and a difference from the left, a sum ahead of a shift, and a 'not' ahead of a comparison");
+
+      --  Each of these is a conditional of numbers which are signed or unsigned, and is held against the compiler,
+      --  which reads the same header: 'as_the_compiler_has' gives what each macro is to it. (Until 2026-12-05 the core
+      --  worked in a signed 'long' alone, and seven of the eight were otherwise than the compiler has them: all but
+      --  'MINUS_ONE_IS_BELOW' were 0, and that was 1. libpng's '#if ~0U > 0xffffU' was false so, and the constant
+      --  which it guards was no constant of the binding.)
+      --
+      check (AN_UNSIGNED_IS_BEYOND = 1 and AN_UNSIGNED_IS_BEYOND = as_the_compiler_has (0),
+                                                                      "an unsigned number is beyond the greatest signed one, as the compiler has it");
+      check (MINUS_ONE_IS_BELOW = 0 and MINUS_ONE_IS_BELOW = as_the_compiler_has (1),
+                                                                      "a negative number which is compared with an unsigned one is unsigned");
+      check (A_SHIFT_KEEPS_ITS_SIGN = 1 and A_SHIFT_KEEPS_ITS_SIGN = as_the_compiler_has (2),
+                                                                      "a shift is of the sign of what is shifted");
+      check (EVERY_BIT_IS_MANY = 1 and EVERY_BIT_IS_MANY = as_the_compiler_has (3),
+                                                                      "the complement of an unsigned zero is the greatest number");
+      check (AN_UNSIGNED_WRAPS = 1 and AN_UNSIGNED_WRAPS = as_the_compiler_has (4),
+                                                                      "an unsigned difference wraps, and a number in hexadecimal which is beyond the signed ones is unsigned");
+      check (A_QUOTIENT_HAS_ITS_SIGN = 1 and A_QUOTIENT_HAS_ITS_SIGN = as_the_compiler_has (5),
+                                                                      "a quotient and a remainder are unsigned or signed as their operands are");
+      check (MORE_THAN_AN_INT_HOLDS = 1 and MORE_THAN_AN_INT_HOLDS = as_the_compiler_has (6),
+                                                                      "a value which is beyond an 'int' holds");
+      check (A_SHIFT_AFTER_A_LESS = 1 and A_SHIFT_AFTER_A_LESS = as_the_compiler_has (7),
+                                                                      "and a shift to the right may follow a comparison");
    end conditionals_of_the_Preprocessor;
 
    finish;

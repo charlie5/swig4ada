@@ -60,6 +60,24 @@ static inline long *kept (long *value)   { static long the_kept;  the_kept = *va
 #  define LONG_IS_WIDE   0
 #endif
 
+/* An unsigned limit is beyond the signed one of its type, and is every bit of it: a header may find the size of a type
+   by shifting its limit, or by holding it against that of another. (SWIG worked in a signed 'long', and took each
+   unsigned limit of 64 bits for the signed one.) */
+
+#if ULONG_MAX > LONG_MAX && ULLONG_MAX > LLONG_MAX && UINT_MAX > INT_MAX
+#  define UNSIGNED_IS_BEYOND   1
+#else
+#  define UNSIGNED_IS_BEYOND   0
+#endif
+
+#if ULONG_MAX >> 31 >> 31 >> 1 == 1 && UINT_MAX >> 31 == 1 && ULLONG_MAX == ~0ULL
+#  define LIMITS_ARE_EVERY_BIT   1
+#else
+#  define LIMITS_ARE_EVERY_BIT   0
+#endif
+
+static inline int limits_of_the_compiler (void)   { return UNSIGNED_IS_BEYOND * 10 + LIMITS_ARE_EVERY_BIT; }
+
 static inline of_sixteen     most_of_sixteen     (void)   { return SHRT_MAX; }
 static inline of_thirty_two  most_of_thirty_two  (void)   { return UINT_MAX; }
 static inline of_eight       most_of_eight       (void)   { return UCHAR_MAX; }

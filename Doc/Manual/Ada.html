@@ -715,9 +715,8 @@ library does:
 Each is a macro of SWIG, of which no constant is made, with the value which it has on a
 machine of 64 bits which runs Linux; the wrapper file asks the compiler of each, and does
 not compile where one is otherwise.
-SWIG works a conditional out in a <tt>long</tt>, so <tt>ULONG_MAX</tt> compares there as
-<tt>LONG_MAX</tt> does: a test of whether it is beyond a number of 32 bits holds, and one of
-it against <tt>LONG_MAX</tt> does not.
+A conditional is worked out as C works it out, with numbers which are signed or unsigned.
+One with <tt>?:</tt> or with a character is refused, with warning 202, and taken for false.
 </p>
 
 <H3><a name="Ada_enums">41.4.3 Enumerations</a></H3>

@@ -70,6 +70,11 @@ begin
                                                                     "the integer types which the header chooses by the limits of <limits.h> are those which the compiler chooses");
    check (PNG_COLOR_TYPE_RGB_ALPHA = 6 and PNG_FORMAT_RGBA = 3,     "a macro which is an expression of other macros is a constant");
 
+   --  'PNG_TRANSFORM_SCALE_16' is defined within '#if ~0U > 0xffffU'. (Until 2026-12-05 the core worked a conditional
+   --  out in a signed 'long', in which that is false: the constant was no constant of the binding, with no warning.)
+   --
+   check (PNG_TRANSFORM_SCALE_16 = 16#8000#,                        "and so is one which a conditional of unsigned numbers guards");
+
    --  The simpler interface: the image is described by a structure which the program declares, and whose first member
    --  is a handle of a structure which no header defines.
    --
