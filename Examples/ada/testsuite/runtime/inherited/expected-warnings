@@ -1,0 +1,5 @@
+example.h:23: Warning 861: Unable to bind the copy constructor of class 'Measure', which is left to C++ and cannot be made, as the class holds what cannot be copied.
+example.h:98: Warning 861: The member 'owned' of class 'Bound' is a smart pointer to a type which is not known, so it only reserves its storage.
+example.h:79: Warning 861: Unable to bind the type 'Stream', which is not known.
+example.h:79: Warning 861: Unable to bind the virtual function 'print' of class 'Printed', as one of its types is not known. 'unbound_virtual_1' holds its place.
+example.h:86: Warning 861: Unable to bind the function 'print' of class 'Page', as one of its types is not known.

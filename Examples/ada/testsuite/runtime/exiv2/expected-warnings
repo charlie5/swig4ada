@@ -1,0 +1,106 @@
+value.hpp: Warning 861: Unable to bind the copy constructor of class 'Exiv2::Value', which is left to C++ and cannot be made, as the class holds what cannot be copied.
+metadatum.hpp: Warning 861: Unable to bind the copy constructor of class 'Exiv2::Key', which is left to C++ and cannot be made, as the class holds what cannot be copied.
+metadatum.hpp: Warning 861: Unable to bind the copy constructor of class 'Exiv2::Metadatum', which is left to C++ and cannot be made, as the class holds what cannot be copied.
+value.hpp: Warning 861: The member 'value_' of class 'DataValue' is a container of the standard library of a type which is not known, so it only reserves its storage.
+error.hpp: Warning 862: The member 'os_' of class 'LogMsg' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+value.hpp: Warning 862: The member 'value_' of class 'LangAltValue' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+types.hpp: Warning 861: Unable to bind the type 'Exiv2::DataBuf::const_iterator', which is not known.
+value.hpp: Warning 861: Unable to bind the type 'Exiv2::LangAltValue::ValueType', which is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the type 'Exiv2::XmpData::iterator', which is not known.
+value.hpp: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
+exif.hpp: Warning 861: Unable to bind the type 'Exiv2::ExifData::iterator', which is not known.
+version.hpp: Warning 861: Unable to bind the type 'std::vector<(std::regex,std::allocator<(std::regex)>)>', which is not known.
+types.hpp: Warning 861: Unable to bind the type 'tm', which is not known.
+value.hpp: Warning 861: Unable to bind the type 'Exiv2::DataValue::ValueType', which is not known.
+properties.hpp: Warning 861: Unable to bind the type 'std::mutex', which is not known.
+types.hpp: Warning 861: Unable to bind the type 'std::ostream', which is not known.
+types.hpp: Warning 861: Unable to bind the type 'Exiv2::Slice<(p.Exiv2::byte)>', which is not known.
+iptc.hpp: Warning 861: Unable to bind the type 'Exiv2::IptcData::iterator', which is not known.
+error.hpp: Warning 861: Unable to bind the type 'std::ostringstream', which is not known.
+image.hpp: Warning 861: Unable to bind the type 'std::map<(int,std::string)>', which is not known.
+types.hpp: Warning 861: Unable to bind the type 'Exiv2::DataBuf::iterator', which is not known.
+properties.hpp: Warning 861: Unable to bind the variable 'mutex_', as its type 'std::mutex' is not known.
+version.hpp: Warning 861: Unable to bind the function 'dumpLibraryInfo', as the type 'std::ostream*' of its parameter 'os' is not known.
+types.hpp: Warning 861: Unable to bind the function 'exifTime', as the type 'tm*' of its parameter 'tm' is not known.
+types.hpp: Warning 861: Unable to bind the function 'hexdump', as the type 'std::ostream*' of its parameter 'os' is not known.
+types.hpp: Warning 861: Unable to bind the function 'hexdump', as the type 'std::ostream*' of its parameter 'os' is not known.
+types.hpp: Warning 861: Unable to bind the function 'makeSlice', as its result type 'Exiv2::Slice<(p.Exiv2::byte)>' is not known.
+tags.hpp: Warning 861: Unable to bind the function pointer type 'Exiv2::PrintFct', as one of its types has no Ada type.
+tags.hpp: Warning 861: Unable to bind the array type 'Exiv2::PrintFct[]', as its element type is not known.
+tags.hpp: Warning 861: Unable to bind the pointer type 'Exiv2::PrintFct*', as the type it points to is not known.
+tags.hpp: Warning 861: Unable to bind the array type 'Exiv2::PrintFct*[]', as its element type is not known.
+tags.hpp: Warning 861: Unable to bind the pointer type 'Exiv2::PrintFct**', as the type it points to is not known.
+image.hpp: Warning 861: Unable to bind the virtual function 'printStructure' of class 'Image', as one of its types is not known. 'unbound_virtual_1' holds its place.
+image.hpp: Warning 861: Unable to bind the function 'printStructure' of class 'Image', as one of its types is not known.
+image.hpp: Warning 861: Unable to bind the function 'printStructure' of class 'Image', as one of its types is not known.
+image.hpp: Warning 861: Unable to bind the function 'printTiffStructure' of class 'Image', as one of its types is not known.
+image.hpp: Warning 861: Unable to bind the function 'printTiffStructure' of class 'Image', as one of its types is not known.
+image.hpp: Warning 861: Unable to bind the function 'printIFDStructure' of class 'Image', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the virtual function 'write' of class 'Value', as one of its types is not known. 'unbound_virtual_1' holds its place.
+types.hpp: Warning 861: Unable to bind the function 'begin' of class 'DataBuf', as one of its types is not known.
+types.hpp: Warning 861: Unable to bind the function 'cbegin' of class 'DataBuf', as one of its types is not known.
+types.hpp: Warning 861: Unable to bind the function 'a_end' of class 'DataBuf', as one of its types is not known.
+types.hpp: Warning 861: Unable to bind the function 'cend' of class 'DataBuf', as one of its types is not known.
+error.hpp: Warning 861: Unable to bind the function 'os' of class 'LogMsg', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'DataValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'DataValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'set_value_' of class 'DataValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'value_' of class 'DataValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'StringValueBase', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'StringValueBase', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'StringValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'AsciiValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'AsciiValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'CommentValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'CommentValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'XmpTextValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'XmpTextValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'XmpArrayValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'XmpArrayValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'LangAltValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'LangAltValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'set_value_' of class 'LangAltValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'value_' of class 'LangAltValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'DateValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'DateValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'clone' of class 'TimeValue', as one of its types is not known.
+value.hpp: Warning 861: Unable to bind the function 'write' of class 'TimeValue', as one of its types is not known.
+exif.hpp: Warning 861: Unable to bind the function 'erase' of class 'ExifData', as one of its types is not known.
+exif.hpp: Warning 861: Unable to bind the function 'erase' of class 'ExifData', as one of its types is not known.
+exif.hpp: Warning 861: Unable to bind the function 'begin' of class 'ExifData', as one of its types is not known.
+exif.hpp: Warning 861: Unable to bind the function 'a_end' of class 'ExifData', as one of its types is not known.
+exif.hpp: Warning 861: Unable to bind the function 'findKey' of class 'ExifData', as one of its types is not known.
+metadatum.hpp: Warning 861: Unable to bind the function 'clone' of class 'Key', as one of its types is not known.
+metadatum.hpp: Warning 861: Unable to bind the function 'write' of class 'Key', as one of its types is not known.
+metadatum.hpp: Warning 861: Unable to bind the virtual function 'write' of class 'Metadatum', as one of its types is not known. 'unbound_virtual_1' holds its place.
+metadatum.hpp: Warning 861: Unable to bind the function 'write' of class 'Metadatum', as one of its types is not known.
+tags.hpp: Warning 861: Unable to bind the function 'clone' of class 'ExifKey', as one of its types is not known.
+tags.hpp: Warning 862: The member 'printFct_' of class 'TagInfo' has a type which is not known, and is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+tags.hpp: Warning 861: Unable to bind the function 'taglist' of class 'ExifTags', as one of its types is not known.
+tags.hpp: Warning 861: Unable to bind the function 'taglist' of class 'ExifTags', as one of its types is not known.
+exif.hpp: Warning 861: Unable to bind the function 'write' of class 'Exifdatum', as one of its types is not known.
+exif.hpp: Warning 861: Unable to bind the function 'write' of class 'Exifdatum', as one of its types is not known.
+datasets.hpp: Warning 861: Unable to bind the function 'dataSetList' of class 'IptcDataSets', as one of its types is not known.
+datasets.hpp: Warning 861: Unable to bind the function 'clone' of class 'IptcKey', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'write' of class 'Iptcdatum', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'write' of class 'Iptcdatum', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'erase' of class 'IptcData', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'begin' of class 'IptcData', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'a_end' of class 'IptcData', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'findKey' of class 'IptcData', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'findId' of class 'IptcData', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'findId' of class 'IptcData', as one of its types is not known.
+iptc.hpp: Warning 861: Unable to bind the function 'printStructure' of class 'IptcData', as one of its types is not known.
+properties.hpp: Warning 861: Unable to bind the function 'clone' of class 'XmpKey', as one of its types is not known.
+properties.hpp: Warning 861: Unable to bind the function 'printProperties' of class 'XmpProperties', as one of its types is not known.
+properties.hpp: Warning 861: Unable to bind the function 'printProperty' of class 'XmpProperties', as one of its types is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the function 'write' of class 'Xmpdatum', as one of its types is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the function 'write' of class 'Xmpdatum', as one of its types is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the function 'erase' of class 'XmpData', as one of its types is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the function 'eraseFamily' of class 'XmpData', as one of its types is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the function 'begin' of class 'XmpData', as one of its types is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the function 'a_end' of class 'XmpData', as one of its types is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the function 'findKey' of class 'XmpData', as one of its types is not known.
+example.i:1: Warning 862: The layout of class 'Exiv2::LogMsg' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'Exiv2::LangAltValue' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'Exiv2::TagInfo' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

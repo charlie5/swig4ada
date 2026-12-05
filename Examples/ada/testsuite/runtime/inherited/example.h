@@ -1,0 +1,155 @@
+#include <memory>
+
+/* Constructors which a class inherits from its base, by a using declaration. C++ takes no account of where such a
+   declaration is written: each constructor has the access which it has in the base. Neither the copy constructor of the
+   base is inherited, nor a default constructor which the base has not. (The core gave a declaration in a private part
+   no symbol, so that 'Graded' inherited nothing, and 'Weighed', which inherits those of 'Graded', had no constructor at
+   all; it copied the copy constructor of the base, 'Graded (const Measure&)', whose wrapper does not compile; and the
+   Ada module took an abstract class with no constructor of its own to have a default one, 'Graded ()', which C++ does
+   not give it. Found by 'XmpValue' of Exiv2.) */
+
+class Measure
+{
+public:
+  explicit Measure (int kind) : kind_ (kind) {}
+  Measure (int kind, int scale) : kind_ (kind * scale) {}
+  virtual ~Measure () = default;
+
+  virtual int count () const = 0;
+  virtual int grade () const   { return kind_; }
+  int         kind  () const   { return kind_; }
+
+protected:
+  Measure (const Measure&) = default;          // Which no class inherits.
+
+private:
+  virtual Measure* clone_ () const = 0;        // A pure virtual function which is private: a place holder has its place.
+  int kind_;
+};
+
+class Graded : public Measure                  // Abstract still, with the constructors of its base and none of its own.
+{
+  using Measure::Measure;                      // In its private part.
+
+public:
+  int twice () const   { return 2 * kind (); }
+
+  /* A function which overrides one that is private in the base has the place of that one, which a place holder holds:
+     it is no new virtual function, and the places after it are where C++ has them. (It was declared a new primitive of
+     Ada, as the core does not say that it overrides, and took a place of its own: 'after', below, was called where
+     another function is. Found by 'clone_' of Exiv2's 'StringValueBase'.) */
+
+protected:
+  Graded* clone_ () const override = 0;
+};
+
+class Weighed : public Graded                  // Concrete, with the constructors of 'Graded', which are those of 'Measure'.
+{
+public:
+  using Graded::Graded;
+
+  int         count () const override   { return 3; }
+  virtual int after () const            { return 99; }
+  Weighed*    copied () const           { return clone_ (); }
+
+protected:
+  Weighed* clone_ () const override     { return new Weighed (*this); }
+};
+
+inline int count_of (const Measure* m)   { return m->count (); }
+inline int grade_of (const Measure* m)   { return m->grade (); }
+inline int after_of (const Weighed* w)   { return w->after (); }
+
+
+/* A pure virtual function which cannot be bound, as a type of it is not shown: a place holder has its place, which is
+   abstract. A class which defines the function is one which C++ constructs, and so one of which Ada declares an
+   object: its definition cannot be bound either, and overrides the place holder by one which is not abstract. ('Page'
+   was an abstract type of Ada. Found by 'DateValue' of Exiv2, which defines the 'write (std::ostream&)' of 'Value'.) */
+
+#ifndef SWIG
+struct Stream { int written = 0; };
+#endif
+
+class Printed
+{
+public:
+  virtual ~Printed () = default;
+
+  virtual int  before () const            { return 1; }
+  virtual void print  (Stream& s) const = 0;
+  virtual int  after  () const            { return 2; }
+};
+
+class Page : public Printed
+{
+public:
+  void print (Stream& s) const override   { s.written += 10; }
+  int  after () const override            { return 20; }
+};
+
+inline int print_of (const Printed* p)    { Stream s;   p->print (s);   return s.written + p->after (); }
+
+
+/* A member which cannot be assigned, in a class which is derived from one with virtual functions, where a member is
+   reached by functions of the wrapper: it is given one which reads it, and none which sets it. (It was given both, and
+   the one which sets a 'std::unique_ptr' does not compile. Found by 'RemoteIo::p_' of Exiv2.) */
+
+class Bound : public Page
+{
+public:
+  Bound () : owned (new int (5)), plain (6) {}
+
+  std::unique_ptr<int> owned;
+  int                  plain;
+
+  int held () const   { return *owned + plain; }
+};
+
+
+/* A ring of classes which closes through a base class: 'Entry' has a function which takes a pointer to a 'Shelf',
+   which has functions that take a pointer to a 'Volume', which is derived from 'Entry'. The package of a derived class
+   needs the whole of that of its base, so 'Entry' has a limited view of 'Shelf'. (That a derived class needs its base
+   was not counted, each of the three was given the whole of the next, and none of their specs compiled. Found by
+   'Metadatum', 'ExifData' and 'Exifdatum' of Exiv2.) */
+
+class Shelf;
+
+class Entry
+{
+public:
+  virtual ~Entry () = default;
+
+  virtual int size () const   { return 1; }
+  int listed (const Shelf* s) const;
+};
+
+class Volume : public Entry
+{
+public:
+  int size () const override   { return 5; }
+};
+
+class Shelf
+{
+public:
+  void add (const Volume* v)   { total += v->size (); }
+  int  total = 0;
+};
+
+inline int Entry::listed (const Shelf* s) const   { return s->total + size (); }
+
+
+/* A structure which is nested in a class has a package of its own, beside the top one. Where a literal of an
+   enumeration of the top package has its name in another case, the package is given a suffix, as one is which has the
+   name of a type there. ('Tone' had the package 'inherited.Tone', beside the literal 'tone', and neither spec compiled.
+   Found by 'DateValue::Date' of Exiv2, beside the literal 'date'.) */
+
+enum Surface { matt, tone, gloss };
+
+class Paint
+{
+public:
+  struct Tone { int depth;   Surface surface; };
+
+  Tone toned () const   { Tone t;   t.depth = 4;   t.surface = tone;   return t; }
+};

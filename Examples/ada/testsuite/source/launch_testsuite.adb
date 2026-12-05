@@ -2349,6 +2349,7 @@ begin
       run ("directors");           -- Virtual functions which Ada cannot call through the vtable, overridden in Ada through a director.
       run ("virtual_bases");       -- Classes with no virtual function which inherit a base class virtually.
       run ("declaration_order");   -- Classes which are used ahead of their definition, and instances which are named after their use.
+      run ("inherited");           -- What a class has from its bases: inherited constructors, places which a base holds, and rings through a base.
       run ("typed_constants");     -- Constants, literals and default arguments whose values depend on the types of C.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
@@ -2578,6 +2579,20 @@ begin
               Cxx_Options => "-I/usr/include/libxml2");
       else
          pass_over ("xml2", absent => "libxml2");
+      end if;
+
+      --  Likewise Exiv2, from its headers: classes which are derived from one another and inherit the constructors
+      --  of their base, objects which a 'std::unique_ptr' owns, overloaded assignments, and errors which are
+      --  exceptions.
+      --
+      if ada.Directories.exists ("/usr/include/exiv2/exiv2.hpp")
+      then
+         run ("exiv2",
+              Options     => "-I/usr/include",
+              Library     => "exiv2",
+              Cxx_Options => "-std=c++17");
+      else
+         pass_over ("exiv2", absent => "Exiv2");
       end if;
 
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.

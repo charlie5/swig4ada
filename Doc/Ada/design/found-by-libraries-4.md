@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2
+# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -75,3 +75,25 @@ libxml2 2.15 was bound on 2026-12-05, from forty-two of its forty-six headers (a
   - `xmlFree` and `xmlMalloc` are variables which hold a pointer to a function, and are called through it (`xmlFree (the_Chars.all'Address)`);
   - the options of a parser are literals of an enumeration, which a function takes as an `int`: a program gives `xmlParserOption'Enum_Rep (XML_PARSE_NOBLANKS)`, and adds two of them so.
 - Left out, with warnings: fifteen functions which take a list of arguments (`va_list`).
+
+## Exiv2
+
+Exiv2 0.28 was bound on 2026-12-06 from seventeen of its headers: a library of C++ which reads and writes what an image says of itself. Its classes are derived from one another, some inherit the constructors of their base, its objects are owned by `std::unique_ptr`, its values are assigned by overloaded operators, and its errors are exceptions. Its case is `runtime/exiv2` (21 checks): an image is made in memory by a function which returns it in a `std::unique_ptr`; what it says of itself is written through references, by one of nine forms of an assignment and by a value which another such pointer owns; the image is written, read out of the storage of the library through a reference to an abstract class, and opened again from those bytes; what was written is read; and bytes which are no image, and a key which is none, each leave an exception of the library recorded. The binding has 178 specs and 1,168 subprograms. After five libraries of C which found little, it found eight faults, none of which any case of the suite had shown:
+
+- three specs named each other in a ring which closed through a base class, and a package had the name of a literal of the module (`generated-output-2.md`);
+- a member which is a `std::unique_ptr` was given functions which copy and assign it (`classes-and-layout-2.md`);
+- the constructors which a class inherits by a using declaration were lost where the declaration is private, the copy constructor of the base was taken for one of them, and an abstract class with no constructor of its own was given a default one which C++ does not give it. The first two are faults of the core, and of upstream SWIG (`virtual-functions.md`);
+- a class which defines a pure virtual function that cannot be bound was an abstract type of Ada, and a function which overrides a private one took a place of its own in the vtable, so that four classes had their virtual functions one place out (the same file). The second was found by `./check_vtables`, when the case was first run.
+- What the interface file of the case says:
+  - `%include <std_unique_ptr.i>`, with `%unique_ptr` and a `%template` of the pointer for each class which the library gives away so (`Image`, `Value`, `BasicIo`), ahead of the headers;
+  - `%include <std_except.i>` and an `%exception` which catches `std::exception`, as the error of the library is derived from it;
+  - `%rename` of `operator=`, `operator[]` and `operator==`;
+  - the three macros by which the headers mark what the library exports, defined as nothing;
+  - each header by name, `slice.hpp` among them: without it the template `Slice` was known in no namespace, and the wrapper named it with none.
+- What a program which uses the binding meets:
+  - a function which returns a `std::unique_ptr`, or a string, takes the object which is to receive it as its last parameter (`ImageFactory.create (jpeg, the_Owner'Access)`), and the object is reached by `get` of the pointer;
+  - an object of Ada of a class with a virtual destructor is destructed by `destruct_0`; `destruct` frees it, which is for one that C++ made;
+  - an entry is found by `element` (the `operator[]`), as `findKey` returns an iterator of a list, which is not bound;
+  - the functions which write to a `std::ostream` are left out, as the interface does not show one;
+  - `Rational` is a typedef of a `std::pair` which is not shown: a function which returns one is bound with an address (`known-faults.md`).
+- Left out, with 106 warnings: what takes a stream, an iterator, a `std::vector` or a `std::map` which the interface names in no `%template`, and the copy constructor of three classes.

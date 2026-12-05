@@ -1141,6 +1141,12 @@ end;
 </pre></div>
 
 <p>
+A class which inherits the constructors of its base (<tt>using Base::Base;</tt>) has a
+<tt>construct</tt> for each of them, wherever in the class that declaration is written; the
+copy constructor of the base is not among them.
+</p>
+
+<p>
 <b>GNAT does not call a C++ destructor by itself.</b>
 An object which is declared in Ada must be destructed by a call of <tt>destruct_0</tt>
 before it goes out of scope, or it leaks whatever it owns.
@@ -1564,6 +1570,11 @@ A virtual function which is not bound (one which the interface file ignores, say
 whose types are not known) still has its place among the others, as a procedure
 <tt>unbound_virtual_&lt;n&gt;</tt> which must not be called; so has a virtual destructor
 which is not public, as <tt>destruct_0</tt> and <tt>destruct</tt>.
+Where such a function is pure, that procedure is abstract, and a class which defines the
+function overrides it, so that an object of that class is declared in Ada as one of any
+other is.
+A function which overrides one that a base class declares private has the place of that
+one; it is a function of the class-wide type, which C++ dispatches.
 A virtual function which returns, by value, a class that C++ constructs
 (<tt>virtual Status Put (...)</tt>), or which takes a plain structure by value, cannot be
 called through the table of virtual functions from Ada, as C++ takes its arguments
