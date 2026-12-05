@@ -1,0 +1,2 @@
+atypes.hxx: Warning 861: Unable to bind the type 'FILE', which is not known.
+atypes.hxx: Warning 861: Unable to bind the function 'HUNSPELL_WARNING', as the type 'FILE*' of its parameter 'arg_1' is not known.

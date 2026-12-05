@@ -19,6 +19,7 @@ with
      c_library.holder,
      c_library.probe,
      c_library.reel_t,
+     c_library.Tally,
      c_library.Pointers,
 
      Callbacks,
@@ -403,6 +404,20 @@ begin
    --  the list, which C does not allow, and the wrapper did not compile. Found by 'sqlite3_vmprintf' of SQLite.)
    --
    check (sum_of (0) = 0,                                          "a function of any number of arguments is bound with those which it names, where one which takes a list of them is left out");
+
+   --  The interface makes the function 'Tally_add' of the library a member 'add' of the structure 'Tally', which the
+   --  core names 'Tally_add' too. (Until 2026-12-06 the function of the library was then left out, as one whose name
+   --  is taken. Found by hunspell, whose interface of C is named so beside its class.)
+   --
+   declare
+      use type c_library.Tally.Pointer;
+      the_Tally : constant Tally.Pointer := new_Tally;
+   begin
+      check (the_Tally /= null and then the_Tally.count = 3,       "a structure is made by a function of the library, which the interface declares to be its constructor");
+      check (Tally.add (the_Tally.all, 2) = 5,                     "a function of the library is a member of the structure");
+      check (Tally_add (the_Tally, 4) = 9,                         "and is bound by its own name beside it");
+      delete_Tally (the_Tally);
+   end;
 
    finish;
 end Tester;

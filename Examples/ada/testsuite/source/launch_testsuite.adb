@@ -2609,6 +2609,19 @@ begin
          pass_over ("poppler", absent => "Poppler");
       end if;
 
+      --  hunspell, where it is installed: a binding to its class of C++ and, beside it, to its interface of C, whose
+      --  functions have the names which the core gives the functions of the class. The tester writes its own dictionary.
+      --
+      if ada.Directories.exists ("/usr/include/hunspell/hunspell.hxx")
+      then
+         run ("hunspell",
+              Options     => "-I/usr/include -I/usr/include/hunspell",
+              Library     => "hunspell-1.7",
+              Cxx_Options => "-I/usr/include/hunspell");
+      else
+         pass_over ("hunspell", absent => "hunspell");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

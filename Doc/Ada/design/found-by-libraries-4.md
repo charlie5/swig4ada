@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler
+# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -118,3 +118,16 @@ The C++ interface of Poppler 26.10 (`poppler-cpp`) was bound on 2026-12-06 from 
   - the text of a page ends with a form feed;
   - the functions of `std::vector<char>` take and return a character through a pointer to it (`known-faults.md`).
 - Left out, with 11 warnings: what takes a vector or a map which the interface does not name (`text_list`, `embedded_files`, `create_destination_map`, the children of an entry of the contents), and the two functions which return an iterator of such a vector.
+
+## hunspell
+
+hunspell 1.7.6 was bound on 2026-12-06 from its six headers: a library which checks the spelling of words. It is one class of C++, whose functions take and return strings and vectors of strings of the standard library, most of them with a deprecated form of the same name which takes strings of C; and beside the class an interface of C to the same object, `hunspell.h`, each function of which is named `Hunspell_<function>`. Both are bound in one module. Its case is `runtime/hunspell` (17 checks): the tester writes a dictionary of three words, two of which take a plural; a speller is constructed from it as an object of Ada, and is asked of words, of the root of one through a pointer to a string, of suggestions, stems and what a word is made of, each returned as a vector; a word is added and taken away; the library calls a procedure of Ada for each decision which it makes; and the same is asked through the interface of C, whose suggestions come back through a pointer to a list of strings. The binding has 18 specs. It found one fault:
+
+- six functions of the interface of C were left out, each with a warning that another declaration is bound by its name: the core names the function `add` of the class `Hunspell_add` too. The two are in two packages, and each is now bound (`generated-output-2.md`). The fault had no effect on a function of the class which is overloaded, as most are.
+- What the interface file of the case says: `%template` of the vector of strings, and of the vector of `w_char`, a structure of two bytes, which one function returns a reference to. Nothing is renamed, ignored or defined.
+- What a program which uses the binding meets:
+  - the class has the name of the module, so its package is `hunspell.c_Hunspell` (`generated-output-2.md`);
+  - a function which returns a vector takes the object which is to receive it as its last parameter;
+  - the deprecated forms are bound beside the others, as Ada tells them apart by their types, and the compiler of the wrapper warns of each;
+  - a `#define` whose value has the size of a type in it (`MAXCONDLEN_1`) is no constant (`known-faults.md`).
+- Left out, with two warnings: an inline function which takes a `FILE*`. The preprocessor of the core worked out each conditional of the headers, and the macro which names a type (`#define FLAG unsigned short`) gave the members which are declared with it their type.

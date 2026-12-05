@@ -40,3 +40,29 @@ public:
   static int coin ()                { return 1; }
   static int Coin ()                { return 2; }
 };
+
+
+/* A function of no class which has the name that the core gives a function of a class, its class and its own name:
+   a library which has an interface of C beside its class names the functions of that so ('int Hunspell_add
+   (Hunhandle*, const char*);' beside 'Hunspell::add', of hunspell). The two are in two packages, and each is bound.
+   The class comes first for 'Speller', and the functions of no class for 'Lexicon'. */
+
+class Speller {
+public:
+  int        words;
+  Speller () : words (3) {}
+  int        add     (int more)     { words += more;  return words; }
+  static int version ()             { return 7; }
+};
+
+typedef Speller Speller_handle;
+
+inline int Speller_add     (Speller_handle* s, int more)   { return s->add (more) + 100; }
+inline int Speller_version (void)                          { return 70; }
+
+inline int Lexicon_size    (int scale)                     { return scale * 10; }
+
+class Lexicon {
+public:
+  int size () const   { return 5; }
+};

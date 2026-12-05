@@ -1,5 +1,7 @@
 example.h:82: Warning 863: Unable to evaluate the value 'sizeof(struct sealed)' of the enumeration literal 'BLOCK'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it is not known.
 example.h:82: Warning 863: Unable to evaluate the value 'INT_MAX' of the enumeration literal 'LIMIT'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it is not known.
+example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
+example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
 example.h:153: Warning 861: Unable to bind the type 'va_list', which is not known.
 example.h:248: Warning 861: Unable to bind the function 'vault_copy', as its result type 'vault_s' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:153: Warning 861: Unable to bind the function 'sum_list', as the type 'va_list' of its parameter 'list' is not known.

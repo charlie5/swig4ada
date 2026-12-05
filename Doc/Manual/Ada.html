@@ -1660,6 +1660,15 @@ The other is bound by a name of its own, given before the class by its parameter
 </p>
 
 <p>
+A function of no class may have the name which SWIG gives a function of a class, the name
+of the class and its own (<tt>int Speller_add (Speller*, const char*);</tt> beside
+<tt>Speller::add</tt>, as a library has it which offers an interface of C beside its
+class). The two are in two packages, and each is bound.
+So are a function of C and the member which an <tt>%extend</tt> with no body makes of it
+(<tt>%extend Tally { int add (int more); }</tt>, for <tt>Tally_add</tt>).
+</p>
+
+<p>
 Namespaces are not reflected in the package names: a class <tt>geometry::Box</tt> is
 the package <tt>shapes.Box</tt>.
 The names which are imported from C++ take account of them.

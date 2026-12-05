@@ -2,6 +2,8 @@ with
      overloads.Binding,
      overloads.Money,
      overloads.Mint,
+     overloads.Speller,
+     overloads.Lexicon,
 
      swig,
      interfaces.C.Strings,
@@ -74,6 +76,21 @@ begin
       check (the_TWICE_2 (5) = 20,                                     "and the third is told apart from both");
       check (Mint.coin = 1 and Mint.the_Coin = 2,                      "as are static member functions which differ so");
    end names_which_differ_only_in_Case;
+
+   a_function_which_is_named_as_that_of_a_Class :
+   declare
+      the_Speller : aliased Speller.Item := Speller.construct;
+      the_Lexicon : aliased Lexicon.Item;
+   begin
+      --  The core names the function 'add' of 'Speller' by its class too, 'Speller_add', which is the name of a
+      --  function of no class. (Until 2026-12-06 the later of the two was left out, as one whose name is taken.
+      --  Found by hunspell, whose interface of C is named so beside its class.)
+      --
+      check (Speller.add (the_Speller, 2) = 5,                         "a function of a class is bound");
+      check (Speller_add (the_Speller'unchecked_Access, 4) = 109,      "and so is a function of no class which has its name with that of the class");
+      check (Speller.version = 7 and Speller_version = 70,             "as is one of the name of a static function of the class");
+      check (Lexicon.size (the_Lexicon) = 5 and Lexicon_size (4) = 40, "and one which is declared ahead of the class");
+   end a_function_which_is_named_as_that_of_a_Class;
 
    Strings.free (Text);
    finish;

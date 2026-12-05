@@ -38,3 +38,27 @@ static struct Info info_made    (void)                       { struct Info info;
 static void        outer_fill   (struct Outer* outer)        { info_fill (&outer->inner, 4);   outer->after = 6; }
 static int         outer_sum    (const struct Outer* outer)  { return info_count (&outer->inner) + outer->after; }
 %}
+
+/* A library of C names the functions of a structure by the structure ('Tally_add'), and an interface makes them members
+   of it by declaring each in an '%extend' with no body: SWIG then takes the function of that name for the member. The
+   core gives the member the name of the function, and the two are in two packages: each is bound. A constructor and a
+   destructor which are declared so are the functions 'new_<type>' and 'delete_<type>' of the package of the module's
+   functions, where those of the library would be too: there is one of each, and a warning for the other. */
+
+%{
+#include <stdlib.h>
+%}
+
+%inline %{
+typedef struct Tally { int count; } Tally;
+
+static Tally* new_Tally    (void)                 { Tally* t = (Tally*) malloc (sizeof (Tally));  t->count = 3;  return t; }
+static void   delete_Tally (Tally* t)             { free (t); }
+static int    Tally_add    (Tally* t, int more)   { t->count += more;  return t->count; }
+%}
+
+%extend Tally {
+  Tally ();
+  ~Tally ();
+  int add (int more);
+}
