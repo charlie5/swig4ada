@@ -3196,8 +3196,17 @@ is
                                                    in_Scope : in Node_Pointer := null) return c_Variable.view
    --
    --  Makes a member variable from the node of its declaration, for a member which the core does not hand on. Its type
-   --  is as it is written, which the core has not qualified: where that is not known, it is qualified in the scope of
-   --  the class which is given ('Storage' of an anonymous union of 'Holder', which is 'Holder::Storage').
+   --  is as it is written, which the core has not qualified, so the core is asked what the name is in the scope of the
+   --  class which is given ('Storage' of an anonymous union of 'Holder', which is 'Holder::Storage').
+   --
+   --  A type which is known by the name alone is taken where it is the type which the name stands for there, through
+   --  any typedefs, and keeps its name so (a typedef of an enclosing class, 'Json::Value::ArrayIndex' of jsoncpp, which
+   --  the module knows by the name of its class, 'Value::ArrayIndex'). Where it is another type, the name is sought as
+   --  the core gives it: two classes may each have a typedef of one name, of which the module makes the first
+   --  ('struct First { typedef int Count; };  struct Second { typedef double Count;  union { Count c;  long l; } u; };').
+   --  (Until 2026-12-05 the name was qualified only where it was not known at all: the member 'c' was given the 'int'
+   --  of 'First', with no warning, and the members of a structure with no name likewise, which the layout check of
+   --  the wrapper then refused.)
    --
    is
       use swigg.Utility;
@@ -3206,6 +3215,11 @@ is
       the_swig_Type :          SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (get_Attribute (the_Node, "type"))));
       bit_Field     : constant String           := Attribute (the_Node, "bitfield");
       new_Variable  :          c_Variable.view;
+
+      --  Whether the name is still as it is written, and a type which is known by the name alone has been found to be
+      --  what it stands for: such a type may be one of a class ('demand_c_Type_for').
+      --
+      is_by_Name    :          Boolean          := False;
    begin
       if         get_Attribute (the_Node, "decl") /= null
         and then Attribute (the_Node, "decl") /= ""
@@ -3217,17 +3231,36 @@ is
 
       if         in_Scope /= null
         and then get_Attribute (in_Scope, "symtab") /= null
-        and then not Self.swig_type_Map_of_c_type.contains (+doh_Item (SwigType_base (the_swig_Type)))
       then
          declare
             Qualified : constant SwigType_Pointer := Swig_symbol_type_qualify (the_swig_Type, Symtab_Pointer (get_Attribute (in_Scope, "symtab")));
+            Written   : constant unbounded_String := +doh_Item (SwigType_base (the_swig_Type));
+            in_Full   : constant unbounded_String := +doh_Item (SwigType_base (Qualified));
          begin
-            --  The class may be declared after the one which holds it, as the core moves a nested class out after
-            --  its outer class: the type which is made for it here is then the one which the class becomes.
-            --
-            if +doh_Item (SwigType_base (Qualified)) /= +doh_Item (SwigType_base (the_swig_Type))
+            if in_Full = Written
             then
+               null;     -- A name of no scope, which is sought as the core gives one.
+
+            elsif not Self.swig_type_Map_of_c_type.contains (Written)
+            then
+               --  The class may be declared after the one which holds it, as the core moves a nested class out after
+               --  its outer class: the type which is made for it here is then the one which the class becomes.
+               --
                the_swig_Type := Qualified;
+
+            else
+               declare
+                  by_Name   : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (Written);
+                  stood_for : constant c_Type.view := c_Type_behind (Self, to_String (in_Full));
+               begin
+                  if         stood_for /= null
+                    and then by_Name.ultimate_base_Type = stood_for
+                  then
+                     is_by_Name := True;
+                  else
+                     the_swig_Type := Qualified;
+                  end if;
+               end;
             end if;
          end;
       end if;
@@ -3236,12 +3269,12 @@ is
       then
          new_Variable := c_Variable.new_c_Variable (+the_Name,
                                                     Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (strip_array_Bounds (doh_Copy (DOH_Pointer (the_swig_Type)))))),
-                                                                            written_in_a_Class => True));
+                                                                            written_in_a_Class => is_by_Name));
          Self.add_array_Bounds_to (new_Variable, doh_SwigType (the_swig_Type));
       else
          new_Variable := c_Variable.new_c_Variable (+the_Name,
                                                     Self.demand_c_Type_for (doh_SwigType (the_swig_Type),
-                                                                            written_in_a_Class => True));
+                                                                            written_in_a_Class => is_by_Name));
       end if;
 
       new_Variable.is_class_Pointer := SwigType_isPointer (the_swig_Type) /= 0;
