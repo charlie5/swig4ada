@@ -133,6 +133,22 @@ is
                then
                   return True;
                end if;
+
+               --  Nor that of a literal of an enumeration of its parent, which is declared there as the type is. (Until
+               --  2026-12-05 that was not asked: the structure 'Date' of Exiv2's 'DateValue' had the package 'exiv2.Date',
+               --  beside the literal 'date' of the enumeration 'TypeId', and neither that package nor the one of the
+               --  module compiled against the other.)
+               --
+               if Each.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+               then
+                  for each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (Each).Literals
+                  loop
+                     if to_Lower (to_String (each_Literal.Name)) = to_Lower (to_String (the_Package.ada_Name))
+                     then
+                        return True;
+                     end if;
+                  end loop;
+               end if;
             end loop;
 
             return False;
@@ -1778,6 +1794,50 @@ is
                               return Highest;
                            end place_Holders_of_the_Parents;
 
+                           function signature_of (the_Function : in c_Function.view) return unbounded_String
+                           --
+                           --  The types of the parameters of a function of C++, less the object which it is called for, by
+                           --  which the place holder of one function is told from that of another of its name.
+                           --
+                           is
+                              the_Signature : unbounded_String;
+                           begin
+                              for Place in 2 .. Natural (the_Function.Parameters.Length)
+                              loop
+                                 append (the_Signature, the_Function.Parameters.Element (Place).my_Type.Name & ";");
+                              end loop;
+
+                              return the_Signature;
+                           end signature_of;
+
+                           function overridden_place_Holder (the_Function : in c_Function.view) return ada_subProgram.view
+                           --
+                           --  The place holder which the nearest parent has for the function, or null.
+                           --
+                           is
+                              use ada_Type.Vectors;
+
+                              the_Signature : constant unbounded_String                  := signature_of (the_Function);
+                              the_Class     :          ada_Type.composite.a_record.view := the_ada_Record;
+                           begin
+                              while not the_Class.base_Classes.is_Empty
+                              loop
+                                 the_Class := ada_Type.composite.a_record.view (the_Class.base_Classes.first_Element);
+
+                                 for Each of the_Class.declaration_Package.Subprograms
+                                 loop
+                                    if         Each.link_Symbol = "unbound"
+                                      and then Each.c_Name      = the_Function.Name
+                                      and then Each.c_Signature = the_Signature
+                                    then
+                                       return Each;
+                                    end if;
+                                 end loop;
+                              end loop;
+
+                              return null;
+                           end overridden_place_Holder;
+
                            unbound_Count    :          Natural           := place_Holders_of_the_Parents;
                         begin
                            while has_Element (Cursor)
@@ -2016,6 +2076,8 @@ is
                                     the_ada_subProgram.is_Virtual  := True;
                                     the_ada_subProgram.is_Abstract := the_c_Function.is_Abstract;
                                     the_ada_subProgram.link_Symbol := +"unbound";
+                                    the_ada_subProgram.c_Name      := the_c_Function.Name;                -- For a function which overrides
+                                    the_ada_subProgram.c_Signature := signature_of (the_c_Function);      -- it and cannot be bound either.
 
                                     the_ada_Record.declaration_Package.add (the_ada_subProgram);
 
@@ -2024,6 +2086,49 @@ is
                                  end;
 
                               else
+                                 --  A function which overrides one whose place is held, and cannot be bound either, needs no place
+                                 --  of its own. But where the one which it overrides is pure, the place holder there is abstract,
+                                 --  and this class has defined it: the place holder is overridden here by one which is not
+                                 --  abstract. (Until 2026-12-06 it was not: 'DateValue' of Exiv2, which defines the 'write
+                                 --  (std::ostream&)' that its base 'Value' declares pure, was an abstract type of Ada, of which
+                                 --  no object could be declared, where C++ has a class that it constructs.)
+                                 --
+                                 declare
+                                    use c_Parameter.Vectors;
+                                    use type ada_subProgram.view;
+
+                                    the_c_Function : constant c_Function.view     := Element (Cursor);
+                                    Held           : constant ada_subProgram.view := (if         the_c_Function.is_Virtual
+                                                                                        and then the_c_Function.is_Overriding
+                                                                                        and then not the_c_Function.is_Abstract
+                                                                                        and then not the_c_Function.Parameters.is_Empty
+                                                                                      then overridden_place_Holder (the_c_Function)
+                                                                                      else null);
+                                 begin
+                                    if         Held /= null
+                                      and then Held.is_Abstract
+                                    then
+                                       declare
+                                          the_self_Parameter :          c_Parameter.Vector;
+                                          the_Placeholder    : constant ada_subProgram.view
+                                            := ada_subProgram.new_ada_subProgram (Held.Name,
+                                                                                  c_type_Map_of_ada_type.Element (fetch_c_Type (+"void")));
+                                       begin
+                                          the_self_Parameter.append (the_c_Function.Parameters.first_Element);
+
+                                          the_Placeholder.Parameters    := Self.to_ada_Parameters (the_self_Parameter);
+                                          the_Placeholder.is_Virtual    := True;
+                                          the_Placeholder.is_Overriding := True;
+                                          the_Placeholder.Overridden    := Held;
+                                          the_Placeholder.link_Symbol   := +"unbound";
+                                          the_Placeholder.c_Name        := Held.c_Name;
+                                          the_Placeholder.c_Signature   := Held.c_Signature;
+
+                                          the_ada_Record.declaration_Package.add (the_Placeholder);
+                                       end;
+                                    end if;
+                                 end;
+
                                  c_Declarable.warn (Element (Cursor), not_Bound, "Unable to bind the function '" & Element (Cursor).Name & "' of class '" & the_c_Type.Name
                                                                                & "', as one of its types is not known.");
                               end if;

@@ -206,13 +206,47 @@ begin
          then
             Status := Self.constructorHandler (the_Child);
          end if;
+
+      --  The constructors which the class inherits from a base class ('using Value::Value;'): the core has copied
+      --  each beneath the declaration, by the name of this class and with the access which it has in the base.
+      --  (Until 2026-12-05 they were not looked for: 'XmpValue' of Exiv2 was taken to declare no constructor.)
+      --
+      elsif      Attribute (the_Child, "nodeType") = "using"
+        and then get_Attribute (the_Child, "usingctor") /= null
+      then
+         declare
+            the_Inherited : Node_Pointer := first_Child (the_Child);
+         begin
+            while the_Inherited /= null
+            loop
+               if         Attribute (the_Inherited, "nodeType") = "constructor"
+                 and then get_Attribute (the_Inherited, "template") = null
+               then
+                  has_Constructor := True;
+
+                  if         not check_Attribute (the_Inherited, "access", "private")
+                    and then Attribute (the_Inherited, "value") /= "delete"
+                  then
+                     Status := Self.constructorHandler (the_Inherited);
+                  end if;
+               end if;
+
+               the_Inherited := next_Sibling (the_Inherited);
+            end loop;
+         end;
       end if;
 
       the_Child := next_Sibling (the_Child);
    end loop;
 
-   if not has_Constructor
-   then   -- The class has the default constructor which C++ gives it.
+   --  A class which declares no constructor has the default one which C++ gives it, where C++ gives it one which can be
+   --  used: the core says so ('allocate:default_constructor'), as each of its base classes must have one. (Until
+   --  2026-12-05 it was taken to have one always, and the concrete class of an abstract class whose base has none did
+   --  not compile: 'XmpValue' of Exiv2, which is derived from 'Value', whose one constructor takes a 'TypeId'.)
+   --
+   if         not has_Constructor
+     and then get_Attribute (the_Class, "allocate:default_constructor") /= null
+   then
       declare
          the_Constructor : constant Node_Pointer := Node_Pointer (DohNewHash);
       begin

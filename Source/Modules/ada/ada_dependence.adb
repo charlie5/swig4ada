@@ -167,6 +167,17 @@ is
          loop
             add (Each.my_Type, is_a_Member => True);
          end loop;
+
+         --  A class which is derived needs the whole of the package of each of its base classes, whose type it
+         --  extends. (Until 2026-12-05 that was not counted, so a ring which closed through a base class was not seen:
+         --  'Metadatum' of Exiv2 has a function which takes a pointer to an 'ExifData', which has functions that take a
+         --  pointer to an 'Exifdatum', which is derived from 'Metadatum'. Each was given the whole of the next, and
+         --  none of the three specs compiled.)
+         --
+         for each_Base of From.cpp_class_Type.base_Classes
+         loop
+            add (ada_Type.view (each_Base));
+         end loop;
       end if;
 
       for each_Subprogram of From.Subprograms

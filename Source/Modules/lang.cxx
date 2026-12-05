@@ -2887,14 +2887,22 @@ int Language::validIdentifier(String *s) {
  * ----------------------------------------------------------------------------- */
 
 int Language::usingDeclaration(Node *n) {
-  if ((cplus_mode == PUBLIC) || (!is_public(n) && dirprot_mode())) {
+  /* swig4ada: the constructors which a using declaration inherits ('using Base::Base;') are emitted wherever it is
+     written, each with the access which it has in the base class, as C++ takes no account of the access of such a
+     declaration (see 'add_symbols' of the parser). */
+  int inherits_constructors = GetFlag(n, "usingctor") ? 1 : 0;
+  if (inherits_constructors || (cplus_mode == PUBLIC) || (!is_public(n) && dirprot_mode())) {
     Node *np = Copy(n);
     Node *c;
     for (c = firstChild(np); c; c = nextSibling(c)) {
+      AccessMode oldmode = cplus_mode;
+      if (inherits_constructors)
+        cplus_mode = accessModeFromString(Getattr(c, "access"));
       /* it seems for some cases this is needed, like A* A::boo() */
       if (CurrentClass)
         Setattr(c, "parentNode", CurrentClass);
       emit_one(c);
+      cplus_mode = oldmode;
     }
     Delete(np);
   }

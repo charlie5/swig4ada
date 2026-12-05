@@ -207,6 +207,7 @@ is
    procedure yield_the_Name                      (Self : access Item;   Name      : in unbounded_String);
    function  keyword_of                          (Self : access Item;   the_Class : in String) return String;
    function  without_all_Qualifiers              (swig_Type : in String) return String;
+   function  is_seen_not_to_be_Copied            (the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean;
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
@@ -1927,6 +1928,41 @@ is
          return null;
       end virtual_in_a_Base;
 
+      function has_a_hidden_Place return Boolean
+      --
+      --  True where the virtual function which this one overrides is first declared private, in a base class or in
+      --  one of those: the place in the vtable which this one has is then held by a place holder, which no function
+      --  of Ada can override by its own name and profile. Such a function is no primitive of the Ada type: one which
+      --  is not private is bound as a function which is not virtual, whose wrapper C++ dispatches, and one which is
+      --  private is not declared. (Until 2026-12-06 one which is not private was declared a new virtual function, as
+      --  the core does not say that it overrides, and took a place of its own after those of its class: every place
+      --  after it was one further on than C++ has it. 'StringValueBase' of Exiv2 declares 'clone_ ()' protected,
+      --  which its base 'Value' declares private and pure.)
+      --
+      is
+         the_Class : Node_Pointer := Self.getCurrentClass;
+         Found     : Node_Pointer := virtual_in_a_Base (the_Class);
+         the_First : Node_Pointer := null;
+      begin
+         while Found /= null
+         loop
+            the_First := Found;
+            the_Class := parent_Node (Found);
+
+            while      the_Class /= null
+              and then Attribute (the_Class, "nodeType") /= "class"
+            loop
+               the_Class := parent_Node (the_Class);
+            end loop;
+
+            exit when the_Class = null;
+            Found := virtual_in_a_Base (the_Class);
+         end loop;
+
+         return          the_First /= null
+                and then check_Attribute (the_First, "access", "private");
+      end has_a_hidden_Place;
+
       function overrides_in_the_Parents return Boolean
       --
       --  True where a class which the Ada type is derived from has a virtual function of the name and the
@@ -2100,6 +2136,7 @@ is
 
                elsif      Attribute (Overridden, "abstract") /= ""
                  and then not check_Attribute (Overridden, "access", "private")     -- One which is private is not declared, and so not abstract in Ada.
+                 and then not has_a_hidden_Place                                    -- Nor is one whose place a place holder has.
                then
                   declare
                      the_new_Function : constant c_Function.view := Self.new_c_Function (doh_Node (the_Node),
@@ -2134,6 +2171,16 @@ is
                                                                    and then not through_its_Wrapper                            -- Nor one which Ada cannot call through the vtable.
                                                                    and then Attribute (the_Node, "feature:extend") = ""        -- A function which '%extend' adds is no member, and
                                                                    and then Attribute (overriding_Value, "feature:extend") = "");     -- neither overrides nor is overridden.
+
+         if         c_Function."/=" (the_new_Function, null)
+           and then is_declared_Virtual (the_Node)
+           and then Attribute (the_Node, "feature:extend") = ""
+           and then has_a_hidden_Place
+         then
+            the_new_Function.is_Virtual    := False;     -- Its place is held by the place holder of the function which it overrides.
+            the_new_Function.is_Abstract   := False;
+            the_new_Function.is_Overriding := False;
+         end if;
 
          note_what_is_Added (Self, the_new_Function);
 
@@ -2173,6 +2220,7 @@ is
            and then get_Attribute (the_Node, "override")    = null
            and then get_Attribute (the_Node, "defaultargs") = null
            and then Attribute (the_Node, "feature:extend")  = ""
+           and then not has_a_hidden_Place     -- Which has its place already.
          then
             --  Such an overload is a virtual function of C++ all the same, and has its place in the vtable. Its place
             --  holder is not abstract, though the function is pure: a class which defines the function cannot have it
@@ -2477,13 +2525,21 @@ is
                   end if;
                end;
 
-               Self.accessor_member_Name  := variable_Name;
-               Self.variable_wrapper_flag := True;
+               --  A member of a type of the standard library which cannot be copied ('std::unique_ptr', 'std::mutex')
+               --  is given no function at all: one which sets it would assign it, and one which reads it copies it
+               --  where the interface does not show its class. Its component reserves its storage. (Until 2026-12-05
+               --  it was given both, and the wrapper did not compile: 'std::unique_ptr<Impl> p_;' of Exiv2's 'RemoteIo'.)
+               --
+               if not is_seen_not_to_be_Copied (swig_Type, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")))
+               then
+                  Self.accessor_member_Name  := variable_Name;
+                  Self.variable_wrapper_flag := True;
 
-               Status := swigMod.Language.item (Self.all).memberVariableHandler (the_Node);
+                  Status := swigMod.Language.item (Self.all).memberVariableHandler (the_Node);
 
-               Self.variable_wrapper_flag := False;
-               Self.accessor_member_Name  := null_unbounded_String;
+                  Self.variable_wrapper_flag := False;
+                  Self.accessor_member_Name  := null_unbounded_String;
+               end if;
             end;
          end if;
 
@@ -5158,6 +5214,34 @@ is
 
       return Unseen;
    end seen_Passing;
+
+
+
+   function is_seen_not_to_be_Copied (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+   --
+   --  Whether an object of the type is one of the standard library which the standard has as not copied (see
+   --  'seen_Passing'), and which is therefore not assigned by a set function either: 'std::unique_ptr', 'std::mutex',
+   --  a container of such. A class of the interface is not asked of here: it may forbid its copy constructor and
+   --  allow its assignment ('btDbvt' of Bullet, whose copy constructor is private), and the core says of it whether
+   --  it can be assigned ('allocate:noassign').
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+   begin
+      if        Stood.the_Type = null
+        or else SwigType_issimple (Stood.the_Type) = 0     -- A pointer, a reference or a function, each of which is assigned.
+      then
+         return False;
+      end if;
+
+      return        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
+            or else standard_Template (Stood.the_Type) = "unique_ptr"
+            or else (         is_a_standard_Container (Stood.the_Type)
+                     and then seen_Passing (the_Type, in_Scope) /= Unseen);
+   end is_seen_not_to_be_Copied;
 
 
 

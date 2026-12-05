@@ -766,6 +766,15 @@ static void add_symbols(Node *n) {
       } else {
 	Setattr(n, "access", "public");
       }
+      /* swig4ada: a using declaration which names the constructors of a base class ('using Base::Base;') is taken as
+	 public wherever it is written: C++ takes no account of its access, and each constructor which is inherited has
+	 the access which it has in the base. Upstream gives one in a private part no symbol, so that no constructor is
+	 inherited ('class XmpValue : public Value { using Value::Value; public: ...', of Exiv2), and a class which
+	 inherits those in turn is warned of wrongly (329). */
+      if (GetFlag(n, "usingctor")) {
+	Setattr(n, "access", "public");
+	only_csymbol = 0;
+      }
     } else if (extendmode && !inclass) {
       Setattr(n, "access", "public");
     }

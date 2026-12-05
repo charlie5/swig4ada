@@ -631,7 +631,35 @@ class Allocate : public Dispatcher {
    * unodes and last_unodes are used for this).
    * ----------------------------------------------------------------------------- */
 
+  /* swig4ada: whether a constructor is the copy or the move constructor of its class. A using declaration which names
+     the constructors of a base class ('using Base::Base;') brings neither into the derived class: C++ leaves out of
+     them a constructor whose one argument is a reference to the base. Upstream clones each, and the constructor which
+     a language module then wraps, 'Derived (const Base&)', is none of the class: its wrapper does not compile. */
+  bool is_copy_or_move_constructor(Node *c) {
+    if (Getattr(c, "copy_constructor"))
+      return true;
+
+    bool result = false;
+    ParmList *parms = Getattr(c, "parms");
+    Node *its_class = parentNode(c);
+    String *name = its_class ? Getattr(its_class, "name") : 0;
+
+    if (parms && name && (ParmList_numrequired(parms) == 1)) {
+      String *moved = NewStringf("z.%s", name);
+      SwigType *wanted = SwigType_typedef_resolve_all(moved);
+      SwigType *given = SwigType_typedef_resolve_all(Getattr(parms, "type"));
+      result = Equal(wanted, given) ? true : false;
+      Delete(given);
+      Delete(wanted);
+      Delete(moved);
+    }
+    return result;
+  }
+
   void add_member_for_using_declaration(Node *c, Node *n, int &ccount, Node *&unodes, Node *&last_unodes) {
+    if (GetFlag(n, "usingctor") && Equal(nodeType(c), "constructor") && is_copy_or_move_constructor(c))
+      return;			/* swig4ada. */
+
     if (GetFlag(c, "fvirtual:ignore")) {
       // This node was ignored by fvirtual. Thus, it has feature:ignore set.
       // However, we may have new sibling overrides that will make us want to keep it.
