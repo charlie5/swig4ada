@@ -349,13 +349,79 @@ is
 
 
 
+      function unshown_Template_of (the_c_Function : in c_Function.view) return c_Type.view
+      --
+      --  A type which the function takes or returns as it is, and which stands for an instance of a template that the
+      --  interface does not make ('rectf', for 'using rectf = rectangle<double>;' with no '%template' of it), or for a
+      --  type within an instance which it does not show; or null. The type of Ada for such a type is an address, as for
+      --  a class which is declared and not defined, which is right for a pointer to one alone.
+      --
+      is
+         use type c_Type.view;
+         use type c_Type.an_unshown_Template;
+      begin
+         if         the_c_Function.return_Type /= null
+           and then the_c_Function.return_Type.unshown_Template /= c_Type.None
+         then
+            return the_c_Function.return_Type;
+         end if;
+
+         for Each of the_c_Function.Parameters
+         loop
+            if         Each.my_Type /= null
+              and then Each.my_Type.unshown_Template /= c_Type.None
+            then
+               return Each.my_Type;
+            end if;
+         end loop;
+
+         return null;
+      end unshown_Template_of;
+
+
+
+      function why_not_Bindable (the_c_Function : in c_Function.view) return String
+      --
+      --  What a warning says of a function which cannot be bound.
+      --
+      is
+         use type c_Type.view;
+         the_Type : constant c_Type.view := unshown_Template_of (the_c_Function);
+      begin
+         if the_Type = null
+         then
+            return "one of its types is not known";
+         end if;
+
+         case the_Type.unshown_Template
+         is
+            when c_Type.Instance =>
+               return   "its type '" & to_String (the_Type.Name) & "' is an instance of a template of which the interface makes none,"
+                      & " so its size is not known ('%template' makes one)";
+
+            when others =>
+               return   "its type '" & to_String (the_Type.Name) & "' is declared within an instance of a template and is not shown"
+                      & " to the tool, so what it is, is not known";
+         end case;
+      end why_not_Bindable;
+
+
+
       function is_Bindable (the_c_Function : in c_Function.view) return Boolean
       --
       --  A function can only be bound when its return type and the type of each of its parameters has an Ada type.
       --  (A type may have none when it could not be resolved, such as a typedef nested in a class template.)
       --
+      --  Nor is one bound which takes or returns, as it is, an instance of a template that the interface does not make.
+      --
       is
+         use type c_Type.view;
       begin
+         if unshown_Template_of (the_c_Function) /= null
+         then
+            return False;
+         end if;
+
          if not c_type_Map_of_ada_type.contains (the_c_Function.return_Type)
          then
             return False;
@@ -2082,7 +2148,7 @@ is
                                     the_ada_Record.declaration_Package.add (the_ada_subProgram);
 
                                     c_Declarable.warn (the_c_Function, not_Bound, "Unable to bind the virtual function '" & the_c_Function.Name & "' of class '" & the_c_Type.Name
-                                                                                & "', as one of its types is not known. '" & the_ada_subProgram.Name & "' holds its place.");
+                                                                                & "', as " & why_not_Bindable (the_c_Function) & ". '" & the_ada_subProgram.Name & "' holds its place.");
                                  end;
 
                               else
@@ -2130,7 +2196,7 @@ is
                                  end;
 
                                  c_Declarable.warn (Element (Cursor), not_Bound, "Unable to bind the function '" & Element (Cursor).Name & "' of class '" & the_c_Type.Name
-                                                                               & "', as one of its types is not known.");
+                                                                               & "', as " & why_not_Bindable (Element (Cursor)) & ".");
                               end if;
 
                               next (Cursor);
@@ -2243,7 +2309,7 @@ is
                   Result.Package_binding.add (the_ada_subProgram);
                end;
             else
-               c_Declarable.warn (Element (Cursor), not_Bound, "Unable to bind the function '" & Element (Cursor).Name & "', as one of its types is not known.");
+               c_Declarable.warn (Element (Cursor), not_Bound, "Unable to bind the function '" & Element (Cursor).Name & "', as " & why_not_Bindable (Element (Cursor)) & ".");
             end if;
 
             next (Cursor);

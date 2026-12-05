@@ -66,25 +66,36 @@ begin
          --  binds, so a '%rename' may give a public member the name of one ('%rename (s) Foo::p;' where 'Foo' has
          --  a protected 's'). The later of the two is left out. (Until 2026-11-23 the core's error ended the run.)
          --
+         --  A class which has the name is no such declaration: it has no function of the wrapper by its own name, and
+         --  its package is another than the one which the function is declared in. The core names a member function
+         --  by its class and its own name ('page_transition', for 'page::transition ()'), which may be the name of
+         --  another class ('class page_transition', of Poppler). (Until 2026-12-06 such a function was left out, as
+         --  one whose name is taken; upstream ends the run on it for a language of one name space.)
+         --
          declare
-            Other : constant Node_Pointer := Self.symbolLookup (String_Pointer (get_Attribute (the_Node, "sym:name")), Self.symbol_Scope);
+            Other      : constant Node_Pointer := Self.symbolLookup (String_Pointer (get_Attribute (the_Node, "sym:name")), Self.symbol_Scope);
+            is_a_Class : constant Boolean      :=          Other /= null
+                                                  and then Other /= the_Node
+                                                  and then Attribute (Other, "nodeType") in "class" | "classforward";
          begin
             if         Other /= null
               and then Other /= the_Node
+              and then not is_a_Class
             then
                warn (not_Bound, "Unable to bind the function '" & sym_Name & "', as another declaration is bound by that name.");
                unindent_Log;
                return SWIG_OK;
             end if;
-         end;
 
-         if Self.addSymbol (String_Pointer (get_Attribute (the_Node, "sym:name")),
-                            the_Node,
-                            Self.symbol_Scope) = 0
-         then
-            unindent_Log;
-            return SWIG_ERROR;
-         end if;
+            if         not is_a_Class     -- Whose name stays its own.
+              and then Self.addSymbol (String_Pointer (get_Attribute (the_Node, "sym:name")),
+                                       the_Node,
+                                       Self.symbol_Scope) = 0
+            then
+               unindent_Log;
+               return SWIG_ERROR;
+            end if;
+         end;
       end if;
 
       --  The rest of this function deals with generating the intermediary package wrapper function (which wraps

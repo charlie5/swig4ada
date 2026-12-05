@@ -120,6 +120,50 @@ is
          enter_by_another_Name (Self, Known_as => Known_as, Also_as => its_Form);
       end enter_by_its_own_Name;
 
+      procedure take_over_its_other_Spellings
+      --
+      --  A header may name one instance of a template by several typedefs, which spell its arguments differently
+      --  ('typedef aiVector3t<ai_real> aiVector3D;' and 'typedef aiVector3t<float> aiVector3f;', of Assimp, where
+      --  'ai_real' is 'float'), each ahead of the '%template' which makes the instance. Each was made a class which
+      --  is declared and not defined, and the class takes over one of them, above. Each of the others becomes a
+      --  typedef of the class, which it is. (Until 2026-12-06 it stayed a class of which nothing is known: a function
+      --  which took an 'aiVector3f' was given an address where C++ takes the vector.)
+      --
+      is
+         use type c_Type.an_unshown_Template;
+
+         the_Others : c_Type.Vector;
+      begin
+         for Cursor in Self.swig_type_Map_of_c_type.Iterate
+         loop
+            declare
+               the_Type : constant c_Type.view := Element (Cursor);
+            begin
+               if         the_Type                 /= new_c_Class
+                 and then the_Type.c_type_Kind      = c_Type.opaque_Struct
+                 and then the_Type.unshown_Template = c_Type.Instance
+                 and then not the_Others.contains (the_Type)
+               then
+                  declare
+                     Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (to_String (Key (Cursor))))));
+                  begin
+                     if Resolved in resolved_Form | its_Form | full_Form
+                     then
+                        the_Others.append (the_Type);
+                     end if;
+                  end;
+               end if;
+            end;
+         end loop;
+
+         for Each of the_Others
+         loop
+            Each.become (c_Type.Typedef_construct (Namespace => Each.nameSpace,
+                                                   Name      => Each.Name,
+                                                   base_Type => new_c_Class));
+         end loop;
+      end take_over_its_other_Spellings;
+
    begin
       if         Known_as /= ""
         and then (        Self.swig_type_Map_of_c_type.Element (+Known_as).c_type_Kind = c_Type.Unknown
@@ -198,6 +242,8 @@ is
          Self.register (new_c_Class,
                         doh_SwigType (node_Type));
       end if;
+
+      take_over_its_other_Spellings;
 
       --  The class, and its pointer, array and reference types, by the name with the typedefs of its arguments resolved.
       --

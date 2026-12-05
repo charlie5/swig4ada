@@ -393,6 +393,38 @@ begin
                                            doh_SwigType (-the_type_Name));
                      the_base_Type.Name_is (the_type_Name);
                      Self.name_Map_of_c_type.Element (the_base_Type.Name & "[]").Name_is (the_type_Name & "_array");
+
+                  elsif      c_Type."=" (the_base_Type.c_type_Kind, c_Type.c_Class)
+                    and then the_base_Type.Name = Attribute (the_Node, "sym:name")
+                  then
+                     --  A typedef of a class by the name which the class is bound by ('using byte_array = std::vector<char>;',
+                     --  of Poppler, after '%template (byte_array) std::vector<char>;') declares nothing, whichever
+                     --  namespace each is of, as the package of a class is named by the class alone: the class is known
+                     --  by that name too, with its pointers and its array. (Until 2026-12-06 it was a typedef, in a
+                     --  package of the name with a number, 'byte_array_2'.)
+                     --
+                     --  The class may be known by several names (its instance with the default arguments of its template
+                     --  and without them), and its pointers by any of them: each is asked, in the order of the names.
+                     --
+                     declare
+                        package Sorting is new String_Vectors.generic_Sorting;
+                        its_Names : String_Vectors.Vector;
+                     begin
+                        for Cursor in Self.swig_type_Map_of_c_type.Iterate
+                        loop
+                           if Element (Cursor) = the_base_Type
+                           then
+                              its_Names.append (to_String (Key (Cursor)));
+                           end if;
+                        end loop;
+
+                        Sorting.sort (its_Names);
+
+                        for Each of its_Names
+                        loop
+                           enter_by_another_Name (Self, Known_as => Each, Also_as => +the_doh_type_Name);
+                        end loop;
+                     end;
                   else
                      declare
                         new_c_typeDef : constant c_Type.view := c_Type.new_Typedef (Namespace => Self.current_c_Namespace,
@@ -460,6 +492,22 @@ begin
                         new_c_Class := c_Type.new_opaque_Struct (Namespace => Self.current_c_nameSpace,
                                                                  Name      => +class_Name);
                         Self.register (new_c_Class, doh_SwigType (the_doh_swigType));
+
+                        --  An instance of a template which nothing has made so far ('using rectf = rectangle<double>;',
+                        --  of Poppler, with no '%template' of it ahead), or a type which is declared within an instance
+                        --  and not shown ('typedef std::vector<toc_item*>::const_iterator iterator;'): nothing is known
+                        --  of it, and no declaration of the interface says that it is to be an address, as one of a
+                        --  class which is declared and not defined may. What takes or returns one as it is, is left
+                        --  out by the transformer. (Until 2026-12-06 such a function was bound with an address where
+                        --  C++ passes the object: 'page_rect ()' wrote its result over the page which it was called for.)
+                        --
+                        if SwigType_istemplate (the_doh_swigType) /= 0
+                        then
+                           if String' (+doh_Item (SwigType_templatesuffix (the_doh_swigType))) = ""
+                           then   new_c_Class.unshown_Template_is (c_Type.Instance);
+                           else   new_c_Class.unshown_Template_is (c_Type.Type_of_an_Instance);
+                           end if;
+                        end if;
                      end if;
 
 

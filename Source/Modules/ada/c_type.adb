@@ -48,6 +48,7 @@ is
                                             defined_in_main_Module => False,
                                             defining_Module        => <>,
                                             array_Form             => null,
+                                            unshown_Template       => None,
                                             pointer_Form           => null,
                                             pointee_Type      => base_Type,
                                             resolved_Type     => null));
@@ -78,6 +79,7 @@ is
                                             defined_in_main_Module => False,
                                             defining_Module        => <>,
                                             array_Form             => null,
+                                            unshown_Template       => None,
                                             pointer_Form           => null,
                                             base_Type         => base_Type,
                                             resolved_Type     => null));
@@ -449,6 +451,26 @@ is
    begin
       return Self.ultimate_base_Type.c_type_Kind in opaque_Struct | incomplete_Class;
    end is_declared_and_not_Defined;
+
+
+
+   procedure unshown_Template_is (Self : access Item;   Now : in an_unshown_Template)
+   is
+   begin
+      Self.my.unshown_Template := Now;
+   end unshown_Template_is;
+
+
+
+   function unshown_Template (Self : access Item) return an_unshown_Template
+   is
+      the_Base : constant c_Type.view := Self.ultimate_base_Type;
+   begin
+      if the_Base.c_type_Kind in opaque_Struct | incomplete_Class
+      then   return the_Base.my.unshown_Template;
+      else   return None;
+      end if;
+   end unshown_Template;
 
 
 

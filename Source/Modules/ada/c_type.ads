@@ -203,6 +203,18 @@ is
    --
    --  True for such a class, and for an array of them: an object of the type holds one.
 
+   type an_unshown_Template is (None, Instance, Type_of_an_Instance);
+
+   procedure unshown_Template_is         (Self : access Item;   Now : in an_unshown_Template);
+   function  unshown_Template            (Self : access Item) return an_unshown_Template;
+   --
+   --  What a type stands for, as it is or through its typedefs, where a typedef alone names it and the interface shows
+   --  nothing of it: an instance of a template of which the interface makes none ('using rectf = rectangle<double>;',
+   --  with no '%template' of it), until that instance is made ('become'); or a type which is declared within an
+   --  instance ('typedef std::vector<toc_item*>::const_iterator iterator;'). It is a class which is declared and
+   --  not defined, and no declaration of the interface made it so: what it is, is not known (a class of any size, or
+   --  a number), so one is not taken or returned as an address.
+
    function  is_a_standard_Integer  (Self : access Item) return Boolean;     -- 'int', 'long', 'short', 'long long', or one of them unsigned.
    function  is_an_Integer          (Self : access Item) return Boolean;     -- One of those, 'size_t', 'ptrdiff_t', a fixed width integer
                                                                             -- ('int32_t'), or a typedef of any.
@@ -484,6 +496,7 @@ private
          defining_Module   :        unbounded_String;
          array_Form        :        c_Type.view;
          pointer_Form      :        c_Type.view;
+         unshown_Template  :        an_unshown_Template := None;
 
          case c_type_Kind is
             when array_Type =>

@@ -1,0 +1,54 @@
+/* -----------------------------------------------------------------------------
+ * std_u16string.i
+ *
+ * std::u16string and std::u32string for Ada: the strings of UTF-16 and of UTF-32.
+ *
+ * Each is an instance of 'std::basic_string', and is declared as one, so that it is known by that name too: a library
+ * may derive a class from 'std::basic_string<char16_t>' (the string of Poppler), which then has the layout of its
+ * base, and the types which it has from it ('size_type', 'value_type').
+ * ----------------------------------------------------------------------------- */
+
+%{
+#include <string>
+%}
+
+namespace std {
+
+    template <class Character> class basic_string;
+
+    %define %swig_ada_basic_string(Character)
+    template <> class basic_string<Character> {
+      public:
+        typedef size_t     size_type;
+        typedef Character  value_type;
+
+        // The data members are those of the GNU libstdc++ implementation, so that the Ada record has the layout
+        // of the C++ object: a pointer to the characters, their number, and sixteen bytes which hold a short
+        // string or the capacity of a long one.
+        void*   impl_M_dataplus__M_p;
+        size_t  impl_M_string_length;
+        size_t  impl_M_local_buf[2];
+
+        basic_string();
+        basic_string(const Character* s);
+        basic_string(const basic_string& other);
+        ~basic_string();
+
+        // The types are named themselves, as a typedef nested in the class is not resolved.
+        size_t size() const;
+        size_t length() const;
+        bool empty() const;
+        void clear();
+        const Character* c_str() const;
+    };
+    %enddef
+
+    %swig_ada_basic_string(char16_t)
+    %swig_ada_basic_string(char32_t)
+
+    %template (u16string) basic_string<char16_t>;
+    %template (u32string) basic_string<char32_t>;
+
+    typedef basic_string<char16_t> u16string;
+    typedef basic_string<char32_t> u32string;
+}
