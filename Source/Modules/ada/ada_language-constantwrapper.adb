@@ -20,8 +20,116 @@ is
 
    the_Type       : c_Type.view;
    new_c_Constant : c_Variable.view;
+
+   --  A '#define' whose value is an expression of names ('#define NOW THIRD', '#define BOTH (FIRST | SECOND)') is
+   --  handed on by the core's preprocessor as a constant of this type, which is no type: the preprocessor cannot know
+   --  what the names are, and upstream drops each such macro. It is a constant where the names are known here (see
+   --  'the_Type_of_a_named_Define'), and nothing otherwise. (Until 2026-12-05 the core dropped it, with no warning:
+   --  'CURLVERSION_NOW' of libcurl, the name which a program is meant to give, was no constant of the binding.)
+   --
+   is_a_named_Define : constant Boolean := String'(+DOH_Pointer (the_swigType)) = "swig_ada_named_define";
    the_Kind       : c_Variable.a_value_Kind := c_Variable.as_Written;     -- What the text of the value is, as each step which makes it says.
    the_sized_Type : c_Type.view;                                          -- The type whose size the value is, where it is one.
+
+
+   function the_Type_of_a_named_Define return c_Type.view
+   --
+   --  The type of the constant which a '#define' of names is, or null where it is none. One which names a literal of
+   --  an enumeration, and no more, is a constant of that enumeration, which a program gives where the enumeration is
+   --  asked for. Any other is an 'int' where its value is worked out, as an expression of such literals and of the
+   --  constants of the module is in C. Where a name of it is not known (a function, a type, a variable, or what the
+   --  interface does not show), it is no constant.
+   --
+   is
+      use type c_Type.a_c_type_Kind;
+
+      function without_Brackets (the_Text : in String) return String
+      is (if         the_Text'Length > 2
+            and then the_Text (the_Text'First) = '('
+            and then the_Text (the_Text'Last)  = ')'
+            and then (for all Each of the_Text (the_Text'First + 1 .. the_Text'Last - 1) => Each not in '(' | ')')
+          then ada.Strings.fixed.Trim (the_Text (the_Text'First + 1 .. the_Text'Last - 1), ada.Strings.Both)
+          else the_Text);
+
+      the_Value : constant String := without_Brackets (ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both));
+
+      function enumeration_of (the_Literal : in String) return c_Type.view
+      is
+         function among (the_Types : in c_Type.Vector) return c_Type.view
+         is
+         begin
+            for Each of the_Types
+            loop
+               if         Each.c_type_Kind = c_Type.Enum
+                 and then (for some each_Literal of Each.Literals => each_Literal.Name = the_Literal)
+               then
+                  return Each;
+               end if;
+            end loop;
+
+            return null;
+         end among;
+
+         the_Enumeration : c_Type.view := among (Self.Module_top.C.new_c_Types);
+      begin
+         for each_Module of Self.new_Modules
+         loop
+            exit when the_Enumeration /= null;
+            the_Enumeration := among (each_Module.C.new_c_Types);
+         end loop;
+
+         return the_Enumeration;
+      end enumeration_of;
+
+   begin
+      if         the_Value /= ""
+        and then (for all Each of the_Value => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_')
+        and then enumeration_of (the_Value) /= null
+      then
+         return enumeration_of (the_Value);
+      end if;
+
+      --  Each name of it is one whose value is known: a literal of an enumeration, or a constant which has been
+      --  bound. A name which is a type makes the brackets around it a cast ('#define SQLITE_TRANSIENT
+      --  ((sqlite3_destructor_type) -1)', which is a pointer to a function and no number), and is none.
+      --
+      declare
+         First : Natural := 0;
+      begin
+         for Each in the_Value'First .. the_Value'Last + 1
+         loop
+            if         Each <= the_Value'Last
+              and then the_Value (Each) in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_'
+            then
+               if First = 0
+               then
+                  First := Each;
+               end if;
+
+            elsif First /= 0
+            then
+               if         the_Value (First) not in '0' .. '9'
+                 and then not Self.known_Values.contains (+the_Value (First .. Each - 1))
+               then
+                  return null;
+               end if;
+
+               First := 0;
+            end if;
+         end loop;
+      end;
+
+      declare
+         Unused : constant gmp.discrete.Integer := integer_Value_of (Self, the_Value) with Unreferenced;
+      begin
+         return Self.fetch_c_Type (+"int");
+      end;
+
+   exception
+      when Constraint_Error =>
+         return null;     -- A name of it is not known.
+   end the_Type_of_a_named_Define;
+
 
 
    function literal_Text return String
@@ -694,13 +802,25 @@ begin
    Self.current_c_Node := doh_Node (the_Node);
    locate (doh_Node (the_Node));
 
-   if binds_the_Function_which_it_names
+   if is_a_named_Define
+   then
+      the_Type := the_Type_of_a_named_Define;
+
+      if the_Type = null
+      then
+         dlog ("No constant: its value (" & Attribute (the_Node, "value") & ") holds a name which is not known.");
+         unindent_Log;
+         return SWIG_OK;
+      end if;
+
+   elsif binds_the_Function_which_it_names
    then
       unindent_Log;
       return SWIG_OK;
-   end if;
 
-   the_Type            := Self.demand_c_Type_for (doh_swigType (the_swigType));     -- An unknown type is pruned later.
+   else
+      the_Type := Self.demand_c_Type_for (doh_swigType (the_swigType));     -- An unknown type is pruned later.
+   end if;
 
    --  The core takes each character literal with a prefix for a 'wchar_t'. One which is given no other type (a
    --  '#define') is of the type which its prefix says: 'u'c'' is a 'char16_t', 'U'c'' a 'char32_t', and 'u8'c'' a

@@ -1493,6 +1493,82 @@ static int checkpp_id(DOH *s) {
   return result;
 }
 
+/* -----------------------------------------------------------------------------
+ * int is_an_expression_of_names(DOH *s, String *own_name)
+ *
+ * swig4ada: whether the value of a macro is an expression of names and numbers alone ('THIRD', '(FIRST | SECOND)',
+ * 'LIMIT - 1'): operands which are identifiers or numbers, the operators of arithmetic between them, and brackets.
+ * checkpp_id keeps out every macro which holds an identifier, as the preprocessor cannot know what the identifier is;
+ * the Ada module can, of the literals of an enumeration and of the constants which it has bound, so such a macro is
+ * handed on to it. A call, a cast, a type and two operands side by side are no such expression, nor is a macro which
+ * names itself ('#define NAME NAME', beside a literal of that name), nor one which holds a reserved word of C or of
+ * C++ ('#define FORCE_INLINE inline'), which the parser would refuse, or a name of the compiler's own.
+ * ----------------------------------------------------------------------------- */
+static int is_a_reserved_word(String *word) {
+  static const char *const words[] = {
+    "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "char8_t",
+    "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval", "constexpr", "constinit", "const_cast", "continue",
+    "co_await", "co_return", "co_yield", "decltype", "default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit",
+    "export", "extern", "false", "final", "float", "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace",
+    "new", "noexcept", "not", "not_eq", "nullptr", "operator", "or", "or_eq", "override", "private", "protected", "public",
+    "register", "reinterpret_cast", "requires", "restrict", "return", "short", "signed", "sizeof", "static", "static_assert",
+    "static_cast", "struct", "switch", "template", "this", "thread_local", "throw", "true", "try", "typedef", "typeid", "typename",
+    "union", "unsigned", "using", "virtual", "void", "volatile", "wchar_t", "while", "xor", "xor_eq",
+    "_Alignas", "_Alignof", "_Atomic", "_Bool", "_Complex", "_Noreturn", "_Static_assert", "_Thread_local", 0 };
+  int i;
+  if (Len(word) > 1 && Char(word)[0] == '_' && Char(word)[1] == '_')
+    return 1;     /* '__attribute__', '__inline', '__declspec' and the like. */
+  for (i = 0; words[i]; i++)
+    if (Equal(word, words[i]))
+      return 1;
+  return 0;
+}
+
+static int is_an_expression_of_names(DOH *s, String *own_name) {
+  Scanner *scan = id_scan;
+  String *text = Copy(s);
+  int c;
+  int depth = 0;
+  int wants_operand = 1;
+  int names = 0;
+  int ok = 1;
+
+  Scanner_clear(scan);
+  Seek(text, 0, SEEK_SET);
+  Scanner_push(scan, text);
+  while (ok && (c = Scanner_token(scan))) {
+    if (c == SWIG_TOKEN_COMMENT || c == SWIG_TOKEN_ENDLINE)
+      continue;
+    if (wants_operand) {
+      if (c == SWIG_TOKEN_ID) {
+        if (Equal(Scanner_text(scan), own_name) || is_a_reserved_word(Scanner_text(scan)))
+          ok = 0;
+        names++;
+        wants_operand = 0;
+      } else if ((c >= SWIG_TOKEN_FLOAT && c <= SWIG_TOKEN_CHAR) || c == SWIG_TOKEN_LONGLONG || c == SWIG_TOKEN_ULONGLONG) {
+        wants_operand = 0;
+      } else if (c == SWIG_TOKEN_LPAREN) {
+        depth++;
+      } else if (c != SWIG_TOKEN_MINUS && c != SWIG_TOKEN_PLUS && c != SWIG_TOKEN_NOT && c != SWIG_TOKEN_LNOT) {
+        ok = 0;
+      }
+    } else {
+      if (c == SWIG_TOKEN_RPAREN) {
+        if (--depth < 0)
+          ok = 0;
+      } else if (c == SWIG_TOKEN_STAR || c == SWIG_TOKEN_SLASH || c == SWIG_TOKEN_PERCENT || c == SWIG_TOKEN_PLUS || c == SWIG_TOKEN_MINUS
+                 || c == SWIG_TOKEN_AND || c == SWIG_TOKEN_OR || c == SWIG_TOKEN_XOR || c == SWIG_TOKEN_LSHIFT || c == SWIG_TOKEN_RSHIFT) {
+        wants_operand = 1;
+      } else {
+        ok = 0;
+      }
+    }
+  }
+  Scanner_clear(scan);
+  Delete(text);
+  return ok && !wants_operand && depth == 0 && names > 0;
+}
+
 /* addline().  Utility function for adding lines to a chunk */
 static void addline(DOH *s1, DOH *s2, int allow) {
   if (allow) {
@@ -1793,6 +1869,14 @@ state1:
                   Printf(ns, "%%constant %s = %s;\n", Getattr(m, kpp_name), v1);
                 else
                   Printf(ns, "%%constant %s = %s; /*%s*/\n", Getattr(m, kpp_name), v1, comment);
+                cpp_lines--;
+              } else if (Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") && is_an_expression_of_names(v1, Getattr(m, kpp_name))) {
+                /* swig4ada: a macro whose value is an expression of names ('#define CURLVERSION_NOW
+                   CURLVERSION_TWELFTH', of libcurl) is handed on to the Ada module, as a constant of a type which
+                   is no type: the module makes a constant of it where it knows what the names are, and nothing
+                   otherwise. Upstream drops each such macro, with no warning. It is written for the Ada module
+                   alone, which defines 'SWIGADA'. */
+                Printf(ns, "%%constant swig_ada_named_define %s = %s;\n", Getattr(m, kpp_name), v1);
                 cpp_lines--;
               }
               Delete(v1);
