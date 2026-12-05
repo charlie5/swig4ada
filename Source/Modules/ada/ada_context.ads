@@ -35,6 +35,14 @@ is
    function Withs         (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;     -- Once 'to_Source' has been called.
 
 
+   function points_to_the_Pointer_of_a_Structure (the_Type : in ada_Type.view) return Boolean;
+   --
+   --  Whether the type is a pointer to a pointer to a plain structure ('sqlite3_vtab_cursor **'). Such a type names the
+   --  pointer type of the structure ('sqlite3_vtab_cursor.Pointer'), which is declared in the package of the structure
+   --  and which a limited view of that package does not show. (A class which C++ constructs has its pointer type in a
+   --  package of its own, which any package may have the whole of.)
+
+
    --  Operations
    --
    procedure add (Self : in out Item;   required_Type  : in ada_Type.view);

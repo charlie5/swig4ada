@@ -248,6 +248,29 @@ is
 
 
 
+   function is_an_Address_in (the_Package : access ada_Package.item'Class;   the_Type : in ada_Type.view) return Boolean
+   --
+   --  Whether a type which a declaration of the package names is written there as an address. It points to the pointer of
+   --  a plain structure ('struct Ops **'), and the package has only a limited view of the package of that structure, as
+   --  the structure needs the whole of this one ('struct Ops { int (*clone) (struct Ops** into); };', of the package of
+   --  the pointer to the function, which is the type of a member of 'Ops'). The pointer type which it points to
+   --  ('Ops.Pointer') is declared with the structure, and a limited view does not show it; nor has Ada an anonymous
+   --  access to an access. So it is an address, as a member which points to a pointer to its own structure is. (Until
+   --  2026-12-05 it was written through the limited view, 'access Ops.Pointer', and the spec did not compile.)
+   --
+   --  The context of the package must have been worked out ('to_Source').
+   --
+   is
+   begin
+      return          the_Type /= null
+             and then the_Type.resolved_Type /= null
+             and then ada_Context.points_to_the_Pointer_of_a_Structure (the_Type.resolved_Type)
+             and then the_Type.resolved_Type.declaration_Package /= null
+             and then the_Package.Context.limited_Withs (the_Type.resolved_Type.declaration_Package.all'Access);
+   end is_an_Address_in;
+
+
+
    NL : constant String := new_line_Token;
 
 
@@ -763,8 +786,10 @@ is
                      end if;
 
                      if         type_Modifier = "access"
-                       and then is_a_later_Type_of_this_Package (type_Name)
-                     then   -- A pointer to a type which this package declares after the record (a pointer to a pointer to the class itself).
+                       and then (        is_a_later_Type_of_this_Package (type_Name)
+                                 or else is_an_Address_in (Self.declaration_Package, the_Component.my_Type))
+                     then   -- A pointer to a type which this package declares after the record (a pointer to a pointer to the class itself),
+                            -- or to the pointer of a structure whose package is seen through a limited view.
                         type_Modifier := null_unbounded_String;
                         type_Name     := to_unbounded_String ("system.Address");
                      end if;
@@ -1509,6 +1534,7 @@ is
 
                   Type_is_from_limited_With : constant Boolean := context_Package.Context.limited_Withs (parameter_type_Package);
                   limited_Pointer_base_Type : ada_Type.view;
+                  is_an_Address             : constant Boolean := is_an_Address_in (context_Package, the_Parameter.my_Type);
 
                   is_the_self_Parameter : Boolean;
                   is_Self_of_the_Class  : Boolean := False;     -- The 'Self' of a function of the class of the package, virtual or not.
@@ -1590,7 +1616,11 @@ is
                      end if;
 
                   else
-                     if         Type_is_from_limited_With
+                     if is_an_Address
+                     then
+                        append (the_Mode,  "in");
+
+                     elsif      Type_is_from_limited_With
                        and then the_Parameter.my_Type.resolved_Type.all in ada_Type.elementary.an_access.to_Type.item'Class
                      then
                         append (the_Mode,  "access");
@@ -1621,7 +1651,11 @@ is
                   end if;
 
 
-                  if         the_Parameter.my_Type.all in ada_type.elementary.an_Access.to_Type.item'Class
+                  if is_an_Address
+                  then
+                     append (the_Source,  "system.Address");
+
+                  elsif      the_Parameter.my_Type.all in ada_type.elementary.an_Access.to_Type.item'Class
                     and then to_Lower (the_Parameter.my_Type.qualified_Name) /= "interfaces.c.strings.chars_ptr"
                   then
                      if using_access_Mode
@@ -1778,6 +1812,10 @@ is
                   append (the_Source,
                           name_in (declaration_Package, ada_Type.elementary.an_access.to_type.view (Self.return_Type.resolved_Type).accessed_Type));
                end if;
+            elsif is_an_Address_in (context_Package, Self.return_Type)
+            then
+               append (the_Source,  "system.Address");
+
             elsif      sibling_Pointer (Self.return_Type) /= ""
               and then context_Package.Context.limited_Withs
                          (ada_Type.elementary.an_access.to_Type.view (Self.return_Type.resolved_Type).accessed_Type.declaration_Package.all'Access)
@@ -2694,6 +2732,34 @@ is
                                          the_Package.all'Access,
                                          the_Dependence,
                                          null_unbounded_String));
+
+         --  A parameter, a result or a member which is written as an address, for the limited view which the package has
+         --  of the package of what it points to (see 'is_an_Address_in'), needs 'System'. It is asked now, as the context
+         --  has just been worked out.
+         --
+         declare
+            function names_an_Address (the_Subprogram : in ada_Subprogram.view) return Boolean
+            is
+               the_Origin      : constant ada_Package.view := origin_Package (the_Subprogram);
+               context_Package : constant ada_Package.view := (if the_Origin /= null then the_Origin else ada_Package.view (the_Package));
+            begin
+               return        (         not the_Subprogram.is_Procedure
+                              and then is_an_Address_in (context_Package, the_Subprogram.return_Type))
+                     or else (for some each_Parameter of the_Subprogram.Parameters
+                              => is_an_Address_in (context_Package, each_Parameter.my_Type));
+            end names_an_Address;
+         begin
+            if        (for some each_Subprogram of the_Package.Subprograms => names_an_Address (each_Subprogram))
+              or else (for some each_Type of all_Types
+                       =>      (         each_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
+                                and then names_an_Address (ada_Type.elementary.an_access.to_subProgram.view (each_Type).accessed_subProgram))
+                       or else (         each_Type.all in ada_Type.composite.a_Record.item'Class
+                                and then (for some Each in 1 .. a_Record_view (each_Type).component_Count
+                                          => is_an_Address_in (the_Package, a_Record_view (each_Type).Components (Each).my_Type))))
+            then
+               with_of_system_Required := True;
+            end if;
+         end;
 
          --  The packages of the pointer types of classes, beside them (see 'pointer_Package'): that of the class of this
          --  package, and that of each class which a function returns a pointer to, through a limited view of its package.

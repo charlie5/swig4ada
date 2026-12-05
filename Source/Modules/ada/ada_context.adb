@@ -65,12 +65,6 @@ is
    --
 
    function points_to_the_Pointer_of_a_Structure (the_Type : in ada_Type.view) return Boolean
-   --
-   --  Whether the type is a pointer to a pointer to a plain structure ('sqlite3_vtab_cursor **'). Such a type names the
-   --  pointer type of the structure ('sqlite3_vtab_cursor.Pointer'), which is declared in the package of the structure
-   --  and which a limited view of that package does not show. (A class which C++ constructs has its pointer type in a
-   --  package of its own, which any package may have the whole of.)
-   --
    is
       use ada_Type;
 
@@ -174,8 +168,9 @@ is
                     --  package of the structure does not show: the whole of the package is taken, where it does not need
                     --  the whole of this one in its turn. (Until 2026-12-05 such a package of a ring was given a limited
                     --  view, through which its spec named the pointer type, and did not compile: the package of the type
-                    --  of 'xOpen' of SQLite's 'sqlite3_module', which is given a 'sqlite3_vtab_cursor **'. Where the
-                    --  structure needs the whole of this package, the two cannot be had, and it does not compile still.)
+                    --  of 'xOpen' of SQLite's 'sqlite3_module', which is given a 'sqlite3_vtab_cursor **'.) Where the
+                    --  structure needs the whole of this package, the two cannot be had: the limited view is kept, and
+                    --  the source generator writes what is of such a type as an address ('is_an_Address_in').
                     --
                     or else (         points_to_the_Pointer_of_a_Structure (the_type_Info.my_Type)
                              and then not the_Dependence.leads_to (From => ada_Package.view (the_type_Info.my_Type.declaration_Package),
