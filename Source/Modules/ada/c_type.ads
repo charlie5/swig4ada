@@ -193,6 +193,16 @@ is
    function  ultimate_base_Type     (Self : access Item) return c_Type.view;
    function  is_ultimately_Unsigned (Self : access Item) return Boolean;
 
+   function  is_declared_and_not_Defined (Self : access Item) return Boolean;
+   --
+   --  True for a class of which the interface gives the name alone ('struct sealed;', or a type which names it by
+   --  its keyword), as it is or through its typedefs. Its size is not known, so nothing can hold one, take one or
+   --  return one: it is used through a pointer.
+
+   function  holds_what_is_not_Defined   (Self : access Item) return Boolean;
+   --
+   --  True for such a class, and for an array of them: an object of the type holds one.
+
    function  is_a_standard_Integer  (Self : access Item) return Boolean;     -- 'int', 'long', 'short', 'long long', or one of them unsigned.
    function  is_an_Integer          (Self : access Item) return Boolean;     -- One of those, 'size_t', 'ptrdiff_t', a fixed width integer
                                                                             -- ('int32_t'), or a typedef of any.

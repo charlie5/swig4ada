@@ -52,6 +52,8 @@ is
                                    Package_swig_std_strings => <>,
                                    class_typedef_Names      => <>,
                                    member_Names             => <>,
+                                   named_by_Keyword         => null,
+                                   declared_by_Keyword      => <>,
                                    resolving_Module         => null,
                                    template_full_Forms      => <>,
                                    template_plain_Forms     => <>,

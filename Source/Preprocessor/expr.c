@@ -324,8 +324,11 @@ int Preprocessor_expr(DOH *s, int *error) {
         }
         stack[sp].svalue = 0;
         stack[sp].op = EXPR_VALUE;
-      } else if ((token == SWIG_TOKEN_INT) || (token == SWIG_TOKEN_UINT) || (token == SWIG_TOKEN_LONG) || (token == SWIG_TOKEN_ULONG)) {
+      } else if ((token == SWIG_TOKEN_INT) || (token == SWIG_TOKEN_UINT) || (token == SWIG_TOKEN_LONG) || (token == SWIG_TOKEN_ULONG)
+		 || (token == SWIG_TOKEN_LONGLONG) || (token == SWIG_TOKEN_ULONGLONG)) {
         /* A number.  Reduce EXPR_TOP to an EXPR_VALUE */
+        /* swig4ada: one which is a 'long long' too ('#if LLONG_MAX > 2147483647LL'), which upstream takes for a syntax
+           error, so that the conditional is false, with warning 202. */
         char *c = Char(Scanner_text(scan));
         if (c[0] == '0' && (c[1] == 'b' || c[1] == 'B')) {
           /* strtol() doesn't handle binary constants */
@@ -432,7 +435,15 @@ int Preprocessor_expr(DOH *s, int *error) {
           /* Now, depending on the precedence relationship between the last operator and the current
              we will reduce or push */
 
-          if (prec[op] <= prec[token]) {
+          /* swig4ada: each operator on the stack which binds as tightly as this one, or more, is reduced, and
+             not the last of them alone. Upstream reduces one: of '1 + 2 * 3 == 8' the '*' is reduced when the
+             '==' is met and the '+' is left, so that the whole is '1 + (6 == 8)', which is true; and a sign is
+             reduced and the comparison ahead of it is not, so that 'SHRT_MIN == -32768 && SHRT_MAX == 32767'
+             (of libpng's 'pngconf.h') is 'SHRT_MIN == -(32768 && ...)', which is false. */
+          while ((sp > 0) && (stack[sp - 1].op == EXPR_OP)) {
+            op = stack[sp - 1].value; /* Previous operator */
+            if (prec[op] > prec[token])
+              break;
             /* Reduce the previous operator */
             if (!reduce_op())
               goto reduce_error;

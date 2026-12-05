@@ -283,6 +283,8 @@ begin
    log  (+"Processing module: '" & module_Name & "'");
    dlog (+"Top");
 
+   Self.named_by_Keyword := get_Attribute (doh_Node (the_Node), "ada:named_by_keyword");     -- See 'keyword_of'.
+
    --  Initialize all of the output files.
    --
    Self.f_Runtime := new_File (Name => -Attribute (the_Node, "outfile"),

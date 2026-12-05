@@ -18,6 +18,8 @@
 
 #include "swigmod.h"
 #include "cparse.h"
+#include <ctype.h>		/* swig4ada: for 'note_classes_named_by_keyword'. */
+#include <string.h>
 
 extern "C" int cparse_keep_private_nested;     /* swig4ada: see 'classDeclaration'. */
 
@@ -46,8 +48,49 @@ class TypePass : private Dispatcher {
   String *nssymname;
   Hash *classhash;
   List *normalize;
+  Hash *named_by_keyword;	/* swig4ada: see 'note_classes_named_by_keyword'. */
 
-  TypePass() : inclass(0), module(0), importmode(0), nsname(0), nssymname(0), classhash(0), normalize(0) {
+  TypePass() : inclass(0), module(0), importmode(0), nsname(0), nssymname(0), classhash(0), normalize(0), named_by_keyword(0) {
+  }
+
+  /* -----------------------------------------------------------------------------
+   * note_classes_named_by_keyword()
+   *
+   * swig4ada: notes each class which a type names by its keyword ('struct node *next;', 'union value'), with the
+   * keyword, in a hash which is the attribute 'ada:named_by_keyword' of the top node. Such a type declares the class
+   * where nothing else does, and in C++ the keyword is taken off the type below, so that a language module could not
+   * tell the class from a name which the interface never shows. The Ada module declares each as 'struct node;' would.
+   * ----------------------------------------------------------------------------- */
+
+  void note_classes_named_by_keyword(const SwigType *ty) {
+    static const char *const keywords[] = { "struct ", "union ", "class " };
+    const char *text = Char(ty);
+
+    if (!named_by_keyword || !text)
+      return;
+
+    for (int k = 0; k < 3; k++) {
+      const size_t length = strlen(keywords[k]);
+
+      for (const char *at = strstr(text, keywords[k]); at; at = strstr(at + length, keywords[k])) {
+        const char *first = at + length;
+        const char *last = first;
+
+        if (at != text && (isalnum((unsigned char) at[-1]) || at[-1] == '_'))
+          continue;		/* The end of a longer name. */
+
+        while (isalnum((unsigned char) *last) || *last == '_' || *last == ':')
+          last++;
+
+        if (last > first) {
+          String *name = NewStringWithSize(first, (int) (last - first));
+          String *keyword = NewStringWithSize(keywords[k], (int) length - 1);
+          Setattr(named_by_keyword, name, keyword);
+          Delete(name);
+          Delete(keyword);
+        }
+      }
+    }
   }
 
   /* -----------------------------------------------------------------------------
@@ -79,6 +122,7 @@ class TypePass : private Dispatcher {
   /* Normalize a type. Replaces type with fully qualified version */
   void normalize_type(SwigType *ty) {
     SwigType *qty;
+    note_classes_named_by_keyword(ty);	/* swig4ada. */
     if (CPlusPlus) {
       Replaceall(ty, "struct ", "");
       Replaceall(ty, "union ", "");
@@ -509,6 +553,9 @@ class TypePass : private Dispatcher {
     nsname = 0;
     nssymname = 0;
     classhash = Getattr(n, "classes");
+    named_by_keyword = NewHash();	/* swig4ada: see 'note_classes_named_by_keyword'. */
+    Setattr(n, "ada:named_by_keyword", named_by_keyword);
+    Delete(named_by_keyword);		/* Which the node keeps. */
     emit_children(n);
     normalize_list();
     SwigType_set_scope(0);

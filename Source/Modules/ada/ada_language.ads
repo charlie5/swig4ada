@@ -294,6 +294,17 @@ private
          --  takes them (see 'yield_the_Name').
          --
          member_Names         : swig_type_Maps_of_c_type.Map;
+
+         --  The classes which a type of the interface names by its keyword ('struct node *next;'), each with the
+         --  keyword, as the type pass of the core notes them on the top node: see 'keyword_of'.
+         --
+         named_by_Keyword     : doh_Node;
+
+         --  The classes which a keyword alone has declared so far: none of them by a declaration of its own ('struct
+         --  node;') or by a typedef of it, each of which takes its class out of these. See 'prune_unknown_C_Types'.
+         --
+         declared_by_Keyword  : c_Type.Vector;
+
          template_full_Forms  : String_Vectors.Vector;
          template_plain_Forms : String_Vectors.Vector;
 

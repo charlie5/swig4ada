@@ -205,6 +205,8 @@ is
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
    procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
    procedure yield_the_Name                      (Self : access Item;   Name      : in unbounded_String);
+   function  keyword_of                          (Self : access Item;   the_Class : in String) return String;
+   function  without_all_Qualifiers              (swig_Type : in String) return String;
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
@@ -871,6 +873,15 @@ is
 
       if Self.swig_type_Map_of_c_type.contains (+node_Type)
       then
+         declare
+            Place : c_Type.Cursor := Self.declared_by_Keyword.find (Self.swig_type_Map_of_c_type.Element (+node_Type));
+         begin
+            if c_Type.Vectors.has_Element (Place)
+            then
+               Self.declared_by_Keyword.delete (Place);     -- It is declared here, and no longer by a keyword alone.
+            end if;
+         end;
+
          unindent_Log;
          return SWIG_OK;     -- The class has already been partially or fully declared, so do nothing.
 
@@ -2372,16 +2383,20 @@ is
             if Self.in_cpp_Mode
             then
                new_Variable.smart_Words := smart_Pointer (swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))).Words;
+            end if;
 
-               if not swig_Type_is_array     -- The storage of an array of them is not worked out.
-               then
-                  declare
-                     Known : constant a_known_Storage := known_Storage (swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
-                  begin
-                     new_Variable.kept_as    := Known.Kind;
-                     new_Variable.kept_Words := Known.Words;
-                  end;
-               end if;
+            --  And so is one whose storage is known though its type may not be, a pointer among them, in C as in C++.
+            --  (Until 2026-12-05 it was noted in C++ alone: in C a member which points to a type that the interface
+            --  does not show was left out, and its class lost its layout.)
+            --
+            if not swig_Type_is_array     -- The storage of an array of them is not worked out.
+            then
+               declare
+                  Known : constant a_known_Storage := known_Storage (swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+               begin
+                  new_Variable.kept_as    := Known.Kind;
+                  new_Variable.kept_Words := Known.Words;
+               end;
             end if;
 
             if bit_Field /= ""
@@ -3287,16 +3302,16 @@ is
       if Self.in_cpp_Mode     -- For the prune step, as the member handler notes it of a member which the core hands on.
       then
          new_Variable.smart_Words := smart_Pointer (the_swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))).Words;
+      end if;
 
-         if SwigType_isArray (the_swig_Type) = 0
-         then
-            declare
-               Known : constant a_known_Storage := known_Storage (the_swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
-            begin
-               new_Variable.kept_as    := Known.Kind;
-               new_Variable.kept_Words := Known.Words;
-            end;
-         end if;
+      if SwigType_isArray (the_swig_Type) = 0     -- In C too, as there.
+      then
+         declare
+            Known : constant a_known_Storage := known_Storage (the_swig_Type, in_Scope => Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+         begin
+            new_Variable.kept_as    := Known.Kind;
+            new_Variable.kept_Words := Known.Words;
+         end;
       end if;
 
       return new_Variable;
@@ -6445,6 +6460,29 @@ is
 
       return null;
    end pointer_of;
+
+
+
+   function keyword_of (Self : access Item;   the_Class : in String) return String
+   --
+   --  The keyword by which a type of the interface names the class ('struct' for 'node', where a member is declared
+   --  'struct node *next;'), and nothing where none names it so. C and C++ take such a type for a declaration of the
+   --  class, where it is not declared already: a structure whose shape the interface never gives is most often known
+   --  by this alone. The type pass of the core notes each on the top node, as it goes through the types of every
+   --  declaration ahead of the walk of the module, so that what is known of a class does not depend on the order of the
+   --  declarations; in C++ it takes the keyword off the type, which then says no more than a name that is not known.
+   --
+   is
+      use type doh_Node;
+   begin
+      if        Self.named_by_Keyword = null
+        or else the_Class             = ""
+      then
+         return "";
+      end if;
+
+      return Attribute (Self.named_by_Keyword, the_Class);
+   end keyword_of;
 
 
 

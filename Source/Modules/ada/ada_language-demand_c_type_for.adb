@@ -5,10 +5,12 @@ function demand_c_Type_for (Self : access Item;   swig_Type          : in doh_sw
                                                   written_in_a_Class : in Boolean := False) return c_Type.view
 --
 --  The type of the C model which a type of the core names. It is the one which is entered by that name, where there
---  is one. Otherwise the type may be known by another name, of which there are eleven kinds, each a step below, tried in
+--  is one. Otherwise the type may be known by another name, of which there are twelve kinds, each a step below, tried in
 --  the order in which they are declared: the first which knows the type gives it, and some then enter it by this name
---  too, for whatever seeks it so later. Where none does, the type is made, as one which is not known, for the
---  declaration which is yet to come (a class which is used ahead of its declaration), or to be pruned.
+--  too, for whatever seeks it so later. Where none does, the type is made: as a class which is declared and not
+--  defined, where the interface names it by the keyword of a class ('declared_by_its_Keyword'), and otherwise as one
+--  which is not known, for the declaration which is yet to come (a class which is used ahead of its declaration), or
+--  to be pruned.
 --
 --  (Until 2026-11-29 the steps were one handler of the exception which the map raises for a name that it has not, of
 --  three hundred lines.)
@@ -426,6 +428,43 @@ is
 
 
 
+   function declared_by_its_Keyword return c_Type.view
+   --
+   --  A class which the interface names by its keyword ('struct node *next;', 'int close (struct handle*);') and has
+   --  not declared: C takes such a type for a declaration of the class, and so it is made here, as the handler of
+   --  'struct node;' makes it. Its definition, where one follows, takes it over as it does a class which is declared
+   --  ahead. (Until 2026-12-05 it was a type which is not known: a function which took or returned a pointer to a
+   --  structure that is named so and never defined was left out, and in C a member which is such a pointer was too,
+   --  with the layout of its class.)
+   --
+   is
+      Plain    : constant String := without_all_Qualifiers (+swig_Type);     -- Less the keyword too, which C leaves on the type.
+      Keyword  : constant String := Self.keyword_of (Plain);
+      the_Type :          c_Type.view;
+   begin
+      if Keyword = ""
+      then
+         return null;
+      end if;
+
+      if Keyword = "struct"
+      then   the_Type := c_Type.new_opaque_Struct    (Namespace => Self.current_c_nameSpace, Name => +Plain);
+      else   the_Type := c_Type.new_incomplete_Class (Namespace => Self.current_c_nameSpace, Name => +Plain);
+      end if;
+
+      Self.register (the_Type, swig_Type);     -- By its name less the keyword, as every type is entered.
+      Self.declared_by_Keyword.append (the_Type);
+
+      if Plain /= the_Name
+      then
+         enter (+the_Name, the_Type);
+      end if;
+
+      return the_Type;
+   end declared_by_its_Keyword;
+
+
+
    function made_as_not_Known return c_Type.view
    --
    --  The type has not yet been declared, so it is made as one which is not known. (Such a type is a mutable
@@ -457,7 +496,8 @@ is
          by_a_Name_with_Typedefs 'Access,
          as_an_Address           'Access,
          less_its_Qualifiers     'Access,
-         of_another_Template     'Access];
+         of_another_Template     'Access,
+         declared_by_its_Keyword 'Access];
 
    the_Type : c_Type.view;
 

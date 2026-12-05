@@ -107,6 +107,38 @@ is
       end;
    end is_another_Type_than_the_Member;
 
+   function points_to_a_Class_which_it_declares return Boolean
+   --
+   --  True for a typedef of a pointer to a class which the interface names by its keyword and has not declared yet
+   --  ('typedef struct control *controlp;' of libpng, whose structure is defined nowhere, and 'typedef struct gzFile_s
+   --  *gzFile;' of zlib, which defines it further on). Such a type declares the class (see 'demand_c_Type_for'), and
+   --  the typedef is then one of the pointer to it, as it is where the class is declared ahead of it. (Until
+   --  2026-12-05 the typedef was made a structure which is declared and not defined, of its own name, and entered as
+   --  the pointer: a member of it was of a class whose size is not known, so that libpng's 'png_image' lost its
+   --  layout, which only a program declares; and where the structure was defined further on, every pointer to it was
+   --  that type, an address, through which no member is read.)
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+      the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Node, "type"));
+   begin
+      if        the_Type = null
+        or else SwigType_ispointer (the_Type) = 0
+      then
+         return False;
+      end if;
+
+      declare
+         the_Class : doh_Item := doh_Item (SwigType_base (the_Type));     -- What it points to, through however many pointers.
+      begin
+         swigg.Utility.strip_all_Qualifiers (the_Class);                  -- Of which the keyword is one.
+
+         return          Self.keyword_of (String'(+the_Class)) /= ""
+                and then not Self.swig_type_Map_of_c_type.contains (+the_Class);
+      end;
+   end points_to_a_Class_which_it_declares;
+
    function is_of_a_standard_Class return Boolean
    --
    --  True for a typedef of a class of the C++ standard library ('std::vector<T>::const_reference'). The core must
@@ -182,6 +214,24 @@ begin
          the_swig_Type    : constant swig_Type        := +doh_Item (the_doh_swigType);
          resolved_Base    : constant swig_Type        := +doh_Item (SwigType_typedef_resolve_all (the_doh_swigType));
 
+         --  The pointer to a class which this typedef declares, where it does (see the function).
+         --
+         Declared         : constant c_Type.view      := (if points_to_a_Class_which_it_declares then Self.demand_c_Type_for (doh_swigType (the_doh_swigType))
+                                                                                                 else null);
+
+         --  The enumeration which the typedef names by its keyword ('typedef enum colour colour_t;'), where it does:
+         --  the core leaves the keyword on the type, and the enumeration is entered by its name without it. (Until
+         --  2026-12-05 it was not sought so, and such a typedef was made nowhere. That did no harm while what named it
+         --  was resolved by the core to the enumeration; but a typedef of that typedef, 'typedef colour_t shade_t;',
+         --  was then a structure which is declared and not defined, and so was 'colour_t': a function which took
+         --  either took an address.)
+         --
+         Plain            : constant swig_Type        := +without_all_Qualifiers (to_String (the_swig_Type));
+         the_Enumeration  : constant c_Type.view      := (if         Plain /= the_swig_Type
+                                                            and then Self.swig_type_Map_of_c_type.contains (Plain)
+                                                            and then Self.swig_type_Map_of_c_type.Element  (Plain).ultimate_base_Type.c_type_Kind in c_Type.Enum
+                                                          then Self.swig_type_Map_of_c_type.Element (Plain)
+                                                          else null);
          Pad              :          SwigType_Pointer with Unreferenced;
          use type C.int;
       begin
@@ -310,14 +360,24 @@ begin
             --  and such a typedef was an opaque type, so that a function which took or returned it by value was bound
             --  as one of an address, 'li_std_pair_using'.)
             --
-            if        Self.swig_type_Map_of_c_type.contains (the_swig_Type)
+            --  Or a pointer to a class which this typedef declares, by naming it with its keyword.
+            --
+            --  Or an enumeration which it names by its keyword.
+            --
+            if        Declared        /= null
+              or else the_Enumeration /= null
+              or else Self.swig_type_Map_of_c_type.contains (the_swig_Type)
               or else Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (the_swig_Type)))     -- 'std::basic_string<(char)>'.
               or else Self.known_in_another_template_Form (the_swig_Type) /= null
               or else Self.swig_type_Map_of_c_type.contains (resolved_Base)
             then
                dlog ("swig_type_Map_of_c_type.contains " & the_swig_Type);
                declare
-                  the_base_Type : constant c_Type.view := (if    Self.swig_type_Map_of_c_type.contains (the_swig_Type)
+                  the_base_Type : constant c_Type.view := (if    Declared /= null
+                                                           then  Declared
+                                                           elsif the_Enumeration /= null
+                                                           then  the_Enumeration
+                                                           elsif Self.swig_type_Map_of_c_type.contains (the_swig_Type)
                                                            then  Self.swig_type_Map_of_c_type.Element (the_swig_Type)
                                                            elsif Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (the_swig_Type)))
                                                            then  Self.swig_type_Map_of_c_type.Element (+as_a_standard_String (to_String (the_swig_Type)))
@@ -337,7 +397,13 @@ begin
                         new_c_typeDef : constant c_Type.view := c_Type.new_Typedef (Namespace => Self.current_c_Namespace,
                                                                                     Name      => the_type_Name,
                                                                                     base_Type => the_base_Type);
+                        Place         :          c_Type.Cursor := Self.declared_by_Keyword.find (the_base_Type);
                      begin
+                        if c_Type.Vectors.has_Element (Place)     -- A typedef of a class which a keyword declared ('typedef struct node node_t;',
+                        then                                      -- after a type which names 'struct node'): it is declared by this now.
+                           Self.declared_by_Keyword.delete (Place);
+                        end if;
+
                         if Self.c_class_Stack.is_Empty
                         then   Self.register (new_c_typeDef, the_doh_type_Name);
                         else   Self.register (new_c_typeDef, doh_SwigType (to_Doh (to_String (Self.current_c_Class.Name & "::" & to_String (the_doh_type_Name)))));
@@ -358,6 +424,22 @@ begin
                                                               Name      => the_type_Name);
                      Self.register (new_c_Class, the_doh_type_Name);
                      Self.prior_c_Declaration := new_c_Class.all'Access;
+                  end;
+
+               elsif SwigType_ispointer (the_doh_swigType) /= 0
+               then
+                  --  A pointer to a type which the interface does not show ('typedef FILE *png_FILE_p;', with no
+                  --  declaration of 'FILE') is an address, and so is each pointer to that type. (Until 2026-12-05 it
+                  --  was a structure which is declared and not defined, as the typedef of one is, below: a member of
+                  --  it was then of no size which is known, and its class lost its layout.)
+                  --
+                  declare
+                     new_c_typeDef : constant c_Type.view := c_Type.new_Typedef (Namespace => Self.current_c_Namespace,
+                                                                                 Name      => the_type_Name,
+                                                                                 base_Type => Self.name_Map_of_c_type.Element (+"void*"));
+                  begin
+                     Self.register (new_c_typeDef, doh_SwigType (the_doh_swigType));
+                     Self.prior_c_Declaration := new_c_typeDef.all'Access;
                   end;
 
                else   -- Handle case:  'typedef struct foo foo_t;'

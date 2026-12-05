@@ -3114,6 +3114,93 @@ is
          end place_each_array_before_its_Pointer;
 
 
+         --  A typedef which a member of a record is of comes ahead of the record, and what it is a typedef of ahead of
+         --  it. The sort above swaps a pair of types once at most, and may leave the record ahead of one of the types
+         --  which it needs: 'typedef enum speed speedtd1;' in a class with a member 'speedtd1 mySpeedtd1;' (of
+         --  'enum_thorough', once such a typedef was made a subtype of its enumeration, 2026-12-05), and the first of
+         --  two typedefs of one enumeration which the members of a class are of.
+         --
+         place_each_typedef_before_the_Record_which_holds_one :
+         declare
+            function place_of (the_Type : in ada_Type.view) return Natural
+            is
+            begin
+               for Each in 1 .. Natural (Length (main_Types))
+               loop
+                  if Element (main_Types, Each) = the_Type
+                  then
+                     return Each;
+                  end if;
+               end loop;
+
+               return 0;     -- It is of another package.
+            end place_of;
+
+
+            procedure bring_ahead (the_Subtype : in ada_Type.view;   of_Type : in ada_Type.view)
+            is
+               From : constant Natural := place_of (the_Subtype);
+               To   : constant Natural := place_of (of_Type);
+            begin
+               if        From = 0
+                 or else To   = 0
+                 or else From < To     -- It is ahead already.
+               then
+                  return;
+               end if;
+
+               delete (main_Types, From);
+               insert (main_Types, Before => To, new_Item => the_Subtype);
+
+               if subType_view (the_Subtype).base_Type.all in subType_class
+               then
+                  bring_ahead (subType_view (the_Subtype).base_Type, of_Type => the_Subtype);
+               end if;
+            end bring_ahead;
+
+            function is_of_a_Scalar (the_Type : in ada_Type.view) return Boolean
+            --
+            --  Whether the type is a typedef of a number or an enumeration, through however many typedefs: such a type
+            --  needs nothing of the record. (One of a pointer may be of a pointer to the record itself.)
+            --
+            is
+               the_Base : ada_Type.view := the_Type;
+            begin
+               while      the_Base /= null
+                 and then the_Base.all in subType_class
+               loop
+                  the_Base := subType_view (the_Base).base_Type;
+               end loop;
+
+               return          the_Type.all in subType_class
+                      and then the_Base /= null
+                      and then the_Base.all in ada_Type.elementary.scalar.item'Class;
+            end is_of_a_Scalar;
+
+            the_Records : ada_Type.Vector;
+         begin
+            for Each of main_Types
+            loop
+               if Each.all in a_Record_class
+               then
+                  the_Records.append (Each);
+               end if;
+            end loop;
+
+            for the_Record of the_Records
+            loop
+               for Each of a_Record_view (the_Record).Components
+               loop
+                  if         Each.my_Type /= null
+                    and then is_of_a_Scalar (Each.my_Type)
+                  then
+                     bring_ahead (Each.my_Type, of_Type => the_Record);
+                  end if;
+               end loop;
+            end loop;
+         end place_each_typedef_before_the_Record_which_holds_one;
+
+
          for Each in 1 .. Natural (Length (main_Types))
          loop
             the_Type := Element (main_Types,  Each);

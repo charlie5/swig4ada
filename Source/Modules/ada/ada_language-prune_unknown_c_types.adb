@@ -235,7 +235,21 @@ is
    --  Takes out of the module the types which are not fully known, and the variables and the functions which are
    --  of such a type or take one.
    --
+   --  So is a function which takes or returns, as it is and not through a pointer, a class which a keyword alone
+   --  declares ('struct sealed make (void);', where the interface declares 'sealed' nowhere): the type of Ada for
+   --  such a class is an address, and what C passes is the object, of a size which is not known. Such a function was
+   --  left out while the name was a type which is not known, and still is. One of a class which the interface
+   --  declares for itself ('struct sealed;', or a typedef of it) is bound with the address, as it was: an interface
+   --  file declares so a type which is in truth a pointer or a handle ('class LISP;' of cBound's festival), for which
+   --  that is right. It is wrong for a structure ('known-faults.md').
+   --
    is
+      is_not_Defined : constant String := " is not defined in the interface, so its size is not known: it is passed by a pointer alone.";
+
+      function is_declared_by_a_Keyword_alone (the_Type : in c_Type.view) return Boolean
+      is (         the_Type /= null
+          and then the_Type.is_declared_and_not_Defined
+          and then Self.declared_by_Keyword.contains (the_Type.ultimate_base_Type));
    begin
       -- Rid not fully known C types from the module.
       --
@@ -299,6 +313,12 @@ is
                c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as its result type '"
                                                            & to_String (return_Type.Name) & "' is not known.");
                the_Module.C.new_c_Functions.delete (i);
+
+            elsif is_declared_by_a_Keyword_alone (return_Type)
+            then
+               c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as its result type '"
+                                                           & to_String (return_Type.Name) & "'" & is_not_Defined);
+               the_Module.C.new_c_Functions.delete (i);
             else
                for Each of the_Function.Parameters
                loop
@@ -308,6 +328,13 @@ is
                                                                  & to_String (Each.my_Type.Name) & "' of its parameter '" & to_String (Each.Name) & "' is not known.");
                      the_Module.C.new_c_Functions.delete (i);
                      exit;     -- The function is gone: a second such parameter would take the function which is now in its place.
+
+                  elsif is_declared_by_a_Keyword_alone (Each.my_Type)
+                  then
+                     c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as the type '"
+                                                                 & to_String (Each.my_Type.Name) & "' of its parameter '" & to_String (Each.Name) & "'" & is_not_Defined);
+                     the_Module.C.new_c_Functions.delete (i);
+                     exit;
                   end if;
                end loop;
             end if;

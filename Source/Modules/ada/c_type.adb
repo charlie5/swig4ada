@@ -444,6 +444,29 @@ is
 
 
 
+   function is_declared_and_not_Defined (Self : access Item) return Boolean
+   is
+   begin
+      return Self.ultimate_base_Type.c_type_Kind in opaque_Struct | incomplete_Class;
+   end is_declared_and_not_Defined;
+
+
+
+   function holds_what_is_not_Defined (Self : access Item) return Boolean
+   is
+      the_Held : c_Type.view := Self.ultimate_base_Type;
+   begin
+      while      the_Held.c_type_Kind  = array_Type
+        and then the_Held.element_Type /= null
+      loop
+         the_Held := the_Held.element_Type.ultimate_base_Type;
+      end loop;
+
+      return the_Held.c_type_Kind in opaque_Struct | incomplete_Class;
+   end holds_what_is_not_Defined;
+
+
+
    function ultimate_base_Type (Self : access Item) return c_Type.view
    is
    begin

@@ -1591,11 +1591,11 @@ is
                                  declare
                                     the_Component : constant ada_Variable.view := Self.to_ada_Variable (the_c_Components (Each).all'Access);
                                  begin
-                                    --  A member which is a class that is declared and never defined has a size which is not known.
+                                    --  A member which is a class that is declared and never defined has a size which is not known,
+                                    --  and so has one which is an array of them. (Until 2026-12-05 it was known by the name of its
+                                    --  type of Ada, which an array of them has not: the record was laid out with an address for each.)
                                     --
-                                    if         the_Component.my_Type.all in ada_Type.a_subType.item'Class
-                                      and then ada.Characters.handling.to_Lower (to_String (ada_Type.a_subType.view (the_Component.my_Type).base_Type.qualified_Name))
-                                               in "swig.incomplete_class" | "swig.opaque_structure"
+                                    if the_c_Components (Each).my_Type.holds_what_is_not_Defined
                                     then
                                        c_Declarable.warn (the_c_Type, Layout, "The member '" & the_c_Components (Each).Name & "' of class '" & the_c_Type.Name
                                                                             & "' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.");
