@@ -47,6 +47,39 @@ begin
       sym_Name   : constant String       := Attribute (the_Node, "sym:name");
       swig_Type  : constant doh_swigType := doh_swigType (get_Attribute (the_Node, "type"));
       the_Reason : constant String       := what_cannot_be_given (Self, the_Node);
+
+      is_named_as_Another : Boolean := False;     -- As a declaration of another package, whose function of the wrapper has the name.
+
+
+      function class_of (the_Declaration : in Node_Pointer) return Node_Pointer
+      --
+      --  The class in whose package a declaration is bound, or null for one of the package of the module's
+      --  functions. A constructor or a destructor which an interface adds to a structure of C is bound there, as
+      --  the function 'new_<type>' or 'delete_<type>' (see the handlers of the two), and not in the package of its
+      --  structure.
+      --
+      is
+         the_Parent : Node_Pointer := parent_Node (the_Declaration);
+      begin
+         if         not Self.in_cpp_Mode
+           and then Attribute (the_Declaration, "nodeType") in "constructor" | "destructor"
+         then
+            return null;
+         end if;
+
+         while the_Parent /= null
+         loop
+            if Attribute (the_Parent, "nodeType") = "class"
+            then
+               return the_Parent;
+            end if;
+
+            the_Parent := parent_Node (the_Parent);
+         end loop;
+
+         return null;
+      end class_of;
+
    begin
       if the_Reason /= ""
       then   -- No object of the caller can be given to the function, so it has no wrapper, which would not compile. (A
@@ -72,15 +105,27 @@ begin
          --  another class ('class page_transition', of Poppler). (Until 2026-12-06 such a function was left out, as
          --  one whose name is taken; upstream ends the run on it for a language of one name space.)
          --
+         --  Nor is a declaration of another package: a member of a class, where this is a function of no class, or
+         --  a member of another class. A library which has an interface of C beside its class names the functions
+         --  of the one as the core names those of the other ('int Hunspell_add (Hunhandle*, const char*);' beside
+         --  'Hunspell::add', of hunspell). The two are bound, in their two packages, and the function of the wrapper
+         --  for the later one has a name of its own. (Until 2026-12-06 the later one was left out.)
+         --
          declare
             Other      : constant Node_Pointer := Self.symbolLookup (String_Pointer (get_Attribute (the_Node, "sym:name")), Self.symbol_Scope);
             is_a_Class : constant Boolean      :=          Other /= null
                                                   and then Other /= the_Node
                                                   and then Attribute (Other, "nodeType") in "class" | "classforward";
          begin
+            is_named_as_Another :=          Other /= null
+                                   and then Other /= the_Node
+                                   and then not is_a_Class
+                                   and then class_of (Other) /= class_of (the_Node);
+
             if         Other /= null
               and then Other /= the_Node
               and then not is_a_Class
+              and then not is_named_as_Another
             then
                warn (not_Bound, "Unable to bind the function '" & sym_Name & "', as another declaration is bound by that name.");
                unindent_Log;
@@ -88,6 +133,7 @@ begin
             end if;
 
             if         not is_a_Class     -- Whose name stays its own.
+              and then not is_named_as_Another
               and then Self.addSymbol (String_Pointer (get_Attribute (the_Node, "sym:name")),
                                        the_Node,
                                        Self.symbol_Scope) = 0
@@ -107,7 +153,9 @@ begin
          wrapper_Code         : constant doh_String       := doh_String (the_function_Wrapper.Code);
 
          overloaded_Name      : constant unbounded_String := to_unbounded_String (get_overloaded_Name (the_Node));
-         wrapper_Name         : constant String           := +(doh_Item (Swig_name_wrapper (const_String (-overloaded_name))));
+         usual_Name           : constant String           := +(doh_Item (Swig_name_wrapper (const_String (-overloaded_name))));
+         wrapper_Name         : constant String           := (if is_named_as_Another then to_String (Self.wrapper_Symbol (usual_Name & "__SWIG_also"))
+                                                                                     else usual_Name);
 
          the_Parameters       : constant ParmList_Pointer := ParmList_Pointer (get_Attribute (the_Node, "parms"));
 
