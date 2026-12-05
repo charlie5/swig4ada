@@ -196,6 +196,58 @@ is
 
 
 
+   function holds_a_Type_of (the_Package : in ada_Package.view;
+                             Another     : in ada_Package.view) return Boolean
+   is
+      Seen : package_Sets.Set;
+
+      function holds (the_Package : in ada_Package.view) return Boolean
+      is
+      begin
+         if        the_Package = null
+           or else the_Package.cpp_class_Type = null
+           or else Seen.contains (the_Package)
+         then
+            return False;
+         end if;
+
+         Seen.insert (the_Package);
+
+         for Each of the_Package.cpp_class_Type.Components
+         loop
+            declare
+               the_member_Type : constant ada_Type.view := (if Each.my_Type.resolved_Type /= null then Each.my_Type.resolved_Type
+                                                                                                  else Each.my_Type);
+            begin
+               if the_member_Type.all not in ada_Type.elementary.an_access.to_type.item'Class
+               then
+                  if        (         Each.my_Type.declaration_Package /= null
+                             and then ada_Package.view (Each.my_Type.declaration_Package) = Another)
+                    or else (         the_member_Type.declaration_Package /= null
+                             and then ada_Package.view (the_member_Type.declaration_Package) = Another)
+                  then
+                     return True;
+                  end if;
+
+                  if         the_member_Type.all in ada_Type.composite.a_record.item'Class
+                    and then the_member_Type.declaration_Package /= null
+                    and then holds (ada_Package.view (the_member_Type.declaration_Package))
+                  then
+                     return True;
+                  end if;
+               end if;
+            end;
+         end loop;
+
+         return False;
+      end holds;
+
+   begin
+      return holds (the_Package);
+   end holds_a_Type_of;
+
+
+
    function leads_to (Self : in out Item;   From : in ada_Package.view;
                                             To   : in ada_Package.view) return Boolean
    is

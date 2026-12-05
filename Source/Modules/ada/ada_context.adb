@@ -64,6 +64,46 @@ is
    --  Attributes
    --
 
+   function points_to_the_Pointer_of_a_Structure (the_Type : in ada_Type.view) return Boolean
+   --
+   --  Whether the type is a pointer to a pointer to a plain structure ('sqlite3_vtab_cursor **'). Such a type names the
+   --  pointer type of the structure ('sqlite3_vtab_cursor.Pointer'), which is declared in the package of the structure
+   --  and which a limited view of that package does not show. (A class which C++ constructs has its pointer type in a
+   --  package of its own, which any package may have the whole of.)
+   --
+   is
+      use ada_Type;
+
+      function as_an_Access (the_Type : in ada_Type.view) return ada_Type.view
+      is (if    the_Type = null
+          then  null
+          elsif the_Type.all in ada_type.elementary.an_access.to_type.item'Class
+          then  the_Type
+          elsif          the_Type.all                          in ada_type.a_subType.item'Class
+                and then subType_view (the_Type).base_Type.all in ada_type.elementary.an_access.to_type.item'Class
+          then  subType_view (the_Type).base_Type
+          else  null);
+
+      the_Access : constant ada_Type.view := as_an_Access (the_Type);
+      the_Inner  : constant ada_Type.view := (if the_Access = null then null
+                                              else as_an_Access (ada_type.elementary.an_access.to_type.view (the_Access).accessed_Type));
+   begin
+      if the_Inner = null
+      then
+         return False;
+      end if;
+
+      declare
+         the_Pointed : constant ada_Type.view := ada_type.elementary.an_access.to_type.view (the_Inner).accessed_Type;
+      begin
+         return          the_Pointed /= null
+                and then the_Pointed.declaration_Package /= null
+                and then not ada_Package.view (the_Pointed.declaration_Package).has_a_plain_Pointer;
+      end;
+   end points_to_the_Pointer_of_a_Structure;
+
+
+
    function to_Source (Self             : in     Item;
                        own_Package      : in     ada_Package.view;
                        the_Dependence   : in out ada_Dependence.item;
@@ -129,6 +169,19 @@ is
                     or else (for some Each of own_Package.Types =>                                   -- A subtype of the type is declared here
                                         Each.all in ada_type.a_subType.item'Class                   -- ('typedef Element* element_ptr_t;'),
                                and then subType_view (Each).base_Type = the_type_Info.my_Type)      -- which a limited view does not allow.
+
+                    --  A pointer to the pointer of a plain structure names that pointer type, which a limited view of the
+                    --  package of the structure does not show: the whole of the package is taken, where it does not need
+                    --  the whole of this one in its turn. (Until 2026-12-05 such a package of a ring was given a limited
+                    --  view, through which its spec named the pointer type, and did not compile: the package of the type
+                    --  of 'xOpen' of SQLite's 'sqlite3_module', which is given a 'sqlite3_vtab_cursor **'. Where the
+                    --  structure needs the whole of this package, the two cannot be had, and it does not compile still.)
+                    --
+                    or else (         points_to_the_Pointer_of_a_Structure (the_type_Info.my_Type)
+                             and then not the_Dependence.leads_to (From => ada_Package.view (the_type_Info.my_Type.declaration_Package),
+                                                                   To   => own_Package)
+                             and then not ada_Dependence.holds_a_Type_of (ada_Package.view (the_type_Info.my_Type.declaration_Package),
+                                                                          own_Package))
                   then
                      the_withing_Requirements.normal_With_is_required := True;
                   end if;
@@ -276,7 +329,6 @@ is
 
    --  Operations
    --
-
 
    procedure add (Self          : in out Item;   required_Type : in ada_Type.view)
 --                    is_Parameter   : in Boolean)

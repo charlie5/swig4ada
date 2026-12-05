@@ -33,6 +33,15 @@ is
    --
    -- The package of the type which a pointer type accesses, or null when 'the_Type' is not a pointer to a type.
 
+   function holds_a_Type_of (the_Package : in ada_Package.view;
+                             Another     : in ada_Package.view) return Boolean;
+   --
+   -- True where the class of a package has a member of a type which another package declares, and which is no pointer
+   -- to a type, itself or within the classes whose objects it holds: its spec names that type, and so needs the whole
+   -- of the other package. A pointer to a function which has a package of its own is such a type ('struct Ops { int
+   -- (*clone) (struct Ops**); }' has a member of the type of that package), which 'leads_to' does not follow, as it
+   -- asks of the packages of classes alone.
+
    function leads_to (Self : in out Item;   From : in ada_Package.view;
                                             To   : in ada_Package.view) return Boolean;
    --

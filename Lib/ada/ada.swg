@@ -492,6 +492,20 @@
   $1 = swig_ada_copied_or_moved (*($&1_ltype) $input);
 %}
 
+// - a list of arguments ('va_list') is no value which C assigns, as it is an array on some machines: it is copied as C
+//   copies one. Ada has no type for it, so a function which takes one is left out of the specs, with a warning, and
+//   its function in the wrapper is written all the same. (Until 2026-12-05 that function assigned the list, and the
+//   wrapper of a header which declares one did not compile: 'sqlite3_vmprintf' of SQLite.)
+
+%fragment ("SwigAdaStdarg", "header") %{
+#include <stdarg.h>
+%}
+
+%typemap (in, fragment="SwigAdaStdarg")   va_list
+%{
+  va_copy ($1, *(va_list *) $input);
+%}
+
 
 
 /* Original

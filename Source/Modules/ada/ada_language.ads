@@ -284,6 +284,11 @@ private
          --
          class_typedef_Names  : String_Vectors.Vector;     -- The names of the typedefs which are declared in classes.
 
+         --  The module whose function pointer types are being made, after the walk of the tree ('process_all_Modules'):
+         --  a type which is made for one of them is of that module, and not of the one which was walked last.
+         --
+         resolving_Module     : swig_Module.swig_Module_view;
+
          --  The swig types by which a type that is declared in a class is known for its name alone ('Mode', 'p.Mode' and
          --  the like, of 'Engine::Mode'), each with that type: a type of the name which is declared outside any class
          --  takes them (see 'yield_the_Name').

@@ -6222,7 +6222,13 @@ is
 
    function current_Module (Self : access Item) return swig_Module.swig_Module_view
    is
+      use type swig_Module.swig_Module_view;
    begin
+      if Self.resolving_Module /= null
+      then
+         return Self.resolving_Module;
+      end if;
+
       return Self.module_of (Self.current_c_Node);
    end current_Module;
 

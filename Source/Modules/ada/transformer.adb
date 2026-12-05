@@ -368,8 +368,26 @@ is
          pragma Unreferenced ("<");
 
          Cursor : c_type.Cursor;
+
+         --  A type which is made of another (a typedef, a pointer, an array, a pointer to a function) is given its Ada
+         --  type once that other has its own, and the types of a module are not always in that order: a pointer to a
+         --  function is first named where it is first used, which may be ahead of a class which it takes, or of a
+         --  pointer to a function which it takes or returns ('void (*(*xDlSym) (sqlite3_vfs*, void*, const char*))
+         --  (void)', of SQLite, whose result is first named by a function six thousand lines on). Such a type waits:
+         --  the types are gone through again, as long as one more of them is given its Ada type so, and what is then
+         --  left is warned of, in a last pass. (Until 2026-12-05 the types were gone through once, and a type which
+         --  came ahead of what it is made of was warned of, and left out with what used it.)
+         --
+         Waiting  : Natural;                 -- The types which wait for another, in the pass which is being made.
+         is_Final : Boolean := False;        -- The pass in which what still waits is warned of.
+         Bound    : ada.Containers.Count_type;
+
+         use type ada.Containers.Count_type;
       begin
-         Cursor := From.new_c_Types.First;
+         loop
+         Waiting := 0;
+         Bound   := c_type_Map_of_ada_type.Length;
+         Cursor  := From.new_c_Types.First;
 
          while has_Element (Cursor)
          loop
@@ -535,8 +553,13 @@ is
 
                         if not c_type_Map_of_ada_type.contains (the_c_Type.base_Type)
                         then   -- Such as a pointer to a class whose own type could not be made.
-                           c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the typedef '" & the_c_Type.Name & "', as the type which it names ('"
-                                                                   & the_c_Type.base_Type.Name & "') has no Ada type.");
+                           if is_Final
+                           then
+                              c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the typedef '" & the_c_Type.Name & "', as the type which it names ('"
+                                                                      & the_c_Type.base_Type.Name & "') has no Ada type.");
+                           else
+                              Waiting := Waiting + 1;
+                           end if;
                         else
                         declare
                            use type ada_Package.view;
@@ -735,7 +758,12 @@ is
 
                         elsif not c_type_Map_of_ada_type.contains (the_c_Type.accessed_Type)
                         then
-                           c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the pointer type '" & the_c_Type.Name & "', as the type it points to is not known.");
+                           if is_Final
+                           then
+                              c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the pointer type '" & the_c_Type.Name & "', as the type it points to is not known.");
+                           else
+                              Waiting := Waiting + 1;
+                           end if;
 
                         else
                            dlog ("the_c_Type.accessed_Type:   " & the_c_Type.accessed_Type.Name);
@@ -750,8 +778,13 @@ is
                         dlog ("adding function_Pointer '" & the_c_Type.Name & "'");
 
                         if not is_Bindable (the_c_Type.accessed_Function.all'Access)
-                        then   -- Such as a type which is declared after the first use of the function pointer.
-                           c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the function pointer type '" & the_c_Type.Name & "', as one of its types has no Ada type.");
+                        then   -- Such as a type which is declared after the first use of the function pointer, for which it waits.
+                           if is_Final
+                           then
+                              c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the function pointer type '" & the_c_Type.Name & "', as one of its types has no Ada type.");
+                           else
+                              Waiting := Waiting + 1;
+                           end if;
                         else
                            declare
                               use DOHs.Pointers;
@@ -805,6 +838,8 @@ is
 
 
                      when c_type.typedef_Function =>
+                        if not c_type_Map_of_ada_subprogram.contains (the_c_Type)     -- Not done in a pass before this one.
+                        then
                         declare
                            the_ada_subProgram : constant ada_subProgram.view := Self.to_ada_subProgram (the_c_type.typed_Function.all'Access);
                         begin
@@ -814,6 +849,7 @@ is
                            new_ada_subPrograms                 .append  (the_ada_subProgram);
                            the_ada_subprogram_Map_of_c_function.include (the_ada_subProgram, the_c_type.typed_Function.all'Access);
                         end;
+                        end if;
 
 
                      when c_type.c_Class =>
@@ -1190,7 +1226,12 @@ is
 
                         if not c_type_Map_of_ada_type.contains (the_c_Type.element_Type)
                         then
-                           c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the array type '" & the_c_Type.Name & "', as its element type is not known.");
+                           if is_Final
+                           then
+                              c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the array type '" & the_c_Type.Name & "', as its element type is not known.");
+                           else
+                              Waiting := Waiting + 1;
+                           end if;
 
                         elsif      the_c_Type.element_Type.c_type_Kind = c_type.c_Class   -- Array of a class is already created when the class is
                           and then c_type_Map_of_ada_type.contains (the_c_Type)           -- created, to allow for Self-referential class members (see below).
@@ -1309,6 +1350,10 @@ is
             end;
 
             next (Cursor);
+         end loop;
+
+         exit when is_Final or else Waiting = 0;
+         is_Final := c_type_Map_of_ada_type.Length = Bound;     -- No more was done: what waits now is left.
          end loop;
       end add_ada_Type_for_each_c_Type;
 

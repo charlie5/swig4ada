@@ -9,73 +9,95 @@ is
    --  Makes a function pointer type of each unknown type which is a pointer to a function (such as
    --  the type of the parameter in 'int do_op (int (*op)(int, int))', which has no typedef).
    --
+   --  A parameter of such a function, or its result, may itself be a pointer to a function which nothing has named
+   --  before ('int (*xTokenize) (void*, int (*xToken) (void*, int))', a callback which is given a callback). Its type is
+   --  made when the parameters are, as a type of this module, and so follows this one in the module: it is resolved in
+   --  its turn, as the types are gone through to the last which is made. The transformer gives the outer type its Ada
+   --  type once the inner one has its own, whatever their order ('add_ada_Type_for_each_c_Type').
+   --
    is
-      use c_Type.Vectors;
-      Cursor : c_Type.Cursor := the_Module.C.new_c_Types.First;
+      use c_Type;
+
+      the_Types : c_Type.Vector renames the_Module.C.new_c_Types;
+
+
+      procedure resolve (the_c_Type : in c_Type.view)
+      --
+      --  Resolves the type, where it is such a type.
+      --
+      is
+         the_doh_swigType : constant doh_Swigtype     := doh_Swigtype (-to_String (the_c_Type.Name));
+         Pad              :          SwigType_Pointer := SwigType_Pointer (doh_Copy (the_doh_swigType));
+      begin
+         if        the_c_Type.is_Ignored
+           or else the_c_Type.c_type_Kind /= Unknown
+         then
+            return;
+         end if;
+
+         if not is_a_function_Pointer (the_doh_swigType)
+         then
+            dlog ("Unable to transform unknown C type: " & the_c_Type.Name);
+            return;
+         end if;
+
+         Pad := SwigType_del_Pointer (Pad);
+
+         declare
+            raw_swigType           : constant doh_SwigType := doh_Copy     (Doh_Pointer (Pad));
+            the_Function           : constant doh_SwigType := doh_SwigType (SwigType_pop_function (SwigType_Pointer (raw_swigType)));
+            function_return_Type   : constant doh_SwigType := doh_Copy     (raw_swigType);
+            function_Parameters    : constant doh_ParmList := doh_ParmList (SwigType_function_parms (SwigType_Pointer (the_Function),
+                                                                            null));
+            new_c_Function         : c_Function.view;
+            new_c_function_Pointer : c_Type.view;
+         begin
+            --  The parameters are made from the type, and are of no place: they are given the place at which
+            --  the type was first named. The core has a place for each parameter list which typemaps are
+            --  sought for, and says it where it reports the typemaps which are used ('-debug-tmused'). (Until
+            --  2026-11-29 they had none, and with that option the run ended on an assertion of the core.)
+            --
+            if the_c_Type.its_File /= ""
+            then
+               declare
+                  Each : Node_Pointer := Node_Pointer (function_Parameters);
+               begin
+                  while Each /= null
+                  loop
+                     DohSetfile (DOH_Pointer (Each), DOH_Pointer (to_Doh (the_c_Type.its_File)));
+                     DohSetline (DOH_Pointer (Each), C.int (the_c_Type.its_Line));
+                     Each := next_Sibling (Each);
+                  end loop;
+               end;
+            end if;
+
+            --  The result is sought as the type of a parameter is: it may be a type which nothing has named before, a
+            --  pointer to a function among them ('void (*(*xDlSym) (sqlite3_vfs*, void*, const char*)) (void)'). (Until
+            --  2026-12-05 it was taken from the map of the types, which raises for one that it has not.)
+            --
+            new_c_Function            := c_function.new_c_Function   (to_unbounded_String ("anonymous"),
+                                                                      Self.demand_c_Type_for (function_return_Type));
+            new_c_Function.Parameters := Self.to_c_Parameters        (function_Parameters);
+            new_c_function_Pointer    := c_type.new_function_Pointer (Namespace         =>  Self.current_c_Namespace,
+                                                                      Name              => +the_doh_swigType,
+                                                                      accessed_Function =>  new_c_Function);
+            the_c_Type.become (new_c_function_Pointer.all);
+         end;
+      end resolve;
+
+
+      Index : Positive := 1;
 
    begin
-      while has_Element (Cursor)
+      Self.resolving_Module := the_Module;
+
+      while Index <= the_Types.last_Index     -- Which grows, as types are made for those which are resolved.
       loop
-         declare
-            use c_Type;
-
-            the_c_Type       : constant c_Type.view      := Element (Cursor);
-            the_doh_swigType : constant doh_Swigtype     := doh_Swigtype (-to_String (the_c_Type.Name));
-            Pad              :          SwigType_Pointer := SwigType_Pointer (doh_Copy (the_doh_swigType));
-         begin
-            if the_c_Type.is_Ignored
-            then
-               null;
-
-            elsif the_c_Type.c_type_Kind = Unknown
-            then
-               if is_a_function_Pointer (the_doh_swigType)
-               then
-                  Pad := SwigType_del_Pointer (Pad);
-                  declare
-                     raw_swigType           : constant doh_SwigType := doh_Copy     (Doh_Pointer (Pad));
-                     the_Function           : constant doh_SwigType := doh_SwigType (SwigType_pop_function (SwigType_Pointer (raw_swigType)));
-                     function_return_Type   : constant doh_SwigType := doh_Copy     (raw_swigType);
-                     function_Parameters    : constant doh_ParmList := doh_ParmList (SwigType_function_parms (SwigType_Pointer (the_Function),
-                                                                                     null));
-                     new_c_Function         : c_Function.view;
-                     new_c_function_Pointer : c_Type.view;
-                  begin
-                     --  The parameters are made from the type, and are of no place: they are given the place at which
-                     --  the type was first named. The core has a place for each parameter list which typemaps are
-                     --  sought for, and says it where it reports the typemaps which are used ('-debug-tmused'). (Until
-                     --  2026-11-29 they had none, and with that option the run ended on an assertion of the core.)
-                     --
-                     if the_c_Type.its_File /= ""
-                     then
-                        declare
-                           Each : Node_Pointer := Node_Pointer (function_Parameters);
-                        begin
-                           while Each /= null
-                           loop
-                              DohSetfile (DOH_Pointer (Each), DOH_Pointer (to_Doh (the_c_Type.its_File)));
-                              DohSetline (DOH_Pointer (Each), C.int (the_c_Type.its_Line));
-                              Each := next_Sibling (Each);
-                           end loop;
-                        end;
-                     end if;
-
-                     new_c_Function            := c_function.new_c_Function   (to_unbounded_String ("anonymous"),
-                                                                               Self.swig_type_Map_of_c_type.Element (+function_return_Type));
-                     new_c_Function.Parameters := Self.to_c_Parameters        (function_Parameters);
-                     new_c_function_Pointer    := c_type.new_function_Pointer (Namespace         =>  Self.current_c_Namespace,
-                                                                               Name              => +the_doh_swigType,
-                                                                               accessed_Function =>  new_c_Function);
-                     the_c_Type.all            := new_c_function_Pointer.all;
-                  end;
-               else
-                  dlog ("Unable to transform unknown C type: " & the_c_Type.Name);
-               end if;
-            end if;
-         end;
-
-         next (Cursor);
+         resolve (the_Types.Element (Index));
+         Index := Index + 1;
       end loop;
+
+      Self.resolving_Module := null;
    end resolve_function_Pointers;
 
 

@@ -145,11 +145,7 @@ is
    is
    begin
       if        the_Package = null
-        or else the_Package.cpp_class_Type = null
-        or else the_Package.cpp_class_Type.is_Union
-        or else not (        the_Package.cpp_class_Type.is_Abstract
-                     or else the_Package.cpp_class_Type.is_tagged_Type
-                     or else the_Package.cpp_class_Type.is_Nontrivial)
+        or else not the_Package.has_a_plain_Pointer
       then
          return "";
       end if;

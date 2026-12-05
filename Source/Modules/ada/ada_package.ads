@@ -111,6 +111,14 @@ is
    --  The modeled cpp_class_Type for the c++ class which the 'Self' ada_Package models.
    --  Returns 'null' when 'Self' does not model a c++ class.
 
+   function  has_a_plain_Pointer        (Self : access Item)                return Boolean;
+   --
+   --  Whether the pointer type of the class of the package is a plain access type: that of a class which C++
+   --  constructs, or which is virtual or abstract, and no union. Such a pointer type is declared in a package of its
+   --  own beside that of the class ('pointer_Package' of the source generator), which any package may have the whole
+   --  of; that of a plain structure is of 'interfaces.C.Pointers', which needs the whole of the structure, and is
+   --  declared with it.
+
    function Context                     (Self : access Item) return ada_Context.view;
    function Subprograms                 (Self : access Item) return ada_subprogram.Vector;
 

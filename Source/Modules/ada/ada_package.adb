@@ -356,6 +356,18 @@ is
 
 
 
+   function has_a_plain_Pointer (Self : access Item) return Boolean
+   is
+   begin
+      return          Self.a_cpp_class_Type /= null
+             and then not Self.a_cpp_class_Type.is_Union
+             and then (        Self.a_cpp_class_Type.is_Abstract
+                       or else Self.a_cpp_class_Type.is_tagged_Type
+                       or else Self.a_cpp_class_Type.is_Nontrivial);
+   end has_a_plain_Pointer;
+
+
+
    function models_a_virtual_cpp_Class (Self : access Item) return Boolean
    is
    begin
