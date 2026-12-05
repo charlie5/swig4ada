@@ -26,6 +26,10 @@ with
      layouts.Marked,
      layouts.Locked,
      layouts.Keeping,
+     layouts.Dial,
+     layouts.Fitted,
+     layouts.casing,
+     layouts.Pointers,
 
      System,
 
@@ -390,6 +394,47 @@ begin
       check (reel_sum (the_Reel'unchecked_Access) = 1.5 + 10.0 + 3.5 + 4.5 + 20.0 + 6.0,
                                                                    "C++ reads what Ada wrote to them");
    end members_of_nameless_types_whose_types_two_classes_name;
+
+   members_of_typedefs_of_an_Enumeration :
+   declare
+      use type Standard.layouts.Dial.Turn;
+
+      the_Dial : aliased Standard.layouts.Dial.Item;
+   begin
+      --  'Dial' has a member of each of three typedefs of its enumeration: 'typedef Turn way;', 'typedef enum Turn
+      --  sense;' and 'typedef sense bearing;'. (Until 2026-12-05 the second was made nowhere, and the third was a
+      --  structure which is declared and not defined, and so was the second from then on: 'turned' took an address.
+      --  And of two typedefs which the members of a record are of, one was declared after the record.)
+      --
+      fill_dial (the_Dial'unchecked_Access);
+      check (Standard.layouts.Dial.Item'Object_Size / 8 = Integer (size_of_dial),
+                                                                   "a class with members of typedefs of its own enumeration has the size of C++");
+      check (the_Dial.a = Standard.layouts.Dial.Rightward and the_Dial.b = Standard.layouts.Dial.Leftward and the_Dial.c = Standard.layouts.Dial.Rightward and the_Dial.after = 9,
+                                                                   "each such member is of the enumeration, by its name, by its keyword, and through a typedef of that");
+      check (turned (the_Dial.c) = Standard.layouts.Dial.Leftward, "and a function takes one typedef and returns another");
+   end members_of_typedefs_of_an_Enumeration;
+
+   members_which_are_Handles :
+   declare
+      use type Standard.layouts.Pointers.casing_s_Pointer,
+               Standard.layouts.Pointers.lining_s_Pointer;
+
+      the_Fitted : aliased Standard.layouts.Fitted.Item;
+   begin
+      --  'casing' is 'typedef struct casing_s *casing;', of a structure which the tool is never shown, and 'lining_s'
+      --  is named by its keyword in the member alone. (Until 2026-12-05 the first was an address, of a class whose
+      --  size is not known, so that 'Fitted' lost its layout; the second was a type which is not known, so that
+      --  'lining_soft' was left out. Found by 'png_image' of libpng.)
+      --
+      fill_fitted (the_Fitted'unchecked_Access);
+      check (Standard.layouts.Fitted.Item'Object_Size / 8 = Integer (size_of_fitted),
+                                                                   "a class whose members are handles of structures which are not defined is one which Ada declares, of the size of C++");
+      check (the_Fitted.width = 5 and the_Fitted.tag = 't',        "the members beside them are where C++ has them");
+      check (the_Fitted.shell /= null and then casing_thick (Standard.layouts.casing.Item (the_Fitted.shell)) = 2,
+                                                                   "a member which is a handle is the pointer which C++ set, and a function takes it");
+      check (lining_soft (Standard.layouts.Pointers.lining_s_Pointer (the_Fitted.inner)) = 8 and lining_soft (the_lining) = 8,
+                                                                   "and so is one of a structure which is named by its keyword alone");
+   end members_which_are_Handles;
 
    finish;
 end Tester;

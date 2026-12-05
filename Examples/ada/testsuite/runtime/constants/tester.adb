@@ -274,5 +274,16 @@ begin
       check (TWICE_THE_FIVE = 10,                                     "and one of a literal of an enumeration which has no name");
    end defines_of_Names;
 
+   conditionals_of_the_Preprocessor :
+   begin
+      --  Each is a macro which a conditional defines as 1 where it holds, and as 0 otherwise. (Until 2026-12-05 the
+      --  core worked '1 + 2 * 3 == 8' out as true, and a comparison with a negative number which another follows as
+      --  false. Found by libpng, whose header tests the limits of the integer types so.)
+      --
+      check (THE_SUM_IS_SEVEN = 1 and THE_SUM_IS_EIGHT = 0,           "a conditional does a product ahead of a sum, and both ahead of a comparison");
+      check (BOTH_WITH_A_SIGN = 1 and TWO_IS_ITS_NEGATIVE = 0,        "and a comparison with a negative number ahead of the 'and' which follows it");
+      check (THE_REST_HOLDS = 1,                                      "and a difference from the left, a sum ahead of a shift, and a 'not' ahead of a comparison");
+   end conditionals_of_the_Preprocessor;
+
    finish;
 end Tester;

@@ -24,3 +24,42 @@ static inline int sum_of_bytes (const char *data, size_t len)   { int s = 0;  fo
 
 /* A typemap for a parameter which is applied to every pointer of its type, and so to a result too. */
 static inline long *kept (long *value)   { static long the_kept;  the_kept = *value;  return &the_kept; }
+
+
+/* The limits of the integer types ('limits.i'), which a header tests in a conditional to choose a type, as that of
+   libpng does: SWIG reads no header of the compiler, and knows none of them unless it is told. (Each was taken for
+   nothing, so that no branch held, and the '#error' of the last ended the run.) */
+
+#include <limits.h>
+
+#if INT_MIN == -32768 && INT_MAX == 32767
+   typedef int   of_sixteen;
+#elif SHRT_MIN == -32768 && SHRT_MAX == 32767
+   typedef short of_sixteen;
+#else
+#  error "No integer type is of sixteen bits."
+#endif
+
+#if UINT_MAX == 65535
+   typedef unsigned long of_thirty_two;
+#elif UINT_MAX > 4294967294U
+   typedef unsigned int  of_thirty_two;
+#else
+#  error "No unsigned integer type is of thirty two bits."
+#endif
+
+#if CHAR_BIT == 8 && UCHAR_MAX == 255 && SCHAR_MIN == -128
+   typedef unsigned char of_eight;
+#else
+#  error "No integer type is of eight bits."
+#endif
+
+#if LONG_MAX > 2147483647 && ULONG_MAX > 4294967295U && LLONG_MIN < -2147483647
+#  define LONG_IS_WIDE   1
+#else
+#  define LONG_IS_WIDE   0
+#endif
+
+static inline of_sixteen     most_of_sixteen     (void)   { return SHRT_MAX; }
+static inline of_thirty_two  most_of_thirty_two  (void)   { return UINT_MAX; }
+static inline of_eight       most_of_eight       (void)   { return UCHAR_MAX; }

@@ -1,6 +1,8 @@
 with
      zlib.Binding,
      zlib.z_stream,
+     zlib.gzFile,
+     zlib.gzFile_s,
 
      Feeds,
 
@@ -25,7 +27,8 @@ is
        interfaces.C.Strings,
        Checks;
 
-   use type System.Address;
+   use type System.Address,
+            zlib.gzFile_s.Pointer;
 
    the_Text : constant String := "a text which says the same thing, the same thing, the same thing, and again the same thing";
 
@@ -175,7 +178,8 @@ begin
       check (inflateBackEnd (the_Stream'unchecked_Access) = Z_OK,   "the stream is ended");
    end;
 
-   --  A file, whose handle is a pointer to a structure which the header defines after it names the pointer.
+   --  A file, whose handle is a pointer to a structure which the header defines after it names the pointer ('typedef
+   --  struct gzFile_s *gzFile;'). (Until 2026-12-05 the handle was an address, through which no member is read.)
    --
    declare
       the_Name  : aliased char_array := to_C ("written.gz");
@@ -183,18 +187,19 @@ begin
       To_read   : aliased char_array := to_C ("rb");
       the_Line  : aliased char_array := to_C (the_Text);
       the_Read  : aliased char_array (0 .. 255) := [others => nul];
-      the_File  : gzFile;
+      the_File  : gzFile.Item;
    begin
       the_File := gzopen (to_chars_ptr (the_Name'unchecked_Access), to_chars_ptr (To_write'unchecked_Access));
-      check (the_File /= System.null_Address,                       "a compressed file is opened to be written, and its handle is an address");
+      check (the_File /= null,                                      "a compressed file is opened to be written, and its handle is a pointer to its structure");
       check (gzputs (the_File, to_chars_ptr (the_Line'unchecked_Access)) = the_Text'Length,
                                                                     "a string is written to it");
       check (gzclose (the_File) = Z_OK,                             "and it is closed");
 
       the_File := gzopen (to_chars_ptr (the_Name'unchecked_Access), to_chars_ptr (To_read'unchecked_Access));
-      check (the_File /= System.null_Address and then gzread (the_File, the_Read'Address, the_Read'Length) = the_Text'Length,
+      check (the_File /= null and then gzread (the_File, the_Read'Address, the_Read'Length) = the_Text'Length,
                                                                     "it is opened again, and read into a buffer by its address");
       check (to_Ada (the_Read) = the_Text,                          "which then holds what was written");
+      check (the_File.pos = the_Text'Length,                        "and the place in the file is a member which Ada reads through the handle");
       check (gzeof (the_File) /= 0 and gzclose (the_File) = Z_OK,   "the file is at its end, and is closed");
 
       ada.Directories.delete_File ("written.gz");

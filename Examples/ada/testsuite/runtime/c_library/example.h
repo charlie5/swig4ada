@@ -210,3 +210,51 @@ static off_t         keeper_take    (int c_library, struct keeper* k, off_t plac
 #define STATE_AT_START    STOPPED
 #define STATE_WHEN_BUSY   RUNNING
 #define state_after       advance
+
+
+/* A handle: a pointer to a structure which a header names by its keyword, and defines further on or nowhere. C takes
+   such a type for a declaration of the structure, and so does the binding: the handle is a pointer to that structure,
+   and whatever else names the structure names the same one. (zlib names its file so, 'typedef struct gzFile_s
+   *gzFile;', ahead of the structure, and libpng the control of an image, 'typedef struct png_control *png_controlp;',
+   which no header that a program sees defines: 'png_image', which a program declares, has a member of it.) */
+
+typedef struct reel_s *reel;                   /* Named ahead of its structure. */
+
+struct reel_s { int have;   int place; };
+
+typedef struct vault_s *vault;                 /* Of a structure which the tool is never shown. */
+
+struct holder { vault kept;   int width;   reel first;   struct crate_s *direct;   char text [8]; };     /* And 'crate_s' is named in no typedef. */
+
+#ifndef SWIG
+struct vault_s { double weight;   int value; };
+struct crate_s { int count; };
+
+static struct reel_s  the_reel  = { 3, 4 };
+static struct vault_s the_vault = { 1.5, 6 };
+static struct crate_s the_crate = { 5 };
+#endif
+
+static reel            reel_at        (void)                     { return &the_reel; }
+static int             reel_have      (reel r)                   { return r->have; }
+static int             reel_place     (struct reel_s* r)         { return r->place; }
+static vault           vault_at       (void)                     { return &the_vault; }
+static int             vault_value    (struct vault_s* v)        { return v->value; }
+static struct crate_s* crate_at       (void)                     { return &the_crate; }
+static int             crate_count    (struct crate_s* c)        { return c->count; }
+static void            holder_fill    (struct holder* h)         { h->kept = &the_vault;   h->width = 7;   h->first = &the_reel;   h->direct = &the_crate;   h->text [0] = 'h';   h->text [1] = 0; }
+static int             holder_sum     (const struct holder* h)   { return h->kept->value + h->width + h->first->have + h->direct->count; }
+static int             size_of_holder (void)                     { return (int) sizeof (struct holder); }
+static struct vault_s  vault_copy     (vault v)                  { return *v; }     /* Left out: what it returns is of no size which is known. */
+
+
+/* A typedef of an enumeration which is named by its keyword, and a typedef of that: each is the enumeration. */
+
+enum tint { PALE, MIDDLING, DEEP };
+
+typedef enum tint tint_t;
+typedef tint_t    hue_t;
+
+static tint_t darker      (tint_t t)      { return t == DEEP ? DEEP : (tint_t) (t + 1); }
+static hue_t  palest      (void)          { return PALE; }
+static int    tint_number (enum tint t)   { return (int) t; }

@@ -699,6 +699,27 @@ A function which takes or returns one that is not declared is left out, with war
 which names the file that declares it.
 </p>
 
+<p>
+A header may choose its types by the limits of the integer types, in a conditional of the
+preprocessor (<tt>#if UINT_MAX &gt; 4294967294U</tt>). SWIG reads no header of the compiler,
+and knows none of those limits unless the interface file gives them, which a file of the
+library does:
+</p>
+
+<div class="code"><pre>
+%include &lt;limits.i&gt;        // CHAR_BIT, and the least and the greatest of each type from
+                           // 'signed char' to 'unsigned long long', as &lt;limits.h&gt; has them.
+</pre></div>
+
+<p>
+Each is a macro of SWIG, of which no constant is made, with the value which it has on a
+machine of 64 bits which runs Linux; the wrapper file asks the compiler of each, and does
+not compile where one is otherwise.
+SWIG works a conditional out in a <tt>long</tt>, so <tt>ULONG_MAX</tt> compares there as
+<tt>LONG_MAX</tt> does: a test of whether it is beyond a number of 32 bits holds, and one of
+it against <tt>LONG_MAX</tt> does not.
+</p>
+
 <H3><a name="Ada_enums">41.4.3 Enumerations</a></H3>
 
 
@@ -723,6 +744,8 @@ pragma Convention (C, Colour);
 An enumeration with no name gives constants.
 An enumeration which names its underlying type (<tt>enum Small : unsigned char</tt>) is
 given the size of that type.
+A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t;</tt> is
+<tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
 </p>
 
 <p>
@@ -794,6 +817,22 @@ A member of it is of the type which its name stands for in the class that holds 
 typedef or an enumeration of that class, though another class has one of the same name.
 A structure which is declared and never defined is an opaque type, used through its
 pointer.
+So is one which is named by its keyword alone, as C takes that for its declaration: a
+library names so a structure whose shape it keeps to itself, and a pointer to it is the
+handle which a program is given (<tt>typedef struct png_control *png_controlp;</tt>, or a
+function <tt>int stop (struct engine*);</tt>).
+Such a handle is a pointer of its own type (<tt>Pointers.engine_Pointer</tt>), a member of
+it is of the size of an address, and where the structure is defined further on the handle
+is the pointer to its record, through which a member is read
+(<tt>typedef struct gzFile_s *gzFile;</tt> of zlib is <tt>zlib.gzFile.Item</tt>, a
+<tt>zlib.gzFile_s.Pointer</tt>).
+A pointer to a type which the interface does not show at all (<tt>typedef FILE
+*stream;</tt>, with no declaration of <tt>FILE</tt>) is an address.
+A function which takes or returns such a structure itself, and not a pointer to it, is
+left out, with warning 861: its size is not known.
+(Where the interface file declares the structure, <tt>struct engine;</tt>, such a function is
+bound, with an address in the place of the structure: that is right only where the type is
+in truth a pointer, which an interface file may declare so to have a handle of it.)
 A class of C++ with no members is a null record of one byte, as C++ gives it, so that a
 member of its type takes the place which it takes in C++.
 </p>

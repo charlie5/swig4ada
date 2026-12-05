@@ -201,3 +201,40 @@ static int constexpr after_its_type = 7;
 #define Level_type        Level                    // A type.
 #define level_inline      inline                   // A reserved word.
 #define AS_A_LEVEL        ((Level) -1)             // A cast.
+
+
+/* A conditional of the preprocessor is worked out as C works it out: each operator is done ahead of those which bind
+   less tightly, however many stand before it. (The core did the last of them alone when it met one which binds less
+   tightly: '1 + 2 * 3 == 8' was '1 + (6 == 8)', which is true; and a sign was done, and the comparison ahead of it was
+   not, so that 'SHRT_MIN == -32768 && SHRT_MAX == 32767' was false, and the header of libpng which tests it so, to
+   choose its types, ended the run. Upstream SWIG does the same.) */
+
+#if 1 + 2 * 3 == 7
+#  define THE_SUM_IS_SEVEN   1
+#else
+#  define THE_SUM_IS_SEVEN   0
+#endif
+
+#if 1 + 2 * 3 == 8
+#  define THE_SUM_IS_EIGHT   1
+#else
+#  define THE_SUM_IS_EIGHT   0
+#endif
+
+#if -32768 == -32768 && 32767 == 32767
+#  define BOTH_WITH_A_SIGN   1
+#else
+#  define BOTH_WITH_A_SIGN   0
+#endif
+
+#if 2 == -2 && 1
+#  define TWO_IS_ITS_NEGATIVE   1
+#else
+#  define TWO_IS_ITS_NEGATIVE   0
+#endif
+
+#if 10 - 4 - 3 == 3 && 16 >> 1 + 1 == 4 && !0 == 1
+#  define THE_REST_HOLDS     1
+#else
+#  define THE_REST_HOLDS     0
+#endif

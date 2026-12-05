@@ -97,5 +97,18 @@ begin
       check (kept (7).all = 7,                                   "a result of the type of an input parameter is a pointer");
    end a_parameter_typemap_which_a_result_matches;
 
+   the_limits_of_the_integer_Types :
+   begin
+      --  The header chooses each type by a conditional on the limits of <limits.h>, which 'limits.i' gives to SWIG.
+      --  (Until 2026-12-05 there was no such file, and a header which tests them, as that of libpng does, ended the
+      --  run by its own '#error'.)
+      --
+      check (of_sixteen'Size = 16 and most_of_sixteen = 32_767,  "a type which a header chooses by the limits of 'short' is the one which the compiler chooses");
+      check (of_thirty_two'Size = 32 and most_of_thirty_two = 4_294_967_295,
+                                                                 "and so is one by those of 'unsigned', which is beyond a signed number of that size");
+      check (of_eight'Size = 8 and most_of_eight = 255,          "and one by the bits of a 'char', with a negative limit");
+      check (LONG_IS_WIDE = 1,                                   "and the limits of 'long' and 'long long' are those of sixty four bits");
+   end the_limits_of_the_integer_Types;
+
    finish;
 end Tester;

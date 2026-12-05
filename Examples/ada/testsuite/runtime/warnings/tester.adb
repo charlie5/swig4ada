@@ -35,5 +35,11 @@ begin
    check (Standard.warnings.Gauged.Item'Object_Size / 8 = Integer (size_of_gauged),
                                              "a class with a member of a nested type that points to a type which is not declared has its size");
 
+   --  'Sealed' is named by its keyword alone, in the four functions which use it. (Until 2026-12-05 it was a type
+   --  which is not known, and each of the four was left out: 'sealed_made', which returns one, and 'sealed_sum', which
+   --  takes one, still are.)
+   --
+   check (sealed_first (sealed_at) = 1,      "a function which takes a pointer to a class that its keyword alone declares is bound, where one which takes the class itself is left out");
+
    finish;
 end Tester;

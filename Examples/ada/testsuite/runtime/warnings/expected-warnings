@@ -10,6 +10,8 @@ example.h:21: Warning 862: The member 'box' of class 'Boxed' has a type which is
 example.h:60: Warning 861: The member 'scale' of class 'Gauged_held' is a pointer to a type which is not known, so it only reserves its storage.
 example.h:15: Warning 861: Unable to bind the type 'Box<(int)>', which is not known.
 example.h:57: Warning 861: Unable to bind the type 'Scale', which is not known.
+example.h:76: Warning 861: Unable to bind the function 'sealed_sum', as the type 'Sealed' of its parameter 's' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
+example.h:75: Warning 861: Unable to bind the function 'sealed_made', as its result type 'Sealed' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:57: Warning 861: Unable to bind the function 'scale_span', as the type 'Scale*' of its parameter 's' is not known.
 example.h:16: Warning 861: Unable to bind the function 'take', as the type 'Box<(int)>' of its parameter 'b' is not known.
 example.h:15: Warning 861: Unable to bind the function 'make_box', as its result type 'Box<(int)>' is not known.

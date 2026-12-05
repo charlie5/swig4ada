@@ -349,3 +349,47 @@ inline void   fill_reel (Reel* r)          { r->either.span = 1.5;   r->both.low
                                              r->rest.whole = 6;   r->rest.first = Spool::Clockwise; }
 inline double reel_sum  (const Reel* r)    { return r->either.span + r->both.low + r->both.high + r->more.pair [0] + r->more.pair [1] + r->rest.whole; }
 inline int    size_of_reel ()              { return (int) sizeof (Reel); }
+
+
+/* A class whose members are of typedefs of its own enumeration: one which names the enumeration by its keyword, one by
+   its name, and one which is a typedef of the first. Each is a subtype of the enumeration, declared ahead of the record
+   whose members are of it. (A typedef which names an enumeration by its keyword was made nowhere, and what named it was
+   given the enumeration; a typedef of such a typedef was a structure which is declared and not defined, and so was the
+   first, so that a function which took either took an address.) */
+
+struct Dial
+{
+  enum Turn { Leftward = 1, Rightward = 2 };
+
+  typedef Turn        way;
+  typedef enum Turn   sense;
+  typedef sense       bearing;
+
+  way a;   sense b;   bearing c;   int after;
+};
+
+inline void        fill_dial    (Dial* d)           { d->a = Dial::Rightward;   d->b = Dial::Leftward;   d->c = Dial::Rightward;   d->after = 9; }
+inline int         size_of_dial ()                  { return (int) sizeof (Dial); }
+inline Dial::sense turned       (Dial::bearing b)   { return b == Dial::Leftward ? Dial::Rightward : Dial::Leftward; }
+
+
+/* Handles, in C++: 'casing' is a pointer to a structure which is named by its keyword and which the tool is never
+   shown, and 'lining_s' is named so by a member alone. Each is declared by that, as C++ declares it, and a class with
+   such members is one which Ada declares. (The first was an address, of a class whose size is not known, so that
+   'Fitted' lost its layout; the second was a type which is not known, and a function which took it was left out.) */
+
+typedef struct casing_s *casing;
+
+struct Fitted { casing shell;   int width;   struct lining_s *inner;   char tag; };
+
+#ifndef SWIG
+struct casing_s { int thick; };
+struct lining_s { int soft; };
+#endif
+
+inline casing           the_casing     ()                     { static casing_s c = { 2 };   return &c; }
+inline struct lining_s* the_lining     ()                     { static lining_s l = { 8 };   return &l; }
+inline void             fill_fitted    (Fitted* f)            { f->shell = the_casing ();   f->width = 5;   f->inner = the_lining ();   f->tag = 't'; }
+inline int              size_of_fitted ()                     { return (int) sizeof (Fitted); }
+inline int              casing_thick   (casing c)             { return c->thick; }
+inline int              lining_soft    (struct lining_s* l)   { return l->soft; }

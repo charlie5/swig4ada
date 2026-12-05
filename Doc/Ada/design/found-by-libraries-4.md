@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib
+# Found by binding libraries (4): libcurl, zlib, libpng
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -16,12 +16,29 @@ libcurl 8.23 was bound on 2026-12-05 from nine of its headers (`curl/curl.h` and
 
 ## zlib
 
-zlib 1.3 was bound on 2026-12-05 from `zconf.h` and `zlib.h`: a library of C which works in the buffers of its caller, through a structure whose members point into them and count what is left (`z_stream`), with functions of the program which it calls for what it reads and what it writes (`inflateBack`), sums, and compressed files. Its case is `runtime/zlib` (28 checks): a text is compressed and expanded whole; then through a stream which Ada declares and whose members point into buffers of Ada; a stream is expanded with two functions of Ada, one of which is given a pointer to a pointer to the bytes; and a file is written and read. The binding has 11 specs and 87 functions.
+zlib 1.3 was bound on 2026-12-05 from `zconf.h` and `zlib.h`: a library of C which works in the buffers of its caller, through a structure whose members point into them and count what is left (`z_stream`), with functions of the program which it calls for what it reads and what it writes (`inflateBack`), sums, and compressed files. Its case is `runtime/zlib` (29 checks): a text is compressed and expanded whole; then through a stream which Ada declares and whose members point into buffers of Ada; a stream is expanded with two functions of Ada, one of which is given a pointer to a pointer to the bytes; and a file is written and read. The binding has 11 specs and 87 functions.
 
-- It found no fault: the binding compiled and ran as it was first generated. It is the first library of which that is so.
+- It found no fault which stopped it: the binding compiled and ran as it was first generated. It is the first library of which that is so.
 - What the interface file of the case says: `%include <sys_types.i>` for `off_t`, and `zconf.h` ahead of `zlib.h`, as the second is written with the macros of the first.
 - What a program which uses the binding meets:
   - `deflateInit`, `inflateInit` and their like are macros with arguments, which give the function the version of the header and the size of the structure; no macro with arguments is bound, so a program calls the function itself (`deflateInit_a (the_Stream'Access, Z_BEST_COMPRESSION, ZLIB_VERSION, z_stream.Item'Object_Size / 8)`). The name of the function ends in an underscore in C (`deflateInit_`), which no name of Ada does, and so has an `a` after it;
-  - the handle of a compressed file is an address, and not a pointer to its structure: `known-faults.md`.
+  - the handle of a compressed file was an address, and not a pointer to its structure, until libpng showed what that costs (below): it is `zlib.gzFile.Item` now, a pointer to `gzFile_s`, through which the tester reads the place in the file.
 - Left out, with warnings: `gzvprintf`, which takes a list of arguments.
-- Left, in `known-faults.md`: a typedef of a pointer to a structure which is named ahead of the definition of the structure (`typedef struct gzFile_s *gzFile;`) is an address, and so is every pointer to that structure.
+
+## libpng
+
+libpng 1.6 was bound on 2026-12-05 from `pnglibconf.h`, `pngconf.h` and `png.h`: a library of C whose configuration header chooses its integer types by the limits of `<limits.h>`, which holds what it reads and writes in structures that no header defines, which calls functions of the program for each run of bytes, and whose simpler interface works in a structure that the program declares. Its case is `runtime/png` (20 checks): an image is written into memory and read again through the simpler interface, with a `png_image` of Ada, and what is no image is refused, which two members of that structure say; and an image is written and read through the full interface, by four functions of Ada (for what is written, flushed, read and warned of), from rows which an array of pointers names. The binding has 93 specs and 255 functions.
+
+- The generator stopped at once, at the `#error` of `pngconf.h`, for two reasons, each a fault of its own:
+  - the core's preprocessor worked a conditional out wrongly where an operator stands ahead of two which bind less tightly, and where a negative number is compared ahead of an `&&` (`constants-and-variables-2.md`). It is a fault of upstream SWIG too;
+  - the limits which the header tests were known to nothing: `Lib/ada/limits.i` (`wrapper-and-library-2.md`).
+- `png_image`, which a program declares and gives to the simpler interface, was a class whose layout is not known: its first member is a `png_controlp`, a typedef of a pointer to a structure which is named by its keyword and defined in no header that a program sees. A class which a type names by its keyword is now declared by that, as C declares it (`types-and-templates.md`). Looking at what that rule changed in the cases of the suite, and in cBound, found four more:
+  - a function which takes or returns by value a class which the interface declares and does not define is bound with an address, where C passes the object. One of a class which its keyword alone declares is left out, as it was; the others stay, as cBound's bindings declare so types which are pointers (the same file, and `known-faults.md`);
+  - a typedef of a typedef of an enumeration which is named by its keyword (`typedef enum colour colour_t;  typedef colour_t shade_t;`) was a structure which is declared and not defined, and so was the first typedef: a function which took either took an address (the same file);
+  - in C a member which points to a type that is not shown was left out, with the layout of its structure, where C++ kept its storage (`classes-and-layout-2.md`);
+  - a typedef which a member of a record is of could be declared after the record (`generated-output-2.md`).
+- What the interface file of the case says: `%include <sys_types.i>`, `<limits.i>` and `<file.i>`, and the three headers by name, the configuration ahead of what it configures.
+- What a program which uses the binding meets:
+  - an error of the full interface goes to a function which must not return, and libpng's own leaves by `longjmp`, to where the program called `setjmp`. Ada has neither, and `png_set_longjmp_fn` is left out with its type: a program of Ada uses the simpler interface, which returns its errors, or gives the full one input which it has checked. (An exception of Ada which is raised in such a function would pass through the frames of the library, which were not compiled for that.)
+  - `PNG_IMAGE_SIZE` and the other macros with arguments are not bound; a program works the size out itself.
+- Left out, with warnings: `png_set_longjmp_fn`, and the type of the function which it takes.

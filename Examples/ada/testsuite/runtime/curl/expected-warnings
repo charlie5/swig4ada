@@ -1,5 +1,4 @@
-curl.h: Warning 862: The member 'addr' of class 'curl_sockaddr' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 multi.h: Warning 861: Unable to bind the type 'fd_set', which is not known.
-curl.h: Warning 861: Unable to bind the type 'sockaddr', which is not known.
 multi.h: Warning 861: Unable to bind the function 'curl_multi_fdset', as the type 'fd_set*' of its parameter 'read_fd_set' is not known.
+curl.h: Warning 862: The member 'addr' of class 'curl_sockaddr' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 example.i:1: Warning 862: The layout of class 'struct curl_sockaddr' is not known, as a member or a base class of it is of a type which is not known: C alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

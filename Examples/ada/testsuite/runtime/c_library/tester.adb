@@ -13,6 +13,11 @@ with
      c_library.keeper,
      c_library.craft,
      c_library.fleet,
+     c_library.reel,
+     c_library.reel_s,
+     c_library.vault,
+     c_library.holder,
+     c_library.Pointers,
 
      Callbacks,
 
@@ -321,6 +326,51 @@ begin
    --
    check (STATE_AT_START = STOPPED and advance (STATE_AT_START) = STATE_WHEN_BUSY,
                                                                    "a macro which names a literal of an enumeration is a constant of it, which a function takes");
+
+   handles :
+   declare
+      use type c_library.reel_s.Pointer,
+               c_library.Pointers.vault_s_Pointer,
+               c_library.tint;
+
+      the_Reel   : constant reel .Item := reel_at;
+      the_Vault  : constant vault.Item := vault_at;
+      the_Holder : aliased  holder.Item;
+   begin
+      --  'reel' is 'typedef struct reel_s *reel;', ahead of the structure. (Until 2026-12-05 it was an address, and so
+      --  was every pointer to the structure: no member was read through one. Found by 'gzFile' of zlib.)
+      --
+      check (the_Reel /= null and then the_Reel.have = 3,          "a handle which is named ahead of its structure is a pointer to it, through which Ada reads a member");
+      check (reel_have (the_Reel) = 3 and reel_place (the_Reel) = 4,
+                                                                   "and a function which names the structure takes the pointer which one that names the handle gave");
+
+      --  'vault' is a handle of a structure which the tool is never shown, and 'crate_s' is named by its keyword alone.
+      --  (Until 2026-12-05 the first was an address, and a function which named the second was left out.)
+      --
+      check (the_Vault /= null and then vault_value (the_Vault) = 6,
+                                                                   "a handle of a structure which is defined nowhere is a pointer, which a function that names the structure takes");
+      check (crate_count (crate_at) = 5,                           "a structure which is named by its keyword alone is declared by that: one function returns a pointer to it, and another takes it");
+
+      --  'holder' has a member of each. (Until 2026-12-05 a member of such a handle was of a class whose size is not
+      --  known, and its class lost its layout: C alone made an object of it. Found by 'png_image' of libpng, which a
+      --  program declares. And in C a member which points to a type that is not shown was left out, where C++ kept
+      --  its storage.)
+      --
+      holder_fill (the_Holder'unchecked_Access);
+      check (holder.Item'Object_Size / 8 = Integer (size_of_holder),
+                                                                   "a structure whose members are such handles is one which Ada declares, of the size of C");
+      check (the_Holder.width = 7 and the_Holder.text (0) = 'h',   "the members beside them are where C has them");
+      check (the_Holder.first /= null and then the_Holder.first.place = 4,
+                                                                   "a member which is a handle is the pointer which C set, through which Ada reads");
+      check (vault_value (c_library.Pointers.vault_s_Pointer (the_Holder.kept)) = 6 and holder_sum (the_Holder'unchecked_Access) = 21,
+                                                                   "and one of a structure which is not defined is given to a function");
+
+      --  'tint_t' is 'typedef enum tint tint_t;', and 'hue_t' a typedef of it. (Until 2026-12-05 the second was a
+      --  structure which is declared and not defined, and so was the first: 'darker' took an address.)
+      --
+      check (darker (PALE) = MIDDLING and palest = PALE and tint_number (darker (MIDDLING)) = 2,
+                                                                   "a typedef of an enumeration which is named by its keyword, and a typedef of that, are the enumeration");
+   end handles;
 
    --  'sum_list' takes a 'va_list', which Ada has no type for. (Until 2026-12-05 its function in the wrapper assigned
    --  the list, which C does not allow, and the wrapper did not compile. Found by 'sqlite3_vmprintf' of SQLite.)

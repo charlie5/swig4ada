@@ -6,6 +6,7 @@
 %include <cdata.i>
 %include <argcargv.i>
 %include <file.i>
+%include <limits.i>         // The limits of the integer types, which the header tests to choose its types.
 
 %apply double        *INPUT  { double *a, double *b };
 %apply unsigned char *INPUT  { unsigned char *flag };

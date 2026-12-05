@@ -2538,6 +2538,20 @@ begin
          pass_over ("zlib", absent => "zlib");
       end if;
 
+      --  Likewise libpng, from its headers: a library of C whose header chooses its types by the limits of <limits.h>,
+      --  which holds its state in structures that no header defines, and whose simpler interface works in a structure
+      --  which the program declares.
+      --
+      if ada.Directories.exists ("/usr/include/png.h")
+      then
+         run ("png",
+              use_CPP => False,
+              Options => "-I/usr/include",
+              Library => "png");
+      else
+         pass_over ("png", absent => "libpng");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

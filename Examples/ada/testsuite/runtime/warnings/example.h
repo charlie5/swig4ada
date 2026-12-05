@@ -59,3 +59,18 @@ inline int    meter_scale (Meter::Scale s)   { return (int) s; }
 
 struct Gauged { struct { Scale* scale;   int n; } held;   int after; };          // 861: a member of a class with no name, which points to that type
 inline int size_of_gauged ()   { return (int) sizeof (Gauged); }
+
+
+/* A class which the interface names by its keyword, and declares nowhere, is declared by that, as C++ declares it: a
+   function which takes or returns a pointer to it is bound. One which takes or returns the class itself is left out,
+   with a warning: Ada has an address for such a class, and C++ passes the object, of a size which is not known. (Each
+   of the four was left out, as one of a type which is not known.) */
+
+#ifndef SWIG
+struct Sealed { long a;   long b;   long c; };
+#endif
+
+inline struct Sealed* sealed_at    ()                   { static Sealed s = { 1, 2, 3 };   return &s; }
+inline long           sealed_first (struct Sealed* s)   { return s->a; }
+inline struct Sealed  sealed_made  ()                   { return *sealed_at (); }       // 861: what it returns is of no size which is known
+inline long           sealed_sum   (struct Sealed s)    { return s.a + s.b + s.c; }     // 861: nor is what it takes
