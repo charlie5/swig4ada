@@ -162,6 +162,13 @@ begin
       Eulerf.setOrder (the_Angles, Eulerf.ZYX);
       check (Eulerf.the_order (the_Angles) = Eulerf.ZYX,               "and writes");
       check (the_Angles.V3f.x = 0.1 and the_Angles.V3f.z = 0.3,    "leaving the base as it was");
+
+      --  Each has a function which returns a pointer to the part of an object that is its base class. (Until 2026-12-05
+      --  the base class was sought by its name where that function is made, and not by its own swig type: the instance
+      --  was not found so, and neither class had the function.)
+      --
+      check (Color3f.as_V3f (the_Colour).x = 0.5 and Eulerf.as_V3f (the_Angles).z = 0.3,
+                                                                   "and the base of each is reached through the function of its class");
    end what_is_derived_from_a_Vector;
 
    a_class_with_a_virtual_Destructor :

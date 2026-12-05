@@ -42,3 +42,17 @@ struct Tallied { static thread_local int tally;   int t; };
 thread_local int Tallied::tally = 4;
 
 inline int per_thread_sum ()   { return per_thread + Tallied::tally; }
+
+
+/* A type which the interface does not declare, by the name of a type of a class which it does: it is not that type,
+   so what takes it is left out, with a warning. (A type of a class is known to the module by its name alone too, and
+   the function was bound as one which takes the enumeration of the class, with no warning.) */
+
+struct Meter { enum Scale { Fine = 1, Coarse = 2 };   Scale scale; };
+
+#ifndef SWIG
+struct Scale { double low;   double high; };
+#endif
+
+inline double scale_span  (Scale* s)         { return s->high - s->low; }     // 861: the type is not known
+inline int    meter_scale (Meter::Scale s)   { return (int) s; }

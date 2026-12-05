@@ -1,5 +1,6 @@
 with
      warnings.Binding,
+     warnings.Meter,
      interfaces.C,
      Checks;
 
@@ -21,6 +22,11 @@ begin
    --  'hooks::context' of RE2.)
    --
    check (per_thread_sum = 7,    "a function which reads a variable of each thread is bound, where the variable itself is left out");
+
+   --  'scale_span' takes a 'Scale' which the interface does not declare, and 'Meter' has an enumeration of that name.
+   --  (Until 2026-12-05 the function was bound as one which takes a pointer to that enumeration, with no warning.)
+   --
+   check (meter_scale (Standard.warnings.Meter.Coarse) = 2,    "a function which takes an enumeration of a class is bound, where one which takes a type of that name that is not declared is left out");
 
    finish;
 end Tester;

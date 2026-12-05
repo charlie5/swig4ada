@@ -10,6 +10,11 @@ with
      nested.Gate,
      nested.Castle,
      nested.Dial,
+     nested.Gearbox,
+     nested.Shift,
+     nested.Tank,
+     nested.Pedal,
+     nested.Clutch,
      nested.Sorter,
      nested.Report,
 
@@ -160,6 +165,74 @@ begin
       check (Dial.number (the_Dial) = 4,                           "a class with a conversion to a type of the outermost scope is bound, and its wrapper compiles");
       check (Dial.as_reading (the_Dial) = Warm,                    "and the conversion, which the interface names, gives the value");
    end a_conversion_to_a_type_of_the_outermost_Scope;
+
+   types_of_the_outermost_scope_named_as_those_of_a_Class :
+   declare
+      use type nested.Gear,
+               Gearbox.Gear,
+               nested.Selector_2;
+
+      the_Gearbox : aliased Gearbox.Item := Gearbox.construct;
+      the_Shift   : aliased Shift.Item   := shift_of (1.5, 2.5);
+      the_Teeth   : aliased Teeth_2      := [3.0, 4.0];
+   begin
+      --  'Gearbox' declares 'Ratio', 'Gear', 'Shift', 'Teeth' and 'Selector', and a type of each name is declared after
+      --  it, outside any class. (Until 2026-12-05 a type of a class kept its name alone for itself: the second 'Ratio'
+      --  and 'Gear' were not bound, and a function which took one took that of the class, an 'int' where C takes a
+      --  'double'; the structure 'Shift' took the place of the enumeration; and the second 'Teeth' and 'Selector' were
+      --  passed over. Found on 2026-11-29, by the making of a check for FLAC++.)
+      --
+      check (halved_ratio (7.0) = 3.5,                             "a typedef which is declared outside any class, after one of its name in a class, is its own type");
+      check (doubled_ratio (7) = 14 and the_Gearbox.ratio = 3,     "and that of the class is its own");
+      check (Gearbox.geared (the_Gearbox, 5) = 15,                 "which a function of the class takes and returns");
+
+      check (gear_number (Crawl) = 4 and crawling = Crawl,         "an enumeration likewise, with its own literals");
+      check (gearbox_gear (Gearbox.Top) = 20 and top_gear = Gearbox.Top,
+                                                                   "and that of the class has its own");
+
+      check (shift_sum (the_Shift'unchecked_Access) = 4.0,                   "a structure by the name of an enumeration of a class is a structure, which a function returns by value");
+      check (gearbox_shift (Gearbox.Automatic) = 2,                "and the enumeration is an enumeration still");
+
+      check (teeth_sum (the_Teeth) = 7.0,                          "a typedef of an array likewise, of two of 'double'");
+      check (gearbox_teeth (the_Gearbox.teeth) = 10,               "and that of the class, of four of 'int', is the type of a member of the class");
+
+      check (selected (halver, 9.0) = 4.5,                         "a typedef of a pointer to a function likewise");
+      check (Gearbox.selected (the_Gearbox, tripler) = 9,          "and that of the class");
+      check (halver /= null,                                       "each of which a function returns");
+   end types_of_the_outermost_scope_named_as_those_of_a_Class;
+
+   types_of_a_class_named_as_those_of_the_outermost_Scope :
+   declare
+      use type Tank.Fuel;
+
+      the_Tank   : aliased Tank.Item := Tank.construct;
+      the_Levels : aliased Levels    := [1.5, 2.0];
+   begin
+      --  The other order: 'Torque', 'Fuel' and 'Levels' are declared outside any class, and then in 'Tank'. (The first
+      --  two were bound so already. Until 2026-12-05 a typedef of an array, or of a pointer to a function, of a class
+      --  was passed over where a type of its name was known: the member 'levels' was left out, and 'Tank' was a class
+      --  whose layout is not known.)
+      --
+      check (halved_torque (9.0) = 4.5 and tank_torque (9) = 18,   "a typedef of a class which is declared after one of its name is its own type, and so is the other");
+      check (the_Tank.torque = 6,                                  "and is the type of a member of the class");
+      check (fuel_number (Diesel) = 2 and tank_fuel (Tank.Brimming) = 40,
+                                                                   "an enumeration likewise");
+      check (the_Tank.fuel = Tank.Brimming,                        "which is the type of a member");
+      check (levels_sum (the_Levels) = 3.5,                        "a typedef of an array likewise");
+      check (tank_levels (the_Tank.levels) = 6,                    "and that of the class is the type of a member, so that the class is a plain record");
+   end types_of_a_class_named_as_those_of_the_outermost_Scope;
+
+   a_class_used_ahead_by_the_name_of_a_type_of_another :
+   declare
+      the_Clutch : aliased Clutch.Item := (plate => 2.5,   spring => 4.0);
+   begin
+      --  'Pedal' has an enumeration 'Clutch'; a structure 'Clutch' is then declared, used by a function, and defined
+      --  after it. (Until 2026-12-05 the name stood for the enumeration where the function was met, and the structure
+      --  then took the enumeration's place.)
+      --
+      check (clutch_sum (the_Clutch'unchecked_Access) = 6.5,                 "a class which is used ahead of its definition, by the name of an enumeration of another class, is the class");
+      check (pedal_clutch (Pedal.Down) = 6,                        "and the enumeration is an enumeration still");
+   end a_class_used_ahead_by_the_name_of_a_type_of_another;
 
    finish;
 end Tester;

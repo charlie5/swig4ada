@@ -959,6 +959,21 @@ which is private or protected is declared in the package of its class, for the s
 </p>
 
 <p>
+A class and the scope outside it may each declare a type of one name
+(<tt>class Gearbox { public: enum Gear { ... }; typedef int Ratio; };  enum Gear { ... };
+typedef double Ratio;</tt>), in either order.
+Each is bound as its own type.
+An enumeration of a class is declared in the package of its class, so the two are
+<tt>Gearbox.Gear</tt> and <tt>Gear</tt>, and a structure may have the name of an
+enumeration of a class likewise.
+A typedef of a class is declared in the top package, as one outside any class is, so the
+later of the two is given a suffix (<tt>Ratio</tt> and <tt>Ratio_2</tt>); so are two
+typedefs of an array, or of a pointer to a function.
+A function which takes a type that the interface file does not declare is left out, with
+warning 861, though a class has declared a type of its name: that type is not it.
+</p>
+
+<p>
 A friend function which is defined in a class is a function of
 <tt>shapes.Binding</tt>, like any function which is no member.
 A typedef which a class declares, of a number or an enumeration, is a subtype in the

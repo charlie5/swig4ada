@@ -89,6 +89,17 @@ begin
       next_part (Parts (0)'unchecked_Access, Second'unchecked_Access);
       check (Parts (0) = Second'unchecked_Access,            "which a function sets");
 
+      --  The function which frees an object of the second takes a pointer of that class. (Until 2026-12-05 the pointer
+      --  of a class was sought by its name where its 'delete' was made, which is that of the first of two classes of
+      --  one name: 'Part_2.delete' took a pointer to 'hidden::Part', which no program has.)
+      --
+      declare
+         the_Part : constant Part_2.Pointer := new_part (12);
+      begin
+         check (the_Part.n = 12,                             "an object of the second of two classes of one name, which C++ allocates");
+         Part_2.delete (the_Part);     -- Which the sanitizer checks.
+      end;
+
       check (number_at (Numbers (0)'unchecked_Access, 2) = 6,     "a pointer to a typedef of a class which has the name of one outside it");
       check (label_count (Labels (0)'unchecked_Access) = 2,       "and a pointer to that one, which is a string");
 

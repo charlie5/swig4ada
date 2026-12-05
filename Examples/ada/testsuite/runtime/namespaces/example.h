@@ -58,6 +58,7 @@ namespace shown {
 inline int  is_given    (const hidden::Part* p)             { return p ? 1 : 0; }
 inline int  second_of   (shown::Part** list)                { return list [1]->n; }
 inline void next_part   (shown::Part** at, shown::Part* p)  { *at = p; }
+inline shown::Part* new_part (int n)                        { shown::Part* p = new shown::Part;   p->n = n;   p->w = 0.0;   return p; }
 
 typedef const char* Label;
 

@@ -151,3 +151,98 @@ public:
 protected:
   ::Reading reading_;
 };
+
+
+/* Types which are declared outside any class by the names of types of a class. Each is a type of its own, and so is
+   the one of the class: a typedef, an enumeration, a structure by the name of an enumeration, a typedef of an array
+   and one of a pointer to a function. (A type of a class is known to the module by its name alone too, and kept that
+   name where a type was declared by it afterwards: the second was not bound, and what named it was given the first.) */
+
+class Gearbox {
+public:
+  typedef int Ratio;
+  enum Gear  { Reverse = 10, Top = 20 };
+  enum Shift { Manual = 1, Automatic = 2 };
+  typedef int Teeth [4];
+  typedef int (*Selector) (int);
+
+  Ratio ratio;
+  Gear  gear;
+  Shift shift;
+  Teeth teeth;
+
+  Gearbox () : ratio (3), gear (Top), shift (Automatic)   { teeth [0] = 1;   teeth [1] = 2;   teeth [2] = 3;   teeth [3] = 4; }
+
+  Ratio geared   (Ratio r)      { return r * ratio; }
+  int   selected (Selector s)   { return s (ratio); }
+};
+
+typedef double Ratio;
+enum Gear { Neutral = 0, Crawl = 4 };
+struct Shift { double from;   double to; };
+typedef double Teeth [2];
+typedef double (*Selector) (double);
+
+inline double            halve_it       (double d)                 { return d / 2; }
+inline int               triple_it      (int i)                    { return 3 * i; }
+
+inline double            halved_ratio   (Ratio r)                  { return r / 2; }
+inline int               doubled_ratio  (Gearbox::Ratio r)         { return 2 * r; }
+inline int               gear_number    (::Gear g)                 { return (int) g; }
+inline ::Gear            crawling       ()                         { return Crawl; }
+inline int               gearbox_gear   (Gearbox::Gear g)          { return (int) g; }
+inline Gearbox::Gear     top_gear       ()                         { return Gearbox::Top; }
+inline double            shift_sum      (Shift* s)                 { return s->from + s->to; }
+inline Shift             shift_of       (double from, double to)   { Shift s = { from, to };   return s; }
+inline int               gearbox_shift  (Gearbox::Shift s)         { return (int) s; }
+inline double            teeth_sum      (Teeth t)                  { return t [0] + t [1]; }
+inline int               gearbox_teeth  (Gearbox::Teeth t)         { return t [0] + t [1] + t [2] + t [3]; }
+inline Selector          halver         ()                         { return halve_it; }
+inline Gearbox::Selector tripler        ()                         { return triple_it; }
+inline double            selected       (Selector s, double d)     { return s (d); }
+
+
+/* The other order: the types of the class are declared after those of their names. */
+
+typedef double Torque;
+enum Fuel { Petrol = 1, Diesel = 2 };
+typedef double Levels [2];
+
+class Tank {
+public:
+  typedef int Torque;
+  enum Fuel { Dry = 30, Brimming = 40 };
+  typedef int Levels [3];
+
+  Torque torque;
+  Fuel   fuel;
+  Levels levels;
+
+  Tank () : torque (6), fuel (Brimming)   { levels [0] = 1;   levels [1] = 2;   levels [2] = 3; }
+};
+
+inline double halved_torque (::Torque t)       { return t / 2; }
+inline int    tank_torque   (Tank::Torque t)   { return 2 * t; }
+inline int    fuel_number   (::Fuel f)         { return (int) f; }
+inline int    tank_fuel     (Tank::Fuel f)     { return (int) f; }
+inline double levels_sum    (::Levels l)       { return l [0] + l [1]; }
+inline int    tank_levels   (Tank::Levels l)   { return l [0] + l [1] + l [2]; }
+
+
+/* A class which is used ahead of its definition, by the name of an enumeration of another class. */
+
+class Pedal {
+public:
+  enum Clutch { Up = 5, Down = 6 };
+  Clutch clutch;
+  Pedal () : clutch (Down) {}
+};
+
+struct Clutch;
+
+inline double clutch_sum   (Clutch* c);
+inline int    pedal_clutch (Pedal::Clutch c)   { return (int) c; }
+
+struct Clutch { double plate;   double spring; };
+
+inline double clutch_sum   (Clutch* c)         { return c->plate + c->spring; }
