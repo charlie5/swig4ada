@@ -1,6 +1,7 @@
 with
      warnings.Binding,
      warnings.Meter,
+     warnings.Gauged,
      interfaces.C,
      Checks;
 
@@ -27,6 +28,12 @@ begin
    --  (Until 2026-12-05 the function was bound as one which takes a pointer to that enumeration, with no warning.)
    --
    check (meter_scale (Standard.warnings.Meter.Coarse) = 2,    "a function which takes an enumeration of a class is bound, where one which takes a type of that name that is not declared is left out");
+
+   --  'Gauged' has a member of a structure with no name, which points to that 'Scale'. (Until 2026-12-05 it was bound
+   --  as a pointer to the enumeration of 'Meter'.) It reserves its storage, so the record has the size of its class.
+   --
+   check (Standard.warnings.Gauged.Item'Object_Size / 8 = Integer (size_of_gauged),
+                                             "a class with a member of a nested type that points to a type which is not declared has its size");
 
    finish;
 end Tester;

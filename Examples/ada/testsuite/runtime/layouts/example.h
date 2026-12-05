@@ -324,3 +324,28 @@ struct Marked
 inline void mark           (Marked* m)   { m->kind = 1;   m->emphasis = 0;   m->level = 21;   m->grade = 6;   m->wide = -5;   m->after = 9; }
 inline int  marked_sum     (const Marked* m)   { return (int) m->kind + (int) m->level + (int) m->grade + (int) m->wide + m->after; }
 inline int  size_of_marked ()            { return (int) sizeof (Marked); }
+
+
+/* Members of nested types with no name, whose own types are named as two classes each name one: a typedef and an
+   enumeration of 'Reel', of the names of those of 'Spool'. Each is of the type which its name stands for in 'Reel'.
+   (The module reads the type of such a member as it is written, and took the type which it knew by that name alone,
+   the one of 'Spool': a 'double' was bound as an 'int', in a union with no warning.) */
+
+struct Spool { typedef int Length;   enum Wind { Clockwise = 7 };   Length length;   Wind wind; };
+
+struct Reel
+{
+  typedef double Length;
+  enum Wind { Anticlockwise = 9 };
+
+  union  { Length span;   long turns; }                         either;
+  struct { Length low;   Length high; }                         both;
+  struct { Wind wind;   Length* at_high;   Length pair [2]; }   more;
+  struct { Spool::Length whole;   Spool::Wind first; }          rest;
+};
+
+inline void   fill_reel (Reel* r)          { r->either.span = 1.5;   r->both.low = 2.5;   r->both.high = 3.5;   r->more.wind = Reel::Anticlockwise;
+                                             r->more.at_high = &r->both.high;   r->more.pair [0] = 4.5;   r->more.pair [1] = 5.5;
+                                             r->rest.whole = 6;   r->rest.first = Spool::Clockwise; }
+inline double reel_sum  (const Reel* r)    { return r->either.span + r->both.low + r->both.high + r->more.pair [0] + r->more.pair [1] + r->rest.whole; }
+inline int    size_of_reel ()              { return (int) sizeof (Reel); }

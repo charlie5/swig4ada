@@ -7,6 +7,7 @@ example.h:22: Warning 862: The base class 'Box<(int)>' of class 'Holder' is not 
 example.h:25: Warning 862: The member 'box' of class 'Keeper' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:23: Warning 862: The member 'box' of class 'Owner' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:21: Warning 862: The member 'box' of class 'Boxed' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:60: Warning 861: The member 'scale' of class 'Gauged_held' is a pointer to a type which is not known, so it only reserves its storage.
 example.h:15: Warning 861: Unable to bind the type 'Box<(int)>', which is not known.
 example.h:57: Warning 861: Unable to bind the type 'Scale', which is not known.
 example.h:57: Warning 861: Unable to bind the function 'scale_span', as the type 'Scale*' of its parameter 's' is not known.

@@ -21,6 +21,8 @@ with
      layouts.Page,
      layouts.Pointing,
      layouts.Referring,
+     layouts.Reel,
+     layouts.Spool,
      layouts.Marked,
      layouts.Locked,
      layouts.Keeping,
@@ -358,6 +360,36 @@ begin
       check (marked_sum (the_Marked'unchecked_Access) = 1 + 30 + 6 - 1_000 + 9,
                                                                    "C reads what Ada wrote into them");
    end bit_fields_of_fixed_Widths;
+
+   members_of_nameless_types_whose_types_two_classes_name :
+   declare
+      use type Spool.Wind,
+               layouts.Reel_Wind;
+
+      the_Reel : aliased Reel.Item;
+   begin
+      --  'Spool' and 'Reel' each declare a 'Length' and a 'Wind', and 'Reel' has members of nested types with no name
+      --  which are of its own. (Until 2026-12-05 each was given the type of 'Spool', which the module knew by the name
+      --  alone: an 'int' where C++ has a 'double'. The layout check of the wrapper refused the structures, whose sizes
+      --  differ, and the union was bound wrongly with no warning.)
+      --
+      check (bytes (Reel.Item'Object_Size) = size_of_reel,         "a class with such members has the size of C++");
+
+      fill_reel (the_Reel'unchecked_Access);
+      check (the_Reel.either.span = 1.5,                           "a member of a union with no name, of a typedef of its class which another class has by that name, is a 'double'");
+      check (the_Reel.both.low = 2.5 and the_Reel.both.high = 3.5, "the members of a structure with no name likewise");
+      check (the_Reel.more.wind = Anticlockwise,                   "one of an enumeration of its class, which another class has by that name");
+      check (the_Reel.more.at_high.all = 3.5,                      "a pointer to the typedef");
+      check (the_Reel.more.pair (0) = 4.5 and the_Reel.more.pair (1) = 5.5,
+                                                                   "and an array of it");
+      check (the_Reel.rest.whole = 6 and the_Reel.rest.first = Spool.Clockwise,
+                                                                   "and those which name the types of the other class are of them");
+
+      the_Reel.both.low     := 10.0;
+      the_Reel.more.pair (1) := 20.0;
+      check (reel_sum (the_Reel'unchecked_Access) = 1.5 + 10.0 + 3.5 + 4.5 + 20.0 + 6.0,
+                                                                   "C++ reads what Ada wrote to them");
+   end members_of_nameless_types_whose_types_two_classes_name;
 
    finish;
 end Tester;

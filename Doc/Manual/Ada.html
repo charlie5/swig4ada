@@ -709,6 +709,8 @@ A bit-field is a component of its type, of any integer type of C
 (<tt>kind : Interfaces.Unsigned_32 range 0 .. 1;</tt>).
 A structure or union with no name which is declared within another is given a type of
 its own, named <tt>&lt;outer&gt;_&lt;member&gt;</tt>.
+A member of it is of the type which its name stands for in the class that holds it: a
+typedef or an enumeration of that class, though another class has one of the same name.
 A structure which is declared and never defined is an opaque type, used through its
 pointer.
 A class of C++ with no members is a null record of one byte, as C++ gives it, so that a

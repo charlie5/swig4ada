@@ -1,4 +1,5 @@
 example.h:305: Warning 861: Unable to bind the variable 'the_locked', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
+example.h:234: Warning 861: The member 'lines' of class 'Page' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:199: Warning 861: The member 'urgent' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:199: Warning 861: The member 'pile' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:199: Warning 861: The member 'members' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
@@ -10,25 +11,24 @@ example.h:199: Warning 861: The member 'chain' of class 'Shelf' is a container o
 example.h:199: Warning 861: The member 'waiting' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:199: Warning 861: The member 'flags' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:199: Warning 861: The member 'items' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
-example.h:234: Warning 861: The member 'lines' of class 'Page' is a container of the standard library of a type which is not known, so it only reserves its storage.
+example.h:245: Warning 861: The member 'names' of class 'Pointing' is a pointer to a type which is not known, so it only reserves its storage.
 example.h:281: Warning 862: The member 'lock' of class 'Locked' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:268: Warning 862: The member 'ordered' of class 'Sorted' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-example.h:245: Warning 861: The member 'names' of class 'Pointing' is a pointer to a type which is not known, so it only reserves its storage.
-example.h:209: Warning 861: Unable to bind the type 'std::unordered_map<(int,double)>', which is not known.
 example.h:247: Warning 861: Unable to bind the type 'std::map<(std::string,int)>', which is not known.
-example.h:208: Warning 861: Unable to bind the type 'std::multimap<(int,std::string)>', which is not known.
-example.h:205: Warning 861: Unable to bind the type 'std::list<(long)>', which is not known.
-example.h:211: Warning 861: Unable to bind the type 'std::stack<(int)>', which is not known.
-example.h:210: Warning 861: Unable to bind the type 'std::unordered_set<(int)>', which is not known.
-example.h:204: Warning 861: Unable to bind the type 'std::deque<(double)>', which is not known.
-example.h:283: Warning 861: Unable to bind the type 'std::mutex', which is not known.
-example.h:212: Warning 861: Unable to bind the type 'std::priority_queue<(int)>', which is not known.
-example.h:201: Warning 861: Unable to bind the type 'std::vector<(p.Unshown)>', which is not known.
-example.h:269: Warning 861: Unable to bind the type 'std::set<(int,std::function<(f(int,int).bool)>)>', which is not known.
-example.h:258: Warning 861: Unable to bind the type 'std::vector<(int)>', which is not known.
-example.h:203: Warning 861: Unable to bind the type 'std::vector<(bool)>', which is not known.
 example.h:206: Warning 861: Unable to bind the type 'std::forward_list<(int)>', which is not known.
+example.h:210: Warning 861: Unable to bind the type 'std::unordered_set<(int)>', which is not known.
+example.h:283: Warning 861: Unable to bind the type 'std::mutex', which is not known.
+example.h:258: Warning 861: Unable to bind the type 'std::vector<(int)>', which is not known.
+example.h:211: Warning 861: Unable to bind the type 'std::stack<(int)>', which is not known.
+example.h:203: Warning 861: Unable to bind the type 'std::vector<(bool)>', which is not known.
+example.h:208: Warning 861: Unable to bind the type 'std::multimap<(int,std::string)>', which is not known.
+example.h:212: Warning 861: Unable to bind the type 'std::priority_queue<(int)>', which is not known.
+example.h:204: Warning 861: Unable to bind the type 'std::deque<(double)>', which is not known.
 example.h:207: Warning 861: Unable to bind the type 'std::set<(int)>', which is not known.
+example.h:205: Warning 861: Unable to bind the type 'std::list<(long)>', which is not known.
+example.h:269: Warning 861: Unable to bind the type 'std::set<(int,std::function<(f(int,int).bool)>)>', which is not known.
+example.h:201: Warning 861: Unable to bind the type 'std::vector<(p.Unshown)>', which is not known.
+example.h:209: Warning 861: Unable to bind the type 'std::unordered_map<(int,double)>', which is not known.
 example.h:261: Warning 861: Unable to bind the function 'construct' of class 'Referring', as one of its types is not known.
 example.i:1: Warning 862: The layout of class 'Sorted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Locked' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

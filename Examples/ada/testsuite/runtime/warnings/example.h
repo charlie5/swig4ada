@@ -56,3 +56,6 @@ struct Scale { double low;   double high; };
 
 inline double scale_span  (Scale* s)         { return s->high - s->low; }     // 861: the type is not known
 inline int    meter_scale (Meter::Scale s)   { return (int) s; }
+
+struct Gauged { struct { Scale* scale;   int n; } held;   int after; };          // 861: a member of a class with no name, which points to that type
+inline int size_of_gauged ()   { return (int) sizeof (Gauged); }
