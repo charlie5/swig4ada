@@ -1,7 +1,6 @@
 %module podofo
 
-//  A binding to PoDoFo, made from the headers of its object model, its documents and its pages: a library of C++ which
-//  makes, reads and changes PDF documents. Its classes are derived from one another, with static members of their own
+//  A binding to PoDoFo, made from all of its headers: a library of C++ which makes, reads and changes PDF documents. Its classes are derived from one another, with static members of their own
 //  class; its enumerations name the operators of a page, which differ by case alone; what it returns may be absent
 //  ('nullable'); and its errors are exceptions.
 
@@ -24,6 +23,34 @@ using namespace PoDoFo;
   catch (const std::exception& the_error) { SWIG_exception (SWIG_RuntimeError, the_error.what ()); }
 }
 
+//  What the headers declare and the library keeps to itself, which a program cannot link with: the classes which are
+//  declared with no mark of what is exported, the constructors of two structures, and two functions.
+//
+%ignore PoDoFo::PdfXRef;
+%ignore PoDoFo::PdfXRefStream;
+%ignore PoDoFo::PdfEncryptMD5Base;
+%ignore PoDoFo::PdfEncryptSHABase;
+%ignore PoDoFo::PdfEncryptRC4Base;
+%ignore PoDoFo::PdfEncryptRC4;
+%ignore PoDoFo::PdfEncryptAESBase;
+%ignore PoDoFo::PdfEncryptAESV2;
+%ignore PoDoFo::PdfEncryptAESV3;
+%ignore PoDoFo::PdfFontCID;
+%ignore PoDoFo::PdfFontCIDTrueType;
+%ignore PoDoFo::PdfFontCIDType1;
+%ignore PoDoFo::PdfFontSimple;
+%ignore PoDoFo::PdfFontType1;
+%ignore PoDoFo::PdfFontType3;
+%ignore PoDoFo::PdfFontTrueType;
+%ignore PoDoFo::PdfCIDToGIDMap;
+%ignore PoDoFo::PdfPainterPathExtensions;
+%ignore PoDoFo::PdfObjectStreamParser;
+%ignore PoDoFo::PdfCID::PdfCID;
+%ignore PoDoFo::PdfSignatureBeacons::PdfSignatureBeacons;
+%ignore PoDoFo::XRefEntryTypeToChar;
+%ignore PoDoFo::XRefEntryTypeFromChar;
+
+%include <podofo/auxiliary/podofo_config.h>
 %include <podofo/auxiliary/basedefs.h>
 
 //  The macros by which the headers mark what the library exports, which are nothing to SWIG.
@@ -43,6 +70,7 @@ using namespace PoDoFo;
 %include <podofo/auxiliary/InputDevice.h>
 %include <podofo/auxiliary/OutputStream.h>
 %include <podofo/auxiliary/OutputDevice.h>
+%include <podofo/auxiliary/span.h>
 %include <podofo/auxiliary/basetypes.h>
 %include <podofo/auxiliary/StreamDevice.h>
 
@@ -61,7 +89,10 @@ using namespace PoDoFo;
 %include <podofo/main/PdfDeclarations.h>
 %include <podofo/main/PdfError.h>
 %include <podofo/main/PdfCommon.h>
+%include <podofo/main/PdfMath.h>
+%include <podofo/main/PdfOperatorUtils.h>
 %include <podofo/main/PdfReference.h>
+%include <podofo/main/PdfStatefulEncrypt.h>
 %include <podofo/main/PdfDataProvider.h>
 %include <podofo/main/PdfName.h>
 %include <podofo/main/PdfString.h>
@@ -72,23 +103,112 @@ using namespace PoDoFo;
 %template (nullable_String_ref)  PoDoFo::nullable<const PoDoFo::PdfString&>;
 
 %include <podofo/main/PdfVariant.h>
+%include <podofo/main/PdfFilter.h>
+%include <podofo/main/PdfEncrypt.h>
+%include <podofo/main/PdfObjectStreamProvider.h>
+%include <podofo/main/PdfObjectStream.h>
 %include <podofo/main/PdfObject.h>
 %include <podofo/main/PdfDataContainer.h>
 %include <podofo/main/PdfArray.h>
 %include <podofo/main/PdfElement.h>
 %include <podofo/main/PdfDictionary.h>
 %include <podofo/main/PdfColor.h>
+%include <podofo/main/PdfResources.h>
 %include <podofo/main/PdfCanvas.h>
+%include <podofo/main/PdfXObject.h>
+%include <podofo/main/PdfData.h>
+%include <podofo/main/PdfVariantStack.h>
 %include <podofo/main/PdfTokenizer.h>
 %include <podofo/main/PdfPostScriptTokenizer.h>
+%include <podofo/main/PdfContentStreamReader.h>
 %include <podofo/main/PdfDate.h>
+%include <podofo/main/PdfEncodingCommon.h>
+%include <podofo/main/PdfCharCodeMap.h>
+%include <podofo/main/PdfEncodingMap.h>
+%include <podofo/main/PdfEncoding.h>
+%include <podofo/main/PdfCMapEncoding.h>
+%include <podofo/main/PdfEncodingFactory.h>
+%include <podofo/main/PdfEncodingMapFactory.h>
+%include <podofo/main/PdfDifferenceEncoding.h>
+%include <podofo/main/PdfIdentityEncoding.h>
+%include <podofo/main/PdfPredefinedEncoding.h>
+%include <podofo/main/PdfExtension.h>
+%include <podofo/main/PdfStreamedObjectStream.h>
+%include <podofo/main/PdfCanvasInputDevice.h>
 %include <podofo/main/PdfIndirectObjectList.h>
+%include <podofo/main/PdfWriter.h>
+%include <podofo/main/PdfImmediateWriter.h>
+%include <podofo/main/PdfMemoryObjectStream.h>
+%include <podofo/main/PdfParserObject.h>
+%include <podofo/main/PdfObjectStreamParser.h>
+%include <podofo/main/PdfXRefEntry.h>
+%include <podofo/main/PdfParser.h>
+%include <podofo/main/PdfXRefStreamParserObject.h>
 %include <podofo/main/PdfTrailer.h>
 %include <podofo/main/PdfCatalog.h>
+%include <podofo/main/PdfAnnotation.h>
+%include <podofo/main/PdfAction.h>
+%include <podofo/main/PdfAnnotationActionBase.h>
+%include <podofo/main/PdfAnnotationWidget.h>
+%include <podofo/main/PdfFieldChildrenCollection.h>
+%include <podofo/main/PdfField.h>
+%include <podofo/main/PdfAcroForm.h>
+%include <podofo/main/PdfTextState.h>
+%include <podofo/main/PdfCIDToGIDMap.h>
+%include <podofo/main/PdfFontMetrics.h>
+%include <podofo/main/PdfFont.h>
+%include <podofo/main/PdfFontConfigWrapper.h>
+%include <podofo/main/PdfFontManager.h>
 %include <podofo/main/PdfInfo.h>
+%include <podofo/main/PdfXMPMetadata.h>
+%include <podofo/main/PdfXMPPacket.h>
 %include <podofo/main/PdfMetadata.h>
+%include <podofo/main/PdfAnnotationCollection.h>
+%include <podofo/main/PdfContents.h>
 %include <podofo/main/PdfPage.h>
 %include <podofo/main/PdfPageCollection.h>
+%include <podofo/main/PdfNameTree.h>
+%include <podofo/main/PdfXObjectForm.h>
+%include <podofo/main/PdfImage.h>
 %include <podofo/main/PdfDocument.h>
 %include <podofo/main/PdfMemDocument.h>
+%include <podofo/main/PdfSignature.h>
+%include <podofo/main/PdfSigner.h>
+%include <podofo/main/PdfXRef.h>
+%include <podofo/main/PdfXRefStream.h>
+%include <podofo/main/PdfFileSpec.h>
+%include <podofo/main/PdfDestination.h>
+%include <podofo/main/PdfAnnotation_Types.h>
+%include <podofo/main/PdfExtGState.h>
+%include <podofo/main/PdfTextBox.h>
+%include <podofo/main/PdfButton.h>
+%include <podofo/main/PdfCheckBox.h>
+%include <podofo/main/PdfPushButton.h>
+%include <podofo/main/PdfRadioButton.h>
+%include <podofo/main/PdfChoiceField.h>
+%include <podofo/main/PdfComboBox.h>
+%include <podofo/main/PdfListBox.h>
+%include <podofo/main/PdfFontCID.h>
+%include <podofo/main/PdfFontCIDTrueType.h>
+%include <podofo/main/PdfFontMetricsStandard14.h>
+%include <podofo/main/PdfFontMetricsFreetype.h>
+%include <podofo/main/PdfFontMetricsObject.h>
+%include <podofo/main/PdfFontSimple.h>
+%include <podofo/main/PdfFontTrueType.h>
+%include <podofo/main/PdfFontTrueTypeSubset.h>
+%include <podofo/main/PdfFontType1.h>
+%include <podofo/main/PdfFontType3.h>
+%include <podofo/main/PdfOutlines.h>
+%include <podofo/main/PdfStringStream.h>
+%include <podofo/main/PdfPainterTextObject.h>
+%include <podofo/main/PdfPainterPath.h>
+%include <podofo/main/PdfGraphicsState.h>
 %include <podofo/main/PdfContentStreamOperators.h>
+%include <podofo/auxiliary/StateStack.h>
+%include <podofo/staging/PdfShadingPattern.h>
+%include <podofo/staging/PdfTilingPattern.h>
+%include <podofo/main/PdfPainter.h>
+%include <podofo/main/PdfStreamedDocument.h>
+%include <podofo/main/PdfXObjectPostScript.h>
+%include <podofo/staging/PdfFunction.h>
+%include <podofo/staging/PdfPainterExtensions.h>

@@ -23,6 +23,23 @@ inline int told   (std::function<void (int)> tell, int times)                   
 inline int summed (const std::function<int (int, int)>& add, int a, int b)      { return add (a, b); }
 %}
 
+/* A structure which holds a 'std::function' of which the interface names no instance ('PdfContentReaderArgs', of
+   PoDoFo). The member reserves its storage, and its structure is one which C++ constructs: it is copied where a
+   function takes it by value, and returned into an object of the caller. */
+
+%inline %{
+struct Trigger
+{
+   int                      level = 2;
+   std::function<int (int)> fire;
+};
+
+inline Trigger armed         (int level)                  { Trigger t;  t.level = level;  t.fire = [] (int x) { return x * 2; };  return t; }
+inline int     fired         (const Trigger& t, int x)    { return t.fire ? t.fire (x) : -1; }
+inline int     trigger_level (Trigger t)                  { return t.level + (t.fire ? 100 : 0); }
+inline int     size_of_trigger ()                         { return (int) sizeof (Trigger); }
+%}
+
 /* Functions which the interface declares by constants alone, as upstream's callbacks are: one by its own name, which
    is then a function of the binding, and one by another, which is a constant of the access of its function. */
 

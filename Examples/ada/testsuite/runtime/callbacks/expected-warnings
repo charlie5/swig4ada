@@ -1,2 +1,4 @@
+example.i:32: Warning 861: The member 'fire' of class 'Trigger' is a 'std::function' of a type which is not known, so it only reserves its storage.
+example.i:34: Warning 861: Unable to bind the type 'std::function<(f(int).int)>', which is not known.
 example.h:130: Warning 861: Unable to bind the type 'p.a(3).float', which is not known.
 example.h:130: Warning 861: Unable to bind the function 'construct' of class 'Grid', as one of its types is not known.

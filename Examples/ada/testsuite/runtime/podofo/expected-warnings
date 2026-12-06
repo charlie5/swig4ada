@@ -1,54 +1,103 @@
 InputStream.h: Warning 861: Unable to bind the function 'InputStream_ReadChar', as another declaration is bound by that name.
 OutputStream.h: Warning 861: Unable to bind the function 'OutputStream_Flush', as another declaration is bound by that name.
 PdfDataProvider.h: Warning 861: Unable to bind the copy constructor of class 'PoDoFo::PdfDataProvider', which is left to C++ and cannot be made, as the class holds what cannot be copied.
-PdfMetadata.h: Warning 862: The member 'm_metadata' of class 'PdfMetadata' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'PdfEncodingMap_AppendUTF16CodeTo', as another declaration is bound by that name.
+PdfAnnotation_Types.h: Warning 862: The base class 'PdfQuadPointsProvider<(PdfAnnotationLink)>' of class 'PdfAnnotationLink' is not known, and is ignored. The layout of the record does not match that of the class.
+PdfAnnotation_Types.h: Warning 862: The base class 'PdfQuadPointsProvider<(PdfAnnotationTextMarkupBase)>' of class 'PdfAnnotationTextMarkupBase' is not known, and is ignored. The layout of the record does not match that of the class.
+PdfFontMetrics.h: Warning 862: The base class 'std::shared_ptr<(FT_FaceRec_)>' of class 'FreeTypeFacePtr' is not known, and is ignored. The layout of the record does not match that of the class.
+PdfAnnotation_Types.h: Warning 862: The base class 'PdfQuadPointsProvider<(PdfAnnotationRedact)>' of class 'PdfAnnotationRedact' is not known, and is ignored. The layout of the record does not match that of the class.
+PdfAnnotationWidget.h: Warning 862: The base class 'PdfAppearanceCharacteristicsProvider<(PdfAnnotationWidget)>' of class 'PdfAnnotationWidget' is not known, and is ignored. The layout of the record does not match that of the class.
+PdfAnnotation_Types.h: Warning 862: The base class 'PdfAppearanceCharacteristicsProvider<(PdfAnnotationScreen)>' of class 'PdfAnnotationScreen' is not known, and is ignored. The layout of the record does not match that of the class.
+PdfContentStreamReader.h: Warning 861: The member 'XObject' of class 'PdfContent' is a smart pointer to a type which is not known, so it only reserves its storage.
+PdfContentStreamReader.h: Warning 861: The member 'InlineImageHandler' of class 'PdfContentReaderArgs' is a 'std::function' of a type which is not known, so it only reserves its storage.
+PdfFontManager.h: Warning 861: The member 'FontSelector' of class 'PdfFontSearchParams' is a 'std::function' of a type which is not known, so it only reserves its storage.
+PdfImage.h: Warning 861: The member 'Filters' of class 'PdfImageInfo' is a container of the standard library of a type which is not known, so it only reserves its storage.
+PdfSignature.h: Warning 861: The member 'ByteRangeOffset' of class 'PdfSignatureBeacons' is a smart pointer to a type which is not known, so it only reserves its storage.
+PdfSignature.h: Warning 861: The member 'ContentsOffset' of class 'PdfSignatureBeacons' is a smart pointer to a type which is not known, so it only reserves its storage.
+PdfXMPMetadata.h: Warning 862: The member 'ModDate' of class 'PdfXMPMetadata' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfXMPMetadata.h: Warning 862: The member 'CreationDate' of class 'PdfXMPMetadata' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfObjectStream.h: Warning 862: The member 'm_filters' of class 'PdfObjectOutputStream' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfXRefStreamParserObject.h: Warning 862: The member 'm_NextOffset' of class 'PdfXRefStreamParserObject' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfPainterPath.h: Warning 862: The member 'm_FirstPoint' of class 'PdfPainterPath' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfPainter.h: Warning 862: The member 'CurrentPoint' of class 'PdfPainterState' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfPainter.h: Warning 862: The member 'FirstPoint' of class 'PdfPainterState' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfPage.h: Warning 862: The member 'ClipRect' of class 'PdfTextExtractParams' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
-PdfDocument.h: Warning 862: The member 'm_FontManager' of class 'PdfDocument' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfPage.h: Warning 862: The member 'BoundingBox' of class 'PdfTextEntry' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfFontConfigWrapper.h: Warning 862: The member 'Style' of class 'PdfFontConfigSearchParams' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+PdfFontMetrics.h: Warning 862: The member 'm_Style' of class 'PdfFontMetrics' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+PdfField.h: Warning 862: The member 'm_Parent' of class 'PdfField' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfDate.h: Warning 862: The member 'm_MinutesFromUtc' of class 'PdfDate' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 PdfDate.h: Warning 862: The member 'm_SecondsFromEpoch' of class 'PdfDate' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
-PdfPage.h: Warning 862: The member 'm_Annotations' of class 'PdfPage' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-PdfPage.h: Warning 862: The member 'BoundingBox' of class 'PdfTextEntry' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-PdfInfo.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfDate)>', which is not known.
-StreamDeviceBase.h: Warning 861: Unable to bind the type 'ssize_t', which is not known. '%include <sys_types.i>' declares it.
-PdfDate.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::chrono::minutes)>', which is not known.
-StreamDevice.h: Warning 861: Unable to bind the type 'std::ios', which is not known.
-PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::ObjectNumSet', which is not known.
-StreamDevice.h: Warning 861: Unable to bind the type 'std::istream', which is not known.
-PdfDictionary.h: Warning 861: Unable to bind the type 'PoDoFo::PdfDictionary::iterator', which is not known.
-PdfMemDocument.h: Warning 861: Unable to bind the type 'std::vector<(PdfExtension,std::allocator<(PdfExtension)>)>', which is not known.
-PdfObject.h: Warning 861: Unable to bind the type 'PdfObjectStream', which is not known.
-PdfPage.h: Warning 861: Unable to bind the type 'std::vector<(p.PoDoFo::PdfObject,std::allocator<(p.PoDoFo::PdfObject)>)>', which is not known.
-PdfPage.h: Warning 861: Unable to bind the type 'PdfField', which is not known.
-PdfMemDocument.h: Warning 861: Unable to bind the type 'PdfKeyLength', which is not known.
-PdfMetadata.h: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
-nullable.h: Warning 861: Unable to bind the type 'std::nullptr_t', which is not known.
-PdfPage.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfTextEntry,std::allocator<(PoDoFo::PdfTextEntry)>)>', which is not known.
-PdfCanvas.h: Warning 861: Unable to bind the type 'PdfResources', which is not known.
-StreamDevice.h: Warning 861: Unable to bind the type 'std::iostream', which is not known.
-nullable.h: Warning 861: Unable to bind the type 'r.r.PoDoFo::PdfString', which is not known.
-PdfDate.h: Warning 861: Unable to bind the type 'std::chrono::seconds', which is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the type 'PoDoFo::PdfTokenizer::TokenizerQueque', which is not known.
-PdfMetadata.h: Warning 861: Unable to bind the type 'PdfXMPMetadata', which is not known.
-StreamDevice.h: Warning 861: Unable to bind the type 'std::ostream', which is not known.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'cspan<(double)>', which is not known.
-PdfDocument.h: Warning 861: Unable to bind the type 'PdfAcroFormDefaulAppearance', which is not known.
-PdfDocument.h: Warning 861: Unable to bind the type 'PdfNameTree', which is not known.
-PdfPageCollection.h: Warning 861: Unable to bind the type 'std::vector<(p.PoDoFo::PdfPage,std::allocator<(p.PoDoFo::PdfPage)>)>', which is not known.
-PdfArray.h: Warning 861: Unable to bind the type 'PoDoFo::PdfArray::reverse_iterator', which is not known.
-PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::iterator', which is not known.
-PdfPage.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::Rect)>', which is not known.
-PdfDocument.h: Warning 861: Unable to bind the type 'PdfFontManager', which is not known.
-PdfPage.h: Warning 861: Unable to bind the type 'PdfAnnotationCollection', which is not known.
-PdfMemDocument.h: Warning 861: Unable to bind the type 'PdfPermissions', which is not known.
-nullable.h: Warning 861: Unable to bind the type 'p.r.PoDoFo::PdfString', which is not known.
-PdfPage.h: Warning 861: Unable to bind the type 'PdfContents', which is not known.
-PdfDataProvider.h: Warning 861: Unable to bind the type 'PdfStatefulEncrypt', which is not known.
-PdfDocument.h: Warning 861: Unable to bind the type 'PdfAcroForm', which is not known.
-PdfMemDocument.h: Warning 861: Unable to bind the type 'PdfEncryptAlgorithm', which is not known.
+PdfEncoding.h: Warning 862: The member 'm_end' of class 'PdfStringScanContext' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+PdfEncoding.h: Warning 862: The member 'm_it' of class 'PdfStringScanContext' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+PdfFontManager.h: Warning 862: The member 'Style' of class 'PdfFontSearchParams' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::reverse_iterator', which is not known.
+PdfXRefEntry.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfXRefEntry,std::allocator<(PoDoFo::PdfXRefEntry)>)>', which is not known.
+PdfPainterPath.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::Vector2)>', which is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.q(const).PoDoFo::PdfColor)>', which is not known.
+PdfPage.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfTextEntry,std::allocator<(PoDoFo::PdfTextEntry)>)>', which is not known.
+PdfPage.h: Warning 861: Unable to bind the type 'std::vector<(p.PoDoFo::PdfObject,std::allocator<(p.PoDoFo::PdfObject)>)>', which is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the type 'std::unordered_map<(char32_t,char)>', which is not known.
+PdfArray.h: Warning 861: Unable to bind the type 'PoDoFo::PdfArray::reverse_iterator', which is not known.
+PdfFontTrueTypeSubset.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfFontTrueTypeSubset::TrueTypeTable,std::allocator<(PoDoFo::PdfFontTrueTypeSubset::TrueTypeTable)>)>', which is not known.
+PdfFontTrueTypeSubset.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfFontTrueTypeSubset::GlyphCompoundComponentData,std::allocator<(PoDoFo::PdfFontTrueTypeSubset::GlyphCompoundComponentData)>)>', which is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the type 'std::u16string', which is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the type 'PoDoFo::PdfCharCodeMap::iterator', which is not known.
+StreamDevice.h: Warning 861: Unable to bind the type 'std::istream', which is not known.
+PdfPage.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::Rect)>', which is not known.
+PdfInfo.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfDate)>', which is not known.
+PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::ObjectNumSet', which is not known.
+PdfField.h: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
+PdfXRef.h: Warning 861: Unable to bind the type 'PoDoFo::PdfXRef::ReferenceList', which is not known.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(double)>', which is not known.
+PdfWriter.h: Warning 861: Unable to bind the type 'PoDoFo::PdfXRef', which is not known.
+StreamDeviceBase.h: Warning 861: Unable to bind the type 'ssize_t', which is not known. '%include <sys_types.i>' declares it.
+PdfFontManager.h: Warning 861: Unable to bind the type 'std::function<(f(q(const).std::vector<(p.PoDoFo::PdfFont,std::allocator<(p.PoDoFo::PdfFont)>)>).p.PoDoFo::PdfFont)>', which is not known.
+nullable.h: Warning 861: Unable to bind the type 'r.r.PoDoFo::PdfString', which is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfAppearanceIdentity,std::allocator<(PoDoFo::PdfAppearanceIdentity)>)>', which is not known.
+PdfDifferenceEncoding.h: Warning 861: Unable to bind the type 'std::unordered_map<(char32_t,unsigned char)>', which is not known.
+PdfAnnotation_Types.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(bool)>', which is not known.
+PdfParser.h: Warning 861: Unable to bind the type 'std::set<(size_t)>', which is not known.
+PdfCanvasInputDevice.h: Warning 861: Unable to bind the type 'std::list<(p.q(const).PoDoFo::PdfObject)>', which is not known.
+PdfDifferenceEncoding.h: Warning 861: Unable to bind the type 'PoDoFo::PdfDifferenceList::const_iterator', which is not known.
+PdfDate.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::chrono::minutes)>', which is not known.
+PdfTokenizer.h: Warning 861: Unable to bind the type 'PoDoFo::PdfTokenizer::TokenizerQueque', which is not known.
+PdfFontManager.h: Warning 861: Unable to bind the type 'std::unordered_map<(std::string,std::unique_ptr<(PoDoFo::PdfFont)>)>', which is not known.
+PdfContentStreamReader.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.q(const).PoDoFo::PdfContentReaderArgs)>', which is not known.
+PdfFontMetrics.h: Warning 861: Unable to bind the type 'std::vector<(unsigned char,std::allocator<(unsigned char)>)>', which is not known.
+PdfField.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::shared_ptr<(PoDoFo::PdfField)>)>', which is not known.
 PdfInfo.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.q(const).PoDoFo::PdfName)>', which is not known.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'cspan<(PoDoFo::PdfObject)>', which is not known.
+PdfFontMetrics.h: Warning 861: Unable to bind the type 'std::vector<(double,std::allocator<(double)>)>', which is not known.
+StreamDevice.h: Warning 861: Unable to bind the type 'std::iostream', which is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::codepoint,std::allocator<(PoDoFo::codepoint)>)>', which is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the type 'PoDoFo::PdfCharCodeMap::CodeUnitMap', which is not known.
+PdfDictionary.h: Warning 861: Unable to bind the type 'PoDoFo::PdfDictionary::iterator', which is not known.
+PdfXObject.h: Warning 861: Unable to bind the type 'std::type_info', which is not known.
+PdfFilter.h: Warning 861: Unable to bind the type 'std::vector<(p.q(const).PoDoFo::PdfDictionary,std::allocator<(p.q(const).PoDoFo::PdfDictionary)>)>', which is not known.
 PdfArray.h: Warning 861: Unable to bind the type 'PoDoFo::PdfArray::iterator', which is not known.
+PdfFieldChildrenCollection.h: Warning 861: Unable to bind the type 'PoDoFo::PdfFieldChildrenCollectionBase::iterator', which is not known.
+PdfXRef.h: Warning 861: Unable to bind the type 'PoDoFo::PdfXRef::XRefItemList', which is not known.
+PdfFontMetrics.h: Warning 861: Unable to bind the type 'std::vector<(unsigned int,std::allocator<(unsigned int)>)>', which is not known.
+PdfAcroForm.h: Warning 861: Unable to bind the type 'PoDoFo::PdfAcroForm::iterator', which is not known.
+PdfObjectStream.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfFilterList)>', which is not known.
+PdfAnnotationCollection.h: Warning 861: Unable to bind the type 'PoDoFo::PdfAnnotationCollection::iterator', which is not known.
+PdfVariantStack.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariantStack::reverse_iterator', which is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the type 'std::string_view::iterator', which is not known.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(PoDoFo::PdfObject)>', which is not known.
+PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::iterator', which is not known.
+PdfEncoding.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfCID,std::allocator<(PoDoFo::PdfCID)>)>', which is not known.
+nullable.h: Warning 861: Unable to bind the type 'p.r.PoDoFo::PdfString', which is not known.
+PdfFontMetrics.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfFontStyle)>', which is not known.
+PdfPageCollection.h: Warning 861: Unable to bind the type 'std::vector<(p.PoDoFo::PdfPage,std::allocator<(p.PoDoFo::PdfPage)>)>', which is not known.
+PdfSignature.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.q(const).PoDoFo::PdfDate)>', which is not known.
+StreamDevice.h: Warning 861: Unable to bind the type 'std::ios', which is not known.
+nullable.h: Warning 861: Unable to bind the type 'std::nullptr_t', which is not known.
+PdfContentStreamReader.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfContentStreamReader::Input,std::allocator<(PoDoFo::PdfContentStreamReader::Input)>)>', which is not known.
+StreamDevice.h: Warning 861: Unable to bind the type 'std::ostream', which is not known.
+PdfVariantStack.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariantStack::iterator', which is not known.
+PdfFunction.h: Warning 861: Unable to bind the type 'PoDoFo::PdfFunction::List', which is not known.
+PdfMemDocument.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfExtension,std::allocator<(PoDoFo::PdfExtension)>)>', which is not known.
+PdfDate.h: Warning 861: Unable to bind the type 'std::chrono::seconds', which is not known.
 StreamDeviceBase.h: Warning 861: Unable to bind the function 'Seek' of class 'StreamDeviceBase', as one of its types is not known.
 StreamDeviceBase.h: Warning 861: Unable to bind the virtual function 'seek' of class 'StreamDeviceBase', as one of its types is not known. 'unbound_virtual_1' holds its place.
 StreamDeviceBase.h: Warning 861: Unable to bind the virtual function 'close' of class 'StreamDeviceBase', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
@@ -65,8 +114,6 @@ StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class
 StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'NullStreamDevice', as one of its types is not known. 'unbound_virtual_2' holds its place.
 StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'PoDoFo::StringStreamDevice', as one of its types is not known. 'unbound_virtual_2' holds its place.
 PdfDataProvider.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfDataProvider', as Ada cannot tell it from another of its name.
-PdfDataProvider.h: Warning 861: Unable to bind the virtual function 'Write' of class 'PdfDataProvider', as one of its types is not known. 'unbound_virtual_1' holds its place.
-PdfArray.h: Warning 861: Unable to bind the function 'Write' of class 'PdfArray', as one of its types is not known.
 PdfArray.h: Warning 861: Unable to bind the function 'GetIndirectIterator' of class 'PdfArray', as its type 'PoDoFo::PdfArrayIndirectIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
 PdfArray.h: Warning 861: Unable to bind the function 'begin' of class 'PdfArray', as one of its types is not known.
 PdfArray.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfArray', as one of its types is not known.
@@ -75,86 +122,179 @@ PdfArray.h: Warning 861: Unable to bind the function 'rend' of class 'PdfArray',
 PdfArray.h: Warning 861: Unable to bind the function 'insert' of class 'PdfArray', as one of its types is not known.
 PdfArray.h: Warning 861: Unable to bind the function 'erase' of class 'PdfArray', as one of its types is not known.
 PdfArray.h: Warning 861: Unable to bind the function 'erase' of class 'PdfArray', as one of its types is not known.
+PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getContentsObject' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
+PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getResources' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
+PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getElement' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_3' holds its place.
+PdfPage.h: Warning 862: The base class 'PdfCanvas' of class 'PdfPage' is ignored, as multiple inheritance is not supported.
+PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
+PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
+PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
+PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
 PdfReference.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfReference', as Ada cannot tell it from another of its name.
-PdfName.h: Warning 861: Unable to bind the function 'Write' of class 'PdfName', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'Create' of class 'PdfEncrypt', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'Create' of class 'PdfEncrypt', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'Create' of class 'PdfEncrypt', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'Create' of class 'PdfEncrypt', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'CreateFromObject' of class 'PdfEncrypt', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'CreateFromEncrypt' of class 'PdfEncrypt', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'CreateEncryptionInputStream' of class 'PdfEncrypt', as one of its types is not known.
+PdfEncrypt.h: Warning 861: Unable to bind the function 'CreateEncryptionOutputStream' of class 'PdfEncrypt', as one of its types is not known.
 PdfName.h: Warning 862: The member 'Chars_storage' of class 'NameData' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
-PdfString.h: Warning 861: Unable to bind the function 'FromHexData' of class 'PdfString', as one of its types is not known.
-PdfString.h: Warning 861: Unable to bind the function 'Write' of class 'PdfString', as one of its types is not known.
 PdfString.h: Warning 862: The member 'Chars_storage' of class 'StringData' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 nullable.h: Warning 861: Unable to bind the function 'construct' of class 'nullable_String', as one of its types is not known.
-PdfString.h: Warning 861: Unable to bind the function 'FromHexData' of class 'nullable_String', as one of its types is not known.
-PdfString.h: Warning 861: Unable to bind the function 'Write' of class 'nullable_String', as one of its types is not known.
 PdfDataProvider.h: Warning 861: Unable to bind the function 'ToString' of class 'nullable_String', as Ada cannot tell it from another of its name.
 nullable.h: Warning 861: Unable to bind the function 'construct' of class 'nullable_String_ref', as one of its types is not known.
 nullable.h: Warning 861: Unable to bind the function 'value' of class 'nullable_String_ref', as one of its types is not known.
 nullable.h: Warning 861: Unable to bind the function '__deref__' of class 'nullable_String_ref', as one of its types is not known.
 nullable.h: Warning 861: Unable to bind the function '__ref__' of class 'nullable_String_ref', as one of its types is not known.
+PdfData.h: Warning 862: The member 'm_data' of class 'PdfData' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfData.h: Warning 861: Unable to bind the function 'construct' of class 'PdfData', as one of its types is not known.
+PdfData.h: Warning 861: Unable to bind the function 'construct' of class 'PdfData', as one of its types is not known.
 PdfDictionary.h: Warning 862: The member 'm_Map' of class 'PdfDictionary' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
-PdfDictionary.h: Warning 861: Unable to bind the function 'Write' of class 'PdfDictionary', as one of its types is not known.
 PdfDictionary.h: Warning 861: Unable to bind the function 'GetIndirectIterator' of class 'PdfDictionary', as its type 'PoDoFo::PdfDictionaryIndirectIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
 PdfDictionary.h: Warning 861: Unable to bind the function 'begin' of class 'PdfDictionary', as one of its types is not known.
 PdfDictionary.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfDictionary', as one of its types is not known.
 PdfVariant.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfVariant', as Ada cannot tell it from another of its name.
-PdfVariant.h: Warning 861: Unable to bind the function 'Write' of class 'PdfVariant', as one of its types is not known.
+PdfObject.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfObject', as Ada cannot tell it from another of its name.
+PdfFilter.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFilterFactory', as one of its types is not known.
+PdfFilter.h: Warning 861: Unable to bind the function 'TryCreate' of class 'PdfFilterFactory', as one of its types is not known.
+PdfFilter.h: Warning 861: Unable to bind the function 'CreateEncodeStream' of class 'PdfFilterFactory', as one of its types is not known.
+PdfFilter.h: Warning 861: Unable to bind the function 'CreateDecodeStream' of class 'PdfFilterFactory', as one of its types is not known.
+PdfObjectStreamProvider.h: Warning 861: Unable to bind the function 'GetInputStream' of class 'PdfObjectStreamProvider', as one of its types is not known.
+PdfObjectStreamProvider.h: Warning 861: Unable to bind the function 'GetOutputStream' of class 'PdfObjectStreamProvider', as one of its types is not known.
+PdfObjectStream.h: Warning 861: Unable to bind the function 'GetMediaDecodeParms' of class 'PdfObjectInputStream', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 862: The member 'm_Objects' of class 'PdfIndirectObjectList' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'RemoveObject' of class 'PdfIndirectObjectList', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'RemoveObject' of class 'PdfIndirectObjectList', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'ReplaceObject' of class 'PdfIndirectObjectList', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'CreateStream' of class 'PdfIndirectObjectList', as one of its types is not known.
-PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'BeginAppendStream' of class 'PdfIndirectObjectList', as one of its types is not known.
-PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'EndAppendStream' of class 'PdfIndirectObjectList', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'begin' of class 'PdfIndirectObjectList', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfIndirectObjectList', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'rbegin' of class 'PdfIndirectObjectList', as one of its types is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'rend' of class 'PdfIndirectObjectList', as one of its types is not known.
-PdfDocument.h: Warning 861: Unable to bind the function 'GetOrCreateNameTree' of class 'PdfDocument', as one of its types is not known.
-PdfDocument.h: Warning 861: Unable to bind the function 'GetOrCreateAcroForm' of class 'PdfDocument', as one of its types is not known.
-PdfDocument.h: Warning 861: Unable to bind the function 'GetOrCreateAcroForm' of class 'PdfDocument', as one of its types is not known.
 PdfDocument.h: Warning 861: Unable to bind the function 'CreateImage' of class 'PdfDocument', as one of its types is not known.
 PdfDocument.h: Warning 861: Unable to bind the function 'CreateImage' of class 'PdfDocument', as one of its types is not known.
 PdfDocument.h: Warning 861: Unable to bind the function 'CreateXObjectForm' of class 'PdfDocument', as one of its types is not known.
 PdfDocument.h: Warning 861: Unable to bind the function 'CreateXObjectForm' of class 'PdfDocument', as one of its types is not known.
-PdfDocument.h: Warning 861: Unable to bind the function 'GetAcroForm' of class 'PdfDocument', as one of its types is not known.
-PdfDocument.h: Warning 861: Unable to bind the function 'GetNames' of class 'PdfDocument', as one of its types is not known.
-PdfDocument.h: Warning 861: Unable to bind the function 'GetFonts' of class 'PdfDocument', as one of its types is not known.
 PdfDocument.h: Warning 861: Unable to bind the function 'SetTrailer' of class 'PdfDocument', as one of its types is not known.
-PdfObject.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfObject', as Ada cannot tell it from another of its name.
-PdfObject.h: Warning 861: Unable to bind the function 'GetOrCreateStream' of class 'PdfObject', as one of its types is not known.
-PdfObject.h: Warning 861: Unable to bind the function 'MustGetStream' of class 'PdfObject', as one of its types is not known.
-PdfObject.h: Warning 861: Unable to bind the function 'GetStream' of class 'PdfObject', as one of its types is not known.
-PdfObject.h: Warning 861: Unable to bind the function 'getOrCreateStream' of class 'PdfObject', as one of its types is not known.
-PdfObject.h: Warning 861: Unable to bind the function 'getStream' of class 'PdfObject', as one of its types is not known.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'GetStreamForAppending' of class 'PdfCanvas', as one of its types is not known. 'unbound_virtual_1' holds its place.
-PdfCanvas.h: Warning 861: Unable to bind the function 'GetResources' of class 'PdfCanvas', as one of its types is not known.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'GetOrCreateResources' of class 'PdfCanvas', as one of its types is not known. 'unbound_virtual_2' holds its place.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getContentsObject' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_3' holds its place.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getResources' of class 'PdfCanvas', as one of its types is not known. 'unbound_virtual_4' holds its place.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getElement' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_5' holds its place.
+PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.
+PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.
+PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.
+PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'CreateStandard14' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'TryScanEncodedString' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the virtual function 'getDescendantFontObject' of class 'PdfFont', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
+PdfFont.h: Warning 861: Unable to bind the function 'createFontForType' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'set_m_DynamicCIDMap' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'm_DynamicCIDMap' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'set_m_DynamicToUnicodeMap' of class 'PdfFont', as one of its types is not known.
+PdfFont.h: Warning 861: Unable to bind the function 'm_DynamicToUnicodeMap' of class 'PdfFont', as one of its types is not known.
+PdfResources.h: Warning 861: Unable to bind the function 'GetResourceIterator' of class 'PdfResources', as its type 'PoDoFo::PdfDictionaryIndirectIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
+PdfXObject.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfXObject', as one of its types is not known.
+PdfXObject.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfXObject', as one of its types is not known.
+PdfXObject.h: Warning 861: Unable to bind the function 'tryCreateFromObject' of class 'PdfXObject', as one of its types is not known.
+PdfXObjectForm.h: Warning 862: The base class 'PdfCanvas' of class 'PdfXObjectForm' is ignored, as multiple inheritance is not supported.
+PdfVariantStack.h: Warning 861: Unable to bind the function 'begin' of class 'PdfVariantStack', as one of its types is not known.
+PdfVariantStack.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfVariantStack', as one of its types is not known.
+PdfVariantStack.h: Warning 861: Unable to bind the function 'rbegin' of class 'PdfVariantStack', as one of its types is not known.
+PdfVariantStack.h: Warning 861: Unable to bind the function 'rend' of class 'PdfVariantStack', as one of its types is not known.
 PdfTokenizer.h: Warning 862: The member 'm_charBuffer' of class 'PdfTokenizer' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfTokenizer.h: Warning 861: Unable to bind the function 'construct' of class 'PdfTokenizer', as one of its types is not known.
 PdfTokenizer.h: Warning 861: Unable to bind the function 'construct' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'ReadNextVariant' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'TryReadNextVariant' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'ReadNextVariant' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'TryReadNextVariant' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'ReadDictionary' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'ReadArray' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'ReadString' of class 'PdfTokenizer', as one of its types is not known.
-PdfTokenizer.h: Warning 861: Unable to bind the function 'ReadHexString' of class 'PdfTokenizer', as one of its types is not known.
 PdfPostScriptTokenizer.h: Warning 861: Unable to bind the function 'construct' of class 'PdfPostScriptTokenizer', as one of its types is not known.
 PdfPostScriptTokenizer.h: Warning 861: Unable to bind the function 'construct' of class 'PdfPostScriptTokenizer', as one of its types is not known.
+PdfContentStreamReader.h: Warning 862: The member 'InlineImageData' of class 'PdfContent' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfContentStreamReader.h: Warning 861: Unable to bind the function 'construct' of class 'PdfContentStreamReader', as one of its types is not known.
+PdfContentStreamReader.h: Warning 861: Unable to bind the function 'construct' of class 'PdfContentStreamReader', as one of its types is not known.
 PdfDate.h: Warning 861: Unable to bind the function 'construct' of class 'PdfDate', as one of its types is not known.
 PdfDate.h: Warning 861: Unable to bind the function 'GetSecondsFromEpoch' of class 'PdfDate', as one of its types is not known.
 PdfDate.h: Warning 861: Unable to bind the function 'GetMinutesFromUtc' of class 'PdfDate', as one of its types is not known.
-PdfIndirectObjectList.h: Warning 861: Unable to bind the virtual function 'BeginAppendStream' of class 'Observer', as one of its types is not known. 'unbound_virtual_1' holds its place.
-PdfIndirectObjectList.h: Warning 861: Unable to bind the virtual function 'EndAppendStream' of class 'Observer', as one of its types is not known. 'unbound_virtual_2' holds its place.
+PdfCharCodeMap.h: Warning 861: Unable to bind the function 'TryGetCodePoints' of class 'PdfCharCodeMap', as one of its types is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the function 'TryGetNextCharCode' of class 'PdfCharCodeMap', as one of its types is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the function 'tryFindNextCharacterId' of class 'PdfCharCodeMap', as one of its types is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the function 'begin' of class 'PdfCharCodeMap', as one of its types is not known.
+PdfCharCodeMap.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfCharCodeMap', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetNextCharCode' of class 'PdfEncodingMap', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetNextCID' of class 'PdfEncodingMap', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetNextCodePoints' of class 'PdfEncodingMap', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetCodePoints' of class 'PdfEncodingMap', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the virtual function 'tryGetNextCharCode' of class 'PdfEncodingMap', as one of its types is not known. 'unbound_virtual_1' holds its place.
+PdfEncodingMap.h: Warning 861: Unable to bind the virtual function 'tryGetCharCode' of class 'PdfEncodingMap', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
+PdfEncodingMap.h: Warning 861: Unable to bind the virtual function 'tryGetCodePoints' of class 'PdfEncodingMap', as one of its types is not known. 'unbound_virtual_3' holds its place.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'AppendUTF16CodeTo' of class 'PdfEncodingMap', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'AppendUTF16CodeTo' of class 'PdfEncodingMap', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'tryGetNextCharCode' of class 'PdfEncodingMapBase', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'tryGetCodePoints' of class 'PdfEncodingMapBase', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'tryGetCodePoints' of class 'PdfBuiltInEncoding', as one of its types is not known.
+PdfEncodingMap.h: Warning 861: Unable to bind the function 'tryGetCodePoints' of class 'PdfNullEncodingMap', as one of its types is not known.
+PdfCMapEncoding.h: Warning 861: Unable to bind the function 'CreateFromObject' of class 'PdfCMapEncoding', as one of its types is not known.
+PdfEncoding.h: Warning 861: Unable to bind the function 'ConvertToCIDs' of class 'PdfEncoding', as one of its types is not known.
+PdfEncoding.h: Warning 861: Unable to bind the function 'TryConvertToCIDs' of class 'PdfEncoding', as one of its types is not known.
+PdfEncoding.h: Warning 861: Unable to bind the function 'TryScan' of class 'PdfStringScanContext', as one of its types is not known.
+PdfFontMetrics.h: Warning 861: Unable to bind the virtual function 'SubstituteGIDs' of class 'PdfFontMetrics', as one of its types is not known. 'unbound_virtual_1' holds its place.
+PdfFontMetrics.h: Warning 861: Unable to bind the function 'GetOrLoadFontFileData' of class 'PdfFontMetrics', as its type 'PoDoFo::bufferview' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
+PdfFontMetrics.h: Warning 861: Unable to bind the virtual function 'GetBoundingBox' of class 'PdfFontMetrics', as one of its types is not known. 'unbound_virtual_2' holds its place.
+PdfFontMetrics.h: Warning 861: Unable to bind the function 'CreateToUnicodeMap' of class 'PdfFontMetrics', as one of its types is not known.
+PdfDifferenceEncoding.h: Warning 861: Unable to bind the function 'begin' of class 'PdfDifferenceList', as one of its types is not known.
+PdfDifferenceEncoding.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfDifferenceList', as one of its types is not known.
+PdfDifferenceEncoding.h: Warning 861: Unable to bind the function 'Create' of class 'PdfDifferenceEncoding', as one of its types is not known.
+PdfDifferenceEncoding.h: Warning 861: Unable to bind the function 'tryGetCodePoints' of class 'PdfDifferenceEncoding', as one of its types is not known.
+PdfIdentityEncoding.h: Warning 861: Unable to bind the function 'tryGetCodePoints' of class 'PdfIdentityEncoding', as one of its types is not known.
+PdfStreamedObjectStream.h: Warning 861: Unable to bind the function 'GetInputStream' of class 'PdfStreamedObjectStream', as one of its types is not known.
+PdfStreamedObjectStream.h: Warning 861: Unable to bind the function 'GetOutputStream' of class 'PdfStreamedObjectStream', as one of its types is not known.
+PdfCanvasInputDevice.h: Warning 862: The member 'm_buffer' of class 'PdfCanvasInputDevice' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the function 'CreateStream' of class 'StreamFactory', as one of its types is not known.
+PdfWriter.h: Warning 862: The member 'm_buffer' of class 'PdfWriter' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfWriter.h: Warning 861: Unable to bind the function 'WritePdfObjects' of class 'PdfWriter', as one of its types is not known.
+PdfImmediateWriter.h: Warning 862: The base class 'Observer' of class 'PdfImmediateWriter' is ignored, as multiple inheritance is not supported.
+PdfImmediateWriter.h: Warning 862: The base class 'StreamFactory' of class 'PdfImmediateWriter' is ignored, as multiple inheritance is not supported.
+PdfMemoryObjectStream.h: Warning 862: The member 'm_buffer' of class 'PdfMemoryObjectStream' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfMemoryObjectStream.h: Warning 861: Unable to bind the function 'GetInputStream' of class 'PdfMemoryObjectStream', as one of its types is not known.
+PdfMemoryObjectStream.h: Warning 861: Unable to bind the function 'GetOutputStream' of class 'PdfMemoryObjectStream', as one of its types is not known.
+PdfParserObject.h: Warning 861: Unable to bind the function 'construct' of class 'PdfParserObject', as one of its types is not known.
+PdfParserObject.h: Warning 861: Unable to bind the function 'GetOffset' of class 'PdfParserObject', as one of its types is not known.
+PdfParserObject.h: Warning 861: Unable to bind the function 'SetEncrypt' of class 'PdfParserObject', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'GetAppearanceStreams' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'SetColor' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'Create' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'Create' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'tryCreateFromObject' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotation.h: Warning 861: Unable to bind the function 'getAnnotationType' of class 'PdfAnnotation', as one of its types is not known.
+PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetBorderColor' of class 'PdfAppearanceCharacteristics', as one of its types is not known.
+PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetBackgroundColor' of class 'PdfAppearanceCharacteristics', as one of its types is not known.
+PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetAction' of class 'PdfAnnotationActionBase', as one of its types is not known.
+PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'GetAction' of class 'PdfAnnotationActionBase', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'createField' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'createField' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'linkFieldObjectToParent' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'tryCreateField' of class 'PdfField', as one of its types is not known.
+PdfField.h: Warning 861: Unable to bind the function 'getFieldType' of class 'PdfField', as one of its types is not known.
+PdfFieldChildrenCollection.h: Warning 861: Unable to bind the function 'begin' of class 'PdfFieldChildrenCollectionBase', as one of its types is not known.
+PdfFieldChildrenCollection.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfFieldChildrenCollectionBase', as one of its types is not known.
+PdfAcroForm.h: Warning 861: Unable to bind the function 'begin' of class 'PdfAcroForm', as one of its types is not known.
+PdfAcroForm.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfAcroForm', as one of its types is not known.
+PdfFontMetrics.h: Warning 862: The member 'm_Data' of class 'PdfFontMetricsBase' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfFontManager.h: Warning 862: The member 'm_cachedQueries' of class 'PdfFontManager' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfFontManager.h: Warning 861: Unable to bind the function 'SetFontConfigWrapper' of class 'PdfFontManager', as one of its types is not known.
+PdfFontManager.h: Warning 861: Unable to bind the function 'ensureInitializedFontConfig' of class 'PdfFontManager', as one of its types is not known.
+PdfFontManager.h: Warning 861: Unable to bind the function 'getFontFace' of class 'PdfFontManager', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'SetCreationDate' of class 'PdfInfo', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'GetCreationDate' of class 'PdfInfo', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'SetModDate' of class 'PdfInfo', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'GetModDate' of class 'PdfInfo', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'SetTrapped' of class 'PdfInfo', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'GetTrapped' of class 'PdfInfo', as one of its types is not known.
+PdfXMPPacket.h: Warning 861: Unable to bind the function 'Create' of class 'PdfXMPPacket', as one of its types is not known.
+PdfXMPPacket.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfXMPPacket', as Ada cannot tell it from another of its name.
 PdfMetadata.h: Warning 861: Unable to bind the function 'SetKeywords' of class 'PdfMetadata', as one of its types is not known.
 PdfMetadata.h: Warning 861: Unable to bind the function 'SetKeywords' of class 'PdfMetadata', as one of its types is not known.
 PdfMetadata.h: Warning 861: Unable to bind the function 'GetKeywords' of class 'PdfMetadata', as one of its types is not known.
@@ -167,25 +307,46 @@ PdfMetadata.h: Warning 861: Unable to bind the function 'GetModifyDate' of class
 PdfMetadata.h: Warning 861: Unable to bind the function 'SetTrapped' of class 'PdfMetadata', as one of its types is not known.
 PdfMetadata.h: Warning 861: Unable to bind the function 'GetTrappedRaw' of class 'PdfMetadata', as one of its types is not known.
 PdfMetadata.h: Warning 861: Unable to bind the function 'TakeXMPPacket' of class 'PdfMetadata', as one of its types is not known.
-PdfPage.h: Warning 862: The base class 'PdfCanvas' of class 'PdfPage' is ignored, as multiple inheritance is not supported.
-PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'CreateField' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'CreateField' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'GetOrCreateContents' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the virtual function 'GetOrCreateResources' of class 'PdfPage', as one of its types is not known. 'unbound_virtual_1' holds its place.
-PdfPage.h: Warning 861: Unable to bind the function 'GetContents' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'MustGetContents' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'GetResources' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'MustGetResources' of class 'PdfPage', as one of its types is not known.
-PdfPage.h: Warning 861: Unable to bind the function 'GetAnnotations' of class 'PdfPage', as one of its types is not known.
+PdfAnnotationCollection.h: Warning 861: Unable to bind the function 'begin' of class 'PdfAnnotationCollection', as one of its types is not known.
+PdfAnnotationCollection.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfAnnotationCollection', as one of its types is not known.
+PdfDestination.h: Warning 861: Unable to bind the function 'Create' of class 'PdfDestination', as one of its types is not known.
+PdfOutlines.h: Warning 861: Unable to bind the function 'CreateChild' of class 'PdfOutlineItem', as one of its types is not known.
+PdfOutlines.h: Warning 861: Unable to bind the function 'CreateNext' of class 'PdfOutlineItem', as one of its types is not known.
+PdfOutlines.h: Warning 861: Unable to bind the function 'CreateNext' of class 'PdfOutlineItem', as one of its types is not known.
+PdfOutlines.h: Warning 861: Unable to bind the function 'SetDestination' of class 'PdfOutlineItem', as one of its types is not known.
+PdfOutlines.h: Warning 861: Unable to bind the function 'GetDestination' of class 'PdfOutlineItem', as one of its types is not known.
+PdfOutlines.h: Warning 861: Unable to bind the function 'SetAction' of class 'PdfOutlineItem', as one of its types is not known.
+PdfOutlines.h: Warning 861: Unable to bind the function 'GetAction' of class 'PdfOutlineItem', as one of its types is not known.
 PdfMemDocument.h: Warning 861: Unable to bind the function 'GetPdfExtensions' of class 'PdfMemDocument', as one of its types is not known.
-PdfMemDocument.h: Warning 861: Unable to bind the function 'SetEncrypted' of class 'PdfMemDocument', as one of its types is not known.
-PdfMemDocument.h: Warning 861: Unable to bind the function 'SetEncrypted' of class 'PdfMemDocument', as one of its types is not known.
-PdfMemDocument.h: Warning 861: Unable to bind the function 'SetEncrypted' of class 'PdfMemDocument', as one of its types is not known.
 PdfMemDocument.h: Warning 861: Unable to bind the function 'SetEncrypt' of class 'PdfMemDocument', as one of its types is not known.
+PdfSignature.h: Warning 862: The member 'ContentsBeacon' of class 'PdfSignatureBeacons' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfSignature.h: Warning 862: The member 'ByteRangeBeacon' of class 'PdfSignatureBeacons' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfSignature.h: Warning 861: Unable to bind the function 'SetSignatureDate' of class 'PdfSignature', as one of its types is not known.
+PdfSignature.h: Warning 861: Unable to bind the function 'GetSignatureDate' of class 'PdfSignature', as one of its types is not known.
+PdfAnnotation_Types.h: Warning 861: Unable to bind the function 'SetFileAttachement' of class 'PdfAnnotationFileAttachement', as one of its types is not known.
+PdfAnnotation_Types.h: Warning 861: Unable to bind the function 'GetFileAttachement' of class 'PdfAnnotationFileAttachement', as one of its types is not known.
+PdfAnnotation_Types.h: Warning 861: Unable to bind the function 'SetDestination' of class 'PdfAnnotationLink', as one of its types is not known.
+PdfAnnotation_Types.h: Warning 861: Unable to bind the function 'GetDestination' of class 'PdfAnnotationLink', as one of its types is not known.
+PdfAnnotation_Types.h: Warning 861: Unable to bind the function 'SetOpen' of class 'PdfAnnotationPopup', as one of its types is not known.
+PdfAnnotation_Types.h: Warning 861: Unable to bind the function 'SetOpen' of class 'PdfAnnotationText', as one of its types is not known.
+PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
+PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
+PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'GetBoundingBox' of class 'PdfFontMetricsStandard14', as one of its types is not known.
+PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
+PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
+PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'GetInstance' of class 'PdfFontMetricsStandard14', as one of its types is not known.
+PdfFontMetricsFreetype.h: Warning 862: The member 'm_Data' of class 'PdfFontMetricsFreetype' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfFontMetricsFreetype.h: Warning 861: Unable to bind the function 'FromMetrics' of class 'PdfFontMetricsFreetype', as one of its types is not known.
+PdfFontMetricsFreetype.h: Warning 861: Unable to bind the function 'FromBuffer' of class 'PdfFontMetricsFreetype', as one of its types is not known.
+PdfFontMetricsFreetype.h: Warning 861: Unable to bind the function 'FromFace' of class 'PdfFontMetricsFreetype', as one of its types is not known.
+PdfFontMetricsFreetype.h: Warning 861: Unable to bind the function 'CreateToUnicodeMap' of class 'PdfFontMetricsFreetype', as one of its types is not known.
+PdfFontMetricsFreetype.h: Warning 861: Unable to bind the function 'GetBoundingBox' of class 'PdfFontMetricsFreetype', as one of its types is not known.
+PdfFontMetricsObject.h: Warning 862: The member 'm_Matrix' of class 'PdfFontMetricsObject' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfFontMetricsObject.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsObject', as one of its types is not known.
+PdfFontMetricsObject.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsObject', as one of its types is not known.
+PdfFontMetricsObject.h: Warning 861: Unable to bind the function 'GetBoundingBox' of class 'PdfFontMetricsObject', as one of its types is not known.
+PdfFontTrueTypeSubset.h: Warning 862: The member 'm_tmpBuffer' of class 'PdfFontTrueTypeSubset' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfStringStream.h: Warning 862: The member 'm_temp' of class 'PdfStringStream' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'B_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
 PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'BStar_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
 PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'S_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_3' holds its place.
@@ -204,20 +365,76 @@ PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'g
 PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'rg_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_16' holds its place.
 PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'k_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_17' holds its place.
 PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'Extension_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_18' holds its place.
+PdfPainter.h: Warning 862: The member 'm_StateStack' of class 'PdfPainter' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+PdfPainter.h: Warning 861: Unable to bind the function 'SetStrokeStyle' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'd_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'sc_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'scn_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'scn_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'Extension_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfFunction.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStitchingFunction', as one of its types is not known.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfName::NameData' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfString::StringData' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfData' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfDictionary' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfObjectOutputStream' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfIndirectObjectList' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
-example.i:1: Warning 862: The layout of class 'PoDoFo::PdfDocument' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfDocument' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfStreamedDocument' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfTokenizer' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfPostScriptTokenizer' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfContent' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfContentStreamReader' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfDate' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
-example.i:1: Warning 862: The layout of class 'PoDoFo::PdfMetadata' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfStringScanContext' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontMetrics' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfCanvasInputDevice' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfParser' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfWriter' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfImmediateWriter' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfMemoryObjectStream' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfXRefStreamParserObject' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfField' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationWidget' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::FreeTypeFacePtr' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontMetricsBase' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontConfigSearchParams' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontSearchParams' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontManager' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfXMPMetadata' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfMetadata' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfTextEntry' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfTextExtractParams' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
-example.i:1: Warning 862: The layout of class 'PoDoFo::PdfPage' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfMemDocument' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfSignatureBeacons' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfSignature' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationTextMarkupBase' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationHighlight' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationLink' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationScreen' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationSquiggly' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationStrikeOut' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationUnderline' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAnnotationRedact' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfTextBox' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfButton' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfToggleButton' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfCheckBox' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfPushButton' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfRadioButton' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdChoiceField' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfComboBox' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfListBox' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontMetricsStandard14' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontMetricsFreetype' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontMetricsObject' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFontTrueTypeSubset' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfStringStream' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfPainter' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfPainterPath' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfPainterState' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 861: Unable to bind the function 'LocalNow', as it returns by value an object of class 'PoDoFo::PdfDate', whose layout is not known.
 example.i:1: Warning 861: Unable to bind the function 'UtcNow', as it returns by value an object of class 'PoDoFo::PdfDate', whose layout is not known.
 example.i:1: Warning 861: Unable to bind the function 'Parse', as it returns by value an object of class 'PoDoFo::PdfDate', whose layout is not known.
 example.i:1: Warning 861: Unable to bind the function 'ParseW3C', as it returns by value an object of class 'PoDoFo::PdfDate', whose layout is not known.
+example.i:1: Warning 861: Unable to bind the function 'StartStringScan', as it returns by value an object of class 'PoDoFo::PdfStringScanContext', whose layout is not known.

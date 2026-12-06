@@ -2636,9 +2636,9 @@ begin
          pass_over ("qpdf", absent => "qpdf");
       end if;
 
-      --  PoDoFo, where it is installed: a binding to its object model, its documents and its pages, made from its own
-      --  headers. Its classes have static members of their own class, its enumerations have literals which differ by
-      --  case alone, and what it returns may be absent.
+      --  PoDoFo, where it is installed: a binding to the whole of it, made from its own headers, some 560 specs. Its
+      --  classes have static members of their own class, virtual bases and second bases; its enumerations have
+      --  literals which differ by case alone; and what it returns may be absent.
       --
       if ada.Directories.exists ("/usr/include/podofo/podofo.h")
       then

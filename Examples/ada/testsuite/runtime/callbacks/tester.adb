@@ -14,6 +14,7 @@ with
      callbacks.Grid,
      callbacks.Teller,
      callbacks.Adder,
+     callbacks.Trigger,
 
      ada_Functions,
 
@@ -198,6 +199,27 @@ begin
       Adder .destruct (the_Adder);
       Teller.destruct (the_Teller);
    end a_function_of_the_standard_Library;
+
+   a_structure_which_holds_a_Function :
+   declare
+      Unit        : constant := interfaces.C.char'Size;
+      the_Trigger : aliased Trigger.Item := Trigger.construct;
+      Made        : aliased Trigger.Item := Trigger.construct;
+   begin
+      --  'Trigger' holds a 'std::function<int (int)>', of which the interface names no instance. (Until 2026-12-06
+      --  the member was left out and the structure taken for a plain record, as nothing else of it says that C++
+      --  constructs it: a function which takes one by value was given it as C gives a structure. Found by
+      --  './check_calls', of two structures of PoDoFo.)
+      --
+      check (Trigger.Item'Size / Unit = Integer (size_of_trigger) and the_Trigger.level = 2,
+                                                                        "a structure which holds a 'std::function' is of the size which C++ gives it");
+      armed (5, Made'unchecked_Access);
+      check (Made.level = 5 and fired (Made'unchecked_Access, 4) = 8,   "one is returned into an object of Ada, with its function");
+      check (trigger_level (Made) = 105 and trigger_level (the_Trigger) = 2,
+                                                                        "and is copied where a function takes it by value");
+      Trigger.destruct (Made);
+      Trigger.destruct (the_Trigger);
+   end a_structure_which_holds_a_Function;
 
    finish;
 end Tester;
