@@ -153,3 +153,59 @@ public:
 
   Tone toned () const   { Tone t;   t.depth = 4;   t.surface = tone;   return t; }
 };
+
+
+/* A virtual function which Ada cannot tell from another of its class, as the two differ by case alone ('bool Peek
+   (char&) const;' and 'virtual bool peek (char&) const = 0;' of PoDoFo's 'InputStreamDevice'), has a place holder.
+   A class which defines it has that place, and none of its own: the function is no primitive there, and the virtual
+   function which the class declares after it has the place which C++ gives it. */
+
+class Reader
+{
+public:
+  virtual ~Reader () {}
+  int Peek ()   { return peek (); }
+protected:
+  virtual int peek   () = 0;
+  virtual int ending ()   { return 1; }
+};
+
+class Span : public Reader
+{
+protected:
+  int peek () override    { return 4; }
+public:
+  virtual int length ()   { return 3; }
+};
+
+
+/* A function which is private and overrides one of the second base of its class, which is not the parent of the Ada
+   type ('getContentsObject' of PoDoFo's 'PdfPage', of its second base 'PdfCanvas'), has a place of its own among
+   the virtual functions of its class, which is held, so that the one which follows it has its own. */
+
+class Element
+{
+public:
+  virtual ~Element () {}
+  int tag = 1;
+};
+
+class Canvas
+{
+public:
+  virtual ~Canvas () {}
+  virtual int bounds () const = 0;
+  int drawn ()   { return contents () + bounds (); }
+protected:
+  virtual int contents () = 0;
+};
+
+class Sheet : public Element, public Canvas
+{
+public:
+  int bounds () const override   { return 7; }
+private:
+  int contents () override       { return 5; }
+public:
+  virtual int after () const     { return 9; }
+};

@@ -3,3 +3,5 @@ example.h:98: Warning 861: The member 'owned' of class 'Bound' is a smart pointe
 example.h:79: Warning 861: Unable to bind the type 'Stream', which is not known.
 example.h:79: Warning 861: Unable to bind the virtual function 'print' of class 'Printed', as one of its types is not known. 'unbound_virtual_1' holds its place.
 example.h:86: Warning 861: Unable to bind the function 'print' of class 'Page', as one of its types is not known.
+example.h:169: Warning 861: Unable to bind the virtual function 'peek' of class 'Reader', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
+example.h:204: Warning 862: The base class 'Canvas' of class 'Sheet' is ignored, as multiple inheritance is not supported.

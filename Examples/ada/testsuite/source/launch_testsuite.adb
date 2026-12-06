@@ -2636,6 +2636,20 @@ begin
          pass_over ("qpdf", absent => "qpdf");
       end if;
 
+      --  PoDoFo, where it is installed: a binding to its object model, its documents and its pages, made from its own
+      --  headers. Its classes have static members of their own class, its enumerations have literals which differ by
+      --  case alone, and what it returns may be absent.
+      --
+      if ada.Directories.exists ("/usr/include/podofo/podofo.h")
+      then
+         run ("podofo",
+              Options     => "-I/usr/include/podofo -I/usr/include",
+              Library     => "podofo",
+              Cxx_Options => "-std=c++20,-I/usr/include/podofo");
+      else
+         pass_over ("podofo", absent => "PoDoFo");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

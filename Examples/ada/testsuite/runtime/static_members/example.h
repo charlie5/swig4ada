@@ -89,3 +89,33 @@ public:
   static int entries;
   static int pages ()             { return 3; }
 };
+
+
+/* A class which has static members of its own class, as a library has the names which it knows ('static const
+   PdfName KeyType;', of PoDoFo). The declaration of such an object freezes the type of Ada, so it follows the
+   subprograms of its package: the virtual functions of the first class, and the constructors of the second, which has
+   none that is virtual. */
+
+class Stamp {
+public:
+  int mark;
+  Stamp ()           : mark (0) {}
+  Stamp (int m)      : mark (m) {}
+  virtual ~Stamp ()  {}
+  virtual int doubled () const   { return mark * 2; }
+
+  static const Stamp first;
+  static Stamp       spare;
+};
+
+class Token {
+public:
+  int value;
+  Token ()        : value (0) {}
+  Token (int v)   : value (v) {}
+  Token (const Token& other) : value (other.value) {}
+  int tripled () const   { return value * 3; }
+
+  static const Token none;
+  static Token       pair [2];
+};

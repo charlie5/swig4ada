@@ -1,4 +1,4 @@
-# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell, qpdf
+# Found by binding libraries (4): libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell, qpdf, PoDoFo
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-3.md`, which is full. Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -152,3 +152,23 @@ qpdf 12.4 was bound on 2026-12-06 from twenty of its headers: a library of C++ w
   - an object of such a type is given where the library takes a shared pointer by `borrowed`;
   - the bytes of a document which is read from storage must stay where they are for as long as the document is used.
 - Left out, with 88 warnings: what takes a `std::function` or a `std::map` which the interface does not name, the stream which is a `std::ostream`, the JSON of the library, whose header the case does not include, and the iterators of a handle.
+
+## PoDoFo
+
+PoDoFo 0.10.6 was bound on 2026-12-06: a library of C++ which makes, reads and changes PDF documents. The generator reads all 137 of its headers, in the order in which the compiler finishes them, and writes 601 specs, with a wrapper which compiles; its case, `runtime/podofo` (17 checks), is made from 43 of them, its object model, its documents and its pages, as the rest declares classes which the library does not export. Its classes are derived from one another, with virtual bases and second bases; they have static members of their own class; an enumeration names the operators of a page, which differ by case alone; and what it returns may be absent (`nullable<T>`, a template of its own, with a form for a reference). The tester makes a document in storage, with a page; sets and reads its title; makes objects of a string, a number, a truth, a real number, a name and an array, and gives them to the dictionary of the catalogue; writes the document into a string through a device, and reads it again from that string through another device, which the library takes in a shared pointer; and two errors each leave an exception recorded. The binding of the case has 177 specs. It found five faults:
+
+- an enumeration with two literals which differ by case alone, and a literal of the name of a package which was made ahead of it, each of which left the spec of the module one which does not compile, and with it nearly every other (`generated-output-2.md`);
+- a static member of a class which is of the class itself, declared ahead of the subprograms of its package, which Ada does not allow (`constants-and-variables-2.md`);
+- a function which overrides one whose place a name holds, which took a place beyond those of C++, so that a call of it was a call of another function; and a private function which overrides one of the second base, which had no place (`virtual-functions-2.md`). Both were found by `./check_vtables`, when the case was first run in the suite.
+- What the interface file of the case says:
+  - each header by name, in the order of the compiler, but the declarations ahead of the header of the errors, which refuses the other order;
+  - the macros by which the headers mark what the library exports, defined as nothing after the header which defines them;
+  - `%template` of the device which writes into a string (`StringStreamDevice`, by the name of the typedef which a header has for it), of the shared pointer to a device which is read, and of a string which may be absent and a reference to one which may be;
+  - an `%exception` which catches `std::exception`.
+- What a program which uses the binding meets:
+  - a document is made by the library (`PdfMemDocument.new_Item`), as a member of its class is of a type which the case does not show;
+  - of the two constructors of a device which take a string alone, SWIG keeps the one which takes it constant, whose device only reads: the one which says how the string is used is called (`construct (the_Bytes'Access, ReadWrite, Yes)`);
+  - a device is given where the library writes by the second of its base classes (`StreamDevice.as_OutputStreamDevice`), and where it reads by `borrowed` of the shared pointer;
+  - a view of some bytes (`bufferview`, an alias of a template of another library) is an address, which Ada cannot make: a document is read through a device;
+  - a key is a `std::string_view`, which is made of a string of C that must outlast it.
+- Left out, with 228 warnings: what takes a type of the headers which the case does not include (fonts, images, encryption, the streams of objects).

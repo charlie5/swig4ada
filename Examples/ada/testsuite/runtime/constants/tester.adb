@@ -2,6 +2,7 @@ with
      constants.Binding,
      constants.Limits,
      constants.Packet,
+     constants.Sprocket,
 
      swig,
      interfaces.C.Strings,
@@ -356,6 +357,26 @@ begin
       check (level_of and Level_type and level_inline,                "nor is one which names a function, a type or a reserved word");
       check (undone (null) = 0,                                       "and a function which takes such a pointer is bound");
    end casts_to_named_Types;
+
+   --  'Stroke' has the literals 'J' and 'j', 'M' and 'm', 'Q' and 'q', 'w' and 'W'. (Until 2026-12-06 each pair
+   --  had one name in Ada, and the spec did not compile. Found by the operators of a page, of PoDoFo.)
+   --
+   check (         stroke_number (J)     = 1
+          and then stroke_number (the_j) = 2
+          and then stroke_number (M)     = 3
+          and then stroke_number (the_m) = 4
+          and then stroke_number (the_W) = 7
+          and then stroke_after  (Q)     = the_q,            "literals of one enumeration which differ by case alone are told apart");
+
+   --  'Part' has a literal 'Sprocket', and 'Sprocket' is a structure which is declared ahead of it, with a package.
+   --  (Until 2026-12-06 the literal kept its name, and hid the package: neither spec compiled.)
+   --
+   declare
+      a_Sprocket : constant Sprocket.Item := (teeth => 12);
+   begin
+      check (part_number (the_Sprocket) = 1 and a_Sprocket.teeth = 12,
+                                                             "a literal gives way to the package of a class which is declared ahead of it");
+   end;
 
    finish;
 end Tester;

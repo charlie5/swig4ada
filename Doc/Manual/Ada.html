@@ -341,6 +341,11 @@ is given an <tt>a</tt> beside it: <tt>_lead</tt> is <tt>a_lead</tt>, zlib's
 <tt>FLAC_a_int32</tt>.
 A virtual function keeps its name; one which Ada cannot then tell from another is left
 out, with a warning, and its place among the virtual functions is kept.
+A class which defines such a function has that place for it: the function is one of the
+class-wide type there, which C++ dispatches.
+Two literals of one enumeration which differ by case alone (<tt>J</tt> and <tt>j</tt>) are
+told apart as functions are, the later one prefixed (<tt>the_j</tt>), and so is a literal
+which has the name of the package of a class that is declared ahead of its enumeration.
 A member function which has the name of a type of its class, but for its case, is prefixed
 too (<tt>int mode ();</tt> beside <tt>enum Mode</tt> is <tt>the_mode</tt>), whether it is
 virtual or not, and a function which overrides it in a derived class has that name.

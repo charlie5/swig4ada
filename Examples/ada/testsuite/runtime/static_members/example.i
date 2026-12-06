@@ -4,6 +4,11 @@
 
 %{
 #include "example.h"
+
+const Stamp Stamp::first (4);
+Stamp       Stamp::spare (5);
+const Token Token::none  (6);
+Token       Token::pair [2] = { Token (7), Token (8) };
 %}
 
 %include "example.h"

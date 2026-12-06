@@ -11,6 +11,10 @@ with
      inherited.Shelf,
      inherited.Paint,
      inherited.Tone_2,
+     inherited.Reader,
+     inherited.Span,
+     inherited.Canvas,
+     inherited.Sheet,
 
      Grades,
 
@@ -128,6 +132,35 @@ begin
 
       Paint.destruct (the_Paint);
    end a_Package_of_the_Name_of_a_Literal;
+
+   a_Place_which_a_Name_holds :
+   declare
+      the_Span : aliased Span.Item := Span.construct;
+   begin
+      --  'Reader' declares 'Peek' and, after it, the virtual 'peek', which Ada cannot tell from it: the place of the
+      --  second is held. 'Span' defines 'peek'. (Until 2026-12-06 that was declared a new virtual function, beyond the
+      --  places which C++ has, and the virtual function which 'Span' declares after it was one place on: a call of
+      --  either was a call of whatever lies there. Found by the devices of PoDoFo.)
+      --
+      check (Span.length (the_Span'Access) = 3,                     "a virtual function which follows one whose place a name holds has its own place");
+      check (Span.peek (the_Span'Access) = 4 and Reader.Peek (the_Span'Access) = 4,
+                                                                    "and the function which has that place is called, by Ada and by C++");
+      Span.destruct_0 (the_Span);
+   end a_Place_which_a_Name_holds;
+
+   a_Place_of_the_second_Base :
+   declare
+      the_Sheet : aliased Sheet.Item := Sheet.construct;
+   begin
+      --  'Sheet' is derived from 'Element' and from 'Canvas', and defines privately the 'contents' which 'Canvas'
+      --  declares pure. (Until 2026-12-06 that function had no place among those of 'Sheet', so 'after', which
+      --  follows it, was called at the place of 'contents', and gave 5. Found by the pages of PoDoFo.)
+      --
+      check (Sheet.after (the_Sheet'Access) = 9,                    "a virtual function which follows a private one of the second base has its own place");
+      check (Canvas.drawn (Sheet.as_Canvas (the_Sheet'Access)) = 12,
+                                                                    "and C++ calls the private one through the second base");
+      Sheet.destruct_0 (the_Sheet);
+   end a_Place_of_the_second_Base;
 
    finish;
 end Tester;

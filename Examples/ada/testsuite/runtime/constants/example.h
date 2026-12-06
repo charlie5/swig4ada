@@ -340,3 +340,22 @@ inline unsigned long long the_cast_of_the_compiler (int which)
 inline double the_share_of_the_compiler ()            { return SHARE_HALF; }
 inline flag_t flag_given                (flag_t f)    { return f; }
 inline int    undone                    (undo_t u)    { return u == UNDO_NOTHING ? 0 : u == UNDO_ALWAYS ? -1 : 1; }
+
+
+/* Literals of one enumeration which differ by case alone, as the operators of a page of PDF do ('J' and 'j', of
+   PoDoFo). Ada takes the two for one name, so the later of each pair is prefixed. */
+
+enum class Stroke { w, J, j, M, m, Q, q, W };
+
+inline int    stroke_number (Stroke s)   { return (int) s; }
+inline Stroke stroke_after  (Stroke s)   { return (Stroke) ((int) s + 1); }
+
+/* A literal which has the name of a class that is declared ahead of its enumeration ('Variant', of PoDoFo's
+   'PdfPostScriptTokenType', after the structure 'Variant'): the class has a package of that name, so the literal
+   is prefixed. */
+
+struct Sprocket { int teeth; };
+
+enum class Part { Chain, Sprocket, Pedal };
+
+inline int part_number (Part p)   { return (int) p; }

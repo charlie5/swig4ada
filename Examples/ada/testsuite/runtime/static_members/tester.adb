@@ -6,6 +6,8 @@ with
      static_members.Shelf,
      static_members.int_Pool,
      static_members.int_Ledger,
+     static_members.Stamp,
+     static_members.Token,
 
      interfaces.C.Strings,
      swig,
@@ -86,6 +88,23 @@ begin
 
       Dial.destruct_0 (the_Dial);
    end kinds_of_class;
+
+   members_of_their_own_Class :
+   begin
+      --  'Stamp' has virtual functions and two static members which are of 'Stamp', and 'Token' has constructors and
+      --  two which are of 'Token'. (Until 2026-12-06 each object was declared ahead of the subprograms of its package:
+      --  the spec of 'Stamp' did not compile, as its primitive operations came too late, and that of 'Token' was
+      --  refused where a program used it. Found by the names of PoDoFo.)
+      --
+      check (Stamp.first.mark = 4 and Stamp.doubled (Stamp.first'Access) = 8,
+                                                                    "a class with virtual functions has a static member of its own class");
+      Stamp.spare.mark := 9;
+      check (Stamp.doubled (Stamp.spare'Access) = 18,               "and one which is not constant is set");
+
+      check (Token.none.value = 6 and Token.tripled (Token.none) = 18,
+                                                                    "a class with constructors has a static member of its own class");
+      check (Token.pair (0).value = 7 and Token.pair (1).value = 8, "and an array of them");
+   end members_of_their_own_Class;
 
    finish;
 end Tester;
