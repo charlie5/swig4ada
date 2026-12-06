@@ -22,6 +22,7 @@ with
      DOHs.const_String_or_char_ptr,
 
      ada.Containers.Vectors,
+     ada.Characters.handling,
      ada.Strings.fixed,
      ada.Strings.Maps,
      ada.Text_IO,
@@ -1946,10 +1947,53 @@ is
       --  after it was one further on than C++ has it. 'StringValueBase' of Exiv2 declares 'clone_ ()' protected,
       --  which its base 'Value' declares private and pure.)
       --
+      --  So it is where the function is first declared after another of its class which has its name by all but
+      --  case, and its parameters: Ada cannot tell the two apart, and the virtual one is given a place holder
+      --  ('bool Peek (char&) const;' and 'virtual bool peek (char&) const = 0;' of PoDoFo's 'InputStreamDevice').
+      --  (Until 2026-12-06 a class which defines such a function declared it a new virtual function, beyond the
+      --  places which C++ has: a call of it was a call of whatever lies there.)
+      --
       is
+         use ada.Characters.handling;
+
          the_Class : Node_Pointer := Self.getCurrentClass;
          Found     : Node_Pointer := virtual_in_a_Base (the_Class);
          the_First : Node_Pointer := null;
+
+         function parameters_of (the_Function : in Node_Pointer) return String
+         --
+         --  The parameters of a function, less what says that the function is constant, which Ada does not tell.
+         --
+         is
+            its_Decl : constant String  := Attribute (the_Function, "decl");
+            Start    : constant Natural := ada.Strings.fixed.Index (its_Decl, "f(");
+         begin
+            return (if Start = 0 then its_Decl else its_Decl (Start .. its_Decl'Last));
+         end parameters_of;
+
+         function follows_one_of_its_Name return Boolean
+         is
+            the_Other : Node_Pointer := first_Child (parent_Node (the_First));
+         begin
+            while      the_Other /= null
+              and then the_Other /= the_First
+            loop
+               if         Attribute (the_Other, "nodeType") = "cdecl"     -- Each by the name which it is bound by: that of a member
+                 and then Attribute (the_Other, "sym:name") /= Attribute (the_First, "sym:name")     -- which has been dealt with is qualified.
+                 and then to_Lower (Attribute (the_Other, "sym:name")) = to_Lower (Attribute (the_First, "sym:name"))
+                 and then Attribute (the_Other, "storage") /= "static"
+                 and then get_Attribute (the_Other, "decl") /= null
+                 and then parameters_of (the_Other) = parameters_of (the_First)
+               then
+                  return True;
+               end if;
+
+               the_Other := next_Sibling (the_Other);
+            end loop;
+
+            return False;
+         end follows_one_of_its_Name;
+
       begin
          while Found /= null
          loop
@@ -1966,8 +2010,23 @@ is
             Found := virtual_in_a_Base (the_Class);
          end loop;
 
-         return          the_First /= null
-                and then check_Attribute (the_First, "access", "private");
+         --  The place is one of this class only where the class which first declares the function is the parent of
+         --  the Ada type, or a parent of that: a function which overrides one of another base (the second base, or a
+         --  virtual one) has a place of its own, which C++ gives it among those of its class.
+         --
+         if the_First = null
+         then
+            return False;
+         end if;
+
+         declare
+            Owner : constant String := Attribute (parent_Node (the_First), "sym:name");
+         begin
+            return          (        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
+                             or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False))     -- Not known by this name.
+                   and then (        check_Attribute (the_First, "access", "private")
+                             or else follows_one_of_its_Name);
+         end;
       end has_a_hidden_Place;
 
       function overrides_in_the_Parents return Boolean
@@ -2019,7 +2078,16 @@ is
       end declaring_Class;
 
       through_its_Wrapper : constant Boolean := is_called_through_its_Wrapper (Self, the_Node);
-      Namespace           : constant String  := get_Namespace;
+
+      --  A function whose place a base holds is no primitive, and is called for any object of its class: its
+      --  function of the wrapper makes the virtual call, and so names no class.
+      --
+      Namespace           : constant String  := (if         is_declared_Virtual (the_Node)
+                                                   and then Attribute (the_Node, "feature:extend") = ""
+                                                   and then not check_Attribute (the_Node, "access", "private")
+                                                   and then has_a_hidden_Place
+                                                 then ""
+                                                 else get_Namespace);
    begin
       indent_Log;
       dlog (+"");
@@ -2125,8 +2193,21 @@ is
             declare
                Overridden : constant Node_Pointer := (if is_Overriding then overriding_Value
                                                                        else virtual_in_a_Base (Self.getCurrentClass));
+
+               --  A function which overrides one of a base that is not the parent of the Ada type (the second base of
+               --  'class PdfPage final : public PdfDictionaryElement, public PdfCanvas', of PoDoFo) has a place of its
+               --  own among those of its class, as C++ gives it one there, and nothing of the parent to override.
+               --  (Until 2026-12-06 it was taken to override, and had no place: each virtual function which the
+               --  class declares after it was one place too early.) A base which is not known by its name is taken
+               --  for the parent, as 'is_Overriding' takes it.
+               --
+               Owner         : constant String  := (if Overridden = null then ""
+                                                    else Attribute (parent_Node (Overridden), "sym:name"));
+               of_the_Parent : constant Boolean := (         Overridden /= null
+                                                    and then (        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
+                                                              or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False)));
             begin
-               if Overridden = null
+               if not of_the_Parent
                then
                   declare
                      the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,

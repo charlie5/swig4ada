@@ -2215,6 +2215,7 @@ is
       spec_Source_private : aliased  unbounded_String;
       spec_Source_opaque  :          unbounded_String;     -- The record of a class which C++ alone makes, which heads the private part.
       spec_Source_final   :          unbounded_String;     -- Placed at the end of the private part, after the import pragmas.
+      late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
 
       package name_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => unbounded_String,
                                                                       Element_type    => String,
@@ -3313,6 +3314,28 @@ is
          declare
             use ada_Variable.array_bounds_Vectors;
             the_Variable : constant ada_Variable.view := Element (all_Variables,  Each);
+            Start        : constant Natural           := Length (spec_Source);     -- Where the text of this variable begins.
+
+            function freezes_its_own_Type return Boolean
+            --
+            --  True for an object of the record of this package, or an array of them: a static member of a class
+            --  which is of the class itself ('static const PdfName KeyContents;', of PoDoFo). The declaration of
+            --  such an object freezes the type, after which neither a primitive operation of it nor a constructor
+            --  of C++ may be declared, so the object follows the subprograms of the package. (Until 2026-12-06 it
+            --  came ahead of them: the spec of a class with virtual functions and such a member did not compile, and
+            --  that of a class with none, 'static const PdfVariant Null;', compiled by itself and was refused where
+            --  a program used it.) A pointer to the class does not freeze it.
+            --
+            is
+               the_Element : constant ada_Type.view := element_Type_of (the_Variable.my_Type.resolved_Type);
+            begin
+               return          not the_Variable.is_Pointer
+                      and then not the_Variable.is_class_Pointer
+                      and then the_Element /= null
+                      and then the_Element.resolved_Type.all in ada_Type.composite.a_Record.item'Class
+                      and then ada_Package.view (the_Element.resolved_Type.declaration_Package) = ada_Package.view (the_Package);
+            end freezes_its_own_Type;
+
          begin
             if         the_Variable.is_Constant
               and then the_Variable.Value /= ""
@@ -3508,6 +3531,12 @@ is
             end if;
 
             append (spec_Source,  ";");
+
+            if freezes_its_own_Type
+            then
+               append (late_Variables, Slice (spec_Source, Start + 1, Length (spec_Source)));
+               delete (spec_Source, Start + 1, Length (spec_Source));
+            end if;
 
 
             if not the_Variable.is_Constant
@@ -3706,6 +3735,8 @@ is
 
          append (spec_Source,   NL & NL & NL & NL);
       end emit_Subprograms;
+
+      append (spec_Source, late_Variables);
 
 
       if             the_Package.models_a_virtual_cpp_Class

@@ -1242,6 +1242,8 @@ is
                                                                                                             Hash,
                                                                                                             "=");
                               the_literal_value_Map_of_literal_Name : literal_value_Maps_of_literal_Name.Map;
+
+                              the_Names : name_Maps.Map;     -- The names which the literals have so far, each in lower case.
                            begin
                               while has_Element (Cursor)
                               loop
@@ -1257,18 +1259,61 @@ is
                                     --  type of its package (yaml-cpp's 'EMITTER_MANIP' has a literal 'Value', beside the type
                                     --  'value' of its 'EmitterStyle'). The literal is then prefixed.
                                     --
+                                    --
+                                    --  Or from another literal of its own enumeration ('enum class PdfOperator { w, J, j, M,
+                                    --  ... }', the operators of a page, of PoDoFo): the later of the two is prefixed, and
+                                    --  given a number where that name is taken too, as a function is whose name differs
+                                    --  only in case from another. (Until 2026-12-06 the two had one name, and the spec did
+                                    --  not compile.)
+                                    --
+                                    --
+                                    --  Or from the name of a package which has been made within the one that declares the
+                                    --  enumeration, that of a class: the literal would hide it. A package which is made after
+                                    --  the enumeration gives way itself ('make_Unique'), and this is the other order: the
+                                    --  literal 'Variant' of PoDoFo's 'PdfPostScriptTokenType', which is declared after the
+                                    --  structure 'Variant' of 'PdfVariant'. (Until 2026-12-06 the literal kept its name, and
+                                    --  neither spec compiled against the other.)
+                                    --
                                     is
-                                       the_Name : constant unbounded_String := ada_Utility.to_ada_Identifier (the_Literal.Name);
+                                       the_Name  : constant unbounded_String := ada_Utility.to_ada_Identifier (the_Literal.Name);
+                                       Prefixed  : constant unbounded_String := "the_" & the_Name;
+                                       Candidate :          unbounded_String;
+                                       Count     :          Positive         := 1;
+
+                                       function has_a_Package_of_the_Name return Boolean
+                                       is
+                                          use type ada_Package.view;
+                                       begin
+                                          return (for some each_Package of Result.new_Packages
+                                                  =>          each_Package.Parent = ada_Package.view (the_declaration_Package)
+                                                     and then to_Lower (to_String (each_Package.ada_Name)) = to_Lower (to_String (the_Name)));
+                                       end has_a_Package_of_the_Name;
+
                                     begin
                                        if        to_Lower (to_String (the_Name)) = to_Lower (to_String (new_ada_Enumeration.Name))
                                          or else (for some each_Type of the_declaration_Package.Types
                                                   => to_Lower (to_String (each_Type.Name)) = to_Lower (to_String (the_Name)))
                                          or else the_declaration_Package.hides_a_Package (to_String (the_Name))     -- Or from that of the module.
+                                         or else has_a_Package_of_the_Name
                                        then
-                                          return "the_" & the_Name;
+                                          Candidate := Prefixed;
                                        else
-                                          return the_Name;
+                                          Candidate := the_Name;
                                        end if;
+
+                                       if the_Names.contains (to_Lower (to_String (Candidate)))
+                                       then
+                                          Candidate := Prefixed;
+
+                                          while the_Names.contains (to_Lower (to_String (Candidate)))
+                                          loop
+                                             Count     := Count + 1;
+                                             Candidate := Prefixed & "_" & ada.Strings.fixed.Trim (Count'Image, ada.Strings.Left);
+                                          end loop;
+                                       end if;
+
+                                       the_Names.insert (to_Lower (to_String (Candidate)), to_String (Candidate));
+                                       return Candidate;
                                     end ada_literal_Name;
 
                                     the_literal_Name : constant unbounded_String := ada_literal_Name;
