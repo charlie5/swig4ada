@@ -34,6 +34,7 @@ is
    --
    type a_kept_Storage is (Not_kept,
                            a_Container,     -- A container of the standard library, whose size does not depend on what it holds.
+                           a_Function,      -- A 'std::function', whose size does not depend on what it calls.
                            a_Pointer);      -- A pointer or a reference, to whatever it may be.
 
    type Item is new c_Declarable.Item with

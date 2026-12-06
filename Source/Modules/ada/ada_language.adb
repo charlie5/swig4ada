@@ -4313,7 +4313,9 @@ is
    --      holds: three addresses for a 'std::vector' or a 'std::list', five for a 'std::vector<bool>', ten for a
    --      'std::deque' and for the 'std::stack' and the 'std::queue' which are made of one, one for a
    --      'std::forward_list', six for a set or a map, seven for one which is hashed, and four for a
-   --      'std::priority_queue'.
+   --      'std::priority_queue';
+   --    - four addresses for a 'std::function', whatever it calls: two of what it holds, the function which
+   --      manages that, and the one which calls it (2026-12-06; found by the structures of PoDoFo which hold one).
    --
    --  A member of such a type keeps its storage in the record of its class where the tool is not shown the type
    --  ('prune_unknown_C_Types'), as one which is a smart pointer does: the record is then of the size of its class,
@@ -4431,6 +4433,11 @@ is
            and then container_Words   (Stood.the_Type)  > 0
          then
             return (Kind => c_Variable.a_Container, Words => container_Words (Stood.the_Type));
+
+         elsif      SwigType_issimple (Stood.the_Type) /= 0
+           and then standard_Template (Stood.the_Type) = "function"
+         then
+            return (Kind => c_Variable.a_Function, Words => 4);
          end if;
       end;
 
@@ -4540,9 +4547,16 @@ is
          --  constructs, and so is a class which holds one. (Until 2026-11-29 such a class was taken for a plain
          --  record, which './check_calls' found when a run-time case first had one.)
          --
+         --
+         --  So is a 'std::function', which has a destructor and a copy constructor of its own. (Until 2026-12-06 a
+         --  structure which holds one and is not shown its type was taken for a plain record, as nothing else of it
+         --  says that C++ constructs it: 'PdfContentReaderArgs' and 'PdfFontSearchParams' of PoDoFo, which
+         --  './check_calls' found.)
+         --
          if         Stood.the_Type /= null
            and then (        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
-                     or else is_a_standard_Container (Stood.the_Type))     -- Which has a destructor.
+                     or else is_a_standard_Container (Stood.the_Type)     -- Which has a destructor.
+                     or else standard_Template (Stood.the_Type) = "function")
          then
             return True;
          end if;

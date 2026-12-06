@@ -225,6 +225,7 @@ is
    is (case the_Member.kept_as
        is
           when c_Variable.a_Container => "a container of the standard library of",
+          when c_Variable.a_Function  => "a 'std::function' of",
           when c_Variable.a_Pointer   => "a pointer to",
           when c_Variable.Not_kept    => "of");
 
@@ -403,7 +404,7 @@ begin
                --  A container of the standard library which the tool is not shown, as it is written or through a
                --  typedef: its size does not depend on what it holds. One which is shown is bound as its class is.
                --
-               elsif      c_Variable.view (Each.Components (i)).kept_as = c_Variable.a_Container
+               elsif      c_Variable.view (Each.Components (i)).kept_as in c_Variable.a_Container | c_Variable.a_Function
                  and then Each.Components (i).my_Type /= Each
                  and then is_not_shown (Each.Components (i).my_Type)
                then
