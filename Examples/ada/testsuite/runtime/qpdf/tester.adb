@@ -15,6 +15,15 @@ with
      qpdf.Page_helpers,
      qpdf.Names,
      qpdf.Rectangle,
+     qpdf.Binding,
+     qpdf.Pipeline,
+     qpdf.Pl_String,
+     qpdf.Pl_Count,
+     qpdf.QPDFMatrix,
+     qpdf.JSON,
+     qpdf.QPDFPageLabelDocumentHelper,
+     qpdf.QPDFOutlineDocumentHelper,
+     qpdf.qpdf_data,
 
      swig.std_Strings,
      swig.Pointers,
@@ -431,6 +440,116 @@ begin
       QPDFObjectHandle.destruct (the_Trailer);
       c_QPDF.destruct (the_Copy);
       C_Strings.free (Again);
+   end;
+
+   --  The rest of the library, each part of which is bound from its own header: the functions of a namespace, the
+   --  pipelines, a matrix, the values of JSON, two more of the classes which help with a document, and the interface
+   --  of C to the same documents.
+   --
+   declare
+      AB         : aliased std_String := +"AB";
+      the_Number : aliased std_String;
+      the_Hex    : aliased std_String;
+   begin
+      Binding.int_to_string (42, the_Number'unchecked_Access);
+      Binding.hex_encode    (AB'unchecked_Access, the_Hex'unchecked_Access);
+
+      check (to_Ada (the_Number) = "42" and to_Ada (the_Hex) = "4142",
+                                                                    "the functions of a namespace of the library are functions of the binding");
+      destruct (the_Hex);
+      destruct (the_Number);
+      destruct (AB);
+   end;
+
+   declare
+      Collects    : C_Strings.chars_ptr     := C_Strings.new_String ("collects");
+      Counts      : C_Strings.chars_ptr     := C_Strings.new_String ("counts");
+      Hello       : C_Strings.chars_ptr     := C_Strings.new_String ("hello");
+      the_Text    : aliased std_String      := +"";
+      the_Sink    : aliased Pl_String.Item  := Pl_String.construct (Collects, null, the_Text'unchecked_Access);
+      the_Counter : aliased Pl_Count.Item   := Pl_Count.construct  (Counts, Pipeline.Pointer'(the_Sink'unchecked_Access));
+   begin
+      Pipeline.writeCStr (the_Counter, Hello);
+      Pl_Count.finish    (the_Counter);
+
+      check (         Pl_Count.getCount (the_Counter'Access) = 5
+             and then to_Ada (the_Text) = "hello",                  "a pipeline is given another to write on to, and each is an object of Ada whose virtual functions the library calls");
+
+      Pl_Count .destruct_0 (the_Counter);
+      Pl_String.destruct_0 (the_Sink);
+      destruct (the_Text);
+      C_Strings.free (Hello);
+      C_Strings.free (Counts);
+      C_Strings.free (Collects);
+   end;
+
+   declare
+      the_Matrix : aliased QPDFMatrix.Item := QPDFMatrix.construct (1.0, 0.0, 0.0, 1.0, 10.0, 20.0);
+      the_Text   : aliased std_String;
+   begin
+      QPDFMatrix.scale   (the_Matrix, 2.0, 3.0);
+      QPDFMatrix.unparse (the_Matrix, the_Text'unchecked_Access);
+
+      check (the_Matrix.a = 2.0 and the_Matrix.d = 3.0 and the_Matrix.e = 10.0 and to_Ada (the_Text) = "2 0 0 3 10 20",
+                                                                    "a matrix is a record of six numbers, which the library scales and writes");
+      destruct (the_Text);
+   end;
+
+   declare
+      Key          : aliased std_String := +"count";
+      Written      : aliased std_String := +"{""pages"": 3}";
+      the_Value    : aliased JSON.Item  := JSON.construct;
+      the_Members  : aliased JSON.Item  := JSON.construct;
+      the_Member   : aliased JSON.Item  := JSON.construct;
+      the_Parsed   : aliased JSON.Item  := JSON.construct;
+      the_Text     : aliased std_String;
+   begin
+      JSON.makeDictionary      (the_Members'unchecked_Access);
+      JSON.makeInt             (5, the_Value'unchecked_Access);
+      JSON.addDictionaryMember (the_Members, Key'unchecked_Access, the_Value'unchecked_Access, the_Member'unchecked_Access);
+      JSON.unparse             (the_Members, the_Text'unchecked_Access);
+      JSON.parse               (Written'unchecked_Access, the_Parsed'unchecked_Access);
+
+      check (         JSON.isDictionary (the_Members) = Yes
+             and then ada.Strings.fixed.Index (to_Ada (the_Text), """count"": 5") /= 0
+             and then JSON.isDictionary (the_Parsed) = Yes,         "a value of JSON is made, given a member, written and read");
+
+      destruct (the_Text);
+      JSON.destruct (the_Parsed);
+      JSON.destruct (the_Member);
+      JSON.destruct (the_Members);
+      JSON.destruct (the_Value);
+      destruct (Written);
+      destruct (Key);
+   end;
+
+   declare
+      the_Labels   : aliased QPDFPageLabelDocumentHelper.Item := QPDFPageLabelDocumentHelper.construct (the_Document'unchecked_Access);
+      the_Outlines : aliased QPDFOutlineDocumentHelper  .Item := QPDFOutlineDocumentHelper  .construct (the_Document'unchecked_Access);
+   begin
+      check (         QPDFPageLabelDocumentHelper.hasPageLabels (the_Labels  'Access) = No
+             and then QPDFOutlineDocumentHelper  .hasOutlines   (the_Outlines'Access) = No,
+                                                                    "two more of the classes which help with a document are constructed, and say that it has neither labels nor an outline");
+
+      QPDFOutlineDocumentHelper  .destruct_0 (the_Outlines);
+      QPDFPageLabelDocumentHelper.destruct_0 (the_Labels);
+   end;
+
+   declare
+      use type qpdf.QPDF_ERROR_CODE;
+
+      Named    : C_Strings.chars_ptr    := C_Strings.new_String ("by the interface of C");
+      the_Data : aliased qpdf_data.Item := Binding.qpdf_init;
+   begin
+      check (         Binding.qpdf_read_memory (the_Data, Named, as_Characters (Buffer.getBuffer (Buffer_shared.get (the_Written).all)),
+                                                swig.unsigned_long_Long (Buffer.getSize (Buffer_shared.get (the_Written).all)),
+                                                C_Strings.null_Ptr) = 0
+             and then Binding.qpdf_get_num_pages (the_Data) = 1
+             and then String'(C_Strings.Value (Binding.qpdf_get_pdf_version (the_Data))) = "1.4"
+             and then String'(C_Strings.Value (Binding.qpdf_get_qpdf_version)) = to_Ada (c_QPDF.QPDFVersion.all),
+                                                                    "the interface of C reads the same document, whose functions are bound beside the classes");
+      Binding.qpdf_cleanup (the_Data'unchecked_Access);
+      C_Strings.free (Named);
    end;
 
    --  An error of the library is an exception of C++, which is recorded.
