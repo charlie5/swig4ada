@@ -1096,6 +1096,8 @@ package swig_Core.Binding is
 
    function Swig_all_protected_mode return Interfaces.C.int;
 
+   function Swig_protected_members_mode return Interfaces.C.int;
+
    procedure Wrapper_director_mode_set (arg_1 : in Interfaces.C.int);
 
    procedure Wrapper_director_protected_mode_set (arg_1 : in Interfaces.C.int);
@@ -1727,6 +1729,8 @@ private
    pragma Import
      (C, Swig_director_protected_mode, "Ada_Swig_director_protected_mode");
    pragma Import (C, Swig_all_protected_mode, "Ada_Swig_all_protected_mode");
+   pragma Import
+     (C, Swig_protected_members_mode, "Ada_Swig_protected_members_mode");
    pragma Import
      (C, Wrapper_director_mode_set, "Ada_Wrapper_director_mode_set");
    pragma Import

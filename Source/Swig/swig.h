@@ -458,6 +458,7 @@ extern String *Constraint_str(Node *n);
 extern int Swig_director_mode(void);
 extern int Swig_director_protected_mode(void);
 extern int Swig_all_protected_mode(void);
+extern int Swig_protected_members_mode(void);     /* swig4ada */
 extern void Wrapper_director_mode_set(int);
 extern void Wrapper_director_protected_mode_set(int);
 extern void Wrapper_all_protected_mode_set(int);

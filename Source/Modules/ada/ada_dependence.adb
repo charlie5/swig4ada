@@ -155,6 +155,55 @@ is
          end if;
       end add;
 
+
+      procedure add_what_declares (the_Type : in ada_Type.view)
+      --
+      --  A member, a parameter, a result or a variable whose type is no pointer needs the whole of the package which
+      --  declares that type, whatever kind of type it is: an enumeration which a class declares is of the package of
+      --  the class, as an array of its objects is. (Until 2026-12-06 only an object of a class was asked of, so a ring
+      --  which closed through another kind of type was not seen: 'EventTimingCodesFrame' of TagLib has a function
+      --  which takes a pointer to a list of its 'SynchedEvent', the list has functions which take a pointer to a
+      --  'SynchedEvent', and that has a member of an enumeration of the frame. Each was given the whole of the next,
+      --  and none of the three specs compiled. A ring of two was seen, by 'holds_a_Member_of' and 'refers_to'.)
+      --
+      is
+         procedure add (the_Declarer : in ada_Package.view)
+         is
+         begin
+            if         the_Declarer /= null
+              and then the_Declarer /= From
+              and then the_Declarer.cpp_class_Type /= null
+              and then not the_Needed.contains (the_Declarer)
+            then
+               the_Needed.append (the_Declarer);
+            end if;
+         end add;
+
+      begin
+         if the_Type = null
+         then
+            return;
+         end if;
+
+         declare
+            the_resolved_Type : constant ada_Type.view := (if the_Type.resolved_Type /= null then the_Type.resolved_Type
+                                                                                             else the_Type);
+         begin
+            if the_resolved_Type.all not in ada_Type.elementary.an_access.item'Class
+            then
+               if the_Type.declaration_Package /= null
+               then
+                  add (ada_Package.view (the_Type.declaration_Package));
+               end if;
+
+               if the_resolved_Type.declaration_Package /= null
+               then
+                  add (ada_Package.view (the_resolved_Type.declaration_Package));
+               end if;
+            end if;
+         end;
+      end add_what_declares;
+
    begin
       if Self.Needed.contains (From)
       then
@@ -165,7 +214,8 @@ is
       then
          for Each of From.cpp_class_Type.Components
          loop
-            add (Each.my_Type, is_a_Member => True);
+            add               (Each.my_Type, is_a_Member => True);
+            add_what_declares (Each.my_Type);
          end loop;
 
          --  A class which is derived needs the whole of the package of each of its base classes, whose type it
@@ -182,13 +232,15 @@ is
 
       for each_Subprogram of From.Subprograms
       loop
-         add (each_Subprogram.return_Type);
+         add               (each_Subprogram.return_Type);
+         add_what_declares (each_Subprogram.return_Type);
 
          for each_Parameter of each_Subprogram.Parameters
          loop
             if each_Parameter.Name /= "Self"
             then
-               add (each_Parameter.my_Type);
+               add               (each_Parameter.my_Type);
+               add_what_declares (each_Parameter.my_Type);
             end if;
          end loop;
       end loop;
@@ -199,7 +251,8 @@ is
       --
       for each_Variable of From.Variables
       loop
-         add (each_Variable.my_Type);
+         add               (each_Variable.my_Type);
+         add_what_declares (each_Variable.my_Type);
       end loop;
 
       Self.Needed.insert (From, the_Needed);

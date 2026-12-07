@@ -60,6 +60,11 @@ int Swig_director_protected_mode() {
 int Swig_all_protected_mode() {
   return all_protected_mode;
 }
+/* swig4ada: whether the language module binds protected members, for the part of the core which is C: the parser
+   gives a protected static function its symbol then (see 'Swig_need_protected'). */
+int Swig_protected_members_mode() {
+  return protected_and_private_members_mode;
+}
 void Language_replace_special_variables(String *method, String *tm, Parm *parm) {
   Language::instance()->replaceSpecialVariables(method, tm, parm);
 }

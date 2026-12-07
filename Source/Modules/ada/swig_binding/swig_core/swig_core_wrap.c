@@ -6759,6 +6759,23 @@ DllExport int SWIGSTDCALL Ada_Swig_all_protected_mode (
 
 
 
+DllExport int SWIGSTDCALL Ada_Swig_protected_members_mode (
+  )
+{
+  int jresult ;
+  int result;
+  
+  result = (int)Swig_protected_members_mode();
+  jresult = result; 
+  
+  
+  
+  return jresult;
+  
+}
+
+
+
 DllExport void SWIGSTDCALL Ada_Wrapper_director_mode_set (
   int a_arg1
   )

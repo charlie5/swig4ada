@@ -1,5 +1,6 @@
 with
      ada.Containers.indefinite_hashed_Maps,
+     ada.Containers.Vectors,
      ada.Environment_Variables,
      ada.Strings.Hash,
      ada.Characters.handling,
@@ -14,6 +15,241 @@ function top (Self : access Item;
 is
    the_Node     :          Node_Pointer renames N;
    module_Name  : constant unbounded_String := +Attribute (the_Node, "name");
+
+
+   procedure name_the_Classes_of_one_Name
+   --
+   --  The classes of a module are packages side by side, whichever namespace each is declared in, and a library may
+   --  have a class of one name in each of its namespaces ('TagLib::File', 'TagLib::MPEG::File', 'TagLib::Ogg::File'
+   --  and twenty-two more, of TagLib). So a class whose name another class of the module has is named after the
+   --  namespace which it is declared in as well ('MPEG_File'), and after the one around that where the name is still
+   --  that of another ('Ogg_FLAC_File', beside the 'FLAC_File' of 'TagLib::FLAC'). One of them keeps the name: the
+   --  one which is declared in fewer namespaces than each of the others ('TagLib::File'), where there is one. So the
+   --  names do not depend on the order in which the headers are read.
+   --
+   --  A forward declaration is named as its class is. An instance of a template keeps the name which the interface
+   --  gave it, and a nested class is named by 'name_the_nested_Classes'. The classes of an imported module are named
+   --  apart from those of the module, as its own run named them. A class which is known ahead of the module, and so
+   --  is no package of it, takes no name from one which is: 'TagLib::String' is 'String', beside 'std::string'.
+   --
+   --  This is done before the tree is walked, so that the functions of the wrapper are named after it too. (Until
+   --  2026-12-06 the core's error ended the run, as it does for each language whose classes share one space of names,
+   --  where the remedy is a '%rename' of each class; the packages were numbered, 'File_2' to 'File_25'.)
+   --
+   is
+      type a_Class is
+         record
+            Module   : unbounded_String;     -- The module which declares it: that of its '%import', or none of the module itself.
+            cpp_Name : unbounded_String;     -- 'TagLib::MPEG::File'.
+            Name     : unbounded_String;     -- As the interface names it: 'File'.
+            Depth    : Natural;              -- The namespaces which it is declared within: 2.
+            Level    : Natural := 0;         -- How many of them its name begins with: 1, of 'MPEG_File'.
+         end record;
+
+      type a_Group is     -- Of the classes of a module which have one name.
+         record
+            Members    : Natural := 0;
+            Shallowest : Natural := Natural'Last;     -- The least depth of a member.
+            Shallows   : Natural := 0;                -- The members which are of that depth.
+         end record;
+
+      package class_Vectors is new ada.Containers.Vectors (Positive, a_Class);
+      package place_Maps    is new ada.Containers.indefinite_hashed_Maps (String, Positive, ada.Strings.Hash, "=");
+      package group_Maps    is new ada.Containers.indefinite_hashed_Maps (String, a_Group,  ada.Strings.Hash, "=");
+
+      the_Classes : class_Vectors.Vector;
+      Places      : place_Maps.Map;          -- The place of each class among them, by its module and its name in C++.
+
+
+      function is_Named (the_Node : in Node_Pointer) return Boolean
+      is (         Attribute (the_Node, "sym:name")       /= ""
+          and then Attribute (the_Node, "nested")          = ""
+          and then Attribute (the_Node, "feature:ignore")  = "");
+
+
+      function cpp_Name_of (the_Node : in Node_Pointer) return String
+      --
+      --  A forward declaration in a namespace ('namespace cv { class Mat; }') is named without it, and a class with it.
+      --
+      is
+         use type DOHs.Pointers.DOH_Pointer;
+
+         its_Name : constant String := Attribute (the_Node, "name");
+      begin
+         if         Attribute (the_Node, "nodeType") = "classforward"
+           and then ada.Strings.fixed.Index (its_Name, "::") = 0
+           and then DOH_Pointer (Swig_symbol_qualified (the_Node)) /= null
+         then
+            return String'(+DOH_Pointer (Swig_symbol_qualified (the_Node))) & "::" & its_Name;
+         end if;
+
+         return its_Name;
+      end cpp_Name_of;
+
+
+      function Place_of (the_Node : in Node_Pointer;   Module : in String) return String
+      is (Module & " " & cpp_Name_of (the_Node));
+
+
+      function bound_Name (the_Class : in a_Class) return String
+      --
+      --  The name of the class, with as many of its namespaces ahead of it as its level says, the innermost last.
+      --
+      is
+         cpp_Name : constant String  := to_String (the_Class.cpp_Name);
+         Last     :          Natural := ada.Strings.fixed.Index (cpp_Name, "::", Going => ada.Strings.Backward);
+         the_Name : unbounded_String := the_Class.Name;
+      begin
+         for Each in 1 .. the_Class.Level
+         loop
+            declare
+               First : constant Natural  := ada.Strings.fixed.Index (cpp_Name (cpp_Name'First .. Last - 1), "::", Going => ada.Strings.Backward);
+               Start : constant Positive := (if First = 0 then cpp_Name'First else First + 2);
+            begin
+               the_Name := cpp_Name (Start .. Last - 1) & "_" & the_Name;
+               Last     := First;
+            end;
+         end loop;
+
+         return to_String (the_Name);
+      end bound_Name;
+
+
+      function Group_of (the_Class : in a_Class) return String
+      is (to_String (the_Class.Module) & " " & ada.Characters.handling.to_Lower (bound_Name (the_Class)));     -- Two packages may not differ in case alone.
+
+
+      procedure for_each_Class (Parent : in Node_Pointer;
+                                Module : in String;
+                                Action : not null access procedure (the_Node : in Node_Pointer;   Module : in String))
+      --
+      --  Each class and forward declaration of a class which is declared in no class, with the module which it is of.
+      --
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            declare
+               Kind : constant String := Attribute (the_Child, "nodeType");
+            begin
+               if Kind in "class" | "classforward"
+               then
+                  if is_Named (the_Child)
+                  then
+                     Action (the_Child, Module);
+                  end if;
+
+               elsif    Kind = "import"
+               and then Attribute (the_Child, "module") /= ""     -- What is imported with no module name is bound with the module which imports it.
+               then
+                  for_each_Class (the_Child, Attribute (the_Child, "module"), Action);
+
+               elsif Kind /= "template"                           -- A class within a template is seen again in each instance of it.
+               then
+                  for_each_Class (the_Child, Module, Action);
+               end if;
+            end;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end for_each_Class;
+
+
+      procedure note (the_Node : in Node_Pointer;   Module : in String)
+      is
+         cpp_Name : constant String := cpp_Name_of (the_Node);
+      begin
+         if         not Places.contains (Place_of (the_Node, Module))       -- A class may be declared ahead of its definition, any number of times.
+           and then not Self.swig_type_Map_of_c_type.contains (+cpp_Name)   -- One which is known ahead of the module is no package of it ('std::string').
+         then
+            the_Classes.append (a_Class'(Module   => +Module,
+                                         cpp_Name => +cpp_Name,
+                                         Name     => +Attribute (the_Node, "sym:name"),
+                                         Depth    => (if ada.Strings.fixed.Index (cpp_Name, "<") /= 0     -- An instance keeps its name.
+                                                      then 0
+                                                      else ada.Strings.fixed.Count (cpp_Name, "::")),
+                                         Level    => 0));
+            Places.insert (Place_of (the_Node, Module), the_Classes.last_Index);
+         end if;
+      end note;
+
+
+      procedure choose_the_Names
+      --
+      --  Each class whose name another has is given one more of its namespaces, until none which has one left shares
+      --  a name; but for the one of them which is declared in the fewest, where there is one.
+      --
+      is
+         Changed : Boolean := True;
+      begin
+         while Changed
+         loop
+            Changed := False;
+
+            declare
+               the_Groups : group_Maps.Map;
+            begin
+               for Each of the_Classes
+               loop
+                  declare
+                     the_Name  : constant String := Group_of (Each);
+                     the_Group : a_Group         := (if the_Groups.contains (the_Name) then the_Groups.Element (the_Name)
+                                                                                       else (others => <>));
+                  begin
+                     the_Group.Members := the_Group.Members + 1;
+
+                     if Each.Depth < the_Group.Shallowest
+                     then
+                        the_Group.Shallowest := Each.Depth;
+                        the_Group.Shallows   := 1;
+
+                     elsif Each.Depth = the_Group.Shallowest
+                     then
+                        the_Group.Shallows := the_Group.Shallows + 1;
+                     end if;
+
+                     the_Groups.include (the_Name, the_Group);
+                  end;
+               end loop;
+
+               for Each of the_Classes
+               loop
+                  declare
+                     the_Group : constant a_Group := the_Groups.Element (Group_of (Each));
+                  begin
+                     if         the_Group.Members > 1
+                       and then Each.Level < Each.Depth
+                       and then not (         Each.Depth         = the_Group.Shallowest
+                                     and then the_Group.Shallows = 1)
+                     then
+                        Each.Level := Each.Level + 1;
+                        Changed    := True;
+                     end if;
+                  end;
+               end loop;
+            end;
+         end loop;
+      end choose_the_Names;
+
+
+      procedure name (the_Node : in Node_Pointer;   Module : in String)
+      is
+         the_Place : constant place_Maps.Cursor := Places.find (Place_of (the_Node, Module));
+      begin
+         if         place_Maps.has_Element (the_Place)
+           and then the_Classes (place_Maps.Element (the_Place)).Level > 0
+         then
+            set_Attribute (doh_Node (the_Node), "sym:name", bound_Name (the_Classes (place_Maps.Element (the_Place))));
+         end if;
+      end name;
+
+   begin
+      for_each_Class (the_Node, "", note'Access);
+      choose_the_Names;
+      for_each_Class (the_Node, "", name'Access);
+   end name_the_Classes_of_one_Name;
+
 
 
    procedure name_the_nested_Classes
@@ -356,6 +592,7 @@ begin
 
    keep_the_shape_of_ignored_Bases;
    keep_the_shape_of_hidden_nested_Classes;
+   name_the_Classes_of_one_Name;
    name_the_nested_Classes;
 
    --   Do the base Language 'top' to recursively process all nodes.

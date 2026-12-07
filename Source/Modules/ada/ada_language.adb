@@ -2351,6 +2351,17 @@ is
       Self.current_c_Node := doh_Node (the_Node);
       locate (doh_Node (the_Node));
 
+      if check_Attribute (the_Node, "access", "private")
+      then
+         --  No wrapper is made for a private function, so it cannot be called from Ada, and it has no place in a
+         --  vtable to hold: it is left out, as a private function which is not static is. (Until 2026-12-06 it was
+         --  declared all the same, and imported the function of the wrapper which happened to be made before it:
+         --  the 'delete' of its class, where it is the first of the functions.)
+         --
+         unindent_Log;
+         return SWIG_OK;
+      end if;
+
       declare
          the_Reason : constant String := what_cannot_be_given (Self, the_Node);
       begin

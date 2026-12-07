@@ -1107,6 +1107,14 @@ int Swig_need_protected(Node *n) {
       }
       if (SwigType_isfunction(Getattr(n, "decl"))) {
         String *storage = Getattr(n, "storage");
+        /* swig4ada: a language module which binds protected members binds a protected static function as well, so it
+           is given its symbol as one which is not static is: its name, which a '%rename' may change, and its place
+           among the functions of that name. With none, each form of an overloaded one ('static ByteVectorList
+           parseData (const Atom*, const ByteVector&, int expectedFlags = -1, bool freeForm = false);', of TagLib) had
+           the one name, and so the one function of the wrapper, which each form of the binding called. */
+        if (Swig_protected_members_mode() && Swig_storage_isstatic(n)) {
+          return 1;
+        }
         /* The function is declared virtual, or it has no storage. This eliminates typedef, static etc. */
         return !storage || Equal(storage, "virtual");
       }
