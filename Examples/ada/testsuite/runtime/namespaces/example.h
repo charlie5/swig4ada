@@ -87,3 +87,63 @@ namespace depot {
     int twice () const   { return held * 2; }
   };
 }
+
+
+
+/* A library which has a class of one name in each of its namespaces ('TagLib::File', 'TagLib::MPEG::File',
+   'TagLib::Ogg::File', 'TagLib::Ogg::FLAC::File' and 'TagLib::FLAC::File', of TagLib). Each is a package of the module,
+   whichever namespace it is declared in, so each is named after its namespace but for the one which is declared
+   outside the others, and after the namespace around that where the name is still that of another. One of them is
+   declared ahead of its definition, and a function takes it before it is defined. */
+
+namespace media {
+
+  class Track {
+  public:
+    virtual ~Track ()               {}
+    virtual int kind () const       { return 1; }
+    int         length () const     { return 10; }
+  };
+
+  namespace mpeg { class Track; }
+
+  int frames_of (const mpeg::Track& track);
+
+  namespace mpeg {
+    class Track : public media::Track {
+    public:
+      int kind () const override    { return 2; }
+      int frames () const           { return 20; }
+    };
+
+    struct Header { int layer; };
+  }
+
+  namespace ogg {
+    class Track : public media::Track {
+    public:
+      int kind () const override    { return 3; }
+    };
+
+    namespace flac {
+      class Track : public ogg::Track {
+      public:
+        int kind () const override  { return 4; }
+      };
+    }
+  }
+
+  namespace flac {
+    class Track : public media::Track {
+    public:
+      int kind () const override    { return 5; }
+    };
+
+    struct Header { int blocks; };
+  }
+
+  inline int frames_of (const mpeg::Track& track)   { return track.frames () + track.length (); }
+  inline int kind_of   (const Track& track)         { return track.kind (); }
+
+  inline ogg::flac::Track* new_ogg_flac ()          { return new ogg::flac::Track; }
+}

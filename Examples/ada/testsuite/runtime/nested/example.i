@@ -14,3 +14,7 @@
 %rename (as_reading)   Dial::operator ::Reading;
 
 %include "example.h"
+
+// A list of a structure which is nested in a class, and has a member of an enumeration of it.
+
+%template (Events) Listing<Timeline::Event>;

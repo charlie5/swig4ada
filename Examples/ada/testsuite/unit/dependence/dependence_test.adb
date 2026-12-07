@@ -333,6 +333,31 @@ begin
    end a_ring_through_a_variable;
 
 
+
+   a_ring_through_another_kind_of_type :     -- class Frame { enum Kind {...};  struct Event { Kind kind; };  void set (const List<Event>&); };
+   declare
+      Frame : constant a_Class := new_Class ("Frame");
+      List  : constant a_Class := new_Class ("List");
+      Event : constant a_Class := new_Class ("Event");
+      Asker : constant a_Class := new_Class ("Asker");
+      Apart : constant a_Class := new_Class ("Apart");
+   begin
+      the_Dependence.clear;
+
+      takes (Frame, List .Pointer);
+      takes (List,  Event.Pointer);
+      holds (Event, Frame.Level);         -- A member of a type which is no class, and which the frame declares.
+      takes (Asker, Frame.Level);
+      holds (Apart, Int);
+
+      check (    leads_to (Event, Frame),                                     "a class leads to one which declares the type of a member of it, whatever kind of type that is");
+      check (    leads_to (Asker, Frame),                                     "as does one which takes such a type");
+      check (    leads_to (Frame, Frame),                                     "so a ring of three which closes through such a member is seen");
+      check (    is_mutually_dependent (Frame, List.Pointer),                 "and the first of them has a limited view of the second");
+      check (not leads_to (Apart, Frame),                                     "a member of a type which no class declares leads nowhere");
+   end a_ring_through_another_kind_of_type;
+
+
    what_a_package_is_made_of :
    declare
       Origin   : constant a_Class := new_Class ("Origin");       -- The package which is asked for.

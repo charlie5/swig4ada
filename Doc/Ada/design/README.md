@@ -7,9 +7,9 @@ grep -rn '<function or construct>' Doc/Ada/design
 ```
 
 - `generated-output.md` — the family of specs, packages, naming, overloads, limited views, imported modules, warnings, pointer and guard packages, and the comparison with `g++ -fdump-ada-spec`.
-- `generated-output-2.md` — what follows it: a declaration which has the name of its module, or of a package of Ada.
+- `generated-output-2.md` — what follows it: a declaration which has the name of its module, or of a package of Ada, and a ring of packages which closes through a type that is no class.
 - `classes-and-layout.md` — classes which C++ constructs, constructors and destructors, base classes, the layout engine and its checks, bit-fields, hidden and nested members.
-- `classes-and-layout-2.md` — what follows it: a class whose layout is not known, which C++ alone makes, and a class whose base declares its constructors protected.
+- `classes-and-layout-2.md` — what follows it: a class whose layout is not known, which C++ alone makes, a class whose base declares its constructors protected, classes of one name in several namespaces, and static functions which are protected or private.
 - `virtual-functions.md` — vtable places and place holders, overriding, `using` declarations, virtual bases, abstract classes, directors.
 - `virtual-functions-2.md` — what follows it: a place which a name holds, and a private function of the second base.
 - `types-and-templates.md` — registration, `demand_c_Type_for`, typedefs, template instances, pointers to members, arrays, references.

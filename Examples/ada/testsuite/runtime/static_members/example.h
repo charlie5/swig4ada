@@ -119,3 +119,22 @@ public:
   static const Token none;
   static Token       pair [2];
 };
+
+
+/* Static member functions which are protected, as a class has for those which are derived from it ('static
+   ByteVectorList parseData (const Atom*, const ByteVector&, int expectedFlags = -1, bool freeForm = false);', of the
+   factory of items of TagLib). One which is overloaded, or has default arguments, has a function of the wrapper for
+   each of its forms, as one which is public has. One which is private cannot be called from outside its class, and
+   is left out: 'folded' is the first function of the class, and 'sum' follows one which is bound. */
+
+class Parser {
+  static int folded (int a)                                       { return -a; }
+public:
+  static int open_parse (int a, int flags = -1)                   { return a + flags; }
+protected:
+  static int parse  (int a, int flags = -1, bool wide = false)    { return a + flags + (wide ? 100 : 0); }
+  static int scaled (int a)                                       { return 2 * a; }
+  static int scaled (int a, int b)                                { return 2 * (a + b); }
+private:
+  static int sum (int a, int b)                                   { return a + b; }
+};

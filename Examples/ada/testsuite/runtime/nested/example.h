@@ -246,3 +246,43 @@ inline int    pedal_clutch (Pedal::Clutch c)   { return (int) c; }
 struct Clutch { double plate;   double spring; };
 
 inline double clutch_sum   (Clutch* c)         { return c->plate + c->spring; }
+
+
+/* A ring of three packages which closes through an enumeration: a class has functions which take a list of a structure
+   that is nested in it, the list holds and takes the structure, and the structure has a member of an enumeration of the
+   class ('SynchedEventList' of 'EventTimingCodesFrame', a 'TagLib::List' of its 'SynchedEvent', which has an
+   'EventType'). The class has a limited view of the list. */
+
+template <class T>
+class Listing {
+  T   items [4];
+  int count;
+public:
+  Listing () : count (0) {}
+  void     add  (const T& item)     { if (count < 4) items [count++] = item; }
+  const T& item (int index) const   { return items [index]; }
+  int      size () const            { return count; }
+};
+
+class Timeline {
+public:
+  enum Kind { Start = 1, Stop = 2 };
+  struct Event { int time;   Kind kind; };
+  typedef Listing<Event> Events;
+
+  int offset;
+  Timeline () : offset (5) {}
+
+  void fill (Events* events) const
+  {
+    Event stop = { offset, Stop };
+    events->add (stop);
+  }
+
+  int stops (const Events& events) const
+  {
+    int found = 0;
+    for (int i = 0; i < events.size (); ++i)   if (events.item (i).kind == Stop) ++found;
+    return found;
+  }
+};

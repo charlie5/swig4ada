@@ -2334,7 +2334,7 @@ begin
       run ("callbacks");           -- Functions of Ada which C++ calls.
       run ("arrays");              -- Arrays and pointers, the other standard types, and variables.
       run ("constants");           -- Constants and enumerations of every kind.
-      run ("static_members");      -- Static member variables of classes.
+      run ("static_members");      -- Static member variables of classes, and protected static functions.
       run ("layouts");             -- Unions, bit-fields and structures within structures.
       run ("strings");             -- Strings of the C++ standard library.
       run ("directives");          -- Directives which change a binding.
@@ -2377,9 +2377,10 @@ begin
          pass_over ("pugixml", absent => "pugixml");
       end if;
 
-      --  Likewise TagLib, from the headers of its core: classes each of which holds the pointer to its
-      --  implementation, as a smart pointer of a private class. Its tester writes a wave file, reads, tags and
-      --  saves it, and has TagLib call a resolver of the types of files which is declared in Ada.
+      --  Likewise TagLib, from all of its headers: classes each of which holds the pointer to its implementation,
+      --  as a smart pointer of a private class, and a file, a tag and properties of one name for every format, each
+      --  in a namespace of its own. Its tester writes a wave file, reads, tags and saves it, has TagLib call a
+      --  resolver of the types of files which is declared in Ada, and opens the file as the class of its format.
       --
       if ada.Directories.exists ("/usr/include/taglib/fileref.h")
       then

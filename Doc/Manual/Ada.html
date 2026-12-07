@@ -1081,6 +1081,8 @@ A private member function is not bound: where it is virtual its place among the 
 functions is kept, and a call of the function which it overrides dispatches to it.
 A static member function is a function of the package with no <tt>Self</tt>, and a
 static member variable is a variable of the package.
+A protected static function is bound as a public one is, each of its forms where it is
+overloaded or has default arguments, and a private one is not bound.
 A function of a class with virtual functions which takes an object of that class by value
 (<tt>int joined (Ring other)</tt>, or a constructor <tt>Ring (Ring other, int more)</tt>)
 takes the class-wide type, <tt>other : in shapes.Ring.Item'Class</tt>: it is given an
@@ -1678,6 +1680,19 @@ So are a function of C and the member which an <tt>%extend</tt> with no body mak
 Namespaces are not reflected in the package names: a class <tt>geometry::Box</tt> is
 the package <tt>shapes.Box</tt>.
 The names which are imported from C++ take account of them.
+Where two classes of a module have one name, each in a namespace of its own, each is named
+after its namespace: <tt>media::mpeg::Track</tt> and <tt>media::ogg::Track</tt> are the
+packages <tt>shapes.mpeg_Track</tt> and <tt>shapes.ogg_Track</tt>.
+One which is declared outside all of the others keeps the name
+(<tt>media::Track</tt> is <tt>shapes.Track</tt>), and one whose namespace has the name of
+another is named after the namespace around it too (<tt>media::ogg::flac::Track</tt> is
+<tt>shapes.ogg_flac_Track</tt>, beside the <tt>shapes.flac_Track</tt> of
+<tt>media::flac::Track</tt>).
+Two names which differ only by case are one name.
+The names do not depend on the order of the headers, and no <tt>%rename</tt> is needed;
+one which the interface file gives is the name of its class, as ever.
+A typedef of a name which another type has is not named so: the later one of the two has
+a number (<tt>shapes.Track_2</tt>).
 A typedef which a <tt>using</tt> declaration brings into another namespace, or which a class
 template declares, is followed to the type which it stands for.
 </p>

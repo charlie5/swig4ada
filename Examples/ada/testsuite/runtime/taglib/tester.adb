@@ -10,6 +10,13 @@ with
      taglib.Tag,
      taglib.AudioProperties,
      taglib.File,
+     taglib.WAV_File,
+     taglib.Info_Tag,
+     taglib.ID3v2_Tag,
+     taglib.ID3v2_Header,
+     taglib.FrameList,
+     taglib.XiphComment,
+     taglib.MP4_Item,
 
      Counting,
 
@@ -21,9 +28,11 @@ with
 
 procedure Tester
 --
---  A binding to TagLib, made from its own headers: a library of classes, most of which hold the pointer to their
+--  A binding to TagLib, made from all of its headers: a library of classes, most of which hold the pointer to their
 --  implementation which C++ calls a 'pimpl'. A wave file is written, opened by a handle which is a value, read,
---  tagged and saved, and opened again, with a resolver of the types of files which is declared in Ada.
+--  tagged and saved, and opened again, with a resolver of the types of files which is declared in Ada. It is then
+--  opened as the class of its format: each format has a file, a tag and properties of its own, which TagLib names
+--  alike in the namespace of the format, and which the binding names after that namespace.
 --
 is
    use swig.std_Strings,
@@ -200,6 +209,72 @@ begin
       taglib.FileRef.destruct (the_File);
       free (Name);
    end reading_again;
+
+   the_class_of_its_format :
+   declare
+      use type taglib.FrameList.Pointer;
+
+      Name       : chars_ptr                    := new_String (to_Ada (Wave));
+      the_File   : aliased taglib.WAV_File.Item := taglib.WAV_File.construct (Name);
+      the_Frames : taglib.FrameList.Pointer;
+      Title      : aliased Text.Item;
+   begin
+      --  'TagLib::RIFF::WAV::File' is one of twenty-five classes which TagLib names 'File', each in the namespace of its
+      --  format, and is 'WAV_File': the one which is declared outside the others, 'TagLib::File', is 'File'. Its two
+      --  tags are of 'TagLib::RIFF::Info::Tag' and 'TagLib::ID3v2::Tag', which are 'Info_Tag' and 'ID3v2_Tag', beside
+      --  the 'Tag' of 'TagLib::Tag'. (Until 2026-12-06 the core's error ended the run on the second class of a name.)
+      --
+      check (         taglib.File    .isValid     (the_File'Access) /= 0
+             and then taglib.WAV_File.hasID3v2Tag (the_File'Access) /= 0
+             and then taglib.WAV_File.hasInfoTag  (the_File'Access) /= 0,  "the file is opened as the class of its format, which is named after its namespace, and has the two tags which were saved");
+
+      taglib.Info_Tag.title (taglib.WAV_File.InfoTag (the_File'Access).all, Title'unchecked_Access);
+      check (+Title = "Silence",                                           "the one is of a class which is named 'Tag' in a namespace of its own");
+
+      the_Frames := taglib.ID3v2_Tag.frameList (taglib.WAV_File.ID3v2Tag (the_File'Access));
+      check (the_Frames /= null and then taglib.FrameList.size (the_Frames.all) = 4,
+                                                                           "the other has a list of pointers to its frames, an instance which the interface names as the library does");
+      check (taglib.ID3v2_Header.majorVersion (taglib.ID3v2_Tag.header (taglib.WAV_File.ID3v2Tag (the_File'Access)).all) = 4,
+                                                                           "and a header, which is one of two classes of that name");
+      Text.destruct (Title);
+      taglib.WAV_File.destruct_0 (the_File);
+      free (Name);
+   end the_class_of_its_format;
+
+   other_formats :
+   declare
+      Key_Text    : chars_ptr                       := new_String ("TITLE");
+      Value_Text  : chars_ptr                       := new_String ("Stille");
+      Key         : aliased Text.Item               := Text.construct (Key_Text);
+      Value       : aliased Text.Item               := Text.construct (Value_Text);
+      the_Comment : aliased taglib.XiphComment.Item := taglib.XiphComment.construct;
+      the_Item    : aliased taglib.MP4_Item.Item    := taglib.MP4_Item.construct (interfaces.C.int'(7));
+      Title       : aliased Text.Item;
+      Genre       : aliased Text.Item;
+   begin
+      free (Key_Text);
+      free (Value_Text);
+
+      taglib.XiphComment.addField (the_Comment, Key'unchecked_Access, Value'unchecked_Access);
+      taglib.XiphComment.title    (the_Comment, Title'unchecked_Access);
+
+      check (         taglib.XiphComment.fieldCount (the_Comment'Access) = 1
+             and then taglib.XiphComment.contains   (the_Comment'Access, Key'unchecked_Access) /= 0
+             and then +Title = "Stille",                                   "a tag of another format is declared in Ada, and given a field");
+
+      check (         taglib.MP4_Item.isValid (the_Item) /= 0
+             and then taglib.MP4_Item.toInt   (the_Item)  = 7,             "an item of a third is made of a number, of a class which a fourth has by the same name");
+
+      taglib.Binding.genre (0, Genre'unchecked_Access);
+      check (+Genre = "Blues" and taglib.Binding.genreIndex (Genre'unchecked_Access) = 0,
+                                                                           "and the functions of a namespace of the library are functions of the binding");
+      Text.destruct (Genre);
+      Text.destruct (Title);
+      taglib.MP4_Item.destruct (the_Item);
+      taglib.XiphComment.destruct_0 (the_Comment);
+      Text.destruct (Value);
+      Text.destruct (Key);
+   end other_formats;
 
    taglib.Binding.remove_file (Wave'unchecked_Access);
    destruct (Wave);

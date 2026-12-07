@@ -8,6 +8,7 @@ with
      static_members.int_Ledger,
      static_members.Stamp,
      static_members.Token,
+     static_members.Parser,
 
      interfaces.C.Strings,
      swig,
@@ -18,7 +19,8 @@ with
 procedure Tester
 --
 --  Static member variables: of each kind of type, constants,
---  and in classes of several kinds.
+--  and in classes of several kinds. And static member functions
+--  which are protected.
 --
 is
    use static_members,
@@ -105,6 +107,24 @@ begin
                                                                     "a class with constructors has a static member of its own class");
       check (Token.pair (0).value = 7 and Token.pair (1).value = 8, "and an array of them");
    end members_of_their_own_Class;
+
+   protected_static_functions :
+   begin
+      --  'Parser' has static functions which are protected: one with two default arguments, and one which is overloaded.
+      --  Each form has its own function of the wrapper. (Until 2026-12-06 the core gave a protected static function no
+      --  symbol, so the forms of one had the one name: the spec declared each form, and each imported the function of
+      --  the wrapper for the first, which read arguments that the caller had not given. A private one was declared
+      --  too, and imported whichever function of the wrapper was made before it: 'folded' called the function which
+      --  frees a 'Parser'. Found by the factory of items of TagLib.)
+      --
+      check (         Parser.parse (5, 2, 1) = 107
+             and then Parser.parse (5, 2)    = 7
+             and then Parser.parse (5)       = 4,                   "each form of a protected static function with default arguments calls it with the arguments which it has");
+
+      check (Parser.scaled (5) = 10 and Parser.scaled (5, 6) = 22,  "as does each of two protected static functions of one name");
+      check (Parser.open_parse (5) = 4 and Parser.open_parse (5, 3) = 8,
+                                                                    "and each form of one which is public, as before");
+   end protected_static_functions;
 
    finish;
 end Tester;

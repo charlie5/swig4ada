@@ -17,6 +17,9 @@ with
      nested.Clutch,
      nested.Sorter,
      nested.Report,
+     nested.Timeline,
+     nested.Event,
+     nested.Events,
 
      swig,
 
@@ -37,7 +40,8 @@ is
        Checks;
 
    use type Engine.State,
-            Sorter.Fault;
+            Sorter.Fault,
+            Timeline.Kind;
 
    the_Engine : aliased Engine.Item := Engine.construct;
 begin
@@ -233,6 +237,27 @@ begin
       check (clutch_sum (the_Clutch'unchecked_Access) = 6.5,                 "a class which is used ahead of its definition, by the name of an enumeration of another class, is the class");
       check (pedal_clutch (Pedal.Down) = 6,                        "and the enumeration is an enumeration still");
    end a_class_used_ahead_by_the_name_of_a_type_of_another;
+
+   a_ring_of_three :
+   declare
+      the_Timeline : aliased Timeline.Item := Timeline.construct;
+      the_Events   : aliased Events  .Item := Events  .construct;
+      the_Start    : aliased Event   .Item := (time => 1,   kind => Timeline.Start);
+   begin
+      --  'Timeline' takes a pointer to 'Events', a list of its 'Event', which holds and takes 'Event', which has a
+      --  member of the enumeration 'Kind' of 'Timeline'. (Until 2026-12-06 a ring was looked for through the classes
+      --  which a package needs the whole of, and not through an enumeration which a class declares: each of the three
+      --  was given the whole of the next, and none of the specs compiled. Found by the frames of TagLib.)
+      --
+      Events  .add  (the_Events,   the_Start 'unchecked_Access);
+      Timeline.fill (the_Timeline, the_Events'Access);
+
+      check (Events.size (the_Events) = 2,                         "a class fills a list of a structure which is nested in it, of which it has a limited view");
+      check (Timeline.stops (the_Timeline, the_Events'Access) = 1, "and reads it");
+      check (         Events.the_item (the_Events, 0).kind = Timeline.Start
+             and then Events.the_item (the_Events, 1).kind = Timeline.Stop
+             and then Events.the_item (the_Events, 1).time = 5,    "whose members are of an enumeration of the class");
+   end a_ring_of_three;
 
    finish;
 end Tester;

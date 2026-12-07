@@ -5,7 +5,14 @@ with
      namespaces.Figure,
      namespaces.Box,
      namespaces.Box.Guards,
-     namespaces.Part_2,
+     namespaces.shown_Part,
+     namespaces.Track,
+     namespaces.mpeg_Track,
+     namespaces.ogg_Track,
+     namespaces.flac_Track,
+     namespaces.ogg_flac_Track,
+     namespaces.mpeg_Header,
+     namespaces.flac_Header,
      namespaces.Tag,
      namespaces.Label,
      namespaces.Bay,
@@ -68,16 +75,17 @@ begin
    two_types_of_one_Name :
    declare
       use interfaces.C.Strings;
-      use type Part_2.Pointer;
+      use type shown_Part.Pointer;
 
-      First   : aliased Part_2.Item          := (n => 3, w => 0.5);
-      Second  : aliased Part_2.Item          := (n => 9, w => 1.5);
-      Parts   : aliased Part_2.Pointer_Array := [First'unchecked_Access, Second'unchecked_Access];
+      First   : aliased shown_Part.Item          := (n => 3, w => 0.5);
+      Second  : aliased shown_Part.Item          := (n => 9, w => 1.5);
+      Parts   : aliased shown_Part.Pointer_Array := [First'unchecked_Access, Second'unchecked_Access];
       Numbers : aliased Label_2_array        := [4, 5, 6];
       Labels  : aliased Label.Item_Array     := [new_String ("one"), new_String ("two"), null_Ptr];
       the_Tag : aliased Tag.Item;
    begin
-      --  'hidden::Part' is declared and never shown, and 'shown::Part' is defined: the second is 'Part_2'. 'Tag::Label'
+      --  'hidden::Part' is declared and never shown, and 'shown::Part' is defined: each is named after its namespace,
+      --  and the second is 'shown_Part' (which was 'Part_2' until 2026-12-06, the second of the name). 'Tag::Label'
       --  is an 'int', where '::Label' is a string: the second is 'Label_2'. (Until 2026-11-28 the array and the pointers
       --  of the second of two such types were sought by the name which they share with those of the first, and were
       --  given no Ada type: 'second_of', 'next_part' and 'number_at' were each left out, with a warning of a type which
@@ -92,13 +100,13 @@ begin
 
       --  The function which frees an object of the second takes a pointer of that class. (Until 2026-12-05 the pointer
       --  of a class was sought by its name where its 'delete' was made, which is that of the first of two classes of
-      --  one name: 'Part_2.delete' took a pointer to 'hidden::Part', which no program has.)
+      --  one name: 'shown_Part.delete' took a pointer to 'hidden::Part', which no program has.)
       --
       declare
-         the_Part : constant Part_2.Pointer := new_part (12);
+         the_Part : constant shown_Part.Pointer := new_part (12);
       begin
          check (the_Part.n = 12,                             "an object of the second of two classes of one name, which C++ allocates");
-         Part_2.delete (the_Part);     -- Which the sanitizer checks.
+         shown_Part.delete (the_Part);     -- Which the sanitizer checks.
       end;
 
       check (number_at (Numbers (0)'unchecked_Access, 2) = 6,     "a pointer to a typedef of a class which has the name of one outside it");
@@ -111,6 +119,43 @@ begin
       Free (Labels (0));
       Free (Labels (1));
    end two_types_of_one_Name;
+
+   classes_of_one_Name :
+   declare
+      the_Track  : aliased  Track     .Item       := Track     .construct;
+      the_Mpeg   : aliased  mpeg_Track.Item       := mpeg_Track.construct;
+      the_Ogg    : aliased  ogg_Track .Item       := ogg_Track .construct;
+      the_Flac   : aliased  flac_Track.Item       := flac_Track.construct;
+      the_Nested : constant ogg_flac_Track.Pointer := new_ogg_flac;
+      the_Layers : constant mpeg_Header.Item      := (layer  => 3);
+      the_Blocks : constant flac_Header.Item      := (blocks => 4);
+   begin
+      --  Five classes are named 'Track', each in a namespace of its own. The one which is declared outside the others,
+      --  'media::Track', is 'Track', and each of the others is named after its namespace: 'mpeg_Track', 'ogg_Track'
+      --  and 'flac_Track', and 'ogg_flac_Track' for the one of 'media::ogg::flac', as 'flac_Track' is that of
+      --  'media::flac'. Neither 'Header' is declared outside the other, so each is named after its namespace. (Until
+      --  2026-12-06 the core's error ended the run on the second class of a name, and the packages were numbered in
+      --  the order of their declaration: 'Track_2' to 'Track_5'. Found by the files, the tags and the properties of
+      --  TagLib, which has a class of each for every format.)
+      --
+      check (         kind_of (the_Track'unchecked_Access) = 1
+             and then kind_of (the_Mpeg 'unchecked_Access) = 2
+             and then kind_of (the_Ogg  'unchecked_Access) = 3
+             and then kind_of (the_Flac 'unchecked_Access) = 5,   "each class of one name is a package which is named after its namespace, and C++ dispatches to its function");
+
+      check (kind_of (Track.Pointer (the_Nested)) = 4,            "one of a namespace within another is named after the two, where the inner one alone names another class");
+
+      check (frames_of (the_Mpeg'unchecked_Access) = 30,          "a class which is declared ahead of its definition is the one package, which a function takes");
+      check (mpeg_Track.frames (the_Mpeg'Access) = 20,            "and its own function is called");
+
+      check (the_Layers.layer = 3 and the_Blocks.blocks = 4,      "two structures of one name, neither of which is declared outside the other, are each named after their namespace");
+
+      ogg_flac_Track.delete (the_Nested);
+      flac_Track.destruct_0 (the_Flac);
+      ogg_Track .destruct_0 (the_Ogg);
+      mpeg_Track.destruct_0 (the_Mpeg);
+      Track     .destruct_0 (the_Track);
+   end classes_of_one_Name;
 
    a_member_named_as_its_Namespace :
    declare

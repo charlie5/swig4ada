@@ -1,21 +1,99 @@
-tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ByteVector)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::ByteVector,TagLib::String)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::MP4::Atom)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ID3v2::EventTimingCodesFrame::SynchedEvent)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::ID3v2::EventTimingCodesFrame::SynchedEvent)>', which is not known.
 tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::Variant)>::ConstIterator', which is not known.
-tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::StringList)>::Iterator', which is not known.
-tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::Variant)>::Iterator', which is not known.
-tpropertymap.h: Warning 861: Unable to bind the type 'TagLib::PropertyMap::Iterator', which is not known.
 tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,TagLib::Variant)>)>', which is not known.
-tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::String)>::Iterator', which is not known.
-tstring.h: Warning 861: Unable to bind the type 'TagLib::String::Iterator', which is not known.
-tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::StringList)>::ConstIterator', which is not known.
-tstring.h: Warning 861: Unable to bind the type 'TagLib::String::ConstIterator', which is not known.
-tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ByteVector)>::Iterator', which is not known.
-tag.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::VariantMap)>', which is not known.
-tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::ByteVector)>', which is not known.
-tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,TagLib::StringList)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ID3v2::SynchronizedLyricsFrame::SynchedText)>::ConstIterator', which is not known.
 tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::String)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::MP4::AtomData)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::String)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::ByteVector,TagLib::String)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ASF::Attribute)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::List<(TagLib::ASF::Attribute)>)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,TagLib::MP4::Item)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::Matroska::Element)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::Chapter)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::Matroska::Chapter::Display)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::Chapter::Display)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::Matroska::AttachedFile)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::FLAC::Picture)>::Iterator', which is not known.
+tstring.h: Warning 861: Unable to bind the type 'TagLib::String::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::MP4::Chapter)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::MP4::AtomData)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::String)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::Chapter)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::SimpleTag)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::MP4::Item)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::ChapterEdition)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::Matroska::SimpleTag)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ID3v2::RelativeVolumeFrame::ChannelType)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,TagLib::APE::Item)>)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,TagLib::StringList)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::MP4::Chapter)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(q(const).TagLib::String,TagLib::APE::Item)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(p.TagLib::FLAC::Picture)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::StringList)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::StringList)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ID3v2::SynchronizedLyricsFrame::SynchedText)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::Matroska::Chapter)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::Map<(TagLib::String,TagLib::Variant)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::Matroska::Element)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::ChapterEdition)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::ID3v2::RelativeVolumeFrame::ChannelType)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ByteVector)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::MP4::CoverArt)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::MP4::Chapter)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::FLAC::Picture)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::String)>::Iterator', which is not known.
+tstring.h: Warning 861: Unable to bind the type 'TagLib::String::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,int)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::List<(TagLib::ASF::Attribute)>)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::ByteVector)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(q(const).TagLib::String,TagLib::APE::Item)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::ByteVector,TagLib::List<(p.TagLib::ID3v2::Frame)>)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ByteVector)>::ConstIterator', which is not known.
+tpropertymap.h: Warning 861: Unable to bind the type 'TagLib::PropertyMap::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(int)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::MP4::CoverArt)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ID3v2::RelativeVolumeFrame::ChannelType)>::Iterator', which is not known.
 tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::String)>', which is not known.
-tvariant.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Variant)>', which is not known.
-tvariant.h: Warning 861: Unable to bind the type 'TagLib::VariantList', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(int)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::MP4::AtomData)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,int)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,TagLib::List<(TagLib::ASF::Attribute)>)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(p.TagLib::ID3v2::Frame)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::Variant)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::ASF::Attribute)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::ByteVector,TagLib::String)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::Variant)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::ByteVector,TagLib::List<(p.TagLib::ID3v2::Frame)>)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(p.TagLib::Matroska::Element)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::Ogg::Page)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::Matroska::ChapterEdition)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::AttachedFile)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(p.TagLib::Ogg::Page)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Map<(TagLib::String,TagLib::Variant)>)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::MP4::Atom)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,TagLib::String)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::Chapter::Display)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Map<(TagLib::String,TagLib::Variant)>)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::AttachedFile)>::Iterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::ByteVector,TagLib::List<(p.TagLib::ID3v2::Frame)>)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::ID3v2::Frame)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ID3v2::EventTimingCodesFrame::SynchedEvent)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Variant)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::ID3v2::SynchronizedLyricsFrame::SynchedText)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(p.TagLib::MP4::Atom)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(int)>::ConstIterator', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'TagLib::Map<(TagLib::String,TagLib::MP4::Item)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::ASF::Attribute)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::Ogg::Page)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'std::initializer_list<(TagLib::MP4::CoverArt)>', which is not known.
+tmap.h: Warning 861: Unable to bind the type 'std::initializer_list<(std::pair<(q(const).TagLib::String,int)>)>', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(p.TagLib::ID3v2::Frame)>::ConstIterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Matroska::SimpleTag)>::Iterator', which is not known.
+tlist.h: Warning 861: Unable to bind the type 'TagLib::List<(TagLib::Variant)>::ConstIterator', which is not known.
 tstring.h: Warning 861: Unable to bind the function 'begin' of class 'String', as one of its types is not known.
 tstring.h: Warning 861: Unable to bind the function 'cbegin' of class 'String', as one of its types is not known.
 tstring.h: Warning 861: Unable to bind the function 'a_end' of class 'String', as one of its types is not known.
@@ -46,9 +124,6 @@ tlist.h: Warning 861: Unable to bind the function 'find' of class 'ByteVectorLis
 tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'ByteVectorList_base', as one of its types is not known.
 tlist.h: Warning 861: Unable to bind the function 'erase' of class 'ByteVectorList_base', as one of its types is not known.
 tbytevectorlist.h: Warning 861: Unable to bind the function 'construct' of class 'ByteVectorList', as one of its types is not known.
-tvariant.h: Warning 861: Unable to bind the function 'construct' of class 'Variant', as one of its types is not known.
-tvariant.h: Warning 861: Unable to bind the function 'toList' of class 'Variant', as one of its types is not known.
-tvariant.h: Warning 861: Unable to bind the function 'toList' of class 'Variant', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'construct' of class 'VariantMap', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'begin' of class 'VariantMap', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'VariantMap', as one of its types is not known.
@@ -56,6 +131,15 @@ tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'VariantMap', 
 tmap.h: Warning 861: Unable to bind the function 'cend' of class 'VariantMap', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'find' of class 'VariantMap', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'erase' of class 'VariantMap', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'VariantList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'VariantList', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'construct' of class 'SimplePropertyMap', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'begin' of class 'SimplePropertyMap', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'SimplePropertyMap', as one of its types is not known.
@@ -64,9 +148,207 @@ tmap.h: Warning 861: Unable to bind the function 'cend' of class 'SimpleProperty
 tmap.h: Warning 861: Unable to bind the function 'find' of class 'SimplePropertyMap', as one of its types is not known.
 tmap.h: Warning 861: Unable to bind the function 'erase' of class 'SimplePropertyMap', as one of its types is not known.
 tpropertymap.h: Warning 861: Unable to bind the function 'find' of class 'PropertyMap', as one of its types is not known.
-tag.h: Warning 861: Unable to bind the function 'complexProperties' of class 'Tag', as one of its types is not known.
-tag.h: Warning 861: Unable to bind the virtual function 'setComplexProperties' of class 'Tag', as one of its types is not known. 'unbound_virtual_5' holds its place.
-tfile.h: Warning 861: Unable to bind the function 'complexProperties' of class 'File', as one of its types is not known.
-tfile.h: Warning 861: Unable to bind the virtual function 'setComplexProperties' of class 'File', as one of its types is not known. 'unbound_virtual_5' holds its place.
-fileref.h: Warning 861: Unable to bind the function 'complexProperties' of class 'FileRef', as one of its types is not known.
-fileref.h: Warning 861: Unable to bind the function 'setComplexProperties' of class 'FileRef', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'VariantMapList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'VariantMapList', as one of its types is not known.
+mp4item.h: Warning 861: Unable to bind the function 'construct' of class 'MP4_Item', as Ada cannot tell it from another of its name.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'FrameList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'FrameList', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'construct' of class 'FrameListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'begin' of class 'FrameListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'FrameListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'FrameListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cend' of class 'FrameListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'find' of class 'FrameListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'erase' of class 'FrameListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'construct' of class 'ItemListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'begin' of class 'ItemListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'ItemListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'ItemListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cend' of class 'ItemListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'find' of class 'ItemListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'erase' of class 'ItemListMap', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'AttributeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'AttributeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'AttributeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'AttributeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'AttributeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'AttributeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'AttributeList', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'construct' of class 'AttributeListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'begin' of class 'AttributeListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'AttributeListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'AttributeListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cend' of class 'AttributeListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'find' of class 'AttributeListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'erase' of class 'AttributeListMap', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'SynchedEventList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'SynchedEventList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'SynchedEventList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'SynchedEventList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'SynchedEventList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'SynchedEventList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'SynchedEventList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'PicturePointers', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'PicturePointers', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'construct' of class 'GenreMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'begin' of class 'GenreMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'GenreMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'GenreMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cend' of class 'GenreMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'find' of class 'GenreMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'erase' of class 'GenreMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'construct' of class 'Info_FieldListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'begin' of class 'Info_FieldListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'Info_FieldListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'Info_FieldListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cend' of class 'Info_FieldListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'find' of class 'Info_FieldListMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'erase' of class 'Info_FieldListMap', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'ElementList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'AttachedFileList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'AttachedFileList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'AttachedFileList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'AttachedFileList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'AttachedFileList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'AttachedFileList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'AttachedFileList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'DisplayList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'DisplayList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'DisplayList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'DisplayList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'DisplayList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'DisplayList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'DisplayList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'Matroska_ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'Matroska_ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'Matroska_ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'Matroska_ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'Matroska_ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'Matroska_ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'Matroska_ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'ChapterEditionList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'ChapterEditionList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'ChapterEditionList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'ChapterEditionList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'ChapterEditionList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'ChapterEditionList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'ChapterEditionList', as one of its types is not known.
+matroskatag.h: Warning 862: The base class 'Element' of class 'Matroska_Tag' is ignored, as multiple inheritance is not supported.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'SimpleTagsList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'SimpleTagsList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'SimpleTagsList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'SimpleTagsList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'SimpleTagsList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'SimpleTagsList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'SimpleTagsList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'AtomList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'AtomDataList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'AtomDataList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'AtomDataList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'AtomDataList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'AtomDataList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'AtomDataList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'AtomDataList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'ChapterList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'CoverArtList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'CoverArtList', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'construct' of class 'ItemMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'begin' of class 'ItemMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'ItemMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'ItemMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cend' of class 'ItemMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'find' of class 'ItemMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'erase' of class 'ItemMap', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'PageList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'IntList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'find' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cfind' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'ChannelTypeList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'construct' of class 'SynchedTextList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'begin' of class 'SynchedTextList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cbegin' of class 'SynchedTextList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'a_end' of class 'SynchedTextList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'cend' of class 'SynchedTextList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'insert' of class 'SynchedTextList', as one of its types is not known.
+tlist.h: Warning 861: Unable to bind the function 'erase' of class 'SynchedTextList', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'construct' of class 'KeyConversionMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'begin' of class 'KeyConversionMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cbegin' of class 'KeyConversionMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'a_end' of class 'KeyConversionMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'cend' of class 'KeyConversionMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'find' of class 'KeyConversionMap', as one of its types is not known.
+tmap.h: Warning 861: Unable to bind the function 'erase' of class 'KeyConversionMap', as one of its types is not known.

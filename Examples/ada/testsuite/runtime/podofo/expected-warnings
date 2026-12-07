@@ -1,7 +1,4 @@
-InputStream.h: Warning 861: Unable to bind the function 'InputStream_ReadChar', as another declaration is bound by that name.
-OutputStream.h: Warning 861: Unable to bind the function 'OutputStream_Flush', as another declaration is bound by that name.
 PdfDataProvider.h: Warning 861: Unable to bind the copy constructor of class 'PoDoFo::PdfDataProvider', which is left to C++ and cannot be made, as the class holds what cannot be copied.
-PdfEncodingMap.h: Warning 861: Unable to bind the function 'PdfEncodingMap_AppendUTF16CodeTo', as another declaration is bound by that name.
 PdfAnnotation_Types.h: Warning 862: The base class 'PdfQuadPointsProvider<(PdfAnnotationLink)>' of class 'PdfAnnotationLink' is not known, and is ignored. The layout of the record does not match that of the class.
 PdfAnnotation_Types.h: Warning 862: The base class 'PdfQuadPointsProvider<(PdfAnnotationTextMarkupBase)>' of class 'PdfAnnotationTextMarkupBase' is not known, and is ignored. The layout of the record does not match that of the class.
 PdfFontMetrics.h: Warning 862: The base class 'std::shared_ptr<(FT_FaceRec_)>' of class 'FreeTypeFacePtr' is not known, and is ignored. The layout of the record does not match that of the class.
@@ -47,7 +44,7 @@ StreamDevice.h: Warning 861: Unable to bind the type 'std::istream', which is no
 PdfPage.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::Rect)>', which is not known.
 PdfInfo.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfDate)>', which is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::ObjectNumSet', which is not known.
-PdfField.h: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
+PdfMetadata.h: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
 PdfXRef.h: Warning 861: Unable to bind the type 'PoDoFo::PdfXRef::ReferenceList', which is not known.
 PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(double)>', which is not known.
 PdfWriter.h: Warning 861: Unable to bind the type 'PoDoFo::PdfXRef', which is not known.
@@ -72,7 +69,6 @@ StreamDevice.h: Warning 861: Unable to bind the type 'std::iostream', which is n
 PdfCharCodeMap.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::codepoint,std::allocator<(PoDoFo::codepoint)>)>', which is not known.
 PdfCharCodeMap.h: Warning 861: Unable to bind the type 'PoDoFo::PdfCharCodeMap::CodeUnitMap', which is not known.
 PdfDictionary.h: Warning 861: Unable to bind the type 'PoDoFo::PdfDictionary::iterator', which is not known.
-PdfXObject.h: Warning 861: Unable to bind the type 'std::type_info', which is not known.
 PdfFilter.h: Warning 861: Unable to bind the type 'std::vector<(p.q(const).PoDoFo::PdfDictionary,std::allocator<(p.q(const).PoDoFo::PdfDictionary)>)>', which is not known.
 PdfArray.h: Warning 861: Unable to bind the type 'PoDoFo::PdfArray::iterator', which is not known.
 PdfFieldChildrenCollection.h: Warning 861: Unable to bind the type 'PoDoFo::PdfFieldChildrenCollectionBase::iterator', which is not known.
@@ -182,11 +178,8 @@ PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of c
 PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.
 PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfFont', as one of its types is not known.
-PdfFont.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFont', as one of its types is not known.
-PdfFont.h: Warning 861: Unable to bind the function 'CreateStandard14' of class 'PdfFont', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the function 'TryScanEncodedString' of class 'PdfFont', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the virtual function 'getDescendantFontObject' of class 'PdfFont', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
-PdfFont.h: Warning 861: Unable to bind the function 'createFontForType' of class 'PdfFont', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the function 'set_m_DynamicCIDMap' of class 'PdfFont', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the function 'm_DynamicCIDMap' of class 'PdfFont', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the function 'set_m_DynamicToUnicodeMap' of class 'PdfFont', as one of its types is not known.
@@ -194,7 +187,6 @@ PdfFont.h: Warning 861: Unable to bind the function 'm_DynamicToUnicodeMap' of c
 PdfResources.h: Warning 861: Unable to bind the function 'GetResourceIterator' of class 'PdfResources', as its type 'PoDoFo::PdfDictionaryIndirectIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
 PdfXObject.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfXObject', as one of its types is not known.
 PdfXObject.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfXObject', as one of its types is not known.
-PdfXObject.h: Warning 861: Unable to bind the function 'tryCreateFromObject' of class 'PdfXObject', as one of its types is not known.
 PdfXObjectForm.h: Warning 862: The base class 'PdfCanvas' of class 'PdfXObjectForm' is ignored, as multiple inheritance is not supported.
 PdfVariantStack.h: Warning 861: Unable to bind the function 'begin' of class 'PdfVariantStack', as one of its types is not known.
 PdfVariantStack.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfVariantStack', as one of its types is not known.
@@ -213,7 +205,6 @@ PdfDate.h: Warning 861: Unable to bind the function 'GetSecondsFromEpoch' of cla
 PdfDate.h: Warning 861: Unable to bind the function 'GetMinutesFromUtc' of class 'PdfDate', as one of its types is not known.
 PdfCharCodeMap.h: Warning 861: Unable to bind the function 'TryGetCodePoints' of class 'PdfCharCodeMap', as one of its types is not known.
 PdfCharCodeMap.h: Warning 861: Unable to bind the function 'TryGetNextCharCode' of class 'PdfCharCodeMap', as one of its types is not known.
-PdfCharCodeMap.h: Warning 861: Unable to bind the function 'tryFindNextCharacterId' of class 'PdfCharCodeMap', as one of its types is not known.
 PdfCharCodeMap.h: Warning 861: Unable to bind the function 'begin' of class 'PdfCharCodeMap', as one of its types is not known.
 PdfCharCodeMap.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfCharCodeMap', as one of its types is not known.
 PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetNextCharCode' of class 'PdfEncodingMap', as one of its types is not known.
@@ -260,24 +251,11 @@ PdfAnnotation.h: Warning 861: Unable to bind the function 'TryCreateFromObject' 
 PdfAnnotation.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfAnnotation', as one of its types is not known.
 PdfAnnotation.h: Warning 861: Unable to bind the function 'GetAppearanceStreams' of class 'PdfAnnotation', as one of its types is not known.
 PdfAnnotation.h: Warning 861: Unable to bind the function 'SetColor' of class 'PdfAnnotation', as one of its types is not known.
-PdfAnnotation.h: Warning 861: Unable to bind the function 'Create' of class 'PdfAnnotation', as one of its types is not known.
-PdfAnnotation.h: Warning 861: Unable to bind the function 'Create' of class 'PdfAnnotation', as one of its types is not known.
-PdfAnnotation.h: Warning 861: Unable to bind the function 'tryCreateFromObject' of class 'PdfAnnotation', as one of its types is not known.
-PdfAnnotation.h: Warning 861: Unable to bind the function 'getAnnotationType' of class 'PdfAnnotation', as one of its types is not known.
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetBorderColor' of class 'PdfAppearanceCharacteristics', as one of its types is not known.
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetBackgroundColor' of class 'PdfAppearanceCharacteristics', as one of its types is not known.
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetAction' of class 'PdfAnnotationActionBase', as one of its types is not known.
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'GetAction' of class 'PdfAnnotationActionBase', as one of its types is not known.
 PdfField.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'Create' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'createField' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'createField' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'linkFieldObjectToParent' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'tryCreateField' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the function 'getFieldType' of class 'PdfField', as one of its types is not known.
 PdfFieldChildrenCollection.h: Warning 861: Unable to bind the function 'begin' of class 'PdfFieldChildrenCollectionBase', as one of its types is not known.
 PdfFieldChildrenCollection.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfFieldChildrenCollectionBase', as one of its types is not known.
 PdfAcroForm.h: Warning 861: Unable to bind the function 'begin' of class 'PdfAcroForm', as one of its types is not known.
@@ -285,8 +263,6 @@ PdfAcroForm.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfAcr
 PdfFontMetrics.h: Warning 862: The member 'm_Data' of class 'PdfFontMetricsBase' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfFontManager.h: Warning 862: The member 'm_cachedQueries' of class 'PdfFontManager' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfFontManager.h: Warning 861: Unable to bind the function 'SetFontConfigWrapper' of class 'PdfFontManager', as one of its types is not known.
-PdfFontManager.h: Warning 861: Unable to bind the function 'ensureInitializedFontConfig' of class 'PdfFontManager', as one of its types is not known.
-PdfFontManager.h: Warning 861: Unable to bind the function 'getFontFace' of class 'PdfFontManager', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'SetCreationDate' of class 'PdfInfo', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'GetCreationDate' of class 'PdfInfo', as one of its types is not known.
 PdfInfo.h: Warning 861: Unable to bind the function 'SetModDate' of class 'PdfInfo', as one of its types is not known.
@@ -332,8 +308,6 @@ PdfAnnotation_Types.h: Warning 861: Unable to bind the function 'SetOpen' of cla
 PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
 PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
 PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'GetBoundingBox' of class 'PdfFontMetricsStandard14', as one of its types is not known.
-PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
-PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
 PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'GetInstance' of class 'PdfFontMetricsStandard14', as one of its types is not known.
 PdfFontMetricsFreetype.h: Warning 862: The member 'm_Data' of class 'PdfFontMetricsFreetype' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfFontMetricsFreetype.h: Warning 861: Unable to bind the function 'FromMetrics' of class 'PdfFontMetricsFreetype', as one of its types is not known.

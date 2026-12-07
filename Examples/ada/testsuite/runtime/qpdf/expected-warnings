@@ -99,7 +99,6 @@ QPDFObjectHandle.hh: Warning 861: Unable to bind the function 'replaceStreamData
 QPDFObjectHandle.hh: Warning 861: Unable to bind the function 'getPageImages' of class 'QPDFObjectHandle', as one of its types is not known.
 QPDFObjectHandle.hh: Warning 861: Unable to bind the function 'construct' of class 'QPDFObjectHandle', as one of its types is not known.
 QPDFObjectHandle.hh: Warning 861: Unable to bind the function 'getObj' of class 'QPDFObjectHandle', as one of its types is not known.
-QPDFObjectHandle.hh: Warning 861: Unable to bind the function 'parseContentStream_data' of class 'QPDFObjectHandle', as one of its types is not known.
 QPDFPageObjectHelper.hh: Warning 861: Unable to bind the function 'forEachXObject' of class 'QPDFPageObjectHelper', as one of its types is not known.
 QPDFPageObjectHelper.hh: Warning 861: Unable to bind the function 'forEachXObject' of class 'QPDFPageObjectHelper', as one of its types is not known.
 QPDFPageObjectHelper.hh: Warning 861: Unable to bind the function 'forEachImage' of class 'QPDFPageObjectHelper', as one of its types is not known.
@@ -118,7 +117,6 @@ JSON.hh: Warning 861: Unable to bind the function 'forEachDictItem' of class 'JS
 JSON.hh: Warning 861: Unable to bind the function 'forEachArrayItem' of class 'JSON', as one of its types is not known.
 JSON.hh: Warning 861: Unable to bind the function 'checkSchema' of class 'JSON', as one of its types is not known.
 JSON.hh: Warning 861: Unable to bind the function 'checkSchema' of class 'JSON', as one of its types is not known.
-JSON.hh: Warning 861: Unable to bind the function 'checkSchemaInternal' of class 'JSON', as one of its types is not known.
 QPDF.hh: Warning 861: Unable to bind the function 'create' of class 'QPDF', as one of its types is not known.
 QPDF.hh: Warning 861: Unable to bind the function 'processFile' of class 'QPDF', as one of its types is not known.
 QPDF.hh: Warning 861: Unable to bind the function 'processFile' of class 'QPDF', as one of its types is not known.
@@ -136,9 +134,6 @@ QPDF.hh: Warning 861: Unable to bind the function 'compute_encryption_key' of cl
 QPDF.hh: Warning 861: Unable to bind the function 'optimize' of class 'QPDF', as one of its types is not known.
 QPDF.hh: Warning 861: Unable to bind the function 'optimize' of class 'QPDF', as one of its types is not known.
 QPDF.hh: Warning 861: Unable to bind the function 'optimize' of class 'QPDF', as one of its types is not known.
-QPDF.hh: Warning 861: Unable to bind the function 'pipeStreamData' of class 'QPDF', as one of its types is not known.
-QPDF.hh: Warning 861: Unable to bind the function 'getKeyForObject' of class 'QPDF', as one of its types is not known.
-QPDF.hh: Warning 861: Unable to bind the function 'decryptStream' of class 'QPDF', as one of its types is not known.
 QPDFTokenizer.hh: Warning 861: Unable to bind the function 'readToken' of class 'QPDFTokenizer', as one of its types is not known.
 QPDFTokenizer.hh: Warning 861: Unable to bind the function 'readToken' of class 'QPDFTokenizer', as one of its types is not known.
 QPDFTokenizer.hh: Warning 861: Unable to bind the function 'readToken' of class 'QPDFTokenizer', as one of its types is not known.
