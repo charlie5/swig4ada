@@ -1,0 +1,130 @@
+/* Classes and an enumeration whose name another declaration of their scope has: a function, a variable or a member.
+   C++ then takes the name alone for that declaration, and the type is named with its keyword ('struct status'), as C
+   names 'struct stat' beside the function 'stat'. A header may name the type with no keyword ahead of the declaration
+   which hides it. (The core takes the keyword off each type of C++, so the name was written alone in the wrapper,
+   which did not compile, in upstream too. Found by 'struct Data Data;' of the 'PdfContent' of PoDoFo 1.1.3.)
+
+   The core gives the later of the two declarations no symbol, with warning 302, so it is not bound: in each section
+   below but the last two that is the function or variable which hides the type. */
+
+#include <vector>
+
+
+/* A structure and a function of one name. */
+
+struct status { int mode;  int links; };
+
+inline int             status      (const char* path, struct status* into)   { into->mode = path ? 7 : 0;  return 0; }
+
+inline struct status   made_status (int mode)                  { struct status s;  s.mode = mode;  s.links = 1;  return s; }
+inline int             mode_of     (const struct status& s)    { return s.mode; }
+inline void            relink      (struct status* s, int n)   { s->links = n; }
+
+
+/* A class which C++ constructs, with virtual functions, and one which is derived from it. */
+
+struct shape
+{
+  shape (int sides) : sides (sides) {}
+  virtual ~shape () {}
+  virtual int area  () const   { return sides; }
+  static  int kinds ()         { return 3; }
+  int sides;
+};
+
+inline int shape (const struct shape& s)   { return s.area (); }
+
+struct square : shape
+{
+  square () : shape (4) {}
+  int area () const override   { return 16; }
+};
+
+inline int area_of (const struct shape& s)   { return s.area (); }
+
+
+/* An abstract class, from which Ada derives a type. */
+
+struct reader
+{
+  reader (int from) : place (from) {}
+  virtual ~reader () {}
+  virtual int next () = 0;
+  int place;
+};
+
+inline int reader  (struct reader& r)              { return r.next (); }
+inline int drained (struct reader& r, int times)   { int total = 0;  while (times-- > 0) total += r.next ();  return total; }
+
+
+/* A structure which is nested in a class, and hidden there by a member of its own name. The functions which are
+   declared ahead of the member name it with no keyword. */
+
+class Content
+{
+public:
+  struct Data { int size;  int kind; };
+
+  Content ()   { Data.size = 10;  Data.kind = 20; }
+
+  const Data&   shown () const   { return Data; }
+  Data*         held  ()         { return &Data; }
+
+  struct Data   taken () const                  { return Data; }
+  void          give  (const struct Data& d)    { Data = d; }
+
+private:
+  struct Data Data;
+};
+
+
+/* A structure of a namespace, and a function of that namespace. */
+
+namespace sys
+{
+  struct clock { int ticks; };
+
+  inline int            clock ()                           { return 42; }
+  inline struct clock   later (struct clock c, int by)     { c.ticks += by;  return c; }
+}
+
+
+/* An enumeration, which is named with no keyword ahead of the variable that hides it. */
+
+enum colour { red, green, blue };
+
+inline int rank_of (colour c)   { return (int) c; }
+
+inline int colour = 4;
+
+inline enum colour following (enum colour c)   { return c == blue ? red : (enum colour) ((int) c + 1); }
+
+
+/* A structure of which an instance of a template of the library is made. */
+
+struct point { int x;  int y; };
+
+inline int point (const struct point& p)                      { return p.x + p.y; }
+inline int total (const std::vector<struct point>& all)       { int t = 0;  for (const auto& p : all) t += p.x + p.y;  return t; }
+
+
+/* A function which is declared ahead of the structure of its name: the function is bound, and the structure, which
+   the core gives no symbol, is known as one that is declared and not defined. */
+
+struct gauge;
+inline int gauge (const struct gauge* g);
+
+struct gauge { int level; };
+
+inline int             gauge  (const struct gauge* g)   { return g->level; }
+inline struct gauge*   raised (int level)               { static struct gauge the;  the.level = level;  return &the; }
+
+
+/* A structure which a keyword alone declares, the interface being shown no more of it, and a function of its name. */
+
+#ifndef SWIG
+struct handle { int number; };
+#endif
+
+inline int              handle (const struct handle* h)   { return h->number; }
+inline struct handle*   opened (int number)               { static struct handle the;  the.number = number;  return &the; }

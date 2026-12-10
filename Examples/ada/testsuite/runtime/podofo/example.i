@@ -40,13 +40,6 @@ using namespace PoDoFo;
 %ignore PoDoFo::PdfSignatureBeacons::PdfSignatureBeacons;
 %ignore PoDoFo::PdfFont::GetSubsetPrefix;
 
-//  A structure which a member of its own name hides ('struct Data Data;'): C++ takes its name, where the wrapper
-//  writes it, for the member. It is left out, with the two operators which give it.
-//
-%ignore PoDoFo::PdfContent::Data;
-%ignore PoDoFo::PdfContent::operator*;
-%ignore PoDoFo::PdfContent::operator->;
-
 %include <podofo/auxiliary/basecompat.h>
 %include <podofo/auxiliary/podofo_config.h>
 %include <podofo/auxiliary/basedefs.h>

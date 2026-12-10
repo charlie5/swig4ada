@@ -1124,6 +1124,18 @@ warning 861, though a class has declared a type of its name: that type is not it
 </p>
 
 <p>
+A class may have the name of a function, a variable or a member of its scope, as C has
+<tt>struct stat</tt> beside the function <tt>stat</tt>, and as a class has a member
+<tt>struct Data Data;</tt> of a structure which it declares.
+C++ takes the name alone for that declaration, and names the class by its keyword; so
+does the wrapper, and the class is bound as any other is. So is an enumeration.
+Of two such declarations SWIG keeps the first, and gives warning 302 for the second,
+which is left out: where the class is declared first, the function or variable of its name
+is not bound; where the function is, it is bound, and the class is an opaque type, used
+through its pointer.
+</p>
+
+<p>
 A friend function which is defined in a class is a function of
 <tt>shapes.Binding</tt>, like any function which is no member.
 A typedef which a class declares, of a number or an enumeration, is a subtype in the

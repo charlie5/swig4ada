@@ -15,6 +15,8 @@ with
      podofo.PdfReference,
      podofo.Provider_of_Reference,
      podofo.PdfColor,
+     podofo.PdfContent,
+     podofo.Data,
      podofo.Rect,
      podofo.nullable_String_ref,
      podofo.string_view,
@@ -341,6 +343,25 @@ begin
                                                                     "a colour is made by the library, of three numbers or of one, and tells what it is");
       PdfColor.delete (Grey);
       PdfColor.delete (Red);
+   end;
+
+   --  What a content stream holds is a structure, 'Data', which is nested in 'PdfContent' and hidden there by the member
+   --  of its own name ('struct Data Data;'), and which the operators of that class give. (Until 2026-12-11 the wrapper
+   --  named it alone, which C++ takes for the member, and did not compile: the interface left it out.)
+   --
+   declare
+      use type podofo.Data.Pointer;
+
+      the_Content : constant PdfContent.Pointer := PdfContent.new_Item;
+      its_Data    : constant Data.Pointer       := PdfContent.dereference (the_Content.all);
+   begin
+      check (         its_Data /= null
+             and then Data.Operator (its_Data).all = Unknown,       "a structure which a member of its own name hides is given by the operator of its class, and read");
+
+      Data.Operator (its_Data).all := w;
+      check (PdfContent.Operator (the_Content.all) = w,             "and is written, as its class then shows");
+
+      PdfContent.delete (the_Content);
    end;
 
    destruct (the_Bytes);

@@ -2351,6 +2351,7 @@ begin
       run ("declaration_order");   -- Classes which are used ahead of their definition, and instances which are named after their use.
       run ("inherited");           -- What a class has from its bases: inherited constructors, places which a base holds, and rings through a base.
       run ("typed_constants");     -- Constants, literals and default arguments whose values depend on the types of C.
+      run ("hidden_names");        -- Classes and an enumeration whose name a function, a variable or a member of their scope hides.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
