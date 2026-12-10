@@ -147,3 +147,53 @@ namespace media {
 
   inline ogg::flac::Track* new_ogg_flac ()          { return new ogg::flac::Track; }
 }
+
+
+
+/* A library which has a typedef of one name in each of its namespaces ('Ogg::FieldListMap' and
+   'RIFF::Info::FieldListMap', of TagLib), and a typedef of a class of another namespace by the name of that class
+   ('Ogg::Vorbis::File', a typedef of 'Vorbis::File'). A typedef is a type of the top package of the module, or a
+   package of it, whichever namespace it is declared in, so it is named as a class is: after its namespace, but for
+   the one which is declared outside the others. A typedef of a class which has the name that the class is bound by
+   declares nothing, whether that is the name which each has in C++ or the one which each is given after its
+   namespace. */
+
+namespace media {
+
+  typedef short Bitrate;
+
+  namespace mpeg { typedef int  Bitrate;   typedef int  Decoder (int);    typedef int  (*Filter) (int);    typedef int  Window [2]; }
+  namespace flac { typedef long Bitrate;   typedef long Decoder (long);   typedef long (*Filter) (long);   typedef long Window [3]; }
+
+  namespace mpeg { typedef media::mpeg::Track Stream; }                        /* Two typedefs of classes, of one name.            */
+  namespace ogg  { typedef media::flac::Track Stream; }
+
+  namespace ogg  { namespace mpeg { typedef media::mpeg::Track Track; } }     /* Of 'mpeg_Track', which it is named as.           */
+
+  typedef depot::Bay Bay;                                                      /* Of 'Bay', which keeps its name, as this one does. */
+
+  inline Bitrate         plain_rate ()                                  { return 128; }
+  inline mpeg::Bitrate   mpeg_rate  ()                                  { return 320; }
+  inline flac::Bitrate   flac_rate  ()                                  { return 1411; }
+
+  inline int             halved  (int  value)                           { return value / 2; }
+  inline long            doubled (long value)                           { return value * 2; }
+
+  inline mpeg::Decoder*  mpeg_decoder ()                                { return &halved; }
+  inline flac::Decoder*  flac_decoder ()                                { return &doubled; }
+  inline mpeg::Filter    halving_filter  ()                             { return &halved; }
+  inline flac::Filter    doubling_filter ()                             { return &doubled; }
+
+  inline int             decoded_mpeg  (mpeg::Decoder* by, int  value)  { return by (value); }
+  inline long            decoded_flac  (flac::Decoder* by, long value)  { return by (value); }
+  inline int             filtered_mpeg (mpeg::Filter   by, int  value)  { return by (value); }
+  inline long            filtered_flac (flac::Filter   by, long value)  { return by (value); }
+
+  inline int             mpeg_width (mpeg::Window* window)              { return (*window) [0] + (*window) [1]; }
+  inline long            flac_width (flac::Window* window)              { return (*window) [0] + (*window) [1] + (*window) [2]; }
+
+  inline int             frames_in (const ogg::mpeg::Track& track)      { return track.frames (); }
+  inline int             frames_of_stream (const mpeg::Stream& stream)  { return stream.frames (); }
+  inline int             kind_of_stream   (const ogg::Stream&  stream)  { return stream.kind (); }
+  inline int             held_in   (const Bay& bay)                     { return bay.depot (); }
+}

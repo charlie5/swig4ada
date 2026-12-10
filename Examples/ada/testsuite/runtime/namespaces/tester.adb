@@ -11,6 +11,8 @@ with
      namespaces.ogg_Track,
      namespaces.flac_Track,
      namespaces.ogg_flac_Track,
+     namespaces.mpeg_Stream,
+     namespaces.ogg_Stream,
      namespaces.mpeg_Header,
      namespaces.flac_Header,
      namespaces.Tag,
@@ -156,6 +158,63 @@ begin
       mpeg_Track.destruct_0 (the_Mpeg);
       Track     .destruct_0 (the_Track);
    end classes_of_one_Name;
+
+   typedefs_of_one_Name :
+   declare
+      the_Mpeg     : aliased  mpeg_Track.Item     := mpeg_Track.construct;
+      the_Flac     : aliased  flac_Track.Item     := flac_Track.construct;
+      mpeg_Frames  : constant mpeg_Stream.Pointer := the_Mpeg'unchecked_Access;
+      ogg_Frames   : constant ogg_Stream .Pointer := the_Flac'unchecked_Access;
+      the_Bay      : aliased  Bay.Item            := Bay.construct;
+      mpeg_Samples : aliased  mpeg_Window         := [3, 4];
+      flac_Samples : aliased  flac_Window         := [5, 6, 7];
+   begin
+      --  Three typedefs are named 'Bitrate'. The one which is declared outside the others, 'media::Bitrate', is
+      --  'Bitrate', and each of the others is named after its namespace, as a class is. Neither 'Decoder', 'Filter'
+      --  nor 'Window' is declared outside the other of its name, so each is named after its namespace. (Until
+      --  2026-12-11 the later of two typedefs of a name was numbered, in the order of the headers: 'Bitrate_2' and
+      --  'Bitrate_3'. Found by the maps of fields of TagLib, 'Ogg::FieldListMap' and 'RIFF::Info::FieldListMap'.)
+      --
+      check (         Bitrate'Size      = short'Size and then plain_rate = 128
+             and then mpeg_Bitrate'Size = int'Size   and then mpeg_rate  = 320
+             and then flac_Bitrate'Size = long'Size  and then flac_rate  = 1411,
+                                                                  "each typedef of one name is named after its namespace, but for the one outside the others");
+
+      --  (Until 2026-12-11 two typedefs of a function, of one name, ended the run: the pointer to each was to be the
+      --  one type of the top package.)
+      --
+      check (         decoded_mpeg (mpeg_decoder, 8) = 4
+             and then decoded_flac (flac_decoder, 8) = 16,        "two typedefs of a function, of one name, are each a pointer which is named after its namespace");
+
+      check (         filtered_mpeg (halving_filter,  10) = 5
+             and then filtered_flac (doubling_filter, 10) = 20,   "and so are two of a pointer to a function");
+
+      check (         mpeg_width (mpeg_Samples'unchecked_Access) = 7
+             and then flac_width (flac_Samples'unchecked_Access) = 18,
+                                                                  "and two of an array, each of its own length");
+
+      --  'media::mpeg::Stream' and 'media::ogg::Stream' are typedefs of two classes: each is a package which is
+      --  named after its namespace, whose types are those of its class.
+      --
+      check (         frames_of_stream (mpeg_Frames) = 20
+             and then kind_of_stream   (ogg_Frames)  = 5,         "two typedefs of classes, of one name, are each a package which is named after its namespace");
+
+      --  'media::ogg::mpeg::Track' is a typedef of 'media::mpeg::Track'. It is named after its namespace, as that
+      --  class is, and so has the name which the class is bound by, 'mpeg_Track': it declares nothing, and the class
+      --  is known by it. (Until 2026-12-11 it was the package 'Track_2'. Found by 'Ogg::Vorbis::File' of TagLib, a
+      --  typedef of 'Vorbis::File'.)
+      --
+      check (frames_in (the_Mpeg'unchecked_Access) = 20,          "a typedef of a class which is named after its namespace, as the class is, declares nothing");
+
+      --  'media::Bay' is a typedef of 'depot::Bay', which no other class has the name of: it declares nothing, and the
+      --  class is 'Bay' still.
+      --
+      check (held_in (the_Bay'unchecked_Access) = 6,              "nor does one of a class by its name, in another namespace, and the class keeps the name");
+
+      Bay       .destruct   (the_Bay);
+      flac_Track.destruct_0 (the_Flac);
+      mpeg_Track.destruct_0 (the_Mpeg);
+   end typedefs_of_one_Name;
 
    a_member_named_as_its_Namespace :
    declare

@@ -13,9 +13,9 @@ with
      podofo.PdfName,
      podofo.PdfString,
      podofo.PdfReference,
+     podofo.Provider_of_Reference,
      podofo.PdfColor,
      podofo.Rect,
-     podofo.nullable_String,
      podofo.nullable_String_ref,
      podofo.string_view,
      podofo.StringStreamDevice,
@@ -35,10 +35,10 @@ with
 
 procedure Tester
 --
---  A binding to PoDoFo, made from the headers of its object model, its documents and its pages. A document is made
---  in storage, with a page; what it says of itself is set and read, as strings which may be absent; objects are made
---  and given to its dictionary; it is written into a string through a device, and read again from that string through
---  a shared pointer to another device. An error of the library, an exception of C++, is recorded.
+--  A binding to PoDoFo, made from all of its headers. A document is made in storage, with a page; what it says of
+--  itself is set and read, as references to strings which may be absent; objects are made by the library and given to
+--  its dictionary; it is written into a string through a device, and read again from that string through a shared
+--  pointer to another device. An error of the library, an exception of C++, is recorded.
 --
 is
    use podofo,
@@ -48,8 +48,8 @@ is
 
    use type podofo.PdfMemDocument.Pointer,
             podofo.PdfPage.Pointer,
-            podofo.nullable_String.Pointer,
             podofo.PdfObject.Pointer,
+            podofo.PdfColor.Pointer,
             interfaces.Integer_64,
             swig.bool;
 
@@ -61,6 +61,14 @@ is
 
    function "+" (the_Text : in String) return std_String
    is (to_std_String (to_C (the_Text)));
+
+
+   function Text_of (the_View : in string_view.Item) return String
+   --
+   --  The characters of a view, which the library returns in place of a string. A view of none may have no address.
+   --
+   is (if string_view.size (the_View) = 0 then ""
+                                          else C_Strings.Value (string_view.data (the_View),  string_view.size (the_View)));
 
 
    --  The keys of the dictionaries, each a view of some characters, which the library takes by reference.
@@ -80,19 +88,21 @@ is
    the_Bytes    : aliased std_String := +"";     -- The document, as a file would hold it.
 
 begin
-   --  Two enumerations of the library. The operators of a page differ by case alone, and a literal of the other has
-   --  the name of a structure of the library, which has a package.
+   --  Two enumerations of the library. The operators of a page differ by case alone, and two literals of the other
+   --  are reserved words of Ada.
    --
    check (         PdfOperator'Enum_Rep (J)     = 2
           and then PdfOperator'Enum_Rep (the_j) = 3
           and then PdfOperator'Enum_Rep (q)     = 9
           and then PdfOperator'Enum_Rep (the_Q) = 10,               "literals of one enumeration which differ by case alone are told apart");
 
-   check (PdfPostScriptTokenType'Enum_Rep (the_Variant) = 2,        "and a literal gives way to a package of its name");
+   check (         PdfDataType'Enum_Rep (the_Array) = 6
+          and then PdfDataType'Enum_Rep (the_Null)  = 8,            "and a literal which is a reserved word of Ada is told from it");
 
    --  A static member of a class with virtual functions, of the class itself.
    --
-   check (to_Ada (PdfName.GetString (PdfName.KeyType'Access).all) = "Type",
+   check (         PdfName.IsNull (PdfName.the_Null) = Yes
+          and then Text_of (PdfName.GetString (PdfName.the_Null)) = "",
                                                                     "a class has a static member of its own class, which is an object of the library");
 
    --  The document, its page and what it says of itself.
@@ -105,13 +115,13 @@ begin
       the_Catalog  : constant access PdfCatalog.Item'Class        := PdfDocument.GetCatalog  (the_Document);
       the_Objects  : constant access PdfIndirectObjectList.Item   := PdfDocument.GetObjects  (the_Document);
 
-      the_Size     : aliased Rect.Item := PdfPage.CreateStandardPageSize (A4);
+      the_Size     : constant Rect.Item := PdfPage.CreateStandardPageSize (A4);
       the_Page     : PdfPage.Pointer;
    begin
       check (the_Document /= null and the_Size.Width in 594.0 .. 596.0 and the_Size.Height in 841.0 .. 843.0,
                                                                     "a document is made by the library, and a static function returns the size of a page as a structure");
 
-      the_Page := PdfPageCollection.CreatePage (the_Pages, the_Size'unchecked_Access);
+      the_Page := PdfPageCollection.CreatePage (the_Pages, A4);
 
       check (         the_Page /= null
              and then PdfPageCollection.GetCount (the_Pages) = 1
@@ -119,61 +129,63 @@ begin
              and then PdfPage.GetRect (the_Page).Height = the_Size.Height,
                                                                     "a page is made in it, which returns its bounds");
 
-      --  A string which may be absent: it is given as a reference which may be none, and returned as a string which may.
+      --  A string which may be absent: it is given as a reference which may be none, and returned as one.
       --
       declare
-         the_Title : aliased PdfString.Item := PdfString.construct (C_Strings.chars_ptr'(Made_text));
-         Given     :         nullable_String_ref.Item;
-         Got       :         nullable_String.Pointer;
+         the_Title : aliased  PdfString.Item           := PdfString.construct (Made'unchecked_Access);
+         Given     : constant nullable_String_ref.Item := nullable_String_ref.construct (the_Title'Access);
       begin
-         Given := nullable_String_ref.construct (PdfString.Pointer'(the_Title'unchecked_Access));
          PdfMetadata.SetTitle (the_Metadata.all, Given);
 
-         Got := PdfMetadata.GetTitle (the_Metadata.all);
+         declare
+            Got : constant nullable_String_ref.Item := PdfMetadata.GetTitle (the_Metadata.all);
+         begin
+            check (         nullable_String_ref.has_value (Got) = Yes
+                   and then Text_of (PdfString.GetString (nullable_String_ref.value (Got).all)) = "Made",
+                                                                    "what a document says of itself is given as a reference which may be absent, and returned as one");
+         end;
 
-         check (         Got /= null
-                and then nullable_String.has_value (Got.all) = Yes
-                and then to_Ada (PdfString.GetString (nullable_String.value (Got.all)).all) = "Made",
-                                                                    "what a document says of itself is given as a reference which may be absent, and returned as a string which may");
-
-         check (nullable_String.has_value (PdfMetadata.GetSubject (the_Metadata.all).all) = No,
+         check (nullable_String_ref.has_value (PdfMetadata.GetSubject (the_Metadata.all)) = No,
                                                                     "and what it does not say is absent");
          PdfString.destruct_0 (the_Title);
       end;
 
-      --  Objects are made, and given to the dictionary of the catalogue.
+      --  Objects are made, and given to the dictionary of the catalogue. An object is of a class which C++ alone
+      --  makes, as the layout of what it holds is not known: the library makes each, and frees it.
       --
       declare
          the_Dictionary : constant access PdfDictionary.Item'Class := PdfObject.GetDictionary (PdfElement.GetObject (the_Catalog));
+         its_Size       : constant unsigned                        := PdfDictionary.GetSize (the_Dictionary);
 
-         Lang_key   : aliased PdfName.Item   := PdfName.construct (C_Strings.chars_ptr'(Lang_text));
-         Count_key  : aliased PdfName.Item   := PdfName.construct (C_Strings.chars_ptr'(Count_text));
-         List_key   : aliased PdfName.Item   := PdfName.construct (C_Strings.chars_ptr'(List_text));
-         Made_name  : aliased PdfName.Item   := PdfName.construct (C_Strings.chars_ptr'(Made_text));
-         English    : aliased PdfString.Item := PdfString.construct (C_Strings.chars_ptr'(Lang_text));
+         Lang_key   : aliased PdfName.Item   := PdfName.construct (Lang 'unchecked_Access);
+         Count_key  : aliased PdfName.Item   := PdfName.construct (Count'unchecked_Access);
+         List_key   : aliased PdfName.Item   := PdfName.construct (List 'unchecked_Access);
+         Made_name  : aliased PdfName.Item   := PdfName.construct (Made 'unchecked_Access);
+         English    : aliased PdfString.Item := PdfString.construct (Lang'unchecked_Access);
 
-         a_String   : aliased PdfObject.Item := PdfObject.construct (PdfString.Pointer'(English'unchecked_Access));
-         a_Number   : aliased PdfObject.Item := PdfObject.construct (interfaces.Integer_64'(42));
-         a_Truth    : aliased PdfObject.Item := PdfObject.construct (Yes);
-         a_Real     : aliased PdfObject.Item := PdfObject.construct (double'(2.5));
-         a_Name     : aliased PdfObject.Item := PdfObject.construct (PdfName.Pointer'(Made_name'unchecked_Access));
-         the_Array  : aliased PdfArray.Item  := PdfArray.construct;
-         the_List   : aliased PdfObject.Item := PdfObject.construct (the_Array'Access);
+         a_String   : constant PdfObject.Pointer := PdfObject.new_Item (PdfString.Pointer'(English'unchecked_Access));
+         a_Number   : constant PdfObject.Pointer := PdfObject.new_Item (interfaces.Integer_64'(42));
+         a_Truth    : constant PdfObject.Pointer := PdfObject.new_Item (Yes);
+         a_Real     : constant PdfObject.Pointer := PdfObject.new_Item (double'(2.5));
+         a_Name     : constant PdfObject.Pointer := PdfObject.new_Item (PdfName.Pointer'(Made_name'unchecked_Access));
+         the_Array  : aliased  PdfArray.Item     := PdfArray.construct;
+         the_List   : constant PdfObject.Pointer := PdfObject.new_Item (the_Array'Access);
 
          Unused     : access PdfObject.Item'Class;
          Found      : access PdfObject.Item'Class;
          the_Text   : aliased std_String;
       begin
-         Unused := PdfDictionary.AddKey (the_Dictionary, Lang_key 'unchecked_Access, a_String'Access);
-         Unused := PdfDictionary.AddKey (the_Dictionary, Count_key'unchecked_Access, a_Number'Access);
+         Unused := PdfDictionary.AddKey (the_Dictionary, Lang_key 'unchecked_Access, a_String);
+         Unused := PdfDictionary.AddKey (the_Dictionary, Count_key'unchecked_Access, a_Number);
 
-         check (         PdfDictionary.GetSize (the_Dictionary) = 4
+         check (         a_String /= null
+                and then PdfDictionary.GetSize (the_Dictionary) = its_Size + 2
                 and then PdfDictionary.HasKey (the_Dictionary, Lang   'unchecked_Access) = Yes
                 and then PdfDictionary.HasKey (the_Dictionary, Nothing'unchecked_Access) = No,
                                                                     "objects are made of a string and of a number, and a dictionary is given each by a name");
 
          Found := PdfDictionary.MustFindKey (the_Dictionary, Lang'unchecked_Access);
-         check (to_Ada (PdfString.GetString (PdfObject.GetString (Found)).all) = "Lang",
+         check (Text_of (PdfString.GetString (PdfObject.GetString (Found).all)) = "Lang",
                                                                     "what it holds by a key is found by a view of some characters, and is a string");
 
          check (PdfObject.GetNumber (PdfDictionary.MustFindKey (the_Dictionary, Count'unchecked_Access)) = 42,
@@ -181,34 +193,36 @@ begin
 
          --  An array, which is filled after an object was made of it: the object holds a copy.
          --
-         Unused := PdfArray.Add (the_Array'Access, a_Truth'Access);
-         Unused := PdfArray.Add (the_Array'Access, a_Real 'Access);
-         Unused := PdfArray.Add (the_Array'Access, a_Name 'Access);
+         Unused := PdfArray.Add (the_Array'Access, a_Truth);
+         Unused := PdfArray.Add (the_Array'Access, a_Real);
+         Unused := PdfArray.Add (the_Array'Access, a_Name);
 
-         PdfObject.destruct_0 (the_List);
+         PdfObject.delete (the_List);
 
          declare
-            the_filled_List : aliased PdfObject.Item := PdfObject.construct (the_Array'Access);
+            the_filled_List : constant PdfObject.Pointer := PdfObject.new_Item (the_Array'Access);
          begin
-            Unused := PdfDictionary.AddKey (the_Dictionary, List_key'unchecked_Access, the_filled_List'Access);
+            Unused := PdfDictionary.AddKey (the_Dictionary, List_key'unchecked_Access, the_filled_List);
             Found  := PdfDictionary.MustFindKey (the_Dictionary, List'unchecked_Access);
 
             PdfObject.ToString (Found.all, the_Text'unchecked_Access);
 
             check (         PdfArray.GetSize (PdfObject.GetArray (Found)) = 3
-                   and then String'(C_Strings.Value (PdfObject.GetDataTypeString (Found))) = "Array"
+                   and then Text_of (PdfObject.GetDataTypeString (Found)) = "Array"
                    and then to_Ada (the_Text) = "[ true 2.5/Made]" & ada.Characters.Latin_1.LF,
                                                                     "an array of a truth, a real number and a name is given to it, and writes itself as a file has it");
-            PdfObject.destruct_0 (the_filled_List);
+            PdfObject.delete (the_filled_List);
          end;
 
-         --  An object which the document makes, and which a reference names.
+         --  An object which the document makes, and which a reference names. The reference writes itself by a
+         --  function of its base, a template of which the interface names the instance for each class.
          --
          declare
-            the_Made : constant PdfObject.Pointer := PdfIndirectObjectList.CreateDictionaryObject (the_Objects.all, Made'unchecked_Access);
-            its_Name : aliased  std_String;
+            the_Made      : constant PdfObject.Pointer    := PdfIndirectObjectList.CreateDictionaryObject (the_Objects.all, Made_name'unchecked_Access);
+            its_Reference : constant PdfReference.Pointer := PdfObject.GetIndirectReference (the_Made);
+            its_Name      : aliased  std_String;
          begin
-            PdfReference.ToString (PdfObject.GetIndirectReference (the_Made).all, its_Name'unchecked_Access);
+            Provider_of_Reference.ToString (PdfReference.as_Provider_of_Reference (its_Reference.all).all, its_Name'unchecked_Access);
 
             check (         the_Made /= null
                    and then PdfObject.IsIndirect (the_Made) = Yes
@@ -222,17 +236,17 @@ begin
          Found := PdfDictionary.MustFindKey (the_Dictionary, Nothing'unchecked_Access);
 
          check (         swig.Exceptions.is_Pending
-                and then ada.Strings.fixed.Index (swig.Exceptions.pending_Message, "NoObject") /= 0,
+                and then ada.Strings.fixed.Index (swig.Exceptions.pending_Message, "ObjectNotFound") /= 0,
                                                                     "to ask a dictionary for what it has not leaves an exception of the library recorded");
          swig.Exceptions.clear;
 
          destruct (the_Text);
          PdfArray .destruct_0 (the_Array);
-         PdfObject.destruct_0 (a_Name);
-         PdfObject.destruct_0 (a_Real);
-         PdfObject.destruct_0 (a_Truth);
-         PdfObject.destruct_0 (a_Number);
-         PdfObject.destruct_0 (a_String);
+         PdfObject.delete     (a_Name);
+         PdfObject.delete     (a_Real);
+         PdfObject.delete     (a_Truth);
+         PdfObject.delete     (a_Number);
+         PdfObject.delete     (a_String);
          PdfString.destruct_0 (English);
          PdfName  .destruct_0 (Made_name);
          PdfName  .destruct_0 (List_key);
@@ -269,19 +283,19 @@ begin
       the_Document : PdfMemDocument.Pointer        := PdfMemDocument.new_Item;
    begin
       Input_shared.borrowed (InputStreamDevice.Pointer'(the_Device'unchecked_Access), its_Pointer'unchecked_Access);
-      PdfMemDocument.LoadFromDevice (the_Document.all, its_Pointer'unchecked_Access);
+      PdfMemDocument.Load (the_Document.all, its_Pointer);
 
       declare
-         the_Title : constant nullable_String.Pointer := PdfMetadata.GetTitle (PdfDocument.GetMetadata (the_Document).all);
+         the_Title : constant nullable_String_ref.Item := PdfMetadata.GetTitle (PdfDocument.GetMetadata (the_Document).all);
          the_Lang  : constant access PdfObject.Item'Class
            := PdfDictionary.MustFindKey (PdfObject.GetDictionary (PdfElement.GetObject (PdfDocument.GetCatalog (the_Document))),
                                          Lang'unchecked_Access);
       begin
          check (         not swig.Exceptions.is_Pending
                 and then PdfPageCollection.GetCount (PdfDocument.GetPages (the_Document)) = 1
-                and then nullable_String.has_value (the_Title.all) = Yes
-                and then to_Ada (PdfString.GetString (nullable_String.value (the_Title.all)).all) = "Made"
-                and then to_Ada (PdfString.GetString (PdfObject.GetString (the_Lang)).all) = "Lang",
+                and then nullable_String_ref.has_value (the_Title) = Yes
+                and then Text_of (PdfString.GetString (nullable_String_ref.value (the_Title).all)) = "Made"
+                and then Text_of (PdfString.GetString (PdfObject.GetString (the_Lang).all)) = "Lang",
                                                                     "what was written is read again, through a device which is lent in a shared pointer");
       end;
 
@@ -290,19 +304,20 @@ begin
       SpanStreamDevice.destruct_0 (the_Device);
    end;
 
-   --  What is no document is an error of the library.
+   --  What begins as a document and is none is an error of the library. (What has not the first line of one ends
+   --  the program: an assertion of the library fails, in PoDoFo 1.1.3 as it is installed.)
    --
    declare
-      No_document  : aliased std_String            := +"this is no document at all";
+      No_document  : aliased std_String            := +("%PDF-1.7" & ada.Characters.Latin_1.LF & "this is no document at all");
       the_Device   : aliased SpanStreamDevice.Item := SpanStreamDevice.construct (std_string_Pointer'(No_document'unchecked_Access));
       its_Pointer  : aliased Input_shared.Item;
       the_Document : PdfMemDocument.Pointer        := PdfMemDocument.new_Item;
    begin
       Input_shared.borrowed (InputStreamDevice.Pointer'(the_Device'unchecked_Access), its_Pointer'unchecked_Access);
-      PdfMemDocument.LoadFromDevice (the_Document.all, its_Pointer'unchecked_Access);
+      PdfMemDocument.Load (the_Document.all, its_Pointer);
 
       check (         swig.Exceptions.is_Pending
-             and then ada.Strings.fixed.Index (swig.Exceptions.pending_Message, "NoPdfFile") /= 0,
+             and then ada.Strings.fixed.Index (swig.Exceptions.pending_Message, "InvalidEOFToken") /= 0,
                                                                     "what is no document leaves an exception of the library recorded");
       swig.Exceptions.clear;
 
@@ -312,20 +327,20 @@ begin
       destruct (No_document);
    end;
 
-   --  A colour, which is converted into another that is returned as an object.
+   --  A colour, of a class which C++ alone makes, as it holds an array of the standard library.
    --
    declare
-      Red  : aliased PdfColor.Item := PdfColor.construct (1.0, 0.0, 0.0);
-      Grey : aliased PdfColor.Item;
+      Red  : constant PdfColor.Pointer := PdfColor.new_Item (1.0, 0.0, 0.0);
+      Grey : constant PdfColor.Pointer := PdfColor.new_Item (0.3);
    begin
-      PdfColor.ConvertToGrayScale (Red, Grey'unchecked_Access);
-
-      check (         PdfColor.IsRGB  (Red) = Yes
-             and then PdfColor.GetRed (Red) = 1.0
-             and then PdfColor.GetGrayScale (Grey) in 0.29 .. 0.31, "a colour is made of three numbers, and gives another as an object");
-
-      PdfColor.destruct (Grey);
-      PdfColor.destruct (Red);
+      check (         Red /= null
+             and then PdfColor.IsRGB        (Red .all) = Yes
+             and then PdfColor.GetRed       (Red .all) = 1.0
+             and then PdfColor.IsGrayScale  (Grey.all) = Yes
+             and then PdfColor.GetGrayScale (Grey.all) in 0.29 .. 0.31,
+                                                                    "a colour is made by the library, of three numbers or of one, and tells what it is");
+      PdfColor.delete (Grey);
+      PdfColor.delete (Red);
    end;
 
    destruct (the_Bytes);

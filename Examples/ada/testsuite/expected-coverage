@@ -19,3 +19,10 @@ calls 2879
 vtables-swigmod 2
 
 calls-swigmod 2
+
+calls-podofo
+   podofo-codepointspan_anonymous_1.ads
+   podofo-codepointspan_anonymous_1_m_array.ads
+   podofo-codepointspan_anonymous_1_m_block.ads
+   podofo-nullable_string_anonymous_1.ads
+   podofo-pdfvariant_anonymous_1.ads

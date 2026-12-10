@@ -1691,8 +1691,14 @@ another is named after the namespace around it too (<tt>media::ogg::flac::Track<
 Two names which differ only by case are one name.
 The names do not depend on the order of the headers, and no <tt>%rename</tt> is needed;
 one which the interface file gives is the name of its class, as ever.
-A typedef of a name which another type has is not named so: the later one of the two has
-a number (<tt>shapes.Track_2</tt>).
+A typedef which is declared in no class is named so too, with the classes:
+<tt>typedef int Bitrate;</tt> in each of <tt>media::mpeg</tt> and <tt>media::flac</tt> gives
+<tt>shapes.mpeg_Bitrate</tt> and <tt>shapes.flac_Bitrate</tt>, and one of <tt>media</tt>
+is <tt>shapes.Bitrate</tt>.
+A typedef of a class which has the name that the class is bound by declares nothing, as the
+two are one type: <tt>namespace media { namespace ogg { namespace mpeg { typedef
+media::mpeg::Track Track; } } }</tt> is named <tt>mpeg_Track</tt> after its namespace, which
+is the package of its class.
 A typedef which a <tt>using</tt> declaration brings into another namespace, or which a class
 template declares, is followed to the type which it stands for.
 </p>

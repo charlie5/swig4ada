@@ -209,3 +209,98 @@ private:
 public:
   virtual int after () const     { return 9; }
 };
+
+
+/* So has a virtual function which differs from the other of its name by what it returns too, where Ada has one type
+   for both, a reference and a pointer to a class ('PdfObject& GetDescendantFontObject ();' and 'virtual PdfObject*
+   getDescendantFontObject ();' of PoDoFo's 'PdfFont'). (What a function returns was taken for a part of its
+   parameters, so the two were not seen to be one profile of Ada: 'Composite' declared 'getGlyph' a new virtual
+   function, beyond the places which C++ has. Found by the fonts of PoDoFo 1.1.3.) */
+
+struct Glyph { int width; };
+
+class Font
+{
+public:
+  Font ()   { plain.width = 10; }
+  virtual ~Font () {}
+  Glyph& GetGlyph ()   { return *getGlyph (); }
+protected:
+  virtual Glyph* getGlyph ()   { return &plain; }
+  virtual int    kind     ()   { return 1; }
+  Glyph plain;
+};
+
+class Composite : public Font
+{
+public:
+  Composite ()   { wide.width = 20; }
+protected:
+  Glyph* getGlyph () override   { return &wide; }
+  Glyph  wide;
+public:
+  virtual int count ()   { return 30; }
+};
+
+
+/* A virtual function which is not public, cannot be bound, and overrides one whose place a base holds: the core does
+   not say of such a function that it overrides, and it has that place all the same, and none of its own. Where the
+   one which it overrides is pure, its class is one which C++ constructs. ('Loaded' gave each a place beyond those
+   of C++, so that 'loaded' was called two places on, and was an abstract type of Ada. Found by
+   'ExportType3GlyphData' of PoDoFo's 'PdfFontMetricsObject' and 'embedFontFileSubset' of its 'PdfFontCIDCFF'.) */
+
+class Metrics
+{
+public:
+  virtual ~Metrics () {}
+  int exported () const   { Stream s;   export_to (s);   return s.written; }
+protected:
+  virtual void export_to (Stream& s) const   { s.written += 1; }
+};
+
+class Based : public Metrics
+{
+public:
+  virtual int base () const   { return 2; }
+  int embedded ()             { Stream s;   embed (s);   return s.written; }
+protected:
+  virtual void embed (Stream& s) = 0;
+};
+
+class Loaded : public Based
+{
+protected:
+  void export_to (Stream& s) const override   { s.written += 40; }
+  void embed     (Stream& s) override         { s.written += 60; }
+public:
+  virtual int loaded () const                 { return 50; }
+};
+
+
+/* Two functions which Ada cannot tell apart, as one is constant, and which override those of the second base of
+   their class: each has a place of its own among the virtual functions of the class, and that of the one which is
+   left out is held. (It had none, as the core says that it overrides, so each function after it was one place
+   early: 'has' was called for 'count'. Found by the two 'GetValue' of PoDoFo's 'PdfNameTrees', of its second base
+   'PdfNameTreeOperations'.) */
+
+class Operations
+{
+public:
+  virtual ~Operations () {}
+  virtual const Glyph* found (int key) const = 0;
+  virtual Glyph*       found (int key)       = 0;
+  virtual bool         has   (int key) const = 0;
+  int probed ()   { return has (1) ? found (1)->width : -1; }
+};
+
+class Trees : public Element, public Operations
+{
+public:
+  Trees ()   { held.width = 6; }
+  const Glyph* found (int key) const override   { return key == 1 ? &held : nullptr; }
+  Glyph*       found (int key) override         { return key == 1 ? &held : nullptr; }
+  bool         has   (int key) const override   { return key == 1; }
+  virtual int  count () const                   { return 8; }
+private:
+  Glyph held;
+};

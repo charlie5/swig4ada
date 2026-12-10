@@ -15,9 +15,17 @@ with
      inherited.Span,
      inherited.Canvas,
      inherited.Sheet,
+     inherited.Font,
+     inherited.Composite,
+     inherited.Metrics,
+     inherited.Based,
+     inherited.Loaded,
+     inherited.Operations,
+     inherited.Trees,
 
      Grades,
 
+     swig,
      interfaces.C,
 
      Checks;
@@ -35,7 +43,8 @@ is
        Checks;
 
    use type inherited.Weighed.Pointer,
-            inherited.Surface;
+            inherited.Surface,
+            swig.bool;
 
 begin
    inherited_Constructors :
@@ -161,6 +170,59 @@ begin
                                                                     "and C++ calls the private one through the second base");
       Sheet.destruct_0 (the_Sheet);
    end a_Place_of_the_second_Base;
+
+   a_Place_which_a_Name_holds_by_another_Result :
+   declare
+      the_Composite : aliased Composite.Item := Composite.construct;
+   begin
+      --  'Font' declares 'GetGlyph', which returns a reference, and after it the virtual 'getGlyph', which returns a
+      --  pointer: Ada has one type for both results, and cannot tell the two apart. 'Composite' defines 'getGlyph'.
+      --  (Until 2026-12-11 what a function returns was taken for a part of its parameters, the two were not seen to
+      --  be one profile, and 'getGlyph' of 'Composite' was declared a new virtual function, beyond the places which
+      --  C++ has. Found by the fonts of PoDoFo 1.1.3.)
+      --
+      check (Composite.count (the_Composite'Access) = 30,           "a virtual function which follows one whose place a name holds, with another result in C++, has its own place");
+      check (         Composite.getGlyph (the_Composite'Access).width = 20
+             and then Font.GetGlyph      (the_Composite'Access).width = 20,
+                                                                    "and the function which has that place is called, by Ada and by C++");
+      Composite.destruct_0 (the_Composite);
+   end a_Place_which_a_Name_holds_by_another_Result;
+
+   Places_which_are_held_for_what_is_not_Public :
+   declare
+      the_Loaded : aliased Loaded.Item := Loaded.construct;
+   begin
+      --  'Metrics' declares the protected 'export_to', and 'Based' the protected and pure 'embed', each of which takes
+      --  a type that is not shown: a place holder has the place of each. 'Loaded' defines both, protected. (Until
+      --  2026-12-11 each was given a place of its own there, as the core does not say of a function which is not
+      --  public that it overrides: 'loaded' was called two places on, and 'Loaded' was an abstract type, of which no
+      --  object could be declared. Found by the font metrics of PoDoFo 1.1.3.)
+      --
+      check (         Loaded.loaded (the_Loaded'Access) = 50
+             and then Loaded.base   (the_Loaded'Access) = 2,        "a virtual function which follows protected ones whose places a base holds has its own place");
+      check (         Metrics.exported (the_Loaded'Access) = 40
+             and then Based.embedded   (the_Loaded'Access) = 60,    "and C++ calls those which have the places that are held");
+      Loaded.destruct_0 (the_Loaded);
+   end Places_which_are_held_for_what_is_not_Public;
+
+   Places_of_the_second_Base_which_Ada_cannot_tell_apart :
+   declare
+      the_Trees : aliased Trees.Item := Trees.construct;
+   begin
+      --  'Trees' is derived from 'Element' and from 'Operations', and defines the two 'found' of 'Operations', one of
+      --  them constant, which Ada cannot tell apart, and 'has'. (Until 2026-12-11 the 'found' which is left out had no
+      --  place among those of 'Trees', as the core says that it overrides: 'has' was called at its place, and 'count'
+      --  at that of 'has'. Found by the name trees of PoDoFo 1.1.3.)
+      --
+      check (         Trees.count (the_Trees'Access)    = 8
+             and then Trees.has   (the_Trees'Access, 1) = swig.bool'Val (1)
+             and then Trees.has   (the_Trees'Access, 2) = swig.bool'Val (0),
+                                                                    "a virtual function which follows two of the second base that Ada cannot tell apart has its own place");
+      check (         Trees.found (the_Trees'Access, 1).width = 6
+             and then Operations.probed (Trees.as_Operations (the_Trees'Access)) = 6,
+                                                                    "and C++ calls each through the second base");
+      Trees.destruct_0 (the_Trees);
+   end Places_of_the_second_Base_which_Ada_cannot_tell_apart;
 
    finish;
 end Tester;
