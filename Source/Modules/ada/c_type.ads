@@ -146,6 +146,13 @@ is
 
    function  qualified_Name       (Self : access Item)     return unbounded_String;
 
+   procedure bound_Name_is        (Self : access Item;   Now : in unbounded_String);
+   function  bound_Name           (Self : access Item)     return unbounded_String;
+   --
+   --  The name which the Ada type is named after: that of the type, or the one which the module chose for it where
+   --  another type of the module has its name ('ogg_Handle', of the typedef 'lib::ogg::Handle'; see
+   --  'name_the_Types_of_one_Name' of 'top'). The name of the type stays the one which C++ has.
+
 
    procedure nameSpace_is         (Self : access Item;   Now : access c_nameSpace.item'Class);
    function  nameSpace            (Self : access Item)  return nameSpace_view;
@@ -488,6 +495,7 @@ private
       record
          nameSpace         : access c_nameSpace.item'class;
          Name              :        unbounded_String;
+         bound_Name        :        unbounded_String;                      -- Null where it is bound by its own name.
          import_Convention :        an_import_Convention := Unknown;
 
          resolved_Type     :        c_Type.view;                           -- todo: Move this to 'Unknown' variant.

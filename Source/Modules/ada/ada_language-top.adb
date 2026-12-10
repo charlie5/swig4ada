@@ -17,7 +17,7 @@ is
    module_Name  : constant unbounded_String := +Attribute (the_Node, "name");
 
 
-   procedure name_the_Classes_of_one_Name
+   procedure name_the_Types_of_one_Name
    --
    --  The classes of a module are packages side by side, whichever namespace each is declared in, and a library may
    --  have a class of one name in each of its namespaces ('TagLib::File', 'TagLib::MPEG::File', 'TagLib::Ogg::File'
@@ -27,8 +27,18 @@ is
    --  one which is declared in fewer namespaces than each of the others ('TagLib::File'), where there is one. So the
    --  names do not depend on the order in which the headers are read.
    --
+   --  A typedef which is declared in no class is named with the classes, as its package, or its type of the top
+   --  package, is in their space of names ('Ogg::FieldListMap' and 'RIFF::Info::FieldListMap', of TagLib, of which
+   --  the second is 'Info_FieldListMap'). It is not given the name as a class is, since the core knows it by no other
+   --  than its own: the name is left on its node, for the typedef handler. (Until 2026-12-11 the later of two was
+   --  numbered, 'FieldListMap_2'.) A typedef of a class by the name which the class is bound by is the class by
+   --  another name of C++, and declares nothing (see the typedef handler): it takes no part while it has that name,
+   --  and so takes none from its class. It may come to that name here: 'Ogg::Vorbis::File', a typedef of
+   --  'Vorbis::File', is 'Vorbis_File' after its namespace, as its class is, and 'RIFF::Info::FieldListMap' is the
+   --  'Info_FieldListMap' by which an interface names the instance that it stands for.
+   --
    --  A forward declaration is named as its class is. An instance of a template keeps the name which the interface
-   --  gave it, and a nested class is named by 'name_the_nested_Classes'. The classes of an imported module are named
+   --  gave it, and a nested class is named by 'name_the_nested_Classes'. The types of an imported module are named
    --  apart from those of the module, as its own run named them. A class which is known ahead of the module, and so
    --  is no package of it, takes no name from one which is: 'TagLib::String' is 'String', beside 'std::string'.
    --
@@ -37,28 +47,37 @@ is
    --  where the remedy is a '%rename' of each class; the packages were numbered, 'File_2' to 'File_25'.)
    --
    is
-      type a_Class is
+      type a_Type is
          record
-            Module   : unbounded_String;     -- The module which declares it: that of its '%import', or none of the module itself.
-            cpp_Name : unbounded_String;     -- 'TagLib::MPEG::File'.
-            Name     : unbounded_String;     -- As the interface names it: 'File'.
-            Depth    : Natural;              -- The namespaces which it is declared within: 2.
-            Level    : Natural := 0;         -- How many of them its name begins with: 1, of 'MPEG_File'.
+            Module    : unbounded_String;     -- The module which declares it: that of its '%import', or none of the module itself.
+            cpp_Name  : unbounded_String;     -- 'TagLib::MPEG::File'.
+            Name      : unbounded_String;     -- As the interface names it: 'File'.
+            Depth     : Natural;              -- The namespaces which it is declared within: 2.
+            Level     : Natural := 0;         -- How many of them its name begins with: 1, of 'MPEG_File'.
+            Typedef   : Node_Pointer;         -- The declaration of a typedef, and null of a class.
+            its_Class : Natural := 0;         -- The place of the class which a typedef names, where it names one of them.
          end record;
 
-      type a_Group is     -- Of the classes of a module which have one name.
+      type a_Group is     -- Of the types of a module which have one name.
          record
             Members    : Natural := 0;
             Shallowest : Natural := Natural'Last;     -- The least depth of a member.
             Shallows   : Natural := 0;                -- The members which are of that depth.
+            Scope      : unbounded_String;            -- The namespace of the first of its members,
+            one_Scope  : Boolean := True;             -- and whether each of the others is of that one.
          end record;
 
-      package class_Vectors is new ada.Containers.Vectors (Positive, a_Class);
-      package place_Maps    is new ada.Containers.indefinite_hashed_Maps (String, Positive, ada.Strings.Hash, "=");
-      package group_Maps    is new ada.Containers.indefinite_hashed_Maps (String, a_Group,  ada.Strings.Hash, "=");
+      package type_Vectors is new ada.Containers.Vectors (Positive, a_Type);
+      package place_Maps   is new ada.Containers.indefinite_hashed_Maps (String, Positive, ada.Strings.Hash, "=");
+      package group_Maps   is new ada.Containers.indefinite_hashed_Maps (String, a_Group,  ada.Strings.Hash, "=");
 
-      the_Classes : class_Vectors.Vector;
-      Places      : place_Maps.Map;          -- The place of each class among them, by its module and its name in C++.
+      the_Types : type_Vectors.Vector;
+      Places    : place_Maps.Map;          -- The place of each type among them, by its module and its name in C++.
+
+
+      function is_a_Typedef (the_Node : in Node_Pointer) return Boolean
+      is (         Attribute (the_Node, "nodeType") = "cdecl"
+          and then Attribute (the_Node, "storage")  = "typedef");
 
 
       function is_Named (the_Node : in Node_Pointer) return Boolean
@@ -87,20 +106,39 @@ is
       end cpp_Name_of;
 
 
+      function Name_of (the_Node : in Node_Pointer) return String
+      --
+      --  The name which a type is bound by where no other has it: that which the interface gives a class, and that of
+      --  a typedef less its namespaces, as the transformer names it.
+      --
+      is
+         cpp_Name : constant String  := Attribute (the_Node, "name");
+         Colons   : constant Natural := ada.Strings.fixed.Index (cpp_Name, "::", Going => ada.Strings.Backward);
+      begin
+         if not is_a_Typedef (the_Node)
+         then
+            return Attribute (the_Node, "sym:name");
+         end if;
+
+         return (if Colons = 0 then cpp_Name
+                               else cpp_Name (Colons + 2 .. cpp_Name'Last));
+      end Name_of;
+
+
       function Place_of (the_Node : in Node_Pointer;   Module : in String) return String
       is (Module & " " & cpp_Name_of (the_Node));
 
 
-      function bound_Name (the_Class : in a_Class) return String
+      function bound_Name (the_Type : in a_Type) return String
       --
-      --  The name of the class, with as many of its namespaces ahead of it as its level says, the innermost last.
+      --  The name of the type, with as many of its namespaces ahead of it as its level says, the innermost last.
       --
       is
-         cpp_Name : constant String  := to_String (the_Class.cpp_Name);
+         cpp_Name : constant String  := to_String (the_Type.cpp_Name);
          Last     :          Natural := ada.Strings.fixed.Index (cpp_Name, "::", Going => ada.Strings.Backward);
-         the_Name : unbounded_String := the_Class.Name;
+         the_Name : unbounded_String := the_Type.Name;
       begin
-         for Each in 1 .. the_Class.Level
+         for Each in 1 .. the_Type.Level
          loop
             declare
                First : constant Natural  := ada.Strings.fixed.Index (cpp_Name (cpp_Name'First .. Last - 1), "::", Going => ada.Strings.Backward);
@@ -115,15 +153,42 @@ is
       end bound_Name;
 
 
-      function Group_of (the_Class : in a_Class) return String
-      is (to_String (the_Class.Module) & " " & ada.Characters.handling.to_Lower (bound_Name (the_Class)));     -- Two packages may not differ in case alone.
+      function Group_of (the_Type : in a_Type) return String
+      is (to_String (the_Type.Module) & " " & ada.Characters.handling.to_Lower (bound_Name (the_Type)));     -- Two packages may not differ in case alone.
 
 
-      procedure for_each_Class (Parent : in Node_Pointer;
-                                Module : in String;
-                                Action : not null access procedure (the_Node : in Node_Pointer;   Module : in String))
+      function Scope_of (the_Type : in a_Type) return String
       --
-      --  Each class and forward declaration of a class which is declared in no class, with the module which it is of.
+      --  The namespace which a type is declared in. An instance of a template is of none but its own.
+      --
+      is
+         cpp_Name : constant String  := to_String (the_Type.cpp_Name);
+         Colons   : constant Natural := ada.Strings.fixed.Index (cpp_Name, "::", Going => ada.Strings.Backward);
+      begin
+         if ada.Strings.fixed.Index (cpp_Name, "<") /= 0
+         then
+            return cpp_Name;
+         end if;
+
+         return (if Colons = 0 then ""
+                               else cpp_Name (cpp_Name'First .. Colons - 1));
+      end Scope_of;
+
+
+      function takes_Part (the_Type : in a_Type) return Boolean
+      --
+      --  False for a typedef of a class while it has the name which the class is bound by.
+      --
+      is (        the_Type.its_Class = 0
+          or else bound_Name (the_Type) /= bound_Name (the_Types (the_Type.its_Class)));
+
+
+      procedure for_each_Type (Parent : in Node_Pointer;
+                               Module : in String;
+                               Action : not null access procedure (the_Node : in Node_Pointer;   Module : in String))
+      --
+      --  Each class, forward declaration of a class and typedef which is declared in no class, with the module which
+      --  it is of.
       --
       is
          the_Child : Node_Pointer := first_Child (Parent);
@@ -140,20 +205,29 @@ is
                      Action (the_Child, Module);
                   end if;
 
+               elsif is_a_Typedef (the_Child)
+               then
+                  if         is_Named (the_Child)
+                    and then Attribute (Parent, "nodeType") /= "extend"                           -- One which '%extend' adds is of its class.
+                    and then ada.Strings.fixed.Index (Attribute (the_Child, "name"), "<") = 0     -- An instance of an alias template is no type of its own.
+                  then
+                     Action (the_Child, Module);
+                  end if;
+
                elsif    Kind = "import"
                and then Attribute (the_Child, "module") /= ""     -- What is imported with no module name is bound with the module which imports it.
                then
-                  for_each_Class (the_Child, Attribute (the_Child, "module"), Action);
+                  for_each_Type (the_Child, Attribute (the_Child, "module"), Action);
 
                elsif Kind /= "template"                           -- A class within a template is seen again in each instance of it.
                then
-                  for_each_Class (the_Child, Module, Action);
+                  for_each_Type (the_Child, Module, Action);
                end if;
             end;
 
             the_Child := next_Sibling (the_Child);
          end loop;
-      end for_each_Class;
+      end for_each_Type;
 
 
       procedure note (the_Node : in Node_Pointer;   Module : in String)
@@ -163,22 +237,137 @@ is
          if         not Places.contains (Place_of (the_Node, Module))       -- A class may be declared ahead of its definition, any number of times.
            and then not Self.swig_type_Map_of_c_type.contains (+cpp_Name)   -- One which is known ahead of the module is no package of it ('std::string').
          then
-            the_Classes.append (a_Class'(Module   => +Module,
-                                         cpp_Name => +cpp_Name,
-                                         Name     => +Attribute (the_Node, "sym:name"),
-                                         Depth    => (if ada.Strings.fixed.Index (cpp_Name, "<") /= 0     -- An instance keeps its name.
-                                                      then 0
-                                                      else ada.Strings.fixed.Count (cpp_Name, "::")),
-                                         Level    => 0));
-            Places.insert (Place_of (the_Node, Module), the_Classes.last_Index);
+            the_Types.append (a_Type'(Module    => +Module,
+                                      cpp_Name  => +cpp_Name,
+                                      Name      => +Name_of (the_Node),
+                                      Depth     => (if ada.Strings.fixed.Index (cpp_Name, "<") /= 0     -- An instance keeps its name.
+                                                    then 0
+                                                    else ada.Strings.fixed.Count (cpp_Name, "::")),
+                                      Level     => 0,
+                                      Typedef   => (if is_a_Typedef (the_Node) then the_Node else null),
+                                      its_Class => 0));
+            Places.insert (Place_of (the_Node, Module), the_Types.last_Index);
          end if;
       end note;
 
 
+      procedure note_a_Class (the_Node : in Node_Pointer;   Module : in String)
+      is
+      begin
+         if not is_a_Typedef (the_Node)
+         then
+            note (the_Node, Module);
+         end if;
+      end note_a_Class;
+
+
+      procedure note_a_Typedef (the_Node : in Node_Pointer;   Module : in String)
+      --
+      --  The classes are noted ahead of the typedefs, so that a typedef of a class by its own name, in its own
+      --  namespace ('typedef struct node node;', which may stand ahead of the structure), has the place of the class
+      --  and is no type beside it.
+      --
+      is
+      begin
+         if is_a_Typedef (the_Node)
+         then
+            note (the_Node, Module);
+         end if;
+      end note_a_Typedef;
+
+
+      function Class_named_by (the_Typedef : in Node_Pointer) return Node_Pointer
+      --
+      --  The class which a typedef names, itself and not through another typedef, or null where it names none. The
+      --  core is asked, as it knows a class by each spelling of its name.
+      --
+      is
+         use type SwigType_Pointer;
+         the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Typedef, "type"));
+         Scope    : constant Symtab_Pointer   := Symtab_Pointer   (get_Attribute (the_Typedef, "sym:symtab"));
+      begin
+         if        the_Type = null
+           or else Attribute (the_Typedef, "decl") /= ""     -- A pointer to one, an array of them, or a function.
+         then
+            return null;
+         end if;
+
+         declare
+            Named : constant Node_Pointer := Swig_symbol_clookup (const_String (SwigType_strip_qualifiers (the_Type)), Scope);
+         begin
+            if         Named /= null
+              and then is_a_Typedef (Named)
+            then
+               return null;
+            end if;
+         end;
+
+         return what_it_stands_for (the_Type, Scope).Node;
+      end Class_named_by;
+
+
+      function Place_of_the_Class (the_Class : in Node_Pointer;   Module : in String) return Natural
+      --
+      --  The place of a class among the types: of the module which names it, or else of another.
+      --
+      is
+         cpp_Name : constant String := cpp_Name_of (the_Class);
+      begin
+         if Places.contains (Place_of (the_Class, Module))
+         then
+            return Places.Element (Place_of (the_Class, Module));
+         end if;
+
+         for Each in 1 .. the_Types.last_Index
+         loop
+            if         the_Types (Each).Typedef   = null
+              and then the_Types (Each).cpp_Name  = cpp_Name
+            then
+               return Each;
+            end if;
+         end loop;
+
+         return 0;
+      end Place_of_the_Class;
+
+
+      procedure find_the_Classes_of_the_Typedefs
+      --
+      --  Notes, of each typedef which names a class ('namespace b { typedef a::Thing Thing; }', and 'using byte_array
+      --  = std::vector<char>;' beside '%template (byte_array) std::vector<char>;'), its class.
+      --
+      is
+      begin
+         for Each of the_Types
+         loop
+            if Each.Typedef /= null
+            then
+               declare
+                  the_Class : constant Node_Pointer := Class_named_by (Each.Typedef);
+                  its_Place : constant Natural      := (if the_Class = null then 0
+                                                                            else Place_of_the_Class (the_Class, to_String (Each.Module)));
+               begin
+                  if         its_Place /= 0
+                    and then the_Types (its_Place).Typedef = null
+                  then
+                     Each.its_Class := its_Place;
+                  end if;
+               end;
+            end if;
+         end loop;
+      end find_the_Classes_of_the_Typedefs;
+
+
       procedure choose_the_Names
       --
-      --  Each class whose name another has is given one more of its namespaces, until none which has one left shares
-      --  a name; but for the one of them which is declared in the fewest, where there is one.
+      --  Each type whose name another has is given one more of its namespaces, until none which has one left shares
+      --  a name; but for the one of them which is declared in the fewest, where there is one. Every type is given its
+      --  namespace at once, from the names as they were, so the names do not depend on the order of the types.
+      --
+      --  The types of one namespace whose names differ by case alone ('struct Ting {};   typedef Ting TING;', of
+      --  upstream's 'global_scope_types') are not told apart by its name: where each type of a name is of the one
+      --  namespace, none is named after it, and the transformer gives the later of them a number, as it does where
+      --  no namespace is left.
       --
       is
          Changed : Boolean := True;
@@ -190,43 +379,59 @@ is
             declare
                the_Groups : group_Maps.Map;
             begin
-               for Each of the_Classes
+               for Each of the_Types
                loop
-                  declare
-                     the_Name  : constant String := Group_of (Each);
-                     the_Group : a_Group         := (if the_Groups.contains (the_Name) then the_Groups.Element (the_Name)
-                                                                                       else (others => <>));
-                  begin
-                     the_Group.Members := the_Group.Members + 1;
+                  if takes_Part (Each)
+                  then
+                     declare
+                        the_Name  : constant String := Group_of (Each);
+                        the_Group : a_Group         := (if the_Groups.contains (the_Name) then the_Groups.Element (the_Name)
+                                                                                          else (others => <>));
+                     begin
+                        the_Group.Members := the_Group.Members + 1;
 
-                     if Each.Depth < the_Group.Shallowest
-                     then
-                        the_Group.Shallowest := Each.Depth;
-                        the_Group.Shallows   := 1;
+                        if the_Group.Members = 1
+                        then
+                           the_Group.Scope := +Scope_of (Each);
 
-                     elsif Each.Depth = the_Group.Shallowest
-                     then
-                        the_Group.Shallows := the_Group.Shallows + 1;
-                     end if;
+                        elsif the_Group.Scope /= Scope_of (Each)
+                        then
+                           the_Group.one_Scope := False;
+                        end if;
 
-                     the_Groups.include (the_Name, the_Group);
-                  end;
+                        if Each.Depth < the_Group.Shallowest
+                        then
+                           the_Group.Shallowest := Each.Depth;
+                           the_Group.Shallows   := 1;
+
+                        elsif Each.Depth = the_Group.Shallowest
+                        then
+                           the_Group.Shallows := the_Group.Shallows + 1;
+                        end if;
+
+                        the_Groups.include (the_Name, the_Group);
+                     end;
+                  end if;
                end loop;
 
-               for Each of the_Classes
+               for Each of the_Types
                loop
-                  declare
-                     the_Group : constant a_Group := the_Groups.Element (Group_of (Each));
-                  begin
-                     if         the_Group.Members > 1
-                       and then Each.Level < Each.Depth
-                       and then not (         Each.Depth         = the_Group.Shallowest
-                                     and then the_Group.Shallows = 1)
-                     then
-                        Each.Level := Each.Level + 1;
-                        Changed    := True;
-                     end if;
-                  end;
+                  if takes_Part (Each)
+                  then
+                     declare
+                        the_Group : constant a_Group := the_Groups.Element (Group_of (Each));
+                     begin
+                        if         the_Group.Members > 1
+                          and then not the_Group.one_Scope
+                          and then Each.Level < Each.Depth
+                          and then not (         Each.Depth         = the_Group.Shallowest
+                                        and then the_Group.Shallows = 1)
+                        then
+                           Each.Level := Each.Level + 1;
+                           Changed    := True;
+                        end if;
+                     end;
+                  end if;
                end loop;
             end;
          end loop;
@@ -234,21 +439,40 @@ is
 
 
       procedure name (the_Node : in Node_Pointer;   Module : in String)
+      --
+      --  A class is given its name, which the core then names the functions of its wrapper after. A typedef is told
+      --  its name, which the typedef handler gives its type: the core knows a typedef by its own name alone.
+      --
       is
          the_Place : constant place_Maps.Cursor := Places.find (Place_of (the_Node, Module));
       begin
          if         place_Maps.has_Element (the_Place)
-           and then the_Classes (place_Maps.Element (the_Place)).Level > 0
+           and then the_Types (place_Maps.Element (the_Place)).Level > 0
          then
-            set_Attribute (doh_Node (the_Node), "sym:name", bound_Name (the_Classes (place_Maps.Element (the_Place))));
+            declare
+               the_Type : constant a_Type := the_Types.Element (place_Maps.Element (the_Place));
+            begin
+               if         is_a_Typedef (the_Node)
+                 and then the_Type.Typedef /= null
+               then
+                  set_Attribute (doh_Node (the_Node), "ada:name", bound_Name (the_Type));
+
+               elsif      not is_a_Typedef (the_Node)
+                 and then the_Type.Typedef = null
+               then
+                  set_Attribute (doh_Node (the_Node), "sym:name", bound_Name (the_Type));
+               end if;
+            end;
          end if;
       end name;
 
    begin
-      for_each_Class (the_Node, "", note'Access);
+      for_each_Type (the_Node, "", note_a_Class'Access);
+      for_each_Type (the_Node, "", note_a_Typedef'Access);
+      find_the_Classes_of_the_Typedefs;
       choose_the_Names;
-      for_each_Class (the_Node, "", name'Access);
-   end name_the_Classes_of_one_Name;
+      for_each_Type (the_Node, "", name'Access);
+   end name_the_Types_of_one_Name;
 
 
 
@@ -592,7 +816,7 @@ begin
 
    keep_the_shape_of_ignored_Bases;
    keep_the_shape_of_hidden_nested_Classes;
-   name_the_Classes_of_one_Name;
+   name_the_Types_of_one_Name;
    name_the_nested_Classes;
 
    --   Do the base Language 'top' to recursively process all nodes.

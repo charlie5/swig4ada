@@ -670,7 +670,7 @@ is
                               begin
                                  new_ada_Type := ada_type.a_subtype.new_Subtype (the_class_Package,
                                                                                  unique_type_Name (the_class_Package,
-                                                                                                   ada_Utility.to_ada_Identifier (the_c_Type.Name)),
+                                                                                                   ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
                                                                                  c_type_Map_of_ada_type.Element (the_c_type.base_Type)).all'Access;
                                  new_ada_Type.declaration_Package.add (new_ada_Type);
                               end;
@@ -683,7 +683,7 @@ is
                            then   -- A typedef declared in a class, of a type of that class (such as one of its enumerations), is declared with it.
                               new_ada_Type := ada_type.a_subtype.new_Subtype (base_Package,
                                                                               unique_type_Name (base_Package,
-                                                                                                ada_Utility.to_ada_Identifier (the_c_Type.Name)),
+                                                                                                ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
                                                                               c_type_Map_of_ada_type.Element (the_c_type.base_Type)).all'Access;
                               new_ada_Type.declaration_Package.add (new_ada_Type);
 
@@ -695,7 +695,7 @@ is
                            then                                                                                                                                              -- package cannot see.
                               declare
                                  new_ada_Package  : constant ada_package.view
-                                   := ada_Package.new_ada_Package (name   => to_String (ada_Utility.to_ada_Identifier (the_c_Type.Name)),
+                                   := ada_Package.new_ada_Package (name   => to_String (ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
                                                                    parent => Result.Package_top);
                               begin
                                  make_Unique (new_ada_Package);
@@ -752,7 +752,7 @@ is
                            else
                               new_ada_Type := ada_type.a_subtype.new_Subtype (Result.Package_top,
                                                                               unique_type_Name (Result.Package_top,
-                                                                                                ada_Utility.to_ada_Identifier (the_c_Type.Name)),
+                                                                                                ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
                                                                               c_type_Map_of_ada_type.Element (the_c_type.base_Type)).all'Access;
                               new_ada_Type.declaration_Package.add (new_ada_Type);
                            end if;
@@ -770,7 +770,7 @@ is
                            --
                            new_ada_Type := ada_type.a_subtype.new_Subtype (Result.Package_top,
                                                                            unique_type_Name (Result.Package_top,
-                                                                                             ada_Utility.to_ada_Identifier (the_c_Type.Name)),
+                                                                                             ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
                                                                            name_Map_of_ada_type.Element (+"swig.opaque_structure")).all'Access;
 
                            dlog ("adding opaque struct'" & the_c_Type.Name & "'");
@@ -814,7 +814,19 @@ is
                               use swig_Module.c_type_Maps_of_ada_subprogram;
                               use type ada_Package.view;
                               the_ada_subProgram : constant ada_subProgram.view := c_type_Map_of_ada_subprogram.Element (the_c_type.accessed_Type);
-                              the_type_Name      : constant unbounded_String    := ada_Utility.to_ada_Identifier        (the_c_type.Name); --  & "_Pointer";
+
+                              --  It is named after the function type which it points to, by the name which that is bound by
+                              --  ('bound_Name': one of two of a name, each in its namespace, is named after its namespace), and
+                              --  the later of two which are still of one name is suffixed. (Until 2026-12-11 it was named after
+                              --  the name of C++ alone, and two of one name ended the run: 'typedef int Fn (int);' in each of
+                              --  two namespaces.)
+                              --
+                              the_Function       : constant c_Type.view         := the_c_Type.accessed_Type;
+                              the_type_Name      : constant unbounded_String
+                                := unique_type_Name (Result.Package_top,
+                                                     ada_Utility.to_ada_Identifier ((if the_Function.bound_Name /= the_Function.Name
+                                                                                     then the_Function.bound_Name & "*"
+                                                                                     else the_c_Type.Name)));
                               new_ada_Type       :          ada_Type.view;
                            begin
                               --  As for a function pointer type (below): where the function has a parameter or result which
@@ -888,7 +900,7 @@ is
                               --
                               the_type_Name      : constant unbounded_String
                                 := unique_type_Name (Result.Package_top,
-                                                     to_ada_Identifier (Self.to_descriptor (DOH_Pointer (to_Doh (+the_c_type.Name)))));
+                                                     to_ada_Identifier (Self.to_descriptor (DOH_Pointer (to_Doh (+the_c_type.bound_Name)))));
                               new_ada_Type       :          ada_Type.view;
                            begin
                               the_ada_subProgram.Parameters := Self.to_ada_Parameters (the_c_type.accessed_Function.Parameters);
@@ -1402,7 +1414,7 @@ is
                                  if are_Constrained (the_ada_array_Bounds)
                                  then  -- Place in own package.
                                     declare
-                                       the_new_Package : constant ada_Package.view := ada_Package.new_ada_Package (name   => to_String (the_c_Type.Name),
+                                       the_new_Package : constant ada_Package.view := ada_Package.new_ada_Package (name   => to_String (the_c_Type.bound_Name),
                                                                                                                    parent => Result.Package_top);
                                     begin
                                        make_Unique (the_new_Package);
@@ -1446,7 +1458,7 @@ is
                                           then the_element_Type.Name & "_array"
                                           else unique_type_Name ((if in_the_top_Package then Result.Package_top
                                                                                         else ada_Package.view (the_element_Type.declaration_Package)),
-                                                                 to_ada_Identifier (the_c_Type.Name)));
+                                                                 to_ada_Identifier (the_c_Type.bound_Name)));
                                  begin
                                  if in_the_top_Package
                                  then

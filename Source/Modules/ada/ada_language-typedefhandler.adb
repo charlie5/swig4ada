@@ -139,6 +139,22 @@ is
       end;
    end points_to_a_Class_which_it_declares;
 
+   procedure name_as_Chosen (the_Type : in c_Type.view)
+   --
+   --  Gives the type which this typedef makes the name which 'top' chose for it, where another type of the module
+   --  has its own, in another namespace ('name_the_Types_of_one_Name'): the Ada type is named after that. Its name
+   --  stays that of C++, by which it is entered and sought. (Until 2026-12-11 the later of two such typedefs was
+   --  numbered by the transformer, in the order of the headers: 'FieldListMap_2', of TagLib.)
+   --
+   is
+      Chosen : constant String := Attribute (the_Node, "ada:name");
+   begin
+      if Chosen /= ""
+      then
+         the_Type.bound_Name_is (+Chosen);
+      end if;
+   end name_as_Chosen;
+
    function is_of_a_standard_Class return Boolean
    --
    --  True for a typedef of a class of the C++ standard library ('std::vector<T>::const_reference'). The core must
@@ -196,6 +212,7 @@ begin
                                                                      Name      => +Attribute (the_Node, "name"),
                                                                      base_Type => Self.demand_c_Type_for (doh_swigType (get_Attribute (the_Node, "type"))));
       begin
+         name_as_Chosen (new_c_typeDef);
          Self.register (new_c_typeDef, the_doh_type_Name);
          Self.prior_c_Declaration := new_c_typeDef.all'Access;
       end;
@@ -275,6 +292,7 @@ begin
                   end;
                end loop;
 
+               name_as_Chosen (new_c_Array);
                Self.register (new_c_Array, its_swig_Type);
                Self.prior_c_Declaration := new_c_Array.all'Access;
             end;
@@ -304,6 +322,7 @@ begin
                                                                          accessed_Function => new_c_Function);
                new_c_Function.Parameters := Self.to_c_Parameters (function_Parameters);
 
+               name_as_Chosen (new_c_function_Pointer);
                Self.register (new_c_function_Pointer, its_swig_Type);
                Self.prior_c_Declaration  := new_c_function_Pointer.all'Access;
             end;
@@ -339,6 +358,7 @@ begin
                new_c_Typdef_function     := c_type.new_typedef_Function (Namespace      => Self.current_c_Namespace,
                                                                          Name           => the_type_Name,
                                                                          typed_Function => new_c_Function);
+               name_as_Chosen (new_c_typdef_Function);
                Self.register (new_c_typdef_Function,
                               its_swig_Type,
                               create_array_Type => False);
@@ -395,13 +415,16 @@ begin
                      Self.name_Map_of_c_type.Element (the_base_Type.Name & "[]").Name_is (the_type_Name & "_array");
 
                   elsif      c_Type."=" (the_base_Type.c_type_Kind, c_Type.c_Class)
-                    and then the_base_Type.Name = Attribute (the_Node, "sym:name")
+                    and then the_base_Type.Name = (if Attribute (the_Node, "ada:name") /= "" then Attribute (the_Node, "ada:name")
+                                                                                             else Attribute (the_Node, "sym:name"))
                   then
                      --  A typedef of a class by the name which the class is bound by ('using byte_array = std::vector<char>;',
                      --  of Poppler, after '%template (byte_array) std::vector<char>;') declares nothing, whichever
                      --  namespace each is of, as the package of a class is named by the class alone: the class is known
                      --  by that name too, with its pointers and its array. (Until 2026-12-06 it was a typedef, in a
-                     --  package of the name with a number, 'byte_array_2'.)
+                     --  package of the name with a number, 'byte_array_2'.) The name of the typedef is the one which
+                     --  'top' chose for it, where it chose one: 'Ogg::Vorbis::File', of TagLib, is 'Vorbis_File' after
+                     --  its namespace, which is the name of the class that it is a typedef of.
                      --
                      --  The class may be known by several names (its instance with the default arguments of its template
                      --  and without them), and its pointers by any of them: each is asked, in the order of the names.
@@ -437,6 +460,8 @@ begin
                            Self.declared_by_Keyword.delete (Place);
                         end if;
 
+                        name_as_Chosen (new_c_typeDef);
+
                         if Self.c_class_Stack.is_Empty
                         then   Self.register (new_c_typeDef, the_doh_type_Name);
                         else   Self.register (new_c_typeDef, doh_SwigType (to_Doh (to_String (Self.current_c_Class.Name & "::" & to_String (the_doh_type_Name)))));
@@ -455,6 +480,7 @@ begin
                   begin
                      new_c_Class := c_Type.new_opaque_Struct (Namespace => Self.current_c_nameSpace,
                                                               Name      => the_type_Name);
+                     name_as_Chosen (new_c_Class);
                      Self.register (new_c_Class, the_doh_type_Name);
                      Self.prior_c_Declaration := new_c_Class.all'Access;
                   end;
@@ -471,6 +497,7 @@ begin
                                                                                  Name      => the_type_Name,
                                                                                  base_Type => Self.name_Map_of_c_type.Element (+"void*"));
                   begin
+                     name_as_Chosen (new_c_typeDef);
                      Self.register (new_c_typeDef, doh_SwigType (the_doh_swigType));
                      Self.prior_c_Declaration := new_c_typeDef.all'Access;
                   end;
@@ -528,6 +555,7 @@ begin
                                                                                           Name      => the_type_Name,
                                                                                           base_Type => new_c_Class);
                            begin
+                              name_as_Chosen (new_c_typeDef);
                               Self.register (new_c_typeDef, the_doh_type_Name);
                               Self.prior_c_Declaration := new_c_typeDef.all'Access;
                            end;

@@ -43,6 +43,7 @@ is
       return (c_Declarable.item with My => (c_type_Kind       => virtual_class_Pointer,
                                             nameSpace         => nameSpace,
                                             Name              => Name,
+                                            bound_Name        => <>,
                                             import_Convention => Unknown,
                                             Ignore            => False,
                                             defined_in_main_Module => False,
@@ -74,6 +75,7 @@ is
       return (c_Declarable.item with My => (c_type_Kind       => Typedef,
                                             nameSpace         => nameSpace,
                                             Name              => Name,
+                                            bound_Name        => <>,
                                             import_Convention => Unknown,
                                             Ignore            => False,
                                             defined_in_main_Module => False,
@@ -300,6 +302,23 @@ is
    begin
       return Self.my.Name;
    end Name;
+
+
+
+   procedure bound_Name_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.my.bound_Name := Now;
+   end bound_Name_is;
+
+
+
+   function bound_Name (Self : access Item) return unbounded_String
+   is
+   begin
+      return (if Self.my.bound_Name /= "" then Self.my.bound_Name
+                                          else Self.my.Name);
+   end bound_Name;
 
 
 
