@@ -329,20 +329,26 @@ begin
       destruct (No_document);
    end;
 
-   --  A colour, of a class which C++ alone makes, as it holds an array of the standard library.
+   --  A colour, which holds its six numbers in a 'std::array': that is bound as the array which it is laid out as, so
+   --  the class has its layout, and Ada declares an object of it. (Until 2026-12-11 the member was left out, and the
+   --  class was one which C++ alone makes: the library made each colour, and a function which returns one was left out.)
    --
    declare
-      Red  : constant PdfColor.Pointer := PdfColor.new_Item (1.0, 0.0, 0.0);
-      Grey : constant PdfColor.Pointer := PdfColor.new_Item (0.3);
+      Red  : aliased constant PdfColor.Item := PdfColor.construct (1.0, 0.0, 0.0);
+      Grey : aliased constant PdfColor.Item := PdfColor.construct (0.3);
    begin
-      check (         Red /= null
-             and then PdfColor.IsRGB        (Red .all) = Yes
-             and then PdfColor.GetRed       (Red .all) = 1.0
-             and then PdfColor.IsGrayScale  (Grey.all) = Yes
-             and then PdfColor.GetGrayScale (Grey.all) in 0.29 .. 0.31,
-                                                                    "a colour is made by the library, of three numbers or of one, and tells what it is");
-      PdfColor.delete (Grey);
-      PdfColor.delete (Red);
+      check (         PdfColor.IsRGB        (Red)  = Yes
+             and then PdfColor.GetRed       (Red)  = 1.0
+             and then PdfColor.IsGrayScale  (Grey) = Yes
+             and then PdfColor.GetGrayScale (Grey) in 0.29 .. 0.31,
+                                                                    "a colour is constructed by Ada, of three numbers or of one, and tells what it is");
+      check (         Red .m_RawColor'Length = 6
+             and then Red .m_RawColor (0) = 1.0
+             and then Red .m_RawColor (1) = 0.0
+             and then Grey.m_RawColor (0) in 0.29 .. 0.31,          "its numbers, a 'std::array', are read as an array");
+      check (         PdfColor.IsGrayScale  (PdfColor.ConvertToGrayScale (Red)) = Yes
+             and then PdfColor.GetGrayScale (PdfColor.ConvertToGrayScale (Red)) in 0.29 .. 0.31,
+                                                                    "and a colour is returned by value");
    end;
 
    --  What a content stream holds is a structure, 'Data', which is nested in 'PdfContent' and hidden there by the member

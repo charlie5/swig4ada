@@ -1413,6 +1413,8 @@ holds (three addresses for a <tt>std::vector</tt> or a <tt>std::list</tt>, ten f
 storage of that size (<tt>items_storage</tt>, <tt>items_storage_2</tt>,
 <tt>items_storage_3</tt>), and its class is one which C++ constructs.
 A pointer or a reference to a type which is not known is storage of one address.
+A member which is a <tt>std::array</tt> is no storage: it is bound as the array which it is
+laid out as (see <a href="#Ada_stl">The C++ standard library</a>).
 The record is then of the size of its class, which the wrapper checks, so an object of
 it may be declared in Ada.
 A container with an allocator or an order of the program's own, and an array of such
@@ -1917,6 +1919,50 @@ the_Teller : aliased Teller.Item := Teller.construct (note'Access);
 ...
 watch (the_Teller);
 </pre></div>
+
+<p>
+A <tt>std::array</tt> needs neither a library file nor <tt>%template</tt>: an object of one
+is its elements and nothing else, laid out as the array <tt>T [N]</tt>, so a member or a
+variable which is one is bound as that array is.
+</p>
+
+<div class="code"><pre>
+struct Colour
+{
+   int                    kind;
+   std::array&lt;double, 4&gt;  parts;
+};
+
+std::array&lt;int, 3&gt;  totals;
+</pre></div>
+
+<div class="targetlang"><pre>
+type Item is
+   record
+      kind  : aliased Interfaces.C.int;
+      parts : aliased swig.double_Array (0 .. 3);
+   end record;
+...
+totals : aliased swig.int_Array (0 .. 2);
+</pre></div>
+
+<p>
+The instance may be named through a typedef
+(<tt>using Raw = std::array&lt;double, 6&gt;;</tt>), its length may be an expression or a
+parameter of a template instance, and one whose elements are instances in turn is an array
+of two dimensions.
+Its class keeps its layout, which the wrapper checks against the compiler, and is one which
+C++ constructs where its elements are (<tt>std::array&lt;std::string, 3&gt;</tt>).
+In a class whose members are reached by functions (one which is derived from a class with
+virtual functions, see <a href="#Ada_inheritance">Inheritance</a>) such a member has one
+function, which gives a pointer to the first of its elements, through which they are read
+and written.
+A constant one is given its value where that is written with one pair of braces
+(<tt>= {10, 20}</tt>).
+A function which takes or returns a <tt>std::array</tt> is left out, with warning 861, as
+the interface does not show the type; and a member which is one of no elements is left out
+as any member of a type which is not known is.
+</p>
 
 <H2><a name="Ada_exceptions">41.7 Exceptions</a></H2>
 
