@@ -476,6 +476,112 @@ is
 
 
 
+   procedure note_the_hidden_Tags
+   --
+   --  A class or an enumeration may have the name of a variable, a function or a literal of its scope: 'struct stat'
+   --  beside the function 'stat', of C, and 'struct Data Data;' in a class, of PoDoFo's 'PdfContent'. C++ then takes
+   --  the name alone for that declaration, and the type is named with its keyword ('struct stat'). The core takes the
+   --  keyword off each type of C++, and a type may be written with none ahead of the declaration which hides it, so
+   --  the name was written alone in the wrapper, which did not compile, until 2026-12-11.
+   --
+   --  Each such type is noted here, ahead of the walk of the tree: with the core, which then writes it with its keyword
+   --  wherever it writes a type ('SwigType_hide_tag'), and in the module ('hidden_Tags'), for the names which the
+   --  module writes itself ('as_a_Type'). A class which a keyword alone declares ('int stat (const char*, struct
+   --  stat*);', with no more of the structure) is one of them where the other declaration is of no namespace.
+   --
+   --  The core gives the later of the two declarations no symbol, with warning 302, in upstream too: it is not bound.
+   --
+   is
+      Tags   : keyword_Maps.Map;          -- Each class and enumeration, by its name with its scopes, with its keyword.
+      Hiders : String_Vectors.Vector;     -- Each variable, function and literal, by its name with its scopes.
+
+
+      function scoped_Name_of (the_Node : in Node_Pointer) return String
+      --
+      --  The name of a declaration with the scopes which it is declared in. The name of a node may have them or not,
+      --  as the type pass of the core has come to it or not.
+      --
+      is
+         its_Scope : constant String := +DOH_Pointer (Swig_symbol_qualified (the_Node));
+         its_Name  : constant String := +DOH_Pointer (Swig_scopename_last (String_Pointer (get_Attribute (the_Node, "name"))));
+      begin
+         return (if its_Scope = "" then its_Name
+                                   else its_Scope & "::" & its_Name);
+      end scoped_Name_of;
+
+
+      procedure walk (Parent : in Node_Pointer)
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            declare
+               Kind : constant String := Attribute (the_Child, "nodeType");
+            begin
+               if Attribute (the_Child, "name") = ""
+               then
+                  null;     -- A type with no name is hidden by nothing.
+
+               elsif Kind in "class" | "classforward"
+               then
+                  Tags.include (+scoped_Name_of (the_Child), +Attribute (the_Child, "kind"));
+
+               elsif Kind = "enum"
+               then
+                  Tags.include (+scoped_Name_of (the_Child), +"enum");
+
+               elsif   Kind = "enumitem"
+               or else (         Kind = "cdecl"
+                        and then Attribute (the_Child, "storage") /= "typedef")
+               then
+                  Hiders.append (scoped_Name_of (the_Child));
+               end if;
+
+               if Kind /= "template"     -- What is within a template is seen in each instance of it.
+               then
+                  walk (the_Child);
+               end if;
+            end;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+
+      procedure hide (the_Name : in String;   Keyword : in String)
+      is
+      begin
+         if Keyword in "struct" | "class" | "union" | "enum"
+         then
+            Self.hidden_Tags.include (+the_Name, +Keyword);
+            SwigType_hide_tag (const_String (-the_Name), const_String (-Keyword));
+         end if;
+      end hide;
+
+   begin
+      if not Self.in_cpp_Mode     -- C keeps the keyword of each type, and has no type which is named without it.
+      then
+         return;
+      end if;
+
+      walk (the_Node);
+
+      for Each of Hiders
+      loop
+         if Tags.contains (+Each)
+         then
+            hide (Each, to_String (Tags.Element (+Each)));
+
+         elsif ada.Strings.fixed.Index (Each, "::") = 0
+         then
+            hide (Each, keyword_of (Self, Each));     -- One which a keyword alone declares.
+         end if;
+      end loop;
+   end note_the_hidden_Tags;
+
+
+
    procedure name_the_nested_Classes
    --
    --  A class which is nested in another is moved out beside it by the core, under its own name. Two classes may
@@ -814,6 +920,7 @@ begin
    print_to (Doh_Pointer (Self.f_Ada),     "extern ""C"" {");
    print_to (Doh_Pointer (Self.f_Ada),     "#endif");
 
+   note_the_hidden_Tags;
    keep_the_shape_of_ignored_Bases;
    keep_the_shape_of_hidden_nested_Classes;
    name_the_Types_of_one_Name;

@@ -532,6 +532,38 @@ String *SwigType_namestr(const SwigType *t) {
 }
 
 /* -----------------------------------------------------------------------------
+ * SwigType_hide_tag()
+ *
+ * swig4ada: notes a class or an enumeration whose name another declaration of its scope hides ('struct stat' beside
+ * the function 'stat', or 'struct Data Data;' in a class). C++ takes the name alone for that declaration, so such a
+ * type is written with its keyword wherever a type is written ('struct stat *arg1'), by with_the_keyword_of_a_hidden_tag()
+ * below. The name is given with its scopes ('Content::Data'). A language module notes them, ahead of its walk of the
+ * tree; where none is noted, nothing differs.
+ * ----------------------------------------------------------------------------- */
+
+static Hash *hidden_tags = 0;
+
+void SwigType_hide_tag(const_String_or_char_ptr name, const_String_or_char_ptr keyword) {
+  if (!hidden_tags)
+    hidden_tags = NewHash();
+  Setattr(hidden_tags, name, keyword);
+}
+
+static void with_the_keyword_of_a_hidden_tag(String *written, const SwigType *base) {
+  const char *c = Char(base);
+  const String *keyword;
+  if (!hidden_tags || !c)
+    return;
+  if (c[0] == ':' && c[1] == ':')
+    c += 2;
+  keyword = Getattr(hidden_tags, c);
+  if (keyword) {
+    Insert(written, 0, " ");
+    Insert(written, 0, keyword);
+  }
+}
+
+/* -----------------------------------------------------------------------------
  * SwigType_str()
  *
  * Create a C string representation of a datatype.
@@ -674,6 +706,7 @@ String *SwigType_str(const SwigType *s, const_String_or_char_ptr id) {
         Delete(cn);
       } else {
         String *bs = SwigType_namestr(element);
+        with_the_keyword_of_a_hidden_tag(bs, element);	/* swig4ada */
         Insert(result, 0, " ");
         Insert(result, 0, bs);
         Delete(bs);
@@ -996,6 +1029,7 @@ String *SwigType_rcaststr(const SwigType *s, const_String_or_char_ptr name) {
       isfunction = 1;
     } else {
       String *bs = SwigType_namestr(element);
+      with_the_keyword_of_a_hidden_tag(bs, element);	/* swig4ada */
       Insert(result, 0, " ");
       Insert(result, 0, bs);
       Delete(bs);

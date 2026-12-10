@@ -207,6 +207,8 @@ is
    procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
    procedure yield_the_Name                      (Self : access Item;   Name      : in unbounded_String);
    function  keyword_of                          (Self : access Item;   the_Class : in String) return String;
+   function  is_a_hidden_Tag                     (Self : access Item;   the_Class : in String) return Boolean;
+   function  as_a_Type                           (Self : access Item;   the_Class : in String) return String;
    function  without_all_Qualifiers              (swig_Type : in String) return String;
    function  is_seen_not_to_be_Copied            (the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean;
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
@@ -3675,8 +3677,8 @@ is
                                                         pointer_of (Self, the_base_Class));
                      begin
 
-                        print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" " & the_cpp_Base & " * " & to_String (the_Symbol)
-                                                            & " (" & the_cpp_Class & " * self)"                             & NL
+                        print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" " & as_a_Type (Self, the_cpp_Base) & " * " & to_String (the_Symbol)
+                                                            & " (" & as_a_Type (Self, the_cpp_Class) & " * self)"           & NL
                                                             & "{"                                                           & NL
                                                             & "  return self;"                                              & NL
                                                             & "}"                                                           & NL & NL);
@@ -6713,6 +6715,43 @@ is
 
       return Attribute (Self.named_by_Keyword, the_Class);
    end keyword_of;
+
+
+
+   function is_a_hidden_Tag (Self : access Item;   the_Class : in String) return Boolean
+   --
+   --  Whether another declaration of its scope hides the name of the class, or enumeration, of C++ (the function
+   --  'stat' beside 'struct stat': see 'note_the_hidden_Tags' of 'top'). The name may be said from the global scope.
+   --
+   is
+      First : constant Positive := (if         the_Class'Length > 2
+                                      and then the_Class (the_Class'First .. the_Class'First + 1) = "::"
+                                    then the_Class'First + 2
+                                    else the_Class'First);
+   begin
+      return Self.hidden_Tags.contains (+the_Class (First .. the_Class'Last));
+   end is_a_hidden_Tag;
+
+
+
+   function as_a_Type (Self : access Item;   the_Class : in String) return String
+   --
+   --  The name of a class of C++ as the module writes it where a type is written: with its keyword ahead of it where
+   --  another declaration of its scope hides the name ('struct ::stat'), as C++ then takes the name alone for that
+   --  declaration, and as it is otherwise. A name which stands ahead of '::', or in a base clause, is written alone,
+   --  as C++ seeks a type alone there; and a cast in the form of a call takes no keyword, so such a class is given a
+   --  typedef for it.
+   --
+   is
+      First : constant Positive := (if         the_Class'Length > 2
+                                      and then the_Class (the_Class'First .. the_Class'First + 1) = "::"
+                                    then the_Class'First + 2
+                                    else the_Class'First);
+   begin
+      return (if is_a_hidden_Tag (Self, the_Class)
+              then to_String (Self.hidden_Tags.Element (+the_Class (First .. the_Class'Last))) & " " & the_Class
+              else the_Class);
+   end as_a_Type;
 
 
 

@@ -1016,6 +1016,45 @@ Node *Swig_symbol_add(const_String_or_char_ptr symname, Node *n) {
 }
 
 /* -----------------------------------------------------------------------------
+ * note_a_hidden_tag()
+ *
+ * swig4ada: where a class or an enumeration and a variable, a function or an enumerator of one scope have one name
+ * ('struct stat' and the function 'stat'), C++ takes the name alone for the second, and the type is named with its
+ * keyword. Such a type is noted when the two are found to clash, so that it is written with its keyword from there on
+ * (see SwigType_hide_tag() in stype.c): the code of a template which is instantiated with it is written as it is
+ * parsed. A language module notes those which do not clash here (a class which is declared and not defined, or which
+ * a keyword alone declares), ahead of its walk of the tree.
+ * ----------------------------------------------------------------------------- */
+
+static int is_a_tag(Node *n) {
+  String *kind = nodeType(n);
+  return Equal(kind, "class") || Equal(kind, "classforward") || Equal(kind, "enum");
+}
+
+static void note_a_hidden_tag(Node *n, Node *c) {
+  Node *tag = is_a_tag(n) ? n : c;
+  Node *other = is_a_tag(n) ? c : n;
+  String *kind = nodeType(other);
+
+  if (is_a_tag(tag) && !is_a_tag(other)
+      && (Equal(kind, "enumitem") || (Equal(kind, "cdecl") && !Equal(Getattr(other, "storage"), "typedef")))
+      && Getattr(tag, "name") && Getattr(other, "name")) {
+    String *tag_name = Swig_scopename_last(Getattr(tag, "name"));
+    String *other_name = Swig_scopename_last(Getattr(other, "name"));
+
+    if (Equal(tag_name, other_name)) {
+      String *scope = Swig_symbol_qualified(tag);
+      String *name = Len(scope) ? NewStringf("%s::%s", scope, tag_name) : Copy(tag_name);
+      SwigType_hide_tag(name, Equal(nodeType(tag), "enum") ? "enum" : Char(Getattr(tag, "kind")));
+      Delete(name);
+      Delete(scope);
+    }
+    Delete(other_name);
+    Delete(tag_name);
+  }
+}
+
+/* -----------------------------------------------------------------------------
  * Swig_symbol_conflict_warn()
  *
  * Issue warnings for node n if it conflicts with node c after calling
@@ -1032,6 +1071,7 @@ void Swig_symbol_conflict_warn(Node *n, Node *c, const String *symname, int incl
   int redefined = Swig_need_redefined_warn(n, c, inclass);
   String *n_name_decl = Swig_name_decl(n);
   String *c_name_decl = Swig_name_decl(c);
+  note_a_hidden_tag(n, c);	/* swig4ada */
   if (redefined) {
     Printf(en, "Redefinition of identifier '%s'", symname_stripped);
     Printf(ec, "previous definition of '%s'", symname_stripped);

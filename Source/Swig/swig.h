@@ -173,6 +173,7 @@ extern SwigType *SwigType_strip_single_qualifier(const SwigType *t);
 extern SwigType *SwigType_functionpointer_decompose(SwigType *t);
 extern String *SwigType_base(const SwigType *t);
 extern String *SwigType_namestr(const SwigType *t);
+extern void SwigType_hide_tag(const_String_or_char_ptr name, const_String_or_char_ptr keyword);	/* swig4ada */
 extern String *SwigType_templateprefix(const SwigType *t);
 extern String *SwigType_templatesuffix(const SwigType *t);
 extern String *SwigType_istemplate_templateprefix(const SwigType *t);

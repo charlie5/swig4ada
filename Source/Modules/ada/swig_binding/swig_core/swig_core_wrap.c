@@ -1847,6 +1847,27 @@ DllExport void* SWIGSTDCALL Ada_SwigType_namestr (
 
 
 
+DllExport void SWIGSTDCALL Ada_SwigType_hide_tag (
+  void* a_arg1
+  ,
+  
+  void* a_arg2
+  )
+{
+  const_String_or_char_ptr arg1 = 0 ;
+  const_String_or_char_ptr arg2 = 0 ;
+  
+  arg1 = (const_String_or_char_ptr)a_arg1; 
+  
+  arg2 = (const_String_or_char_ptr)a_arg2; 
+  
+  SwigType_hide_tag((void const *)arg1,(void const *)arg2);
+  
+  
+}
+
+
+
 DllExport void* SWIGSTDCALL Ada_SwigType_templateprefix (
   void* a_arg1
   )

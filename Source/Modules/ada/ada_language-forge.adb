@@ -53,6 +53,7 @@ is
                                    class_typedef_Names      => <>,
                                    member_Names             => <>,
                                    named_by_Keyword         => null,
+                                   hidden_Tags              => <>,
                                    declared_by_Keyword      => <>,
                                    resolving_Module         => null,
                                    template_full_Forms      => <>,

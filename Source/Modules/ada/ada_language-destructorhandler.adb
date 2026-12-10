@@ -257,7 +257,7 @@ begin
                    or check_Attribute (the_Node, "access", "private"))
    then
       declare
-         the_Class : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
+         the_Class : constant String := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
       begin
          destruct_Symbol := wrapper_Symbol (Self, "ada_destruct_" & String'(+DOH_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
          delete_Symbol   := destruct_Symbol;     -- There is no deleting variant.
@@ -288,7 +288,7 @@ begin
                    or check_Attribute (the_Node, "access", "private"))
    then
       declare
-         the_Class : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
+         the_Class : constant String := as_a_Type (Self, +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))));
          the_Free  : constant String := the_freeing_Function;
       begin
          if the_Free /= "::operator delete"

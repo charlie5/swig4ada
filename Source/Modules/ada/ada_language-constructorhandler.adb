@@ -405,7 +405,7 @@ begin
                append (Self.Shim.Constructors,
                          "  " & Self.Shim.Name & " (" & the_Parameters & ") : " & the_Class & " (" & construct_call_Args & ") {}" & NL);
 
-               construct_Call := +(  "extern void " & to_String (constructor_Symbol) & " (" & the_Class & " * self"
+               construct_Call := +(  "extern void " & to_String (constructor_Symbol) & " (" & as_a_Type (Self, the_Class) & " * self"
                                    & (if the_Parameters = "" then "" else ",   " & the_Parameters) & ")"                   & NL
                                    & "{"                                                                                   & NL
                                    & to_String (ignored_Code)
@@ -422,6 +422,10 @@ begin
                                         & "  " & Self.current_lStr & "   the_object (*made);"                                           & NL
                                         & "  delete made;"                                                                             & NL
                                         & "  return the_object;"                                                                       & NL);
+            elsif is_a_hidden_Tag (Self, +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name")))
+            then   -- Its type is written with its keyword, which a cast in the form of a call does not take.
+               append (construct_Call,    "  typedef " & Self.current_lStr & " swig_ada_class;"                 & NL
+                                        & "  return swig_ada_class (" & construct_call_Args & ");"              & NL);
             else
                append (construct_Call,  "  return "  &  Self.current_lStr  &  "("  &  construct_call_Args  &  ");"  & NL);
             end if;

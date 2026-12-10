@@ -401,7 +401,7 @@ is
 
          if Attribute (the_Node, "access") not in "private" | "protected"     -- Else it cannot be named in the wrapper file.
          then
-            new_c_Class.layout_Name_is (+cpp_Name);
+            new_c_Class.layout_Name_is (+as_a_Type (Self, cpp_Name));
          end if;
       end;
    end name_it_for_the_layout_Checks;

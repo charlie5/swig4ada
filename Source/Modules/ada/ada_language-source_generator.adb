@@ -4564,7 +4564,17 @@ is
          if         the_Package.cpp_class_Type /= null
            and then the_Package.cpp_class_Type.cpp_Name /= ""
          then
-            append (the_Names,   the_Package.qualified_Name & ASCII.HT & to_String (the_Package.cpp_class_Type.cpp_Name) & NL);
+            declare
+               the_Class : constant String  := to_String (the_Package.cpp_class_Type.cpp_Name);
+               the_Key   : constant String  := (if         the_Class'Length > 2
+                                                  and then the_Class (the_Class'First .. the_Class'First + 1) = "::"
+                                                then the_Class (the_Class'First + 2 .. the_Class'Last)
+                                                else the_Class);
+            begin   -- A class whose name another declaration hides is named with its keyword (see 'note_the_hidden_Tags' of 'top').
+               append (the_Names,   the_Package.qualified_Name & ASCII.HT
+                                  & (if Self.hidden_Tags.contains (+the_Key) then Self.hidden_Tags.Element (+the_Key) & " " else +"")
+                                  & the_Class & NL);
+            end;
          end if;
       end name;
 
