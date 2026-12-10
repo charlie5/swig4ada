@@ -362,6 +362,7 @@ private
          Shim                          : abstract_Shim;          -- The concrete class of the abstract class which is being bound, if any.
 
          accessor_member_Name          : unbounded_String;       -- The member variable whose 'get' and 'set' functions are being wrapped, if any.
+         accessor_Element              : unbounded_String;       -- The type of a pointer to its first element, where that member is a 'std::array'.
          variable_wrapper_flag         : Boolean := False;       -- Flag for wrapping a nonstatic member variable. TODO: possibly oboslete.
          doing_constructorDeclaration  : Boolean := False;
          only_the_Model                : Boolean := False;       -- The members of a class of an imported module are being handed on: what is written of them is thrown away.

@@ -194,6 +194,8 @@ is
       end record;
 
    function  known_Storage              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_known_Storage;
+   function  standard_Array             (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null;
+                                                               Depth    : in Positive         := 1) return SwigType_Pointer;
    function  class_Node_of              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Node_Pointer;
    function  is_a_cpp_constructed_Class (Self : access Item;   the_Class : in Node_Pointer) return Boolean;
    function  is_a_cpp_constructed_Type  (Self : access Item;   the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Boolean;
@@ -1010,6 +1012,8 @@ is
                                                    and then (is_Constant or is_constant_Array)
                                                    and then ada.Strings.fixed.Index (Storage, "extern") = 0);
 
+      is_a_standard_Array : Boolean := False;     -- A 'std::array', which is bound as the array which it is laid out as.
+
    begin
       indent_Log;
       dlog (+"");
@@ -1021,6 +1025,19 @@ is
 
       strip_Namespaces     (the_Name);
       strip_all_qualifiers (DOH_Pointer (the_swig_Type));
+
+      --  A variable which is a 'std::array' is bound as the array which it is laid out as ('standard_Array').
+      --
+      declare
+         use type SwigType_Pointer;
+         as_an_Array : constant SwigType_Pointer := standard_Array (Self, the_swig_Type, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+      begin
+         if as_an_Array /= null
+         then
+            the_swig_Type       := as_an_Array;
+            is_a_standard_Array := True;
+         end if;
+      end;
 
       declare
          use c_Variable;
@@ -1165,7 +1182,10 @@ is
             --  'const char name [8] = "FIX.a.a";'), is given its value where each element is worked out (see
             --  'array_Aggregate'). (Until 2026-11-26 such an array was left out.)
             --
-            elsif      is_constant_Array
+            --  So is a constant 'std::array' ('const std::array<int, 2> limits = {10, 20};'), which is bound as its array.
+            --
+            elsif      (        is_constant_Array
+                        or else (is_Constant and is_a_standard_Array))
               and then has_no_Symbol
               and then Natural (new_Variable.array_Bounds.Length) >= 1
               and then value_Text /= ""
@@ -2490,10 +2510,17 @@ is
    is
       use swigg.Utility;
       use type C.int;
+      use type SwigType_Pointer;
       use type swig_Module.swig_Module_view;
       the_Node : doh_Node renames N;
 
-      swig_Type          :          SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "type"))));
+      --  A member which is a 'std::array' is bound as the array which it is laid out as ('standard_Array').
+      --
+      as_an_Array        : constant SwigType_Pointer := standard_Array (Self, SwigType_Pointer (get_Attribute (the_Node, "type")),
+                                                                        Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+      swig_Type          :          SwigType_Pointer := (if as_an_Array /= null
+                                                         then as_an_Array
+                                                         else SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "type")))));
       swig_Type_is_array : constant Boolean          := SwigType_isArray   (swig_Type) /= 0;
       is_Pointer         : constant Boolean          := SwigType_isPointer (swig_Type) /= 0;
       variable_Name      : constant unbounded_String := +Attribute (the_Node, "sym:name");
@@ -2652,7 +2679,42 @@ is
                --  where the interface does not show its class. Its component reserves its storage. (Until 2026-12-05
                --  it was given both, and the wrapper did not compile: 'std::unique_ptr<Impl> p_;' of Exiv2's 'RemoteIo'.)
                --
-               if not is_seen_not_to_be_Copied (swig_Type, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")))
+               --
+               --  A member which is a 'std::array' is given one function, which gives a pointer to the first of its
+               --  elements, as the 'get' function of a member which is an array does: it is read and written through
+               --  that. The core would have its functions take and return the instance by its value, which Ada has no
+               --  type for. So the core is told that the member is not assigned, and makes no 'set' function, and
+               --  'functionWrapper' gives the 'get' function its type and its action.
+               --
+               if as_an_Array /= null
+               then
+                  declare
+                     Element     : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (as_an_Array)));
+                     Bounds      : constant SwigType_Pointer := SwigType_pop_arrays (Element)     -- Which leaves the type of an element.
+                       with Unreferenced;
+                     was_Mutable : constant Boolean          := Attribute (the_Node, "feature:immutable") = "";
+                     Prior       : constant unbounded_String := Self.accessor_Element;
+                     Unused      :          C.int with Unreferenced;
+                  begin
+                     Self.accessor_member_Name  := variable_Name;
+                     Self.accessor_Element      := "p." & unbounded_String'(+doh_Item (Element));
+                     Self.variable_wrapper_flag := True;
+
+                     set_Attribute (the_Node, "feature:immutable", "1");
+
+                     Status := swigMod.Language.item (Self.all).memberVariableHandler (the_Node);
+
+                     if was_Mutable
+                     then
+                        Unused := DohDelattr (DOH_Pointer (the_Node), DOH_Pointer (to_Doh ("feature:immutable")));
+                     end if;
+
+                     Self.variable_wrapper_flag := False;
+                     Self.accessor_Element      := Prior;
+                     Self.accessor_member_Name  := null_unbounded_String;
+                  end;
+
+               elsif not is_seen_not_to_be_Copied (swig_Type, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")))
                then
                   Self.accessor_member_Name  := variable_Name;
                   Self.variable_wrapper_flag := True;
@@ -2830,6 +2892,18 @@ is
                                                                                  else Self.current_c_Class);
 
          strip_all_qualifiers (DOH_Pointer (the_swig_Type));
+
+         --  A static member which is a 'std::array' is bound as the array which it is laid out as ('standard_Array').
+         --
+         declare
+            use type SwigType_Pointer;
+            as_an_Array : constant SwigType_Pointer := standard_Array (Self, the_swig_Type, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+         begin
+            if as_an_Array /= null
+            then
+               the_swig_Type := as_an_Array;
+            end if;
+         end;
 
          if SwigType_isArray (the_swig_Type) /= 0
          then
@@ -3404,6 +3478,7 @@ is
    is
       use swigg.Utility;
       use type C.int;
+      use type SwigType_Pointer;
 
       the_swig_Type :          SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (get_Attribute (the_Node, "type"))));
       bit_Field     : constant String           := Attribute (the_Node, "bitfield");
@@ -3413,6 +3488,7 @@ is
       --  what it stands for: such a type may be one of a class ('demand_c_Type_for').
       --
       is_by_Name    :          Boolean          := False;
+      as_an_Array   :          SwigType_Pointer;
    begin
       if         get_Attribute (the_Node, "decl") /= null
         and then Attribute (the_Node, "decl") /= ""
@@ -3422,7 +3498,18 @@ is
 
       strip_all_qualifiers (DOH_Pointer (the_swig_Type));
 
-      if         in_Scope /= null
+      --  A member which is a 'std::array' is bound as the array which it is laid out as, whose elements are named with
+      --  their scopes ('standard_Array').
+      --
+      as_an_Array := standard_Array (Self, the_swig_Type, (if         in_Scope /= null
+                                                             and then get_Attribute (in_Scope, "symtab") /= null
+                                                           then Symtab_Pointer (get_Attribute (in_Scope, "symtab"))
+                                                           else Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))));
+      if as_an_Array /= null
+      then
+         the_swig_Type := as_an_Array;
+
+      elsif      in_Scope /= null
         and then get_Attribute (in_Scope, "symtab") /= null
       then
          declare
@@ -4338,6 +4425,161 @@ is
 
 
 
+   function standard_array_Element (the_Type : in SwigType_Pointer) return SwigType_Pointer
+   --
+   --  The type of the elements of an instance of 'std::array' ('double', for 'std::array<(double,3)>'), and null for
+   --  any other type. An object of such an instance is its elements and nothing else, so what is asked of a class
+   --  which holds one (whether C++ constructs it, and how it is passed) is asked of them.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+   begin
+      if standard_Template (the_Type) /= "array"
+      then
+         return null;
+      end if;
+
+      declare
+         Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (the_Type))));
+      begin
+         return (if         Arguments /= null
+                   and then DohLen (Arguments) = 2
+                 then SwigType_Pointer (DohGetitem (Arguments, 0))
+                 else null);
+      end;
+   end standard_array_Element;
+
+
+
+   function standard_Array (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null;
+                                                  Depth    : in Positive         := 1) return SwigType_Pointer
+   --
+   --  The array which an object of the type is laid out as, where the type is an instance of 'std::array' which the
+   --  interface does not show: 'a(3).double' for 'std::array<(double,3)>'. The instance may be named through a
+   --  typedef ('using PdfColorRaw = std::array<double, 6>;' of PoDoFo), its elements may be instances in turn (which
+   --  gives an array of two dimensions), and the type may be an array of them. Null for any other type.
+   --
+   --  The standard has such an object hold its elements and nothing else, and each library of C++ lays it out as the
+   --  array 'T [N]'. So a member of it is bound as a member which is that array, in its place, and its class keeps its
+   --  layout, which the check of the wrapper holds against the compiler. (Until 2026-12-11 such a member was left out,
+   --  as its type is not shown, and its class was one which C++ alone makes: 'PdfColor' of PoDoFo, which holds six
+   --  numbers.)
+   --
+   --  The length is worked out here, in the scope of the declaration which is being bound: one of no elements is not
+   --  laid out as an array, and one whose length is not worked out is not known. The elements are named with their
+   --  scopes, as the scope in which the instance is written has them.
+   --
+   --  This is for an object which a class or the program holds. What is passed or returned by value is not an array
+   --  to C++, which passes an array by its address, so a function of such an instance is not bound by this.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+      use type Symtab_Pointer;
+
+      Scope : constant Symtab_Pointer   := (if in_Scope = null then Swig_symbol_current else in_Scope);
+      Pad   : constant SwigType_Pointer := (if the_Type = null then null else SwigType_strip_qualifiers (the_Type));
+      Outer :          unbounded_String;     -- The bounds of an array of them ('a(2).').
+   begin
+      if        Pad = null
+        or else Depth > 16
+      then
+         return null;
+      end if;
+
+      if SwigType_isarray (Pad) /= 0
+      then
+         Outer := +doh_Item (SwigType_pop_arrays (Pad));
+      end if;
+
+      if SwigType_issimple (Pad) = 0     -- A pointer, a reference, a function.
+      then
+         return null;
+      end if;
+
+      if standard_Template (Pad) = "array"
+      then
+         if what_it_stands_for (Pad, Scope).Node /= null     -- The interface shows the template, and the instance is a class of it.
+         then
+            return null;
+         end if;
+
+         declare
+            Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (Pad))));
+         begin
+            if        Arguments = null
+              or else DohLen (Arguments) /= 2
+            then
+               return null;
+            end if;
+
+            declare
+               Element : constant SwigType_Pointer := SwigType_Pointer (DohGetitem (Arguments, 0));
+               Size    : constant String           := +doh_Item (DohGetitem (Arguments, 1));
+               Inner   : constant SwigType_Pointer := standard_Array (Self, Element, Scope, Depth + 1);
+               Length  :          Integer;
+            begin
+               begin
+                  Length := Integer (Value (integer_Value_of (Self, Size)));
+               exception
+                  when Constraint_Error =>     -- Such as a length which depends on a parameter of a template.
+                     return null;
+               end;
+
+               if Length < 1
+               then
+                  return null;
+               end if;
+
+               return SwigType_Pointer (to_Doh (  to_String (Outer)
+                                                & "a(" & ada.Strings.fixed.Trim (Integer'Image (Length), ada.Strings.Left) & ")."
+                                                & (if Inner /= null
+                                                   then String'(+doh_Item (Inner))
+                                                   else String'(+doh_Item (SwigType_strip_qualifiers (Swig_symbol_type_qualify (Element, Scope)))))));
+            end;
+         end;
+      end if;
+
+      --  A typedef of one is followed, a step at a time, so that the bounds of an array which it names are kept.
+      --
+      declare
+         Found : constant Node_Pointer := Swig_symbol_clookup (const_String (Pad), Scope);
+      begin
+         if         Found /= null
+           and then Attribute (Found, "nodeType") = "cdecl"
+           and then Attribute (Found, "storage")  = "typedef"
+           and then get_Attribute (Found, "type") /= null
+         then
+            declare
+               Next  : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (Found, "type"))));
+               Inner :          SwigType_Pointer;
+            begin
+               if Attribute (Found, "decl") /= ""
+               then
+                  SwigType_push (Next, String_Pointer (get_Attribute (Found, "decl")));
+               end if;
+
+               Inner := standard_Array (Self, Next,
+                                        (if get_Attribute (Found, "sym:symtab") /= null     -- In which the typedef names its type.
+                                         then Symtab_Pointer (get_Attribute (Found, "sym:symtab"))
+                                         else Scope),
+                                        Depth + 1);
+
+               if Inner /= null
+               then
+                  return SwigType_Pointer (to_Doh (to_String (Outer) & String'(+doh_Item (Inner))));
+               end if;
+            end;
+         end if;
+      end;
+
+      return null;
+   end standard_Array;
+
+
+
    function known_Storage (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_known_Storage
    --
    --  The storage which an object of the type takes, where that is known though the type itself may not be:
@@ -4593,6 +4835,16 @@ is
                      or else standard_Template (Stood.the_Type) = "function")
          then
             return True;
+         end if;
+
+         --  A 'std::array' is its elements and nothing else, so it is as they are ('std::array<std::string, 3>' of
+         --  jsoncpp's comments).
+         --
+         if         Stood.the_Type /= null
+           and then Stood.Node = null
+           and then standard_array_Element (Stood.the_Type) /= null
+         then
+            return type_is_constructed (Self, standard_array_Element (Stood.the_Type), Stood.Scope, Asked);
          end if;
 
          --  The type may be named through a typedef which the module has not been given ('std::pair<String,Streeng>',
@@ -5353,6 +5605,11 @@ is
                     else Unseen);
          end;
 
+      elsif      Stood.Node = null
+        and then standard_array_Element (Stood.the_Type) /= null     -- Which is its elements and nothing else, and is passed as they are.
+      then
+         return seen_Passing (standard_array_Element (Stood.the_Type), Stood.Scope, Depth + 1);
+
       elsif      Stood.Node /= null
         and then Attribute (Stood.Node, "nodeType") = "class"
         and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1     -- Which is as the standard has it.
@@ -5388,7 +5645,10 @@ is
       return        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
             or else standard_Template (Stood.the_Type) = "unique_ptr"
             or else (         is_a_standard_Container (Stood.the_Type)
-                     and then seen_Passing (the_Type, in_Scope) /= Unseen);
+                     and then seen_Passing (the_Type, in_Scope) /= Unseen)
+            or else (         Stood.Node = null
+                     and then standard_array_Element (Stood.the_Type) /= null     -- A 'std::array', which is copied as its elements are.
+                     and then is_seen_not_to_be_Copied (standard_array_Element (Stood.the_Type), Stood.Scope));
    end is_seen_not_to_be_Copied;
 
 
@@ -5409,6 +5669,7 @@ is
       use type C.int;
       use type DOH_Pointer;
       use type Symtab_Pointer;
+      use type SwigType_Pointer;
       use type c_Type.a_c_type_Kind;
 
       Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
@@ -5444,6 +5705,12 @@ is
          if SwigType_issimple (Stood.the_Type) = 0
          then
             return True;     -- A pointer, a reference, a function.
+         end if;
+
+         if standard_array_Element (Stood.the_Type) /= null     -- A 'std::array', which is copied as its elements are.
+         then
+            return          Depth <= 32
+                   and then is_seen_to_be_copied (Self, standard_array_Element (Stood.the_Type), Stood.Scope, Depth + 1);
          end if;
 
          declare

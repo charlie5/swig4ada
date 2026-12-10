@@ -43,6 +43,18 @@ begin
       return SWIG_OK;
    end if;
 
+   --  The 'get' function of a member which is a 'std::array' gives a pointer to the first of its elements, which are
+   --  the whole of it (see 'memberVariableHandler'). The core has it return the instance by its value.
+   --
+   if         Self.accessor_Element /= ""
+     and then Attribute (the_Node, "memberget") /= ""
+   then
+      set_Attribute (the_Node, "type",        to_String (Self.accessor_Element));
+      set_Attribute (the_Node, "wrap:action",   "result = ("
+                                              & String'(+doh_Item (SwigType_str (SwigType_Pointer (to_Doh (to_String (Self.accessor_Element))), null)))
+                                              & ") &(arg1)->" & Attribute (the_Node, "name") & ";");
+   end if;
+
    declare
       sym_Name   : constant String       := Attribute (the_Node, "sym:name");
       swig_Type  : constant doh_swigType := doh_swigType (get_Attribute (the_Node, "type"));
