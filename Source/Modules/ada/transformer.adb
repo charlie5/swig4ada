@@ -1919,8 +1919,9 @@ is
 
                            function signature_of (the_Function : in c_Function.view) return unbounded_String
                            --
-                           --  The types of the parameters of a function of C++, less the object which it is called for, by
-                           --  which the place holder of one function is told from that of another of its name.
+                           --  The types of the parameters of a function of C++, less the object which it is called for, and
+                           --  whether it is 'const', by which the place holder of one function is told from that of another
+                           --  of its name.
                            --
                            is
                               the_Signature : unbounded_String;
@@ -1929,6 +1930,11 @@ is
                               loop
                                  append (the_Signature, the_Function.Parameters.Element (Place).my_Type.Name & ";");
                               end loop;
+
+                              if the_Function.is_Constant
+                              then
+                                 append (the_Signature, "const");
+                              end if;
 
                               return the_Signature;
                            end signature_of;
@@ -2176,10 +2182,16 @@ is
                               elsif      Element (Cursor).is_Virtual
                                 and then not Element (Cursor).is_Overriding
                                 and then not Element (Cursor).Parameters.is_Empty
+                                and then ada_subProgram."=" (overridden_place_Holder (Element (Cursor)), null)
                               then
                                  --  A virtual function has a slot in the C++ vtable, whether or not it can be bound. A primitive
                                  --  operation with only the 'Self' parameter stands in for it, so that the slots which follow
                                  --  keep their place. (A function which overrides needs none, as it has the slot of its parent.)
+                                 --
+                                 --  One whose place a parent holds overrides, whatever the model says: the core does not say so
+                                 --  of a function which is not public. (Until 2026-12-11 such a function was given a place of
+                                 --  its own, beyond those of C++: 'ExportType3GlyphData', protected, of PoDoFo's
+                                 --  'PdfFontMetricsObject', which takes a span of views, as that of 'PdfFontMetrics' does.)
                                  --
                                  declare
                                     use c_Parameter.Vectors;
@@ -2222,7 +2234,6 @@ is
 
                                     the_c_Function : constant c_Function.view     := Element (Cursor);
                                     Held           : constant ada_subProgram.view := (if         the_c_Function.is_Virtual
-                                                                                        and then the_c_Function.is_Overriding
                                                                                         and then not the_c_Function.is_Abstract
                                                                                         and then not the_c_Function.Parameters.is_Empty
                                                                                       then overridden_place_Holder (the_c_Function)

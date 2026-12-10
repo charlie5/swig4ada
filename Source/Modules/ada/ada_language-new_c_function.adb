@@ -143,6 +143,8 @@ begin
          new_Function.is_Overriding  := is_Overriding;
          new_Function.is_Constructor := is_Constructor;
          new_Function.is_Destructor  := is_Destructor;
+         new_Function.is_Constant    :=          get_Attribute (the_Node, "decl") /= null
+                                        and then SwigType_isconst (SwigType_Pointer (get_Attribute (the_Node, "decl"))) /= 0;
 
          if is_Constructor
          then

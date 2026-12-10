@@ -1962,13 +1962,29 @@ is
 
          function parameters_of (the_Function : in Node_Pointer) return String
          --
-         --  The parameters of a function, less what says that the function is constant, which Ada does not tell.
+         --  The parameters of a function, less what says that the function is constant, which Ada does not tell, and
+         --  less what follows them in its declarator, which is of its result ('f().p.' of a function which returns a
+         --  pointer). The core parts the two. (Until 2026-12-11 what followed was taken with them, so that 'PdfObject&
+         --  GetDescendantFontObject ();' and 'virtual PdfObject* getDescendantFontObject ();' of PoDoFo's 'PdfFont',
+         --  which Ada cannot tell apart, were not seen to have the same parameters: the class which defines the second
+         --  declared it a new virtual function, beyond the places which C++ has.)
          --
          is
-            its_Decl : constant String  := Attribute (the_Function, "decl");
-            Start    : constant Natural := ada.Strings.fixed.Index (its_Decl, "f(");
+            use type C.int;
+
+            its_Decl : constant SwigType_Pointer := SwigType_Pointer (DohCopy (DOH_Pointer (get_Attribute (the_Function, "decl"))));
          begin
-            return (if Start = 0 then its_Decl else its_Decl (Start .. its_Decl'Last));
+            if SwigType_isfunction (its_Decl) = 0     -- A member which is no function has none.
+            then
+               return Attribute (the_Function, "decl");
+            end if;
+
+            declare
+               its_Part : constant String  := +doh_Item (SwigType_pop_function (its_Decl));
+               Start    : constant Natural := ada.Strings.fixed.Index (its_Part, "f(");
+            begin
+               return (if Start = 0 then its_Part else its_Part (Start .. its_Part'Last));
+            end;
          end parameters_of;
 
          function follows_one_of_its_Name return Boolean
@@ -2305,7 +2321,7 @@ is
             Self.prior_c_Declaration := the_new_Function.all'Access;
 
          elsif      is_declared_Virtual (the_Node)
-           and then get_Attribute (the_Node, "override")    = null
+           and then not is_Overriding          -- One which overrides a function of the parent of the Ada type has its place.
            and then get_Attribute (the_Node, "defaultargs") = null
            and then Attribute (the_Node, "feature:extend")  = ""
            and then not has_a_hidden_Place     -- Which has its place already.
@@ -2314,6 +2330,11 @@ is
             --  holder is not abstract, though the function is pure: a class which defines the function cannot have it
             --  told apart either, so that its definition is left out, and the class would else be abstract in Ada
             --  (Bullet's 'btCollisionDispatcher', of the two 'getInternalManifoldPool' of 'btDispatcher', one 'const').
+            --
+            --  One which overrides a function of another base than the parent of the Ada type has a place of its own
+            --  too, among those of its class. (Until 2026-12-11 whatever the core says to override had none: of the
+            --  two 'GetValue' of PoDoFo's 'PdfNameTrees', one 'const', which override those of its second base,
+            --  'PdfNameTreeOperations', the second had no place, and each function after it was one place early.)
             --
             declare
                the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
