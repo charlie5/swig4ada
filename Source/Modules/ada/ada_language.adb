@@ -171,6 +171,7 @@ is
    function  number_Value    (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String;
    function  wide_Value      (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
                                                                                    of_Type  : in c_Type.view) return String;
+   function  wide_Value      (Self : access Item;   the_Text : in String;         of_Type  : in c_Type.view) return String;
    function  plain_Name      (the_Node : in Node_Pointer) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
@@ -1186,7 +1187,7 @@ is
             elsif      is_Constant
               and then get_Attribute (the_Node, "stringval") /= null
               and then new_Variable.array_Bounds.is_Empty
-              and then to_String (new_Variable.my_Type.Name) = "char*"
+              and then new_Variable.my_Type.is_a_String     -- Of a typedef of such a pointer too ('const text_t greeting = "abc";').
             then
                new_Variable.Value           := +as_Ada_string_Text (Attribute (the_Node, "stringval"));
                new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
@@ -6711,6 +6712,31 @@ is
 
 
 
+   function wide_Image (Position : in Long_Long_Integer;   of_Type : in c_Type.view) return String
+   --
+   --  A wide character as Ada writes it, by its position ('interfaces.c.wchar_t'Val (97)'), of the type which
+   --  'of_Type' names at last, or "" where it is not one which Ada can state.
+   --
+   --  'interfaces.C.wchar_t' and 'char16_t' are wide characters of Ada, which has 65,536 of them, whatever the size
+   --  of a 'wchar_t' of C (four bytes, with GCC on Linux): a character beyond them is one which Ada cannot state of
+   --  either type, and a 'char32_t' holds it. (Until 2026-11-28 it was written all the same, 'wchar_t'Val
+   --  (128512)', and the spec did not compile.)
+   --
+   is
+      its_Name : constant String := to_String (of_Type.less_its_Typedefs.Name);     -- 'wchar_t', 'char16_t' or 'char32_t', which Ada names so too.
+   begin
+      if        Position < 0
+        or else (         its_Name in "wchar_t" | "char16_t"
+                 and then Position > 16#FFFF#)
+      then
+         return "";
+      end if;
+
+      return "interfaces.c." & its_Name & "'Val (" & ada.Strings.fixed.Trim (Position'Image, ada.Strings.Left) & ")";
+   end wide_Image;
+
+
+
    function wide_Value (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
                                                                              of_Type  : in c_Type.view) return String
    --
@@ -6731,7 +6757,6 @@ is
       the_Source : constant String      := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
       is_Literal : constant Boolean     := get_Attribute (the_Node, "stringval") /= null;     -- Which the core gives a literal alone.
       an_Int     : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (+"int");
-      its_Name   : constant String      := to_String (of_Type.less_its_Typedefs.Name);        -- 'wchar_t', 'char16_t' or 'char32_t'.
       Position   :          Long_Long_Integer := -1;
    begin
       if is_Literal
@@ -6746,36 +6771,45 @@ is
          end;
       end if;
 
-      if Position < 0
-      then
-         return "";
-      end if;
-
-      --  'interfaces.C.wchar_t' and 'char16_t' are wide characters of Ada, which has 65,536 of them, whatever the size
-      --  of a 'wchar_t' of C (four bytes, with GCC on Linux): a character beyond them is one which Ada cannot state of
-      --  either type, and a 'char32_t' holds it. (Until 2026-11-28 it was written all the same, 'wchar_t'Val
-      --  (128512)', and the spec did not compile.)
-      --
-      if         its_Name in "wchar_t" | "char16_t"
-        and then Position > 16#FFFF#
-      then
-         return "";
-      end if;
-
       declare
-         the_Image : constant String := ada.Strings.fixed.Trim (Position'Image, ada.Strings.Left);
+         the_Image : constant String := wide_Image (Position, of_Type);     -- "" where Ada cannot state it.
       begin
-         if noted_as /= ""
+         if         the_Image /= ""
+           and then noted_as  /= ""
          then
             declare
-               Unused : constant String := number_Value (Self, the_Image, of_Type => an_Int, noted_as => noted_as) with Unreferenced;
+               Unused : constant String := number_Value (Self, ada.Strings.fixed.Trim (Position'Image, ada.Strings.Left),
+                                                         of_Type => an_Int,   noted_as => noted_as) with Unreferenced;
             begin
                null;
             end;
          end if;
 
-         return "interfaces.c." & its_Name & "'Val (" & the_Image & ")";     -- Of 'wchar_t', 'char16_t' or 'char32_t', which Ada names so too.
+         return the_Image;
       end;
+   end wide_Value;
+
+
+
+   function wide_Value (Self : access Item;   the_Text : in String;   of_Type : in c_Type.view) return String
+   --
+   --  The value of an element of an array of wide characters, from its text ('L'a'', 'u'\u20ac'', '0x41'), as Ada
+   --  writes it, or "" where it is not one which Ada can state: the text is worked out as the number which C makes
+   --  of it. (Until 2026-12-11 an array of wide characters with a value, 'const wchar_t marks [3] = {L'a', L'b',
+   --  L'c'};', which has no symbol in C++, was left out, with a warning.)
+   --
+   is
+      an_Int   : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (+"int");
+      Position :          Long_Long_Integer;
+   begin
+      begin
+         Position := Long_Long_Integer'Value (number_Value (Self, the_Text, of_Type => an_Int));
+      exception
+         when others =>
+            Position := -1;     -- It is not worked out.
+      end;
+
+      return wide_Image (Position, of_Type);
    end wide_Value;
 
 

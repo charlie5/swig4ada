@@ -179,20 +179,35 @@ is
             then
                declare
                   the_Name : constant unbounded_String := +the_Value (First .. Each - 1);
+
+                  function the_Type_named return c_Type.view
+                  --
+                  --  The type which the name is, or null. A character of UTF-8 is a type which is made known where
+                  --  it is asked for ('utf_8_Type'), so it is asked for: '#define MARK ((char8_t) u8'a')' may be
+                  --  the first of the module to name it.
+                  --
+                  is (if    Self.swig_type_Map_of_c_type.contains (the_Name)             then Self.swig_type_Map_of_c_type.Element (the_Name)
+                      elsif utf_8_Type (Self, Named => to_String (the_Name)) /= null     then Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (the_Name))))
+                      else                                                                    null);
                begin
                   if         the_Value (First) not in '0' .. '9'
                     and then not Self.known_Values.contains (the_Name)
+                    and then to_String (the_Name) not in "true" | "false"     -- A truth value, which is worked out as a number is.
                   then
-                     if         Self.swig_type_Map_of_c_type.contains (the_Name)
-                       and then standard_Type_of (Self.swig_type_Map_of_c_type.Element (the_Name)).Kind = a_known_Type
-                     then
-                        if the_Cast = null
+                     declare
+                        the_Type : constant c_Type.view := the_Type_named;
+                     begin
+                        if         the_Type /= null
+                          and then standard_Type_of (the_Type).Kind = a_known_Type
                         then
-                           the_Cast := Self.swig_type_Map_of_c_type.Element (the_Name);
+                           if the_Cast = null
+                           then
+                              the_Cast := the_Type;
+                           end if;
+                        else
+                           return null;
                         end if;
-                     else
-                        return null;
-                     end if;
+                     end;
                   end if;
                end;
 
@@ -301,6 +316,28 @@ is
 
       return the_Value;
    end literal_Text;
+
+
+
+   function is_a_Character_alone return Boolean
+   --
+   --  Whether the value is a character and no more ('a', '\n', L'a', and one within brackets), which the core holds
+   --  as C source, with its quotes, and gives 'stringval', as it does a string.
+   --
+   is
+      the_Value : constant String  := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+      Last      :          Natural := the_Value'Last;
+   begin
+      while      Last > the_Value'First
+        and then the_Value (Last) = ')'
+      loop
+         Last := Last - 1;
+      end loop;
+
+      return          get_Attribute (the_Node, "stringval") /= null
+             and then Last >= the_Value'First
+             and then the_Value (Last) = ''';
+   end is_a_Character_alone;
 
 
 
@@ -924,7 +961,7 @@ begin
       value_Text : unbounded_String := +literal_Text;
       the_Reason : constant String  := Reason_to_leave_out (value_Text);
       is_Numeric : constant Boolean := not (        new_c_Constant.my_Type.qualified_Name = "Character"
-                                            or else new_c_Constant.my_Type.qualified_Name = "char*");
+                                            or else new_c_Constant.my_Type.is_a_String);     -- A pointer to 'char', or a typedef of it.
    begin
       dlog ("value_Text => '" & value_Text & "'");
 
@@ -955,6 +992,20 @@ begin
          return left_Out (the_Reason);
 
       else
+         --  A character which is the value of a constant of a type of numbers that is no character ('%constant signed
+         --  char A = 'a';', '%constant int I = '\n';') is the number of its position, converted to that type as C
+         --  converts it, so it is worked out as it is written, with its quotes. (Until 2026-12-11 the text between
+         --  its quotes was worked out, 'a', which names nothing, and the constant was left out, with a warning, where
+         --  a constant variable of the same, 'const signed char a = 'a';', was 97.)
+         --
+         if         is_a_Character_alone
+           and then (        the_Type.is_an_Integer
+                     or else the_Type.is_a_Truth
+                     or else the_Type.is_a_Real)
+         then
+            value_Text := +ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+         end if;
+
          if the_Type.is_a_wide_Character
          then
             --  A wide character is given by its position ('#define W L'a'' is 'interfaces.c.wchar_t'Val (97)'), whether

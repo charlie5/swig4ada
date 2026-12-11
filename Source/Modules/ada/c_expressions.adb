@@ -1106,19 +1106,82 @@ is
       --  A character within quotes ('A', '\n', '\x41', L'a'), which is the number of its position. One of several
       --  characters ('ab') is an 'int', in which GCC places the first highest.
       --
+      --  A wide character (one with the prefix 'L', 'u' or 'U') is one character however the source holds it: by a
+      --  universal character name ('u'\u20ac''), or as the bytes which UTF-8 has for it, of which there may be
+      --  four. (Until 2026-12-11 one of several bytes was refused.) The core hands on a universal character name
+      --  which is within an expression with its backslash escaped ('u'\\u20ac'', of '#define EURO ((char16_t)
+      --  u'\u20ac')'), as it leaves the name as it is written and then escapes what it holds: that is the name too,
+      --  a wide character being no more than one. (Until 2026-12-11 it was taken for a backslash and five characters
+      --  more, and refused, so that such a '#define' was no constant.)
+      --
       is
          the_Type : an_integer_Type := a_char;
+         is_Wide  : Boolean := False;
          Count    : Natural := 0;
          Packed   : discrete.Integer := Zero;
          Position : discrete.Integer;
+         Units    : array (1 .. 4) of long_long_Integer := [others => 0];     -- The first of its characters, as they are held.
+
+         function escapes_a_universal_Name return Boolean
+         --
+         --  Whether an escaped backslash is next, and after it a universal character name less its own, which ends
+         --  the literal ('\\u20ac'', '\\U0001F600'').
+         --
+         is
+            Digit_Count : constant Natural := (if         Place + 2 <= Text'Last
+                                                 and then Text (Place .. Place + 1) = "\\"
+                                               then (case Text (Place + 2) is
+                                                        when 'u'    => 4,
+                                                        when 'U'    => 8,
+                                                        when others => 0)
+                                               else 0);
+         begin
+            return          Digit_Count /= 0
+                   and then Place + 3 + Digit_Count <= Text'Last
+                   and then (for all Each of Text (Place + 3 .. Place + 2 + Digit_Count) => digit_Value (Each) < 16)
+                   and then Text (Place + 3 + Digit_Count) = ''';
+         end escapes_a_universal_Name;
+
+         function of_UTF_8 return long_long_Integer
+         --
+         --  The position of the one character which the bytes are in UTF-8, or -1 where they are not one.
+         --
+         is
+            Lead   : constant long_long_Integer := Units (1);
+            Result :          long_long_Integer := (case Count is
+                                                       when 2      => Lead - 16#C0#,
+                                                       when 3      => Lead - 16#E0#,
+                                                       when others => Lead - 16#F0#);
+         begin
+            if        Lead not in 16#C0# .. 16#F7#
+              or else Count /= (if Lead >= 16#F0# then 4 elsif Lead >= 16#E0# then 3 else 2)
+              or else (for some Each of Units (2 .. Count) => Each not in 16#80# .. 16#BF#)
+            then
+               return -1;
+            end if;
+
+            for Each of Units (2 .. Count)
+            loop
+               Result := Result * 64 + (Each - 16#80#);
+            end loop;
+
+            return Result;
+         end of_UTF_8;
+
       begin
          if    next_is ("u8'") then   Place := Place + 2;   the_Type := a_char;                -- Its prefix says its type.
-         elsif next_is ("L'")  then   Place := Place + 1;   the_Type := an_int;                -- A 'wchar_t'.
-         elsif next_is ("u'")  then   Place := Place + 1;   the_Type := an_unsigned_short;
-         elsif next_is ("U'")  then   Place := Place + 1;   the_Type := an_unsigned_int;
+         elsif next_is ("L'")  then   Place := Place + 1;   the_Type := an_int;                is_Wide := True;     -- A 'wchar_t'.
+         elsif next_is ("u'")  then   Place := Place + 1;   the_Type := an_unsigned_short;     is_Wide := True;
+         elsif next_is ("U'")  then   Place := Place + 1;   the_Type := an_unsigned_int;       is_Wide := True;
          end if;
 
          Place := Place + 1;     -- The quote.
+
+         if         is_Wide
+           and then escapes_a_universal_Name
+         then
+            Place := Place + 1;     -- Past the backslash which escapes that of the name.
+         end if;
 
          loop
             if Place > Text'Last
@@ -1179,6 +1242,11 @@ is
 
             Count  := Count + 1;
             Packed := Packed * to_Integer (256) + wrapped (Position, an_unsigned_char);
+
+            if Count <= Units'Last
+            then
+               Units (Count) := discrete.Value (wrapped (Position, an_unsigned_char));
+            end if;
          end loop;
 
          Place := Place + 1;     -- The closing quote.
@@ -1195,6 +1263,12 @@ is
          elsif Count <= 4 and then the_Type = a_char
          then
             return to_Value (Packed, an_int);
+
+         elsif      Count <= 4
+           and then is_Wide
+           and then of_UTF_8 >= 0
+         then
+            return to_Value (of_UTF_8, the_Type);
          end if;
 
          fail ("a character is of more characters than are worked out");

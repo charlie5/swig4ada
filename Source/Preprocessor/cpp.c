@@ -1424,9 +1424,11 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
  * function contains the heuristic that determines whether or not a macro
  * definition passes through the preprocessor as a constant declaration.
  * ----------------------------------------------------------------------------- */
-/* swig4ada: whether a word is one of a standard type of C, which may be the type of a cast within a constant. */
+/* swig4ada: whether a word is one of a standard type of C, which may be the type of a cast within a constant. A
+   'wchar_t' is one ('#define MARK ((wchar_t) L'a')'), which the parser has for a keyword: the character types of
+   Unicode it has for names, and a cast to one is handed on as an expression of names (below). */
 static int is_cast_type_word(String *word) {
-  static const char *const words[] = { "float", "double", "char", "short", "int", "long", "unsigned", "signed", "bool", "_Bool", 0 };
+  static const char *const words[] = { "float", "double", "char", "short", "int", "long", "unsigned", "signed", "bool", "_Bool", "wchar_t", 0 };
   int i;
   for (i = 0; words[i]; i++)
     if (Equal(word, words[i]))
@@ -1434,11 +1436,17 @@ static int is_cast_type_word(String *word) {
   return 0;
 }
 
+/* swig4ada: whether a token is a value by itself: a number, a character, with a prefix ('L'a'', 'u'a'') or without,
+   or a truth value ('true', which is a token of C++ alone). */
+static int is_a_value_token(int c) {
+  return (c >= SWIG_TOKEN_FLOAT && c <= SWIG_TOKEN_CHAR) || (c == SWIG_TOKEN_LONGLONG) || (c == SWIG_TOKEN_ULONGLONG)
+      || (c == SWIG_TOKEN_WCHAR) || (c == SWIG_TOKEN_BOOL);
+}
+
 /* swig4ada: whether a token begins the operand of a cast. */
 static int begins_an_operand(int c) {
   return (c == SWIG_TOKEN_LPAREN) || (c == SWIG_TOKEN_MINUS) || (c == SWIG_TOKEN_PLUS)
-      || (c == SWIG_TOKEN_NOT) || (c == SWIG_TOKEN_LNOT)
-      || (c >= SWIG_TOKEN_FLOAT && c <= SWIG_TOKEN_CHAR) || (c == SWIG_TOKEN_LONGLONG) || (c == SWIG_TOKEN_ULONGLONG);
+      || (c == SWIG_TOKEN_NOT) || (c == SWIG_TOKEN_LNOT) || is_a_value_token(c);
 }
 
 static int checkpp_id(DOH *s) {
@@ -1503,12 +1511,14 @@ static int checkpp_id(DOH *s) {
  * handed on to it. So is one with a cast to a type which is named ('(XML_Bool) 1'), which the module tells from one to
  * a pointer. A call, a type and two operands side by side are no such expression, nor is a macro which
  * names itself ('#define NAME NAME', beside a literal of that name), nor one which holds a reserved word of C or of
- * C++ ('#define FORCE_INLINE inline'), which the parser would refuse, or a name of the compiler's own.
+ * C++ ('#define FORCE_INLINE inline'), which the parser would refuse, or a name of the compiler's own. The character
+ * types of Unicode ('char8_t', 'char16_t', 'char32_t') are names to the parser, and none of those words: a cast to one
+ * ('#define MARK ((char16_t) u'a')') is handed on as a cast to any type which is named is.
  * ----------------------------------------------------------------------------- */
 static int is_a_reserved_word(String *word) {
   static const char *const words[] = {
-    "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char", "char8_t",
-    "char16_t", "char32_t", "class", "compl", "concept", "const", "consteval", "constexpr", "constinit", "const_cast", "continue",
+    "alignas", "alignof", "and", "and_eq", "asm", "auto", "bitand", "bitor", "bool", "break", "case", "catch", "char",
+    "class", "compl", "concept", "const", "consteval", "constexpr", "constinit", "const_cast", "continue",
     "co_await", "co_return", "co_yield", "decltype", "default", "delete", "do", "double", "dynamic_cast", "else", "enum", "explicit",
     "export", "extern", "false", "final", "float", "for", "friend", "goto", "if", "inline", "int", "long", "mutable", "namespace",
     "new", "noexcept", "not", "not_eq", "nullptr", "operator", "or", "or_eq", "override", "private", "protected", "public",
@@ -1546,8 +1556,7 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
        where the name is a type of numbers, and none where it is a pointer ('SQLITE_TRANSIENT'). A sign after the
        brackets is taken for an operator, as it may be one, and the module tells which it is by what the name is. */
     if (!wants_operand && before_that == SWIG_TOKEN_LPAREN && before == SWIG_TOKEN_ID && last == SWIG_TOKEN_RPAREN
-        && (c == SWIG_TOKEN_ID || c == SWIG_TOKEN_LPAREN || (c >= SWIG_TOKEN_FLOAT && c <= SWIG_TOKEN_CHAR)
-            || c == SWIG_TOKEN_LONGLONG || c == SWIG_TOKEN_ULONGLONG))
+        && (c == SWIG_TOKEN_ID || c == SWIG_TOKEN_LPAREN || is_a_value_token(c)))
       wants_operand = 1;
     before_that = before;
     before = last;
@@ -1558,7 +1567,7 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
           ok = 0;
         names++;
         wants_operand = 0;
-      } else if ((c >= SWIG_TOKEN_FLOAT && c <= SWIG_TOKEN_CHAR) || c == SWIG_TOKEN_LONGLONG || c == SWIG_TOKEN_ULONGLONG) {
+      } else if (is_a_value_token(c)) {
         wants_operand = 0;
       } else if (c == SWIG_TOKEN_LPAREN) {
         depth++;

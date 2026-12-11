@@ -651,6 +651,24 @@ is
 
 
 
+   function is_a_String (Self : access Item) return Boolean
+   --
+   --  Whether a constant of the type is a string: the pointer to 'char', which Ada has as 'chars_ptr', or a typedef
+   --  of it. A pointer to a typedef of 'char' is none, as Ada has it for a pointer of that typedef. (Until
+   --  2026-12-11 the name of the type was asked for this, so that a constant string of a typedef had no value:
+   --  'typedef const char* text_t;  const text_t greeting = "abc";' was left out.)
+   --
+   is
+      the_Type : constant c_Type.view := Self.less_its_Typedefs;
+   begin
+      return          the_Type.my.c_type_Kind = type_Pointer
+             and then the_Type.my.accessed_Type /= null
+             and then the_Type.my.accessed_Type.my.c_type_Kind = standard_c_Type
+             and then to_String (the_Type.my.accessed_Type.Name) = "char";
+   end is_a_String;
+
+
+
    procedure resolved_Type_is (Self : access Item;   Now : in c_Type.view)
    is
    begin

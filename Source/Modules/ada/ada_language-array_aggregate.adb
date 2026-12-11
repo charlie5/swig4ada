@@ -24,6 +24,10 @@ function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   th
 --  its type, and of the arrays which the elements of that are in turn, and the value is of that type. (Until
 --  2026-12-11 such a constant was left out, with a warning.)
 --
+--  An array of wide characters ('const wchar_t marks [3] = {L'a', L'b', L'c'};', and one of 'char16_t' or of
+--  'char32_t') is given its value too, each element by its position, as a constant of the type is ('wide_Value').
+--  (Until later on 2026-12-11 it was left out, with a warning.)
+--
 --  A 'std::array' is a structure whose one member is its array, so its value may have a pair of braces for the
 --  structure and another for the array ('const std::array<int, 2> limits = {{10, 20}};'), and either pair may be
 --  left out, as those of any aggregate within another may: 'braced_Aggregate' reads the braces of a dimension as
@@ -123,6 +127,19 @@ is
       then
          return number_Value (Self, Text, of_Type => the_Element);     -- Of the type of the element, as C converts it.
 
+      elsif the_Element.is_a_wide_Character
+      then
+         declare
+            its_Value : constant String := wide_Value (Self, the_Text => Text, of_Type => the_Element);     -- By its position.
+         begin
+            if its_Value = ""
+            then
+               raise Constraint_Error;     -- A character which Ada cannot state.
+            end if;
+
+            return its_Value;
+         end;
+
       elsif the_Element.c_type_Kind = c_Type.Enum
       then
          declare
@@ -176,6 +193,10 @@ is
       elsif to_String (the_Element.Name) = "char"
       then
          return "interfaces.c.nul";
+
+      elsif the_Element.is_a_wide_Character
+      then
+         return element_Value ("0");     -- The character of position zero, which is no number in Ada.
 
       elsif the_Element.is_a_Real
       then
