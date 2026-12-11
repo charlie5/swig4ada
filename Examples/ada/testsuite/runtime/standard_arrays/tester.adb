@@ -55,8 +55,8 @@ begin
              and then the_Plain.parts (1) = 2.0
              and then the_Plain.parts (2) = 3.0,                    "a 'std::array' of numbers is read as an array");
       check (the_Plain.sides (2) = 6.0,                             "one which a typedef names");
-      check (         the_Plain.grid (0, 2) = 3.0
-             and then the_Plain.grid (1, 0) = 4.0,                  "one whose elements are 'std::array's in turn, as an array of two dimensions");
+      check (         the_Plain.grid (0) (2) = 3.0
+             and then the_Plain.grid (1) (0) = 4.0,                 "one whose elements are of that typedef, as an array of them");
       check (         the_Plain.ends (1).x = 3.5
              and then the_Plain.ends (1).y = 4.5,                   "one of structures");
       check (         the_Plain.counts'Length = 3
@@ -69,7 +69,7 @@ begin
              and then the_Plain.flags (1) = False,                  "one of truth values");
 
       the_Plain.parts (1)    := 20.0;
-      the_Plain.grid  (1, 2) := 60.0;
+      the_Plain.grid  (1) (2) := 60.0;
       the_Plain.ends  (0)    := (x => 10.0, y => 20.0);
       the_Plain.every (1, 0) := 7;
       the_Plain.last         := 43;

@@ -2,16 +2,12 @@ with
      standard_array_functions.Binding,
      standard_array_functions.gauge,
      standard_array_functions.point,
-     standard_array_functions.Pointers,
 
      Meters,
 
      swig.Pointers,
      swig.std_Strings,
      interfaces.C.Strings,
-
-     ada.unchecked_Conversion,
-     system,
 
      Checks;
 
@@ -35,8 +31,7 @@ is
             swig.int_Array,
             swig.float_Array,
             swig.double_Array,
-            swig.Pointers.double_Pointer,
-            standard_array_functions.real_Array;
+            swig.Pointers.double_Pointer;
 
    package C renames interfaces.C;
 
@@ -181,19 +176,17 @@ begin
 
    through_a_Typedef :
    declare
-      function to_Triple is new ada.unchecked_Conversion (system.Address, Pointers.triple_Pointer);
-
-      the_Reals  : aliased real_Array          := [2.0, 4.0, 8.0];
-      the_Result : aliased real_Array (0 .. 2) := [others => 0.0];
+      the_Reals  : aliased triple := [2.0, 4.0, 8.0];
+      the_Result : aliased triple := [others => 0.0];
    begin
-      --  A typedef of an instance is a type of its own, whose layout is not shown: a pointer to it is one to that
-      --  type, as it was before.
+      --  A typedef of an instance is a typedef of its array, a type of Ada (see the case 'standard_array_typedefs'):
+      --  a pointer to it is one to that array, and by value it is the array.
       --
-      check (middle (to_Triple (the_Reals'Address)) = 4.0,          "an instance which a typedef names is taken by a pointer to the typedef");
-      check (summed (to_Triple (the_Reals'Address)) = 14.0,         "by value too");
+      check (middle (the_Reals'unchecked_Access) = 4.0,             "an instance which a typedef names is taken by a pointer to the typedef, which is its array");
+      check (summed (the_Reals) = 14.0,                             "by value as that array");
 
-      tripled (5.0, to_Triple (the_Result'Address));
-      check (the_Result = [5.0, 10.0, 15.0],                        "and is returned so");
+      tripled (5.0, the_Result'unchecked_Access);
+      check (the_Result = [5.0, 10.0, 15.0],                        "and is returned through a pointer to it");
    end through_a_Typedef;
 
    the_Functions_of_a_Class :

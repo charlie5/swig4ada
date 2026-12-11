@@ -4,6 +4,7 @@ with
      ada_Variable,
      ada_Type.elementary.scalar.discrete.integer.signed,
      ada_Type.composite.a_record,
+     ada_Type.composite.an_array,
 
      ada.Strings.unbounded,
 
@@ -37,6 +38,7 @@ is
    Other_p      : constant ada_Package.view := ada_Package.new_ada_Package ("imported",   Parent => Standard_p);
 
    Char     : constant ada_Type.view := Integers.new_Item (C_p, +"char")    .all'Access;
+   Short    : constant ada_Type.view := Integers.new_Item (C_p, +"short")   .all'Access;
    Int      : constant ada_Type.view := Integers.new_Item (C_p, +"int")     .all'Access;
    Unsigned : constant ada_Type.view := Integers.new_Item (C_p, +"unsigned").all'Access;
    Double   : constant ada_Type.view := Integers.new_Item (C_p, +"double")  .all'Access;
@@ -458,6 +460,40 @@ begin
       check (not is_Unsized (the_Pointer),                                    "one which holds a whole record is");
       check (    is_Unsized (the_Child),                                      "and one which is derived from a record that lacks a member is not");
    end a_record_which_lacks_what_its_class_has;
+
+   an_array_type_with_bounds_of_its_own :     -- typedef double triple [3];   typedef short grid [2][3];
+   declare                                    -- struct Shaped { char c; triple t; grid g; char last; };
+      package Arrays renames ada_Type.composite.an_array;
+
+      the_Triple : constant ada_Type.view := Arrays.new_Item (Module_p, +"triple",
+                                                              the_array_dimension_upper_Bounds => [1 => 2],
+                                                              element_Type                     => Double).all'Access;
+      the_Grid   : constant ada_Type.view := Arrays.new_Item (Module_p, +"grid",
+                                                              the_array_dimension_upper_Bounds => [1 => 1, 2 => 2],
+                                                              element_Type                     => Short).all'Access;
+      the_Open   : constant ada_Type.view := Arrays.new_Item (Module_p, +"open",
+                                                              the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                                              element_Type                     => Double).all'Access;
+      the_Record : constant Records.view  := new_Record ("Shaped");
+      the_Places :          component_Places (1 .. 4);
+
+      the_Vague  : constant Records.view  := new_Record ("Vague");     -- struct Vague { open o; };, of a typedef of no given length.
+      no_Places  :          component_Places (1 .. 1);
+   begin
+      add (the_Record, "c",    Char);
+      add (the_Record, "t",    the_Triple);
+      add (the_Record, "g",    the_Grid);
+      add (the_Record, "last", Char);
+
+      check (laid_Out (the_Record, the_Places, Size, Alignment, data_Size),   "a structure with members of array types which have bounds of their own is laid out");
+      check (the_Places (2).First = 64  and the_Places (2).Size = 192,        "such a member is as many elements as its bounds say, aligned as one of them");
+      check (the_Places (3).First = 256 and the_Places (3).Size = 96,         "one of two dimensions");
+      check (the_Places (4).First = 352,                                      "and what follows them is in its place");
+      check (Size = 384 and Alignment = 64,                                   "the structure has the size and alignment of C");
+
+      add (the_Vague, "o", the_Open);
+      check (not laid_Out (the_Vague, no_Places, Size, Alignment, data_Size), "a member of an array type of no given length has no size which is known");
+   end an_array_type_with_bounds_of_its_own;
 
    finish;
 end layout_Test;

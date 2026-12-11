@@ -683,6 +683,9 @@ A value which leaves out the braces of a row, as C allows, fills the rows in ord
 <tt>{ {1, 2}, 3, 4, 5}</tt> of an array <tt>[2][3]</tt> the value
 <tt>((1, 2, others =&gt; 0), (3, 4, 5))</tt>.
 A value which holds strings in braces is not worked out, and the array is left out.
+A constant which a typedef of an array declares has its value too, of the type of that
+typedef: <tt>typedef double Triple [3];  const Triple Origin = {1, 2, 3};</tt> is
+<tt>Origin : aliased constant Triple := (1.0, 2.0, 3.0);</tt>.
 A type of the C library which a header names in the namespace <tt>std</tt>
 (<tt>std::size_t</tt>, <tt>std::int32_t</tt>) is the type itself (<tt>interfaces.C.size_t</tt>).
 </p>
@@ -1949,10 +1952,8 @@ totals : aliased swig.int_Array (0 .. 2);
 </pre></div>
 
 <p>
-The instance may be named through a typedef
-(<tt>using Raw = std::array&lt;double, 6&gt;;</tt>), its length may be an expression or a
-parameter of a template instance, and one whose elements are instances in turn is an array
-of two dimensions.
+Its length may be an expression or a parameter of a template instance, and one whose
+elements are instances in turn is an array of two dimensions.
 Its class keeps its layout, which the wrapper checks against the compiler, and is one which
 C++ constructs where its elements are (<tt>std::array&lt;std::string, 3&gt;</tt>).
 In a class whose members are reached by functions (one which is derived from a class with
@@ -2013,12 +2014,93 @@ leaves each later one out, with warning 516.
 A virtual function which takes one by a reference is called through the vtable, as any is;
 one which takes or returns one by value is called by its function of the wrapper, and Ada
 overrides it through the director of its class (see <a href="#Ada_directors">Directors</a>).
-Where a typedef of the interface names the instance, a pointer to it is a pointer to that
-typedef, a type of its own.
+</p>
+
+<p>
+A typedef of a <tt>std::array</tt> is a typedef of the array which it is laid out as, and
+is bound as a typedef of an array of C is: an array type of Ada, of the length and the
+elements of the instance.
+What is declared with the typedef is of that type: a member, a variable, and a constant,
+which has its value.
+</p>
+
+<div class="code"><pre>
+using Raw = std::array&lt;double, 6&gt;;
+
+struct Colour
+{
+   int  kind;
+   Raw  parts;
+};
+
+const Raw  unit = {1, 1, 1, 1, 1, 1};
+
+const Raw&amp;  parts_of (const Colour&amp; of);
+double      total    (Raw of);
+Raw         halved   (const Raw&amp; of);
+</pre></div>
+
+<div class="targetlang"><pre>
+type Raw is array (Interfaces.C.size_t range 0 .. 5) of aliased Interfaces.C.double;
+...
+type Item is
+   record
+      kind  : aliased Interfaces.C.int;
+      parts : aliased Raw;
+   end record;
+...
+unit : aliased constant Raw := (1.0, 1.0, 1.0, 1.0, 1.0, 1.0);
+...
+function  parts_of (the_of : in Colour.Pointer) return Pointers.Raw_Pointer;
+function  total    (the_of : in Raw) return Interfaces.C.double;
+procedure halved   (the_of : in Pointers.Raw_Pointer;   Result : in Pointers.Raw_Pointer);
+</pre></div>
+
+<p>
+A pointer or a reference to the typedef is a pointer to the array (<tt>Raw_Pointer</tt>),
+through which its elements are read and written.
+A function which takes one by value takes the array itself: Ada gives it by its address, as
+it does any array, and the function has its own copy, so that of the caller is left as it
+was.
+One which returns one by value is a procedure whose last parameter <tt>Result</tt> is a
+pointer to the array which the result is put in.
+</p>
+
+<div class="targetlang"><pre>
+declare
+   the_Colour : aliased Colour.Item := (kind =&gt; 1, parts =&gt; (others =&gt; 0.5));
+   the_Half   : aliased Raw;
+begin
+   halved (the_Colour.parts'unchecked_Access, the_Half'unchecked_Access);
+
+   if        total (the_Half) = 1.5
+     or else total (unit)     = 6.0
+     or else parts_of (the_Colour'unchecked_Access) (0) = 0.5
+   then
+      ...
+</pre></div>
+
+<p>
+A typedef of such a typedef is a subtype of it, one of an instance whose elements are
+instances in turn is an array type of two dimensions
+(<tt>typedef std::array&lt;std::array&lt;short, 3&gt;, 2&gt; Grid;</tt>), and an array or an instance
+of a typedef is an array of that type (<tt>typedef std::array&lt;Raw, 2&gt; Pair;</tt> is an
+array of two <tt>Raw</tt>).
+A typedef which a class declares, and one of a template instance, are array types likewise.
+A virtual function which takes the typedef by value takes the array, and is called by its
+function of the wrapper, as above.
+An instance which is written with no typedef is bound as it is where no typedef names it: a
+pointer to it is a pointer to the first of its elements, which an array of the typedef
+gives (<tt>the_Half (0)'Access</tt>).
+A typedef of an instance of no elements is no array: it is a type of which nothing is known.
+</p>
+
+<p>
 Not bound, each with warning 861: a pointer to a function which takes or returns a
-<tt>std::array</tt> by value, as nothing stands between such a function and C++, which
-passes the object as it does a structure; and a pointer or a reference to one whose
-elements are instances in turn, as a pointer to an array of C is not bound.
+<tt>std::array</tt> by value, as written or by a typedef, as nothing stands between such a
+function and C++, which passes the object as it does a structure; and a pointer or a
+reference to an instance whose elements are instances in turn and which no typedef names,
+as a pointer to an array of C is not bound.
 </p>
 
 <H2><a name="Ada_exceptions">41.7 Exceptions</a></H2>

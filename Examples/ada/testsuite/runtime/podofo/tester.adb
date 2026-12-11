@@ -347,6 +347,18 @@ begin
              and then Red .m_RawColor (0) = 1.0
              and then Red .m_RawColor (1) = 0.0
              and then Grey.m_RawColor (0) in 0.29 .. 0.31,          "its numbers, a 'std::array', are read as an array");
+
+      --  The library names the instance by a typedef, 'PdfColorRaw', which is that array as a type of Ada: the member
+      --  is of it, and a function which returns a reference to one returns a pointer to it. (Until 2026-12-11 the
+      --  typedef was a class of which nothing was known, and what such a function returned could not be read.)
+      --
+      declare
+         the_Raw : constant PdfColorRaw := PdfColor.GetRawColor (Red).all;
+      begin
+         check (         the_Raw = Red.m_RawColor
+                and then the_Raw = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0],  "which is the type of the typedef that names it, as what a function returns by a reference is");
+      end;
+
       check (         PdfColor.IsGrayScale  (PdfColor.ConvertToGrayScale (Red)) = Yes
              and then PdfColor.GetGrayScale (PdfColor.ConvertToGrayScale (Red)) in 0.29 .. 0.31,
                                                                     "and a colour is returned by value");
