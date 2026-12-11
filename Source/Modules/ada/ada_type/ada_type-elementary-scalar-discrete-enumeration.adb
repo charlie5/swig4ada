@@ -62,6 +62,22 @@ is
 
 
 
+   procedure is_a_Character (Self : access Item)
+   is
+   begin
+      Self.is_a_Character := True;
+   end is_a_Character;
+
+
+
+   function is_a_Character (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_a_Character;
+   end is_a_Character;
+
+
+
    function contains_Literal (Self  : access Item;
                               Named : in     String) return Boolean
    is

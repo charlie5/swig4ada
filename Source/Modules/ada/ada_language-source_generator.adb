@@ -985,14 +985,19 @@ is
 
 
                      if         the_Component.bit_Field > 0
-                       and then the_Component.my_Type.resolved_Type.all not in ada_type.elementary.scalar.discrete.Enumeration.item'Class
-                     then   -- A bit-field holds the values which its bits allow.
+                       and then (        the_Component.my_Type.resolved_Type.all not in ada_type.elementary.scalar.discrete.Enumeration.item'Class
+                                 or else ada_Type.elementary.scalar.discrete.enumeration.view (the_Component.my_Type.resolved_Type).is_a_Character)
+                     then   -- A bit-field holds the values which its bits allow. (One of an enumeration of the interface is
+                            -- written with no range: its literals say what it holds.)
                         declare
-                           the_type_Name : constant String  := to_Lower (to_String (the_Component.my_Type.resolved_Type.qualified_Name));
-                           is_a_Char     : constant Boolean :=        the_type_Name in "interfaces.c.char" | "interfaces.c.plain_char" | "character"
+                           --  A character has no number, and is given by its position. (Until 2026-12-11 a bit-field of
+                           --  a character type was passed over here as an enumeration, though the names of the types were
+                           --  asked for below: it had no range, and its record did not compile, as its clause gave it fewer
+                           --  bits than its type has.)
+                           --
+                           is_a_Char     : constant Boolean :=        the_Component.my_Type.resolved_Type.all in ada_type.elementary.scalar.discrete.Enumeration.item'Class
                                                                or else to_Lower (to_String (the_Component.my_Type.qualified_Name)) = "swig.bool";
                            is_Unsigned   : constant Boolean := the_Component.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.integer.modular.item'Class;
-                           the_Bits      : constant String  := Natural'Image (the_Component.bit_Field);
 
                            --  The bounds are written as the numbers which they are, and not as powers of two: a number
                            --  is of any integer type, where an expression of the type needs its operators, which the
@@ -1007,7 +1012,7 @@ is
                         begin
                            if is_a_Char
                            then
-                              append (the_Source,   " range " & type_Name & "'Val (0) .. " & type_Name & "'Val (2**" & the_Bits & " - 1)");
+                              append (the_Source,   " range " & type_Name & "'Val (0) .. " & type_Name & "'Val (" & as_Written (2 ** the_Component.bit_Field - 1) & ")");
                            elsif is_Unsigned
                            then
                               append (the_Source,   " range 0 .. " & as_Written (2 ** the_Component.bit_Field - 1));

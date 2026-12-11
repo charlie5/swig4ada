@@ -58,6 +58,13 @@ is
    function  is_Unsigned                  (Self : access Item) return Boolean;
    --
    --  Whether the underlying type which the C++ enumeration names has no sign.
+
+   procedure is_a_Character               (Self : access Item);
+   function  is_a_Character               (Self : access Item) return Boolean;
+   --
+   --  Whether it is a character type of Ada ('Character' and the wider two), which has no literal in the model: a
+   --  value of it is known by its position.
+
    function  contains_Literal             (Self : access Item;   Named        : in String)           return Boolean;
 
    procedure add_transformed_Literal      (Self : access Item;   literal_Name : in unbounded_String);
@@ -90,6 +97,7 @@ private
          transformed_literals_Names : unbounded_string_vectors.Vector;
          object_Size                : Natural := 0;
          is_Unsigned                : Boolean := False;
+         is_a_Character             : Boolean := False;
       end record;
 
 end ada_Type.elementary.scalar.discrete.enumeration;

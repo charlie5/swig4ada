@@ -273,20 +273,23 @@ is
          Self.name_Map_of_ada_type.insert (+"system.Address",
                                            the_ada_Type);
 
-         the_ada_Type := ada_Type.elementary.scalar.discrete.enumeration.new_Item (Self.Package_standard,
-                                                                                   +"Character").all'Access;
-         Self.name_Map_of_ada_type.insert (+"Character",
-                                           the_ada_Type);
-
-         the_ada_Type := ada_Type.elementary.scalar.discrete.enumeration.new_Item (Self.Package_standard,
-                                                                                       +"Wide_Character").all'Access;
-         Self.name_Map_of_ada_type.insert (+"Wide_Character",
-                                           the_ada_Type);
-
-         the_ada_Type := ada_Type.elementary.scalar.discrete.enumeration.new_Item (Self.Package_standard,
-                                                                                       +"Wide_Wide_Character").all'Access;
-         Self.name_Map_of_ada_type.insert (+"Wide_Wide_Character",
-                                           the_ada_Type);
+         --  The character types, each an enumeration with no literal in the model, which says that it is one: the
+         --  characters of C ('interfaces.c.char', 'wchar_t', 'char16_t' and 'char32_t') are subtypes of them here.
+         --
+         declare
+            procedure make_the_Character (Named : in String)
+            is
+               the_Character : constant ada_Type.elementary.scalar.discrete.enumeration.view
+                 := ada_Type.elementary.scalar.discrete.enumeration.new_Item (Self.Package_standard, +Named);
+            begin
+               the_Character.is_a_Character;
+               Self.name_Map_of_ada_type.insert (+Named, the_Character.all'Access);
+            end make_the_Character;
+         begin
+            make_the_Character ("Character");
+            make_the_Character ("Wide_Character");
+            make_the_Character ("Wide_Wide_Character");
+         end;
 
          the_ada_Type := ada_Type.elementary.scalar.discrete.integer.signed.new_Item (Self.Package_standard,
                                                                                        +"Integer").all'Access;

@@ -2,6 +2,7 @@ with
      ada_Type.elementary.scalar.discrete.enumeration,
      ada_Type.elementary.an_access,
      ada_Type.composite.an_array,
+     ada_Type.a_subType,
      ada_Package,
      ada_Variable,
      Logger,
@@ -229,6 +230,40 @@ is
 
 
 
+   function named_Size (the_Type : in ada_Type.view) return Natural
+   --
+   --  The size which 'size_by_Name' has for a type, by the first of its names which that knows: its own, and that of
+   --  each type which it is a subtype of in turn; or 0. A typedef of a number is a subtype of the type of that number,
+   --  which may itself be a subtype here of a type of another size: 'interfaces.c.char16_t' of 'Wide_Character',
+   --  'interfaces.c.wchar_t' of the same, and 'interfaces.c.long_double' of 'long_Float'. (Until 2026-12-11 the name
+   --  of the type and that of what it resolves to were asked, and none between: a member of a typedef of 'char16_t'
+   --  was taken to be of 32 bits, and one of 'long double' of 64, in a class whose layout is worked out, which the
+   --  check of the wrapper then refused.)
+   --
+   is
+      Each : ada_Type.view := the_Type;
+   begin
+      while Each /= null
+      loop
+         declare
+            the_Size : constant Natural := size_by_Name (to_Lower (to_String (Each.qualified_Name)));
+         begin
+            if the_Size /= 0
+            then
+               return the_Size;
+            end if;
+         end;
+
+         exit when Each.all not in ada_Type.a_subType.item'Class;
+
+         Each := ada_Type.a_subType.view (Each).base_Type;
+      end loop;
+
+      return 0;
+   end named_Size;
+
+
+
    function size_Known (the_Type  : in     ada_Type.view;
                         Bounds    : in     ada_Variable.array_bounds_Vectors.Vector;
                         Size      :    out Natural;
@@ -291,18 +326,13 @@ is
       end if;
 
       if        the_Resolved.all in ada_Type.elementary.an_access.item'Class
-        or else size_by_Name (the_Type_Name) = address_Size + 1     -- (See 'size_by_Name'.)
-        or else size_by_Name (the_Name)      = address_Size + 1
+        or else named_Size (the_Type) = address_Size + 1     -- (See 'size_by_Name'.)
       then
          Size := address_Size;
 
-      elsif size_by_Name (the_Type_Name) /= 0
+      elsif named_Size (the_Type) /= 0
       then
-         Size := size_by_Name (the_Type_Name);
-
-      elsif size_by_Name (the_Name) /= 0
-      then
-         Size := size_by_Name (the_Name);
+         Size := named_Size (the_Type);
 
       elsif the_Resolved.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
       then
