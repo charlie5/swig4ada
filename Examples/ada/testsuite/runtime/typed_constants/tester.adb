@@ -4,6 +4,8 @@ with
      typed_constants.Lettering,
      typed_constants.Limits,
      typed_constants.Pool8,
+     typed_constants.Reach_base,
+     typed_constants.Reach_derived,
      typed_constants.Graded,
      typed_constants.Signs,
 
@@ -380,6 +382,74 @@ begin
       check (String'(Value (A_CONSTANT_TEXT)) = "directive",                         "a '%constant' of the typedef is its text");
       check (String'(Value (AN_EMPTY_TEXT))   = "",                                  "and one which is empty is the empty string");
    end characters_and_strings_which_were_left_out;
+
+
+   literals_of_the_type_which_C_gives_them :
+   begin
+      --  Within the braces of an enumeration which names its underlying type, a literal is of that type.
+      --
+      check (Whole (Flags_over'Enum_Rep (flag_all)) = value_of_flag_all and Flags_over'Enum_Rep (flag_all) = 4294967295,
+                                                                                     "'all = ~none' of an enumeration over 'unsigned' is all ones, and not -1");
+      check (Whole (Flags_over'Enum_Rep (flag_most))   = value_of_flag_most,         "and a literal which shifts it is half of that");
+      check (Whole (Plain_over'Enum_Rep (plain_all))   = value_of_plain_all,         "so it is where the enumeration has no scope");
+      check (Whole (Plain_over'Enum_Rep (plain_low))   = value_of_plain_low,         "where 'none - 4' wraps");
+      check (swig.unsigned_long_Long (Long_over'Enum_Rep (long_all)) = value_of_long_all,
+                                                                                     "one over 'unsigned long long' is all ones of 64 bits");
+      check (        Whole (Byte_over'Enum_Rep (byte_all)) = value_of_byte_all
+             and then Whole (Byte_over'Enum_Rep (byte_few)) = value_of_byte_few,     "a literal of a byte is promoted to an 'int'");
+      check (Whole (Short_over'Enum_Rep (short_twice)) = value_of_short_twice,       "as is one of a 'short'");
+      check (Whole (Plain_scope'Enum_Rep (scope_not))  = value_of_scope_not,         "one of a scoped enumeration which names no type is an 'int'");
+
+      --  Within the braces of one which names none, it is of the type of its value.
+      --
+      check (Whole (No_sign'Enum_Rep (sign_all)) = value_of_sign_all and No_sign'Enum_Rep (sign_all) = 4294967295,
+                                                                                     "'all = ~none' where 'none = 0u' is all ones");
+      check (Whole (Beyond'Enum_Rep (beyond_big))      = value_of_beyond_big,        "a literal beyond an 'int' has its value");
+      check (Whole (Both'Enum_Rep (both_big))          = value_of_both_big,          "beside one below zero too");
+      check (Whole (Grows'Enum_Rep (grows_twice)) = value_of_grows_twice and Grows'Enum_Rep (grows_twice) = 3705032704,
+                                                                                     "twice a literal with no sign wraps");
+      check (Whole (Grows'Enum_Rep (grows_more)) = value_of_grows_more and Grows'Enum_Rep (grows_more) = 8000000000,
+                                                                                     "and twice one which is a 'long' does not");
+      check (Whole (Past'Enum_Rep (past_next))         = value_of_past_next,         "a literal with no value follows the greatest 'int'");
+      check (        Whole (Past'Enum_Rep (past_has_no_sign)) = value_of_past_has_no_sign
+             and then Whole (Past'Enum_Rep (past_size))        = value_of_past_size, "and is of the type which the compiler chooses for it");
+      check (Whole (anonymous_enum_2'Enum_Rep (loose_all)) = value_of_loose_all,     "so it is of an enumeration with no name");
+      check (Whole (anonymous_enum_3'Enum_Rep (apart_big)) = value_of_apart_big,     "and of another");
+
+      --  After the braces, a literal is of the type of its enumeration: of the underlying type which is named, or of
+      --  that which the compiler gives the enumeration for all its literals.
+      --
+      check (flags_wide = integer_of_flags_wide and flags_wide = 4294967295,         "a literal over 'unsigned' which is cast to 64 bits is not all ones of them");
+      check (long_wide  = integer_of_long_wide,                                      "one over 'unsigned long long' is");
+      check (scope_less = integer_of_scope_less and scope_less = -4,                 "one of a scoped enumeration keeps its sign");
+      check (plain_sum  = integer_of_plain_sum and plain_sum = 4294967296,           "'all + 1LL' over 'unsigned' is 4294967296, and not 0");
+      check (plain_below = integer_of_plain_below and plain_below = 4294967295,      "'none - 1' wraps there, and is not -1");
+      check (plain_is_above = integer_of_plain_is_above and plain_is_above = 1,      "so that it is above zero");
+      check (byte_below  = integer_of_byte_below and byte_below = -1,                "'none - 1' over a byte is -1, as a byte is promoted");
+      check (short_below = integer_of_short_below,                                   "as is one over a 'short'");
+      check (sign_sum    = integer_of_sign_sum and sign_sum = 4294967296,            "a literal of an enumeration which names no type has no sign where its enumeration has none");
+      check (beyond_below = integer_of_beyond_below and beyond_below = 4294967295,   "'none - 1' wraps where another literal is beyond an 'int'");
+      check (both_twice   = integer_of_both_twice and both_twice = 8000000000,       "and twice that literal does not, where one is below zero");
+      check (both_below   = integer_of_both_below and both_below = -2,               "of which one less is below it");
+      check (both_size    = integer_of_both_size and both_size = 8,                  "a literal of such an enumeration is of eight bytes");
+      check (beyond_size  = integer_of_beyond_size and beyond_size = 4,              "and of four where an 'unsigned' holds them all");
+      check (loose_sum    = integer_of_loose_sum,                                    "so it is of an enumeration with no name");
+      check (apart_below  = integer_of_apart_below,                                  "and of another");
+
+      --  A literal which is named from another scope.
+      --
+      check (        Whole (Near_set'Enum_Rep (entire)) = value_of_near_entire
+             and then Whole (Far_set'Enum_Rep (entire))  = value_of_far_entire,      "two enumerations of two namespaces have a literal of one name");
+      check (near_sum  = integer_of_near_sum and near_sum = 4294967296,              "which is of its own enumeration within the first namespace");
+      check (far_sum   = integer_of_far_sum  and far_sum  = 0,                       "and within the second");
+      check (from_near = integer_of_from_near and from_near = 4294967296,            "and from outside the first");
+      check (from_far  = integer_of_from_far  and from_far  = -1,                    "and the second");
+      check (Reach_base.within = value_of_within and Reach_base.within = 4294967295, "a literal of a class is of its enumeration within the class");
+      check (from_class = integer_of_from_class and from_class = 4294967295,         "and from outside it");
+      check (from_other = integer_of_from_other and from_other = -1,                 "as is one of the same name of another class");
+      check (Reach_derived.inherited = value_of_inherited and Reach_derived.inherited = 4294967295,
+                                                                                     "and one which a class has from its base is that of the base");
+   end literals_of_the_type_which_C_gives_them;
 
    finish;
 end Tester;

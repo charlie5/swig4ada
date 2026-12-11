@@ -502,5 +502,42 @@ begin
       check (sunk_by (far => 6)      = 0,                          "of which one may be given");
    end numbers_below_Zero_of_a_fixed_Width;
 
+   literals_of_the_type_which_C_gives_them :     -- Each is checked against the value which the compiler gives it.
+   declare
+      use type swig.long_Long;
+      subtype Whole is swig.long_Long;
+   begin
+      --  Within the braces of its enumeration.
+      --
+      check (Whole (start_of_none'Enum_Rep (all_yet)) = literal_of_all_yet and start_of_none'Enum_Rep (all_yet) = -1,
+                                                                   "'all = ~none' where 'none = 0u' is -1 in C, as 'none' is an 'int' there");
+      check (Whole (span'Enum_Rep (span_big))         = literal_of_span_big,       "a literal beyond an 'int' has its value");
+      check (Whole (wide_span'Enum_Rep (wide_big))    = literal_of_wide_big,       "beside one below zero too");
+      check (Whole (growth'Enum_Rep (growth_twice)) = literal_of_growth_twice and growth'Enum_Rep (growth_twice) = 3705032704,
+                                                                   "twice a literal with no sign wraps");
+      check (Whole (growth'Enum_Rep (growth_more)) = literal_of_growth_more and growth'Enum_Rep (growth_more) = 8000000000,
+                                                                   "and twice one which is a 'long' does not");
+      check (Whole (past_int'Enum_Rep (next_int))     = literal_of_next_int,       "a literal with no value follows the greatest 'int'");
+      check (        Whole (past_int'Enum_Rep (next_has_a_sign)) = literal_of_next_has_a_sign
+             and then Whole (past_int'Enum_Rep (next_int_size))   = literal_of_next_int_size
+             and then past_int'Enum_Rep (next_int_size)           = 8,             "and is a 'long' within the braces, as C keeps the sign of the one before it");
+      check (Whole (past_unsigned'Enum_Rep (next_unsigned)) = literal_of_next_unsigned,
+                                                                   "one follows the greatest 'unsigned'");
+      check (        Whole (past_unsigned'Enum_Rep (next_has_no_sign))   = literal_of_next_has_no_sign
+             and then Whole (past_unsigned'Enum_Rep (next_unsigned_size)) = literal_of_next_unsigned_size,
+                                                                   "and has no sign either");
+      check (Whole (anonymous_enum_1'Enum_Rep (loose_big)) = literal_of_loose_big, "one of an enumeration with no name has its value");
+
+      --  After the braces.
+      --
+      check (none_sum    = literal_of_none_sum    and none_sum    = 0,             "'all + 1LL' is 0 where 'all' is -1");
+      check (span_below  = literal_of_span_below  and span_below  = 4294967295,    "'none - 1' wraps where another literal is beyond an 'int', and is not -1");
+      check (wide_twice  = literal_of_wide_twice  and wide_twice  = 8000000000,    "twice a literal does not, where one is below zero");
+      check (wide_below  = literal_of_wide_below  and wide_below  = -2,            "of which one less is below it");
+      check (wide_size   = literal_of_wide_size   and wide_size   = 8,             "a literal of such an enumeration is of eight bytes");
+      check (span_size   = literal_of_span_size   and span_size   = 4,             "and of four where an 'unsigned' holds them all");
+      check (loose_below = literal_of_loose_below and loose_below = 4294967295,    "so it is of an enumeration with no name");
+   end literals_of_the_type_which_C_gives_them;
+
    finish;
 end Tester;

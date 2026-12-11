@@ -403,3 +403,88 @@ inline const char*   the_text         ()   { return a_text; }
 inline const char*   the_caption      ()   { return a_caption; }
 inline const char*   the_fixed_text   ()   { return a_fixed_text; }
 inline const char*   the_spaced_text  ()   { return letters::a_spaced_text; }
+
+
+/* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
+   enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
+   it is within the braces of the type of its value (or of that of the literal before it), and after them of the type
+   which the compiler gives the enumeration for all its literals. (Until 2026-12-11 it was of the first type which
+   holds its own value: 'flag_all = ~flag_none' was -1, 'sign_all + 1LL' was 0 and 'beyond_none - 1' was -1, with nothing
+   said.) */
+
+enum class Flags_over : unsigned             { flag_none  = 0,  flag_all    = ~flag_none,  flag_most = flag_all >> 1 };
+enum       Plain_over : unsigned             { plain_none = 0,  plain_all   = ~plain_none, plain_low = plain_none - 4 };
+enum class Long_over  : unsigned long long   { long_none  = 0,  long_all    = ~long_none };
+enum       Byte_over  : unsigned char        { byte_none  = 0,  byte_all    = (unsigned char) ~byte_none,  byte_few = byte_all - 250 };
+enum       Short_over : short                { short_low  = -3, short_twice = short_low * 2 };
+enum class Plain_scope                       { scope_three = 3, scope_not   = ~scope_three };
+
+enum No_sign  { sign_none   = 0u, sign_all   = ~sign_none };             /* It has no sign within the braces. */
+enum Beyond   { beyond_none = 0,  beyond_big = 4000000000 };             /* An 'unsigned' once it is whole. */
+enum Both     { both_low    = -1, both_big   = 4000000000 };             /* A 'long' once it is whole. */
+enum Grows    { grows_big   = 4000000000u, grows_twice = grows_big * 2,  /* Which wraps: 3705032704. */
+                grows_wide  = 4000000000,  grows_more  = grows_wide * 2 };    /* Which does not: 8000000000. */
+
+/* The type of a literal with no value which is beyond the type of the one before it is left to the compiler. This is
+   the choice of GCC, which the tool has: the first of 'int', 'unsigned', 'long' and 'unsigned long' which holds it. */
+
+enum Past     { past_last   = 2147483647,  past_next,  past_has_no_sign = (past_next - 2147483649u > 0),  past_size = sizeof (past_next) };
+
+enum { loose_none = 0u, loose_all = ~loose_none };
+enum { apart_none = 0,  apart_big = 4000000000 };
+
+const unsigned long long   flags_wide     = (unsigned long long) Flags_over::flag_all;     /* 4294967295, and not all ones of 64 bits. */
+const unsigned long long   long_wide      = (unsigned long long) Long_over::long_all;      /* All ones of 64 bits. */
+const long long            scope_less     = (long long) Plain_scope::scope_not;            /* -4. */
+const long long            plain_sum      = plain_all + 1LL;                               /* 4294967296, and not 0. */
+const long long            plain_below    = plain_none - 1;                                /* 4294967295, and not -1. */
+const long long            plain_is_above = (plain_none - 1 > 0);                          /* 1. */
+const long long            byte_below     = byte_none - 1;                                 /* -1: a byte is promoted to an 'int'. */
+const long long            short_below    = short_low - 1;                                 /* -4. */
+const long long            sign_sum       = sign_all + 1LL;                                /* 4294967296. */
+const long long            beyond_below   = beyond_none - 1;                               /* 4294967295. */
+const long long            both_twice     = both_big * 2;                                  /* 8000000000, and not 3705032704. */
+const long long            both_below     = both_low - 1;                                  /* -2. */
+const long long            both_size      = sizeof (both_low);                             /* 8. */
+const long long            beyond_size    = sizeof (beyond_none);                          /* 4. */
+const long long            loose_sum      = loose_all + 1LL;                               /* 4294967296. */
+const long long            apart_below    = apart_none - 1;                                /* 4294967295. */
+
+/* A literal which is named from another scope than its own has the type of its own enumeration: one of a namespace,
+   one of a class, and one which a class has from its base, where a literal of the same name belongs to another. */
+
+namespace near_flags { enum Near_set : unsigned { nothing = 0, entire = ~nothing };                      const long long near_sum = entire + 1LL; }
+namespace far_flags  { enum Far_set             { nothing = 7, entire = nothing - 8, far = 3000000000 };  const long long far_sum  = entire + 1LL; }
+
+const long long   from_near = near_flags::entire + 1LL;       /* 4294967296. */
+const long long   from_far  = far_flags::nothing - 8;        /* -1. */
+
+struct Reach_base    { enum Reach { reach_none = 0, reach_big = 4000000000 };   static const long long within = reach_none - 1; };
+struct Other_reach   { enum Reach { reach_none = 5, reach_low = -1, reach_far = 4000000000 }; };
+struct Reach_derived : Reach_base { static const long long inherited = reach_none - 1; };       /* 4294967295. */
+
+const long long   from_class = Reach_base::reach_none - 1;   /* 4294967295. */
+const long long   from_other = Other_reach::reach_none - 6;  /* -1. */
+
+#define VALUE_OF(NAME, VALUE)   inline long long   value_of_##NAME () { return (long long) (VALUE); }
+
+VALUE_OF (flag_all,  Flags_over::flag_all)   VALUE_OF (flag_most,   Flags_over::flag_most)   VALUE_OF (scope_not,  Plain_scope::scope_not)
+VALUE_OF (plain_all, plain_all)              VALUE_OF (plain_low,   plain_low)               VALUE_OF (byte_all,   byte_all)
+VALUE_OF (byte_few,  byte_few)               VALUE_OF (short_twice, short_twice)             VALUE_OF (sign_all,   sign_all)
+VALUE_OF (beyond_big, beyond_big)            VALUE_OF (both_big,    both_big)                VALUE_OF (grows_twice, grows_twice)
+VALUE_OF (grows_more, grows_more)            VALUE_OF (past_next,   past_next)               VALUE_OF (past_has_no_sign, past_has_no_sign)
+VALUE_OF (past_size,  past_size)             VALUE_OF (loose_all,   loose_all)               VALUE_OF (apart_big,  apart_big)
+VALUE_OF (near_entire, near_flags::entire)   VALUE_OF (far_entire,  far_flags::entire)       VALUE_OF (within,     Reach_base::within)
+VALUE_OF (inherited,  Reach_derived::inherited)
+
+inline unsigned long long   value_of_long_all ()   { return (unsigned long long) Long_over::long_all; }
+
+INTEGER_OF (scope_less)    INTEGER_OF (plain_sum)    INTEGER_OF (plain_below)    INTEGER_OF (plain_is_above)   INTEGER_OF (byte_below)
+INTEGER_OF (short_below)   INTEGER_OF (sign_sum)     INTEGER_OF (beyond_below)   INTEGER_OF (both_twice)       INTEGER_OF (both_below)
+INTEGER_OF (both_size)     INTEGER_OF (beyond_size)  INTEGER_OF (loose_sum)      INTEGER_OF (apart_below)      INTEGER_OF (from_near)
+INTEGER_OF (from_far)      INTEGER_OF (from_class)   INTEGER_OF (from_other)
+
+inline long long            integer_of_near_sum   ()   { return near_flags::near_sum; }
+inline long long            integer_of_far_sum    ()   { return far_flags::far_sum; }
+inline unsigned long long   integer_of_flags_wide ()   { return flags_wide; }
+inline unsigned long long   integer_of_long_wide  ()   { return long_wide; }

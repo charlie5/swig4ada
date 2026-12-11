@@ -822,6 +822,17 @@ literals: that of an <tt>int</tt>, or eight bytes where neither an <tt>int</tt> 
 An enumeration of eight bytes is passed to a function, and returned by one, at that width.
 A literal has its value whatever its size: one of an enumeration of 64 bits with no sign may
 be beyond 63 bits (<tt>top = 1ull &lt;&lt; 63</tt>).
+A literal which another value names is of the type which C gives it there.
+Of an enumeration which names its underlying type it is of that type (<tt>enum Flags :
+unsigned { none = 0, all = ~none };</tt> has 4294967295 for <tt>all</tt>, and a constant
+<tt>all + 1LL</tt> is 4294967296).
+Of one which names none it is, after the enumeration, of the type which the compiler gives
+the enumeration for all its literals (<tt>none - 1</tt> of <tt>enum Span { none = 0, big =
+4000000000 };</tt> is 4294967295, as <tt>big</tt> makes the enumeration an
+<tt>unsigned</tt>), and within its braces of the type of its own value.
+A literal with no value which is beyond the type of the one before it (<tt>enum Past { last =
+2147483647, next };</tt>) is, within the braces, of a type which C++ leaves to the compiler:
+SWIG has the choice of GCC.
 A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t;</tt> is
 <tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
 A typedef of a number is a subtype likewise, whether or not it is constant (<tt>typedef const

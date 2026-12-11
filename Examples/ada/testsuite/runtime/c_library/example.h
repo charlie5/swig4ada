@@ -358,3 +358,37 @@ static int         position_of_a_cast_wide_sign (void)     { return (int) A_CAST
 static int         sign_mark_at                 (int at)   { return (int) sign_marks [at]; }
 static const char* the_label                    (void)     { return a_label; }
 static int         number_of_a_signed_sign      (void)     { return (int) (signed char) 'y'; }
+
+
+/* A literal of an enumeration is, to an expression which names it, of the type which C gives it. Within the braces it
+   is an 'int' where that holds its value, and else of the type of its value; one with no value is of the type of the
+   literal before it, and of a wider one of the same sign where that does not hold it. After the braces it is an 'int'
+   where that holds every literal of its enumeration, and else of the type which the compiler gives the enumeration.
+   (Until 2026-12-11 it was of the first type which holds its own value: 'span_none - 1' was -1, 'wide_big * 2' was
+   3705032704, and 'next_int' had no sign.) */
+
+enum start_of_none { none_yet = 0u, all_yet = ~none_yet };                         /* -1: 'none_yet' is an 'int' in C, where C++ has it with no sign. */
+enum span          { span_none = 0, span_big = 4000000000 };                       /* An 'unsigned' once it is whole. */
+enum wide_span     { wide_low = -1, wide_big = 4000000000 };                       /* A 'long' once it is whole. */
+enum growth        { growth_big  = 4000000000u, growth_twice = growth_big * 2,     /* Which wraps: 3705032704. */
+                     growth_wide = 4000000000,  growth_more  = growth_wide * 2 };  /* Which does not: 8000000000. */
+enum past_int      { last_int = 2147483647, next_int, next_has_a_sign = (0 > next_int - 2147483649u), next_int_size = sizeof (next_int) };
+enum past_unsigned { last_unsigned = 4294967295u, next_unsigned, next_has_no_sign = (next_unsigned - 4294967297 > 0), next_unsigned_size = sizeof (next_unsigned) };
+enum               { loose_none = 0, loose_big = 4000000000 };
+
+static const long long   none_sum    = all_yet + 1LL;          /* 0. */
+static const long long   span_below  = span_none - 1;          /* 4294967295, and not -1. */
+static const long long   wide_twice  = wide_big * 2;           /* 8000000000, and not 3705032704. */
+static const long long   wide_below  = wide_low - 1;           /* -2. */
+static const long long   wide_size   = sizeof (wide_low);      /* 8. */
+static const long long   span_size   = sizeof (span_none);     /* 4. */
+static const long long   loose_below = loose_none - 1;         /* 4294967295. */
+
+#define LITERAL_OF(NAME)   static long long   literal_of_##NAME (void) { return (long long) (NAME); }
+
+LITERAL_OF (all_yet)        LITERAL_OF (span_big)           LITERAL_OF (wide_big)          LITERAL_OF (growth_twice)       LITERAL_OF (growth_more)
+LITERAL_OF (next_int)       LITERAL_OF (next_has_a_sign)    LITERAL_OF (next_int_size)     LITERAL_OF (next_unsigned)      LITERAL_OF (next_has_no_sign)
+LITERAL_OF (next_unsigned_size)                             LITERAL_OF (loose_big)
+
+LITERAL_OF (none_sum)       LITERAL_OF (span_below)         LITERAL_OF (wide_twice)        LITERAL_OF (wide_below)         LITERAL_OF (wide_size)
+LITERAL_OF (span_size)      LITERAL_OF (loose_below)
