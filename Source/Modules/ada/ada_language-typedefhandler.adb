@@ -279,8 +279,21 @@ begin
          --  known, a constant of it no value, and a function which took one took an address.)
          --
          of_the_C_Library : constant c_Type.view      := c_library_Type (Self, Named => to_String (Plain));
+
          Pad              :          SwigType_Pointer with Unreferenced;
          use type C.int;
+
+         --  The character of UTF-8 which the typedef names ('typedef char8_t unit_t;', 'typedef const char8_t* text_t;'),
+         --  which is the 'char' that 'demand_c_Type_for' has it as (see 'utf_8_Type'). (Until 2026-12-11 it was not
+         --  asked here: the typedef was a structure which is declared and not defined, and so was 'char8_t' from then
+         --  on, so that a function which took or returned either by value took an address, where the wrapper has
+         --  one byte, and a member of either had no size which is known.)
+         --
+         --  It is a function, asked last and of no array: it makes the type which the name gives with 'char' in the
+         --  place of 'char8_t', where that is not yet known, and an array is made from its element, below.
+         --
+         function of_UTF_8 return c_Type.view
+         is (utf_8_Type (Self, Named => to_String (Plain)));
       begin
          dlog ("'typedefHandler' - name: '" & Name & "'     swig_Type: '" & to_String (the_swig_Type) & "'");
 
@@ -421,6 +434,8 @@ begin
             --
             --  Or a type of the C library which it names in the namespace 'std'.
             --
+            --  Or a character of UTF-8.
+            --
             if        Declared       /= null
               or else known_as_Plain /= null
               or else Self.swig_type_Map_of_c_type.contains (the_swig_Type)
@@ -428,6 +443,7 @@ begin
               or else Self.known_in_another_template_Form (the_swig_Type) /= null
               or else Self.swig_type_Map_of_c_type.contains (resolved_Base)
               or else of_the_C_Library /= null
+              or else of_UTF_8         /= null
             then
                dlog ("swig_type_Map_of_c_type.contains " & the_swig_Type);
                declare
@@ -443,7 +459,9 @@ begin
                                                            then  Self.known_in_another_template_Form (the_swig_Type)
                                                            elsif Self.swig_type_Map_of_c_type.contains (resolved_Base)
                                                            then  Self.swig_type_Map_of_c_type.Element (resolved_Base)
-                                                           else  of_the_C_Library);
+                                                           elsif of_the_C_Library /= null
+                                                           then  of_the_C_Library
+                                                           else  of_UTF_8);
                begin
                   if "_" & the_type_Name = the_swig_Type
                   then

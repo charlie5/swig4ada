@@ -764,6 +764,7 @@ is
    function  copies_what_cannot_be      (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean;
    procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
    function  c_library_Type             (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Below, ahead of 'demand_c_Type_for'.)
+   function  utf_8_Type                 (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Beside it.)
 
    overriding
    function top (Self : access Item;
@@ -7456,6 +7457,43 @@ is
 
       return null;
    end c_library_Type;
+
+
+
+   function utf_8_Type (Self : access Item;   Named              : in String;
+                                              written_in_a_Class : in Boolean := False) return c_Type.view
+   --
+   --  The type which a name of a character of UTF-8 stands for ('char8_t' of C++20, and a pointer, a reference or an
+   --  array of one, 'p.char8_t'): a 'char' in Ada, which has no other type for one, so a pointer to one, a reference
+   --  and an array are those of a 'char' too, and a string of them is a string. The type is the one which the name
+   --  gives with 'char' in the place of 'char8_t'. Null for any other name. (Until 2026-11-29 it was a type which is
+   --  not known, and what used it was left out.)
+   --
+   --  The core is not told of it as a typedef, as it would then cast an argument to a pointer to 'char', which C++
+   --  does not take for one to 'char8_t'. A typedef of that name which an interface file has (C23 has one, of
+   --  'unsigned char') is entered by it, and is found before this is asked.
+   --
+   --  It is asked by whatever seeks a type by its name and makes one where none is known, as 'c_library_Type' is:
+   --  'demand_c_Type_for', and the typedef handler, which makes a class that is declared and not defined of a name
+   --  which nothing knows. (Until 2026-12-11 that handler did not ask: 'typedef char8_t unit_t;' was such a class,
+   --  and so was 'char8_t' itself from then on, in every declaration of the module which named it, so that a function
+   --  which took or returned one by value took an address, and a member of one had no size.)
+   --
+   --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
+   --
+   is
+      Mark : constant String := "char8_t";
+   begin
+      if not (         Named'Length >= Mark'Length
+              and then Named (Named'Last - Mark'Length + 1 .. Named'Last) = Mark
+              and then (        Named'Length = Mark'Length
+                        or else Named (Named'Last - Mark'Length) = '.'))
+      then
+         return null;
+      end if;
+
+      return Self.demand_c_Type_for (doh_swigType (to_Doh (Named (Named'First .. Named'Last - Mark'Length) & "char")), written_in_a_Class);
+   end utf_8_Type;
 
 
 

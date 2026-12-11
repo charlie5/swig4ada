@@ -145,28 +145,16 @@ is
 
    function of_UTF_8 return c_Type.view
    --
-   --  A character of UTF-8 ('char8_t' of C++20) is a 'char' in Ada, which has no other type for one, so a pointer
-   --  to one, a reference and an array are those of a 'char' too, and a string of them is a string: the type is the
-   --  one which the name gives with 'char' in the place of 'char8_t'. (Until 2026-11-29 it was a type which is not
-   --  known, and what used it was left out.) The core is not told of it as a typedef, as it would then cast an
-   --  argument to a pointer to 'char', which C++ does not take for one to 'char8_t'. A typedef of that name which an
-   --  interface file has (C23 has one, of 'unsigned char') is entered by it, and is found before this.
+   --  A character of UTF-8 ('char8_t' of C++20) is a 'char' in Ada: the type is the one which the name gives with
+   --  'char' in the place of 'char8_t' (see 'utf_8_Type' of the module body, which the typedef handler asks too).
    --
    is
-      Mark     : constant String := "char8_t";
-      the_Type :          c_Type.view;
+      the_Type : constant c_Type.view := utf_8_Type (Self, Named => the_Name, written_in_a_Class => written_in_a_Class);
    begin
-      if not (         the_Name'Length >= Mark'Length
-              and then the_Name (the_Name'Last - Mark'Length + 1 .. the_Name'Last) = Mark
-              and then (        the_Name'Length = Mark'Length
-                        or else the_Name (the_Name'Last - Mark'Length) = '.'))
+      if the_Type /= null
       then
-         return null;
+         enter (+the_Name, the_Type);
       end if;
-
-      the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (the_Name'First .. the_Name'Last - Mark'Length) & "char")), written_in_a_Class);
-
-      enter (+the_Name, the_Type);
 
       return the_Type;
    end of_UTF_8;
