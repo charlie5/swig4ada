@@ -6,6 +6,7 @@ with
      constants.Ahead_holder,
      constants.Sized_holder,
      constants.Grown_holder,
+     constants.Top_holder,
      constants.Far_user,
      constants.Far_seer,
 
@@ -269,6 +270,48 @@ begin
       Far_seer.destruct_0 (the_Plain);
       Far_seer.destruct_0 (Far_seer.Item (the_Seer));
    end wide_enumerations;
+
+   literals_beyond_63_bits :
+   declare
+      the_Holder : aliased Top_holder.Item;
+   begin
+      --  (Until 2026-12-11 the value of a literal was kept in a number of 64 bits with a sign: 'top_high' was
+      --  8776627963145224192 in the spec, which is its value less its top bit, and 'bit_63' was 0.)
+      --
+      check (top_number (top_high) = 18_000_000_000_000_000_000 and top_number (top_low) = 1,
+                                                                    "C++ is given a literal of an enumeration whose value is beyond 63 bits");
+      check (top_of (18_000_000_000_000_000_000) = top_high and top_of (1) = top_low,
+                                                                    "and returns it");
+      check (    next_number (next_a)    = 9_223_372_036_854_775_807   and next_number (next_b) = 9_223_372_036_854_775_808
+             and next_number (next_c)    = 9_223_372_036_854_775_809
+             and next_number (next_last) = 18_446_744_073_709_551_615,
+                                                                    "those which follow one have the next values, across 63 bits");
+      check (bits_number (bit_63) = 2 ** 63 and bits_number (bit_62) = 2 ** 62 and bits_of (2 ** 63) = bit_63,
+                                                                    "a bit which is shifted to the top");
+      check (bits_number (bit_hex) = 2 ** 63 + 1 and bits_number (bit_every) = swig.unsigned_long_Long'Last,
+                                                                    "one in hexadecimal, and every bit");
+      check (    gtop_number (gtop_high) = 18_000_000_000_000_000_000 and gtop_of (18_000_000_000_000_000_000) = gtop_high
+             and bits_of_Grown_top = Grown_top'Object_Size            and bits_of_By_top64 = By_top64'Object_Size,
+                                                                    "one of an enumeration which names no underlying type");
+      check (    least_number (least)     = swig.long_Long'First   and least_number (least_high) = swig.long_Long'Last
+             and least_number (least_mid) = -1,                     "the least and the greatest of one with a sign");
+      check (    mixed64_number (mixed64_big)   = 18_000_000_000_000_000_000   and mixed64_number (mixed64_mid) = 2 ** 63
+             and mixed64_number (mixed64_small) = 5                            and mixed64_again = mixed64_big
+             and By_mixed64'Pos (mixed64_big)   = 2,                "literals which are out of order, and one which repeats another");
+      check (a_top_constant = top_high and top_row (0) = top_low and top_row (1) = top_high,
+                                                                    "a constant of one, and an array of them");
+      check (a_top_variable = bit_63,                               "a variable");
+      check (top_default = top_high and top_default (top_low) = top_low,
+                                                                    "and a default");
+
+      top_fill (the_Holder'unchecked_Access);
+      check (    the_Holder.before = 'v' and the_Holder.a = top_high and the_Holder.b = bit_63
+             and the_Holder.c = gtop_high and the_Holder.after = 'w',
+                                                                    "Ada reads the members of a structure which holds them");
+
+      the_Holder := (before => 'x',   a => top_low,   b => bit_every,   c => gtop_low,   after => 'y');
+      check (top_is_low (the_Holder'unchecked_Access) /= 0,         "and C++ reads what Ada wrote to each");
+   end literals_beyond_63_bits;
 
    nested :
    begin

@@ -820,6 +820,8 @@ literals: that of an <tt>int</tt>, or eight bytes where neither an <tt>int</tt> 
 <tt>unsigned</tt> holds them all (<tt>enum Reach { near = 1, far = 5000000000 };</tt> is
 <tt>for Reach'Size use 64;</tt>).
 An enumeration of eight bytes is passed to a function, and returned by one, at that width.
+A literal has its value whatever its size: one of an enumeration of 64 bits with no sign may
+be beyond 63 bits (<tt>top = 1ull &lt;&lt; 63</tt>).
 A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t;</tt> is
 <tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
 A typedef of a number is a subtype likewise, whether or not it is constant (<tt>typedef const

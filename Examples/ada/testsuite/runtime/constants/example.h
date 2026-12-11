@@ -549,3 +549,38 @@ typedef By_int64            (*far_callback)     (By_int64);
 inline By_int64             far_seen            (Far_seer* seer, By_int64 given)                  { return seer->seen (given); }
 inline By_uint64            far_seen_u          (Far_seer* seer, By_uint64 given)                 { return seer->seen_u (given); }
 inline By_int64             far_called          (far_callback call, By_int64 given)               { return call (given); }
+
+
+/* A literal of an enumeration whose value is beyond 63 bits has that value. (Until 2026-12-11 the tool kept the value
+   of each literal in a number of 64 bits with a sign: 'top_high' was 8776627963145224192 in the spec, which is its
+   value less its top bit, and 'bit_63' was 0. Ada so gave C++ a number which is no literal.) */
+
+enum class By_top64        : std::uint64_t   { top_low = 1,   top_high = 18000000000000000000u };
+enum class By_next64       : std::uint64_t   { next_a = 9223372036854775807,   next_b,   next_c,   next_last = 18446744073709551615u };   /* Which follow one, across 63 bits. */
+enum class By_bits64       : std::uint64_t   { bit_0 = 1,   bit_62 = 1ull << 62,   bit_63 = 1ull << 63,   bit_hex = 0x8000000000000001,   bit_every = ~0ull };
+enum       Grown_top                         { gtop_low = 1,   gtop_high = 18000000000000000000u };                                       /* Which names no underlying type. */
+enum class By_least64      : long long       { least = -9223372036854775807 - 1,   least_mid = -1,   least_high = 9223372036854775807 };
+enum class By_mixed64      : std::uint64_t   { mixed64_big = 18000000000000000000u,   mixed64_small = 5,   mixed64_mid = 9223372036854775808u,
+                                               mixed64_again = 18000000000000000000u };                                                    /* Out of order, and one which repeats. */
+
+struct Top_holder          { char before;   By_top64 a;   By_bits64 b;   Grown_top c;   char after; };
+
+inline void  top_fill      (Top_holder* x)          { x->before = 'v';   x->a = By_top64::top_high;   x->b = By_bits64::bit_63;   x->c = gtop_high;   x->after = 'w'; }
+inline bool  top_is_low    (const Top_holder* x)    { return x->before == 'x' && x->a == By_top64::top_low && x->b == By_bits64::bit_every && x->c == gtop_low && x->after == 'y'; }
+
+const By_top64              a_top_constant      = By_top64::top_high;
+const By_top64              top_row [2]         = { By_top64::top_low, By_top64::top_high };
+By_bits64                   a_top_variable      = By_bits64::bit_63;
+
+BITS_OF (By_top64)     BITS_OF (Grown_top)
+
+inline unsigned long long   top_number          (By_top64 given)                                  { return (unsigned long long) given; }
+inline By_top64             top_of              (unsigned long long given)                        { return (By_top64) given; }
+inline unsigned long long   next_number         (By_next64 given)                                 { return (unsigned long long) given; }
+inline unsigned long long   bits_number         (By_bits64 given)                                 { return (unsigned long long) given; }
+inline By_bits64            bits_of             (unsigned long long given)                        { return (By_bits64) given; }
+inline unsigned long long   gtop_number         (Grown_top given)                                 { return (unsigned long long) given; }
+inline Grown_top            gtop_of             (unsigned long long given)                        { return (Grown_top) given; }
+inline long long            least_number        (By_least64 given)                                { return (long long) given; }
+inline unsigned long long   mixed64_number      (By_mixed64 given)                                { return (unsigned long long) given; }
+inline By_top64             top_default         (By_top64 given = By_top64::top_high)             { return given; }
