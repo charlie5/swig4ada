@@ -95,3 +95,50 @@ static int counted_returns = 0;
 inline int           counted         ()                     { return 7; }
 inline int           returns_counted ()                     { return counted_returns; }
 
+
+
+/* A typedef of a character of UTF-8 is a 'char' too, and 'char8_t' is still one in the declarations which follow it.
+   (Until 2026-12-11 such a typedef was a structure which is declared and not defined, and so was 'char8_t' itself
+   from then on: a function which took or returned either by value took an address, where the wrapper has one byte,
+   and a member of either had no size, so that its class was one which C++ alone makes.) */
+
+typedef char8_t          unit_8;
+typedef unit_8           again_8;
+typedef const char8_t*   text_8_t;
+typedef char8_t          line_8 [4];
+using   code_8 = char8_t;
+
+namespace marks
+{
+  typedef char8_t        stamp_8;
+
+  inline stamp_8         stamped       (stamp_8 s)             { return (stamp_8) (s + 2); }
+}
+
+struct Held_8
+{
+  typedef char8_t        inner_8;
+
+  char      a;
+  inner_8   i;
+  unit_8    u;
+  char8_t   v;
+  line_8    l;
+  again_8   g;
+  int       after;
+
+  inner_8   raised (inner_8 by) const                          { return (inner_8) (i + by); }
+};
+
+inline unit_8          next_unit     (unit_8 u)                { return (unit_8) (u + 1); }
+inline char8_t         after_them    (char8_t c)               { return (char8_t) (c + 1); }     /* 'char8_t' itself, after its typedefs. */
+inline again_8         again_unit    (again_8 u)               { return (again_8) (u + 3); }
+inline code_8          coded         (code_8 u)                { return (code_8) (u + 4); }
+inline text_8_t        same_text     (text_8_t t)              { return t; }
+inline int             length_of     (text_8_t t)              { int n = 0;  while (t [n]) ++n;  return n; }
+inline unit_8          first_of      (const unit_8* text)      { return text [0]; }
+inline void            fill_held     (Held_8* h)               { h->a = 'a';   h->i = u8'i';   h->u = u8'u';   h->v = u8'v';
+                                                                 h->l [0] = u8'w';   h->l [1] = u8'x';   h->l [2] = u8'y';   h->l [3] = u8'z';
+                                                                 h->g = u8'g';   h->after = 7; }
+inline int             held_sum      (const Held_8* h)         { return h->i + h->u + h->v + h->l [3] + h->g + h->after; }
+inline int             size_of_held  ()                        { return (int) sizeof (Held_8); }

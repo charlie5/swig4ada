@@ -4,6 +4,7 @@ with
      values.Glyph,
      values.Runes,
      values.Tagged_8,
+     values.Held_8,
 
      swig.Pointers,
 
@@ -132,6 +133,38 @@ begin
       check (length_8 (text_8) = 3 and String'(interfaces.C.Strings.Value (text_8)) = "abc",   "a string of UTF-8 is a string");
       check (tag_of (the_Tagged) = 'q',                                 "and a member of one has its place in a structure");
    end characters_of_UTF_8;
+
+   typedefs_of_a_Character_of_UTF_8 :
+   declare
+      the_Held : aliased Held_8.Item;
+   begin
+      --  A typedef of 'char8_t' is a 'char' too, and 'char8_t' is still one in what follows it. (Until 2026-12-11 such a
+      --  typedef was a structure which is declared and not defined, and so was 'char8_t' from then on: each function
+      --  here took an address, where the wrapper has one byte, and the structure was one which C++ alone makes.)
+      --
+      check (next_unit ('a') = 'b',                                     "a typedef of a character of UTF-8 is a 'char', passed and returned by value");
+      check (after_them ('a') = 'b' and next_8 ('y') = 'z',             "and 'char8_t' itself is still one, after its typedefs");
+      check (again_unit ('a') = 'd' and coded ('a') = 'e',              "as are a typedef of the typedef, and an alias");
+      check (stamped ('a') = 'c',                                       "and a typedef of a namespace");
+      check (         length_of (same_text (text_8)) = 3
+             and then String'(interfaces.C.Strings.Value (same_text (text_8))) = "abc",
+                                                                        "a typedef of a pointer to one is a string");
+      check (first_of (text_8) = 'a',                                   "as is a pointer to a typedef of one");
+
+      fill_held (the_Held'unchecked_Access);
+
+      check (Held_8.Item'Size / 8 = Integer (size_of_held),             "a structure with members of them is a record, of the size of C++");
+      check (         the_Held.i = 'i' and then the_Held.u = 'u' and then the_Held.v = 'v'
+             and then the_Held.g = 'g' and then the_Held.after = 7,     "each member has its place: a typedef of the class, of the module, of a typedef, and 'char8_t'");
+      check (the_Held.l (0) = 'w' and the_Held.l (3) = 'z',             "as has a member which is a typedef of an array of them");
+      check (Held_8.raised (the_Held, by => char'Val (2)) = 'k',        "a member function takes and returns the typedef of its class");
+
+      the_Held.u     := 'U';
+      the_Held.l (3) := 'Z';
+      check (held_sum (the_Held'unchecked_Access) =   Character'Pos ('i') + Character'Pos ('U') + Character'Pos ('v')
+                                                    + Character'Pos ('Z') + Character'Pos ('g') + 7,
+                                                                        "and C++ reads what Ada wrote into two of them");
+   end typedefs_of_a_Character_of_UTF_8;
 
    a_ret_Typemap :
    begin
