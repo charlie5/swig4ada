@@ -2021,7 +2021,17 @@ is
                      default_Terminator := +"system.null_Address";
                   elsif resolved_Type.all in ada_Type.composite.an_array.item'Class
                   then
-                     default_Terminator := +"(others => <>)";     -- With parentheses, as a binding may be compiled as Ada 2012 or earlier.
+                     --  An aggregate of as many levels as the array has dimensions. With parentheses, as a binding may be
+                     --  compiled as Ada 2012 or earlier. (Until 2026-12-11 it was of one level whatever the array, and the
+                     --  spec of a pointer to an array of two dimensions did not compile: 'typedef short grid [2][3];', and
+                     --  a typedef of a 'std::array' of them.)
+                     --
+                     default_Terminator := +"<>";
+
+                     for Each in 1 .. Natural'Max (1, ada_Type.composite.an_array.view (resolved_Type).array_dimension_Count)
+                     loop
+                        default_Terminator := "(others => " & default_Terminator & ")";
+                     end loop;
                   elsif resolved_Type.all in ada_Type.elementary.scalar.real.item'Class
                   then
                      default_Terminator := +"0.0";

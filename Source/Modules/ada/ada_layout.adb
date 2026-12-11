@@ -318,6 +318,40 @@ is
          begin
             return laid_Out (the_Record, the_Places, Size, Alignment, data_Size);
          end;
+
+      elsif the_Resolved.all in ada_Type.composite.an_array.item'Class
+      then
+         --  An array type with bounds of its own, which a typedef of an array makes ('typedef double triple [3];', and
+         --  a typedef of a 'std::array'): as many elements as its bounds say, each aligned as an element is. (Until
+         --  2026-12-11 its size was not known, and a class which is derived from one with virtual functions and has
+         --  a member of such a type was one whose layout is not known.)
+         --
+         declare
+            the_Array : constant ada_Type.composite.an_array.view := ada_Type.composite.an_array.view (the_Resolved);
+         begin
+            if the_Array.array_dimension_Count = 0
+            then
+               return False;
+            end if;
+
+            for Bound of the_Array.array_Dimensions_upper_Bound
+            loop
+               if Bound < 0     -- Of no given length.
+               then
+                  return False;
+               end if;
+
+               Count := Count * (Bound + 1);
+            end loop;
+
+            if not size_Known (the_Array.element_Type, ada_Variable.array_bounds_Vectors.empty_Vector, Size, Alignment)
+            then
+               return False;
+            end if;
+
+            Size := Size * Count;
+            return True;
+         end;
       else
          return False;
       end if;

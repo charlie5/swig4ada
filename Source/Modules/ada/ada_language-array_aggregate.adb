@@ -19,16 +19,78 @@ function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   th
 --  the source generator puts them in its place. An element which the value does not give is zero, which an
 --  enumeration must then have a literal for.
 --
+--  A constant which a typedef of an array declares ('typedef double triple [3];  const triple origin = {1, 2, 3};',
+--  and a typedef of a 'std::array', which the model has as its array) has no bounds of its own: they are those of
+--  its type, and of the arrays which the elements of that are in turn, and the value is of that type. (Until
+--  2026-12-11 such a constant was left out, with a warning.)
+--
 is
    use type c_Type.a_c_type_Kind;
 
-   value_Text  : constant String := Attribute (the_Node, "value");
+   value_Text    : constant String  := Attribute (the_Node, "value");
+   is_by_Typedef : constant Boolean := the_Variable.array_Bounds.is_Empty;
 
-   the_Element : constant c_Type.view := (if         the_Variable.my_Type /= null
-                                            and then the_Variable.my_Type.c_type_Kind = c_Type.array_Type
-                                          then the_Variable.my_Type.element_Type
-                                          else null);
-   Bound       : constant Integer     := the_Variable.array_Bounds.First_Element;     -- -1 where the length is not given.
+   the_Bounds    : c_Variable.array_Bounds_Vectors.Vector := the_Variable.array_Bounds;     -- Of each dimension: -1 where the length is not given.
+
+
+   function element_of_the_Array return c_Type.view
+   --
+   --  The type of an element, or null where the variable is no array whose shape is known. The bounds of an array
+   --  which a typedef declares are gathered.
+   --
+   is
+      the_Type : c_Type.view := the_Variable.my_Type;
+   begin
+      if the_Type = null
+      then
+         return null;
+      end if;
+
+      if not is_by_Typedef
+      then
+         return (if the_Type.c_type_Kind = c_Type.array_Type then the_Type.element_Type
+                                                             else null);
+      end if;
+
+      loop
+         the_Type := the_Type.ultimate_base_Type;
+         exit when the_Type.c_type_Kind /= c_Type.array_Type;
+
+         for Each of the_Type.array_Dimensions_upper_Bound
+         loop
+            if Each < 0     -- A typedef of an array of no given length.
+            then
+               return null;
+            end if;
+
+            the_Bounds.append (Each);
+         end loop;
+
+         the_Type := the_Type.element_Type;
+      end loop;
+
+      return (if the_Bounds.is_Empty then null
+                                     else the_Type);
+   end element_of_the_Array;
+
+
+   procedure set_the_Bound (Dimension : in Positive;   To : in Integer)
+   --
+   --  Gives a dimension whose length is not given the length of its value, which the variable is then written with.
+   --
+   is
+   begin
+      the_Bounds.replace_Element (Dimension, To);
+
+      if not is_by_Typedef
+      then
+         the_Variable.array_Bounds.replace_Element (Dimension, To);
+      end if;
+   end set_the_Bound;
+
+
+   the_Element : constant c_Type.view := element_of_the_Array;
+   Bound       : constant Integer     := (if the_Bounds.is_Empty then -1 else the_Bounds.First_Element);     -- -1 where the length is not given.
    Elements    : unbounded_String;
    Count       : Natural := 0;
 
@@ -67,7 +129,7 @@ is
    end element_Value;
 
 
-   Dimensions : constant Positive := Positive (the_Variable.array_Bounds.Length);
+   Dimensions : constant Natural := Natural (the_Bounds.Length);
 
    function zero_of (Dimension : in Positive) return String
    --
@@ -205,7 +267,7 @@ is
    --  The upper bound of the first dimension is set from the value, where it is not given.
    --
    is
-      Bound    : Integer := the_Variable.array_Bounds.Element (Dimension);
+      Bound    : Integer := the_Bounds.Element (Dimension);
       Elements : unbounded_String;
       Count    : Natural := 0;
    begin
@@ -253,7 +315,7 @@ is
          end if;
 
          Bound := Count - 1;
-         the_Variable.array_Bounds.replace_Element (Dimension, Bound);
+         set_the_Bound (Dimension, Bound);
       end if;
 
       return closed (to_String (Elements), Count, Bound, Dimension);
@@ -309,14 +371,14 @@ begin
 
    elsif Bound = -1
    then
-      the_Variable.array_Bounds.replace_Element (1, Count - 1);
+      set_the_Bound (1, Count - 1);
 
    elsif Count > Bound + 1
    then
       return "";
    end if;
 
-   return closed (to_String (Elements), Count, Bound => the_Variable.array_Bounds.First_Element, Dimension => 1);
+   return closed (to_String (Elements), Count, Bound => the_Bounds.First_Element, Dimension => 1);
 
 exception
    when others =>

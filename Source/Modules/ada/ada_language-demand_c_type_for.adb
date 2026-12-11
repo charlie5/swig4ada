@@ -195,9 +195,11 @@ is
    --  and what a typedef names. (Until 2026-12-11 it was a type which is not known, and what named it was left out:
    --  'const std::array<double, 4>& GetDomain () const', of PoDoFo.)
    --
-   --  Where a typedef of the interface names the instance, the pointer is one to that typedef, which is entered,
-   --  and this step is not reached. An instance of instances is an array of arrays, a pointer to which is not bound,
-   --  as that of C is not.
+   --  Where a typedef of the interface names the instance, the model has that typedef as the array, and the pointer
+   --  is one to it: it is entered with the typedef, and is found ahead of this step, which seeks it by that name
+   --  where the type is written otherwise (with a qualifier, or through a typedef which was not made). An instance
+   --  of instances is an array of arrays, a pointer to which is not bound, as that of C is not; one whose elements
+   --  are of such a typedef is a pointer to the first of them.
    --
    is
       use type SwigType_Pointer;
@@ -223,8 +225,17 @@ is
       declare
          to_the_First : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Array)));
       begin
-         Unused := SwigType_del_array   (to_the_First);
+         if SwigType_isarray (to_the_First) /= 0     -- Else a typedef which the model has as the array, which is pointed to itself.
+         then
+            Unused := SwigType_del_array (to_the_First);
+         end if;
+
          Unused := SwigType_add_pointer (to_the_First);
+
+         if String'(+doh_Item (to_the_First)) = String'(+doh_Item (swig_Type))     -- That pointer is what is sought here, and
+         then                                                                      -- is not known by its name: no step of this.
+            return null;
+         end if;
 
          return Self.demand_c_Type_for (doh_swigType (to_the_First));
       end;

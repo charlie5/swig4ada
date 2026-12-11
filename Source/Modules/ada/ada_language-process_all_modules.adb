@@ -76,7 +76,7 @@ is
             --  2026-12-05 it was taken from the map of the types, which raises for one that it has not.)
             --
             new_c_Function            := c_function.new_c_Function   (to_unbounded_String ("anonymous"),
-                                                                      Self.demand_c_Type_for (function_return_Type));
+                                                                      Self.demand_c_Type_for (doh_swigType (as_passed_with_no_Wrapper (Self'Access, SwigType_Pointer (function_return_Type)))));
             new_c_Function.Parameters := Self.to_c_Parameters        (function_Parameters);
             new_c_function_Pointer    := c_type.new_function_Pointer (Namespace         =>  Self.current_c_Namespace,
                                                                       Name              => +the_doh_swigType,

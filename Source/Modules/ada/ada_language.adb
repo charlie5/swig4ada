@@ -199,6 +199,13 @@ is
    function  known_Storage              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_known_Storage;
    function  standard_Array             (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null;
                                                                Depth    : in Positive         := 1) return SwigType_Pointer;
+   function  as_passed_with_no_Wrapper  (Self : access Item;   the_Type : in SwigType_Pointer) return SwigType_Pointer;
+
+   --  The attribute by which the typedef handler notes, on the node of a typedef which it makes the array that a
+   --  'std::array' is laid out as, the name by which it enters that type. 'standard_Array' reads it.
+   --
+   the_standard_array_Mark : constant String := "ada:standard_array";
+
    function  class_Node_of              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Node_Pointer;
    function  is_a_cpp_constructed_Class (Self : access Item;   the_Class : in Node_Pointer) return Boolean;
    function  is_a_cpp_constructed_Type  (Self : access Item;   the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Boolean;
@@ -1051,6 +1058,16 @@ is
          is (       new_Variable.Value /= ""
              or else new_Variable.is_null_Pointer);
 
+         function is_of_an_array_Typedef return Boolean     -- The variable has no bounds of its own, and its type is an array.
+         is
+            use type c_Type.view,
+                     c_Type.a_c_type_Kind;
+         begin
+            return          new_Variable.array_Bounds.is_Empty
+                   and then new_Variable.my_Type /= null
+                   and then new_Variable.my_Type.ultimate_base_Type.c_type_Kind = c_Type.array_Type;
+         end is_of_an_array_Typedef;
+
       begin
          new_Variable.cpp_Name := +full_Name;     -- With its namespaces, by which two variables of one name are told apart.
          new_Variable.is_Static        := True;
@@ -1187,10 +1204,15 @@ is
             --
             --  So is a constant 'std::array' ('const std::array<int, 2> limits = {10, 20};'), which is bound as its array.
             --
+            --  And so is a constant which a typedef of an array declares ('const triple origin = {1, 2, 3};'), of C's
+            --  or of a 'std::array', whose bounds are those of its type. (Until 2026-12-11 it was left out.)
+            --
             elsif      (        is_constant_Array
-                        or else (is_Constant and is_a_standard_Array))
+                        or else (is_Constant and is_a_standard_Array)
+                        or else (is_Constant and is_of_an_array_Typedef))
               and then has_no_Symbol
-              and then Natural (new_Variable.array_Bounds.Length) >= 1
+              and then (        Natural (new_Variable.array_Bounds.Length) >= 1
+                        or else is_of_an_array_Typedef)
               and then value_Text /= ""
             then
                new_Variable.Value      := +array_Aggregate (Self, the_Node, new_Variable);
@@ -2689,16 +2711,22 @@ is
                --  type for. So the core is told that the member is not assigned, and makes no 'set' function, and
                --  'functionWrapper' gives the 'get' function its type and its action.
                --
+               --  One which a typedef names, which the model has as its array, is given a pointer to that array.
+               --
                if as_an_Array /= null
                then
                   declare
                      Element     : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (as_an_Array)));
-                     Bounds      : constant SwigType_Pointer := SwigType_pop_arrays (Element)     -- Which leaves the type of an element.
-                       with Unreferenced;
+                     Bounds      :          SwigType_Pointer with Unreferenced;
                      was_Mutable : constant Boolean          := Attribute (the_Node, "feature:immutable") = "";
                      Prior       : constant unbounded_String := Self.accessor_Element;
                      Unused      :          C.int with Unreferenced;
                   begin
+                     if SwigType_isArray (Element) /= 0
+                     then
+                        Bounds := SwigType_pop_arrays (Element);     -- Which leaves the type of an element.
+                     end if;
+
                      Self.accessor_member_Name  := variable_Name;
                      Self.accessor_Element      := "p." & unbounded_String'(+doh_Item (Element));
                      Self.variable_wrapper_flag := True;
@@ -4459,9 +4487,17 @@ is
                                                   Depth    : in Positive         := 1) return SwigType_Pointer
    --
    --  The array which an object of the type is laid out as, where the type is an instance of 'std::array' which the
-   --  interface does not show: 'a(3).double' for 'std::array<(double,3)>'. The instance may be named through a
-   --  typedef ('using PdfColorRaw = std::array<double, 6>;' of PoDoFo), its elements may be instances in turn (which
-   --  gives an array of two dimensions), and the type may be an array of them. Null for any other type.
+   --  interface does not show: 'a(3).double' for 'std::array<(double,3)>'. Its elements may be instances in turn
+   --  (which gives an array of two dimensions), and the type may be an array of them. Null for any other type.
+   --
+   --  Where a typedef names the instance ('using PdfColorRaw = std::array<double, 6>;' of PoDoFo), the model has
+   --  the typedef as that array, as it has a typedef of an array of C, and the typedef is what is given, by the name
+   --  which it is entered by: 'PoDoFo::PdfColorRaw' for a type which names it, through however many typedefs, and
+   --  'a(2).PoDoFo::PdfColorRaw' for an array of two of them, or for an instance whose elements they are. So what
+   --  is given is an array where the instance is written, and a name where a typedef of the model stands for it:
+   --  the one who asks goes on with either as the type, and one who takes the array apart asks which it is. (At
+   --  first, earlier on 2026-12-11, a typedef was followed to the instance, and a member of 'PdfColorRaw' was an
+   --  array of its own, which no typedef named.)
    --
    --  The standard has such an object hold its elements and nothing else, and each library of C++ lays it out as the
    --  array 'T [N]'. So a member of it is bound as a member which is that array, in its place, and its class keeps its
@@ -4474,7 +4510,8 @@ is
    --  scopes, as the scope in which the instance is written has them.
    --
    --  This is for an object which a class or the program holds. What is passed or returned by value is not an array
-   --  to C++, which passes an array by its address, so a function of such an instance is not bound by this.
+   --  to C++, which passes an array by its address: a function which takes or returns such an object asks this
+   --  whether it does, and binds it through its function of the wrapper (see 'to_c_Parameters').
    --
    is
       use type C.int;
@@ -4555,6 +4592,14 @@ is
            and then Attribute (Found, "storage")  = "typedef"
            and then get_Attribute (Found, "type") /= null
          then
+            --  A typedef which the model has as such an array stands for itself, by the name which the typedef
+            --  handler entered it by: what is declared with it is of that type, and not of an array of its own.
+            --
+            if Attribute (Found, the_standard_array_Mark) /= ""
+            then
+               return SwigType_Pointer (to_Doh (to_String (Outer) & Attribute (Found, the_standard_array_Mark)));
+            end if;
+
             declare
                Next  : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (Found, "type"))));
                Inner :          SwigType_Pointer;
@@ -4580,6 +4625,28 @@ is
 
       return null;
    end standard_Array;
+
+
+
+   function as_passed_with_no_Wrapper (Self : access Item;   the_Type : in SwigType_Pointer) return SwigType_Pointer
+   --
+   --  The type by which what a pointer to a function takes or returns by value is sought. C++ passes and returns
+   --  a 'std::array' as it does a structure, which no array of Ada is passed as, and no function of the wrapper
+   --  stands between such a pointer and C++. So one which a typedef names, which the model has as an array, is
+   --  sought as the instance itself, of which nothing is declared: the pointer to the function is then left out,
+   --  with a warning, as it is where the instance is written. Any other type is sought as it is.
+   --
+   is
+      use type SwigType_Pointer;
+   begin
+      if         Self.in_cpp_Mode
+        and then standard_Array (Self, the_Type) /= null
+      then
+         return SwigType_typedef_resolve_all (the_Type);
+      end if;
+
+      return the_Type;
+   end as_passed_with_no_Wrapper;
 
 
 
@@ -5895,7 +5962,8 @@ is
 
                the_Array := standard_Array (Self, Pointee);
 
-               if the_Array /= null
+               if         the_Array /= null
+                 and then SwigType_isarray (the_Array) /= 0     -- And no typedef which the model has as the array.
                then
                   declare
                      to_the_First : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Array)));
@@ -7643,14 +7711,41 @@ is
 
                         --  A 'std::array' which is passed by value is given by a pointer to it: the function of the
                         --  wrapper takes one, as it does for an object of any class which the interface does not show,
-                        --  and makes its argument from what that points to. C++ takes the object as it does a
-                        --  structure, which no array of Ada is passed as, so a pointer to a function which takes one
-                        --  is not bound by this. (Until 2026-12-11 the function was left out.)
+                        --  and makes its argument from what that points to. (Until 2026-12-11 the function was left
+                        --  out.)
                         --
-                        if         through_the_Wrapper
-                          and then standard_Array (Self, param_swigType) /= null
+                        --  One which a typedef names is of the type of that typedef, which is an array to Ada: a
+                        --  function of convention C is given an array by its address, which is that pointer.
+                        --
+                        --  C++ takes the object as it does a structure, which no array of Ada is passed as, so a
+                        --  pointer to a function which takes one is not bound by this: it is left out.
+                        --
+                        --  An array of them is no object which is passed by value: it is a pointer to the first, as
+                        --  any array is (below).
+                        --
+                        if SwigType_isarray (param_swigType) /= 0
                         then
-                           param_swigType := SwigType_add_pointer (param_swigType);
+                           null;
+
+                        elsif through_the_Wrapper
+                        then
+                           declare
+                              as_an_Array : constant SwigType_Pointer := (if Self.in_cpp_Mode then standard_Array (Self, param_swigType)
+                                                                                              else null);
+                           begin
+                              if as_an_Array = null
+                              then
+                                 null;
+
+                              elsif SwigType_isarray (as_an_Array) /= 0     -- The instance, as it is written.
+                              then
+                                 param_swigType := SwigType_add_pointer (param_swigType);
+                              else
+                                 param_swigType := as_an_Array;             -- The typedef which the model has as its array.
+                              end if;
+                           end;
+                        else
+                           param_swigType := as_passed_with_no_Wrapper (Self, param_swigType);
                         end if;
 
                         if SwigType_isarray (param_swigType) /= 0

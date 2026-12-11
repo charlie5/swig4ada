@@ -1414,7 +1414,11 @@ is
                                  if are_Constrained (the_ada_array_Bounds)
                                  then  -- Place in own package.
                                     declare
-                                       the_new_Package : constant ada_Package.view := ada_Package.new_ada_Package (name   => to_String (the_c_Type.bound_Name),
+                                       --  The package is named as an identifier of Ada, less the namespace of the typedef. (Until
+                                       --  2026-12-11 it was named as the typedef is, and the specs of 'typedef point segment [2];'
+                                       --  of a namespace did not compile: 'package example.lib::segment'.)
+                                       --
+                                       the_new_Package : constant ada_Package.view := ada_Package.new_ada_Package (name   => to_String (to_ada_Identifier (the_c_Type.bound_Name)),
                                                                                                                    parent => Result.Package_top);
                                     begin
                                        make_Unique (the_new_Package);

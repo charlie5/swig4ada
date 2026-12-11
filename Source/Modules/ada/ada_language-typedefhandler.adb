@@ -224,10 +224,31 @@ begin
       end if;
 
       declare
+         use type SwigType_Pointer;
+
          Name             : constant unbounded_String := +Attribute (the_Node, "name");
          the_type_Name    : constant unbounded_String :=  Name;
 
-         the_doh_swigType : constant SwigType_Pointer :=  SwigType_Pointer (get_Attribute (the_Node, "type"));
+         --  A typedef of a 'std::array' which the interface does not show ('using PdfColorRaw = std::array<double, 6>;',
+         --  of PoDoFo) is a typedef of the array which an object of it is laid out as, 'typedef double PdfColorRaw [6];',
+         --  and is made as that is: 'standard_Array' gives the array, or the typedef which the model has as it where
+         --  this one names that ('typedef PdfColorRaw Raw;', which is then a typedef of a type which is known), and
+         --  the type of this typedef is taken to be what it gives. What
+         --  is declared with the typedef is of its type, an object is read and written as an array of Ada, and a
+         --  pointer to it points to that array. (Until 2026-12-11 it was a class which is declared and not defined, of
+         --  which nothing was known: a member of it was an array of its own, and what a function took or returned by
+         --  a pointer to it could not be read.)
+         --
+         --  C++ passes and returns an object of it by value as it does a structure, which the type of Ada cannot
+         --  say: each who makes a function, or a pointer to one, asks 'standard_Array' of what it takes and returns.
+         --
+         as_an_Array      : constant SwigType_Pointer := (if Self.in_cpp_Mode
+                                                          then standard_Array (Self, SwigType_Pointer (get_Attribute (the_Node, "type")),
+                                                                                     Symtab_Pointer   (get_Attribute (the_Node, "sym:symtab")))
+                                                          else null);
+
+         the_doh_swigType : constant SwigType_Pointer := (if as_an_Array /= null then as_an_Array
+                                                                                 else SwigType_Pointer (get_Attribute (the_Node, "type")));
          the_swig_Type    : constant swig_Type        := +doh_Item (the_doh_swigType);
          resolved_Base    : constant swig_Type        := +doh_Item (SwigType_typedef_resolve_all (the_doh_swigType));
 
@@ -295,6 +316,11 @@ begin
                name_as_Chosen (new_c_Array);
                Self.register (new_c_Array, its_swig_Type);
                Self.prior_c_Declaration := new_c_Array.all'Access;
+
+               if as_an_Array /= null     -- What names this typedef is of its type ('standard_Array').
+               then
+                  set_Attribute (the_Node, the_standard_array_Mark, String'(+doh_Item (its_swig_Type)));
+               end if;
             end;
 
          elsif is_a_function_Pointer (doh_Item (the_doh_swigType))
@@ -316,7 +342,7 @@ begin
                swigg.Utility.strip_all_Qualifiers (the_return_Type);
 
                new_c_Function            := c_function.new_c_Function   (to_unbounded_String ("anonymous"),
-                                                                         Self.demand_c_Type_for (doh_swigType (the_return_Type)));
+                                                                         Self.demand_c_Type_for (doh_swigType (as_passed_with_no_Wrapper (Self, SwigType_Pointer (the_return_Type)))));
                new_c_function_Pointer    := c_type.new_function_Pointer (Namespace         => Self.current_c_Namespace,
                                                                          Name              => the_type_Name,
                                                                          accessed_Function => new_c_Function);
@@ -345,7 +371,7 @@ begin
                is
                begin
                   swigg.Utility.strip_all_Qualifiers (the_return_Type);
-                  return Self.demand_c_Type_for (doh_swigType (the_return_Type));
+                  return Self.demand_c_Type_for (doh_swigType (as_passed_with_no_Wrapper (Self, SwigType_Pointer (the_return_Type))));
                end demanded_return_Type;
 
                new_c_Function        : constant c_Function.view  := c_Function.new_c_Function (to_unbounded_String ("anonymous"),
@@ -468,6 +494,16 @@ begin
                         end if;
 
                         Self.prior_c_Declaration := new_c_typeDef.all'Access;
+
+                        --  A typedef of a typedef which the model has as the array of a 'std::array' is one too: what
+                        --  names this one is of its type ('standard_Array').
+                        --
+                        if as_an_Array /= null
+                        then
+                           set_Attribute (the_Node, the_standard_array_Mark,
+                                          (if Self.c_class_Stack.is_Empty then String'(+the_doh_type_Name)
+                                                                          else to_String (Self.current_c_Class.Name & "::" & to_String (the_doh_type_Name))));
+                        end if;
                      end;
                   end if;
                end;

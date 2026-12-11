@@ -66,6 +66,7 @@ is
    --  they are.
    --
    is
+      use type SwigType_Pointer;
       Pad : constant SwigType_Pointer := SwigType_Pointer (to_Doh (without_leading_Qualifiers (the_Type)));
    begin
       if        SwigType_isReference        (Pad) /= 0
@@ -79,6 +80,14 @@ is
         or else SwigType_isArray   (Pad) /= 0
       then
          return False;
+      end if;
+
+      --  A 'std::array' is passed by value as a structure is, whatever names it: one which a typedef names is an
+      --  array to the model, which Ada gives and takes by its address.
+      --
+      if standard_Array (Self, Pad) /= null
+      then
+         return True;
       end if;
 
       declare
