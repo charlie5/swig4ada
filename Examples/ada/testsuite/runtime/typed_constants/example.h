@@ -208,3 +208,86 @@ inline int    per_block_of_8  ()            { return Pool<8>::PER_BLOCK; }
 inline int    half_of_8       ()            { return Pool<8>::HALF_BLOCK; }
 inline int    size_of_graded  ()            { return sizeof (Graded); }
 inline int    after_of_graded (Graded* g)   { return g->after; }
+
+
+/* A number below zero of a type of a fixed width, or of the size of an address: Ada has its sign for an operator of
+   its type, which a spec does not see of a type that 'Interfaces' or 'swig' declares, so each is written by its
+   position. A constant, one of a typedef and of a typedef of a namespace, a static member, a '#define' with a cast,
+   an element of an array and a default argument. */
+
+#include <cstdint>
+
+typedef int32_t   level_t;
+typedef level_t   depth_t;                                             /* A typedef of a typedef. */
+typedef intptr_t  offset_t;
+
+namespace ages { typedef int64_t stamp_t; }
+
+const int8_t         a_byte_below      = -3;
+const int8_t         the_least_byte    = -128;
+const int8_t         a_byte_wrapped    = 200;                          /* -56. */
+const int16_t        a_short_below     = -(3 + 4);
+const int32_t        a_difference      = 4 - 9;
+const int64_t        far_below         = -5000000000LL;
+const int64_t        the_least_of_64   = -9223372036854775807LL - 1;
+const intptr_t       an_address_before = -8;
+const std::int64_t   below_in_std      = -6;
+const std::intptr_t  before_in_std     = -9;
+const uint64_t       not_below         = -1;                           /* All ones, which is no number below zero. */
+const int32_t        not_below_either  = 7;
+const level_t        a_level_below     = -2;
+const depth_t        a_depth_below     = -20;
+const offset_t       an_offset_behind  = -16;
+
+namespace ages { const stamp_t never = -1;   const int16_t the_least_short = -32768; }
+
+#define A_CAST_BELOW       ((int32_t) -7)
+#define A_WIDE_CAST_BELOW  ((int64_t) -70000000000LL)
+
+static const int64_t   each_below    [2]     = { -1, -2 };
+static const int16_t   a_grid_below  [2][2]  = { { -1, 2 }, { 3, -4 } };
+static const intptr_t  steps_around  [3]     = { -1, 0, 1 };
+static const depth_t   depths_around [2]     = { -5, 5 };
+
+struct Floors
+{
+   static const     int32_t        none    = -1;
+   static constexpr int64_t        deepest = -4000000000LL;
+   static const     ages::stamp_t  unset   = -2;
+   int8_t                          kept;
+
+   Floors () : kept (10) {}
+   virtual ~Floors () {}
+
+   int32_t          shifted (int32_t by = -1)  const   { return kept + by; }
+   virtual int64_t  placed  (int64_t at = -7)  const   { return kept + at; }
+};
+
+inline int16_t  lowered (int16_t n = -2)                                              { return n; }
+inline int64_t  sunk    (int64_t n = -5000000000LL, level_t m = -3, intptr_t p = -1)  { return n + m + p; }
+
+namespace ages { inline stamp_t earlier (stamp_t than = -100)   { return than - 1; } }
+
+INTEGER_OF (a_byte_below)        INTEGER_OF (the_least_byte)      INTEGER_OF (a_byte_wrapped)
+INTEGER_OF (a_short_below)       INTEGER_OF (a_difference)        INTEGER_OF (far_below)
+INTEGER_OF (the_least_of_64)     INTEGER_OF (an_address_before)   INTEGER_OF (below_in_std)
+INTEGER_OF (before_in_std)       INTEGER_OF (not_below_either)    INTEGER_OF (a_level_below)
+INTEGER_OF (a_depth_below)       INTEGER_OF (an_offset_behind)    INTEGER_OF (A_CAST_BELOW)
+INTEGER_OF (A_WIDE_CAST_BELOW)
+
+inline unsigned long long  value_of_not_below         ()               { return not_below; }
+inline long long           integer_of_never           ()               { return ages::never; }
+inline long long           integer_of_the_least_short ()               { return ages::the_least_short; }
+inline long long           integer_of_none            ()               { return Floors::none; }
+inline long long           integer_of_deepest         ()               { return Floors::deepest; }
+inline long long           integer_of_unset           ()               { return Floors::unset; }
+inline long long           one_of_each_below          (int i)          { return each_below    [i]; }
+inline long long           one_of_a_grid_below        (int i, int j)   { return a_grid_below  [i][j]; }
+inline long long           one_of_steps_around        (int i)          { return steps_around  [i]; }
+inline long long           one_of_depths_around       (int i)          { return depths_around [i]; }
+
+inline long long           lowered_by_default ()                       { return lowered (); }
+inline long long           sunk_by_default    ()                       { return sunk (); }
+inline long long           earlier_by_default ()                       { return ages::earlier (); }
+inline long long           shifted_by_default (const Floors* floors)   { return floors->shifted (); }
+inline long long           placed_by_default  (const Floors* floors)   { return floors->placed (); }

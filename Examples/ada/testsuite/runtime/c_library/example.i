@@ -62,3 +62,20 @@ static int    Tally_add    (Tally* t, int more)   { t->count += more;  return t-
   ~Tally ();
   int add (int more);
 }
+
+/* Numbers below zero of those types which the interface file gives: a constant, one of a typedef, and the defaults of
+   a function, each of which is written by its position too. */
+
+%{
+typedef int32_t drop_t;
+
+static long long sunk_by (int16_t n, int64_t far, intptr_t before, drop_t drop)   { return n + far + before + drop; }
+%}
+
+typedef int32_t drop_t;
+
+%constant int16_t  SHORT_BELOW = -(3 + 4);
+%constant int64_t  FAR_BELOW   = -5000000000LL;
+%constant drop_t   DROP_BELOW  = -2;
+
+long long sunk_by (int16_t n = -2, int64_t far = -5000000000LL, intptr_t before = -1, drop_t drop = -3);

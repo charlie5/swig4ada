@@ -10,6 +10,8 @@
 
 %import "base.i"
 
+%feature ("compactdefaultargs") spanned;     // Whose defaults are then those of its parameters in Ada.
+
 %{
 #include "example.h"
 

@@ -437,5 +437,24 @@ begin
       delete_Tally (the_Tally);
    end;
 
+   numbers_below_Zero_of_a_fixed_Width :     -- Each is written by its position, as the spec does not see the operators of its type.
+   declare
+      use type swig.long_Long;
+      subtype Whole is swig.long_Long;
+   begin
+      check (Whole (CAST_BELOW)      = value_of_cast_below,        "a '#define' which a cast makes an 'int32_t' below zero has its value");
+      check (Whole (WIDE_CAST_BELOW) = value_of_wide_cast_below,   "one of an 'int64_t', which is beyond an 'int'");
+      check (Whole (ADDRESS_BEFORE)  = value_of_address_before,    "one of an 'intptr_t', which is a type of 'swig'");
+      check (Whole (BYTE_BELOW)      = value_of_byte_below,        "and one of an 'int8_t', which is written in hexadecimal");
+      check (Whole (BYTE_BELOW)      = -16,                        "which is -16");
+
+      check (Whole (SHORT_BELOW)     = -7,                         "a constant of the interface file which is an 'int16_t'");
+      check (Whole (FAR_BELOW)       = -5_000_000_000,             "one which is an 'int64_t'");
+      check (Whole (DROP_BELOW)      = -2,                         "and one of a typedef of an 'int32_t'");
+
+      check (sunk_by                 = -5_000_000_006,             "the defaults of a function, of an 'int16_t', an 'int64_t', an 'intptr_t' and the typedef");
+      check (sunk_by (far => 6)      = 0,                          "of which one may be given");
+   end numbers_below_Zero_of_a_fixed_Width;
+
    finish;
 end Tester;

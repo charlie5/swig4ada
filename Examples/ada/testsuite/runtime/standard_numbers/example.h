@@ -106,6 +106,8 @@ inline std::size_t     sized          (sizer with, std::size_t n)   { return wit
 
 const std::size_t      most_pages   = 4096;
 const std::int64_t     far_above    = 5000000000LL;
+const std::int64_t     far_below    = -5000000000LL;     /* Whose sign is an operator which the spec does not see. */
+const std::intptr_t    just_before  = -1;
 const std::uint8_t     top_bit      = 0x80;
 
 

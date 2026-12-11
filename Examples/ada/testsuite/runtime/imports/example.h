@@ -125,3 +125,19 @@ struct Ledger {
 };
 
 inline double balance_of (Ledger l)     { return l.balance + l.pages; }
+
+
+/* Numbers below zero of typedefs of the imported module, of a type of the size of an address and of one of a fixed
+   width. Each is written by its position, of the typedef as this module names it: the spec sees the typedef, and
+   need not see the package which declares its type. */
+
+const span_t         a_span_back    = -32;
+const notch_t        a_notch_down   = -3;
+static const span_t  spans_back [2] = { -1, -2 };
+
+inline span_t  spanned (span_t by = -4, notch_t and_by = -1)   { return by + and_by; }
+
+inline int  value_of_a_span_back  ()        { return (int) a_span_back; }
+inline int  value_of_a_notch_down ()        { return (int) a_notch_down; }
+inline int  one_of_spans_back     (int i)   { return (int) spans_back [i]; }
+inline int  spanned_by_default    ()        { return (int) spanned (); }

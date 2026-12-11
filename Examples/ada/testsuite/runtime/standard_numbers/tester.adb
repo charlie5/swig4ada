@@ -144,6 +144,8 @@ begin
    begin
       check (most_pages = 4_096,                                    "a constant 'std::size_t' has its value");
       check (far_above  = 5_000_000_000,                            "one of 'std::int64_t'");
+      check (far_below  = -5_000_000_000,                           "one which is below zero, and is written by its position");
+      check (just_before = -1,                                      "as is one of 'std::intptr_t'");
       check (top_bit    = 128,                                      "and one of 'std::uint8_t'");
    end constants;
 

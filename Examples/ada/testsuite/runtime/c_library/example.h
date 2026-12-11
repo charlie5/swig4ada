@@ -303,3 +303,18 @@ typedef unsigned short mark_t;
 #define MARK_OF_NONE  ((struct reel_s*) 0)
 
 static mark_t mark_before (mark_t m)   { return (mark_t) (m - 1); }
+
+
+/* A number below zero of a type of a fixed width, or of the size of an address, which a cast makes of a '#define'.
+   Ada has its sign for an operator of its type, which a spec does not see of a type that 'Interfaces' or 'swig'
+   declares, so each is written by its position. */
+
+#define CAST_BELOW       ((int32_t) -7)
+#define WIDE_CAST_BELOW  ((int64_t) -70000000000LL)
+#define ADDRESS_BEFORE   ((intptr_t) -8)
+#define BYTE_BELOW       ((int8_t) -0x10)
+
+static long long value_of_cast_below      (void)   { return CAST_BELOW; }
+static long long value_of_wide_cast_below (void)   { return WIDE_CAST_BELOW; }
+static long long value_of_address_before  (void)   { return ADDRESS_BEFORE; }
+static long long value_of_byte_below      (void)   { return BYTE_BELOW; }

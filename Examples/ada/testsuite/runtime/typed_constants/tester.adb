@@ -1,5 +1,6 @@
 with
      typed_constants.Binding,
+     typed_constants.Floors,
      typed_constants.Limits,
      typed_constants.Pool8,
      typed_constants.Graded,
@@ -224,6 +225,65 @@ begin
       check (the_Graded.mark = Mid_mark and the_Graded.grade = Fair,             "whose members are read");
       check (the_Graded.after = 5 and after_of_graded (the_Graded'unchecked_Access) = 5,   "and the member after them is in its place");
    end literals_whose_values_the_compiler_alone_knows;
+
+
+   numbers_below_Zero_of_a_fixed_Width :     -- Each is written by its position, as the spec does not see the operators of its type.
+   declare
+      the_Floors : aliased Floors.Item := Floors.construct;
+   begin
+      check (Whole (a_byte_below)      = integer_of_a_byte_below,                "'const int8_t = -3' has its value");
+      check (Whole (a_byte_below)      = -3,                                     "which is -3");
+      check (Whole (the_least_byte)    = integer_of_the_least_byte,              "the least 'int8_t'");
+      check (Whole (a_byte_wrapped)    = integer_of_a_byte_wrapped,              "one of 200, which wraps to -56");
+      check (Whole (a_short_below)     = integer_of_a_short_below,               "an 'int16_t' whose value is an expression");
+      check (Whole (a_difference)      = integer_of_a_difference,                "an 'int32_t' which is a difference");
+      check (Whole (far_below)         = integer_of_far_below,                   "an 'int64_t' which is beyond an 'int'");
+      check (Whole (far_below)         = -5_000_000_000,                         "which is five thousand million below zero");
+      check (Whole (the_least_of_64)   = integer_of_the_least_of_64,             "the least 'int64_t'");
+      check (Whole (an_address_before) = integer_of_an_address_before,           "an 'intptr_t', which is a type of 'swig'");
+      check (Whole (below_in_std)      = integer_of_below_in_std,                "a 'std::int64_t'");
+      check (Whole (before_in_std)     = integer_of_before_in_std,               "and a 'std::intptr_t'");
+      check (swig.unsigned_long_Long (not_below) = value_of_not_below,           "a 'uint64_t' of -1 is all ones, and no number below zero");
+      check (Whole (not_below_either)  = integer_of_not_below_either,            "and one which is above zero is written as it was");
+
+      check (Whole (a_level_below)     = integer_of_a_level_below,               "a constant of a typedef of an 'int32_t'");
+      check (Whole (a_depth_below)     = integer_of_a_depth_below,               "of a typedef of that typedef");
+      check (Whole (an_offset_behind)  = integer_of_an_offset_behind,            "and of a typedef of an 'intptr_t'");
+      check (Whole (never)             = integer_of_never,                       "one of a typedef of a namespace, in that namespace");
+      check (Whole (the_least_short)   = integer_of_the_least_short,             "and the least 'int16_t' beside it");
+
+      check (Whole (Floors.none)       = integer_of_none,                        "a static member of an 'int32_t'");
+      check (Whole (Floors.deepest)    = integer_of_deepest,                     "one which is a 'constexpr'");
+      check (Whole (Floors.unset)      = integer_of_unset,                       "and one of the typedef of the namespace");
+
+      check (Whole (A_CAST_BELOW)      = integer_of_A_CAST_BELOW,                "a '#define' which is cast to an 'int32_t'");
+      check (Whole (A_WIDE_CAST_BELOW) = integer_of_A_WIDE_CAST_BELOW,           "and one to an 'int64_t'");
+
+      check (         Whole (each_below (0)) = one_of_each_below (0)
+             and then Whole (each_below (1)) = one_of_each_below (1),            "the elements of an array of 'int64_t'");
+      check (Whole (each_below (1)) = -2,                                        "of which the second is -2");
+      check ((for all i in a_grid_below'Range (1)
+              => (for all j in a_grid_below'Range (2)
+                  => Whole (a_grid_below (i, j)) = one_of_a_grid_below (int (i), int (j)))),
+                                                                                 "those of one of two dimensions, some below zero and some not");
+      check ((for all i in steps_around'Range
+              => Whole (steps_around (i)) = one_of_steps_around (int (i))),      "those of an array of 'intptr_t'");
+      check ((for all i in depths_around'Range
+              => Whole (depths_around (i)) = one_of_depths_around (int (i))),    "and of one of a typedef");
+
+      check (Whole (lowered)           = lowered_by_default,                     "a default of -2 for an 'int16_t' is what C++ passes");
+      check (Whole (lowered)           = -2,                                     "which is -2");
+      check (Whole (sunk)              = sunk_by_default,                        "defaults of an 'int64_t', a typedef and an 'intptr_t'");
+      check (Whole (sunk (m => 3))     = sunk_by_default + 6,                    "of which one may be given");
+      check (Whole (earlier)           = earlier_by_default,                     "the default of a function of a namespace, of its typedef");
+      check (Whole (Floors.shifted (the_Floors'Access)) = shifted_by_default (the_Floors'unchecked_Access),
+                                                                                 "that of a member function");
+      check (Whole (Floors.placed (the_Floors'Access))  = placed_by_default (the_Floors'unchecked_Access),
+                                                                                 "and that of a virtual one");
+      check (Whole (Floors.placed (the_Floors'Access))  = 3,                     "which is seven below what the object holds");
+
+      Floors.destruct_0 (the_Floors);
+   end numbers_below_Zero_of_a_fixed_Width;
 
    finish;
 end Tester;

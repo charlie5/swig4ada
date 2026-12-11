@@ -308,5 +308,21 @@ begin
       check (balance_of (the_Ledger) = 6.5,   "a class which the imported module declares, and this one defines, is passed as C++ lays it out");
    end a_class_which_the_imported_module_declares;
 
+   numbers_below_Zero_of_typedefs_of_the_imported_Module :
+   begin
+      --  Each is written by its position, as the spec does not see the operators of its type, and of the typedef
+      --  as this module names it ('imports_base.span_t'Val (-32)'): the spec need not see 'swig', which declares
+      --  the type of the first.
+      --
+      check (int (a_span_back)  = value_of_a_span_back,    "a constant of a typedef of the imported module, of an 'intptr_t' below zero, has its value");
+      check (int (a_span_back)  = -32,                     "which is -32");
+      check (int (a_notch_down) = value_of_a_notch_down,   "as has one of a typedef of an 'int16_t'");
+      check (         int (spans_back (0)) = one_of_spans_back (0)
+             and then int (spans_back (1)) = one_of_spans_back (1),
+                                                           "and the elements of an array of the first");
+      check (int (spanned) = spanned_by_default,           "the defaults of a function, of both typedefs, are what C++ passes");
+      check (int (spanned (and_by => 4)) = 0,              "of which one may be given");
+   end numbers_below_Zero_of_typedefs_of_the_imported_Module;
+
    finish;
 end Tester;

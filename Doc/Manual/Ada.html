@@ -556,6 +556,26 @@ left out with a warning.
 </p>
 
 <p>
+A number below zero of a type of a fixed width (<tt>int8_t</tt> to <tt>int64_t</tt>) or of
+the size of an address (<tt>intptr_t</tt>), or of a typedef of one, is written by its
+position: <tt>const int64_t far_below = -5000000000LL;</tt> is
+</p>
+
+<div class="targetlang"><pre>
+far_below : aliased constant Interfaces.Integer_64 := Interfaces.Integer_64'Val (-5000000000);
+</pre></div>
+
+<p>
+Ada has the sign of a number for an operator of its type, and a spec sees the operators of
+<tt>Interfaces.C</tt>, which it uses, and no others: those of <tt>Interfaces</tt> and of
+<tt>swig</tt>, which declare these types, would each need a use clause of its own.
+An element of an array and a default argument are written in the same way, and the type is
+named as the declaration names it (<tt>depth : in level_t := level_t'Val (-3)</tt>).
+The value is the number itself, and a program which uses the constant writes nothing
+otherwise.
+</p>
+
+<p>
 The value is worked out as C works it out, from numbers (decimal, octal, hexadecimal or
 binary, whole or real, with their suffixes), characters, <tt>sizeof</tt> a type or an
 operand, the constants which are known (those of the module, of its classes, of the

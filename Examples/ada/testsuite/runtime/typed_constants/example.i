@@ -14,6 +14,11 @@
 %feature ("compactdefaultargs") is_no_text;
 %feature ("compactdefaultargs") is_no_operation;
 %feature ("compactdefaultargs") speed_of;
+%feature ("compactdefaultargs") lowered;
+%feature ("compactdefaultargs") sunk;
+%feature ("compactdefaultargs") ages::earlier;
+%feature ("compactdefaultargs") Floors::shifted;
+%feature ("compactdefaultargs") Floors::placed;
 
 %{
 #include "example.h"

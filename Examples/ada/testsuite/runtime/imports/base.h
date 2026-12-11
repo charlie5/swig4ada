@@ -132,4 +132,12 @@ struct Clerk {
 const int base_rows = 3;
 enum { base_columns = 4 };
 
+/* Typedefs of a number of the size of an address and of one of a fixed width, which the other module declares
+   constants of. */
+
+#include <stdint.h>
+
+typedef intptr_t  span_t;
+typedef int16_t   notch_t;
+
 #endif
