@@ -112,6 +112,10 @@ is
    --
    -- Whether the type holds the value as it is: whether converting it would leave it the same number.
 
+   function holds (the_Type : in an_integer_Type;   Whole : in discrete.Integer) return Boolean;
+   --
+   -- Whether the type holds the integer as it is, whatever its size (one which is beyond every type is held by none).
+
    function Image (the_Value : in a_Value) return String;
    --
    -- An integer in decimal digits, and a real number as 'real_Image' gives it.

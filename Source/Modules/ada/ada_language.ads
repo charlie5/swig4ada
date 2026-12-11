@@ -92,6 +92,9 @@ is
    function enumValueDeclaration        (Self : access Item;
                                          n    : in     Node_Pointer) return C.int;
    overriding
+   function enumforwardDeclaration      (Self : access Item;
+                                         n    : in     Node_Pointer) return C.int;
+   overriding
    function constantWrapper             (Self : access Item;
                                          n    : in     Node_Pointer) return C.int;
    overriding

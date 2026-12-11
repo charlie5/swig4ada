@@ -1470,15 +1470,175 @@ is
 
 
 
+   procedure pass_as_a_wide_Number (Self : access Item;   the_Enumeration : in Node_Pointer;
+                                                          has_a_Sign      : in Boolean)
+   --
+   --  An enumeration of more bytes than an 'int' is given the typemaps by which the wrapper takes and returns one as
+   --  a number of eight bytes, with a sign or with none as the enumeration has ('enum SWIGTYPE SWIG_ADA_WIDE_ENUM'
+   --  and 'enum SWIGTYPE SWIG_ADA_WIDE_UNSIGNED_ENUM' of 'enums.swg', as '%apply' of one to the enumeration would
+   --  give it them). The typemaps of any other have the wrapper take and return an 'int', which Ada gives and reads
+   --  rightly for an enumeration of four bytes or fewer. (Until 2026-12-11 every enumeration had those: 'enum class
+   --  Far : long { far = 5000000000 };' reached C++ as 705032704, which is that number cut to four bytes, and what
+   --  was returned was no literal of the enumeration.)
+   --
+   --  It has them by its type as the core names it, which in C has its keyword ('enum Far') and in C++ has not
+   --  ('Far', 'Outer::Inner'), and in C++ by that type with its keyword too, as a parameter may be written either
+   --  way there ('Far given', 'enum Far given').
+   --
+   --  They are given only to an enumeration which would else have the typemap of the library that takes any as an
+   --  'int' (it says so, by its attribute 'narrows'): the core's 'Swig_typemap_apply' replaces the typemap which a
+   --  type has, so one which the interface file gives the enumeration is left alone.
+   --
+   --  It is done where the size of the enumeration is first known (where it is declared ahead, where it is defined,
+   --  or after its literals), and not ahead of the tree, as the core registers a typemap when it comes to it.
+   --
+   is
+      the_Type : constant String := Attribute (the_Enumeration, "enumtype");
+
+
+      function is_taken_as_an_int return Boolean
+      is
+         the_Trial : constant Node_Pointer := Node_Pointer (DohNewHash);
+         Unused    :          String_Pointer with Unreferenced;
+      begin
+         set_Attribute (doh_Node (the_Trial), "type", the_Type);
+
+         DohSetfile (DOH_Pointer (the_Trial), DohGetfile (DOH_Pointer (the_Enumeration)));     -- Which the core asks of a node whose
+         DohSetline (DOH_Pointer (the_Trial), DohGetline (DOH_Pointer (the_Enumeration)));     -- typemap it is to report ('-debug-tmused').
+
+         Unused := Swig_typemap_lookup (const_String (-"ctype"), the_Trial, const_String (-""), null);
+
+         return Attribute (the_Trial, "tmap:ctype:narrows") /= "";
+      end is_taken_as_an_int;
+
+
+      procedure apply (to : in String)
+      is
+         the_Pattern : constant Node_Pointer := Node_Pointer (DohNewHash);
+         the_Target  : constant Node_Pointer := Node_Pointer (DohNewHash);
+         Unused      :          C.int with Unreferenced;
+      begin
+         set_Attribute (doh_Node (the_Pattern), "type", "enum SWIGTYPE");
+         set_Attribute (doh_Node (the_Pattern), "name", (if has_a_Sign then "SWIG_ADA_WIDE_ENUM" else "SWIG_ADA_WIDE_UNSIGNED_ENUM"));
+         set_Attribute (doh_Node (the_Target),  "type", to);
+
+         Unused := Swig_typemap_apply (ParmList_Pointer (the_Pattern), ParmList_Pointer (the_Target));
+      end apply;
+
+   begin
+      if is_taken_as_an_int
+      then
+         apply (to => the_Type);
+
+         if Self.in_cpp_Mode
+         then
+            apply (to => "enum " & the_Type);
+         end if;
+      end if;
+   end pass_as_a_wide_Number;
+
+
+
+   function underlying_Type_of (Self : access Item;   the_Enumeration : in Node_Pointer) return c_Expressions.a_type_Meaning
+   --
+   --  What the underlying type which an enumeration names is to the evaluator. The type is asked of the model, and
+   --  what number it is, of the resolver.
+   --
+   is (standard_Type_of (Self.demand_c_Type_for (doh_swigType (get_Attribute (the_Enumeration, "enumbase")))));
+
+
+
+   overriding
+   function enumforwardDeclaration (Self : access Item;
+                                    N    : in     Node_Pointer) return C.int
+   --
+   --  An enumeration which is declared ahead of its definition ('enum class Far : long;') names its underlying type
+   --  there, and a function may take or return one before it is defined: so one of more bytes than an 'int' is given
+   --  the typemaps of its width here already. (The core's handler hands one which is never defined on to
+   --  'enumDeclaration'.)
+   --
+   is
+      use c_Expressions;
+   begin
+      if get_Attribute (N, "enumbase") /= null
+      then
+         declare
+            its_Meaning : constant a_type_Meaning := underlying_Type_of (Self, N);
+         begin
+            if         its_Meaning.Kind     = a_known_Type
+              and then its_Meaning.its_Type in an_integer_Type
+              and then Bits (its_Meaning.its_Type) > Bits (an_int)
+            then
+               pass_as_a_wide_Number (Self, N, has_a_Sign => is_Signed (its_Meaning.its_Type));
+            end if;
+         end;
+      end if;
+
+      return swigMod.Language.item (Self.all).enumforwardDeclaration (N);
+   end enumforwardDeclaration;
+
+
+
    overriding
    function enumDeclaration (Self : access Item;
                              N    : in     Node_Pointer) return C.int
    is
       the_Node      : Node_Pointer renames N;
       doh_swig_Type : SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Node, "enumtype"));
+      has_a_Name    : constant Boolean := String'(+DOH_Pointer (doh_swig_Type)) /= "enum ";     -- One with none is the type of no parameter.
       new_c_Enum    : c_Type.view;
       Status        : C.int with Unreferenced;
       Quiet         : Logger.Silence (Wanted => Self.is_of_an_imported_Module (N)) with Unreferenced;     -- What there is to say of it, its own run said.
+
+
+      procedure take_its_Size_from_its_Literals
+      --
+      --  An enumeration which names no underlying type is of the size which the compiler gives it for its literals:
+      --  that of an 'int', or of an 'unsigned' where that holds them all, and else that of a 'long' ('enum Reach {
+      --  near = 1, far = 5000000000 };' and 'enum Span { low = -1, high = 4000000000 };' are of eight bytes). The
+      --  model has it so where each literal has a value which is worked out. Where one has not, the size is not
+      --  known, and is taken to be that of an 'int'.
+      --
+      --  (Until 2026-12-11 such an enumeration was of the size of an 'int' in the model, while the type of Ada, which
+      --  GNAT sizes for its values, was of eight bytes: a class which held one did not pass the check of its layout,
+      --  and a function took and returned one as an 'int', which cut it.)
+      --
+      is
+         use c_Expressions;
+
+         held_by_an_int      : Boolean := True;
+         held_by_an_unsigned : Boolean := True;
+         has_a_Sign          : Boolean := False;
+      begin
+         if        get_Attribute (the_Node, "enumbase") /= null
+           or else new_c_Enum.is_open_Enum
+         then
+            return;
+         end if;
+
+         for Each of new_c_Enum.Literals
+         loop
+            held_by_an_int      := held_by_an_int      and then holds (an_int,          Each.Value);
+            held_by_an_unsigned := held_by_an_unsigned and then holds (an_unsigned_int, Each.Value);
+            has_a_Sign          := has_a_Sign          or else  not holds (an_unsigned_long_long, Each.Value);
+         end loop;
+
+         if not (held_by_an_int or held_by_an_unsigned)
+         then
+            new_c_Enum.enum_Size_is (Bits (a_long));
+
+            if not has_a_Sign
+            then
+               new_c_Enum.enum_is_Unsigned;
+            end if;
+
+            if has_a_Name
+            then
+               pass_as_a_wide_Number (Self, the_Node, has_a_Sign);
+            end if;
+         end if;
+      end take_its_Size_from_its_Literals;
+
    begin
       indent_Log;
       dlog (+"");
@@ -1633,8 +1793,7 @@ is
             declare
                use c_Expressions;
 
-               the_Underlying : constant c_Type.view     := Self.demand_c_Type_for (doh_swigType (get_Attribute (the_Node, "enumbase")));
-               its_Meaning    : constant a_type_Meaning := standard_Type_of (the_Underlying);
+               its_Meaning : constant a_type_Meaning := underlying_Type_of (Self, the_Node);
             begin
                if         its_Meaning.Kind     = a_known_Type
                  and then its_Meaning.its_Type in an_integer_Type
@@ -1644,6 +1803,12 @@ is
                   if not is_Signed (its_Meaning.its_Type)
                   then
                      new_c_Enum.enum_is_Unsigned;
+                  end if;
+
+                  if         has_a_Name
+                    and then Bits (its_Meaning.its_Type) > Bits (an_int)
+                  then
+                     pass_as_a_wide_Number (Self, the_Node, has_a_Sign => is_Signed (its_Meaning.its_Type));
                   end if;
                else
                   new_c_Enum.warn (Layout,   "The size of the enumeration '" & to_String (the_Name) & "' is not known, as its underlying type ('"
@@ -1708,6 +1873,8 @@ is
             end_the_Model_alone (Self, Kept);
          end;
       end if;
+
+      take_its_Size_from_its_Literals;
 
       --  new ...
       --

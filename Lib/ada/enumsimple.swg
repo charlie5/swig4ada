@@ -30,7 +30,7 @@
 
 
 // enum SWIGTYPE typemaps
-%typemap(ctype) enum SWIGTYPE "int"
+%typemap(ctype, narrows="1") enum SWIGTYPE "int"     // (See 'enums.swg'.)
 
 %typemap(in) enum SWIGTYPE %{ $1 = ($1_ltype)$input; %}
 %typemap(out) enum SWIGTYPE %{ $result = (int) $1; %}

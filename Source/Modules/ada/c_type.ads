@@ -296,7 +296,8 @@ is
    procedure enum_Size_is                 (Self : access Item;   Bits : in Natural);
    function  enum_Size                    (Self : access Item) return Natural;
    --
-   --  The size of an enumeration which names its underlying type ('enum Small : unsigned char'), or 0.
+   --  The size of an enumeration which names its underlying type ('enum Small : unsigned char'), or which names none
+   --  and has a literal that neither an 'int' nor an 'unsigned' holds, or 0.
 
    procedure enum_is_Unsigned             (Self : access Item);
    function  enum_is_Unsigned             (Self : access Item) return Boolean;
