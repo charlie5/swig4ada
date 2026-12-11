@@ -1618,21 +1618,36 @@ is
             end;
          end if;
 
-         --  An enumeration which names its underlying type is of the size of that type.
+         --  An enumeration which names its underlying type is of the size of that type, and has a sign where that has
+         --  one. The type is asked of the model, and what number it is, of the resolver, as the evaluator has it: so
+         --  one which is named by a typedef, by a name of the C library ('std::uint8_t', or 'uint8_t' where the header
+         --  which declares it is not shown) or as a character ('char8_t', 'char16_t') is known as one which is named
+         --  by the words of C is. One of the size of an 'int' needs no size, as an enumeration of convention C has it.
+         --
+         --  (Until 2026-12-11 the text of the type was read, as the core resolves it, for the words of C alone: 'enum
+         --  class Small : std::uint8_t' had no size, and so that of an 'int'. A class which held one did not pass the
+         --  check of its layout, and a variable of one was imported with four bytes where it has one.)
          --
          if get_Attribute (the_Node, "enumbase") /= null
          then
             declare
-               the_Base : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Node, "enumbase"))));
-            begin
-               new_c_Enum.enum_Size_is (if    the_Base in "char"  | "signed char" | "unsigned char"  | "bool"               then  8
-                                        elsif the_Base in "short" | "unsigned short"                                        then 16
-                                        elsif the_Base in "long"  | "unsigned long" | "long long" | "unsigned long long"    then 64
-                                        else  0);
+               use c_Expressions;
 
-               if the_Base in "unsigned char" | "bool" | "unsigned short" | "unsigned int" | "unsigned long" | "unsigned long long"
+               the_Underlying : constant c_Type.view     := Self.demand_c_Type_for (doh_swigType (get_Attribute (the_Node, "enumbase")));
+               its_Meaning    : constant a_type_Meaning := standard_Type_of (the_Underlying);
+            begin
+               if         its_Meaning.Kind     = a_known_Type
+                 and then its_Meaning.its_Type in an_integer_Type
                then
-                  new_c_Enum.enum_is_Unsigned;
+                  new_c_Enum.enum_Size_is (if Bits (its_Meaning.its_Type) = Bits (an_int) then 0
+                                                                                          else Bits (its_Meaning.its_Type));
+                  if not is_Signed (its_Meaning.its_Type)
+                  then
+                     new_c_Enum.enum_is_Unsigned;
+                  end if;
+               else
+                  new_c_Enum.warn (Layout,   "The size of the enumeration '" & to_String (the_Name) & "' is not known, as its underlying type ('"
+                                           & Attribute (the_Node, "enumbase") & "') is not: it is taken to be of the size of an 'int'.");
                end if;
             end;
          end if;
