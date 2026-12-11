@@ -6,6 +6,7 @@ with
      values.Tagged_8,
      values.Held_8,
      values.Static_8,
+     values.Sized_8,
 
      swig.Pointers,
 
@@ -218,6 +219,25 @@ begin
       check (Static_8.after = 201 and Static_8.after = value_of_static_after,
                                                                         "and one which names that member");
    end values_of_a_Character_of_UTF_8;
+
+   enumerations_of_a_Character_of_UTF_8 :
+   declare
+      the_Sized : aliased Sized_8.Item;
+   begin
+      --  (Until 2026-12-11 each was of the size of an 'int'.)
+      --
+      check (bits_of_char8 = By_char8'Object_Size and bits_of_unit8 = By_unit8'Object_Size and By_char8'Object_Size = 8,
+                                                                        "an enumeration of 'char8_t', and of a typedef of it, is of one byte");
+      sized_8_fill (the_Sized'unchecked_Access);
+      check (the_Sized.first = c8_high and the_Sized.second = unit_high and the_Sized.after = 'z',
+                                                                        "members of them are read as C++ wrote them");
+      the_Sized.first  := c8_low;
+      the_Sized.second := unit_low;
+      check (sized_8_sum (the_Sized'unchecked_Access) = 2 + Character'Pos ('z'),
+                                                                        "and C++ reads what Ada wrote");
+      check (By_char8'Enum_Rep (c8_high) = 200 and a_sized_8 = c8_high,   "a literal beyond 127 is that number, and a variable of one is read");
+      check (other_8 (c8_low) = c8_high and other_8 (c8_high) = c8_low,   "and one is passed and returned");
+   end enumerations_of_a_Character_of_UTF_8;
 
    a_ret_Typemap :
    begin

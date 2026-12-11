@@ -198,3 +198,20 @@ inline Marks_8         the_high_mark_8       ()                       { return h
 inline int             value_of_static_held  ()                       { return Static_8::held; }
 inline int             value_of_static_unit  ()                       { return (int) Static_8::unit; }
 inline int             value_of_static_after ()                       { return Static_8::after; }
+
+
+/* An enumeration whose underlying type is a character of UTF-8 is of one byte, and has no sign. (Until 2026-12-11 it
+   was of the size of an 'int', as the type was not sought in the model.) */
+
+enum class By_char8    : char8_t    { c8_low   = 1,   c8_high   = 200 };
+enum class By_unit8    : unit_8     { unit_low = 1,   unit_high = 200 };     /* Through a typedef. */
+
+struct Sized_8         { By_char8 first;   By_unit8 second;   char after; };
+
+By_char8               a_sized_8    = By_char8::c8_high;
+
+inline void            sized_8_fill   (Sized_8* x)                  { x->first = By_char8::c8_high;   x->second = By_unit8::unit_high;   x->after = 'z'; }
+inline int             sized_8_sum    (const Sized_8* x)            { return (int) x->first + (int) x->second + x->after; }
+inline int             bits_of_char8  ()                            { return (int) (sizeof (By_char8) * 8); }
+inline int             bits_of_unit8  ()                            { return (int) (sizeof (By_unit8) * 8); }
+inline By_char8        other_8        (By_char8 given)              { return given == By_char8::c8_low ? By_char8::c8_high : By_char8::c8_low; }

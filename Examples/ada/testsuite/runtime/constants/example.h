@@ -359,3 +359,95 @@ struct Sprocket { int teeth; };
 enum class Part { Chain, Sprocket, Pedal };
 
 inline int part_number (Part p)   { return (int) p; }
+
+
+/* An enumeration which names its underlying type by a name of the C library, by a typedef or as a wide character is of
+   the size of that type, as one which names it by the words of C is ('Small', above). (Until 2026-12-11 each was of
+   the size of an 'int': a class which held one did not pass the check of its layout, and a variable of one was
+   imported with four bytes where it has one.) */
+
+#include <cstdint>
+
+typedef std::uint16_t      word_t;
+using   octet_t            = std::uint8_t;
+namespace sized            { typedef std::int8_t tiny_t; }
+
+enum class By_uint8        : std::uint8_t    { u8_low    = 1,     u8_high    = 200 };
+enum class By_plain8       : uint8_t         { p8_low    = 1,     p8_high    = 200 };             /* By its name of C. */
+enum class By_int8         : std::int8_t     { i8_low    = -5,    i8_high    = 100 };
+enum class By_int16        : int16_t         { i16_low   = -300,  i16_high   = 300 };
+enum class By_uint16       : std::uint16_t   { u16_low   = 1,     u16_high   = 40000 };
+enum class By_uint32       : std::uint32_t   { u32_low   = 1,     u32_high   = 3000000000u };     /* Of the size of an 'int'. */
+enum class By_int64        : std::int64_t    { i64_low   = -1,    i64_high   = 5000000000 };
+enum class By_uint64       : std::uint64_t   { u64_low   = 1,     u64_high   = 5000000000u };
+enum class By_size         : std::size_t     { size_low  = 1,     size_high  = 5000000000u };
+enum class By_char16       : char16_t        { c16_low   = 1,     c16_high   = 40000 };           /* A wide character. */
+enum class By_char32       : char32_t        { c32_low   = 1,     c32_high   = 70000 };
+enum class By_wide         : wchar_t         { wide_low  = 1,     wide_high  = 70000 };
+enum class By_word         : word_t          { word_low  = 1,     word_high  = 40000 };           /* A typedef of the interface. */
+enum class By_octet        : octet_t         { octet_low = 1,     octet_high = 200 };             /* An alias. */
+enum class By_tiny         : sized::tiny_t   { tiny_low  = -5,    tiny_high  = 100 };             /* A typedef of a namespace. */
+enum       By_old8         : std::uint8_t    { old_low   = 1,     old_high   = 200 };             /* One which is not scoped. */
+enum class By_ahead        : std::uint8_t;                                                        /* One which is declared ahead, */
+struct Ahead_holder        { By_ahead held;   char after; };                                      /* and used before it is defined. */
+enum class By_ahead        : std::uint8_t    { ahead_low = 1,     ahead_high = 200 };
+typedef enum : std::uint8_t                  { typed_low = 1,     typed_high = 200 } By_typedef;  /* One which a typedef names. */
+namespace sized            { enum class Within : std::int16_t { within_low = -300, within_high = 300 }; }
+
+struct Sized_holder
+{
+  enum class Inner : std::uint8_t { inner_low = 1, inner_high = 200 };                           /* One of a class. */
+
+  By_uint8   a;     By_plain8   b;     By_int8        c;     By_int16  d;     By_uint16  e;
+  By_uint32  f;     By_int64    g;     By_uint64      h;     By_size   i;     By_char16  j;
+  By_char32  k;     By_wide     l;     By_word        m;     By_octet  n;     By_tiny    o;
+  By_old8    p;     By_ahead    q;     By_typedef     r;     sized::Within s;  Inner      t;
+  char       after;
+};
+
+inline void  sized_fill   (Sized_holder* x)
+{
+  x->a = By_uint8::u8_high;       x->b = By_plain8::p8_high;      x->c = By_int8::i8_low;              x->d = By_int16::i16_low;
+  x->e = By_uint16::u16_high;     x->f = By_uint32::u32_high;     x->g = By_int64::i64_high;           x->h = By_uint64::u64_high;
+  x->i = By_size::size_high;      x->j = By_char16::c16_high;     x->k = By_char32::c32_high;          x->l = By_wide::wide_high;
+  x->m = By_word::word_high;      x->n = By_octet::octet_high;    x->o = By_tiny::tiny_low;            x->p = old_high;
+  x->q = By_ahead::ahead_high;    x->r = typed_high;              x->s = sized::Within::within_low;    x->t = Sized_holder::Inner::inner_high;
+  x->after = 'z';
+}
+
+inline bool  sized_is_low (const Sized_holder* x)
+{
+  return    x->a == By_uint8::u8_low       && x->b == By_plain8::p8_low      && x->c == By_int8::i8_high
+         && x->d == By_int16::i16_high     && x->e == By_uint16::u16_low     && x->f == By_uint32::u32_low
+         && x->g == By_int64::i64_low      && x->h == By_uint64::u64_low     && x->i == By_size::size_low
+         && x->j == By_char16::c16_low     && x->k == By_char32::c32_low     && x->l == By_wide::wide_low
+         && x->m == By_word::word_low      && x->n == By_octet::octet_low    && x->o == By_tiny::tiny_high
+         && x->p == old_low                && x->q == By_ahead::ahead_low    && x->r == typed_low
+         && x->s == sized::Within::within_high                               && x->t == Sized_holder::Inner::inner_low
+         && x->after == 'y';
+}
+
+inline void  ahead_fill   (Ahead_holder* x)                 { x->held = By_ahead::ahead_high;   x->after = 'k'; }
+
+/* The size of each, as the compiler has it. */
+
+#define BITS_OF(Type)   inline int bits_of_##Type () { return (int) (sizeof (Type) * 8); }
+
+BITS_OF (By_uint8)     BITS_OF (By_plain8)    BITS_OF (By_int8)      BITS_OF (By_int16)     BITS_OF (By_uint16)
+BITS_OF (By_uint32)    BITS_OF (By_int64)     BITS_OF (By_uint64)    BITS_OF (By_size)      BITS_OF (By_char16)
+BITS_OF (By_char32)    BITS_OF (By_wide)      BITS_OF (By_word)      BITS_OF (By_octet)     BITS_OF (By_tiny)
+BITS_OF (By_old8)      BITS_OF (By_ahead)     BITS_OF (By_typedef)
+
+inline int        bits_of_Within     ()                    { return (int) (sizeof (sized::Within) * 8); }
+inline int        bits_of_Inner      ()                    { return (int) (sizeof (Sized_holder::Inner) * 8); }
+
+/* A variable and an array of one, which are imported by their symbols, and one which is passed and returned. */
+
+By_uint8          a_sized_variable   = By_uint8::u8_high;
+By_uint8          sized_row [3]      = { By_uint8::u8_low, By_uint8::u8_high, By_uint8::u8_low };
+By_int16          sized_pair [2]     = { By_int16::i16_low, By_int16::i16_high };
+
+inline By_uint8   sized_other        (By_uint8 given)      { return given == By_uint8::u8_low ? By_uint8::u8_high : By_uint8::u8_low; }
+inline By_int16   sized_negated      (By_int16 given)      { return given == By_int16::i16_low ? By_int16::i16_high : By_int16::i16_low; }
+inline int        sized_variable_is  ()                    { return (int) a_sized_variable; }
+inline int        sized_row_sum      ()                    { return (int) sized_row [0] + (int) sized_row [1] + (int) sized_row [2]; }

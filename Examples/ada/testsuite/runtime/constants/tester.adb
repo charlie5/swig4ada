@@ -3,6 +3,8 @@ with
      constants.Limits,
      constants.Packet,
      constants.Sprocket,
+     constants.Ahead_holder,
+     constants.Sized_holder,
 
      swig,
      interfaces.C.Strings,
@@ -96,6 +98,73 @@ begin
       the_Packet.second := Huge;
       check (packet_sum (the_Packet'unchecked_Access) = 405,        "C++ reads what Ada wrote to one");
    end small_enumerations;
+
+   sized_enumerations :
+   declare
+      use type Sized_holder.Inner;
+
+      the_Holder : aliased Sized_holder.Item;
+      the_Ahead  : aliased Ahead_holder.Item;
+   begin
+      --  (Until 2026-12-11 an enumeration whose underlying type is named otherwise than by the words of C was of the
+      --  size of an 'int'.)
+      --
+      check (    bits_of_By_uint8 = By_uint8'Object_Size   and bits_of_By_plain8 = By_plain8'Object_Size
+             and bits_of_By_int8  = By_int8'Object_Size    and By_uint8'Object_Size = 8,
+                                                                    "an enumeration of a number of the C library of one byte is of its size");
+      check (    bits_of_By_int16 = By_int16'Object_Size   and bits_of_By_uint16 = By_uint16'Object_Size
+             and By_int16'Object_Size = 16,                         "one of two bytes");
+      check (bits_of_By_uint32 = By_uint32'Object_Size and By_uint32'Object_Size = 32,
+                                                                    "one of four, which is the size of an 'int'");
+      check (    bits_of_By_int64 = By_int64'Object_Size   and bits_of_By_uint64 = By_uint64'Object_Size
+             and bits_of_By_size  = By_size'Object_Size    and By_size'Object_Size = 64,
+                                                                    "one of eight, and one of 'std::size_t'");
+      check (    bits_of_By_char16 = By_char16'Object_Size and bits_of_By_char32 = By_char32'Object_Size
+             and bits_of_By_wide   = By_wide'Object_Size   and By_char16'Object_Size = 16,
+                                                                    "an enumeration of a wide character type");
+      check (    bits_of_By_word = By_word'Object_Size     and bits_of_By_octet = By_octet'Object_Size
+             and bits_of_By_tiny = By_tiny'Object_Size     and By_word'Object_Size = 16,
+                                                                    "one of a typedef of such a name, of an alias and of a typedef of a namespace");
+      check (    bits_of_By_old8    = By_old8'Object_Size  and bits_of_By_ahead = By_ahead'Object_Size
+             and bits_of_By_typedef = By_typedef'Object_Size,       "one which is not scoped, one which is declared ahead and one which a typedef names");
+      check (bits_of_Within = Within'Object_Size and bits_of_Inner = Sized_holder.Inner'Object_Size,
+                                                                    "one of a namespace and one of a class");
+
+      sized_fill (the_Holder'unchecked_Access);
+      check (    the_Holder.a = u8_high  and the_Holder.b = p8_high and the_Holder.c = i8_low
+             and the_Holder.d = i16_low  and the_Holder.e = u16_high,
+                                                                    "members of one and of two bytes are read as C++ wrote them");
+      check (    the_Holder.f = u32_high and the_Holder.g = i64_high and the_Holder.h = u64_high
+             and the_Holder.i = size_high,                          "those of four and of eight");
+      check (the_Holder.j = c16_high and the_Holder.k = c32_high and the_Holder.l = wide_high,
+                                                                    "those of a wide character type");
+      check (    the_Holder.m = word_high and the_Holder.n = octet_high and the_Holder.o = tiny_low
+             and the_Holder.p = old_high  and the_Holder.q = ahead_high and the_Holder.r = typed_high,
+                                                                    "those of a typedef, and of the other forms");
+      check (the_Holder.s = within_low and the_Holder.t = Sized_holder.inner_high and the_Holder.after = 'z',
+                                                                    "one of a namespace, one of the class, and the member which follows them all");
+
+      the_Holder := (a => u8_low,    b => p8_low,    c => i8_high,   d => i16_high,   e => u16_low,
+                     f => u32_low,   g => i64_low,   h => u64_low,   i => size_low,   j => c16_low,
+                     k => c32_low,   l => wide_low,  m => word_low,  n => octet_low,  o => tiny_high,
+                     p => old_low,   q => ahead_low, r => typed_low, s => within_high,
+                     t => Sized_holder.inner_low,    after => 'y');
+      check (sized_is_low (the_Holder'unchecked_Access) /= 0,        "and C++ reads what Ada wrote to each");
+
+      ahead_fill (the_Ahead'unchecked_Access);
+      check (the_Ahead.held = ahead_high and the_Ahead.after = 'k',  "a member of one which is used before it is defined");
+
+      check (a_sized_variable = u8_high and sized_variable_is = 200, "a variable of one byte is read");
+      a_sized_variable := u8_low;
+      check (sized_variable_is = 1,                                  "and written");
+      check (    sized_row (0) = u8_low and sized_row (1) = u8_high and sized_row (2) = u8_low
+             and sized_row_sum = 202,                                "an array of them is read");
+      check (sized_pair (0) = i16_low and sized_pair (1) = i16_high, "and one of two bytes each");
+      check (sized_other (u8_low) = u8_high and sized_other (u8_high) = u8_low,
+                                                                    "one is passed and returned");
+      check (sized_negated (i16_low) = i16_high and sized_negated (i16_high) = i16_low,
+                                                                    "and so is one of two bytes with a sign");
+   end sized_enumerations;
 
    nested :
    begin

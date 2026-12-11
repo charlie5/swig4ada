@@ -810,7 +810,11 @@ pragma Convention (C, Colour);
 <p>
 An enumeration with no name gives constants.
 An enumeration which names its underlying type (<tt>enum Small : unsigned char</tt>) is
-given the size of that type.
+given the size of that type, however the type is named: by the words of C, by a name of the C
+library (<tt>enum class Small : std::uint8_t</tt>, which is <tt>for Small'Size use 8;</tt>),
+by a typedef, or as a character type (<tt>char8_t</tt>, <tt>char16_t</tt>).
+One whose underlying type is not known is taken to be of the size of an <tt>int</tt>, with
+warning 862.
 A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t;</tt> is
 <tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
 A typedef of a number is a subtype likewise, whether or not it is constant (<tt>typedef const
