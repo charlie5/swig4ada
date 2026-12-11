@@ -1818,7 +1818,7 @@ is
          end if;
 
          Self.current_c_Enum        := new_c_Enum;
-         Self.last_c_enum_rep_Value := -1;
+         Self.last_c_enum_rep_Value := to_Integer (-1);
          Self.last_c_enum_is_Known  := True;
       end;
 
@@ -1917,11 +1917,27 @@ is
          if enum_value_Text = ""
          then   -- One more than the literal before it, where that is known.
             is_Known                   := Self.last_c_enum_is_Known;
-            Self.last_c_enum_rep_Value := Self.last_c_enum_rep_Value + 1;
+            Self.last_c_enum_rep_Value := Self.last_c_enum_rep_Value + to_Integer (1);
+
+            if         is_Known
+              and then not (        c_Expressions.holds (c_Expressions.a_long_long,           Self.last_c_enum_rep_Value)
+                            or else c_Expressions.holds (c_Expressions.an_unsigned_long_long, Self.last_c_enum_rep_Value))
+            then   -- One more than the greatest number of C, which no compiler takes.
+               is_Known := False;
+
+               warn (Value,   "The value of the enumeration literal '" & symName & "' is beyond every integer type of C, as it"
+                            & " follows the greatest number of one. Its enumeration is bound as an integer type, and each literal"
+                            & " as a constant of it, which has its value from the wrapper where it is not known.");
+            end if;
 
          else
+            --  The value is kept as the number which it is, of any size. (Until 2026-12-11 it was kept in a
+            --  'long_long_Integer', which holds no number of 64 bits with no sign beyond its half: 'enum class Top :
+            --  unsigned long long { high = 18000000000000000000u };' had 8776627963145224192, which is that number
+            --  less its top bit, and '1ull << 63' had 0.)
+            --
             begin
-               Self.last_c_enum_rep_Value := Value (integer_Value_of (Self, to_String (enum_value_Text)));
+               Self.last_c_enum_rep_Value := integer_Value_of (Self, to_String (enum_value_Text));
             exception
                when constraint_Error =>
                   --  Such as the call of a function, or a value which depends upon a template parameter. The compiler

@@ -1127,7 +1127,7 @@ is
       function "<" (Left, Right : in ada_Type.elementary.scalar.discrete.enumeration.enum_Literal) return Boolean
       is
       begin
-         return Value (Left.Value) < Value (Right.Value);
+         return Left.Value < Right.Value;     -- As the numbers which they are: one beyond 63 bits is no 'long_long_Integer'.
       end "<";
 
       package Sorter is new ada_Type.elementary.scalar.discrete.enumeration.enum_literal_Vectors.Generic_Sorting ("<");

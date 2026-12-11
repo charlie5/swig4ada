@@ -29,6 +29,7 @@ with
      ada_Type,
 
      c_Expressions,
+     GMP.discrete,
 
      ada.Containers.hashed_Maps,
      ada.Containers.hashed_Sets,
@@ -359,7 +360,7 @@ private
          --  Enums
          --
          current_c_Enum         : c_Type.view;
-         last_c_enum_rep_value  : long_long_Integer := -1;
+         last_c_enum_rep_value  : GMP.discrete.Integer := GMP.discrete.to_Integer (-1);     -- Of any size: one of 64 bits with no sign is beyond a 'long_long_Integer'.
          last_c_enum_is_Known   : Boolean           := True;     -- The value of the last literal was worked out.
          anonymous_c_enum_Count : Natural           :=  0;
          anonymous_enum_Count   : Natural           :=  0;
