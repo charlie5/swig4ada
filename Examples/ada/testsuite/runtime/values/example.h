@@ -154,3 +154,47 @@ inline int             size_of_held  ()                        { return (int) si
 inline int             position_of_cast_8       ()            { return (int) CAST_8; }
 inline int             position_of_cast_unit_8  ()            { return (int) CAST_UNIT_8; }
 inline int             position_of_cast_high_8  ()            { return (int) CAST_HIGH_8; }
+
+
+/* A value of a character of UTF-8 has no sign, as that of an 'unsigned char' has none: a cast to one within the value
+   of another constant, and a constant of one which another names, are worked out so. (Until 2026-12-11 each was
+   worked out as a 'char' with a sign is, as the model had 'char8_t' for 'char' itself: 'const int int_of_cast_8 =
+   (char8_t) 200;' was -56, where C++ has 200.) */
+
+const int              int_of_cast_8         = (char8_t) 200;
+const int              int_of_cast_unit_8    = (unit_8)  200;                /* Through a typedef, */
+const int              int_of_cast_again_8   = (again_8) 200;                /* and a typedef of that. */
+const int              int_of_call_8         = char8_t (200);
+const int              int_of_static_8       = static_cast<char8_t> (200);
+const int              int_of_sum_8          = (char8_t) 200 + 100;          /* Which is promoted to an 'int' of 200. */
+
+const char8_t          top_8                 = 200;
+const unit_8           top_unit_8            = 201;
+const int              int_after_top_8       = top_8      + 1;               /* A constant of one which another names. */
+const int              int_after_top_unit_8  = top_unit_8 + 1;
+
+#define SUM_OF_CAST_8  ((char8_t) 200 + 1)
+
+enum Marks_8           { low_mark_8 = (char8_t) 1,   high_mark_8 = (char8_t) 200 };
+
+struct Static_8
+{
+  static constexpr int      held  = (char8_t) 200;
+  static constexpr char8_t  unit  = 200;
+  static constexpr int      after = unit + 1;
+  int                       kept;
+};
+
+#define VALUE_OF(Name)   inline int value_of_##Name () { return (int) (Name); }
+
+VALUE_OF (int_of_cast_8)      VALUE_OF (int_of_cast_unit_8)   VALUE_OF (int_of_cast_again_8)
+VALUE_OF (int_of_call_8)      VALUE_OF (int_of_static_8)      VALUE_OF (int_of_sum_8)
+VALUE_OF (top_8)              VALUE_OF (top_unit_8)
+VALUE_OF (int_after_top_8)    VALUE_OF (int_after_top_unit_8)
+VALUE_OF (SUM_OF_CAST_8)      VALUE_OF (high_mark_8)
+
+inline Marks_8         the_low_mark_8        ()                       { return low_mark_8; }
+inline Marks_8         the_high_mark_8       ()                       { return high_mark_8; }
+inline int             value_of_static_held  ()                       { return Static_8::held; }
+inline int             value_of_static_unit  ()                       { return (int) Static_8::unit; }
+inline int             value_of_static_after ()                       { return Static_8::after; }

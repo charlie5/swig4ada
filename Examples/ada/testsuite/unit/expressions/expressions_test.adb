@@ -469,6 +469,8 @@ begin
       check (standard_Type ("long unsigned").its_Type = an_unsigned_long,                                      "in any order");
       check (standard_Type ("long double").its_Type = a_long_double,                                           "a real one too");
       check (standard_Type ("uint8_t").its_Type = an_unsigned_char,                                            "and by the names of its library");
+      check (standard_Type ("char8_t").its_Type = an_unsigned_char,                                            "a character of UTF-8 is one with no sign");
+      check (Image (c_Expressions.Value_of ("(char8_t) 200 + 100", No_Values)) = "300",                        "so a cast to one keeps a value beyond 127");
       check (standard_Type ("Shape").Kind = not_a_Type,                                                        "any other name is no standard type");
    end conversions;
 

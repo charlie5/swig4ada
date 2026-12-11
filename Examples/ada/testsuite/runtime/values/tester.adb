@@ -5,6 +5,7 @@ with
      values.Runes,
      values.Tagged_8,
      values.Held_8,
+     values.Static_8,
 
      swig.Pointers,
 
@@ -177,6 +178,46 @@ begin
       check (interfaces.C.char'Pos (CAST_HIGH_8) = position_of_cast_high_8 and interfaces.C.char'Pos (CAST_HIGH_8) = 233,
                                                                         "and a number beyond 127 which is cast to one is the character of that position");
    end casts_to_a_Character_of_UTF_8;
+
+   values_of_a_Character_of_UTF_8 :
+   begin
+      --  (Until 2026-12-11 each was worked out as a 'char' with a sign is: 'const int int_of_cast_8 = (char8_t) 200;'
+      --  was -56, where C++ has 200.)
+      --
+      check (int_of_cast_8 = 200 and int_of_cast_8 = value_of_int_of_cast_8,
+                                                                        "a cast to 'char8_t' within the value of another constant has no sign");
+      check (int_of_cast_unit_8 = 200 and int_of_cast_unit_8 = value_of_int_of_cast_unit_8,
+                                                                        "nor has one to a typedef of it");
+      check (int_of_cast_again_8 = 200 and int_of_cast_again_8 = value_of_int_of_cast_again_8,
+                                                                        "nor one to a typedef of that typedef");
+      check (int_of_call_8 = 200 and int_of_call_8 = value_of_int_of_call_8,
+                                                                        "nor one which is written as a call");
+      check (int_of_static_8 = 200 and int_of_static_8 = value_of_int_of_static_8,
+                                                                        "nor a 'static_cast'");
+      check (int_of_sum_8 = 300 and int_of_sum_8 = value_of_int_of_sum_8,
+                                                                        "and what is added to one is added to a number with no sign");
+      check (interfaces.C.char'Pos (top_8) = 200 and interfaces.C.char'Pos (top_8) = value_of_top_8,
+                                                                        "a constant of 'char8_t' beyond 127 is the character of that position");
+      check (interfaces.C.char'Pos (top_unit_8) = 201 and interfaces.C.char'Pos (top_unit_8) = value_of_top_unit_8,
+                                                                        "and so is one of a typedef of it");
+      check (int_after_top_8 = 201 and int_after_top_8 = value_of_int_after_top_8,
+                                                                        "a constant which names one has its value with no sign");
+      check (int_after_top_unit_8 = 202 and int_after_top_unit_8 = value_of_int_after_top_unit_8,
+                                                                        "and so has one which names one of a typedef");
+      check (SUM_OF_CAST_8 = 201 and SUM_OF_CAST_8 = value_of_SUM_OF_CAST_8,
+                                                                        "a '#define' which adds to such a cast");
+      check (CONSTANT_OF_CAST_8 = 200,                                  "and a '%constant' of one");
+      check (Marks_8'Enum_Rep (high_mark_8) = 200 and Marks_8'Enum_Rep (high_mark_8) = value_of_high_mark_8,
+                                                                        "a literal of an enumeration which is such a cast");
+      check (the_high_mark_8 = high_mark_8 and the_low_mark_8 = low_mark_8,
+                                                                        "which C++ returns as Ada has it");
+      check (Static_8.held = 200 and Static_8.held = value_of_static_held,
+                                                                        "a static member of a class which is such a cast");
+      check (interfaces.C.char'Pos (Static_8.unit) = 200 and interfaces.C.char'Pos (Static_8.unit) = value_of_static_unit,
+                                                                        "one which is a 'char8_t' beyond 127");
+      check (Static_8.after = 201 and Static_8.after = value_of_static_after,
+                                                                        "and one which names that member");
+   end values_of_a_Character_of_UTF_8;
 
    a_ret_Typemap :
    begin
