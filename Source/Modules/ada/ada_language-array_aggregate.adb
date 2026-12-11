@@ -24,6 +24,13 @@ function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   th
 --  its type, and of the arrays which the elements of that are in turn, and the value is of that type. (Until
 --  2026-12-11 such a constant was left out, with a warning.)
 --
+--  A 'std::array' is a structure whose one member is its array, so its value may have a pair of braces for the
+--  structure and another for the array ('const std::array<int, 2> limits = {{10, 20}};'), and either pair may be
+--  left out, as those of any aggregate within another may: 'braced_Aggregate' reads the braces of a dimension as
+--  those of the structure where the dimension is of such an instance. (Until later on 2026-12-11 the braces of
+--  each dimension were read as those of an array of C, and a constant which was written with both pairs was left
+--  out, with a warning.) A number may be in braces of its own too ('{{10}, {20}}' of two numbers), as C allows.
+--
 is
    use type c_Type.a_c_type_Kind;
 
@@ -36,7 +43,8 @@ is
    function element_of_the_Array return c_Type.view
    --
    --  The type of an element, or null where the variable is no array whose shape is known. The bounds of an array
-   --  which a typedef declares are gathered.
+   --  which a typedef declares are gathered, and so are those of the arrays which the elements of an array are in
+   --  turn ('const std::array<triple, 2> pair', where 'triple' is a typedef of an array of three).
    --
    is
       the_Type : c_Type.view := the_Variable.my_Type;
@@ -48,8 +56,12 @@ is
 
       if not is_by_Typedef
       then
-         return (if the_Type.c_type_Kind = c_Type.array_Type then the_Type.element_Type
-                                                             else null);
+         if the_Type.c_type_Kind /= c_Type.array_Type
+         then
+            return null;
+         end if;
+
+         the_Type := the_Type.element_Type;     -- Of the array whose bounds the variable has.
       end if;
 
       loop
@@ -82,7 +94,7 @@ is
    begin
       the_Bounds.replace_Element (Dimension, To);
 
-      if not is_by_Typedef
+      if Dimension <= Natural (the_Variable.array_Bounds.Length)
       then
          the_Variable.array_Bounds.replace_Element (Dimension, To);
       end if;
@@ -130,6 +142,25 @@ is
 
 
    Dimensions : constant Natural := Natural (the_Bounds.Length);
+
+
+   function structures_among_the_Dimensions return dimension_Flags
+   --
+   --  Whether each dimension is that of a 'std::array', a structure which holds the array, as the type which the
+   --  constant is declared with has it; none is, where that type has other dimensions than the model has.
+   --
+   is
+      As_declared : constant dimension_Flags := (if Self.in_cpp_Mode
+                                                 then standard_array_Dimensions (Self, SwigType_Pointer (get_Attribute (the_Node, "type")),
+                                                                                       Symtab_Pointer   (get_Attribute (the_Node, "sym:symtab")))
+                                                 else [1 .. 0 => False]);
+   begin
+      return (if As_declared'Length = Dimensions then As_declared
+                                                 else [1 .. Dimensions => False]);
+   end structures_among_the_Dimensions;
+
+   is_of_a_Structure : constant dimension_Flags := structures_among_the_Dimensions;
+
 
    function zero_of (Dimension : in Positive) return String
    --
@@ -255,7 +286,35 @@ is
    end items_of;
 
 
-   function level_Aggregate (Text : in String;   Dimension : in Positive) return String;
+   function level_Aggregate  (Text : in String;   Dimension : in Positive) return String;
+   function braced_Aggregate (Text : in String;   Dimension : in Positive) return String;
+
+
+   function braced_Element (Text : in String) return String
+   --
+   --  The value of an element which is written in braces of its own, as C allows of a number ('{10}', and in C++
+   --  '{}', which is zero). Raises where the braces hold more than one value.
+   --
+   is
+      Items : constant String_Vector := items_of (Text);
+   begin
+      if Items.is_Empty
+      then
+         return zero_of (Dimensions);
+      end if;
+
+      declare
+         First : constant String := Items.first_Element;
+      begin
+         if        Natural (Items.Length) > 1
+           or else First (First'First) = '{'
+         then
+            raise Constraint_Error;
+         end if;
+
+         return element_Value (First);
+      end;
+   end braced_Element;
 
 
    function filled (Items : in String_Vector;   Cursor : in out Positive;   Dimension : in Positive) return String
@@ -264,7 +323,9 @@ is
    --  those which it takes. An item of a dimension within which is in braces is a whole row of it; one which is not
    --  begins a row whose braces are left out, as C allows ('{1, 2, 3, 4}' of '[2][2]', and '{{1, 2}, 3, 4}'), which
    --  takes as many items as fill it (C17 6.7.9, 20). It takes as many as fill the dimension, or those which are left.
-   --  The upper bound of the first dimension is set from the value, where it is not given.
+   --  The upper bound of the first dimension is set from the value, where it is not given. A row which is a
+   --  'std::array' may have the braces of its structure ('braced_Aggregate'), and leaves them out with those of its
+   --  array.
    --
    is
       Bound    : Integer := the_Bounds.Element (Dimension);
@@ -287,12 +348,8 @@ is
 
             if Item (Item'First) = '{'
             then
-               if Dimension = Dimensions
-               then
-                  raise Constraint_Error;     -- An element in braces.
-               end if;
-
-               append (Elements, level_Aggregate (Item, Dimension + 1));
+               append (Elements, (if Dimension = Dimensions then braced_Element   (Item)
+                                                            else braced_Aggregate (Item, Dimension + 1)));
                Cursor := Cursor + 1;
 
             elsif Dimension < Dimensions
@@ -341,6 +398,50 @@ is
       return Result;
    end level_Aggregate;
 
+
+   function braced_Aggregate (Text : in String;   Dimension : in Positive) return String
+   --
+   --  The aggregate of the value in braces of one dimension, whose braces are those of a structure where the
+   --  dimension is of a 'std::array': the structure has one member, the array, so what its braces hold is the
+   --  array in braces of its own and nothing more ('{{1, 2, 3}}'), or the elements of the array, whose braces are
+   --  left out ('{1, 2, 3}'), or nothing ('{}', each element of which is zero). An item in braces which comes
+   --  first is the array, be its elements of several dimensions, and never the first of them: '{{1, 2, 3}}' of two
+   --  rows of three is the array with its first row alone, as C++ has it. Raises as 'level_Aggregate' does, and
+   --  where the braces hold more than the array.
+   --
+   is
+   begin
+      if not is_of_a_Structure (Dimension)
+      then
+         return level_Aggregate (Text, Dimension);
+      end if;
+
+      declare
+         Items : constant String_Vector := items_of (Text);
+      begin
+         if Items.is_Empty
+         then
+            return level_Aggregate (Text, Dimension);
+         end if;
+
+         declare
+            First : constant String := Items.first_Element;
+         begin
+            if First (First'First) /= '{'
+            then
+               return level_Aggregate (Text, Dimension);     -- The braces of the array are left out.
+            end if;
+
+            if Natural (Items.Length) > 1
+            then
+               raise Constraint_Error;     -- More than the one member of the structure, which C++ does not allow.
+            end if;
+
+            return level_Aggregate (First, Dimension);
+         end;
+      end;
+   end braced_Aggregate;
+
 begin
    if the_Element = null
    then
@@ -362,7 +463,7 @@ begin
          add ("interfaces.c.nul");
       end if;
    else
-      return level_Aggregate (value_Text, Dimension => 1);
+      return braced_Aggregate (value_Text, Dimension => 1);
    end if;
 
    if Count = 0

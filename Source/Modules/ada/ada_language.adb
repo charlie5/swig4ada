@@ -201,6 +201,11 @@ is
                                                                Depth    : in Positive         := 1) return SwigType_Pointer;
    function  as_passed_with_no_Wrapper  (Self : access Item;   the_Type : in SwigType_Pointer) return SwigType_Pointer;
 
+   type dimension_Flags is array (Positive range <>) of Boolean;
+
+   function  standard_array_Dimensions  (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null;
+                                                               Depth    : in Positive         := 1) return dimension_Flags;
+
    --  The attribute by which the typedef handler notes, on the node of a typedef which it makes the array that a
    --  'std::array' is laid out as, the name by which it enters that type. 'standard_Array' reads it.
    --
@@ -4625,6 +4630,100 @@ is
 
       return null;
    end standard_Array;
+
+
+
+   function standard_array_Dimensions (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null;
+                                                             Depth    : in Positive         := 1) return dimension_Flags
+   --
+   --  For each dimension of the array which an object of the type is laid out as, in their order, whether it is that
+   --  of an instance of 'std::array' which the interface does not show, and not that of an array of C: 'False, True'
+   --  for 'std::array<int, 2> rows [2]'. None for a type which is no array.
+   --
+   --  Such an instance is a structure whose one member is its array, which the type of Ada does not say, as it is
+   --  that array alone. So its value may be written with a pair of braces for the structure and another for the
+   --  array ('= {{10, 20}}'), where that of an array of C has one pair: 'array_Aggregate' asks this of the type
+   --  which a constant is declared with. A typedef is followed to what it names, be it one which the model has as
+   --  an array ('standard_Array', which this follows the steps of).
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+      use type Symtab_Pointer;
+
+      Scope : constant Symtab_Pointer   := (if in_Scope = null then Swig_symbol_current else in_Scope);
+      Pad   : constant SwigType_Pointer := (if the_Type = null then null else SwigType_strip_qualifiers (the_Type));
+      None  : constant dimension_Flags (1 .. 0) := [others => False];
+   begin
+      if        Pad = null
+        or else Depth > 16
+      then
+         return None;
+      end if;
+
+      if SwigType_isarray (Pad) /= 0
+      then
+         declare
+            the_Arrays : constant SwigType_Pointer                         := SwigType_pop_arrays (Pad);     -- Which leaves the type of an element.
+            of_C       : constant dimension_Flags (1 .. Natural (SwigType_array_ndim (the_Arrays))) := [others => False];
+         begin
+            return of_C & standard_array_Dimensions (Self, Pad, Scope, Depth + 1);
+         end;
+      end if;
+
+      if SwigType_issimple (Pad) = 0     -- A pointer, a reference, a function.
+      then
+         return None;
+      end if;
+
+      if standard_Template (Pad) = "array"
+      then
+         if what_it_stands_for (Pad, Scope).Node /= null     -- The interface shows the template, and the instance is a class of it.
+         then
+            return None;
+         end if;
+
+         declare
+            Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (Pad))));
+         begin
+            if        Arguments = null
+              or else DohLen (Arguments) /= 2
+            then
+               return None;
+            end if;
+
+            return True & standard_array_Dimensions (Self, SwigType_Pointer (DohGetitem (Arguments, 0)), Scope, Depth + 1);
+         end;
+      end if;
+
+      declare
+         Found : constant Node_Pointer := Swig_symbol_clookup (const_String (Pad), Scope);
+      begin
+         if         Found /= null
+           and then Attribute (Found, "nodeType") = "cdecl"
+           and then Attribute (Found, "storage")  = "typedef"
+           and then get_Attribute (Found, "type") /= null
+         then
+            declare
+               Next : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (Found, "type"))));
+            begin
+               if Attribute (Found, "decl") /= ""
+               then
+                  SwigType_push (Next, String_Pointer (get_Attribute (Found, "decl")));
+               end if;
+
+               return standard_array_Dimensions (Self, Next,
+                                                 (if get_Attribute (Found, "sym:symtab") /= null     -- In which the typedef names its type.
+                                                  then Symtab_Pointer (get_Attribute (Found, "sym:symtab"))
+                                                  else Scope),
+                                                 Depth + 1);
+            end;
+         end if;
+      end;
+
+      return None;
+   end standard_array_Dimensions;
 
 
 
