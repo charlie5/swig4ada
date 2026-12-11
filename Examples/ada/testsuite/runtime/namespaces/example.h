@@ -197,3 +197,20 @@ namespace media {
   inline int             kind_of_stream   (const ogg::Stream&  stream)  { return stream.kind (); }
   inline int             held_in   (const Bay& bay)                     { return bay.depot (); }
 }
+
+
+/* A type which is named from the outermost scope ('::geometry::Size', as the headers of some libraries write every
+   name) is the type itself, in a typedef as in what a function takes and returns. (Until 2026-12-11 a typedef of one
+   was a structure which is declared and not defined, with nothing said, and a function which took one took an
+   address where C++ has the object, or the number of a literal.) */
+
+typedef ::geometry::Size   outer_size_t;
+typedef ::geometry::Axis   outer_axis_t;
+typedef outer_size_t       outer_extent_t;        /* A typedef of the typedef. */
+
+inline int                outer_area    (outer_size_t s)                 { return s.width * s.height; }
+inline outer_size_t       outer_grown   (outer_size_t s, int by)         { s.width += by;  s.height += by;  return s; }
+inline int                outer_extent  (const outer_extent_t& s)        { return s.width + s.height; }
+inline outer_axis_t       outer_turned  (outer_axis_t a)                 { return a == ::geometry::Horizontal ? ::geometry::Vertical : ::geometry::Horizontal; }
+inline ::geometry::Size   outer_square  (int side)                       { ::geometry::Size s;  s.width = side;  s.height = side;  return s; }
+inline int                outer_width   (const ::geometry::Size* s)      { return s->width; }

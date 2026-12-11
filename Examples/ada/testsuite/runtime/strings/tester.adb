@@ -161,5 +161,23 @@ begin
       check (the_Token.line = 7,                                    "and the member after the view is in its place");
    end views_of_Strings;
 
+   named_from_the_outermost_Scope :     -- '::std::string', as the headers of some libraries write every name.
+   declare
+      Name   : aliased std_String := to_std_String (to_C ("world"));
+      Result : aliased std_String;
+      Short  : aliased outer_text_t;
+   begin
+      outer_greet (Name'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "hello world, from the outermost scope",   "a string which is named from the outermost scope is returned by value through 'Result'");
+
+      outer_shout (Name'unchecked_Access, Short'unchecked_Access);
+      check (to_Ada (Short) = "world!",                             "a typedef of one is the string, which is held within itself where it is short");
+      check (outer_length (Short) = 6,                              "and one is passed by value");
+
+      destruct (Short);
+      destruct (Result);
+      destruct (Name);
+   end named_from_the_outermost_Scope;
+
    finish;
 end Tester;

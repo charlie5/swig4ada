@@ -225,3 +225,29 @@ inline Counts counted_to (int last)
    for (int each = 1;  each <= last;  ++each)  the_counts.push_back (each);
    return the_counts;
 }
+
+
+/* An instance whose argument is named from the outermost scope ('Wrapped< ::std::string>') is the instance which the
+   interface names with no such mark. (Until 2026-12-11 it was a type which is not known, and the function was left
+   out.) */
+
+inline Wrapped< ::std::string>   make_outer_wrapped (int n)   { Wrapped< ::std::string> r;  r.n = n;  r.v = "outer";  return r; }
+
+
+/* An instance is one however its argument and its own name are written, from the outermost scope or not, in the line
+   of the interface which names it and where it is used, ahead of that line and after it. Each of these four is used
+   here, ahead of its line, and otherwise in the interface, after it. (Until 2026-12-11 an instance was known only
+   where the two were written alike, or differed by the mark of its own name alone: of these eight functions four were
+   bound.) */
+
+struct Seat_1 { int v; };
+struct Seat_2 { int v; };
+struct Seat_3 { int v; };
+struct Seat_4 { int v; };
+
+template <class T> struct Held { T v;  int n; };
+
+inline Held< ::Seat_1 >     held_1 (int n)   { Held< ::Seat_1 > r;  r.n = n;  r.v.v = n + 10;  return r; }     /* Named with a mark, as it is used here.     */
+inline Held< ::Seat_2 >     held_2 (int n)   { Held< ::Seat_2 > r;  r.n = n;  r.v.v = n + 20;  return r; }     /* Named with none, and used here with one.   */
+inline Held<Seat_3>         held_3 (int n)   { Held<Seat_3>     r;  r.n = n;  r.v.v = n + 30;  return r; }     /* Named with one, and used here with none.   */
+inline ::Held< ::Seat_4 >   held_4 (int n)   { Held< ::Seat_4 > r;  r.n = n;  r.v.v = n + 40;  return r; }     /* Named with one, and used here with two.    */

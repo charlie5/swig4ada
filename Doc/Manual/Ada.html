@@ -737,6 +737,14 @@ A type of the C library which a header names in the namespace <tt>std</tt>
 a function takes and returns it by value, as it does the type with no namespace, and a
 typedef of it is a subtype of that type
 (<tt>typedef std::size_t count_t;</tt> is <tt>subtype count_t is interfaces.C.size_t;</tt>).
+A name which is written from the outermost scope (<tt>::std::size_t</tt>,
+<tt>::geometry::Size</tt>, <tt>::std::vector&lt;int&gt;</tt>, as the headers of some libraries
+write every name) is that of the type with no such mark, wherever it is written: in what a
+function takes and returns, a member, a typedef, the underlying type of an enumeration, an
+argument of a template (<tt>Wrapped&lt; ::std::string&gt;</tt>) and a cast within the value of
+a constant.
+An instance of a template is the same instance whether the <tt>%template</tt> line which names
+it, or what uses it, writes the mark or not.
 </p>
 
 <p>

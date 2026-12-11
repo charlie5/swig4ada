@@ -72,3 +72,15 @@ inline int words_of (std::string_view text, std::string_view* words, int room)
 struct Token { std::string_view text;   int line; };
 
 inline Token token_of (std::string_view text, int line)   { Token t = { text, line };   return t; }
+
+
+/* A string which is named from the outermost scope ('::std::string', as the headers of some libraries write every
+   name) is the string: one which is returned by value is given through 'Result', as any is, and a typedef of one is
+   a typedef of the string. (Until 2026-12-11 a function which returns one by value returned it as a plain record,
+   and the typedef was a structure which is declared and not defined.) */
+
+typedef ::std::string     outer_text_t;
+
+inline ::std::string      outer_greet   (const ::std::string& name)    { return "hello " + name + ", from the outermost scope"; }
+inline outer_text_t       outer_shout   (const outer_text_t& text)     { return text + "!"; }
+inline int                outer_length  (::std::string text)           { return (int) text.size (); }

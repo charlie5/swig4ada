@@ -8,6 +8,7 @@ with
      containers.int_double_Pair,
      containers.colour_Vector,
      containers.Palette,
+     containers.outer_ints_t,
 
      swig,
      interfaces.C,
@@ -189,6 +190,18 @@ begin
 
       Palette.destruct (the_Palette);
    end a_vector_of_an_enumeration_of_its_Class;
+
+   named_from_the_outermost_Scope :     -- '::std::vector<int>', as the headers of some libraries write every name.
+   declare
+      V : aliased outer_ints_t.Item;
+   begin
+      outer_fill (V'unchecked_Access, 4);
+      check (int_Vector.size (V) = 4,                              "a typedef of a vector which is named from the outermost scope is the instance, which C++ fills");
+      check (outer_count (V'unchecked_Access) = 4,                 "and reads through a pointer");
+      check (outer_sum (V'unchecked_Access) = 10,                  "a function takes a vector which is named so");
+
+      int_Vector.destruct (V);
+   end named_from_the_outermost_Scope;
 
    finish;
 end Tester;

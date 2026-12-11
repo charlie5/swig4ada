@@ -319,6 +319,14 @@ begin
       check (Value_of ("sizeof (1 / 0)")                               =  4,   "nor the operand of 'sizeof'");
    end forms_which_a_header_may_have;
 
+   types_named_from_the_outermost_Scope :     -- '::std::uint8_t', as the headers of some libraries write every name.
+   begin
+      check (Value_of ("(int) (::std::uint8_t) 300")                   = 44,   "a cast to a type which is named from the outermost scope wraps the value");
+      check (Value_of ("static_cast< ::std::uint8_t> (300)")           = 44,   "as does one which is named");
+      check (Value_of ("sizeof (::std::int16_t)")                      =  2,   "the size of such a type is known");
+      check (Value_of ("(::uint16_t) 70000")                           = 4464, "and so it is with a type of C which is named so");
+   end types_named_from_the_outermost_Scope;
+
    names :
    declare
       the_Values : value_Maps.Map;

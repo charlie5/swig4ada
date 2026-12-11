@@ -13,6 +13,10 @@ with
      declaration_order.PairedInt,
      declaration_order.WrappedString,
      declaration_order.WrappedInt,
+     declaration_order.Holder_1,
+     declaration_order.Holder_2,
+     declaration_order.Holder_3,
+     declaration_order.Holder_4,
      declaration_order.BasedInt,
      declaration_order.ClonedInt,
      declaration_order.VirtualInt,
@@ -257,6 +261,34 @@ begin
                                                            "an instance which is named ahead of its typedef, by the name of that typedef, is returned as its class");
       Counts.destruct (the_Counts);
    end an_instance_which_is_named_ahead_of_its_typedef;
+
+   an_argument_named_from_the_outermost_Scope :     -- 'Wrapped< ::std::string>'.
+   declare
+      the_Wrapped : aliased WrappedString.Item;
+   begin
+      make_outer_wrapped (8, the_Wrapped'unchecked_Access);
+      check (the_Wrapped.n = 8 and then to_Ada (the_Wrapped.v) = "outer",
+                                                           "an instance whose argument is named from the outermost scope is the instance which the interface names");
+      WrappedString.destruct (the_Wrapped);
+   end an_argument_named_from_the_outermost_Scope;
+
+   instances_named_from_the_outermost_Scope_or_not :     -- '%template (Holder_1) Held< ::Seat_1 >;', used as '::Held< ::Seat_1 >' and as 'Held<Seat_1>'.
+   declare
+      the_First  : aliased Holder_1.Item := held_1 (1);
+      the_Second : aliased Holder_2.Item := held_2 (2);
+      the_Third  : aliased Holder_3.Item := held_3 (3);
+      the_Fourth : aliased Holder_4.Item := held_4 (4);
+   begin
+      check (the_First.n = 1 and the_First.v.v = 11,       "an instance which is named with a mark within it is returned by a function which is ahead of its line");
+      check (the_Second.n = 2 and the_Second.v.v = 22,     "so is one which is named with no mark and used with one");
+      check (the_Third.n = 3 and the_Third.v.v = 33,       "one which is named with a mark and used with none");
+      check (the_Fourth.n = 4 and the_Fourth.v.v = 44,     "and one which is used with a mark of its own too");
+
+      check (seat_of_1 (the_First) = 11,                   "the first is taken by value where it is named from the outermost scope itself");
+      check (seat_of_2 (the_Second'unchecked_Access) = 22, "the second by a reference, with no mark");
+      check (seat_of_3 (the_Third'unchecked_Access) = 33,  "the third by a pointer, with both marks");
+      check (seat_of_4 (the_Fourth) = 44,                  "and the fourth by value, with none");
+   end instances_named_from_the_outermost_Scope_or_not;
 
    finish;
 end Tester;

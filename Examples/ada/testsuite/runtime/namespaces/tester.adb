@@ -18,6 +18,7 @@ with
      namespaces.Tag,
      namespaces.Label,
      namespaces.Bay,
+     namespaces.outer_size_t,
      namespaces.Pointers,
 
      interfaces.C.Strings,
@@ -228,6 +229,21 @@ begin
                                                              "a class which has a member of the name of its namespace has each of its functions called");
       Bay.destruct (the_Bay);
    end a_member_named_as_its_Namespace;
+
+   named_from_the_outermost_Scope :     -- '::geometry::Size', as the headers of some libraries write every name.
+   declare
+      the_Size   : aliased  outer_size_t.Item := (width => 3, height => 4);
+      the_Grown  : aliased  outer_size_t.Item := outer_grown (the_Size, by => 2);
+      the_Square : constant Size.Item         := outer_square (5);
+   begin
+      check (outer_area (the_Size) = 12,                          "a function takes by value a typedef of a structure which is named from the outermost scope");
+      check (the_Grown.width = 5 and the_Grown.height = 6,        "and returns one, which is the structure itself");
+      check (outer_extent (the_Grown'unchecked_Access) = 11,      "a typedef of that typedef is taken by reference");
+      check (outer_turned (Horizontal) = Vertical and outer_turned (Vertical) = Horizontal,
+                                                             "a typedef of an enumeration which is named so is the enumeration");
+      check (the_Square.width = 5 and the_Square.height = 5,      "a structure which is named so is returned by value");
+      check (outer_width (the_Size'unchecked_Access) = 3,         "and a pointer to one is taken");
+   end named_from_the_outermost_Scope;
 
    finish;
 end Tester;

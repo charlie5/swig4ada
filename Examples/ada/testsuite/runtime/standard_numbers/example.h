@@ -135,3 +135,83 @@ struct counter
    std::size_t            through (std::size_t by)                         { return scaled (by); }
    std::int64_t           along   (std::int64_t from, intptr_t at) const   { return placed (from, at); }
 };
+
+
+/* The same types named from the outermost scope ('::std::size_t'), as the headers of some libraries write every name:
+   each is the type itself, wherever it is named. (Until 2026-12-11 none was known so. What named one was left out,
+   with a warning; an enumeration over one was of the size of an 'int'; a typedef of one which nothing had named
+   ahead of it was a structure which is declared and not defined, with nothing said, as was a typedef of '::size_t';
+   and a cast to one within the value of a constant left the value as it was.) */
+
+#define TAKEN_FROM_OUTERMOST(type)                                                                                 \
+   inline ::std::type  outer_next_##type (::std::type n)                        { return (::std::type) (n + 1); }  \
+   inline ::std::type  outer_sum_##type  (::std::type a, const ::std::type b)   { return (::std::type) (a + b); }
+
+TAKEN_FROM_OUTERMOST (size_t)      TAKEN_FROM_OUTERMOST (ptrdiff_t)
+TAKEN_FROM_OUTERMOST (int8_t)      TAKEN_FROM_OUTERMOST (int16_t)     TAKEN_FROM_OUTERMOST (int32_t)     TAKEN_FROM_OUTERMOST (int64_t)
+TAKEN_FROM_OUTERMOST (uint8_t)     TAKEN_FROM_OUTERMOST (uint16_t)    TAKEN_FROM_OUTERMOST (uint32_t)    TAKEN_FROM_OUTERMOST (uint64_t)
+TAKEN_FROM_OUTERMOST (intptr_t)    TAKEN_FROM_OUTERMOST (uintptr_t)
+
+inline void             outer_bump     (::std::size_t& n)                            { n += 2; }
+inline ::std::size_t    outer_read     (const ::std::size_t& n)                      { return n; }
+inline ::std::int32_t*  outer_larger   (::std::int32_t* a, ::std::int32_t* b)        { return *a > *b ? a : b; }
+inline ::std::size_t    outer_clamped  (const ::std::size_t n, ::std::size_t most = 10)   { return n < most ? n : most; }
+
+inline ::std::size_t    outer_total    (const ::std::size_t values [], ::std::size_t count)
+{
+   ::std::size_t  sum = 0;
+
+   for (::std::size_t i = 0;  i < count;  i++)   sum += values [i];
+
+   return sum;
+}
+
+typedef ::std::uint16_t   outer_port_t;         /* Which nothing names ahead of it. */
+typedef ::std::size_t     outer_count_t;
+typedef ::size_t          outer_plain_t;
+typedef outer_port_t      outer_door_t;
+
+inline outer_port_t     outer_next_port  (outer_port_t port)     { return (outer_port_t) (port + 1); }
+inline outer_count_t    outer_doubled    (outer_count_t n)       { return 2 * n; }
+inline outer_plain_t    outer_halved     (outer_plain_t n)       { return n / 2; }
+inline outer_door_t     outer_next_door  (outer_door_t door)     { return (outer_door_t) (door + 2); }
+
+enum class outer_small : ::std::uint8_t    { small_low = 1, small_high = 200 };
+enum       outer_wide  : ::std::uint64_t   { wide_low  = 1, wide_high  = 5000000000 };
+
+inline int              size_of_outer_small ()                 { return (int) sizeof (outer_small); }
+inline int              size_of_outer_wide  ()                 { return (int) sizeof (outer_wide); }
+inline outer_small      other_small         (outer_small s)    { return s == outer_small::small_low ? outer_small::small_high : outer_small::small_low; }
+inline outer_wide       other_wide          (outer_wide w)     { return w == wide_low ? wide_high : wide_low; }
+
+const ::std::size_t     outer_pages   = 4096;
+const ::std::int64_t    outer_below   = -5000000000LL;
+const ::std::size_t     outer_twice   = outer_pages * 2;
+const int               outer_cast    = (int) (::std::uint8_t) 300;                   /* 44, and not 300. */
+const int               outer_static  = (int) static_cast< ::std::uint8_t> (300);     /* 44. */
+const long long         outer_size    = sizeof (::std::int16_t);                      /* 2. */
+const outer_port_t      outer_port    = 8080;
+
+inline int              value_of_outer_cast   ()   { return outer_cast; }
+inline int              value_of_outer_static ()   { return outer_static; }
+
+struct outer_record
+{
+   ::std::size_t     count;
+   ::std::uint8_t    flag;
+   ::std::int32_t    level;
+   ::std::size_t     marks [3];
+   ::std::size_t*    link;
+   outer_small       small;
+   outer_port_t      port;
+};
+
+inline void             outer_fill    (outer_record& r)
+{
+   r.count = 5000000000u;   r.flag  = 200;                       r.level = -7;
+   r.marks [0] = 1;         r.marks [1] = 2;                     r.marks [2] = 3;
+   r.link  = &r.count;      r.small = outer_small::small_high;   r.port  = 443;
+}
+
+inline ::std::size_t    outer_linked         (const outer_record& r)   { return *r.link; }
+inline int              size_of_outer_record ()                        { return (int) sizeof (outer_record); }

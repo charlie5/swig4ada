@@ -40,3 +40,14 @@ public:
   colour pick   (int i)     { return colours [i]; }
   void   add    (colour c)  { colours.push_back (c); }
 };
+
+
+/* A container which is named from the outermost scope ('::std::vector<int>', as the headers of some libraries write
+   every name) is the instance, and so is a typedef of one. (Until 2026-12-11 the first was a type which is not
+   known, so that what named it was left out, and the second a structure which is declared and not defined.) */
+
+typedef ::std::vector<int>   outer_ints_t;
+
+inline int    outer_sum    (const ::std::vector<int>& v)    { int s = 0;  for (size_t i = 0; i < v.size (); i++) s += v [i];  return s; }
+inline void   outer_fill   (outer_ints_t& v, int count)     { for (int i = 1; i <= count; i++) v.push_back (i); }
+inline int    outer_count  (const outer_ints_t* v)          { return (int) v->size (); }

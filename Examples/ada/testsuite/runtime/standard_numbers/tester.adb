@@ -1,6 +1,7 @@
 with
      standard_numbers.Binding,
      standard_numbers.counter,
+     standard_numbers.outer_record,
 
      Tallies,
 
@@ -188,6 +189,78 @@ begin
 
       counter.destruct_0 (counter.Item (the_Tally));
    end of_a_Type_of_Ada;
+
+   named_from_the_outermost_Scope :     -- '::std::size_t', as the headers of some libraries write every name.
+   declare
+      use type swig.Pointers.int32_t_Pointer;
+
+      the_Count  : aliased C.size_t          := 40;
+      the_Low    : aliased Integer_32        := -7;
+      the_High   : aliased Integer_32        := 7;
+      the_Values : aliased swig.size_t_Array := [5_000_000_000, 20, 22];
+      the_Record : aliased outer_record.Item;
+   begin
+      check (outer_next_size_t    (C.size_t'Last - 1)                  = C.size_t'Last,             "a function takes a '::std::size_t' by value and returns one");
+      check (outer_sum_size_t     (4_000_000_000, 5_000_000_000)       = 9_000_000_000,             "two of them, the second constant");
+      check (outer_next_ptrdiff_t (-5_000_000_001)                     = -5_000_000_000,            "a '::std::ptrdiff_t'");
+      check (outer_sum_int8_t     (100, -120)                          = -20,                       "a '::std::int8_t'");
+      check (outer_next_int16_t   (-32_768)                            = -32_767,                   "a '::std::int16_t'");
+      check (outer_sum_int32_t    (2_000_000_000, -2_000_000_001)      = -1,                        "a '::std::int32_t'");
+      check (outer_next_int64_t   (Integer_64'First)                   = Integer_64'First + 1,      "a '::std::int64_t'");
+      check (outer_sum_uint8_t    (200, 55)                            = 255,                       "a '::std::uint8_t'");
+      check (outer_next_uint16_t  (65_534)                             = 65_535,                    "a '::std::uint16_t'");
+      check (outer_sum_uint32_t   (4_000_000_000, 294_967_295)         = 16#FFFF_FFFF#,             "a '::std::uint32_t'");
+      check (outer_next_uint64_t  (16#FFFF_FFFF_FFFF_FFFE#)            = 16#FFFF_FFFF_FFFF_FFFF#,   "a '::std::uint64_t'");
+      check (outer_sum_intptr_t   (swig.intptr_t'First, swig.intptr_t'Last) = -1,                   "a '::std::intptr_t'");
+      check (outer_next_uintptr_t (swig.uintptr_t'Last - 1)            = swig.uintptr_t'Last,       "and a '::std::uintptr_t'");
+
+      outer_bump (the_Count'unchecked_Access);
+      check (the_Count = 42,                                        "C++ writes one of the caller through a reference");
+      check (outer_read (the_Count'unchecked_Access) = 42,          "and reads one through a constant reference");
+      check (outer_larger (the_Low'unchecked_Access, the_High'unchecked_Access) = the_High'unchecked_Access,
+                                                                    "a pointer to one is taken and returned");
+      check (outer_total (the_Values (0)'unchecked_Access, count => 3) = 5_000_000_042,
+                                                                    "an array of them is read, with its length by value");
+      check (         outer_clamped (25)             = 10
+             and then outer_clamped (25, most => 20) = 20,          "one which is constant, and one with a default");
+
+      check (         outer_port_t 'Last = Unsigned_16'Last
+             and then outer_count_t'Last = C.size_t'Last
+             and then outer_plain_t'Last = C.size_t'Last
+             and then outer_door_t 'Last = Unsigned_16'Last,        "a typedef of one is the number, and so is one of '::size_t', and a typedef of that");
+      check (outer_next_port (65_534) = 65_535,                     "a function takes and returns one by value");
+      check (outer_doubled (5_000_000_000) = 10_000_000_000,        "one of a '::std::size_t'");
+      check (outer_halved (10_000_000_000) = 5_000_000_000,         "one of a '::size_t'");
+      check (outer_next_door (65_533) = 65_535,                     "and one of a typedef of the typedef");
+
+      check (         outer_small'Size = 8 * size_of_outer_small
+             and then outer_small'Size = 8,                         "an enumeration over a '::std::uint8_t' is of one byte");
+      check (         outer_wide'Size = 8 * size_of_outer_wide
+             and then outer_wide'Size = 64,                         "and one over a '::std::uint64_t' of eight");
+      check (other_small (small_low) = small_high,                  "the first is taken and returned");
+      check (         other_wide (wide_low)  = wide_high
+             and then other_wide (wide_high) = wide_low,            "and the second at its width");
+
+      check (outer_pages = 4_096,                                   "a constant '::std::size_t' has its value");
+      check (outer_below = -5_000_000_000,                          "one of '::std::int64_t', below zero");
+      check (outer_twice = 8_192,                                   "one which is worked out from another");
+      check (outer_cast = value_of_outer_cast and outer_cast = 44,  "a cast to a '::std::uint8_t' wraps the value, which is 44 and not 300");
+      check (outer_static = value_of_outer_static,                  "so does one which is named");
+      check (outer_size = 2,                                        "the size of a '::std::int16_t' is two");
+      check (outer_port = 8_080,                                    "a constant of a typedef of one has its value");
+
+      outer_fill (the_Record'unchecked_Access);
+      check (         the_Record.count = 5_000_000_000
+             and then the_Record.flag  = 200
+             and then the_Record.level = -7
+             and then the_Record.marks = [1, 2, 3]
+             and then the_Record.small = small_high
+             and then the_Record.port  = 443,                       "the members of a structure are in their places");
+      check (the_Record.link.all = 5_000_000_000,                   "one which is a pointer to a '::std::size_t' points to it");
+      check (outer_linked (the_Record'unchecked_Access) = 5_000_000_000,
+                                                                    "which C++ reads");
+      check (outer_record.Item'Size = 8 * size_of_outer_record,     "and the record is of the size of its structure");
+   end named_from_the_outermost_Scope;
 
    finish;
 end Tester;
