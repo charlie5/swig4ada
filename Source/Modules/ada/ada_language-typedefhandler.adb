@@ -252,6 +252,14 @@ begin
          the_swig_Type    : constant swig_Type        := +doh_Item (the_doh_swigType);
          resolved_Base    : constant swig_Type        := +doh_Item (SwigType_typedef_resolve_all (the_doh_swigType));
 
+         --  A type which the typedef names from the outermost scope ('typedef ::Thing thing_t;', 'typedef
+         --  ::std::uint16_t port_t;', 'typedef ::std::vector<int> ints_t;') is entered by its name with no such
+         --  mark, and is sought by that in each way below. (Until 2026-12-11 it was sought with its mark: the typedef
+         --  was a structure which is declared and not defined, with nothing said, and a function which took one
+         --  took an address where C++ has the object, or the number.)
+         --
+         Sought           : constant swig_Type        := +without_the_outermost_Scope (to_String (the_swig_Type));
+
          --  The pointer to a class which this typedef declares, where it does (see the function).
          --
          Declared         : constant c_Type.view      := (if points_to_a_Class_which_it_declares then Self.demand_c_Type_for (doh_swigType (the_doh_swigType))
@@ -266,7 +274,7 @@ begin
          --  'typedef colour_t shade_t;', was a structure which is declared and not defined, and so was 'colour_t' from
          --  then on, so that a function which took either took an address.)
          --
-         Plain            : constant swig_Type        := +without_all_Qualifiers (to_String (the_swig_Type));
+         Plain            : constant swig_Type        := +without_the_outermost_Scope (without_all_Qualifiers (to_String (the_swig_Type)));
          known_as_Plain   : constant c_Type.view      := (if         Plain /= the_swig_Type
                                                             and then Self.swig_type_Map_of_c_type.contains (Plain)
                                                           then Self.swig_type_Map_of_c_type.Element (Plain)
@@ -438,9 +446,9 @@ begin
             --
             if        Declared       /= null
               or else known_as_Plain /= null
-              or else Self.swig_type_Map_of_c_type.contains (the_swig_Type)
-              or else Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (the_swig_Type)))     -- 'std::basic_string<(char)>'.
-              or else Self.known_in_another_template_Form (the_swig_Type) /= null
+              or else Self.swig_type_Map_of_c_type.contains (Sought)
+              or else Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (Sought)))     -- 'std::basic_string<(char)>'.
+              or else Self.known_in_another_template_Form (Sought) /= null
               or else Self.swig_type_Map_of_c_type.contains (resolved_Base)
               or else of_the_C_Library /= null
               or else of_UTF_8         /= null
@@ -451,12 +459,12 @@ begin
                                                            then  Declared
                                                            elsif known_as_Plain /= null
                                                            then  known_as_Plain
-                                                           elsif Self.swig_type_Map_of_c_type.contains (the_swig_Type)
-                                                           then  Self.swig_type_Map_of_c_type.Element (the_swig_Type)
-                                                           elsif Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (the_swig_Type)))
-                                                           then  Self.swig_type_Map_of_c_type.Element (+as_a_standard_String (to_String (the_swig_Type)))
-                                                           elsif Self.known_in_another_template_Form (the_swig_Type) /= null
-                                                           then  Self.known_in_another_template_Form (the_swig_Type)
+                                                           elsif Self.swig_type_Map_of_c_type.contains (Sought)
+                                                           then  Self.swig_type_Map_of_c_type.Element (Sought)
+                                                           elsif Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (Sought)))
+                                                           then  Self.swig_type_Map_of_c_type.Element (+as_a_standard_String (to_String (Sought)))
+                                                           elsif Self.known_in_another_template_Form (Sought) /= null
+                                                           then  Self.known_in_another_template_Form (Sought)
                                                            elsif Self.swig_type_Map_of_c_type.contains (resolved_Base)
                                                            then  Self.swig_type_Map_of_c_type.Element (resolved_Base)
                                                            elsif of_the_C_Library /= null

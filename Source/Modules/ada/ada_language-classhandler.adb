@@ -82,8 +82,19 @@ is
       --
       resolved_Form : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (node_Type)));
 
+      --  An instance which the interface names with the mark of the outermost scope within it ('%template (Pair_of_X)
+      --  Pair< ::X >;') was made, where it was used ahead of that line, by its name with no such mark, as a type is
+      --  sought ('without_the_outermost_Scope'), however it was written there. (2026-12-11; until then it was made by
+      --  the name as it was written, and became the class only where that was the name of the '%template' line.)
+      --
+      plain_Form : constant String := without_the_outermost_Scope (its_Form);
+
       Known_as  : constant String := (if    Self.swig_type_Map_of_c_type.contains (+its_Form)      then its_Form
                                       elsif Self.swig_type_Map_of_c_type.contains (+full_Form)     then full_Form
+                                      elsif plain_Form /= its_Form
+                                        and then Self.swig_type_Map_of_c_type.contains (+plain_Form)
+                                        and then Self.swig_type_Map_of_c_type.Element  (+plain_Form).c_type_Kind = c_Type.Unknown
+                                                                                                   then plain_Form
                                       elsif resolved_Form /= its_Form
                                         and then Self.swig_type_Map_of_c_type.contains (+resolved_Form)
                                         and then Self.swig_type_Map_of_c_type.Element  (+resolved_Form).c_type_Kind = c_Type.Unknown

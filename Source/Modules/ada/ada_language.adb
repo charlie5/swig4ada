@@ -174,6 +174,7 @@ is
    function  wide_Value      (Self : access Item;   the_Text : in String;         of_Type  : in c_Type.view) return String;
    function  plain_Name      (the_Node : in Node_Pointer) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
+   function  without_the_outermost_Scope (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
 
    type a_smart_Pointer is
@@ -4299,6 +4300,48 @@ is
 
 
 
+   function without_the_outermost_Scope (swig_Type : in String) return String
+   --
+   --  The swig type with each of its names less the mark of the outermost scope, where one is written with it
+   --  ('::Thing', 'p.::std::size_t', 'Wrapped<(::std::string)>', as the headers of some libraries write every name):
+   --  such a name is that of the type which has it with no mark, and a type is entered by its name without one. The
+   --  swig type itself, where it has none.
+   --
+   --  A mark is a '::' which no name is ahead of: it begins the type, or follows the '.' of a pointer, a reference,
+   --  a qualifier or an array, the bracket of the arguments of a template or of the parameters of a function, or
+   --  the comma between two of them.
+   --
+   --  It is asked by whatever seeks a type by its name: 'demand_c_Type_for', the typedef handler, and what asks the
+   --  model whether C++ constructs a type. (Until 2026-12-11 the first sought the name less its mark as it is entered
+   --  alone, so that a type of the C library which is named in 'std', which is entered by no name, was not known,
+   --  nor an instance of a template which is entered in another form; and the others did not ask at all, so that
+   --  'typedef ::Thing thing_t;' was a class which is declared and not defined, with nothing said.)
+   --
+   is
+      Result : String (1 .. swig_Type'Length);
+      Last   : Natural  := 0;
+      Each   : Positive := swig_Type'First;
+   begin
+      while Each <= swig_Type'Last
+      loop
+         if         Each < swig_Type'Last
+           and then swig_Type (Each .. Each + 1) = "::"
+           and then (        Each = swig_Type'First
+                     or else swig_Type (Each - 1) in '.' | '(' | ',')
+         then
+            Each := Each + 2;
+         else
+            Last          := Last + 1;
+            Result (Last) := swig_Type (Each);
+            Each          := Each + 1;
+         end if;
+      end loop;
+
+      return Result (1 .. Last);
+   end without_the_outermost_Scope;
+
+
+
    function c_Type_behind (Self : access Item;   the_Type : in String) return c_Type.view
    --
    --  The type of the C model which a swig type stands for, less its leading qualifiers and through any typedefs: the
@@ -5250,10 +5293,12 @@ is
       --  'std::string', which a library file makes known to the module and of which the core has no class. A
       --  standard string is sought as the module knows it, where it is named as an instance of its template
       --  (pugixml's 'as_wide', of 'std::basic_string<wchar_t>'; see 'as_a_standard_String'). A type which is not
-      --  known (as 'demand_c_Type_for' makes one), or a typedef of one, says nothing.
+      --  known (as 'demand_c_Type_for' makes one), or a typedef of one, says nothing. A name which is written from the
+      --  outermost scope is sought with no such mark, as a type is entered. (Until 2026-12-11 it was sought with it,
+      --  and a function which returns a '::std::string' by value returned it as a plain record.)
       --
       is
-         Key : constant unbounded_String := +as_a_standard_String (the_Name);
+         Key : constant unbounded_String := +as_a_standard_String (without_the_outermost_Scope (the_Name));
       begin
          if not Self.swig_type_Map_of_c_type.contains (Key)
          then

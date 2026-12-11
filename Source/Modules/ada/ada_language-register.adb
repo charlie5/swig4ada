@@ -401,6 +401,27 @@ is
 
 
 
+   procedure enter_it_less_its_Marks
+   --
+   --  A type whose name has the mark of the outermost scope within it (an instance which the interface names so:
+   --  '%template (Pair_of_X) Pair< ::X >;' is 'Pair<(::X)>') is entered by the name with no such mark too, with each
+   --  of its forms, as that is the name by which whatever seeks a type seeks it ('without_the_outermost_Scope').
+   --  (When a name was first sought so, on 2026-12-11, such an instance was no longer found where it was itself
+   --  named from the outermost scope, '::Pair< ::X >', nor was it ever where its argument was named with no mark:
+   --  'typemap_global_scope' of upstream's suite lost six functions.)
+   --
+   is
+      Name  : constant String := +the_swig_Type;
+      Plain : constant String := without_the_outermost_Scope (Name);
+   begin
+      if Plain /= Name
+      then
+         enter_by_another_Name (Self, Known_as => Name, Also_as => Plain);
+      end if;
+   end enter_it_less_its_Marks;
+
+
+
 begin
    strip_all_Qualifiers (the_swig_Type);
 
@@ -425,4 +446,6 @@ begin
    then
       register_the_third_Level;
    end if;
+
+   enter_it_less_its_Marks;
 end register;

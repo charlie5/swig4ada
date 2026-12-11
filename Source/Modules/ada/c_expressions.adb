@@ -622,10 +622,17 @@ is
 
       function Meaning_of (type_Name : in String) return a_type_Meaning
       --
-      --  What the name of a type means: as its user says, or as C says.
+      --  What the name of a type means: as its user says, or as C says. A name which is written from the outermost
+      --  scope ('::std::uint8_t') means what it does with no such mark. (Until 2026-12-11 it was sought with the mark
+      --  among the names of C, which has none so, and a cast to such a type left its value as it was: '(int)
+      --  (::std::uint8_t) 300' was 300, where C++ has 44.)
       --
       is
-         Name     : constant String := ada.Strings.fixed.Trim (type_Name, Both);
+         Written  : constant String := ada.Strings.fixed.Trim (type_Name, Both);
+         Name     : constant String := (if         Written'Length > 2
+                                          and then Written (Written'First .. Written'First + 1) = "::"
+                                        then Written (Written'First + 2 .. Written'Last)
+                                        else Written);
          Standard : constant a_type_Meaning := standard_Type (Name);
          By_user  : constant a_type_Meaning := (if Type_of = null then (not_a_Type, an_int) else Type_of (Name));
       begin

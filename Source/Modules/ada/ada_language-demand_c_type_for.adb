@@ -112,20 +112,22 @@ is
 
    function less_the_outermost_Scope return c_Type.view
    --
-   --  A name which is written from the outermost scope ('::FooType') is that of the type with no such mark.
+   --  A name which is written from the outermost scope ('::FooType') is that of the type with no such mark, which
+   --  is sought by the name less it, in each way that a name is. (Until 2026-12-11 the name less its mark was sought
+   --  as it is entered, and in no other way: '::std::size_t', which is entered by no name, was a type which is not
+   --  known, and so was '::std::vector<int>' where the instance is entered with the default arguments of its
+   --  template left out. What named either was left out, and an enumeration whose underlying type was written so
+   --  was of the size of an 'int'.)
    --
    is
-      Colons : constant Natural := ada.Strings.fixed.Index (the_Name, "::");
+      Plain : constant String := without_the_outermost_Scope (the_Name);
    begin
-      if         Colons /= 0
-        and then (        Colons = the_Name'First
-                  or else the_Name (Colons - 1) = '.')
-        and then is_Known (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)))
+      if Plain = the_Name
       then
-         return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. Colons - 1) & the_Name (Colons + 2 .. the_Name'Last)));
+         return null;
       end if;
 
-      return null;
+      return Self.demand_c_Type_for (doh_swigType (to_Doh (Plain)), written_in_a_Class);
    end less_the_outermost_Scope;
 
 
