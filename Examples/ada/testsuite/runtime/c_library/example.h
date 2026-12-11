@@ -327,3 +327,16 @@ struct lettered { char flag : 1;   char kind : 3;   unsigned char level : 4;   i
 static void lettered_fill    (struct lettered* l, int kind)    { l->flag = 1;   l->kind = (char) kind;   l->level = 9;   l->after = 4; }
 static int  lettered_sum     (const struct lettered* l)        { return (l->flag & 1) + (l->kind & 7) + l->level + l->after; }
 static int  size_of_lettered (void)                            { return (int) sizeof (struct lettered); }
+
+
+/* Constants of a typedef of 'char', each of which is a constant of a 'char'. (Until 2026-12-11 the first was left out,
+   the second was no constant, and a '%constant' of the typedef was written with its character bare.) */
+
+typedef char sign_t;
+
+static const sign_t   a_sign = 's';
+
+#define A_CAST_SIGN   ((sign_t) 't')
+
+static int position_of_a_sign      (void)   { return (unsigned char) a_sign; }
+static int position_of_a_cast_sign (void)   { return (unsigned char) A_CAST_SIGN; }

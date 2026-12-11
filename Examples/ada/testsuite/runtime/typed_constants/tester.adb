@@ -1,6 +1,7 @@
 with
      typed_constants.Binding,
      typed_constants.Floors,
+     typed_constants.Lettering,
      typed_constants.Limits,
      typed_constants.Pool8,
      typed_constants.Graded,
@@ -284,6 +285,42 @@ begin
 
       Floors.destruct_0 (the_Floors);
    end numbers_below_Zero_of_a_fixed_Width;
+
+   constants_of_a_typedef_of_a_Character :     -- Each is a constant of the type which its typedef names at last.
+   begin
+      --  (Until 2026-12-11 the name of a constant's type was asked, and a typedef of a character type or of 'bool' was
+      --  none: each of these was left out, imported by a symbol which it has not, or written with its character bare.)
+      --
+      check (a_letter = 'a',                                                     "'typedef char letter_t;  const letter_t = 'a'' has its value");
+      check (Whole (char'Pos (a_letter))          = position_of_a_letter,        "which is that of C++");
+      check (Whole (char'Pos (a_fixed_letter))    = position_of_a_fixed_letter,  "one of 'constexpr'");
+      check (Whole (char'Pos (a_numbered_letter)) = position_of_a_numbered_letter and a_numbered_letter = 'C',
+                                                                                 "one whose value is a number");
+      check (Whole (char'Pos (a_high_letter))     = position_of_a_high_letter and char'Pos (a_high_letter) = 233,
+                                                                                 "one beyond 127, which is the character of its bits");
+      check (Whole (char'Pos (an_initial))        = position_of_an_initial,      "one of a typedef of the typedef");
+      check (Whole (char'Pos (a_spaced_letter))   = position_of_a_spaced_letter, "and one of a namespace");
+
+      check (Whole (wchar_t'Pos  (a_wide_letter))  = integer_of_a_wide_letter,   "a constant of a typedef of 'wchar_t'");
+      check (Whole (char16_t'Pos (a_unit_letter))  = integer_of_a_unit_letter and char16_t'Pos (a_unit_letter) = 16#20AC#,
+                                                                                 "one of 'char16_t', beyond a byte");
+      check (Whole (char32_t'Pos (a_point_letter)) = integer_of_a_point_letter and char32_t'Pos (a_point_letter) = 16#1_F600#,
+                                                                                 "and one of 'char32_t', beyond sixteen bits");
+
+      check (Whole (a_flag) = integer_of_a_flag and a_flag = 1,                  "a constant of a typedef of 'bool' which is true");
+      check (Whole (no_flag) = integer_of_no_flag and no_flag = 0,               "and one which is false");
+
+      check (Whole (char'Pos (Lettering.held))     = position_of_held and Lettering.held = 'h',
+                                                                                 "a static constant member of a typedef of 'char' has its value");
+      check (Whole (wchar_t'Pos (Lettering.broad)) = integer_of_broad,           "as has one of a typedef of 'wchar_t'");
+      check (Whole (Lettering.set)                 = integer_of_set,             "and one of a typedef of 'bool'");
+
+      check (Whole (char'Pos (A_CAST_LETTER))  = position_of_A_CAST_LETTER and A_CAST_LETTER = 'd',
+                                                                                 "a '#define' of a character which is cast to a typedef of 'char' is a constant of it");
+      check (Whole (char'Pos (A_CAST_INITIAL)) = position_of_A_CAST_INITIAL,     "as is one which is cast to a typedef of that");
+      check (A_CONSTANT_LETTER = 'k',                                            "a '%constant' of a typedef of 'char' is the character");
+      check (wchar_t'Pos (A_CONSTANT_WIDE) = Character'Pos ('K'),                "and one of a typedef of 'wchar_t' the character of its position");
+   end constants_of_a_typedef_of_a_Character;
 
    finish;
 end Tester;

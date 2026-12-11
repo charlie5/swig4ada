@@ -459,6 +459,16 @@ begin
                                                                    "C reads what Ada wrote into one");
    end bit_fields_of_a_Character;
 
+   constants_of_a_typedef_of_a_Character :
+   begin
+      --  (Until 2026-12-11 the name of a constant's type was asked, and a typedef of 'char' was none.)
+      --
+      check (a_sign = 's' and char'Pos (a_sign) = position_of_a_sign,        "a 'static' constant of a typedef of 'char' has its value");
+      check (A_CAST_SIGN = 't' and char'Pos (A_CAST_SIGN) = position_of_a_cast_sign,
+                                                                   "a '#define' of a character which is cast to the typedef is a constant of it");
+      check (A_CONSTANT_SIGN = 'u',                                "and a '%constant' of the typedef is the character");
+   end constants_of_a_typedef_of_a_Character;
+
    numbers_below_Zero_of_a_fixed_Width :     -- Each is written by its position, as the spec does not see the operators of its type.
    declare
       use type swig.long_Long;

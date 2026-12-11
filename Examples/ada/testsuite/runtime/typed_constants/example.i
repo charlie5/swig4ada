@@ -33,3 +33,8 @@
 %constant int shifted_too_far = 1 << 100000000;
 
 %template (Pool8) Pool<8>;     // Whose literals depend on its parameter.
+
+// Constants of a typedef of a character type which a directive makes.
+
+%constant letter_t        A_CONSTANT_LETTER = 'k';
+%constant wide_letter_t   A_CONSTANT_WIDE   = L'K';

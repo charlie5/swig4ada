@@ -291,3 +291,56 @@ inline long long           sunk_by_default    ()                       { return 
 inline long long           earlier_by_default ()                       { return ages::earlier (); }
 inline long long           shifted_by_default (const Floors* floors)   { return floors->shifted (); }
 inline long long           placed_by_default  (const Floors* floors)   { return floors->placed (); }
+
+
+/* Constants of a typedef of a character type, or of 'bool': each is a constant of the type which its typedef names at
+   last, and has the value which one of that type has. (Until 2026-12-11 the tool asked the name of the type of a
+   constant, and a typedef of 'char', 'wchar_t', 'char16_t', 'char32_t' or 'bool' was none of those: such a constant
+   was left out, a static member was imported by a symbol which C++ gives it only where it is defined outside its
+   class, a '#define' with a cast to one was no constant, and a '%constant' was written with its character bare, in a
+   spec which did not compile.) */
+
+#define POSITION_OF(NAME)   inline long long   position_of_##NAME () { return (long long) (unsigned char) (NAME); }
+
+typedef char        letter_t;
+typedef letter_t    initial_t;          /* A typedef of the typedef. */
+typedef wchar_t     wide_letter_t;
+typedef char16_t    unit_letter_t;
+typedef char32_t    point_letter_t;
+typedef bool        flag_t;
+
+const     letter_t        a_letter          = 'a';
+constexpr letter_t        a_fixed_letter    = 'b';
+const     letter_t        a_numbered_letter = 67;                /* 'C'. */
+const     letter_t        a_high_letter     = '\xE9';            /* Whose position is beyond 127: below zero, where 'char' has a sign. */
+const     initial_t       an_initial        = 'i';
+const     wide_letter_t   a_wide_letter     = L'w';
+const     unit_letter_t   a_unit_letter     = u'€';
+const     point_letter_t  a_point_letter    = U'\U0001F600';
+const     flag_t          a_flag            = true;
+const     flag_t          no_flag           = false;
+
+namespace letters { const letter_t a_spaced_letter = 's'; }
+
+struct Lettering
+{
+   static const     letter_t        held  = 'h';
+   static constexpr wide_letter_t   broad = L'W';
+   static const     flag_t          set   = true;
+
+   int                              kept;
+};
+
+#define A_CAST_LETTER    ((letter_t) 'd')
+#define A_CAST_INITIAL   ((initial_t) 'e')
+
+POSITION_OF (a_letter)           POSITION_OF (a_fixed_letter)     POSITION_OF (a_numbered_letter)
+POSITION_OF (a_high_letter)      POSITION_OF (an_initial)         POSITION_OF (A_CAST_LETTER)
+POSITION_OF (A_CAST_INITIAL)
+INTEGER_OF  (a_wide_letter)      INTEGER_OF  (a_unit_letter)      INTEGER_OF  (a_point_letter)
+INTEGER_OF  (a_flag)             INTEGER_OF  (no_flag)
+
+inline long long   position_of_a_spaced_letter ()   { return (long long) (unsigned char) letters::a_spaced_letter; }
+inline long long   position_of_held            ()   { return (long long) (unsigned char) Lettering::held; }
+inline long long   integer_of_broad            ()   { return (long long) Lettering::broad; }
+inline long long   integer_of_set              ()   { return (long long) Lettering::set; }

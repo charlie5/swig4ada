@@ -553,6 +553,12 @@ is -1, <tt>const unsigned long long ALL = -1;</tt> is 18446744073709551615, and
 (<tt>const int T = 2.9;</tt> is 2).
 One whose value its type does not hold as C defines it (<tt>const float F = 1e39;</tt>) is
 left out with a warning.
+A constant of a typedef is declared with the typedef, and has the value which one of the
+type that the typedef names has: with <tt>typedef char letter_t;</tt>, the constant
+<tt>const letter_t first = 'a';</tt> is <tt>first : aliased constant letter_t :=
+interfaces.c.char'Val (97);</tt>, and so are a static member of a class, a
+<tt>#define</tt> with a cast to the typedef (<tt>#define MARK ((letter_t) 'd')</tt>) and a
+<tt>%constant</tt> of it.
 </p>
 
 <p>
