@@ -6637,8 +6637,8 @@ is
             note_the_Value (Self, noted_as, the_Value);
          end if;
 
-         if the_Value.its_Type = a_char
-         then
+         if of_Type.is_a_Character     -- Which the model says, as the character of UTF-8 has the values of a number with
+         then                          -- no sign, and is a character none the less.
             return character_Value (Image (the_Value.Whole));
 
          elsif is_Integer (the_Value)
@@ -7514,9 +7514,19 @@ is
    --
    --  The type which a name of a character of UTF-8 stands for ('char8_t' of C++20, and a pointer, a reference or an
    --  array of one, 'p.char8_t'): a 'char' in Ada, which has no other type for one, so a pointer to one, a reference
-   --  and an array are those of a 'char' too, and a string of them is a string. The type is the one which the name
-   --  gives with 'char' in the place of 'char8_t'. Null for any other name. (Until 2026-11-29 it was a type which is
-   --  not known, and what used it was left out.)
+   --  and an array are those of a 'char' too, and a string of them is a string. The type of such a form is the one
+   --  which the name gives with 'char' in the place of 'char8_t'. Null for any other name. (Until 2026-11-29 it was a
+   --  type which is not known, and what used it was left out.)
+   --
+   --  The character itself is a type of its own in the model: a typedef of 'char' which declares nothing, as its type
+   --  of Ada is that of 'char', and which says that it is the character of UTF-8 ('is_a_Character_of_UTF_8' of
+   --  'c_Type'). So it is all that a typedef of 'char' is, a character whose constant is given by its position and
+   --  whose pointer is a string, and what works a value out is told that its values have no sign. (Until 2026-12-11
+   --  it was 'char' itself, and nothing told the two apart: a cast to it within the value of another constant, a
+   --  constant of it which another names, a literal of an enumeration and a default argument were worked out as a
+   --  'char' with a sign is, so that 'const int high = (char8_t) 200;' was -56, where C++ has 200.) It is made where
+   --  it is first asked for, and not by the forge, so that a typedef of that name which an interface file has is the
+   --  one which the name stands for.
    --
    --  The core is not told of it as a typedef, as it would then cast an argument to a pointer to 'char', which C++
    --  does not take for one to 'char8_t'. A typedef of that name which an interface file has (C23 has one, of
@@ -7539,6 +7549,27 @@ is
                         or else Named (Named'Last - Mark'Length) = '.'))
       then
          return null;
+      end if;
+
+      if Named'Length = Mark'Length
+      then   -- The character itself.
+         if not Self.swig_type_Map_of_c_type.contains (+Mark)
+         then
+            declare
+               the_char : constant c_Type.view := Self.fetch_c_Type (+"char");
+               the_Unit : constant c_Type.view := c_Type.new_Typedef (nameSpace => Self.nameSpace_std,
+                                                                      Name      => +Mark,
+                                                                      base_Type => the_char);
+            begin
+               the_Unit.is_the_Character_of_UTF_8;
+
+               Self.associate (Self.c_type_Map_of_ada_type.Element (the_char),
+                               with_C => the_Unit);
+               Self.swig_type_Map_of_c_type.insert (+Mark, the_Unit);
+            end;
+         end if;
+
+         return Self.swig_type_Map_of_c_type.Element (+Mark);
       end if;
 
       return Self.demand_c_Type_for (doh_swigType (to_Doh (Named (Named'First .. Named'Last - Mark'Length) & "char")), written_in_a_Class);

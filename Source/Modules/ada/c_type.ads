@@ -222,6 +222,14 @@ is
    --  not defined, and no declaration of the interface made it so: what it is, is not known (a class of any size, or
    --  a number), so one is not taken or returned as an address.
 
+   procedure is_the_Character_of_UTF_8 (Self : access Item);
+   function  is_a_Character_of_UTF_8   (Self : access Item) return Boolean;
+   --
+   --  True for the character of UTF-8 ('char8_t' of C++20), as it is or through its typedefs. The model has it as a
+   --  typedef of 'char', which is what Ada has for it and for a typedef of it, and one which declares nothing: its
+   --  type of Ada is that of 'char' itself. What it does not share with 'char' are its values, which have no sign,
+   --  as those of an 'unsigned char': whatever works a value out asks this.
+
    function  is_a_standard_Integer  (Self : access Item) return Boolean;     -- 'int', 'long', 'short', 'long long', or one of them unsigned.
    function  is_an_Integer          (Self : access Item) return Boolean;     -- One of those, 'size_t', 'ptrdiff_t', a fixed width integer
                                                                             -- ('int32_t'), or a typedef of any.
@@ -557,6 +565,7 @@ private
 
             when Typedef =>
                base_Type                  : c_Type.view;                      -- The base type of the typedef (ie, the 'int' in   'typedef  int  Index_Type;').
+               is_of_UTF_8                : Boolean := False;                 -- It is 'char8_t' itself (see 'is_a_Character_of_UTF_8').
 
             when virtual_class_Pointer =>
                pointee_Type               : c_Type.view;                      -- The pointed to virtual class type.

@@ -84,6 +84,10 @@ is
       then
          return (Kind => not_a_Type, its_Type => an_int);
 
+      elsif the_Type.is_a_Character_of_UTF_8
+      then   -- Which the model has as a typedef of 'char', and whose values have no sign ('char8_t' of C++20).
+         return standard_Type ("char8_t");
+
       elsif the_Base.c_type_Kind = c_Type.standard_c_Type
       then
          declare

@@ -84,6 +84,7 @@ is
                                             unshown_Template       => None,
                                             pointer_Form           => null,
                                             base_Type         => base_Type,
+                                            is_of_UTF_8       => False,
                                             resolved_Type     => null));
    end Typedef_construct;
 
@@ -638,6 +639,37 @@ is
       return          the_Type.my.c_type_Kind = standard_c_Type
              and then to_String (the_Type.Name) in "wchar_t" | "char16_t" | "char32_t";
    end is_a_wide_Character;
+
+
+
+   procedure is_the_Character_of_UTF_8 (Self : access Item)
+   is
+   begin
+      Self.my.is_of_UTF_8 := True;
+   end is_the_Character_of_UTF_8;
+
+
+
+   function is_a_Character_of_UTF_8 (Self : access Item) return Boolean
+   --
+   --  It is asked of each typedef which leads to the type, as the last of them names 'char', which is not one.
+   --
+   is
+      the_Type : c_Type.view := Self.all'Access;
+   begin
+      while      the_Type /= null
+        and then the_Type.my.c_type_Kind = Typedef
+      loop
+         if the_Type.my.is_of_UTF_8
+         then
+            return True;
+         end if;
+
+         the_Type := the_Type.my.base_Type;
+      end loop;
+
+      return False;
+   end is_a_Character_of_UTF_8;
 
 
 
