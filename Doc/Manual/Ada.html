@@ -563,6 +563,9 @@ type that the typedef names has: with <tt>typedef char letter_t;</tt>, the const
 interfaces.c.char'Val (97);</tt>, and so are a static member of a class, a
 <tt>#define</tt> with a cast to the typedef (<tt>#define MARK ((letter_t) 'd')</tt>) and a
 <tt>%constant</tt> of it.
+A character which is the value of a constant of another type of numbers is the number of
+its position, converted to that type: <tt>%constant signed char A = 'a';</tt> is 97, and
+<tt>%constant unsigned char HIGH = '\xE9';</tt> is 233.
 </p>
 
 <p>
@@ -608,6 +611,11 @@ A wide character (<tt>#define ACCENT L'\u00e9'</tt>) is given by its position,
 <tt>interfaces.c.wchar_t'Val (233)</tt>.
 So is a constant variable which is one (<tt>const wchar_t mark = L'b';</tt>), and a static
 member of a class with its value in the class.
+A <tt>#define</tt> which casts to a wide character type is a constant of that type:
+<tt>#define MARK ((wchar_t) L'a')</tt> is <tt>interfaces.c.wchar_t'Val (97)</tt>, and
+<tt>#define EURO ((char16_t) u'\u20AC')</tt> is <tt>interfaces.c.char16_t'Val (8364)</tt>.
+One which casts to <tt>char8_t</tt> is a <tt>char</tt>, and <tt>#define ON ((bool)
+true)</tt> is a constant of <tt>bool</tt>, as each is through a typedef.
 The three way comparison of C++20 is worked out where it is compared, as C++ allows
 (<tt>(4 &lt;=&gt; 2) &gt; 0</tt> is 1).
 A cast is applied as C applies it, in each of its forms: <tt>(unsigned) -1</tt>,
@@ -686,7 +694,7 @@ A variable which has no symbol outside its own file cannot be imported: one whic
 <tt>static</tt> and, in C++, one which is constant and not <tt>extern</tt>.
 Where its value is worked out it is a constant of that value (a number, a
 <tt>bool</tt>, a <tt>char</tt>, a value of an enumeration, or the text of a constant pointer to a string literal,
-<tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, or a pointer, to an object
+<tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, of a typedef of such a pointer too, or a pointer, to an object
 or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>),
 and otherwise it is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
@@ -702,6 +710,10 @@ The elements may be numbers, characters, truth values or literals of an enumerat
 <tt>(Hue'Enum_Val (5), Hue'Enum_Val (6))</tt>), and an element which the value does not
 give is zero, as in C: <tt>const int None[2] = {};</tt> is <tt>(others =&gt; 0)</tt>, and
 <tt>const char Empty[] = "";</tt> is its nul alone.
+They may be wide characters, each of which is given by its position: <tt>const wchar_t
+Marks[2] = {L'a', L'b'};</tt> is <tt>(interfaces.c.wchar_t'Val (97),
+interfaces.c.wchar_t'Val (98))</tt>, as an array of <tt>char16_t</tt> or of
+<tt>char32_t</tt> is of its own type.
 An array of an enumeration which has no literal of zero, with an element which is not
 given, is left out, as Ada has no value for that element.
 One of two dimensions is a constant array of two dimensions:

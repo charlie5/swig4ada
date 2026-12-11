@@ -142,3 +142,15 @@ inline void            fill_held     (Held_8* h)               { h->a = 'a';   h
                                                                  h->g = u8'g';   h->after = 7; }
 inline int             held_sum      (const Held_8* h)         { return h->i + h->u + h->v + h->l [3] + h->g + h->after; }
 inline int             size_of_held  ()                        { return (int) sizeof (Held_8); }
+
+
+/* A '#define' with a cast to a character of UTF-8, and to a typedef of one, is a constant of 'char'. (Until
+   2026-12-11 it was no constant, and nothing was said: the core's preprocessor did not hand it on.) */
+
+#define CAST_8        ((char8_t) u8'e')
+#define CAST_UNIT_8   ((unit_8)  u8'f')
+#define CAST_HIGH_8   ((char8_t) 0xE9)                           /* Beyond 127, which a 'char8_t' holds as it is. */
+
+inline int             position_of_cast_8       ()            { return (int) CAST_8; }
+inline int             position_of_cast_unit_8  ()            { return (int) CAST_UNIT_8; }
+inline int             position_of_cast_high_8  ()            { return (int) CAST_HIGH_8; }

@@ -81,3 +81,5 @@ typedef int32_t drop_t;
 long long sunk_by (int16_t n = -2, int64_t far = -5000000000LL, intptr_t before = -1, drop_t drop = -3);
 
 %constant sign_t A_CONSTANT_SIGN = 'u';     // A constant of a typedef of 'char' which a directive makes.
+
+%constant signed char A_SIGNED_SIGN = 'y';     // A character which is the value of a constant of a 'char' with a sign.

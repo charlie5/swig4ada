@@ -344,3 +344,62 @@ inline long long   position_of_a_spaced_letter ()   { return (long long) (unsign
 inline long long   position_of_held            ()   { return (long long) (unsigned char) Lettering::held; }
 inline long long   integer_of_broad            ()   { return (long long) Lettering::broad; }
 inline long long   integer_of_set              ()   { return (long long) Lettering::set; }
+
+
+/* Four forms of a constant which is a character, or a string. (Until 2026-12-11 each was left out: a character which
+   is the value of a constant of the interface file of another type of numbers, with a warning; a '#define' with a
+   cast to a wide character type, of a wide character, or of a truth value, with nothing said; an array of wide
+   characters with a value, with a warning; and a constant string of a typedef of a pointer to 'char', with a
+   warning.) */
+
+typedef const char*   text_t;
+typedef text_t        caption_t;          /* A typedef of the typedef. */
+
+#define A_CAST_WIDE          ((wchar_t) L'a')
+#define A_CAST_WIDE_LETTER   ((wide_letter_t) L'b')
+#define A_CAST_UNIT          ((char16_t) u'\u20AC')                /* A universal character name. */
+#define A_CAST_ACCENT        ((wchar_t) L'é')                     /* A character which the source holds as two bytes of UTF-8. */
+#define A_CAST_POINT         ((char32_t) U'\U0001F600')
+#define A_CAST_OF_A_CHAR     ((wchar_t) 'f')
+#define A_CAST_TRUTH         ((bool) true)
+#define A_CAST_FLAG          ((flag_t) false)
+#define A_WIDE_AS_AN_INT     ((int) L'g')
+#define A_WIDE_SUM           (L'\u00e9' + 1)
+
+const wchar_t         wide_marks   [3]    = {L'a', L'b', L'c'};
+const char16_t        unit_marks   [2]    = {u'\u20AC', u'€'};          /* A universal character name, and the character as the source holds it. */
+const char32_t        point_marks  [2]    = {U'\U0001F600', U'g'};
+const wide_letter_t   typed_marks  [2]    = {L'h', L'i'};
+const wchar_t         some_marks   [4]    = {L'j', L'k'};          /* The rest are zero. */
+const wchar_t         no_marks     [2]    = {};
+const char32_t        grid_marks   [2][2] = {{U'l', U'm'}, {U'n', U'o'}};
+
+const     text_t      a_text       = "typedef";
+const     caption_t   a_caption    = "caption";
+constexpr text_t      a_fixed_text = "say \"fixed\"";
+
+namespace letters { const text_t a_spaced_text = "spaced"; }
+
+INTEGER_OF (A_CAST_WIDE)         INTEGER_OF (A_CAST_WIDE_LETTER)   INTEGER_OF (A_CAST_UNIT)
+INTEGER_OF (A_CAST_POINT)        INTEGER_OF (A_CAST_OF_A_CHAR)     INTEGER_OF (A_CAST_TRUTH)
+INTEGER_OF (A_CAST_FLAG)         INTEGER_OF (A_WIDE_AS_AN_INT)     INTEGER_OF (A_WIDE_SUM)
+INTEGER_OF (A_CAST_ACCENT)
+
+inline long long   integer_of_a_signed_a   ()   { return (long long) (signed char)   'a'; }
+inline long long   integer_of_a_high_byte  ()   { return (long long) (unsigned char) '\xE9'; }
+inline long long   integer_of_a_high_sign  ()   { return (long long) (signed char)   '\xE9'; }
+inline long long   integer_of_a_short_line ()   { return (long long) (short)         '\n'; }
+inline double      real_of_a_d             ()   { return (double) 'd'; }
+
+inline long long   wide_mark_at   (int at)            { return (long long) wide_marks  [at]; }
+inline long long   unit_mark_at   (int at)            { return (long long) unit_marks  [at]; }
+inline long long   point_mark_at  (int at)            { return (long long) point_marks [at]; }
+inline long long   typed_mark_at  (int at)            { return (long long) typed_marks [at]; }
+inline long long   some_mark_at   (int at)            { return (long long) some_marks  [at]; }
+inline long long   no_mark_at     (int at)            { return (long long) no_marks    [at]; }
+inline long long   grid_mark_at   (int row, int at)   { return (long long) grid_marks  [row][at]; }
+
+inline const char*   the_text         ()   { return a_text; }
+inline const char*   the_caption      ()   { return a_caption; }
+inline const char*   the_fixed_text   ()   { return a_fixed_text; }
+inline const char*   the_spaced_text  ()   { return letters::a_spaced_text; }

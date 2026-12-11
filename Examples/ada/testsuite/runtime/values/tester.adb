@@ -166,6 +166,18 @@ begin
                                                                         "and C++ reads what Ada wrote into two of them");
    end typedefs_of_a_Character_of_UTF_8;
 
+   casts_to_a_Character_of_UTF_8 :
+   begin
+      --  (Until 2026-12-11 such a '#define' was no constant, and nothing was said.)
+      --
+      check (CAST_8 = 'e' and interfaces.C.char'Pos (CAST_8) = position_of_cast_8,
+                                                                        "'#define ((char8_t) u8'e')' is a constant of 'char'");
+      check (CAST_UNIT_8 = 'f' and interfaces.C.char'Pos (CAST_UNIT_8) = position_of_cast_unit_8,
+                                                                        "one which is cast to a typedef of 'char8_t' is of the typedef");
+      check (interfaces.C.char'Pos (CAST_HIGH_8) = position_of_cast_high_8 and interfaces.C.char'Pos (CAST_HIGH_8) = 233,
+                                                                        "and a number beyond 127 which is cast to one is the character of that position");
+   end casts_to_a_Character_of_UTF_8;
+
    a_ret_Typemap :
    begin
       --  (Until 2026-11-28 the typemap was sought and never written.)

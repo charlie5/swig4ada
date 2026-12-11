@@ -38,3 +38,14 @@
 
 %constant letter_t        A_CONSTANT_LETTER = 'k';
 %constant wide_letter_t   A_CONSTANT_WIDE   = L'K';
+
+// A character which is the value of a constant of another type of numbers, and strings of a typedef of a pointer.
+
+%constant signed char     A_SIGNED_A      = 'a';
+%constant unsigned char   A_HIGH_BYTE     = '\xE9';
+%constant signed char     A_HIGH_SIGN     = '\xE9';
+%constant short           A_SHORT_LINE    = '\n';
+%constant int             AN_INT_OF_A_C   = 'c';
+%constant double          A_REAL_OF_A_D   = 'd';
+%constant text_t          A_CONSTANT_TEXT = "directive";
+%constant text_t          AN_EMPTY_TEXT   = "";

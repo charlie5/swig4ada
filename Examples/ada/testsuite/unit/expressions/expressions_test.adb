@@ -53,6 +53,10 @@ is
       (+"'\xff'",                                        a_char,                +"-1"),
       (+"'\377' + 1",                                    an_int,                +"0"),
       (+"L'a'",                                          an_int,                +"97"),
+      (+"L'\u00e9'",                                     an_int,                +"233"),                 -- A universal character name.
+      (+"u'\u20AC'",                                     an_unsigned_short,     +"8364"),                -- A 'char16_t',
+      (+"U'\U0001F600'",                                 an_unsigned_int,       +"128512"),              -- and a 'char32_t'.
+      (+"L'\u00e9' + 1",                                 an_int,                +"234"),
       (+"('d' << 24) | ('f' << 16) | ('l' << 8) | 't'",  an_int,                +"1684434036"),
       (+"~0 & 0xFF",                                     an_int,                +"255"),
       (+"!5",                                            a_bool,                +"0"),
@@ -393,6 +397,29 @@ begin
       check (discrete.Value (Value_of ("sizeof (real)").Whole) = 4,                 "a type which the module knows has its size");
       check (Long_Float (Value_of ("(ai_real) 1e-6").Real) = 1.0e-6,                "a name in brackets ahead of a number is a cast to a type which is not known");
    end types_of_a_module;
+
+   wide_characters :     -- However the source holds them, and as the core hands them on.
+   declare
+      E_acute : constant String := Character'Val (16#C3#) & Character'Val (16#A9#);                                                      -- U+00E9, as UTF-8 has it.
+      Euro    : constant String := Character'Val (16#E2#) & Character'Val (16#82#) & Character'Val (16#AC#);                             -- U+20AC.
+      Face    : constant String := Character'Val (16#F0#) & Character'Val (16#9F#) & Character'Val (16#98#) & Character'Val (16#80#);    -- U+1F600.
+   begin
+      --  (Until 2026-12-11 a wide character of several bytes was refused, and so was a universal character name which
+      --  the core had handed on: a '#define' which cast one was no constant.)
+      --
+      check (Value_of ("L'" & E_acute & "'")       = 233,                         "a wide character which UTF-8 holds in two bytes is one character");
+      check (Value_of ("u'" & Euro & "'")          = 8364,                        "as is one which it holds in three");
+      check (Value_of ("U'" & Face & "'")          = 128512,                      "and one which it holds in four");
+      check (Value_of ("L'\303\251'")              = 233,                         "whose bytes may be escapes, as the core writes them");
+      check (Value_of ("u'\\u20AC'")               = 8364,                        "a universal character name whose backslash the core has escaped is the name");
+      check (Value_of ("U'\\U0001F600'")           = 128512,                      "of eight digits too");
+      check (Value_of ("(char16_t) u'\\u20AC' + 1") = 8365,                       "within an expression");
+      check (Value_of ("L'\\'")                    = 92,                          "an escaped backslash alone is a backslash still");
+      check (Value_of ("L' '")                     = 32,                          "and a space is a space");
+      check (is_Refused ("L'ab'"),                                                "a wide character of two characters is refused");
+      check (is_Refused ("L'\\u20'"),                                             "as is an escaped backslash with more after it which is no name");
+      check (is_Refused ("L'" & Character'Val (16#C3#) & "a'"),                   "and bytes which are no one character of UTF-8");
+   end wide_characters;
 
    refusals :
    begin

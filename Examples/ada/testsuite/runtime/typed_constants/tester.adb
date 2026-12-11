@@ -10,7 +10,7 @@ with
      interfaces,
 
      swig.pointers,
-     interfaces.C,
+     interfaces.C.Strings,
      System,
 
      Checks;
@@ -321,6 +321,65 @@ begin
       check (A_CONSTANT_LETTER = 'k',                                            "a '%constant' of a typedef of 'char' is the character");
       check (wchar_t'Pos (A_CONSTANT_WIDE) = Character'Pos ('K'),                "and one of a typedef of 'wchar_t' the character of its position");
    end constants_of_a_typedef_of_a_Character;
+
+   characters_and_strings_which_were_left_out :
+   declare
+      use interfaces.C.Strings;
+      use type interfaces.C.double;
+   begin
+      --  (Until 2026-12-11 each of these was left out: the '%constant's and the arrays with a warning, the '#define's
+      --  with nothing said, and the strings with a warning.)
+      --
+      check (Whole (A_SIGNED_A)   = integer_of_a_signed_a and A_SIGNED_A = 97,       "'%constant signed char = 'a'' is the number of the character");
+      check (Whole (A_HIGH_BYTE)  = integer_of_a_high_byte and A_HIGH_BYTE = 233,    "one of 'unsigned char' beyond 127 is that number");
+      check (Whole (A_HIGH_SIGN)  = integer_of_a_high_sign and A_HIGH_SIGN = -23,    "and one of 'signed char' is below zero, as C++ converts it");
+      check (Whole (A_SHORT_LINE) = integer_of_a_short_line,                         "a character with an escape which is the value of a 'short'");
+      check (AN_INT_OF_A_C = 99,                                                     "one which is the value of an 'int', a named number");
+      check (A_REAL_OF_A_D = real_of_a_d and A_REAL_OF_A_D = 100.0,                  "and one which is the value of a 'double'");
+
+      check (Whole (wchar_t'Pos  (A_CAST_WIDE))        = integer_of_A_CAST_WIDE and A_CAST_WIDE = wchar_t'Val (97),
+                                                                                     "'#define ((wchar_t) L'a')' is a constant of 'wchar_t'");
+      check (Whole (wchar_t'Pos  (A_CAST_WIDE_LETTER)) = integer_of_A_CAST_WIDE_LETTER,
+                                                                                     "one which is cast to a typedef of 'wchar_t' is of the typedef");
+      check (Whole (char16_t'Pos (A_CAST_UNIT))        = integer_of_A_CAST_UNIT and char16_t'Pos (A_CAST_UNIT) = 16#20AC#,
+                                                                                     "one of 'char16_t', of a universal character name");
+      check (Whole (wchar_t'Pos  (A_CAST_ACCENT))      = integer_of_A_CAST_ACCENT and wchar_t'Pos (A_CAST_ACCENT) = 16#E9#,
+                                                                                     "one of a character which the source holds as two bytes of UTF-8");
+      check (Whole (char32_t'Pos (A_CAST_POINT))       = integer_of_A_CAST_POINT and char32_t'Pos (A_CAST_POINT) = 16#1_F600#,
+                                                                                     "one of 'char32_t', beyond sixteen bits");
+      check (Whole (wchar_t'Pos  (A_CAST_OF_A_CHAR))   = integer_of_A_CAST_OF_A_CHAR,  "a 'char' which is cast to 'wchar_t'");
+      check (Whole (A_CAST_TRUTH) = integer_of_A_CAST_TRUTH and A_CAST_TRUTH = 1,    "'#define ((bool) true)' is a constant which is true");
+      check (Whole (A_CAST_FLAG)  = integer_of_A_CAST_FLAG  and A_CAST_FLAG  = 0,    "and one which is cast to a typedef of 'bool' is of it");
+      check (A_WIDE_AS_AN_INT = integer_of_A_WIDE_AS_AN_INT,                         "a wide character which is cast to 'int' is a number");
+      check (A_WIDE_SUM       = integer_of_A_WIDE_SUM and A_WIDE_SUM = 234,          "and so is a sum of one which a universal character name gives");
+
+      check (         (for all Each in wide_marks'Range => Whole (wchar_t'Pos (wide_marks (Each))) = wide_mark_at (int (Each)))
+             and then wide_marks'Length = 3,                                         "an array of 'wchar_t' with a value has its elements");
+      check (        Whole (char16_t'Pos (unit_marks (0))) = unit_mark_at (0)
+             and then Whole (char16_t'Pos (unit_marks (1))) = unit_mark_at (1)
+             and then char16_t'Pos (unit_marks (0)) = 16#20AC#
+             and then unit_marks (1) = unit_marks (0),                               "one of 'char16_t', of a universal character name and of the character itself");
+      check (        Whole (char32_t'Pos (point_marks (0))) = point_mark_at (0)
+             and then Whole (char32_t'Pos (point_marks (1))) = point_mark_at (1),    "one of 'char32_t'");
+      check (        Whole (wchar_t'Pos (typed_marks (0))) = typed_mark_at (0)
+             and then Whole (wchar_t'Pos (typed_marks (1))) = typed_mark_at (1),     "one of a typedef of 'wchar_t'");
+      check (         (for all Each in some_marks'Range => Whole (wchar_t'Pos (some_marks (Each))) = some_mark_at (int (Each)))
+             and then some_marks (3) = wchar_t'Val (0),                              "one whose value gives some of its elements: the rest are zero");
+      check (         (for all Each in no_marks'Range => Whole (wchar_t'Pos (no_marks (Each))) = no_mark_at (int (Each)))
+             and then no_marks'Length = 2,                                           "and one whose value is empty braces");
+      check ((for all Row in grid_marks'Range (1) =>
+                (for all Place in grid_marks'Range (2) =>
+                   Whole (char32_t'Pos (grid_marks (Row, Place))) = grid_mark_at (int (Row), int (Place)))),
+                                                                                     "an array of two dimensions");
+
+      check (String'(Value (a_text)) = "typedef" and String'(Value (a_text)) = Value (the_text),
+                                                                                     "a constant string of a typedef of a pointer to 'char' is its text");
+      check (String'(Value (a_caption))     = Value (the_caption),                   "one of a typedef of the typedef");
+      check (String'(Value (a_fixed_text))  = Value (the_fixed_text),                "one of 'constexpr', with quotes within it");
+      check (String'(Value (a_spaced_text)) = Value (the_spaced_text),               "and one of a namespace");
+      check (String'(Value (A_CONSTANT_TEXT)) = "directive",                         "a '%constant' of the typedef is its text");
+      check (String'(Value (AN_EMPTY_TEXT))   = "",                                  "and one which is empty is the empty string");
+   end characters_and_strings_which_were_left_out;
 
    finish;
 end Tester;

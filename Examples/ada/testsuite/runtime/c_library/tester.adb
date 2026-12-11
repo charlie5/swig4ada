@@ -469,6 +469,20 @@ begin
       check (A_CONSTANT_SIGN = 'u',                                "and a '%constant' of the typedef is the character");
    end constants_of_a_typedef_of_a_Character;
 
+   characters_and_strings_which_were_left_out :
+   begin
+      --  (Until 2026-12-11 each of these was left out: see the case 'typed_constants'.)
+      --
+      check (A_SIGNED_SIGN = 121 and int (A_SIGNED_SIGN) = number_of_a_signed_sign,
+                                                                   "'%constant signed char = 'y'' is the number of the character");
+      check (wchar_t'Pos (A_CAST_WIDE_SIGN) = position_of_a_cast_wide_sign,
+                                                                   "'#define ((wchar_t) L'v')' is a constant of 'wchar_t'");
+      check (         (for all Each in sign_marks'Range => wchar_t'Pos (sign_marks (Each)) = sign_mark_at (int (Each)))
+             and then sign_marks (2) = wchar_t'Val (0),            "a 'static' array of 'wchar_t' with a value has its elements, and zero for the rest");
+      check (String'(interfaces.C.Strings.Value (a_label)) = "label" and String'(interfaces.C.Strings.Value (a_label)) = interfaces.C.Strings.Value (the_label),
+                                                                   "and a 'static' constant string of a typedef of a pointer to 'char' is its text");
+   end characters_and_strings_which_were_left_out;
+
    numbers_below_Zero_of_a_fixed_Width :     -- Each is written by its position, as the spec does not see the operators of its type.
    declare
       use type swig.long_Long;

@@ -340,3 +340,21 @@ static const sign_t   a_sign = 's';
 
 static int position_of_a_sign      (void)   { return (unsigned char) a_sign; }
 static int position_of_a_cast_sign (void)   { return (unsigned char) A_CAST_SIGN; }
+
+
+/* Four forms of a constant which is a character, or a string, in C. (Until 2026-12-11 each was left out: see the
+   case 'typed_constants'.) */
+
+#include <stddef.h>
+
+typedef const char* label_t;
+
+#define A_CAST_WIDE_SIGN   ((wchar_t) L'v')
+
+static const wchar_t   sign_marks [3] = {L'w', L'x'};            /* The third is zero. */
+static const label_t   a_label        = "label";
+
+static int         position_of_a_cast_wide_sign (void)     { return (int) A_CAST_WIDE_SIGN; }
+static int         sign_mark_at                 (int at)   { return (int) sign_marks [at]; }
+static const char* the_label                    (void)     { return a_label; }
+static int         number_of_a_signed_sign      (void)     { return (int) (signed char) 'y'; }
