@@ -270,6 +270,13 @@ is
 
 
    function is_reserved_Word (Self : unbounded_String) return Boolean
+   --
+   --  Whether the name is a reserved word of Ada, of any version of the language which a binding may be compiled as:
+   --  those of Ada 2005 ('interface', 'overriding', 'synchronized'), of Ada 2012 ('some') and of Ada 2022 ('parallel')
+   --  among them. The core warns of each by the same list ('Lib/ada/adakw.swg'), which is kept with this one. (Until
+   --  2026-12-11 neither had the last two: a declaration which C names 'some' was written by that name, in a spec
+   --  which did not compile.)
+   --
    is
       lowcase_Word : constant String := to_Lower (to_String (Self));
    begin
@@ -318,6 +325,7 @@ is
         or else lowcase_Word = "out"
         or else lowcase_Word = "overriding"
         or else lowcase_Word = "package"
+        or else lowcase_Word = "parallel"
         or else lowcase_Word = "pragma"
         or else lowcase_Word = "private"
         or else lowcase_Word = "procedure"
@@ -332,6 +340,7 @@ is
         or else lowcase_Word = "reverse"
         or else lowcase_Word = "select"
         or else lowcase_Word = "separate"
+        or else lowcase_Word = "some"
         or else lowcase_Word = "subtype"
         or else lowcase_Word = "synchronized"
         or else lowcase_Word = "tagged"

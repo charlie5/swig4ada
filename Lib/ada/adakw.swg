@@ -2,7 +2,9 @@
 #define __ada_adakw_swg__
 
 
-// Warnings for Ada keywords
+// Warnings for Ada keywords: the reserved words of every version of the language which a binding may be compiled
+// as, those of Ada 2012 ('some') and of Ada 2022 ('parallel') among them. The module gives a declaration of such a
+// name the prefix 'the_', by the same list ('is_reserved_Word' of 'ada_Utility'), which is kept with this one.
 
 
 #define ADAKW(x) %namewarn("314:" #x " is a ada keyword") #x
@@ -53,6 +55,7 @@ ADAKW (others);
 ADAKW (out);
 ADAKW (overriding);
 ADAKW (package);
+ADAKW (parallel);
 ADAKW (pragma);
 ADAKW (private);
 ADAKW (procedure);
@@ -67,6 +70,7 @@ ADAKW (return);
 ADAKW (reverse);
 ADAKW (select);
 ADAKW (separate);
+ADAKW (some);
 ADAKW (subtype);
 ADAKW (synchronized);
 ADAKW (tagged);
