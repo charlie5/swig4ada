@@ -191,11 +191,12 @@ begin
          --  A type which C++ constructs (a class which is virtual or not trivial, or a 'std::string') cannot be the result
          --  of an Ada function, as Ada takes the result of such a function to be a reference to an existing object, where
          --  C++ builds a new one in storage given by the caller. The wrapper therefore takes a pointer to an object of the
-         --  caller as its last parameter, and replaces that object by the result.
+         --  caller as its last parameter, and replaces that object by the result. So it does for a 'std::array', which
+         --  is an array to Ada (see 'returns_by_Parameter').
          --
          result_by_Parameter : constant Boolean :=          Self.in_cpp_Mode
                                                    and then not Self.doing_constructorDeclaration
-                                                   and then returns_a_cpp_constructed_Type (Self, the_Node);
+                                                   and then returns_by_Parameter (Self, the_Node);
 
          is_void_return  : constant Boolean := (c_return_Type = "void") or result_by_Parameter;
          returns_a_Class : constant Boolean := (c_return_Type = "$c_classname") and not result_by_Parameter;     -- A class, returned by value.
@@ -837,6 +838,7 @@ begin
 
          if get_Attribute (the_Node, "sym:overloaded") /= null
          then     -- Wrappers not wanted for some methods where the parameters cannot be overloaded in Ada.
+            check_as_what_Ada_takes (Self, the_Parameters);      -- A 'std::array', which Ada takes by a pointer to its first element.
             Swig_overload_check (the_Node);                      -- Emit warnings for the few cases that can't be overloaded in Ada and give up on generating wrapper.
 
             if get_Attribute (the_Node, "overload:ignore") /= null

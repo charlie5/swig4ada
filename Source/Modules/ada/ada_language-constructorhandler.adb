@@ -41,7 +41,7 @@ is
             parameter_List := doh_parmList (next_Sibling (Node_Pointer (parameter_List)));
          end if;
 
-         the_Function.Parameters.append (Self.to_c_Parameters (parameter_List));
+         the_Function.Parameters.append (Self.to_c_Parameters (parameter_List, through_the_Wrapper => True));
          the_Function.link_Symbol       := +("Ada_" & the_Name);
          the_Function.returns_an_Access := True;
 

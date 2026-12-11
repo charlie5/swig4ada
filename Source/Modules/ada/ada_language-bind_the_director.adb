@@ -272,7 +272,7 @@ is
       Result    : constant String           := Attribute (the_Function, "type");
       is_Pure   : constant Boolean          := check_Attribute (the_Function, "abstract", "1");
 
-      by_Result : constant Boolean := returns_a_cpp_constructed_Type (Self, doh_Node (the_Function));     -- The result is given by a pointer to it.
+      by_Result : constant Boolean := returns_by_Parameter (Self, doh_Node (the_Function));     -- The result is given by a pointer to it.
       is_Void   : constant Boolean := SwigType_type (SwigType_Pointer (to_Doh (Result))) = T_VOID;
       by_Ref    : constant Boolean :=          SwigType_isReference        (SwigType_Pointer (to_Doh (Result))) /= 0
                                       or else SwigType_isrvalue_reference (SwigType_Pointer (to_Doh (Result))) /= 0;

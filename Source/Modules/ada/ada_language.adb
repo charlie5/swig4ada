@@ -149,6 +149,9 @@ is
 
    function  is_a_function_Pointer (swig_Type : in doh_swigType) return Boolean;
    function  returns_a_cpp_constructed_Type (Self : access Item;   the_Node : in doh_Node) return Boolean;
+   function  returns_a_standard_Array       (Self : access Item;   the_Node : in doh_Node) return Boolean;
+   function  returns_by_Parameter           (Self : access Item;   the_Node : in doh_Node) return Boolean;
+   procedure check_as_what_Ada_takes        (Self : access Item;   the_Parameters : in ParmList_Pointer);
 
    function is_declared_Virtual (the_Node : in Node_Pointer) return Boolean
    is (ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "virtual") /= 0);
@@ -5847,6 +5850,90 @@ is
 
 
 
+   procedure check_as_what_Ada_takes (Self : access Item;   the_Parameters : in ParmList_Pointer)
+   --
+   --  Tells the core's check of the forms of a function what Ada takes for a parameter which is a 'std::array', or a
+   --  pointer or a reference to one: a pointer to the first of its elements (see 'to_a_standard_Array' of
+   --  'demand_c_Type_for'). Two forms which differ in the length of such an array alone, or of which one takes that
+   --  pointer itself ('double first (const std::array<double, 3>&);' beside one of four elements, or beside one of
+   --  'const double*'), are two functions to C++ and one profile to Ada. The core then leaves the later one out,
+   --  with its warning (516), as it does two forms which differ as a pointer and a reference do, and a virtual one
+   --  keeps its place.
+   --
+   --  The core takes the type from the attribute 'equivtype' of the parameter, which a 'typecheck' typemap gives a
+   --  smart pointer ('equivalent'), and compares two parameters of one rank alone: so the parameter is given the rank
+   --  of the pointer too, which is another for a 'char*' than for the other pointers.
+   --
+   --  Nothing is said of a parameter which the module binds otherwise: a pointer to a typedef of the interface
+   --  which names the instance, which is a type of its own to Ada.
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+      use type c_Type.view;
+
+      the_Parameter : Node_Pointer := Node_Pointer (the_Parameters);
+   begin
+      if not Self.in_cpp_Mode
+      then
+         return;
+      end if;
+
+      while the_Parameter /= null
+      loop
+         if get_Attribute (the_Parameter, "type") /= null
+         then
+            declare
+               Pointee   : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (SwigType_Pointer (get_Attribute (the_Parameter, "type"))))));
+               Unused    :          SwigType_Pointer with Unreferenced;
+               the_Array :          SwigType_Pointer;
+            begin
+               if    SwigType_ispointer          (Pointee) /= 0 then   Unused := SwigType_del_pointer          (Pointee);
+               elsif SwigType_isreference        (Pointee) /= 0 then   Unused := SwigType_del_reference        (Pointee);
+               elsif SwigType_isrvalue_reference (Pointee) /= 0 then   Unused := SwigType_del_rvalue_reference (Pointee);
+               end if;
+
+               the_Array := standard_Array (Self, Pointee);
+
+               if the_Array /= null
+               then
+                  declare
+                     to_the_First : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Array)));
+                     to_the_Array : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (Pointee)));
+                     the_Trial    : constant Node_Pointer     := Node_Pointer (DohNewHash);
+                     Sought       :          String_Pointer with Unreferenced;
+                  begin
+                     Unused := SwigType_del_array   (to_the_First);
+                     Unused := SwigType_add_pointer (to_the_First);
+                     Unused := SwigType_add_pointer (to_the_Array);
+
+                     if Self.demand_c_Type_for (doh_swigType (to_the_Array)) = Self.demand_c_Type_for (doh_swigType (to_the_First))
+                     then
+                        set_Attribute (doh_Node (the_Parameter), "equivtype", String'(+doh_Item (to_the_First)));
+
+                        set_Attribute (doh_Node (the_Trial), "type", String'(+doh_Item (to_the_First)));
+                        DohSetfile (DOH_Pointer (the_Trial), DohGetfile (DOH_Pointer (the_Parameter)));     -- Which the core asks of a node whose
+                        DohSetline (DOH_Pointer (the_Trial), DohGetline (DOH_Pointer (the_Parameter)));     -- typemap it is to report.
+
+                        Sought := Swig_typemap_lookup (const_String (-"typecheck"), the_Trial, const_String (-""), null);
+
+                        if Attribute (the_Trial, "tmap:typecheck:precedence") /= ""
+                        then
+                           set_Attribute (doh_Node (the_Parameter), "tmap:typecheck:precedence",
+                                          Attribute (the_Trial, "tmap:typecheck:precedence"));
+                        end if;
+                     end if;
+                  end;
+               end if;
+            end;
+         end if;
+
+         the_Parameter := next_Sibling (the_Parameter);
+      end loop;
+   end check_as_what_Ada_takes;
+
+
+
    function copies_what_cannot_be (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean
    --
    --  Whether the constructor is the copy constructor of its class as C++ makes it ('X (const X&) = default;'), where
@@ -6490,6 +6577,41 @@ is
 
 
 
+   function returns_a_standard_Array (Self : access Item;   the_Node : in doh_Node) return Boolean
+   --
+   --  True when the function of the node returns, by value, a 'std::array' which the interface does not show (see
+   --  'standard_Array'), as it is written or through a typedef.
+   --
+   is
+      use type SwigType_Pointer;
+   begin
+      return          Self.in_cpp_Mode
+             and then get_Attribute (the_Node, "type") /= null
+             and then standard_Array (Self, SwigType_Pointer (get_Attribute (the_Node, "type")),
+                                            Symtab_Pointer   (get_Attribute (the_Node, "sym:symtab"))) /= null;
+   end returns_a_standard_Array;
+
+
+
+   function returns_by_Parameter (Self : access Item;   the_Node : in doh_Node) return Boolean
+   --
+   --  True when the function of the node gives its result through a pointer to an object of the caller, the last
+   --  parameter of its function of the wrapper ('Result'): one which returns, by value, a type which C++ constructs,
+   --  or a 'std::array'.
+   --
+   --  A 'std::array' is an array to Ada, as it is laid out as one, and no function of C returns an array: C++ returns
+   --  such an object as it does a structure, in registers or in storage of the caller, as its size and its elements
+   --  have it. So the function of the wrapper makes the call, and puts the result where the caller says. (Until
+   --  2026-12-11 a function which returns one was left out, as its type is not shown.)
+   --
+   is
+   begin
+      return        returns_a_cpp_constructed_Type (Self, the_Node)
+             or else returns_a_standard_Array       (Self, the_Node);
+   end returns_by_Parameter;
+
+
+
    function is_called_through_its_Wrapper (Self : access Item;   the_Node : in Node_Pointer) return Boolean
    --
    --  True for a virtual function which Ada cannot call through the vtable, as a dispatching call does: the
@@ -6507,6 +6629,8 @@ is
    --
    is
       use type C.int;
+      use type SwigType_Pointer;
+
       the_Parameter : Node_Pointer := get_Attribute (the_Node, "parms");
    begin
       if        not is_declared_Virtual (the_Node)
@@ -6515,7 +6639,7 @@ is
          return False;
       end if;
 
-      if returns_a_cpp_constructed_Type (Self, doh_Node (the_Node))
+      if returns_by_Parameter (Self, doh_Node (the_Node))
       then
          return True;
       end if;
@@ -6541,6 +6665,11 @@ is
                if SwigType_ismemberpointer (SwigType_typedef_resolve_all (Pad)) /= 0     -- A typedef of one too.
                then
                   return True;     -- A pointer to a class member, which C++ takes by value and Ada passes as a record, by reference.
+               end if;
+
+               if standard_Array (Self, Pad, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"))) /= null
+               then
+                  return True;     -- A 'std::array', which C++ takes by value and the binding gives by a pointer to it.
                end if;
 
                if         SwigType_isPointer          (Pad) = 0
@@ -7440,7 +7569,14 @@ is
 
 
 
-   function to_c_Parameters (Self : access Item;   swig_Parameters : in doh_ParmList) return c_parameter.Vector
+   function to_c_Parameters (Self : access Item;   swig_Parameters     : in doh_ParmList;
+                                                   through_the_Wrapper : in Boolean     := False) return c_parameter.Vector
+   --
+   --  The parameters of the C model for those of a function, or of a pointer to a function. 'through_the_Wrapper'
+   --  says that they are those of a function which Ada calls by its function of the wrapper, which may take an
+   --  argument otherwise than C++ does. A pointer to a function has no such function between it and C++, and its
+   --  parameters are as C++ passes them.
+   --
    is
       the_C_Parameters : c_parameter.Vector;
    begin
@@ -7476,6 +7612,7 @@ is
                   declare
                      use c_Parameter.Vectors,
                          swigg.Utility;
+                     use type SwigType_Pointer;
 
                      param_swigType : SwigType_Pointer :=SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_parameter, "type"))));
                   begin
@@ -7503,6 +7640,18 @@ is
                         dlog ("to_c_Parameters ~ param_swigType: '" & to_String (doh_Item (param_swigType)) & "'");
 
                         strip_all_qualifiers (doh_swigType (param_swigType));
+
+                        --  A 'std::array' which is passed by value is given by a pointer to it: the function of the
+                        --  wrapper takes one, as it does for an object of any class which the interface does not show,
+                        --  and makes its argument from what that points to. C++ takes the object as it does a
+                        --  structure, which no array of Ada is passed as, so a pointer to a function which takes one
+                        --  is not bound by this. (Until 2026-12-11 the function was left out.)
+                        --
+                        if         through_the_Wrapper
+                          and then standard_Array (Self, param_swigType) /= null
+                        then
+                           param_swigType := SwigType_add_pointer (param_swigType);
+                        end if;
 
                         if SwigType_isarray (param_swigType) /= 0
                         then   -- Transform the C array to its equivalent C pointer.

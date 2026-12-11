@@ -5,7 +5,7 @@ function demand_c_Type_for (Self : access Item;   swig_Type          : in doh_sw
                                                   written_in_a_Class : in Boolean := False) return c_Type.view
 --
 --  The type of the C model which a type of the core names. It is the one which is entered by that name, where there
---  is one. Otherwise the type may be known by another name, of which there are twelve kinds, each a step below, tried in
+--  is one. Otherwise the type may be known by another name, of which there are thirteen kinds, each a step below, tried in
 --  the order in which they are declared: the first which knows the type gives it, and some then enter it by this name
 --  too, for whatever seeks it so later. Where none does, the type is made: as a class which is declared and not
 --  defined, where the interface names it by the keyword of a class ('declared_by_its_Keyword'), and otherwise as one
@@ -184,6 +184,51 @@ is
 
       return the_Type;
    end of_UTF_8;
+
+
+
+   function to_a_standard_Array return c_Type.view
+   --
+   --  A pointer or a reference to a 'std::array' which the interface does not show is a pointer to the first of its
+   --  elements, as one to an array of C is ('double*', for 'const std::array<double, 4>&'): the object is laid out as
+   --  that array, so the two addresses are one. It is so what a function takes or returns, what a member points to
+   --  and what a typedef names. (Until 2026-12-11 it was a type which is not known, and what named it was left out:
+   --  'const std::array<double, 4>& GetDomain () const', of PoDoFo.)
+   --
+   --  Where a typedef of the interface names the instance, the pointer is one to that typedef, which is entered,
+   --  and this step is not reached. An instance of instances is an array of arrays, a pointer to which is not bound,
+   --  as that of C is not.
+   --
+   is
+      use type SwigType_Pointer;
+
+      Pad       : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (SwigType_Pointer (swig_Type)))));
+      Unused    :          SwigType_Pointer with Unreferenced;
+      the_Array :          SwigType_Pointer;
+   begin
+      if    SwigType_ispointer          (Pad) /= 0 then   Unused := SwigType_del_pointer          (Pad);
+      elsif SwigType_isreference        (Pad) /= 0 then   Unused := SwigType_del_reference        (Pad);
+      elsif SwigType_isrvalue_reference (Pad) /= 0 then   Unused := SwigType_del_rvalue_reference (Pad);
+      else
+         return null;
+      end if;
+
+      the_Array := standard_Array (Self, Pad);
+
+      if the_Array = null
+      then
+         return null;
+      end if;
+
+      declare
+         to_the_First : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Array)));
+      begin
+         Unused := SwigType_del_array   (to_the_First);
+         Unused := SwigType_add_pointer (to_the_First);
+
+         return Self.demand_c_Type_for (doh_swigType (to_the_First));
+      end;
+   end to_a_standard_Array;
 
 
 
@@ -491,6 +536,7 @@ is
          less_the_outermost_Scope'Access,
          of_the_C_Library        'Access,
          of_UTF_8                'Access,
+         to_a_standard_Array     'Access,
          with_what_it_points_to  'Access,
          as_the_Core_resolves_it 'Access,
          by_a_Name_with_Typedefs 'Access,

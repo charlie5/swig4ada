@@ -22,6 +22,11 @@ is
                                              or else SwigType_isrvalue_reference (the_swigType) /= 0;
    return_by_Pointer   : constant Boolean := SwigType_isPointer   (the_swigType) /= 0;
 
+   --  A 'std::array' which is returned by value is given through a pointer to it (see 'returns_by_Parameter').
+   --
+   returns_an_Array    : constant Boolean :=          not is_Constructor
+                                             and then not is_Destructor
+                                             and then returns_a_standard_Array (Self, the_Node);
 begin
    Self.current_c_Node := the_Node;
    locate (the_Node);
@@ -57,7 +62,7 @@ begin
       end;
    end if;
 
-   append (the_Parameters, Self.to_c_Parameters (parameter_List));
+   append (the_Parameters, Self.to_c_Parameters (parameter_List, through_the_Wrapper => True));
 
 
    --  The return type.
@@ -83,7 +88,11 @@ begin
          else
             strip_all_Qualifiers (doh_Item (the_swigType));
 
-            if         Self.accessor_member_Name /= ""
+            if returns_an_Array
+            then   -- Its type is not sought: the interface does not show it, and nothing is declared of it.
+               the_return_Type := Self.swig_type_Map_of_c_type.Element (+"void");
+
+            elsif      Self.accessor_member_Name /= ""
               and then SwigType_isArray (the_swigType) /= 0
             then   -- The function which returns a member which is an array returns a pointer to its first element.
                declare
@@ -109,7 +118,18 @@ begin
    --  has no pointer type: it is made with one, as 'demand_c_Type_for' makes a type which a pointer names, and the
    --  class takes that type over when it is declared.
    --
-   if         Self.in_cpp_Mode
+   if returns_an_Array
+   then
+      declare
+         result_Parameter : constant c_Parameter.view
+           := new_c_Parameter (the_Name => to_unbounded_String ("Result"),
+                               the_Type => Self.demand_c_Type_for (doh_swigType (to_Doh ("p." & String'(+doh_Item (the_swigType))))));
+      begin
+         result_Parameter.is_Pointer := True;
+         append (the_Parameters, result_Parameter);
+      end;
+
+   elsif      Self.in_cpp_Mode
      and then not is_Constructor
      and then not is_Destructor
      and then returns_a_cpp_constructed_Type (Self, the_Node)

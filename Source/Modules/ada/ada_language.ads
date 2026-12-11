@@ -405,7 +405,8 @@ private
                                                           is_Constructor : in Boolean := False;
                                                           is_Overriding  : in Boolean := False) return c_Function.view;
 
-   function  to_c_Parameters       (Self : access Item;   swig_Parameters : in doh_ParmList) return c_Parameter.Vector;
+   function  to_c_Parameters       (Self : access Item;   swig_Parameters     : in doh_ParmList;
+                                                          through_the_Wrapper : in Boolean     := False) return c_Parameter.Vector;
 
    procedure add_array_Bounds_to   (Self : access Item;   the_Variable    : in c_Variable.view;
                                                           from_swig_Type  : in doh_swigType);
