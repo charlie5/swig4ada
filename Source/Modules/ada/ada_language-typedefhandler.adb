@@ -271,6 +271,14 @@ begin
                                                             and then Self.swig_type_Map_of_c_type.contains (Plain)
                                                           then Self.swig_type_Map_of_c_type.Element (Plain)
                                                           else null);
+
+         --  The type of the C library which the typedef names in the namespace 'std' ('typedef std::size_t count_t;',
+         --  'typedef const std::int32_t* levels;'), which is the type itself, as 'demand_c_Type_for' has it (see
+         --  'c_library_Type'). (Until 2026-12-11 it was not asked here: the typedef was a structure which is declared
+         --  and not defined, and so was 'std::size_t' from then on, so that a member of it had no size which is
+         --  known, a constant of it no value, and a function which took one took an address.)
+         --
+         of_the_C_Library : constant c_Type.view      := c_library_Type (Self, Named => to_String (Plain));
          Pad              :          SwigType_Pointer with Unreferenced;
          use type C.int;
       begin
@@ -411,12 +419,15 @@ begin
             --
             --  Or a type which it names with a keyword or a qualifier.
             --
+            --  Or a type of the C library which it names in the namespace 'std'.
+            --
             if        Declared       /= null
               or else known_as_Plain /= null
               or else Self.swig_type_Map_of_c_type.contains (the_swig_Type)
               or else Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (the_swig_Type)))     -- 'std::basic_string<(char)>'.
               or else Self.known_in_another_template_Form (the_swig_Type) /= null
               or else Self.swig_type_Map_of_c_type.contains (resolved_Base)
+              or else of_the_C_Library /= null
             then
                dlog ("swig_type_Map_of_c_type.contains " & the_swig_Type);
                declare
@@ -430,7 +441,9 @@ begin
                                                            then  Self.swig_type_Map_of_c_type.Element (+as_a_standard_String (to_String (the_swig_Type)))
                                                            elsif Self.known_in_another_template_Form (the_swig_Type) /= null
                                                            then  Self.known_in_another_template_Form (the_swig_Type)
-                                                           else  Self.swig_type_Map_of_c_type.Element (resolved_Base));
+                                                           elsif Self.swig_type_Map_of_c_type.contains (resolved_Base)
+                                                           then  Self.swig_type_Map_of_c_type.Element (resolved_Base)
+                                                           else  of_the_C_Library);
                begin
                   if "_" & the_type_Name = the_swig_Type
                   then

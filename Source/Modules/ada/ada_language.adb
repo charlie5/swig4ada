@@ -762,6 +762,7 @@ is
    function  what_cannot_be_given       (Self : access Item;   the_Function : in Node_Pointer) return String;
    function  copies_what_cannot_be      (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean;
    procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
+   function  c_library_Type             (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Below, ahead of 'demand_c_Type_for'.)
 
    overriding
    function top (Self : access Item;
@@ -7354,6 +7355,50 @@ is
          end loop;
       end;
    end yield_the_Name;
+
+
+
+   function c_library_Type (Self : access Item;   Named              : in String;
+                                                  written_in_a_Class : in Boolean := False) return c_Type.view
+   --
+   --  The type which a name of the namespace 'std' stands for, where it is that of a type of the C library
+   --  ('std::size_t', 'std::int32_t', as the headers of C++ have them): the type itself, where that is a number which
+   --  the module knows, or one of the library's types of numbers (whose names end in '_t'). So is a pointer, a
+   --  reference or an array of one ('p.std::size_t'). Null for any other name. (Until 2026-11-25 such a type was not
+   --  known: yaml-cpp's 'ostream_wrapper' lost four of its members so.)
+   --
+   --  It is asked by whatever seeks a type by its name and makes one where none is known: 'demand_c_Type_for', and
+   --  the typedef handler, which makes a class that is declared and not defined of a name which nothing knows. (Until
+   --  2026-12-11 that handler did not ask: 'typedef std::size_t count_t;' was such a class, and so was 'std::size_t'
+   --  itself from then on, in every declaration of the module which named it.)
+   --
+   --  The core is told the same by the library, which gives each such name the typemaps of its type ('ada.swg'), so
+   --  that the function of the wrapper takes the number by value, as Ada gives it.
+   --
+   --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
+   --
+   is
+      function is_Known (Name : in String) return Boolean
+      is (         Self.swig_type_Map_of_c_type.contains (+Name)
+          and then (        written_in_a_Class
+                    or else not Self.member_Names.contains (+Name)));
+
+      First : constant Natural := ada.Strings.fixed.Index (Named, "std::");
+   begin
+      if         First /= 0
+        and then (        First = Named'First
+                  or else Named (First - 1) = '.')
+        and then ada.Strings.fixed.Index (Named (First + 5 .. Named'Last), "::") = 0
+        and then is_Known (Named (First + 5 .. Named'Last))
+        and then (        Self.swig_type_Map_of_c_type.Element (+Named (First + 5 .. Named'Last)).is_a_Number
+                  or else ada.Strings.fixed.Tail (Named, 2) = "_t")      -- 'ptrdiff_t', 'int32_t' ...
+        and then is_Known (Named (Named'First .. First - 1) & Named (First + 5 .. Named'Last))
+      then
+         return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. First - 1) & Named (First + 5 .. Named'Last)));
+      end if;
+
+      return null;
+   end c_library_Type;
 
 
 

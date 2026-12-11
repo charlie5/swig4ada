@@ -133,26 +133,12 @@ is
    function of_the_C_Library return c_Type.view
    --
    --  A type of the C library which is named in the namespace 'std' ('std::size_t', 'std::int32_t', as the C++
-   --  headers have them) is the type itself, where that is a number which the module knows, or one of the
-   --  library's types of numbers (whose names end in '_t'). (Until 2026-11-25
-   --  it was not known: yaml-cpp's 'ostream_wrapper' lost four of its members so.)
+   --  headers have them) is the type itself (see 'c_library_Type' of the module body, which the typedef handler asks
+   --  too).
    --
    is
-      First : constant Natural := ada.Strings.fixed.Index (the_Name, "std::");
    begin
-      if         First /= 0
-        and then (        First = the_Name'First
-                  or else the_Name (First - 1) = '.')
-        and then ada.Strings.fixed.Index (the_Name (First + 5 .. the_Name'Last), "::") = 0
-        and then is_Known (+the_Name (First + 5 .. the_Name'Last))
-        and then (        Self.swig_type_Map_of_c_type.Element (+the_Name (First + 5 .. the_Name'Last)).is_a_Number
-                  or else ada.Strings.fixed.Tail (the_Name, 2) = "_t")      -- 'ptrdiff_t', 'int32_t' ...
-        and then is_Known (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)))
-      then
-         return Self.swig_type_Map_of_c_type.Element (+(the_Name (the_Name'First .. First - 1) & the_Name (First + 5 .. the_Name'Last)));
-      end if;
-
-      return null;
+      return c_library_Type (Self, Named => the_Name, written_in_a_Class => written_in_a_Class);
    end of_the_C_Library;
 
 

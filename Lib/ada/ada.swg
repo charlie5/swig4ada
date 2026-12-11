@@ -338,6 +338,52 @@
 %typemap (in)                             char8_t *, char8_t [ANY], char8_t [], const char8_t &     %{ $1 = ($1_ltype) $input; %}
 %typemap (out)                            char8_t *, char8_t [ANY], char8_t [], const char8_t &     %{ $result = $1; %}
 
+// - and the integers of the size of an address. (Until 2026-12-11 they had no typemaps of their own, and were taken
+//   for a class, as a wide character had been.)
+
+%typemap (ctype)                          intptr_t             "intptr_t"
+%typemap (in)                             intptr_t             %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            intptr_t             %{ $result = $1; %}
+
+%typemap (ctype)                          uintptr_t            "uintptr_t"
+%typemap (in)                             uintptr_t            %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            uintptr_t            %{ $result = $1; %}
+
+
+
+// - a type of the C library which a header of C++ names in the namespace 'std' ('std::size_t', 'std::int32_t', as
+//   <cstddef> and <cstdint> have them) is the type itself to the Ada module, which passes it by value. The core
+//   knows these types by their typemaps alone, and not as typedefs, so it finds none for the name in 'std': each
+//   such name is given the typemaps of its type here. (Until 2026-12-11 it had none, and was taken for a class: the
+//   wrapper took a pointer to it, where Ada gives the number itself, also where a typedef of the interface names
+//   it.) Each type of the lists above whose name C++ lets a namespace hold is here, and a type which is added to
+//   them is added here too.
+//
+//   A type which a file declares by a typedef needs no such line ('time_t' of 'sys_types.i', 'int_least8_t' of
+//   'stdint.i'): a name which the namespace 'std' has not is sought by the core in the scope around it, where the
+//   typedef is. A pointer and a reference to a type which is named in 'std' are an address in the wrapper, as
+//   those to a class are, which is how Ada gives them.
+
+#ifdef __cplusplus
+
+%apply  size_t      { std::size_t    };
+%apply  ptrdiff_t   { std::ptrdiff_t };
+
+%apply  int8_t      { std::int8_t    };
+%apply  int16_t     { std::int16_t   };
+%apply  int32_t     { std::int32_t   };
+%apply  int64_t     { std::int64_t   };
+
+%apply  uint8_t     { std::uint8_t   };
+%apply  uint16_t    { std::uint16_t  };
+%apply  uint32_t    { std::uint32_t  };
+%apply  uint64_t    { std::uint64_t  };
+
+%apply  intptr_t    { std::intptr_t  };
+%apply  uintptr_t   { std::uintptr_t };
+
+#endif
+
 
 // tbd: use single typemap with multiple types
 //
