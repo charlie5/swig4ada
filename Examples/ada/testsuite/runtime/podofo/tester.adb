@@ -15,6 +15,7 @@ with
      podofo.PdfReference,
      podofo.Provider_of_Reference,
      podofo.PdfColor,
+     podofo.PdfColorSpaceFilterLab,
      podofo.PdfContent,
      podofo.Data,
      podofo.Rect,
@@ -349,6 +350,26 @@ begin
       check (         PdfColor.IsGrayScale  (PdfColor.ConvertToGrayScale (Red)) = Yes
              and then PdfColor.GetGrayScale (PdfColor.ConvertToGrayScale (Red)) in 0.29 .. 0.31,
                                                                     "and a colour is returned by value");
+   end;
+
+   --  A colour space of the library, which is constructed from a 'std::array' that its constructor takes by a
+   --  reference: a function takes such a reference as a pointer to the first of the elements. (Until 2026-12-11 a
+   --  function which takes or returns a 'std::array' was left out, as the interface does not show the type.)
+   --
+   declare
+      White   : aliased swig.double_Array           := [0.9505, 1.0, 1.089];
+      the_Lab : aliased PdfColorSpaceFilterLab.Item := PdfColorSpaceFilterLab.construct (White (0)'unchecked_Access);
+
+      Held    : swig.double_Array (0 .. 2) with Import, Address => the_Lab.storage_of_PdfColorSpaceFilterLab'Address;     -- Its white point, which is not public.
+   begin
+      check (         PdfColorSpaceFilterLab.GetType                (the_Lab'Access) = Lab
+             and then PdfColorSpaceFilterLab.GetColorComponentCount (the_Lab'Access) = 3,
+                                                                    "a colour space is constructed by Ada from a 'std::array', which its constructor takes by a reference");
+      check (         Held (0) = 0.9505
+             and then Held (1) = 1.0
+             and then Held (2) = 1.089,                             "and the library holds the numbers which it was given");
+
+      PdfColorSpaceFilterLab.destruct_0 (the_Lab);
    end;
 
    --  What a content stream holds is a structure, 'Data', which is nested in 'PdfContent' and hidden there by the member

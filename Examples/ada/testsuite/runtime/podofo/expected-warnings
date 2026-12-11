@@ -87,7 +87,6 @@ PdfXMPPacket.h: Warning 861: Unable to bind the type 'std::function<(f(r.q(const
 PdfInfo.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfDate)>', which is not known.
 PdfFontManager.h: Warning 861: Unable to bind the type 'std::unordered_map<(std::string,std::unique_ptr<(PoDoFo::PdfFont)>)>', which is not known.
 PdfPage.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::Rect)>', which is not known.
-PdfColorSpaceFilter.h: Warning 861: Unable to bind the type 'std::array<(double,3)>', which is not known.
 PdfFont.h: Warning 861: Unable to bind the type 'PoDoFo::PdfCIDToGIDMap', which is not known.
 PdfVariantStack.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariantStack::reverse_iterator', which is not known.
 PdfCharCodeMap.h: Warning 861: Unable to bind the type 'std::atomic<(p.PoDoFo::CodePointMapNode)>', which is not known.
@@ -121,7 +120,6 @@ PdfDate.h: Warning 861: Unable to bind the type 'std::chrono::seconds', which is
 StreamDevice.h: Warning 861: Unable to bind the type 'std::istream', which is not known.
 PdfDictionary.h: Warning 861: Unable to bind the type 'PoDoFo::PdfDictionary::iterator', which is not known.
 PdfSignerCms.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::chrono::seconds)>', which is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the type 'std::array<(double,4)>', which is not known.
 PdfNameTrees.h: Warning 861: Unable to bind the type 'a.PoDoFo::nullable<(std::unique_ptr<(PoDoFo::PdfNameTreeBase)>)>', which is not known.
 PdfDate.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::chrono::minutes)>', which is not known.
 PdfFontMetrics.h: Warning 861: Unable to bind the type 'std::vector<(unsigned char,std::allocator<(unsigned char)>)>', which is not known.
@@ -164,7 +162,6 @@ PdfTokenizer.h: Warning 861: Unable to bind the type 'PoDoFo::PdfTokenizer::Toke
 PdfMetadataStore.h: Warning 861: Unable to bind the type 'std::unordered_map<(PoDoFo::PdfAdditionalMetadata,PoDoFo::PdfString)>', which is not known.
 PdfAnnotation.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.q(const).PoDoFo::PdfColor)>', which is not known.
 PdfPageCollection.h: Warning 861: Unable to bind the type 'PoDoFo::PdfPageCollection::iterator', which is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the type 'std::array<(double,2)>', which is not known.
 PdfVariant.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariant::PrimitiveMember<(p.PoDoFo::PdfDictionary)>', which is not known.
 PdfVariant.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariant::PrimitiveMember<(double)>', which is not known.
 PdfFunctionDefinition.h: Warning 861: Unable to bind the type 'std::vector<(unsigned int,std::allocator<(unsigned int)>)>', which is not known.
@@ -172,7 +169,6 @@ PdfColorSpaceFilter.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r
 PdfExtGStateDefinition.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfRenderingIntent)>', which is not known.
 PdfArray.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(bool)>', which is not known.
 PdfContentStreamReader.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::PdfContentStreamReader::Input,std::allocator<(PoDoFo::PdfContentStreamReader::Input)>)>', which is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the type 'std::array<(bool,2)>', which is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.q(const).PoDoFo::PdfColorRaw)>', which is not known.
 PdfAnnotation_Types.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::unique_ptr<(PoDoFo::PdfFileSpec)>)>', which is not known.
 StreamDevice.h: Warning 861: Unable to bind the type 'std::ostream', which is not known.
@@ -286,7 +282,6 @@ PdfColorSpaceFilter.h: Warning 862: The member 'm_lookup' of class 'PdfColorSpac
 PdfColorSpaceFilter.h: Warning 861: Unable to bind the function 'construct' of class 'PdfColorSpaceFilterIndexed', as its type 'PoDoFo::charbuff' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
 PdfColorSpaceFilter.h: Warning 861: Unable to bind the function 'construct' of class 'PdfColorSpaceFilterLab', as one of its types is not known.
 PdfColorSpaceFilter.h: Warning 861: Unable to bind the function 'construct' of class 'PdfColorSpaceFilterLab', as one of its types is not known.
-PdfColorSpaceFilter.h: Warning 861: Unable to bind the function 'construct' of class 'PdfColorSpaceFilterLab', as one of its types is not known.
 PdfColorSpaceFilter.h: Warning 861: Unable to bind the function 'CreateSeparationNone' of class 'PdfColorSpaceFilterSeparation', as one of its types is not known.
 PdfColorSpaceFilter.h: Warning 861: Unable to bind the function 'CreateSeparationAll' of class 'PdfColorSpaceFilterSeparation', as one of its types is not known.
 PdfColorSpaceFilter.h: Warning 862: The member 'm_iccprofile' of class 'PdfColorSpaceFilterICCBased' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
@@ -330,8 +325,6 @@ PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of 
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfFunctionBasedShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfFunctionBasedShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfFunctionBasedShadingDefinition', as one of its types is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetDomain' of class 'PdfFunctionBasedShadingDefinition', as one of its types is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfAxialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfAxialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfAxialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfAxialShadingDefinition', as one of its types is not known.
@@ -339,9 +332,6 @@ PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of 
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfAxialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfAxialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetFunctions' of class 'PdfAxialShadingDefinition', as one of its types is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetCoords' of class 'PdfAxialShadingDefinition', as one of its types is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetExtend' of class 'PdfAxialShadingDefinition', as one of its types is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetDomain' of class 'PdfAxialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfRadialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfRadialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfRadialShadingDefinition', as one of its types is not known.
@@ -349,8 +339,6 @@ PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of 
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfRadialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfRadialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetFunctions' of class 'PdfRadialShadingDefinition', as one of its types is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetExtend' of class 'PdfRadialShadingDefinition', as one of its types is not known.
-PdfPatternDefinition.h: Warning 861: Unable to bind the function 'GetDomain' of class 'PdfRadialShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfFreeFormMeshShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfFreeFormMeshShadingDefinition', as one of its types is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the function 'construct' of class 'PdfFreeFormMeshShadingDefinition', as one of its types is not known.
@@ -600,7 +588,7 @@ example.i:1: Warning 862: The layout of class 'PoDoFo::PdfStitchingFunctionDefin
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfExtGStateDefinition' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfShadingDefinition' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFunctionBasedShadingDefinition' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
-example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAxialShadingDefinition' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
+example.i:1: Warning 862: The layout of class 'PoDoFo::PdfAxialShadingDefinition' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfRadialShadingDefinition' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfFreeFormMeshShadingDefinition' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfLatticeFormMeshShadingDefinition' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.

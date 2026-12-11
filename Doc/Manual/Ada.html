@@ -1276,6 +1276,8 @@ the object, which is so left as it was should the function raise.
 A class which can be neither copied nor moved, which C++17 lets a function return, has
 its object destructed first, and the function constructs its result there: should the
 function raise, the object is left destructed, and it must not be one of the arguments.
+A function which returns a <tt>std::array</tt> by value is bound as such a procedure too,
+whatever its elements are (see <a href="#Ada_stl">The C++ standard library</a>).
 </p>
 
 <H3><a name="Ada_inheritance">41.5.4 Inheritance</a></H3>
@@ -1959,9 +1961,64 @@ function, which gives a pointer to the first of its elements, through which they
 and written.
 A constant one is given its value where that is written with one pair of braces
 (<tt>= {10, 20}</tt>).
-A function which takes or returns a <tt>std::array</tt> is left out, with warning 861, as
-the interface does not show the type; and a member which is one of no elements is left out
-as any member of a type which is not known is.
+A member which is one of no elements is left out as any member of a type which is not known
+is.
+</p>
+
+<p>
+A function takes and returns a <tt>std::array</tt> as it would the array: a pointer or a
+reference to one is a pointer to the first of its elements, as a pointer to an array of C
+is.
+One which is passed by value is given by such a pointer too, and the function has its own
+copy, so that of the caller is left as it was.
+One which is returned by value is put where the caller says: the function is bound as a
+procedure with a last parameter <tt>Result</tt>, as one which returns a class that C++
+constructs is (see <a href="#Ada_results">Functions which return a class</a>), and the
+caller gives a pointer to the first of as many elements as the result has.
+</p>
+
+<div class="code"><pre>
+double                        first  (const std::array&lt;double, 3&gt;&amp; of);
+double                        total  (std::array&lt;double, 3&gt; of);
+std::array&lt;double, 3&gt;         made   ();
+const std::array&lt;double, 3&gt;&amp;  kept   ();
+</pre></div>
+
+<div class="targetlang"><pre>
+function  first (the_of : in swig.pointers.double_Pointer) return Interfaces.C.double;
+function  total (the_of : in swig.pointers.double_Pointer) return Interfaces.C.double;
+procedure made  (Result : in swig.pointers.double_Pointer);
+function  kept  return swig.pointers.double_Pointer;
+</pre></div>
+
+<div class="targetlang"><pre>
+declare
+   use swig.Pointers.c_double_Pointers;
+
+   the_Numbers : aliased swig.double_Array (0 .. 2);
+begin
+   made (the_Numbers (0)'unchecked_Access);
+
+   if        first (the_Numbers (0)'unchecked_Access) = 1.0
+     or else Value (kept, 3) = the_Numbers     -- The three numbers which C++ holds.
+   then
+      ...
+</pre></div>
+
+<p>
+The length is not part of the Ada type, so two forms of a function which differ in the length
+of such an array alone, or of which one takes the pointer itself
+(<tt>first (const double*)</tt>), are one profile to Ada: the first is bound, and SWIG
+leaves each later one out, with warning 516.
+A virtual function which takes one by a reference is called through the vtable, as any is;
+one which takes or returns one by value is called by its function of the wrapper, and Ada
+overrides it through the director of its class (see <a href="#Ada_directors">Directors</a>).
+Where a typedef of the interface names the instance, a pointer to it is a pointer to that
+typedef, a type of its own.
+Not bound, each with warning 861: a pointer to a function which takes or returns a
+<tt>std::array</tt> by value, as nothing stands between such a function and C++, which
+passes the object as it does a structure; and a pointer or a reference to one whose
+elements are instances in turn, as a pointer to an array of C is not bound.
 </p>
 
 <H2><a name="Ada_exceptions">41.7 Exceptions</a></H2>

@@ -2353,6 +2353,7 @@ begin
       run ("typed_constants");     -- Constants, literals and default arguments whose values depend on the types of C.
       run ("hidden_names");        -- Classes and an enumeration whose name a function, a variable or a member of their scope hides.
       run ("standard_arrays");     -- Members and variables which are a 'std::array', each bound as the array which it is laid out as.
+      run ("standard_array_functions");     -- Functions which take or return a 'std::array': by a pointer to its first element, and a result by a parameter.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
