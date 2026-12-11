@@ -857,7 +857,8 @@ A structure with bit-fields is given a full record representation clause, as GNA
 not place bit-fields as C does.
 A bit-field is a component of its type, of any integer type of C
 (<tt>uint32_t kind : 1;</tt>), with the range which its bits allow
-(<tt>kind : Interfaces.Unsigned_32 range 0 .. 1;</tt>).
+(<tt>kind : Interfaces.Unsigned_32 range 0 .. 1;</tt>), from zero where the type has no
+sign (<tt>uintptr_t low : 4;</tt> is <tt>low : swig.uintptr_t range 0 .. 15;</tt>).
 A structure or union with no name which is declared within another is given a type of
 its own, named <tt>&lt;outer&gt;_&lt;member&gt;</tt>.
 A member of it is of the type which its name stands for in the class that holds it: a

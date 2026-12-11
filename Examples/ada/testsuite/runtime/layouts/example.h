@@ -393,3 +393,83 @@ inline void             fill_fitted    (Fitted* f)            { f->shell = the_c
 inline int              size_of_fitted ()                     { return (int) sizeof (Fitted); }
 inline int              casing_thick   (casing c)             { return c->thick; }
 inline int              lining_soft    (struct lining_s* l)   { return l->soft; }
+
+
+/* The integers of the size of an address, in classes whose layout the tool works out: as bit-fields, in a class which
+   is derived from one with virtual functions, and in one whose base has a tail which it uses. (Until 2026-12-11 the
+   size of 'intptr_t' and of 'uintptr_t' was not known where a layout is worked out, and each of these was a class
+   which C++ alone makes.) */
+
+struct Reach
+{
+  uintptr_t   low   : 4;
+  intptr_t    mid   : 5;
+  uintptr_t   high  : 40;
+  int         after;
+};
+
+inline void  fill_reach    (Reach* r)         { r->low = 15;   r->mid = -16;   r->high = 0xFFFFFFFFFFull;   r->after = 9; }
+inline long  reach_sum     (const Reach* r)   { return (long) r->low + (long) r->mid + (long) (r->high >> 36) + r->after; }
+inline int   size_of_reach ()                 { return (int) sizeof (Reach); }
+
+struct Rooted              { virtual ~Rooted () {}   virtual int depth () const   { return 1; }   int base; };
+struct Spanning : Rooted   { intptr_t back;   char c;   uintptr_t forth;   char d;   Spanning () : back (-3), c ('c'), forth (4), d ('d')   {} };
+
+struct Tailed              { Tailed () : at (7), c ('a')   {}   uintptr_t at;   char c; };
+struct Trailing : Tailed   { char d;   intptr_t behind;   Trailing () : d ('d'), behind (-9)   {} };
+
+inline int   size_of_spanning ()                     { return (int) sizeof (Spanning); }
+inline int   size_of_trailing ()                     { return (int) sizeof (Trailing); }
+inline long  spanning_sum     (const Spanning* s)    { return (long) s->back + (long) s->forth + s->c + s->d; }
+inline long  trailing_sum     (const Trailing* t)    { return (long) t->at + (long) t->behind + t->c + t->d; }
+
+
+/* A member of each number of C and of its library, in a class whose layout the tool works out (its base has a tail,
+   which it uses). The tool knows the size of each by a table of its own, which the check of the layout in the wrapper
+   holds against the compiler here: a number which the table has not, or has wrongly, fails this case. */
+
+#include <cstddef>
+
+struct Every : Tailed
+{
+  bool                b;
+  short               s;
+  char                c;
+  int                 i;
+  signed char         sc;
+  long                l;
+  unsigned char       uc;
+  long long           ll;
+  wchar_t             w;
+  char16_t            c16;
+  char32_t            c32;
+  unsigned short      us;
+  unsigned            u;
+  unsigned long       ul;
+  unsigned long long  ull;
+  float               f;
+  double              d;
+  long double         ld;
+  int8_t              i8;
+  size_t              z;
+  int16_t             i16;
+  ptrdiff_t           p;
+  int32_t             i32;
+  int64_t             i64;
+  uint8_t             u8;
+  uint64_t            u64;
+  uint16_t            u16;
+  intptr_t            ip;
+  uint32_t            u32;
+  uintptr_t           up;
+  char                last;
+
+  Every () : b (true), s (2), c ('c'), i (4), sc (5), l (6), uc (7), ll (8), w (L'w'), c16 (u'x'), c32 (U'y'), us (12), u (13),
+             ul (14), ull (15), f (1.5f), d (2.5), ld (3.5L), i8 (-8), z (20), i16 (-16), p (-22), i32 (-32), i64 (-64),
+             u8 (8), u64 (64), u16 (16), ip (-28), u32 (32), up (30), last ('z')   {}
+};
+
+inline int   size_of_every ()                  { return (int) sizeof (Every); }
+inline long  every_sum     (const Every* e)    { return (long) e->s + e->i + e->sc + e->l + e->uc + (long) e->ll + e->us + e->u + (long) e->ul + (long) e->ull
+                                                      + e->i8 + (long) e->z + e->i16 + (long) e->p + e->i32 + (long) e->i64 + e->u8 + (long) e->u64 + e->u16
+                                                      + (long) e->ip + e->u32 + (long) e->up; }

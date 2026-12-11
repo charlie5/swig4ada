@@ -29,6 +29,10 @@ with
      layouts.Dial,
      layouts.Fitted,
      layouts.casing,
+     layouts.Reach,
+     layouts.Spanning,
+     layouts.Trailing,
+     layouts.Every,
      layouts.Pointers,
 
      System,
@@ -435,6 +439,79 @@ begin
       check (lining_soft (Standard.layouts.Pointers.lining_s_Pointer (the_Fitted.inner)) = 8 and lining_soft (the_lining) = 8,
                                                                    "and so is one of a structure which is named by its keyword alone");
    end members_which_are_Handles;
+
+   integers_of_the_Size_of_an_Address :
+   declare
+      use type swig.intptr_t,
+               swig.uintptr_t,
+               interfaces.C.long;
+
+      the_Reach    : aliased Reach.Item;
+      the_Spanning : aliased Spanning.Item := Spanning.construct;
+      the_Trailing : aliased Trailing.Item := Trailing.construct;
+   begin
+      --  The layout of each of these is worked out by the tool, which must then know the size of each member. (Until
+      --  2026-12-11 it did not know that of an 'intptr_t' or a 'uintptr_t', and each was a class which C++ alone
+      --  makes: Ada could declare no object of it, and read no member.)
+      --
+      fill_reach (the_Reach'unchecked_Access);
+
+      check (bytes (Reach.Item'Size) = size_of_reach,              "a structure with bit-fields of 'uintptr_t' and 'intptr_t' has the size of C");
+      check (the_Reach.low = 15 and the_Reach.mid = -16,           "Ada reads one of 'uintptr_t' which is all ones, with no sign, and one of 'intptr_t' which is its least");
+      check (the_Reach.high = 16#FF_FFFF_FFFF#,                    "one of forty bits holds what an 'int' does not");
+      check (the_Reach.after = 9,                                  "and the member after them is in its place");
+
+      the_Reach.mid  := 7;
+      the_Reach.high := 16#30_0000_0000#;
+      check (reach_sum (the_Reach'unchecked_Access) = 15 + 7 + 3 + 9,
+                                                                   "C reads what Ada wrote into them");
+
+      check (Spanning.Item'Object_Size / 8 = Integer (size_of_spanning),
+                                                                   "a class which is derived from one with virtual functions, with members of both, is one which Ada declares, of the size of C++");
+      check (Spanning.back (the_Spanning'Access) = -3 and Spanning.forth (the_Spanning'Access) = 4,
+                                                                   "whose members are what its constructor set");
+      Spanning.set_back (the_Spanning, -40);
+      check (spanning_sum (the_Spanning'unchecked_Access) = -40 + 4 + Character'Pos ('c') + Character'Pos ('d'),
+                                                                   "and C++ reads what Ada wrote");
+
+      check (Trailing.Item'Object_Size / 8 = Integer (size_of_trailing),
+                                                                   "a class whose base ends in a 'uintptr_t' and a tail which it uses has the size of C++");
+      check (the_Trailing.d = 'd' and the_Trailing.behind = -9,    "its members are where C++ has them: one in the tail, and an 'intptr_t' after it");
+      the_Trailing.behind := -90;
+      check (trailing_sum (the_Trailing'unchecked_Access) = 7 - 90 + Character'Pos ('a') + Character'Pos ('d'),
+                                                                   "and C++ reads what Ada wrote, with the base as its constructor made it");
+
+      Spanning.destruct_0 (the_Spanning);
+   end integers_of_the_Size_of_an_Address;
+
+   a_member_of_each_Number :
+   declare
+      use type interfaces.C.long,
+               interfaces.C.double,
+               interfaces.C.long_double,
+               interfaces.Integer_64,
+               swig.intptr_t,
+               swig.uintptr_t;
+
+      the_Every : aliased Every.Item := Every.construct;
+   begin
+      --  The class is laid out by the tool, from the size which it has for each number, and the wrapper holds each
+      --  place against the compiler: it does not compile where one differs.
+      --
+      check (Every.Item'Object_Size / 8 = Integer (size_of_every), "a class with a member of each number of C and of its library has the size of C++");
+      check (         the_Every.c    = 'c'
+             and then the_Every.d    = 2.5
+             and then the_Every.ld   = 3.5
+             and then the_Every.i64  = -64
+             and then the_Every.ip   = -28
+             and then the_Every.up   = 30
+             and then the_Every.last = 'z',                        "its members are where C++ has them, from the first to the last");
+
+      the_Every.ip := -128;
+      the_Every.up := 130;
+      check (every_sum (the_Every'unchecked_Access) = 2 + 4 + 5 + 6 + 7 + 8 + 12 + 13 + 14 + 15 - 8 + 20 - 16 - 22 - 32 - 64 + 8 + 64 + 16 - 128 + 32 + 130,
+                                                                   "and C++ reads what Ada wrote into two of them, among the others");
+   end a_member_of_each_Number;
 
    finish;
 end Tester;

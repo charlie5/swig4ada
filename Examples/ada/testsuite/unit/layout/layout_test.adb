@@ -495,5 +495,37 @@ begin
       check (not laid_Out (the_Vague, no_Places, Size, Alignment, data_Size), "a member of an array type of no given length has no size which is known");
    end an_array_type_with_bounds_of_its_own;
 
+   integers_of_the_size_of_an_Address :     -- struct { uintptr_t low : 4;  intptr_t mid : 5;  uintptr_t high : 40;  int after; }
+   declare                                  -- struct { char c;  intptr_t back;  char d;  uintptr_t forth; }
+      Swig_p     : constant ada_Package.view := ada_Package.new_ada_Package ("swig", Parent => Standard_p,   is_Core => True);
+      intptr_t   : constant ada_Type.view    := Integers.new_Item (Swig_p, +"intptr_t") .all'Access;
+      uintptr_t  : constant ada_Type.view    := Integers.new_Item (Swig_p, +"uintptr_t").all'Access;
+
+      the_Reach  : constant Records.view := new_Record ("Reach");
+      the_Span   : constant Records.view := new_Record ("Span");
+      the_Places : component_Places (1 .. 4);
+   begin
+      add (the_Reach, "low",   uintptr_t, Bits => 4);
+      add (the_Reach, "mid",   intptr_t,  Bits => 5);
+      add (the_Reach, "high",  uintptr_t, Bits => 40);
+      add (the_Reach, "after", Int);
+
+      --  (Until 2026-12-11 the size of neither type was known, and no class with a member of one was laid out.)
+      --
+      check (laid_Out (the_Reach, the_Places, Size, Alignment, data_Size),    "a structure with bit-fields of the integers of the size of an address is laid out");
+      check (the_Places (1).First = 0 and the_Places (2).First = 4,           "the bit-fields follow one another");
+      check (the_Places (3).First = 9 and the_Places (3).Size = 40,           "one of forty bits is within the unit of its type, which is of 64");
+      check (the_Places (4).First = 64 and Size = 128 and Alignment = 64,     "and the structure is aligned as an address is");
+
+      add (the_Span, "c",     Char);
+      add (the_Span, "back",  intptr_t);
+      add (the_Span, "d",     Char);
+      add (the_Span, "forth", uintptr_t);
+
+      check (laid_Out (the_Span, the_Places, Size, Alignment, data_Size),     "a structure with members of them is laid out");
+      check (the_Places (2).First = 64 and the_Places (2).Size = 64,          "an 'intptr_t' is of the size of an address, and aligned to it");
+      check (the_Places (4).First = 192 and Size = 256,                       "as is a 'uintptr_t'");
+   end integers_of_the_size_of_an_Address;
+
    finish;
 end layout_Test;
