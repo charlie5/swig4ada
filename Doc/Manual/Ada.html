@@ -682,7 +682,11 @@ A value which leaves out the braces of a row, as C allows, fills the rows in ord
 <tt>const int Grid[2][2] = {1, 2, 3, 4};</tt> has the value <tt>((1, 2), (3, 4))</tt>, and
 <tt>{ {1, 2}, 3, 4, 5}</tt> of an array <tt>[2][3]</tt> the value
 <tt>((1, 2, others =&gt; 0), (3, 4, 5))</tt>.
+A number may be in braces of its own (<tt>{ {1}, {2} }</tt> of two numbers).
 A value which holds strings in braces is not worked out, and the array is left out.
+A constant which is written with braces and no equals sign
+(<tt>const int Sizes[] {1, 2, 3};</tt>, <tt>const int Size {3};</tt>) has no value which
+SWIG keeps, and is left out with a warning too.
 A constant which a typedef of an array declares has its value too, of the type of that
 typedef: <tt>typedef double Triple [3];  const Triple Origin = {1, 2, 3};</tt> is
 <tt>Origin : aliased constant Triple := (1.0, 2.0, 3.0);</tt>.
@@ -1960,8 +1964,12 @@ In a class whose members are reached by functions (one which is derived from a c
 virtual functions, see <a href="#Ada_inheritance">Inheritance</a>) such a member has one
 function, which gives a pointer to the first of its elements, through which they are read
 and written.
-A constant one is given its value where that is written with one pair of braces
-(<tt>= {10, 20}</tt>).
+A constant one is given its value, whichever braces that is written with: a
+<tt>std::array</tt> is a structure which holds its array, so its value may have a pair of
+braces for each (<tt>= {{10, 20}}</tt>) or one pair (<tt>= {10, 20}</tt>), and one whose
+elements are instances in turn may leave out the braces of any of them
+(<tt>= {{ {1, 2, 3}, {4, 5, 6} }}</tt>), as C++ allows.
+An element which the value does not give is zero.
 A member which is one of no elements is left out as any member of a type which is not known
 is.
 </p>
