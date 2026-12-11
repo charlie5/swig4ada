@@ -463,6 +463,11 @@ begin
       check (fits (to_Value (+60000, an_int), an_unsigned_short),                                              "a type holds a value which is within it");
       check (not fits (to_Value (+60000, an_int), a_short),                                                    "and not one which is beyond it");
       check (not fits (to_Value (+(-1), an_int), an_unsigned_int),                                             "nor does an unsigned type hold a negative one");
+      check (holds (an_int, +2147483647) and then not holds (an_int, +2147483648),                             "a type holds an integer which is within it, and none beyond it");
+      check (holds (an_unsigned_int, +4294967295) and then not holds (an_unsigned_int, +(-1)),                 "an unsigned one holds none below zero");
+      check (         holds (an_unsigned_long, discrete."*" (+4294967296, +2147483648))
+             and then not holds (a_long, discrete."*" (+4294967296, +2147483648)),                             "one beyond 63 bits is held by the unsigned type alone");
+      check (not holds (an_unsigned_long_long, discrete."*" (+4294967296, +4294967296)),                       "and one beyond 64 by none");
       check (Image (to_Value (+3)) = "3" and then to_Value (+3).its_Type = an_int,                             "a literal of an enumeration is an int where that holds it");
       check (to_Value (+4294967295).its_Type = an_unsigned_int,                                                "and of the first type which does otherwise");
       check (standard_Type ("unsigned long int").its_Type = an_unsigned_long,                                  "a type of C is known by its words");

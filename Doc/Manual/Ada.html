@@ -815,6 +815,11 @@ library (<tt>enum class Small : std::uint8_t</tt>, which is <tt>for Small'Size u
 by a typedef, or as a character type (<tt>char8_t</tt>, <tt>char16_t</tt>).
 One whose underlying type is not known is taken to be of the size of an <tt>int</tt>, with
 warning 862.
+One which names no underlying type is of the size which the compiler gives it for its
+literals: that of an <tt>int</tt>, or eight bytes where neither an <tt>int</tt> nor an
+<tt>unsigned</tt> holds them all (<tt>enum Reach { near = 1, far = 5000000000 };</tt> is
+<tt>for Reach'Size use 64;</tt>).
+An enumeration of eight bytes is passed to a function, and returned by one, at that width.
 A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t;</tt> is
 <tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
 A typedef of a number is a subtype likewise, whether or not it is constant (<tt>typedef const

@@ -451,3 +451,101 @@ inline By_uint8   sized_other        (By_uint8 given)      { return given == By_
 inline By_int16   sized_negated      (By_int16 given)      { return given == By_int16::i16_low ? By_int16::i16_high : By_int16::i16_low; }
 inline int        sized_variable_is  ()                    { return (int) a_sized_variable; }
 inline int        sized_row_sum      ()                    { return (int) sized_row [0] + (int) sized_row [1] + (int) sized_row [2]; }
+
+
+/* An enumeration of eight bytes is taken and returned by the wrapper as a number of eight bytes. (Until 2026-12-11 it
+   was taken and returned as an 'int', as any other enumeration is: 'i64_high', which is 5000000000, reached C++ as
+   705032704, and what was returned was no literal of the enumeration.) Each function gives the other literal for the
+   one which it is given, and what it is given where that is neither. */
+
+enum       By_old64        : long long       { old64_low = -5000000000,  old64_high = 5000000000 };             /* One which is not scoped. */
+typedef    By_int64        far_t;
+typedef enum : long                          { named_low = -1,           named_high = 5000000000 } By_named64;  /* One which a typedef names. */
+namespace sized            { enum class Distant : std::int64_t { distant_low = -1, distant_high = 5000000000 }; }
+
+enum class By_ahead64      : long;                                                                              /* One which is declared ahead, */
+inline long long           far_ahead_number (By_ahead64 given)       { return (long long) given; }              /* and taken before it is defined. */
+By_ahead64                 far_ahead_of     (long long given);
+enum class By_ahead64      : long            { ahead64_low = -1,         ahead64_high = 5000000000 };
+inline By_ahead64          far_ahead_of     (long long given)        { return (By_ahead64) given; }
+
+/* One which names no underlying type is of the size which the compiler gives it for its literals: eight bytes where
+   neither an 'int' nor an 'unsigned' holds them all. (Until 2026-12-11 the tool took each to be of four bytes: the
+   record of 'Grown_holder' did not pass the check of its layout, and a function took and returned one as an 'int'.) */
+
+enum       Grown           { grown_low  = 1,            grown_high  = 5000000000 };                             /* Of eight bytes, with no sign. */
+enum       Grown_signed    { signed_low = -5000000000,  signed_high = 1 };                                      /* Of eight, with one. */
+enum       Grown_mixed     { mixed_low  = -1,           mixed_high  = 4000000000 };                             /* Of eight, as it has a sign. */
+enum       Stays           { stays_low  = 1,            stays_high  = 4000000000 };                             /* Of four, with no sign. */
+typedef enum                                 { gnamed_low = -1,          gnamed_high = 5000000000 } Grown_named;
+
+struct Grown_holder        { char before;   Grown a;   char between;   Grown_mixed b;   Stays c;   Grown_signed d;   char after; };
+
+inline void  grown_fill    (Grown_holder* x)
+{
+  x->before = 'p';   x->a = grown_high;   x->between = 'q';   x->b = mixed_high;   x->c = stays_high;   x->d = signed_low;   x->after = 'r';
+}
+
+inline bool  grown_is_low  (const Grown_holder* x)
+{
+  return    x->before == 's'   && x->a == grown_low   && x->between == 't'   && x->b == mixed_low   && x->c == stays_low
+         && x->d == signed_high                       && x->after   == 'u';
+}
+
+BITS_OF (By_old64)     BITS_OF (By_named64)   BITS_OF (By_ahead64)   BITS_OF (Grown)        BITS_OF (Grown_signed)
+BITS_OF (Grown_mixed)  BITS_OF (Stays)        BITS_OF (Grown_named)
+
+inline int   bits_of_Distant  ()                                     { return (int) (sizeof (sized::Distant) * 8); }
+
+struct Far_user
+{
+  enum class Reach : long  { reach_low = -1, reach_high = 5000000000 };                                         /* One of a class. */
+
+  Reach          held;
+
+  Far_user (Reach start) : held (start)                               {}
+  Reach          get       () const                                   { return held; }
+  void           set       (Reach now)                                { held = now; }
+  static Reach   other     (Reach given)                              { return given == Reach::reach_low ? Reach::reach_high : given == Reach::reach_high ? Reach::reach_low : given; }
+};
+
+inline int   bits_of_Reach    ()                                     { return (int) (sizeof (Far_user::Reach) * 8); }
+
+#define FAR_OTHER(Type, name, low, high)   inline Type name (Type given) { return given == low ? high : given == high ? low : given; }
+
+FAR_OTHER (By_int64,        far_other,          By_int64::i64_low,             By_int64::i64_high)
+FAR_OTHER (By_uint64,       far_other_u,        By_uint64::u64_low,            By_uint64::u64_high)
+FAR_OTHER (By_size,         far_other_size,     By_size::size_low,             By_size::size_high)
+FAR_OTHER (By_named64,      far_other_named,    named_low,                     named_high)
+FAR_OTHER (far_t,           far_other_typed,    By_int64::i64_low,             By_int64::i64_high)             /* Through a typedef. */
+FAR_OTHER (sized::Distant,  far_other_distant,  sized::Distant::distant_low,   sized::Distant::distant_high)
+FAR_OTHER (By_ahead64,      far_other_ahead,    By_ahead64::ahead64_low,       By_ahead64::ahead64_high)
+FAR_OTHER (Grown,           grown_other,        grown_low,                     grown_high)
+FAR_OTHER (Grown_signed,    grown_other_signed, signed_low,                    signed_high)
+FAR_OTHER (Grown_mixed,     grown_other_mixed,  mixed_low,                     mixed_high)
+FAR_OTHER (Grown_named,     grown_other_named,  gnamed_low,                    gnamed_high)
+FAR_OTHER (Stays,           stays_other,        stays_low,                     stays_high)
+
+inline By_old64             far_other_old       (enum By_old64 given)                             { return given == old64_low ? old64_high : given == old64_high ? old64_low : given; }     /* Written with its keyword. */
+inline long long            far_number          (By_int64 given)                                  { return (long long) given; }
+inline By_int64             far_of              (long long given)                                 { return (By_int64) given; }
+inline unsigned long long   far_number_u        (By_uint64 given)                                 { return (unsigned long long) given; }
+inline unsigned long long   grown_number        (Grown given)                                     { return (unsigned long long) given; }
+inline long long            grown_mixed_number  (Grown_mixed given)                               { return (long long) given; }
+inline By_int64             far_default         (By_int64 given = By_int64::i64_high)             { return given; }
+inline long long            far_sum             (By_int64 first, int between, By_int64 second)    { return (long long) first + between + (long long) second; }
+
+/* A virtual function which takes and returns one, and a function of Ada which C++ calls with one. */
+
+struct Far_seer
+{
+  virtual By_int64   seen    (By_int64 given)                         { return given; }
+  virtual By_uint64  seen_u  (By_uint64 given)                        { return given; }
+  virtual ~Far_seer  ()                                               {}
+};
+
+typedef By_int64            (*far_callback)     (By_int64);
+
+inline By_int64             far_seen            (Far_seer* seer, By_int64 given)                  { return seer->seen (given); }
+inline By_uint64            far_seen_u          (Far_seer* seer, By_uint64 given)                 { return seer->seen_u (given); }
+inline By_int64             far_called          (far_callback call, By_int64 given)               { return call (given); }

@@ -5,6 +5,11 @@ with
      constants.Sprocket,
      constants.Ahead_holder,
      constants.Sized_holder,
+     constants.Grown_holder,
+     constants.Far_user,
+     constants.Far_seer,
+
+     Seers,
 
      swig,
      interfaces.C.Strings,
@@ -24,6 +29,7 @@ is
        Checks;
 
    use type swig.bool,
+            swig.unsigned_long_Long,
             Limits.Kind;
 
    True : constant swig.bool := swig.bool'Val (1);
@@ -165,6 +171,104 @@ begin
       check (sized_negated (i16_low) = i16_high and sized_negated (i16_high) = i16_low,
                                                                     "and so is one of two bytes with a sign");
    end sized_enumerations;
+
+   wide_enumerations :
+   declare
+      use type Far_user.Reach;
+
+      the_Holder : aliased Grown_holder.Item;
+      the_User   : aliased Far_user.Item := Far_user.construct (Far_user.reach_high);
+      the_Plain  : aliased Far_seer.Item := Far_seer.construct;
+      the_Seer   : aliased Seers.Item    := (Far_seer.construct with Calls => 0);
+   begin
+      --  (Until 2026-12-11 the wrapper took and returned every enumeration as an 'int': 'i64_high' reached C++ as
+      --  705032704, and what was returned for it was no literal.)
+      --
+      check (far_number (i64_high) = 5_000_000_000 and far_number (i64_low) = -1,
+                                                                    "C++ is given a literal of eight bytes which is beyond an 'int', and one below zero");
+      check (far_of (5_000_000_000) = i64_high and far_of (-1) = i64_low,
+                                                                    "and returns each");
+      check (far_other (i64_low) = i64_high and far_other (i64_high) = i64_low,
+                                                                    "one is passed and returned");
+      check (    far_other_u (u64_low)      = u64_high  and far_other_u (u64_high)      = u64_low
+             and far_other_size (size_low)  = size_high and far_other_size (size_high)  = size_low
+             and far_number_u (u64_high)    = 5_000_000_000,
+                                                                    "one with no sign, and one of 'std::size_t'");
+      check (far_other_old (old64_low) = old64_high and far_other_old (old64_high) = old64_low,
+                                                                    "one which is not scoped, where it is written with its keyword");
+      check (    far_other_named (named_low) = named_high and far_other_named (named_high) = named_low
+             and far_other_typed (i64_low)   = i64_high   and far_other_typed (i64_high)   = i64_low,
+                                                                    "one which a typedef names, and one through a typedef");
+      check (far_other_distant (distant_low) = distant_high and far_other_distant (distant_high) = distant_low,
+                                                                    "one of a namespace");
+      check (    far_ahead_number (ahead64_high) = 5_000_000_000   and far_ahead_of (5_000_000_000)  = ahead64_high
+             and far_other_ahead (ahead64_high)  = ahead64_low     and far_other_ahead (ahead64_low) = ahead64_high,
+                                                                    "one which a function takes ahead of its definition");
+      check (far_default = i64_high and far_default (i64_low) = i64_low,
+                                                                    "one which has a default");
+      check (far_sum (i64_high, 7, i64_low) = 5_000_000_006,        "and two among other parameters");
+
+      check (Far_user.get (the_User) = Far_user.reach_high and the_User.held = Far_user.reach_high,
+                                                                    "a constructor takes one of its class");
+      Far_user.set (the_User, Far_user.reach_low);
+      check (the_User.held = Far_user.reach_low and Far_user.get (the_User) = Far_user.reach_low,
+                                                                    "a member function takes one, and one returns it");
+      check (    Far_user.other (Far_user.reach_low)  = Far_user.reach_high
+             and Far_user.other (Far_user.reach_high) = Far_user.reach_low,
+                                                                    "and so does a static one");
+
+      check (    bits_of_By_old64   = By_old64'Object_Size     and bits_of_By_named64 = By_named64'Object_Size
+             and bits_of_By_ahead64 = By_ahead64'Object_Size   and bits_of_Distant    = Distant'Object_Size
+             and bits_of_Reach      = Far_user.Reach'Object_Size
+             and By_ahead64'Object_Size = 64,                       "each is of the size which the compiler gives it");
+
+      --  (Until 2026-12-11 one which names no underlying type was of four bytes to the tool, whatever its literals:
+      --  the record of 'Grown_holder' did not pass the check of its layout, and 'grown_high' was cut as 'i64_high' was.)
+      --
+      check (    bits_of_Grown        = Grown'Object_Size          and bits_of_Grown_signed = Grown_signed'Object_Size
+             and bits_of_Grown_mixed  = Grown_mixed'Object_Size    and bits_of_Grown_named  = Grown_named'Object_Size
+             and Grown'Object_Size    = 64,
+                                                                    "one which names no underlying type is of eight bytes where an 'int' does not hold its literals");
+      check (bits_of_Stays = Stays'Object_Size and Stays'Object_Size = 32,
+                                                                    "and of four where an 'unsigned' holds them");
+      check (    grown_number (grown_high) = 5_000_000_000
+             and grown_other (grown_low)   = grown_high and grown_other (grown_high) = grown_low,
+                                                                    "such a one is passed and returned");
+      check (grown_other_signed (signed_low) = signed_high and grown_other_signed (signed_high) = signed_low,
+                                                                    "one with a literal below what an 'int' holds");
+      check (    grown_mixed_number (mixed_high) = 4_000_000_000 and grown_mixed_number (mixed_low) = -1
+             and grown_other_mixed (mixed_low)   = mixed_high    and grown_other_mixed (mixed_high) = mixed_low,
+                                                                    "one which has a sign and a literal beyond an 'int'");
+      check (grown_other_named (gnamed_low) = gnamed_high and grown_other_named (gnamed_high) = gnamed_low,
+                                                                    "one which a typedef names");
+      check (stays_other (stays_low) = stays_high and stays_other (stays_high) = stays_low,
+                                                                    "and one of four bytes with no sign");
+
+      grown_fill (the_Holder'unchecked_Access);
+      check (    the_Holder.before = 'p' and the_Holder.a = grown_high and the_Holder.between = 'q'
+             and the_Holder.b = mixed_high and the_Holder.c = stays_high and the_Holder.d = signed_low
+             and the_Holder.after = 'r',                            "Ada reads the members of a structure which holds them");
+
+      the_Holder := (before => 's',   a => grown_low,   between => 't',   b => mixed_low,   c => stays_low,
+                     d      => signed_high,             after   => 'u');
+      check (grown_is_low (the_Holder'unchecked_Access) /= 0,       "and C++ reads what Ada wrote to each");
+
+      check (    Far_seer.seen (the_Plain'Access, i64_high)       = i64_high
+             and far_seen      (the_Plain'unchecked_Access, i64_low) = i64_low,
+                                                                    "a virtual function takes and returns one");
+      check (         far_seen (the_Seer'unchecked_Access, i64_high) = i64_low
+             and then far_seen (the_Seer'unchecked_Access, i64_low)  = i64_high
+             and then the_Seer.Calls = 2,                           "C++ calls an override of Ada with one");
+      check (         far_seen_u (the_Seer'unchecked_Access, u64_high) = u64_low
+             and then far_seen_u (the_Seer'unchecked_Access, u64_low)  = u64_high
+             and then the_Seer.Calls = 4,                           "and with one which has no sign");
+      check (    far_called (Seers.other_far'Access, i64_high) = i64_low
+             and far_called (Seers.other_far'Access, i64_low)  = i64_high,
+                                                                    "and a function of Ada");
+
+      Far_seer.destruct_0 (the_Plain);
+      Far_seer.destruct_0 (Far_seer.Item (the_Seer));
+   end wide_enumerations;
 
    nested :
    begin
