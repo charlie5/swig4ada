@@ -554,7 +554,7 @@ is
          return +oct_Image (the_Value);
 
       else
-         return +Image (the_Value);
+         return +integer_Image (Self, the_Value, of_Type => the_Type);     -- Which may be below zero.
       end if;
    end as_written_in_Ada;
 

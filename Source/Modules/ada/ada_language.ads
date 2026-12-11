@@ -190,6 +190,14 @@ private
    --  it gathers the declarations, and the Ada model names the type later, so the source generator puts it in.
 
 
+   the_position_Marker : constant String := "$type'by_position";
+   --
+   --  What stands, in a number below zero of a type whose operators a spec does not see, for the name of that type
+   --  and the attribute which gives a value of it by its position ('interfaces.Integer_64'Val'): see 'integer_Image'
+   --  of the body. The source generator puts in the name by which the declaration of the value names the type, so
+   --  that the spec which sees the one sees the other.
+
+
 
    ------------------
    --- namespace_Sets

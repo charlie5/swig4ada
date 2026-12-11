@@ -453,6 +453,21 @@ is
 
 
 
+   function by_Position (the_Value : in unbounded_String;   of_Type : in String) return String
+   --
+   --  A value with the type of its numbers named: a number below zero of a type whose operators the spec does not
+   --  see is written by its position ('integer_Image' of the module), and 'the_position_Marker' stands in it for the
+   --  name of the type, as the declaration of the value names it, and the attribute.
+   --
+   is
+      the_Text : unbounded_String := the_Value;
+   begin
+      replace_All (the_Text, the_position_Marker, of_Type & "'Val");
+      return to_String (the_Text);
+   end by_Position;
+
+
+
    function is_Fitted (the_Record : in ada_Type.composite.a_record.view) return Boolean
    --
    --  True for a type extension whose record is written to be of the size of its class (see 'ada_Layout.fits_its_Class').
@@ -1553,6 +1568,7 @@ is
 
                   Type_is_from_limited_With : constant Boolean := context_Package.Context.limited_Withs (parameter_type_Package);
                   limited_Pointer_base_Type : ada_Type.view;
+                  type_First                : Positive;     -- Where the type of the parameter begins, in what is written.
                   is_an_Address             : constant Boolean := is_an_Address_in (context_Package, the_Parameter.my_Type);
 
                   is_the_self_Parameter : Boolean;
@@ -1651,6 +1667,8 @@ is
 
                   append (the_Source,  the_Mode & " ");
 
+
+                  type_First := Length (the_Source) + 1;
 
                   --  A parameter hides a package of its name from its own declaration to the end of the profile: its
                   --  type, and that of each parameter after it, is named from 'Standard' where it is of such a package.
@@ -1757,8 +1775,9 @@ is
                         then
                            append (the_Source,  " := " & null_of (the_Parameter.my_Type, the_ada_Lang));
                         end if;
-                     else
-                        append (the_Source,  " := " & the_Parameter.Default);
+                     else   -- A number, of the type as it is named above.
+                        append (the_Source,  " := " & by_Position (the_Parameter.Default,
+                                                                   of_Type => Slice (the_Source, type_First, Length (the_Source))));
                      end if;
                   end if;
 
@@ -3514,13 +3533,20 @@ is
                         if the_Variable.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
                         then   -- A constant of an enumeration type, whose value is known by its representation, which may be below zero.
                            append (spec_Source,  " := " & the_Variable.my_Type.qualified_Name & by_Number (the_Variable.my_Type) & " (" & the_Variable.Value & ")");
-                        else
-                           append (spec_Source,  " := " & the_Variable.Value);
+                        else   -- Of the type as it is named above.
+                           append (spec_Source,  " := " & by_Position (the_Variable.Value,
+                                                                       of_Type => (if the_Package.type_name_needs_Standard_prefix
+                                                                                        (to_String (the_Variable.Name),
+                                                                                         the_Variable.my_Type.resolved_Type)
+                                                                                   then "standard."
+                                                                                   else "")
+                                                                                  & to_String (the_Variable.my_Type.qualified_Name)));
                         end if;
 
                      when ada_Variable.an_Aggregate =>
-                        --  An array, of which each element of an enumeration is given by its number, of the type of the
-                        --  elements, which is named here.
+                        --  An array, of which each element of an enumeration is given by its number, and each number below
+                        --  zero whose operators the spec does not see by its position, of the type of the elements, which
+                        --  is named here.
                         --
                         declare
                            the_Element : constant ada_Type.view    := element_Type_of (the_Variable.my_Type);
@@ -3529,6 +3555,7 @@ is
                            if the_Element /= null
                            then
                               replace_All (its_Value, the_enumeration_Marker, to_String (the_Element.qualified_Name) & by_Number (the_Element));
+                              its_Value := +by_Position (its_Value, of_Type => to_String (the_Element.qualified_Name));
                            end if;
 
                            append (spec_Source,  " := " & its_Value);

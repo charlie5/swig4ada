@@ -167,6 +167,7 @@ is
    function  variable_Suffix (swig_Type : in String) return String;
    function  character_Value (Position  : in String) return String;
    function  enum_Value      (Self : access Item;   of_Type : in c_Type.view;   value_Text : in String) return String;
+   function  integer_Image   (Self : access Item;   the_Number : in gmp.discrete.Integer;   of_Type : in c_Type.view) return String;
    function  number_Value    (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String;
    function  wide_Value      (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
                                                                                    of_Type  : in String := "wchar_t") return String;
@@ -6532,11 +6533,67 @@ is
 
 
 
+   function integer_Image (Self : access Item;   the_Number : in gmp.discrete.Integer;   of_Type : in c_Type.view) return String
+   --
+   --  An integer of the type which it is declared with, as Ada writes it: in digits, and one which is below zero, of
+   --  a type whose operators a spec does not see, by its position ('interfaces.Integer_64'Val (-5000000000)').
+   --
+   --  A number with a sign is an expression of its type, which needs the operator of that type, where the argument
+   --  of ''Val' is of no type. A spec sees the operators of 'Standard', and those of 'interfaces.C' by its use
+   --  clause; it does not see those of a type which another package declares: 'int8_t' to 'int64_t', each a type
+   --  of 'Interfaces', and 'intptr_t', one of 'swig'. Which package that is, the Ada type says, which the module
+   --  has for each standard type of C from its start. The type is named by the source generator, as the declaration
+   --  of the value names it ('the_position_Marker'): a typedef of such a number may be all that a spec sees of it.
+   --  (Until 2026-12-11 the number was written with its sign alone, and the spec did not compile: 'const int64_t
+   --  far_below = -5000000000LL;', and so an element of an array and a default argument.)
+   --
+   is
+      function sees_its_Operators return Boolean
+      is
+         use type c_Type.a_c_type_Kind,
+                  ada_Type.view,
+                  ada_Package.view;
+
+         the_Base : constant c_Type.view := (if         of_Type /= null
+                                               and then of_Type.c_type_Kind = c_Type.Typedef
+                                             then of_Type.ultimate_base_Type
+                                             else of_Type);
+      begin
+         if        the_Base = null
+           or else not Self.c_type_Map_of_ada_type.contains (the_Base)
+         then
+            return True;     -- No number of the C library.
+         end if;
+
+         declare
+            the_ada_Type : constant ada_Type.view    := Self.c_type_Map_of_ada_type.Element (the_Base);
+            the_Resolved : constant ada_Type.view    := (if the_ada_Type.resolved_Type /= null then the_ada_Type.resolved_Type
+                                                                                              else the_ada_Type);
+            its_Package  : constant ada_Package.view := ada_Package.view (the_Resolved.declaration_Package);
+         begin
+            return        its_Package = Self.Package_standard
+                  or else its_Package = Self.Package_interfaces_c;
+         end;
+      end sees_its_Operators;
+
+   begin
+      if         the_Number < gmp.discrete.to_Integer (0)
+        and then not sees_its_Operators
+      then
+         return the_position_Marker & " (" & gmp.discrete.Image (the_Number) & ")";
+      else
+         return gmp.discrete.Image (the_Number);
+      end if;
+   end integer_Image;
+
+
+
    function number_Value (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String
    --
    --  The value of a constant, of a default argument or of an element of an array, of the type which it is declared
-   --  with, as Ada writes it: an integer in digits, a 'char' by its position ('interfaces.c.char'Val (65)'), and a
-   --  real number with the digits which give it back. This is the one place which says so, for each of them.
+   --  with, as Ada writes it: an integer in digits ('integer_Image'), a 'char' by its position ('interfaces.c.char'Val
+   --  (65)'), and a real number with the digits which give it back. This is the one place which says so, for each of
+   --  them.
    --
    --  The expression is worked out as C works it out ('c_Expressions'), and its value is converted to the type as C
    --  converts it: an integer wraps at the width of the type ('const int M = 0xFFFFFFFF;' is -1, and 'void f
@@ -6574,7 +6631,7 @@ is
 
          elsif is_Integer (the_Value)
          then
-            return Image (the_Value.Whole);
+            return integer_Image (Self, the_Value.Whole, of_Type);
 
          elsif      is_Real (as_Given)                     -- A real number is written as it is worked out, and Ada rounds
            and then the_Value.its_Type /= a_long_double    -- it to the type once, as C does, where the type is no wider.
