@@ -170,7 +170,7 @@ is
    function  integer_Image   (Self : access Item;   the_Number : in gmp.discrete.Integer;   of_Type : in c_Type.view) return String;
    function  number_Value    (Self : access Item;   value_Text : in String;   of_Type : in c_Type.view;   noted_as : in String := "") return String;
    function  wide_Value      (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
-                                                                                   of_Type  : in String := "wchar_t") return String;
+                                                                                   of_Type  : in c_Type.view) return String;
    function  plain_Name      (the_Node : in Node_Pointer) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
@@ -1111,9 +1111,13 @@ is
             if         is_Constant
               and then value_Text /= ""
               and then new_Variable.array_Bounds.is_Empty
-              and then (        new_Variable.my_Type.is_an_Integer
-                        or else to_String (new_Variable.my_Type.Name) in "bool" | "signed char" | "unsigned char")     -- Which are numbers too.
+              and then (        new_Variable.my_Type.is_an_Integer     -- A 'char' with a sign, or without, among them.
+                        or else new_Variable.my_Type.is_a_Truth)       -- Which is a number too.
             then
+               --  What the type is, is asked of the type less its typedefs, here and below. (Until 2026-12-11 the name
+               --  of the type was asked for a truth value, a character and a wide character, so that a constant of a
+               --  typedef of one had no value, and was left out: 'typedef char letter_t;  const letter_t first = 'a';'.)
+               --
                --  The value is kept for a later constant whose value names this one ('const unsigned parse_default =
                --  parse_cdata | parse_escapes;'), as the value of a '#define' is. (Until 2026-11-24 it was not, and such a
                --  constant was left out.)
@@ -1130,7 +1134,7 @@ is
             elsif      is_Constant
               and then value_Text /= ""
               and then new_Variable.array_Bounds.is_Empty
-              and then to_String (new_Variable.my_Type.Name) = "char"
+              and then new_Variable.my_Type.is_a_Character
             then   -- A character is given by its position.
                begin
                   new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,
@@ -1143,10 +1147,10 @@ is
             elsif      is_Constant
               and then value_Text /= ""
               and then new_Variable.array_Bounds.is_Empty
-              and then to_String (new_Variable.my_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
+              and then new_Variable.my_Type.is_a_wide_Character
             then   -- So is a wide character, as a '#define' of one is (until 2026-11-28 it was left out, as it has no symbol).
                new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node),
-                                                                  of_Type  => to_String (new_Variable.my_Type.Name));
+                                                                  of_Type  => new_Variable.my_Type);
 
             elsif      is_Constant
               and then value_Text /= ""
@@ -2957,22 +2961,28 @@ is
            and then new_Variable.array_Bounds.is_Empty
          then
             begin
-               if        new_Variable.my_Type.is_an_Integer
-                 or else to_String (new_Variable.my_Type.Name) in "bool" | "signed char" | "unsigned char" | "char"     -- Which are numbers too.
+               --  What the type is, is asked of the type less its typedefs. (Until 2026-12-11 the name of the type was
+               --  asked for a truth value, a character and a wide character: a member of a typedef of one, 'static const
+               --  letter_t held = 'h';', was imported by a symbol which C++ gives it only where it is defined outside
+               --  its class.)
+               --
+               if        new_Variable.my_Type.is_an_Integer       -- A 'char' with a sign, or without, among them.
+                 or else new_Variable.my_Type.is_a_Truth          -- Which are numbers too.
+                 or else new_Variable.my_Type.is_a_Character
                  or else new_Variable.my_Type.is_a_Real
                then   -- It is kept, by its name within its class, for a later value which names it ('static const int k = 3;
                   new_Variable.Value := +number_Value (Self, value_Text, of_Type  => new_Variable.my_Type,     -- int arr [k];').
                                                                            noted_as => plain_Name (the_Node));
 
-                  if to_String (new_Variable.my_Type.Name) /= "char"     -- A 'char' is given by its position, which is no number.
+                  if not new_Variable.my_Type.is_a_Character     -- A 'char' is given by its position, which is no number.
                   then
                      new_Variable.value_Kind := c_Variable.a_Number;
                   end if;
 
-               elsif to_String (new_Variable.my_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
+               elsif new_Variable.my_Type.is_a_wide_Character
                then   -- A wide character, by its position.
                   new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node),
-                                                                     of_Type  => to_String (new_Variable.my_Type.Name));
+                                                                     of_Type  => new_Variable.my_Type);
 
                elsif c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
                then
@@ -6702,12 +6712,16 @@ is
 
 
    function wide_Value (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
-                                                                             of_Type  : in String := "wchar_t") return String
+                                                                             of_Type  : in c_Type.view) return String
    --
    --  The value of a constant which is a wide character, as Ada writes it: by its position ('L'a'' is
    --  'interfaces.c.wchar_t'Val (97)'), whether the value is a literal, whose character the core holds, or an
    --  expression, which is worked out as the number which C makes of it. "" where it is not one which Ada can state.
    --  Where 'noted_as' is given, the position is kept by that name, for a later expression which names it.
+   --
+   --  'of_Type' is the type of the constant: 'wchar_t', 'char16_t' or 'char32_t', or a typedef of one, whose
+   --  character is one of the type which it names at last. (Until 2026-12-11 the name of the type was given, and a
+   --  constant of a typedef was not brought here.)
    --
    --  This is the one place which says so, for a '#define' and for a variable which is constant alike. (Until
    --  2026-11-28 the constant wrapper alone did it, and a variable which is a wide character, 'const wchar_t mark =
@@ -6717,6 +6731,7 @@ is
       the_Source : constant String      := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
       is_Literal : constant Boolean     := get_Attribute (the_Node, "stringval") /= null;     -- Which the core gives a literal alone.
       an_Int     : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (+"int");
+      its_Name   : constant String      := to_String (of_Type.less_its_Typedefs.Name);        -- 'wchar_t', 'char16_t' or 'char32_t'.
       Position   :          Long_Long_Integer := -1;
    begin
       if is_Literal
@@ -6741,7 +6756,7 @@ is
       --  either type, and a 'char32_t' holds it. (Until 2026-11-28 it was written all the same, 'wchar_t'Val
       --  (128512)', and the spec did not compile.)
       --
-      if         of_Type in "wchar_t" | "char16_t"
+      if         its_Name in "wchar_t" | "char16_t"
         and then Position > 16#FFFF#
       then
          return "";
@@ -6759,7 +6774,7 @@ is
             end;
          end if;
 
-         return "interfaces.c." & of_Type & "'Val (" & the_Image & ")";     -- Of 'wchar_t', 'char16_t' or 'char32_t', which Ada names so too.
+         return "interfaces.c." & its_Name & "'Val (" & the_Image & ")";     -- Of 'wchar_t', 'char16_t' or 'char32_t', which Ada names so too.
       end;
    end wide_Value;
 

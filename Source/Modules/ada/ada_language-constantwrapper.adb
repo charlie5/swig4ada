@@ -32,6 +32,18 @@ is
    the_sized_Type : c_Type.view;                                          -- The type whose size the value is, where it is one.
 
 
+   function the_Base return c_Type.view
+   --
+   --  The type of the constant less its typedefs. What the type is (a character, a truth value, a real number, a
+   --  number at all) is asked of this, so that a constant of a typedef of a standard type is one of that type; it is
+   --  declared with the typedef still. (Until 2026-12-11 the name of the type itself was asked: '%constant letter_t
+   --  A = 'k';', of a typedef of 'char', was taken for a number which is not worked out and is written as it stands,
+   --  'k', which did not compile.)
+   --
+   is (the_Type.less_its_Typedefs);
+
+
+
    function model_Type_of (the_Standard : in c_Expressions.a_standard_Type) return c_Type.view
    --
    --  The type of the C model which the standard type is, or null.
@@ -134,11 +146,28 @@ is
          use c_Expressions;
 
          First    : Natural     := 0;
+         Each     : Natural     := the_Value'First;
          the_Cast : c_Type.view := null;     -- The first type which a cast names.
       begin
-         for Each in the_Value'First .. the_Value'Last + 1
+         while Each <= the_Value'Last + 1
          loop
             if         Each <= the_Value'Last
+              and then the_Value (Each) = '''
+            then
+               --  A character ('d', L'd', '\n'): what is between its quotes names nothing, and nor does its prefix.
+               --  (Until 2026-12-11 each was taken for a name, which nothing knew, so that a character which is cast
+               --  to a named type, '#define MARK ((letter_t) 'd')', was no constant, and nothing was said of it.)
+               --
+               First := 0;
+               Each  := Each + 1;
+
+               while      Each <= the_Value'Last
+                 and then the_Value (Each) /= '''
+               loop
+                  Each := Each + (if the_Value (Each) = '\' then 2 else 1);
+               end loop;
+
+            elsif      Each <= the_Value'Last
               and then the_Value (Each) in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_'
             then
                if First = 0
@@ -169,6 +198,8 @@ is
 
                First := 0;
             end if;
+
+            Each := Each + 1;
          end loop;
 
          if the_Cast /= null
@@ -533,7 +564,7 @@ is
 
       the_Kind := c_Variable.a_Number;
 
-      if to_String (the_Type.Name) = "bool"
+      if the_Type.is_a_Truth
       then
          --  A truth value which is worked out is 0 or 1, in whatever base its expression begins ('#define UNEQUAL 0xFF
          --  != 255'). (Until 2026-11-29 it was written in that base, '16#0#', and the source generator, which took any
@@ -672,7 +703,7 @@ is
       if         the_Text /= ""
         and then (for all Each of the_Text => Each in '0' .. '9' | '.' | 'e' | 'E' | '+' | '-')
       then
-         return abs Long_Long_Float'Value (the_Text) > (if the_Type.Name = "float" then Long_Long_Float (interfaces.C.C_float'Last)
+         return abs Long_Long_Float'Value (the_Text) > (if the_Base.Name = "float" then Long_Long_Float (interfaces.C.C_float'Last)
                                                                                    else Long_Long_Float (interfaces.C.double 'Last));
       else
          return False;
@@ -924,14 +955,14 @@ begin
          return left_Out (the_Reason);
 
       else
-         if to_String (the_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
+         if the_Type.is_a_wide_Character
          then
             --  A wide character is given by its position ('#define W L'a'' is 'interfaces.c.wchar_t'Val (97)'), whether
             --  it is a literal, whose character the core holds, or an expression. (Until 2026-11-27 the text between
             --  the quotes of a literal was written as it stands, 'a', which named nothing, or a constant of that name.)
             --  So is one of UTF-16 or of UTF-32, of its own type (above).
             --
-            value_Text := +wide_Value (Self, the_Node, of_Type => to_String (the_Type.Name));
+            value_Text := +wide_Value (Self, the_Node, of_Type => the_Type);
 
             if value_Text = ""
             then
@@ -940,7 +971,7 @@ begin
             end if;
 
          elsif      is_Numeric
-           and then the_Type.Name /= "char"                -- A character is given as it is written, or by its position.
+           and then not the_Type.is_a_Character            -- A character is given as it is written, or by its position.
            and then is_worked_Out (value_Text)
          then
             null;     -- The value is as Ada writes it.
@@ -955,8 +986,8 @@ begin
                return left_Out ("its value is a three way comparison");
             end if;
 
-            if        the_Type.Name = "float"
-              or else the_Type.Name = "double"
+            if        the_Base.Name = "float"
+              or else the_Base.Name = "double"
             then
                make_Real (value_Text);
 
@@ -965,7 +996,7 @@ begin
                   return left_Out ("its value (" & to_String (value_Text) & ") is beyond the range of its type");
                end if;
 
-            elsif the_Type.Name = "char"
+            elsif the_Type.is_a_Character
             then
                --  A character which is no literal, but an expression ('#define C ((char) 200)'), is given by its
                --  position, as a constant of the type is. (Until 2026-11-27 its text was put between quotes.)
@@ -990,7 +1021,7 @@ begin
             --  division by zero, a shift by more than the width of its type, a real number which is beyond its type),
             --  and Ada would refuse it too.
             --
-            if         the_Type.is_a_Number
+            if         the_Base.is_a_Number
               and then Index (value_Text, "interfaces.c.") = 0
               and then (        not is_plain_Expression (to_String (value_Text))
                         or else (         not names_a_Constant (to_String (value_Text))

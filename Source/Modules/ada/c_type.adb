@@ -603,6 +603,54 @@ is
 
 
 
+   function less_its_Typedefs (Self : access Item) return View
+   --
+   --  The type which a typedef names at last, or the type itself: what is asked of the kind of a type, which a
+   --  typedef of it shares (whether a constant of it is a character, a truth value or a number), is asked of this.
+   --
+   is
+      the_Type : constant c_Type.view := (if Self.my.c_type_Kind = Typedef then Self.ultimate_base_Type else Self.all'Access);
+   begin
+      return (if the_Type /= null then the_Type else Self.all'Access);
+   end less_its_Typedefs;
+
+
+
+   function is_a_Character (Self : access Item) return Boolean
+   --
+   --  Whether a constant of the type is a 'char', which Ada has as a character and gives by its position. (Until
+   --  2026-12-11 the name of the type was asked for this, wherever a constant is given its value, so that one of a
+   --  typedef of 'char' had none: 'typedef char letter_t;  const letter_t first = 'a';' was left out.)
+   --
+   is
+      the_Type : constant c_Type.view := Self.less_its_Typedefs;
+   begin
+      return          the_Type.my.c_type_Kind = standard_c_Type
+             and then to_String (the_Type.Name) = "char";
+   end is_a_Character;
+
+
+
+   function is_a_wide_Character (Self : access Item) return Boolean
+   is
+      the_Type : constant c_Type.view := Self.less_its_Typedefs;
+   begin
+      return          the_Type.my.c_type_Kind = standard_c_Type
+             and then to_String (the_Type.Name) in "wchar_t" | "char16_t" | "char32_t";
+   end is_a_wide_Character;
+
+
+
+   function is_a_Truth (Self : access Item) return Boolean
+   is
+      the_Type : constant c_Type.view := Self.less_its_Typedefs;
+   begin
+      return          the_Type.my.c_type_Kind = standard_c_Type
+             and then to_String (the_Type.Name) = "bool";
+   end is_a_Truth;
+
+
+
    procedure resolved_Type_is (Self : access Item;   Now : in c_Type.view)
    is
    begin

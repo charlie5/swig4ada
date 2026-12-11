@@ -228,6 +228,10 @@ is
    function  is_a_standard_Real     (Self : access Item) return Boolean;     -- 'float' or 'double'.
    function  is_a_Real              (Self : access Item) return Boolean;     -- One of those, a 'long double', or a typedef of any.
    function  is_a_Number            (Self : access Item) return Boolean;     -- Either of those, or a 'char' with a sign, 'size_t', 'bool' or 'long double'.
+   function  is_a_Character         (Self : access Item) return Boolean;     -- 'char', or a typedef of it.
+   function  is_a_wide_Character    (Self : access Item) return Boolean;     -- 'wchar_t', 'char16_t' or 'char32_t', or a typedef of one.
+   function  is_a_Truth             (Self : access Item) return Boolean;     -- 'bool', or a typedef of it.
+   function  less_its_Typedefs      (Self : access Item) return View;        -- The type which a typedef names at last, or the type itself.
 
    procedure resolved_Type_is       (Self : access Item;   Now : in c_Type.view);
    function  resolved_Type          (Self : access Item)     return c_Type.view;
