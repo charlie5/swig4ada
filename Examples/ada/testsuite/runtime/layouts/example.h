@@ -473,3 +473,70 @@ inline int   size_of_every ()                  { return (int) sizeof (Every); }
 inline long  every_sum     (const Every* e)    { return (long) e->s + e->i + e->sc + e->l + e->uc + (long) e->ll + e->us + e->u + (long) e->ul + (long) e->ull
                                                       + e->i8 + (long) e->z + e->i16 + (long) e->p + e->i32 + (long) e->i64 + e->u8 + (long) e->u64 + e->u16
                                                       + (long) e->ip + e->u32 + (long) e->up; }
+
+
+/* Bit-fields of the character types, and of a typedef of one. A character has no number in Ada, so each holds the
+   characters of the positions which its bits allow, and its bits are those of C. (Until 2026-12-11 such a member was
+   written with no range, and its record did not compile, as its clause gave it fewer bits than its type has.) */
+
+typedef char letter_t;
+
+struct Lettered
+{
+  char       flag  : 1;
+  char       kind  : 3;
+  wchar_t    wide  : 5;
+  char16_t   unit  : 4;
+  char32_t   point : 21;
+  letter_t   mark  : 2;
+  int        after;
+};
+
+inline void  fill_lettered    (Lettered* l, int kind, int mark)   { l->flag = 1;   l->kind = (char) kind;   l->wide = 9;   l->unit = 12;   l->point = 0x10FFFF;
+                                                                    l->mark = (letter_t) mark;   l->after = 9; }
+inline long  lettered_sum     (const Lettered* l)                 { return (l->flag & 1) + (l->kind & 7) + (l->wide & 31) + l->unit + (long) l->point + (l->mark & 3) + l->after; }
+inline int   size_of_lettered ()                                  { return (int) sizeof (Lettered); }
+
+
+/* Members of typedefs of numbers whose types of Ada are of another size than the types which those are subtypes of
+   to the tool, in a class whose layout it works out: a 'char16_t', a 'long double' and the wide characters. (Until
+   2026-12-11 a typedef of 'char16_t' was taken to be of 32 bits there, and one of 'long double' of 64, and the check
+   of the wrapper refused the class.) */
+
+typedef char16_t     unit16_t;
+typedef unit16_t     again16_t;
+typedef long double  big_t;
+typedef wchar_t      wide_t;
+typedef char32_t     point_t;
+
+struct Renamed : Tailed
+{
+  char       a;
+  unit16_t   u;
+  char       b;
+  again16_t  v [2];
+  char       k;
+  big_t      big;
+  char       d;
+  wide_t     w;
+  char       e;
+  point_t    p;
+  letter_t   l;
+
+  Renamed () : a ('a'), u (u'u'), b ('b'), v { u'v', u'w' }, k ('k'), big (2.5L), d ('d'), w (L'w'), e ('e'), p (U'p'), l ('l')   {}
+};
+
+struct Units
+{
+  unit16_t   a : 4;
+  unit16_t   b : 10;
+  unit16_t   c : 5;          /* Does not fit the unit of its type, of sixteen bits, and begins the next. */
+  int        after;
+};
+
+inline void  fill_units      (Units* u)            { u->a = 9;   u->b = 600;   u->c = 21;   u->after = 5; }
+inline long  units_sum       (const Units* u)      { return (long) u->a + u->b + u->c + u->after; }
+inline int   size_of_units   ()                    { return (int) sizeof (Units); }
+
+inline int   size_of_renamed ()                    { return (int) sizeof (Renamed); }
+inline long  renamed_sum     (const Renamed* r)    { return (long) r->u + r->v [0] + r->v [1] + (long) (r->big * 2) + (long) r->w + (long) r->p + r->l; }

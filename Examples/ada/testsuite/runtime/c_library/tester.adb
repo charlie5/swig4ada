@@ -20,6 +20,7 @@ with
      c_library.probe,
      c_library.reel_t,
      c_library.Tally,
+     c_library.lettered,
      c_library.Pointers,
 
      Callbacks,
@@ -436,6 +437,27 @@ begin
       check (Tally_add (the_Tally, 4) = 9,                         "and is bound by its own name beside it");
       delete_Tally (the_Tally);
    end;
+
+   bit_fields_of_a_Character :
+   declare
+      the_Lettered : aliased c_library.lettered.Item;
+   begin
+      --  A character has no number in Ada: a bit-field of one holds the characters of the positions which its bits
+      --  allow. (Until 2026-12-11 it was written with no range, and its record did not compile.)
+      --
+      lettered_fill (the_Lettered'unchecked_Access, kind => 5);
+
+      check (int (c_library.lettered.Item'Size / 8) = size_of_lettered,
+                                                                   "a structure with bit-fields of 'char' has the size of C");
+      check (         the_Lettered.flag = char'Val (1)
+             and then the_Lettered.kind = char'Val (5),            "Ada reads them, each the character of the position which its bits are");
+      check (         the_Lettered.level = 9
+             and then the_Lettered.after = 4,                      "and the members after them are in their places");
+
+      the_Lettered.kind := char'Val (6);
+      check (lettered_sum (the_Lettered'unchecked_Access) = 1 + 6 + 9 + 4,
+                                                                   "C reads what Ada wrote into one");
+   end bit_fields_of_a_Character;
 
    numbers_below_Zero_of_a_fixed_Width :     -- Each is written by its position, as the spec does not see the operators of its type.
    declare

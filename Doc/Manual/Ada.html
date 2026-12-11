@@ -859,6 +859,12 @@ A bit-field is a component of its type, of any integer type of C
 (<tt>uint32_t kind : 1;</tt>), with the range which its bits allow
 (<tt>kind : Interfaces.Unsigned_32 range 0 .. 1;</tt>), from zero where the type has no
 sign (<tt>uintptr_t low : 4;</tt> is <tt>low : swig.uintptr_t range 0 .. 15;</tt>).
+A bit-field of a character type (<tt>char</tt>, <tt>wchar_t</tt>, <tt>char16_t</tt>,
+<tt>char32_t</tt>, or a typedef of one) holds the characters of the positions which its
+bits allow: <tt>char kind : 3;</tt> is <tt>kind : Interfaces.C.char range
+Interfaces.C.char'Val (0) .. Interfaces.C.char'Val (7);</tt>, and is read and set as
+<tt>Interfaces.C.char'Val (5)</tt>.
+Its bits are those of C, whether <tt>char</tt> has a sign there or not.
 A structure or union with no name which is declared within another is given a type of
 its own, named <tt>&lt;outer&gt;_&lt;member&gt;</tt>.
 A member of it is of the type which its name stands for in the class that holds it: a

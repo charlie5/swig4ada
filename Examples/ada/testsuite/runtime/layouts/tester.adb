@@ -33,6 +33,9 @@ with
      layouts.Spanning,
      layouts.Trailing,
      layouts.Every,
+     layouts.Lettered,
+     layouts.Renamed,
+     layouts.Units,
      layouts.Pointers,
 
      System,
@@ -512,6 +515,73 @@ begin
       check (every_sum (the_Every'unchecked_Access) = 2 + 4 + 5 + 6 + 7 + 8 + 12 + 13 + 14 + 15 - 8 + 20 - 16 - 22 - 32 - 64 + 8 + 64 + 16 - 128 + 32 + 130,
                                                                    "and C++ reads what Ada wrote into two of them, among the others");
    end a_member_of_each_Number;
+
+   bit_fields_of_Characters :
+   declare
+      use type interfaces.C.long;
+
+      the_Lettered : aliased Lettered.Item;
+   begin
+      --  A character has no number in Ada: a bit-field of one holds the characters of the positions which its bits
+      --  allow, from the first. (Until 2026-12-11 it was written with no range, and its record did not compile.)
+      --
+      fill_lettered (the_Lettered'unchecked_Access, kind => 5, mark => 2);
+
+      check (bytes (Lettered.Item'Size) = size_of_lettered,        "a structure with bit-fields of the character types has the size of C");
+      check (         the_Lettered.flag = char'Val (1)
+             and then the_Lettered.kind = char'Val (5),            "Ada reads two of 'char', each the character of the position which its bits are");
+      check (         the_Lettered.wide = wchar_t'Val (9)
+             and then the_Lettered.unit = char16_t'Val (12),       "one of 'wchar_t' and one of 'char16_t'");
+      check (the_Lettered.point = char32_t'Val (16#10_FFFF#),      "one of 'char32_t', of twenty-one bits, which holds the last character of Unicode");
+      check (         the_Lettered.mark  = char'Val (2)
+             and then the_Lettered.after = 9,                      "one of a typedef of 'char', and the member after them is in its place");
+
+      the_Lettered.kind  := char'Val (6);
+      the_Lettered.point := char32_t'Val (16#1_F600#);
+      check (lettered_sum (the_Lettered'unchecked_Access) = 1 + 6 + 9 + 12 + 16#1_F600# + 2 + 9,
+                                                                   "C reads what Ada wrote into them");
+   end bit_fields_of_Characters;
+
+   members_of_typedefs_of_Numbers :
+   declare
+      use type interfaces.C.long;
+
+      the_Renamed : aliased Renamed.Item := Renamed.construct;
+      the_Units   : aliased Units.Item;
+   begin
+      --  The tool has the type of a typedef of a number as a subtype of the type of that number, and that as a subtype
+      --  of another where Ada derives it: the size is that of the first which it knows. (Until 2026-12-11 it asked the
+      --  typedef and the last alone, and took a typedef of 'char16_t' for 32 bits and one of 'long double' for 64.)
+      --
+      check (Renamed.Item'Object_Size / 8 = Integer (size_of_renamed),
+                                                                   "a class with members of typedefs of 'char16_t', 'long double' and the wide characters, whose layout is worked out, has the size of C++");
+      check (         the_Renamed.u     = char16_t'Val (Character'Pos ('u'))
+             and then the_Renamed.v (1) = char16_t'Val (Character'Pos ('w'))
+             and then the_Renamed.k     = 'k',                     "a member of a typedef of 'char16_t' is of sixteen bits, as is each element of an array of a typedef of that");
+      check (         the_Renamed.big = 2.5
+             and then the_Renamed.d   = 'd',                       "one of a typedef of 'long double' is of its size, and the member after it is in its place");
+      check (         the_Renamed.w = wchar_t'Val (Character'Pos ('w'))
+             and then the_Renamed.p = char32_t'Val (Character'Pos ('p'))
+             and then the_Renamed.l = 'l',                         "as are those of typedefs of 'wchar_t', 'char32_t' and 'char'");
+
+      the_Renamed.u   := char16_t'Val (16#20AC#);
+      the_Renamed.big := 10.0;
+      check (renamed_sum (the_Renamed'unchecked_Access) =   16#20AC# + Character'Pos ('v') + Character'Pos ('w') + 20
+                                                          + Character'Pos ('w') + Character'Pos ('p') + Character'Pos ('l'),
+                                                                   "and C++ reads what Ada wrote into two of them, among the others");
+
+      fill_units (the_Units'unchecked_Access);
+
+      check (bytes (Units.Item'Size) = size_of_units,              "a structure with bit-fields of a typedef of 'char16_t' has the size of C++");
+      check (         the_Units.a = char16_t'Val (9)
+             and then the_Units.b = char16_t'Val (600)
+             and then the_Units.c = char16_t'Val (21)
+             and then the_Units.after = 5,                         "Ada reads each, the last of which begins the next unit of sixteen bits");
+
+      the_Units.c := char16_t'Val (30);
+      check (units_sum (the_Units'unchecked_Access) = 9 + 600 + 30 + 5,
+                                                                   "and C++ reads what Ada wrote into that one");
+   end members_of_typedefs_of_Numbers;
 
    finish;
 end Tester;

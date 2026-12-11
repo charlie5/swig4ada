@@ -318,3 +318,12 @@ static long long value_of_cast_below      (void)   { return CAST_BELOW; }
 static long long value_of_wide_cast_below (void)   { return WIDE_CAST_BELOW; }
 static long long value_of_address_before  (void)   { return ADDRESS_BEFORE; }
 static long long value_of_byte_below      (void)   { return BYTE_BELOW; }
+
+
+/* Bit-fields of a character type, which hold the characters of the positions that their bits allow. */
+
+struct lettered { char flag : 1;   char kind : 3;   unsigned char level : 4;   int after; };
+
+static void lettered_fill    (struct lettered* l, int kind)    { l->flag = 1;   l->kind = (char) kind;   l->level = 9;   l->after = 4; }
+static int  lettered_sum     (const struct lettered* l)        { return (l->flag & 1) + (l->kind & 7) + l->level + l->after; }
+static int  size_of_lettered (void)                            { return (int) sizeof (struct lettered); }

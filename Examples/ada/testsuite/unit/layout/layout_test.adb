@@ -3,6 +3,9 @@ with
      ada_Package,
      ada_Variable,
      ada_Type.elementary.scalar.discrete.integer.signed,
+     ada_Type.elementary.scalar.discrete.enumeration,
+     ada_Type.elementary.scalar.real.float,
+     ada_Type.a_subType,
      ada_Type.composite.a_record,
      ada_Type.composite.an_array,
 
@@ -526,6 +529,67 @@ begin
       check (the_Places (2).First = 64 and the_Places (2).Size = 64,          "an 'intptr_t' is of the size of an address, and aligned to it");
       check (the_Places (4).First = 192 and Size = 256,                       "as is a 'uintptr_t'");
    end integers_of_the_size_of_an_Address;
+
+   typedefs_of_Numbers :     -- struct { char a;  unit16_t u;  char b;  again16_t v;  char c;  big_t big;  char d;  wide_t w; }
+   declare                   -- struct { unit16_t a : 4;  unit16_t b : 10;  unit16_t c : 5;  int after; }
+      package Subtypes   renames ada_Type.a_subType;
+      package Characters renames ada_Type.elementary.scalar.discrete.enumeration;
+      package Floats     renames ada_Type.elementary.scalar.real.float;
+
+      --  The types as the forge makes them: a character of C is a subtype of one of Ada, and 'long double' of
+      --  'long_Float', each of another size than the type which it is a subtype of.
+      --
+      wide_Character : constant ada_Type.view := Characters.new_Item (Standard_p, +"Wide_Character").all'Access;
+      long_Float     : constant ada_Type.view := Floats    .new_Item (Standard_p, +"long_Float")    .all'Access;
+
+      char16_t       : constant ada_Type.view := Subtypes.new_Subtype (C_p, +"char16_t",    base_Type => wide_Character).all'Access;
+      wchar_t        : constant ada_Type.view := Subtypes.new_Subtype (C_p, +"wchar_t",     base_Type => wide_Character).all'Access;
+      long_double    : constant ada_Type.view := Subtypes.new_Subtype (C_p, +"long_double", base_Type => long_Float)    .all'Access;
+
+      --  The typedefs of the module, each a subtype of the type which it names.
+      --
+      unit16_t       : constant ada_Type.view := Subtypes.new_Subtype (Module_p, +"unit16_t",  base_Type => char16_t)   .all'Access;
+      again16_t      : constant ada_Type.view := Subtypes.new_Subtype (Module_p, +"again16_t", base_Type => unit16_t)   .all'Access;
+      big_t          : constant ada_Type.view := Subtypes.new_Subtype (Module_p, +"big_t",     base_Type => long_double).all'Access;
+      wide_t         : constant ada_Type.view := Subtypes.new_Subtype (Module_p, +"wide_t",    base_Type => wchar_t)    .all'Access;
+
+      the_Renamed : constant Records.view := new_Record ("Renamed");
+      the_Units   : constant Records.view := new_Record ("Units");
+      the_Places  : component_Places (1 .. 8);
+   begin
+      add (the_Renamed, "a",   Char);
+      add (the_Renamed, "u",   unit16_t);
+      add (the_Renamed, "b",   Char);
+      add (the_Renamed, "v",   again16_t);
+      add (the_Renamed, "c",   Char);
+      add (the_Renamed, "big", big_t);
+      add (the_Renamed, "d",   Char);
+      add (the_Renamed, "w",   wide_t);
+
+      --  The size of each is that of the first of its types which the engine knows by name. (Until 2026-12-11 it asked
+      --  the typedef and the last of them alone, and took a typedef of 'char16_t' for 32 bits and one of 'long double'
+      --  for 64.)
+      --
+      check (laid_Out (the_Renamed, the_Places, Size, Alignment, data_Size),  "a structure with members of typedefs of numbers is laid out");
+      check (    the_Places (2).First = 16 and the_Places (2).Size = 16
+             and the_Places (3).First = 32,                                   "a typedef of 'char16_t' is of sixteen bits");
+      check (    the_Places (4).First = 48 and the_Places (4).Size = 16
+             and the_Places (5).First = 64,                                   "as is a typedef of that typedef");
+      check (    the_Places (6).First = 128 and the_Places (6).Size = 128
+             and the_Places (7).First = 256,                                  "a typedef of 'long double' is of its size, and aligned to it");
+      check (    the_Places (8).First = 288 and the_Places (8).Size = 32
+             and Size = 384 and Alignment = 128,                              "and one of 'wchar_t' of its own");
+
+      add (the_Units, "a",     unit16_t, Bits => 4);
+      add (the_Units, "b",     unit16_t, Bits => 10);
+      add (the_Units, "c",     unit16_t, Bits => 5);
+      add (the_Units, "after", Int);
+
+      check (laid_Out (the_Units, the_Places, Size, Alignment, data_Size),    "a structure with bit-fields of a typedef of 'char16_t' is laid out");
+      check (the_Places (1).First = 0 and the_Places (2).First = 4,           "the bit-fields follow one another");
+      check (the_Places (3).First = 16 and the_Places (3).Size = 5,           "one which does not fit the unit of its type, of sixteen bits, begins the next");
+      check (the_Places (4).First = 32 and Size = 64 and Alignment = 32,      "and the member after them is in its place");
+   end typedefs_of_Numbers;
 
    finish;
 end layout_Test;
