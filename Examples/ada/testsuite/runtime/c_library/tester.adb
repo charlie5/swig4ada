@@ -214,6 +214,24 @@ begin
       check (the_Placed.stamp = 86_400,                            "and a 'time_t' after them");
    end the_integer_types_of_POSIX;
 
+   the_integers_of_the_Size_of_an_Address :
+   declare
+      use type swig.intptr_t,
+               swig.uintptr_t;
+
+      the_Pair  : aliased swig.int_Array := [42, 77];
+      the_First : constant swig.intptr_t := address_of (the_Pair (0)'unchecked_Access);
+   begin
+      --  Each had no typemaps of its own, and was taken for a structure which is passed by value: the function of the
+      --  wrapper took a pointer to it, and read through the number as an address. (Until 2026-12-11.)
+      --
+      check (read_at (the_First) = 42,                             "an 'intptr_t' is taken and returned by value, and holds an address whole");
+      check (read_at (moved_by (the_First, by => int'Size / 8)) = 77,
+                                                                   "two of them");
+      check (masked (16#FFFF_0000_FFFF_0000#, by => 16#0000_FFFF_FFFF_0000#) = 16#0000_0000_FFFF_0000#,
+                                                                   "and two of 'uintptr_t'");
+   end the_integers_of_the_Size_of_an_Address;
+
    a_table_of_Functions :
    declare
       use type reader.Pointer;

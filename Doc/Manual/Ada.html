@@ -691,15 +691,20 @@ A constant which a typedef of an array declares has its value too, of the type o
 typedef: <tt>typedef double Triple [3];  const Triple Origin = {1, 2, 3};</tt> is
 <tt>Origin : aliased constant Triple := (1.0, 2.0, 3.0);</tt>.
 A type of the C library which a header names in the namespace <tt>std</tt>
-(<tt>std::size_t</tt>, <tt>std::int32_t</tt>) is the type itself (<tt>interfaces.C.size_t</tt>).
+(<tt>std::size_t</tt>, <tt>std::int32_t</tt>) is the type itself (<tt>interfaces.C.size_t</tt>):
+a function takes and returns it by value, as it does the type with no namespace, and a
+typedef of it is a subtype of that type
+(<tt>typedef std::size_t count_t;</tt> is <tt>subtype count_t is interfaces.C.size_t;</tt>).
 </p>
 
 <p>
 The integer types of the C library which SWIG knows of itself are those of a fixed width
 (<tt>int32_t</tt> is <tt>Interfaces.Integer_32</tt>), <tt>size_t</tt>, <tt>ptrdiff_t</tt>,
-<tt>intptr_t</tt> and <tt>uintptr_t</tt>.
+<tt>intptr_t</tt> and <tt>uintptr_t</tt> (<tt>swig.intptr_t</tt> and <tt>swig.uintptr_t</tt>,
+integers of the size of an address).
 The others are declared by a file of the library, which the interface file includes ahead
-of the headers that use them:
+of the headers that use them, and are known by their names in <tt>std</tt> too
+(<tt>std::time_t</tt>):
 </p>
 
 <div class="code"><pre>

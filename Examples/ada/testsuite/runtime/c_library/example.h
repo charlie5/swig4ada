@@ -105,6 +105,17 @@ static void     placed_fill    (struct placed* p)           { p->place = 5000000
 static int      size_of_placed (void)                       { return (int) sizeof (struct placed); }
 
 
+/* The integers of the size of an address, of <stdint.h>, which a function takes and returns by value, and which hold an
+   address whole. (Until 2026-12-11 the function of the wrapper took a pointer to one, where Ada gives the number.) */
+
+#include <stdint.h>
+
+static intptr_t   address_of  (const int* what)               { return (intptr_t) what; }
+static int        read_at     (intptr_t at)                   { return *(const int*) at; }
+static intptr_t   moved_by    (intptr_t at, intptr_t by)      { return at + by; }
+static uintptr_t  masked      (uintptr_t at, uintptr_t by)    { return at & by; }
+
+
 /* A table of functions, as a library of C has one: structures which name each other, and whose functions take pointers
    to them, one a pointer to a pointer; a function which is given a function; and one which returns a function, whose
    type is first named further on. (SQLite's 'sqlite3_module', 'sqlite3_vfs' and those of its text search are so: the

@@ -1,0 +1,191 @@
+with
+     standard_numbers.Binding,
+     standard_numbers.counter,
+
+     Tallies,
+
+     swig.Pointers,
+     interfaces.C,
+
+     Checks;
+
+
+procedure Tester
+--
+--  The numbers of the C library as a header of C++ names them, in the namespace 'std' ('std::size_t', 'std::int32_t'),
+--  and the integers of the size of an address. Each is the number itself, which a function takes and returns by
+--  value. (Until 2026-12-11 the core knew no such type, and the function of the wrapper took a pointer to it where
+--  Ada gave the number, so that the function read through the number as an address; 'intptr_t' and 'uintptr_t'
+--  were so by their names of C too. A typedef of one was a structure which is declared and not defined, and so was
+--  the type from then on: a member of it had no size, and a constant of it no value. Found by a tester of this
+--  suite, whose helper took a 'std::size_t'.)
+--
+is
+   use standard_numbers,
+       standard_numbers.Binding,
+       interfaces,
+       Checks;
+
+   use type C.int,
+            C.size_t,
+            C.ptrdiff_t,
+            C.long,
+            swig.intptr_t,
+            swig.uintptr_t,
+            swig.size_t_Array;
+
+begin
+   named_in_the_Namespace :
+   begin
+      check (next_size_t    (C.size_t'Last - 1)                     = C.size_t'Last,              "a function takes a 'std::size_t' by value and returns one");
+      check (sum_size_t     (4_000_000_000, 5_000_000_000)          = 9_000_000_000,              "two of them, the second constant");
+
+      check (next_ptrdiff_t (-5_000_000_001)                        = -5_000_000_000,             "a 'std::ptrdiff_t'");
+      check (sum_ptrdiff_t  (C.ptrdiff_t'First, C.ptrdiff_t'Last)   = -1,                         "two of them");
+
+      check (next_int8_t    (-128)                                  = -127,                       "a 'std::int8_t'");
+      check (sum_int8_t     (100, -120)                             = -20,                        "two of them");
+
+      check (next_int16_t   (-32_768)                               = -32_767,                    "a 'std::int16_t'");
+      check (sum_int16_t    (30_000, -31_000)                       = -1_000,                     "two of them");
+
+      check (next_int32_t   (Integer_32'First)                      = Integer_32'First + 1,       "a 'std::int32_t'");
+      check (sum_int32_t    (2_000_000_000, -2_000_000_001)         = -1,                         "two of them");
+
+      check (next_int64_t   (Integer_64'First)                      = Integer_64'First + 1,       "a 'std::int64_t'");
+      check (sum_int64_t    (Integer_64'Last, Integer_64'First)     = -1,                         "two of them");
+
+      check (next_uint8_t   (254)                                   = 255,                        "a 'std::uint8_t'");
+      check (sum_uint8_t    (200, 55)                               = 255,                        "two of them");
+
+      check (next_uint16_t  (65_534)                                = 65_535,                     "a 'std::uint16_t'");
+      check (sum_uint16_t   (65_000, 535)                           = 65_535,                     "two of them");
+
+      check (next_uint32_t  (16#FFFF_FFFE#)                         = 16#FFFF_FFFF#,              "a 'std::uint32_t'");
+      check (sum_uint32_t   (4_000_000_000, 294_967_295)            = 16#FFFF_FFFF#,              "two of them");
+
+      check (next_uint64_t  (16#FFFF_FFFF_FFFF_FFFE#)               = 16#FFFF_FFFF_FFFF_FFFF#,    "a 'std::uint64_t'");
+      check (sum_uint64_t   (2 ** 63, 2 ** 63 - 1)                  = 16#FFFF_FFFF_FFFF_FFFF#,    "two of them");
+
+      check (next_intptr_t  (swig.intptr_t'Last - 1)                = swig.intptr_t'Last,         "a 'std::intptr_t'");
+      check (sum_intptr_t   (swig.intptr_t'First, swig.intptr_t'Last) = -1,                       "two of them");
+
+      check (next_uintptr_t (swig.uintptr_t'Last - 1)               = swig.uintptr_t'Last,        "a 'std::uintptr_t'");
+      check (sum_uintptr_t  (2 ** 63, 2 ** 63 - 1)                  = swig.uintptr_t'Last,        "two of them");
+   end named_in_the_Namespace;
+
+   of_the_Size_of_an_Address :
+   declare
+      the_Pair  : aliased swig.int_Array := [42, 77];
+      the_First : constant swig.intptr_t := address_of (the_Pair (0)'unchecked_Access);
+   begin
+      check (read_at (the_First) = 42,                              "an 'intptr_t' is taken and returned by value, and holds an address whole");
+      check (read_at (moved_by (the_First, by => C.int'Size / 8)) = 77,
+                                                                    "two of them");
+      check (masked (16#FFFF_0000_FFFF_0000#, by => 16#0000_FFFF_FFFF_0000#) = 16#0000_0000_FFFF_0000#,
+                                                                    "and two of 'uintptr_t'");
+   end of_the_Size_of_an_Address;
+
+   named_otherwise :
+   begin
+      check (rounded (13) = 16,                                     "a 'size_t' which is named from the outermost scope");
+      check (a_day_after (1_000_000) = 1_086_400,                   "a type which a file of the library declares, named in 'std'");
+   end named_otherwise;
+
+   through_a_Typedef :
+   begin
+      check (         count_t 'Last = C.size_t'Last
+             and then level_t 'Last = Integer_32'Last
+             and then depth_t 'Last = Integer_32'Last
+             and then port_t  'Last = Unsigned_16'Last
+             and then handle_t'Last = swig.intptr_t'Last,           "a typedef of one is the number, and so is a typedef of that");
+
+      check (doubled (21) = 42,                                     "a function takes and returns one by value");
+      check (deeper (-5, by => -3) = -8,                            "one of a typedef of a typedef, beside one of the typedef");
+      check (padded (5) = 8,                                        "one which a namespace has by a using declaration");
+      check (next_port (65_534) = 65_535,                           "one of a typedef of a namespace");
+      check (offset (1_000, by => -1_001) = -1,                     "and one of an address, beside a 'std::ptrdiff_t'");
+   end through_a_Typedef;
+
+   in_other_Forms :
+   begin
+      check (         clamped (25)             = 10
+             and then clamped (25, most => 20) = 20
+             and then clamped (3)              = 3,                 "one which is constant, and one with a default");
+      check (         bits (Integer_16'(1)) = 16
+             and then bits (Integer_64'(1)) = 64,                   "two forms which differ in the type alone are told apart");
+   end in_other_Forms;
+
+   by_an_Address :
+   declare
+      use type swig.Pointers.int32_t_Pointer;
+
+      the_Count  : aliased C.size_t          := 41;
+      the_Low    : aliased Integer_32        := -7;
+      the_High   : aliased Integer_32        := 7;
+      the_Values : aliased swig.size_t_Array := [5_000_000_000, 20, 22];
+   begin
+      bump (the_Count'unchecked_Access);
+      check (the_Count = 42,                                        "C++ writes a 'std::size_t' of the caller through a reference");
+      check (read (the_Count'unchecked_Access) = 42,                "and reads one through a constant reference");
+      check (larger (the_Low'unchecked_Access, the_High'unchecked_Access) = the_High'unchecked_Access,
+                                                                    "a pointer to a 'std::int32_t' is taken and returned");
+      check (held.all = -5_000_000_000,                             "a reference to a 'std::int64_t' is returned");
+      check (total (the_Values (0)'unchecked_Access, count => 3) = 5_000_000_042,
+                                                                    "an array of 'std::size_t' is read, with its length by value");
+   end by_an_Address;
+
+   given_to_Cpp :
+   begin
+      check (sized (Tallies.tripled'Access, 14) = 42,               "C++ calls a function of Ada with a 'std::size_t', by value");
+   end given_to_Cpp;
+
+   constants :
+   begin
+      check (most_pages = 4_096,                                    "a constant 'std::size_t' has its value");
+      check (far_above  = 5_000_000_000,                            "one of 'std::int64_t'");
+      check (top_bit    = 128,                                      "and one of 'std::uint8_t'");
+   end constants;
+
+   of_a_Class :
+   declare
+      the_Counter : aliased counter.Item := counter.construct (from => 40, by => 3);
+      the_Other   : aliased counter.Item := counter.construct (from => 9);
+   begin
+      check (         the_Counter.count = 40
+             and then the_Counter.step  = 3
+             and then the_Counter.mark  = 0,                        "a constructor takes them by value, and the members are in their places");
+      check (         the_Other.count = 9
+             and then the_Other.step  = 1,                          "one with a default");
+
+      check (counter.add (the_Counter'Access, more => 2) = 42,      "a member function takes and returns a 'std::size_t'");
+      check (counter.ahead (the_Counter'Access, steps => 2) = 48,   "a constant one takes a 'std::uint8_t'");
+
+      counter.mark_at (the_Counter, -77);
+      check (the_Counter.mark = -77,                                "one takes a 'std::intptr_t'");
+
+      check (counter.packed (16#ABCD#, 16#1234#) = 16#ABCD_1234#,   "a static one takes two of 'std::uint16_t'");
+
+      check (counter.scaled (the_Counter'Access, by => 2) = 84,     "a virtual one is called through the vtable");
+      check (counter.placed (the_Counter'Access, from => -5_000_000_000, the_at => 12) = -4_999_999_988,
+                                                                    "a second, which takes a 'std::int64_t' and an 'intptr_t'");
+      check (counter.through (the_Counter'Access, by => 3) = 126,   "and C++ calls the first itself");
+
+      counter.destruct_0 (the_Counter);
+      counter.destruct_0 (the_Other);
+   end of_a_Class;
+
+   of_a_Type_of_Ada :
+   declare
+      the_Tally : aliased Tallies.Item := (counter.construct (from => 5) with Calls => 0);
+   begin
+      check (         counter.through (the_Tally'Access, by => 4) = 9
+             and then the_Tally.Calls = 1,                          "C++ calls an override of Ada with a 'std::size_t', by value");
+      check (         counter.along (the_Tally'Access, from => -5_000_000_000, the_at => 12) = -5_000_000_012
+             and then the_Tally.Calls = 2,                          "and one with a 'std::int64_t' and an 'intptr_t'");
+
+      counter.destruct_0 (counter.Item (the_Tally));
+   end of_a_Type_of_Ada;
+
+   finish;
+end Tester;

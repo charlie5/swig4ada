@@ -2356,6 +2356,7 @@ begin
       run ("standard_array_functions");     -- Functions which take or return a 'std::array': by a pointer to its first element, and a result by a parameter.
       run ("standard_array_typedefs");      -- Typedefs of a 'std::array', each an array type of Ada: members, variables, functions and virtual functions of them.
       run ("standard_array_constants");     -- Constants which are a 'std::array', with each form of braces which C++ allows, each held against the compiler's object.
+      run ("standard_numbers");             -- The numbers of the C library which C++ names in 'std', and those of the size of an address, each taken and returned by value.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
