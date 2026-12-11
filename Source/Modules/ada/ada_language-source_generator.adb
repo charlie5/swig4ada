@@ -3,6 +3,7 @@ with
 
      ada_type.a_Subtype,
      ada_Type.elementary.scalar.discrete.enumeration,
+     ada_Type.elementary.scalar.discrete.integer.modular,
      ada_Type.elementary.scalar.real,
      ada_Type.elementary.an_access.to_type.interfaces_c_pointer,
      ada_Type.elementary.an_access.to_subProgram,
@@ -990,8 +991,7 @@ is
                            the_type_Name : constant String  := to_Lower (to_String (the_Component.my_Type.resolved_Type.qualified_Name));
                            is_a_Char     : constant Boolean :=        the_type_Name in "interfaces.c.char" | "interfaces.c.plain_char" | "character"
                                                                or else to_Lower (to_String (the_Component.my_Type.qualified_Name)) = "swig.bool";
-                           is_Unsigned   : constant Boolean :=        ada.Strings.fixed.Index (the_type_Name, "unsigned") /= 0
-                                                               or else ada.Strings.fixed.Index (the_type_Name, "size_t")   /= 0;
+                           is_Unsigned   : constant Boolean := the_Component.my_Type.resolved_Type.all in ada_Type.elementary.scalar.discrete.integer.modular.item'Class;
                            the_Bits      : constant String  := Natural'Image (the_Component.bit_Field);
 
                            --  The bounds are written as the numbers which they are, and not as powers of two: a number
@@ -999,6 +999,8 @@ is
                            --  spec sees only of the types that it names in a 'use type' clause. (Until 2026-11-29 a
                            --  bit-field of another type than 'int', 'unsigned', 'unsigned char' and 'bool' gave a spec
                            --  which did not compile: 'uint32_t type : 1;', of FLAC's 'format.h'.)
+                           --  Whether the type has a sign, the type says. (Until 2026-12-11 its name was asked, for
+                           --  'unsigned' or 'size_t' within it, and a 'uintptr_t' was taken to have one.)
                            --
                            function as_Written (the_Number : in Long_Long_Long_Integer) return String
                            is (ada.Strings.fixed.Trim (Long_Long_Long_Integer'Image (the_Number), ada.Strings.Left));

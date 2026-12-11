@@ -192,11 +192,15 @@ is
 
    function size_by_Name (the_Name : in String) return Natural
    --
-   --  The size, in bits, of a standard type by its name in lower case, or 0. A pointer is one more than the size of an address.
+   --  The size, in bits, of a standard type by its name in lower case, or 0. A pointer is one more than the size of an
+   --  address, and an integer of the size of an address is of that size. (Until 2026-12-11 the two integers of that
+   --  size, 'intptr_t' and 'uintptr_t', were not here, and a class with a member of one whose layout is worked out,
+   --  as it has bit-fields or is derived from a class with virtual functions, was one whose layout is not known.)
    --
    is
    begin
       return (if    the_Name in "interfaces.c.strings.chars_ptr" | "system.address" | "swig.void_ptr"                     then Standard'Address_Size + 1
+              elsif the_Name in "swig.intptr_t" | "swig.uintptr_t"                                                         then Standard'Address_Size
 
               elsif the_Name in   "interfaces.c.char"     | "interfaces.c.plain_char"  | "interfaces.c.signed_char" | "interfaces.c.unsigned_char"
                                 | "swig.bool"             | "interfaces.c.extensions.bool" | "character" | "short_short_integer"
