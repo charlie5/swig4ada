@@ -1470,6 +1470,16 @@ is
 
 
 
+   function literal_Name (the_Literal : in Node_Pointer) return unbounded_String
+   --
+   --  The name by which the model has a literal of an enumeration. One of an enumeration which is not public has no
+   --  'sym:name'.
+   --
+   is (if Attribute (the_Literal, "sym:name") /= "" then +Attribute (the_Literal, "sym:name")
+                                                    else +Attribute (the_Literal, "name"));
+
+
+
    procedure pass_as_a_wide_Number (Self : access Item;   the_Enumeration : in Node_Pointer;
                                                           has_a_Sign      : in Boolean)
    --
@@ -1591,17 +1601,22 @@ is
       Quiet         : Logger.Silence (Wanted => Self.is_of_an_imported_Module (N)) with Unreferenced;     -- What there is to say of it, its own run said.
 
 
-      procedure take_its_Size_from_its_Literals
+      procedure take_its_Type_from_its_Literals
       --
-      --  An enumeration which names no underlying type is of the size which the compiler gives it for its literals:
-      --  that of an 'int', or of an 'unsigned' where that holds them all, and else that of a 'long' ('enum Reach {
-      --  near = 1, far = 5000000000 };' and 'enum Span { low = -1, high = 4000000000 };' are of eight bytes). The
-      --  model has it so where each literal has a value which is worked out. Where one has not, the size is not
-      --  known, and is taken to be that of an 'int'.
+      --  An enumeration which names no underlying type has, once it is whole, the type which the compiler gives it for
+      --  its literals: the first of 'int', 'unsigned', 'long' and 'unsigned long' which holds them all. It is so of
+      --  the size of an 'int', or of eight bytes ('enum Reach { near = 1, far = 5000000000 };' and 'enum Span { low
+      --  = -1, high = 4000000000 };'), and each of its literals is of that type in an expression which follows the
+      --  enumeration, as C++ promotes it and as C has it: 'enum P { none = 0, big = 4000000000 };' makes 'none - 1'
+      --  4294967295, and not -1. The model has it so where each literal has a value which is worked out. Where one
+      --  has not, the type is not known: the size is taken to be that of an 'int', and each literal keeps the type
+      --  which it has within the braces.
       --
       --  (Until 2026-12-11 such an enumeration was of the size of an 'int' in the model, while the type of Ada, which
       --  GNAT sizes for its values, was of eight bytes: a class which held one did not pass the check of its layout,
-      --  and a function took and returned one as an 'int', which cut it.)
+      --  and a function took and returned one as an 'int', which cut it. And until then a literal was, to a later
+      --  expression, of the first type which holds its own value: 'none - 1' above was -1, and 'big * 2' of 'enum Q
+      --  { low = -1, big = 4000000000 };' was 3705032704, where the compiler has 8000000000.)
       --
       is
          use c_Expressions;
@@ -1610,7 +1625,8 @@ is
          held_by_an_unsigned : Boolean := True;
          has_a_Sign          : Boolean := False;
       begin
-         if        get_Attribute (the_Node, "enumbase") /= null
+         if        Self.current_c_enum_is_Typed
+           or else get_Attribute (the_Node, "enumbase") /= null
            or else new_c_Enum.is_open_Enum
          then
             return;
@@ -1623,21 +1639,53 @@ is
             has_a_Sign          := has_a_Sign          or else  not holds (an_unsigned_long_long, Each.Value);
          end loop;
 
-         if not (held_by_an_int or held_by_an_unsigned)
-         then
-            new_c_Enum.enum_Size_is (Bits (a_long));
-
-            if not has_a_Sign
+         declare
+            its_Type       : constant an_integer_Type := (if    held_by_an_int      then an_int
+                                                          elsif held_by_an_unsigned then an_unsigned_int
+                                                          elsif has_a_Sign          then a_long
+                                                          else                           an_unsigned_long);
+            the_Literal    :          Node_Pointer    := first_Child (the_Node);
+            the_prior_Node : constant doh_Node        := Self.current_c_Node;
+         begin
+            if Bits (its_Type) > Bits (an_int)
             then
-               new_c_Enum.enum_is_Unsigned;
+               new_c_Enum.enum_Size_is (Bits (its_Type));
+
+               if not has_a_Sign
+               then
+                  new_c_Enum.enum_is_Unsigned;
+               end if;
+
+               if has_a_Name
+               then
+                  pass_as_a_wide_Number (Self, the_Node, has_a_Sign);
+               end if;
             end if;
 
-            if has_a_Name
-            then
-               pass_as_a_wide_Number (Self, the_Node, has_a_Sign);
-            end if;
-         end if;
-      end take_its_Size_from_its_Literals;
+            --  Each literal is kept again, by the name and in the scope which it was kept by, with the type of
+            --  its enumeration.
+            --
+            while the_Literal /= null
+            loop
+               if Attribute (the_Literal, "nodeType") = "enumitem"
+               then
+                  for Each of new_c_Enum.Literals
+                  loop
+                     if Each.Name = literal_Name (the_Literal)
+                     then
+                        Self.current_c_Node := doh_Node (the_Literal);
+                        note_the_Value (Self, plain_Name (the_Literal), to_Value (Each.Value, of_Type => its_Type));
+                        exit;
+                     end if;
+                  end loop;
+               end if;
+
+               the_Literal := next_Sibling (the_Literal);
+            end loop;
+
+            Self.current_c_Node := the_prior_Node;
+         end;
+      end take_its_Type_from_its_Literals;
 
    begin
       indent_Log;
@@ -1788,6 +1836,14 @@ is
          --  class Small : std::uint8_t' had no size, and so that of an 'int'. A class which held one did not pass the
          --  check of its layout, and a variable of one was imported with four bytes where it has one.)
          --
+         --  Each literal of an enumeration which names its underlying type is of that type, within the braces and
+         --  after them, and so is each of one which is scoped and names none, whose type is 'int': 'enum class F :
+         --  unsigned { none = 0, all = ~none };' has 4294967295 for 'all'. (Until 2026-12-11 a literal was, to a later
+         --  expression, of the first type which holds its own value: 'none' was an 'int', and 'all' was -1.)
+         --
+         Self.current_c_enum_is_Typed := get_Attribute (the_Node, "scopedenum") /= null;
+         Self.current_c_enum_Type     := c_Expressions.an_int;
+
          if get_Attribute (the_Node, "enumbase") /= null
          then
             declare
@@ -1795,9 +1851,13 @@ is
 
                its_Meaning : constant a_type_Meaning := underlying_Type_of (Self, the_Node);
             begin
-               if         its_Meaning.Kind     = a_known_Type
-                 and then its_Meaning.its_Type in an_integer_Type
+               Self.current_c_enum_is_Typed :=          its_Meaning.Kind     = a_known_Type
+                                               and then its_Meaning.its_Type in an_integer_Type;
+
+               if Self.current_c_enum_is_Typed
                then
+                  Self.current_c_enum_Type := its_Meaning.its_Type;
+
                   new_c_Enum.enum_Size_is (if Bits (its_Meaning.its_Type) = Bits (an_int) then 0
                                                                                           else Bits (its_Meaning.its_Type));
                   if not is_Signed (its_Meaning.its_Type)
@@ -1819,6 +1879,7 @@ is
 
          Self.current_c_Enum        := new_c_Enum;
          Self.last_c_enum_rep_Value := to_Integer (-1);
+         Self.last_c_enum_Type      := c_Expressions.an_int;
          Self.last_c_enum_is_Known  := True;
       end;
 
@@ -1874,7 +1935,7 @@ is
          end;
       end if;
 
-      take_its_Size_from_its_Literals;
+      take_its_Type_from_its_Literals;
 
       --  new ...
       --
@@ -1892,9 +1953,7 @@ is
                                   N    : in     Node_Pointer) return C.int
    is
       the_Node : Node_Pointer         renames N;
-      symName  : constant unbounded_String := (if Attribute (the_Node, "sym:name") /= ""      -- A literal of an enumeration which
-                                               then +Attribute (the_Node, "sym:name")          -- is not public has no 'sym:name'.
-                                               else +Attribute (the_Node, "name"));
+      symName  : constant unbounded_String := literal_Name (the_Node);
 
       --  old ...
       --
@@ -1911,6 +1970,7 @@ is
          enum_value_Text : constant unbounded_String := +Attribute (the_Node, "enumvalue");
          the_prior_Node  : constant doh_Node         := Self.current_c_Node;
          is_Known        :          Boolean          := True;
+         the_Value       :          c_Expressions.a_Value;     -- What the literal is given as its value, with the type of that.
       begin
          Self.current_c_Node := doh_Node (the_Node);     -- In whose scope its value is worked out, and is kept.
 
@@ -1928,6 +1988,25 @@ is
                warn (Value,   "The value of the enumeration literal '" & symName & "' is beyond every integer type of C, as it"
                             & " follows the greatest number of one. Its enumeration is bound as an integer type, and each literal"
                             & " as a constant of it, which has its value from the wrapper where it is not known.");
+
+
+            elsif      is_Known
+              and then not c_Expressions.holds (Self.last_c_enum_Type, Self.last_c_enum_rep_Value)
+            then
+               --  Within the braces it is of the type of the literal before it, and where that does not hold it, of
+               --  a wider one. C gives it one of the sign of that type ('enum T { last = 2147483647, next };' makes
+               --  'next' a 'long'). C++ leaves the type to the compiler: this is the choice of GCC, the first of
+               --  'int', 'unsigned', 'long' and 'unsigned long' which holds it ('next' has no sign there, and is of
+               --  four bytes), where clang has that of C.
+               --
+               declare
+                  use c_Expressions;
+               begin
+                  Self.last_c_enum_Type := (if    Self.in_cpp_Mode                           then to_Value (Self.last_c_enum_rep_Value).its_Type
+                                            elsif         is_Signed (Self.last_c_enum_Type)
+                                                 and then holds (a_long, Self.last_c_enum_rep_Value) then a_long
+                                                                                                     else an_unsigned_long);
+               end;
             end if;
 
          else
@@ -1936,8 +2015,22 @@ is
             --  unsigned long long { high = 18000000000000000000u };' had 8776627963145224192, which is that number
             --  less its top bit, and '1ull << 63' had 0.)
             --
+            --  Within the braces of an enumeration which names no underlying type, the literal is of the type of its
+            --  value in C++ ('zero = 0u' has no sign, so that '~zero' is 4294967295), and in C an 'int' where that
+            --  holds the value ('~zero' is -1 there).
+            --
             begin
-               Self.last_c_enum_rep_Value := integer_Value_of (Self, to_String (enum_value_Text));
+               the_Value := Value_of (Self, to_String (enum_value_Text));
+
+               if not c_Expressions.is_Integer (the_Value)
+               then
+                  raise Constraint_Error with "'" & to_String (enum_value_Text) & "' is no integer.";
+               end if;
+
+               Self.last_c_enum_rep_Value := the_Value.Whole;
+               Self.last_c_enum_Type      := (if         not Self.in_cpp_Mode
+                                                and then c_Expressions.holds (c_Expressions.an_int, the_Value.Whole) then c_Expressions.an_int
+                                                                                                                     else the_Value.its_Type);
             exception
                when constraint_Error =>
                   --  Such as the call of a function, or a value which depends upon a template parameter. The compiler
@@ -1962,7 +2055,10 @@ is
             --  The value is kept by the name of the literal within its scope, as a literal of the same name may belong
             --  to an enumeration of another scope.
             --
-            note_the_Value (Self, plain_Name (the_Node), c_Expressions.to_Value (to_Integer (Self.last_c_enum_rep_Value)));
+            note_the_Value (Self, plain_Name (the_Node), c_Expressions.to_Value (to_Integer (Self.last_c_enum_rep_Value),
+                                                                                 of_Type => (if Self.current_c_enum_is_Typed
+                                                                                             then Self.current_c_enum_Type
+                                                                                             else Self.last_c_enum_Type)));
 
             Self.current_c_Enum.add_Literal (Name  => symName,
                                              Value => to_Integer (Self.last_c_enum_rep_Value));

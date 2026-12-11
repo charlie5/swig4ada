@@ -286,6 +286,7 @@ private
          c_namespace_Map_of_ada_Package : swig_Module.c_namespace_Maps_of_ada_Package.Map;
 
          known_Values                   : c_Expressions.value_Maps.Map;     -- The values of the constants which are known, by name, for a later expression which names one.
+         scope_of_a_Name_alone          : keyword_Maps.Map;                 -- The scope whose constant a name alone stands for there, where one of a scope gave it.
 
          --  Modules
          --
@@ -359,9 +360,12 @@ private
 
          --  Enums
          --
-         current_c_Enum         : c_Type.view;
-         last_c_enum_rep_value  : GMP.discrete.Integer := GMP.discrete.to_Integer (-1);     -- Of any size: one of 64 bits with no sign is beyond a 'long_long_Integer'.
-         last_c_enum_is_Known   : Boolean           := True;     -- The value of the last literal was worked out.
+         current_c_Enum          : c_Type.view;
+         current_c_enum_is_Typed : Boolean                        := False;                  -- It names an underlying type which is known, or is scoped (and so of an 'int').
+         current_c_enum_Type     : c_Expressions.an_integer_Type := c_Expressions.an_int;   -- That type, which each of its literals has.
+         last_c_enum_rep_value   : GMP.discrete.Integer          := GMP.discrete.to_Integer (-1);     -- Of any size: one of 64 bits with no sign is beyond a 'long_long_Integer'.
+         last_c_enum_Type        : c_Expressions.an_integer_Type := c_Expressions.an_int;   -- The type which the last literal has within the braces, where the enumeration names none.
+         last_c_enum_is_Known    : Boolean                        := True;                   -- The value of the last literal was worked out.
          anonymous_c_enum_Count : Natural           :=  0;
          anonymous_enum_Count   : Natural           :=  0;
 

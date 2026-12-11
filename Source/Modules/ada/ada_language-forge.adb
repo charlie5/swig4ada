@@ -74,9 +74,12 @@ is
                                    c_class_stack          => <>,
                                    prior_c_Declaration    => <>,
 
-                                   current_c_enum         => <>,
-                                   last_c_enum_rep_value  => <>,
-                                   last_c_enum_is_Known   => <>,
+                                   current_c_enum          => <>,
+                                   current_c_enum_is_Typed => <>,
+                                   current_c_enum_Type     => <>,
+                                   last_c_enum_rep_value   => <>,
+                                   last_c_enum_Type        => <>,
+                                   last_c_enum_is_Known    => <>,
                                    anonymous_c_enum_Count => <>,
 
                                    -- old ...
@@ -103,6 +106,7 @@ is
 
                                    anonymous_enum_Count     => 0,
                                    known_Values             => c_Expressions.value_Maps.empty_Map,
+                                   scope_of_a_Name_alone    => <>,
 
                                    f_runtime                => null,
                                    f_header                 => null,

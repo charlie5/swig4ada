@@ -52,6 +52,8 @@ is
                                                    the_Value : in c_Expressions.a_Value);
    --
    -- Keeps the value of a constant for a later expression which names it: by its name within its scope (that of the
-   -- declaration which is now being bound, where none is given), and by its name alone where no other has that.
+   -- declaration which is now being bound, where none is given), and by its name alone where no other has that. One
+   -- which is kept again (a literal of an enumeration, which has another type once its enumeration is whole) has
+   -- its new value by both.
 
 end ada_Language.c_expression_Resolver;

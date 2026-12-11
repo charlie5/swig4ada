@@ -192,10 +192,19 @@ is
    begin
       Self.known_Values.include (+(Scope & Name), the_Value);
 
-      if         Scope /= ""
-        and then not Self.known_Values.contains (+Name)
+      if Scope = ""
+      then   -- The name alone is its own now.
+         Self.scope_of_a_Name_alone.exclude (+Name);
+
+      elsif not Self.known_Values.contains (+Name)
       then
-         Self.known_Values.insert (+Name, the_Value);
+         Self.known_Values         .insert (+Name, the_Value);
+         Self.scope_of_a_Name_alone.insert (+Name, +Scope);
+
+      elsif      Self.scope_of_a_Name_alone.contains (+Name)
+        and then Self.scope_of_a_Name_alone.Element  (+Name) = Scope
+      then   -- It gave the name alone its value, and is kept again: a literal of an enumeration, once its enumeration is whole.
+         Self.known_Values.replace (+Name, the_Value);
       end if;
    end note_the_Value;
 
