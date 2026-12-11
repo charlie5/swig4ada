@@ -349,7 +349,11 @@ which has the name of the package of a class that is declared ahead of its enume
 A member function which has the name of a type of its class, but for its case, is prefixed
 too (<tt>int mode ();</tt> beside <tt>enum Mode</tt> is <tt>the_mode</tt>), whether it is
 virtual or not, and a function which overrides it in a derived class has that name.
-A name which is a reserved word of Ada is prefixed in the same way.
+A name which is a reserved word of Ada is prefixed in the same way, whichever version of
+the language reserves it: <tt>some</tt>, of Ada 2012, is <tt>the_some</tt>, and
+<tt>parallel</tt>, of Ada 2022, is <tt>the_parallel</tt>.
+SWIG warns of such a name (warning 314), but for that of a parameter, a typedef or a
+template.
 </p>
 
 <H2><a name="Ada_basic_c_wrapping">41.4 Basic C wrapping</a></H2>

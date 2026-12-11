@@ -66,3 +66,25 @@ struct Press {
 
 #define      HIDDEN_LIMIT   5
 #define      SHOWN_LIMIT    6
+
+
+/* Names which are reserved words of the later versions of Ada: 'some', of Ada 2012, and 'parallel', of Ada 2022. (Until
+   2026-12-11 the tool knew neither: a declaration which is named 'some' was written by that name, in a spec which did
+   not compile.) */
+
+enum class Share { nothing, some, everything };
+
+struct Portion
+{
+  int    some;                                                   /* A member. */
+  int    parallel;
+
+  int    more         (int some) const   { return this->some + some; }           /* A parameter. */
+};
+
+int          parallel      = 7;                                                  /* A variable. */
+
+inline int   some          (int a)                      { return a + 10; }       /* A function. */
+inline int   share_of      (Share s)                    { return (int) s; }
+inline int   read_parallel ()                           { return parallel; }
+inline int   portion_sum   (const Portion* p)           { return p->some + p->parallel; }

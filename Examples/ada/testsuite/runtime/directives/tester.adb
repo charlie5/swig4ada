@@ -5,6 +5,7 @@ with
      directives.Token,
      directives.Press,
      directives.Tally,
+     directives.Portion,
 
      swig,
      interfaces.C.Strings,
@@ -64,6 +65,22 @@ begin
       check (Sensor.the_begin (the_Sensor) = 1,                     "a member function whose name is a reserved word");
       check (Sensor.the_type (the_Sensor) = 2,                      "and another");
    end names;
+
+   names_of_the_later_reserved_Words :
+   declare
+      the_Portion : aliased Portion.Item := (the_some => 3, the_parallel => 4);
+   begin
+      --  'some' is a reserved word since Ada 2012, and 'parallel' since Ada 2022. (Until 2026-12-11 the tool knew
+      --  neither: a declaration which C names 'some' was written by that name, in a spec which did not compile.)
+      --
+      check (the_some (2) = 12,                                     "a function whose name is a reserved word of Ada 2012");
+      check (share_of (the_some) = 1 and Share'Pos (the_some) = 1,  "a literal of that name");
+      check (portion_sum (the_Portion'unchecked_Access) = 7,        "members which are named by it, and by the word of Ada 2022");
+      check (Portion.more (the_Portion, the_some => 5) = 8,         "and a parameter");
+
+      the_parallel := 9;
+      check (read_parallel = 9,                                     "a variable whose name is the reserved word of Ada 2022");
+   end names_of_the_later_reserved_Words;
 
    others_directives :
    declare
