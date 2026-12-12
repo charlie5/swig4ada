@@ -2274,44 +2274,73 @@ is
                               next (Cursor);
                            end loop;
 
-                           --  A class which C++ does not take for an abstract one has no abstract place holder. Where
-                           --  one which it has from a parent is abstract still, the class has defined that function by
-                           --  one which nothing above has met: one which the core does not hand on (which the interface
-                           --  file ignores, or an operator which it gives no name), or one which is no primitive, as
-                           --  Ada cannot tell it from another of its class by more than case, and which cannot be bound
-                           --  either ('SC_Operator' beside 'sc_Operator' of PoDoFo's painter). The place holder is
-                           --  overridden here by one which is not abstract. (Until 2026-12-12 it was not, and such a
-                           --  class was an abstract type of Ada, of which no object could be declared or made, where
-                           --  C++ has a class that it constructs.)
+                           --  A class which C++ does not take for an abstract one is no abstract type of Ada. Where a
+                           --  pure function which it has from a parent is abstract still, the class has defined that
+                           --  function by one which nothing above has met: one which the core does not hand on (which the
+                           --  interface file ignores, or an operator which it gives no name), or one which is no
+                           --  primitive, as Ada cannot tell it from another of its class by more than case, and which
+                           --  cannot be bound either ('SC_Operator' beside 'sc_Operator' of PoDoFo's painter). Each is
+                           --  overridden here.
+                           --
+                           --  - A place holder, by one which is not abstract. (Until 2026-12-12 it was not, and such a
+                           --    class was an abstract type of Ada, of which no object could be declared or made, where
+                           --    C++ has a class that it constructs.)
+                           --
+                           --  - A pure virtual destructor, whose places are 'destruct_0' and 'destruct', by place holders
+                           --    of those names: the destructor of this class is not bound (it is not public, or is
+                           --    ignored), and its places are held as they are where no base has a virtual destructor.
+                           --
+                           --  - A function which is bound, by one of its profile, which imports what the pure function
+                           --    itself is given in the wrapper: that makes the virtual call, as a pure function has no
+                           --    definition to name, and so calls the definition of this class, or of one derived from
+                           --    it. (Until 2026-12-12 it was not overridden, and a class which defines such a function
+                           --    by one that is ignored, '%ignore Narrow::w;', was an abstract type of Ada.)
                            --
                            if not the_c_Type.is_an_abstract_Class
                            then
                               for Held of the_ada_Record.unimplemented_pure_virtual_Functions
                               loop
-                                 if Held.link_Symbol = "unbound"
-                                 then
-                                    declare
-                                       use c_Parameter.Vectors;
+                                 declare
+                                    use c_Parameter.Vectors;
+                                    use type ada_subProgram.view;
 
-                                       the_self_Parameter :          c_Parameter.Vector;
-                                       the_Placeholder    : constant ada_subProgram.view
-                                         := ada_subProgram.new_ada_subProgram (Held.Name,
-                                                                               c_type_Map_of_ada_type.Element (fetch_c_Type (+"void")));
-                                    begin
-                                       the_self_Parameter.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
-                                                                                               the_Type => the_c_Type));
+                                    the_self_Parameter : c_Parameter.Vector;
+                                    the_Override       : ada_subProgram.view;
+                                 begin
+                                    the_self_Parameter.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
+                                                                                            the_Type => the_c_Type));
 
-                                       the_Placeholder.Parameters    := Self.to_ada_Parameters (the_self_Parameter);
-                                       the_Placeholder.is_Virtual    := True;
-                                       the_Placeholder.is_Overriding := True;
-                                       the_Placeholder.Overridden    := Held;
-                                       the_Placeholder.link_Symbol   := +"unbound";
-                                       the_Placeholder.c_Name        := Held.c_Name;
-                                       the_Placeholder.c_Signature   := Held.c_Signature;
+                                    if        Held.link_Symbol = "unbound"
+                                      or else Held.is_Destructor
+                                    then
+                                       the_Override := ada_subProgram.new_ada_subProgram (Held.Name,
+                                                                                          c_type_Map_of_ada_type.Element (fetch_c_Type (+"void")));
 
-                                       the_ada_Record.declaration_Package.add (the_Placeholder);
-                                    end;
-                                 end if;
+                                       the_Override.Parameters  := Self.to_ada_Parameters (the_self_Parameter);
+                                       the_Override.link_Symbol := +"unbound";
+                                       the_Override.c_Name      := Held.c_Name;
+                                       the_Override.c_Signature := Held.c_Signature;
+
+                                    elsif      Held.link_Symbol /= ""
+                                      and then not Held.Parameters.is_Empty
+                                    then
+                                       the_Override := new ada_subProgram.item'(ada_subProgram.item (Held.all));
+
+                                       the_Override.Parameters.replace_Element (1, Self.to_ada_Parameters (the_self_Parameter).first_Element);
+                                       the_Override.is_Abstract          := False;
+                                       the_Override.director_Symbol      := null_unbounded_String;     -- Nothing of a director is written for it.
+                                       the_Override.director_is_Abstract := False;
+                                    end if;
+
+                                    if the_Override /= null
+                                    then
+                                       the_Override.is_Virtual    := True;
+                                       the_Override.is_Overriding := True;
+                                       the_Override.Overridden    := Held;
+
+                                       the_ada_Record.declaration_Package.add (the_Override);
+                                    end if;
+                                 end;
                               end loop;
                            end if;
                         end add_Functions;
