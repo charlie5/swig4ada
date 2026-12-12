@@ -651,6 +651,30 @@ is
 
 
 
+   procedure note_the_virtual_Destructor_of_its_Parent
+   --
+   --  The destructor of a class is virtual where that of a base class is, whatever the class declares and whatever
+   --  the access of its own. Where the parent of the Ada type has a virtual destructor the type inherits its two
+   --  places, so the class is noted to have one though its own is never handed on (it is not public, or is ignored),
+   --  and the destructor of a class which is derived from it in turn overrides those places.
+   --
+   --  (Until 2026-12-12 this was noted of a class whose destructor is declared virtual, or is handed on, alone. The
+   --  destructor of 'C' in 'struct A { virtual ~A (); };   struct B : A { protected: ~B (); };   struct C : B { ~C (); };'
+   --  was taken for one which is not virtual, and was two procedures of the class-wide type beside the two which the
+   --  type inherits from 'A': Ada could not resolve a call of either, so no object of 'C' was destructed by name.)
+   --
+   is
+      the_Parent : constant c_Type.view := new_c_Class.ada_Parent;
+   begin
+      if         the_Parent /= null
+        and then the_Parent.has_virtual_Destructor
+      then
+         new_c_Class.has_virtual_Destructor;
+      end if;
+   end note_the_virtual_Destructor_of_its_Parent;
+
+
+
 begin
    indent_Log;
    dlog (+"");
@@ -707,6 +731,7 @@ begin
    end if;
 
    add_its_base_Classes;
+   note_the_virtual_Destructor_of_its_Parent;
 
    Self.virtuals_placed_upto := null;
    Self.destructor_is_Bound  := False;
