@@ -29,6 +29,9 @@ int Arena::lined   = 0;
 
 %ignore Closed::~Closed;     // The destructor of a class whose base declares its own pure: its places are held.
 
+%feature ("notabstract") Brimmed;                // Its definition of 'fill' is not shown: the interface says that it has one.
+%warnfilter (SWIGWARN_TYPE_ABSTRACT) Brimmed;
+
 %include "example.h"
 
 %template (Crated_int) Crated<int>;

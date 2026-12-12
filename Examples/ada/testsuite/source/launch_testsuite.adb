@@ -760,8 +760,9 @@ is
    --  failed its case for nothing).
    --
    --  The classes of a case which binds C++ are then checked against the compiler, as those of the cases which are
-   --  generated are ('./check_vtables', './check_calls'): the order of the virtual functions of each, and whether
-   --  C++ constructs it. 'check_Classes' is False for a case of upstream's suite, whose classes are checked there.
+   --  generated are ('./check_vtables', './check_calls'): the order of the virtual functions of each, whether
+   --  C++ constructs it, and whether it is abstract. 'check_Classes' is False for a case of upstream's suite, whose
+   --  classes are checked there.
    --  (Until 2026-11-28 the classes of the run-time cases and of the libraries were checked by hand, when at all.)
    --
    is
@@ -2852,7 +2853,7 @@ begin
                 & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse",
                 After => "that the tool regenerates its own bindings");
 
-      --  Likewise whether C++ constructs each class of that binding (see './check_calls').
+      --  Likewise whether C++ constructs each class of that binding, and whether it is abstract (see './check_calls').
       --
       run_Step ("that each class of the tool's own binding is of the kind which C++ takes it for",
                   "./check_calls unit-build/bootstrap/swigmod"
@@ -2879,7 +2880,9 @@ begin
 
          --  Whether C++ constructs a class decides how it is passed and returned, and so how it is bound. Where the
          --  tool takes a class for the other kind, nothing fails to compile or to link: a constructor leaves the object
-         --  as it was. './check_calls' has the compiler say of each class, and compares.
+         --  as it was. './check_calls' has the compiler say of each class, and compares. It has the compiler say
+         --  too whether each class is abstract (2026-12-12): where the tool takes an abstract class for one which
+         --  is not, a program may declare an object of it, whose pure function ends the program.
          --
          run_Step ("that each class is of the kind which C++ takes it for", "./check_calls");
       end if;

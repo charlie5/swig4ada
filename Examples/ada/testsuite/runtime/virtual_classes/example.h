@@ -845,3 +845,132 @@ public:
 };
 
 inline int more_of_closed (Closed* c)         { return c->more (); }
+
+
+/* A class which C++ takes for an abstract one is an abstract type of Ada, whatever is bound of it. (Until 2026-12-12 it
+   was one only where it had an abstract function of Ada: a class whose pure functions have place holders which are not
+   abstract was a type which a program could declare an object of, whose pure function ended the program.) The compiler
+   is asked of each class of the case, after the tester ('./check_calls'). The classes which define such a function are
+   no abstract types, and are made and called here. */
+
+class Sounded {                               /* Its one pure function is an overload which Ada cannot tell from another. */
+public:
+  virtual ~Sounded ()                         {}
+  virtual int    fathoms () const             { return 1; }
+  virtual int    fathoms () = 0;
+  virtual int    cord ()                      { return 3; }
+};
+
+class Plumbed : public Sounded {
+public:
+  virtual int    fathoms ()                   { return 2; }
+  virtual int    lead ()                      { return 4; }
+};
+
+class Charted : public Sounded {              /* Abstract still, as it defines nothing. */
+public:
+  virtual int    chart ()                     { return 5; }
+};
+
+class Fathomed : public Charted {
+public:
+  virtual int    fathoms ()                   { return 6; }
+};
+
+inline int fathoms_of (Sounded* s)            { return s->fathoms (); }
+inline int lead_of    (Plumbed* p)            { return p->lead (); }
+
+class Scribed {                               /* Its one pure function is private. */
+public:
+  virtual ~Scribed ()                         {}
+  int            scribe ()                    { return do_scribe (); }
+  virtual int    margin ()                    { return 3; }
+private:
+  virtual int    do_scribe () = 0;
+};
+
+class Etched : public Scribed {
+public:
+  virtual int    burr ()                      { return 4; }
+private:
+  virtual int    do_scribe ()                 { return 7; }
+};
+
+inline int scribe_of (Scribed* s)             { return s->scribe (); }
+
+class Tuned {                                 /* Its one pure function differs from another by its case alone. */
+public:
+  virtual ~Tuned ()                           {}
+  virtual int    pitch ()                     { return 1; }
+  virtual int    Pitch () = 0;
+};
+
+class Tempered : public Tuned {
+public:
+  virtual int    Pitch ()                     { return 2; }
+  virtual int    temper ()                    { return 3; }
+};
+
+inline int upper_pitch_of (Tuned* t)          { return t->Pitch (); }
+
+
+/* A class whose definition of a pure function the interface file does not show is taken for an abstract one by the
+   core, which says that it 'might be abstract'. One which the interface file says to be none ('notabstract') is no
+   abstract type of Ada, and has the function, which makes the virtual call. (Until 2026-12-12 it was abstract.) */
+
+class Hollowed {
+public:
+  virtual ~Hollowed ()                        {}
+  virtual int    fill () = 0;
+  virtual int    rim ()                       { return 1; }
+};
+
+class Brimmed : public Hollowed {
+public:
+  Brimmed ()                                  {}
+#ifndef SWIG
+  int            fill ()                      { return 9; }
+#endif
+  virtual int    brim ()                      { return 2; }
+};
+
+inline int fill_of (Hollowed* h)              { return h->fill (); }
+
+
+/* A class which defines a pure function that is declared with a default argument is no abstract class. The core makes
+   a form of fewer arguments for a default argument, and listed it among the pure functions of the class, where the
+   class which defines the function of all its arguments does not define it: such a class was taken for an abstract
+   one. (Until 2026-12-12; the wrapper of one which is 'final' did not compile, as the class which stands for an
+   abstract one was derived from it.) So it is of an instance of a template. */
+
+class Posted {
+public:
+  virtual ~Posted ()                          {}
+  virtual int    post (int piece, unsigned grade = 3) = 0;
+  virtual int    tray ()                      { return 1; }
+};
+
+class Sorted final : public Posted {
+public:
+  int            post (int piece, unsigned grade) override   { return piece + int (grade); }
+  virtual int    bin ()                       { return 2; }
+};
+
+inline int post_of (Posted* p)                { return p->post (4); }
+
+template <class T> class Relayed {
+public:
+  virtual ~Relayed ()                         {}
+  virtual T      relay (T by, int times = 2) = 0;
+};
+
+#ifdef SWIG
+%template (Relayed_int) Relayed<int>;
+#endif
+
+class Carried : public Relayed<int> {
+public:
+  int            relay (int by, int times) override          { return by * times; }
+};
+
+inline int relay_of (Relayed<int>* r)         { return r->relay (4); }

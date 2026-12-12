@@ -58,6 +58,18 @@ with
      virtual_classes.Twined,
      virtual_classes.Ended,
      virtual_classes.Closed,
+     virtual_classes.Sounded,
+     virtual_classes.Plumbed,
+     virtual_classes.Fathomed,
+     virtual_classes.Scribed,
+     virtual_classes.Etched,
+     virtual_classes.Tuned,
+     virtual_classes.Tempered,
+     virtual_classes.Hollowed,
+     virtual_classes.Brimmed,
+     virtual_classes.Posted,
+     virtual_classes.Sorted,
+     virtual_classes.Carried,
 
      swig.Pointers,
 
@@ -787,6 +799,63 @@ begin
       Ended.destruct_0 (Ended.Item'Class (the_Closed));
       check (Before = 0 and then closings (0) = 1,                "and its destructor is reached through the place which is held");
    end a_pure_Destructor_whose_Definition_is_ignored;
+
+   Classes_which_define_a_pure_Function_that_a_place_Holder_stands_for :     -- Each base is an abstract type, which the compiler is asked of.
+   declare
+      the_Plumbed  : aliased Plumbed .Item := Plumbed .construct;     -- 'Sounded' has two 'fathoms', one 'const', the other pure.
+      the_Fathomed : aliased Fathomed.Item := Fathomed.construct;     -- Below 'Charted', which is abstract still.
+      the_Etched   : aliased Etched  .Item := Etched  .construct;     -- 'Scribed' has a private pure function.
+      the_Tempered : aliased Tempered.Item := Tempered.construct;     -- 'Tuned' has 'pitch', and 'Pitch', which is pure.
+   begin
+      check (         fathoms_of (the_Plumbed'unchecked_Access)   = 2
+             and then Sounded.Item'Class (the_Plumbed).cord       = 3
+             and then Plumbed.Item'Class (the_Plumbed).lead       = 4
+             and then lead_of (the_Plumbed'unchecked_Access)      = 4,
+                                                             "a class which defines a pure overload that Ada cannot tell from another is declared in Ada, and dispatches");
+      check (         fathoms_of (the_Fathomed'unchecked_Access)  = 6
+             and then Sounded .Item'Class (the_Fathomed).cord     = 3
+             and then Fathomed.Item'Class (the_Fathomed).chart    = 5,
+                                                             "and so is one below a class which leaves it undefined");
+      check (         Scribed.scribe (the_Etched'Access)          = 7
+             and then scribe_of (the_Etched'unchecked_Access)     = 7
+             and then Scribed.Item'Class (the_Etched).margin      = 3
+             and then Etched .Item'Class (the_Etched).burr        = 4,
+                                                             "a class which defines a private pure function is declared in Ada, and dispatches");
+      check (         upper_pitch_of (the_Tempered'unchecked_Access) = 2
+             and then Tuned   .Item'Class (the_Tempered).pitch       = 1
+             and then Tempered.Item'Class (the_Tempered).temper      = 3,
+                                                             "a class which defines a pure function that differs from another by its case alone is declared in Ada, and dispatches");
+   end Classes_which_define_a_pure_Function_that_a_place_Holder_stands_for;
+
+   a_Class_which_the_Interface_says_to_be_no_abstract_one :     -- '%feature ("notabstract") Brimmed;', whose 'fill' is not shown.
+   declare
+      the_Brimmed : aliased Brimmed.Item := Brimmed.construct;
+   begin
+      check (         Brimmed.fill (the_Brimmed'Access)           = 9
+             and then Hollowed.Item'Class (the_Brimmed).fill      = 9
+             and then fill_of (the_Brimmed'unchecked_Access)      = 9,
+                                                             "a class which the interface file says to be no abstract one is declared in Ada, and has the pure function of its base");
+      check (         Brimmed.Item'Class (the_Brimmed).rim        = 1
+             and then Brimmed.Item'Class (the_Brimmed).brim       = 2,
+                                                             "and its other functions keep their places");
+   end a_Class_which_the_Interface_says_to_be_no_abstract_one;
+
+   Classes_which_define_a_pure_Function_that_has_a_default_Argument :     -- 'virtual int post (int piece, unsigned grade = 3) = 0;'
+   declare
+      the_Sorted  : aliased Sorted .Item := Sorted .construct;     -- Which is 'final', and no abstract type.
+      the_Carried : aliased Carried.Item := Carried.construct;     -- Whose base is an instance of a template.
+   begin
+      check (         Sorted.post (the_Sorted'Access, 4, 5)       = 9
+             and then Posted.post (the_Sorted'Access, 4)          = 7
+             and then post_of (the_Sorted'unchecked_Access)       = 7,
+                                                             "a class which defines a pure function that is declared with a default argument is declared in Ada, and has the function");
+      check (         Posted.Item'Class (the_Sorted).tray         = 1
+             and then Sorted.Item'Class (the_Sorted).bin          = 2,
+                                                             "and its other functions keep their places");
+      check (         Carried.relay (the_Carried'Access, 4, 3)    = 12
+             and then relay_of (the_Carried'unchecked_Access)     = 8,
+                                                             "and so is one whose base is an instance of a template");
+   end Classes_which_define_a_pure_Function_that_has_a_default_Argument;
 
    finish;
 end Tester;

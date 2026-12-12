@@ -7,4 +7,5 @@ example.h:687: Warning 861: Unable to bind the function 'sc' of class 'Penned', 
 example.h:688: Warning 861: Unable to bind the function 'SC' of class 'Penned', as one of its types is not known.
 example.h:738: Warning 862: The base class 'Sided' of class 'Hinged' is ignored, as multiple inheritance is not supported.
 example.h:817: Warning 862: The base class 'Grafted' of class 'Twined' is ignored, as multiple inheritance is not supported.
+example.h:905: Warning 861: Unable to bind the virtual function 'Pitch' of class 'Tuned', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
 example.i:1: Warning 862: The layout of class 'Fronted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

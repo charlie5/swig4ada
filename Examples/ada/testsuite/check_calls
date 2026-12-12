@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 #
 #  Checks, for each class which a C++ case of the suite binds, that the binding and the compiler agree on whether
-#  C++ constructs the class.
+#  C++ constructs the class, and on whether the class is an abstract one.
 #
 #  A class which C++ constructs (one with a destructor, or a copy or move constructor, which is not trivial) is
 #  passed and returned through a hidden pointer, and is bound as a limited record of convention CPP. Any other is
@@ -14,6 +14,14 @@
 #  after the wrapper of the case: a class is not trivial 'for the purposes of calls' (the Itanium C++ ABI) where
 #  its destructor, or the constructor by which it is copied or moved, is not trivial, or where it can be neither
 #  copied nor moved.
+#
+#  A class which C++ takes for an abstract one (it has a pure virtual function, or has one from a base class which
+#  it does not define) is bound as an abstract type, and no other class is: the compiler is asked of each
+#  ('std::is_abstract') by a second assertion, and the spec says whether its type is abstract. Where the tool takes
+#  a class for abstract which is not, no object of it can be declared in Ada; where it takes an abstract class for
+#  one which is not, a program may declare an object of it, whose pure function ends the program when it is called.
+#  (Added on 2026-12-12, when a class whose pure functions have place holders alone was found to be no abstract
+#  type.) The classes which differ so must be the lines of the file 'expected-abstract-differences'.
 #
 #  Which class of C++ a package binds is said by the tool: generated with the environment variable
 #  'SWIG4ADA_CLASS_NAMES' set, it writes beside each wrapper a file of the packages and the names of their classes
@@ -75,6 +83,16 @@ template <class T> struct swig_ada_is_destructed <T, true>
 };
 
 template <class T> struct swig_ada_is_constructed <T, true> : swig_ada_is_destructed <T> {};
+
+template <class T, bool = swig_ada_is_complete <T>::value> struct swig_ada_is_abstract
+{
+  static const int value = 2;     // Not known, for a class which is declared and never defined.
+};
+
+template <class T> struct swig_ada_is_abstract <T, true>
+{
+  static const int value = std::is_abstract <T>::value;
+};
 '''
 
 
@@ -158,11 +176,19 @@ def ada_kind(Spec):
     return bool(re.search(r"limited|tagged|new", Match.group(1)))
 
 
+def ada_is_abstract(Spec):
+    """Whether the type of a spec is an abstract one."""
+    Text = re.sub(r"--[^\n]*", "", open(Spec, errors="replace").read())
+
+    return bool(re.search(r"type Item\s*(?:\(<>\)\s*)?is\s+abstract\b", Text))
+
+
 def check(Wrapper):
     """Compiles the assertions of one case. Gives the classes which were asked of, those of which the compiler
-       says otherwise than the binding, whether the compiler could answer at all, the specs of the classes which
-       were asked of, and those of the classes which the compiler does not know by the name that the tool gives
-       (None where the tool has not named the classes of the case)."""
+       says otherwise than the binding (each with what it is bound as, and 'CALLS' or 'ABSTRACT' for the question
+       which it differs in), whether the compiler could answer at all, the specs of the classes which were asked
+       of, and those of the classes which the compiler does not know by the name that the tool gives (None where
+       the tool has not named the classes of the case)."""
     Case  = os.path.basename(Wrapper)[:-len("_wrap.cxx")]
     Names = cpp_names(Wrapper)
     Asked = []
@@ -180,10 +206,14 @@ def check(Wrapper):
         if Kind is None:
             continue
 
+        Abstract = ada_is_abstract(Spec)
+
         Asked.append(f"{Case}.{Name}")
         Specs.append(Spec)
         Lines.append(f'static_assert (swig_ada_is_constructed < {Cpp} >::value == 2 || swig_ada_is_constructed < {Cpp} >::value == {1 if Kind else 0}, '
-                     f'"SWIG_ADA_CALLS {Case}.{Name} is bound as {"one which C++ constructs" if Kind else "a plain record"}");')
+                     f'"SWIG_ADA_CALLS {Case}.{Name} is bound as {"one which C++ constructs" if Kind else "a plain record"}");   '     # Both on the one line: a class is known by its line.
+                     f'static_assert (swig_ada_is_abstract < {Cpp} >::value == 2 || swig_ada_is_abstract < {Cpp} >::value == {1 if Abstract else 0}, '
+                     f'"SWIG_ADA_ABSTRACT {Case}.{Name} is bound as {"an abstract type" if Abstract else "a type which is not abstract"}");')
 
     if not Asked:
         return Case, [], [], True, [], []
@@ -194,8 +224,8 @@ def check(Wrapper):
     Result = subprocess.run(["g++", "-fsyntax-only", "-fno-access-control", "-w", "-fmax-errors=0", "-I" + Suite, "-I" + Generated] + Options + [Source],
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace",
                             env=dict(os.environ, LC_ALL="C"))
-    Wrong  = re.findall(r"SWIG_ADA_CALLS (\S+) is bound as ([^\"\n]*?)[\"']?\s*$", Result.stderr, re.M)
-    Wrong  = sorted(set(Wrong))
+    Wrong  = re.findall(r"SWIG_ADA_(CALLS|ABSTRACT) (\S+) is bound as ([^\"\n]*?)[\"']?\s*$", Result.stderr, re.M)
+    Wrong  = sorted({(Name, Kind, Question) for Question, Name, Kind in Wrong})
 
     #  An error which is none of an assertion that fails: where it is in a line of an assertion, the compiler does not
     #  know the class by the name which the tool gives, and that class alone is not asked of; anywhere else, the wrapper
@@ -206,7 +236,7 @@ def check(Wrapper):
     Before  = ("\n".join(Lines[:len(Lines) - len(Asked)]) + "\n").count("\n")     # The lines ahead of the first assertion.
 
     for Line in Result.stderr.split("\n"):
-        if " error: " in Line and "SWIG_ADA_CALLS" not in Line and "static assertion failed" not in Line:
+        if " error: " in Line and "SWIG_ADA_" not in Line and "static assertion failed" not in Line:
             Place = re.match(re.escape(Source) + r":(\d+):", Line)
 
             if Place and int(Place.group(1)) > Before:
@@ -235,6 +265,8 @@ if Unnamed:
     sys.exit(1)
 
 Checked, Differences, Report, Unanswered = 0, [], [], []
+Abstract_differences                    = []        # The classes which are abstract for the binding or the compiler alone.
+Said                                    = {}        # What the report says of a difference, by its name.
 Covered                                 = set()     # The specs of the classes which are asked of.
 Reasons                                 = {}        # Why a class is passed over.
 
@@ -243,6 +275,7 @@ for Case, Asked, Wrong, Answered, Specs, Unknown in Results:
         Unanswered.append(Case)
         Differences.append(Case)     # A difference, by the name of the case: its classes are not checked.
         Report.append(f"{Case}: the compiler could not be asked")
+        Said[Case] = Report[-1]
         continue
 
     Checked += len(Asked)
@@ -251,9 +284,10 @@ for Case, Asked, Wrong, Answered, Specs, Unknown in Results:
     for Each in Unknown:
         Reasons[Each] = "the compiler does not know its class by the name which the tool gives"
 
-    for Name, Kind in Wrong:
-        Differences.append(Name)
+    for Name, Kind, Question in Wrong:
+        (Differences if Question == "CALLS" else Abstract_differences).append(Name)
         Report.append(f"{Name}: is bound as {Kind}, and the compiler says otherwise")
+        Said[(Name, Question)] = Report[-1]
 
 #  The classes which are passed over: a spec of a class of a C++ case which was not asked of. (The package of a
 #  director is of a class which the wrapper makes, and is not asked of.)
@@ -277,21 +311,37 @@ for Each in sorted(os.listdir(Generated)):
 
 open(os.path.join(Build, "report.txt"), "w").write("\n".join(Report) + "\n")
 
-Expected_file = os.path.join(Here, "expected-call-differences")
-Expected      = open(Expected_file).read().split() if is_Suite and os.path.exists(Expected_file) else []
+def expected(File):
+    """The names of a file of the differences which are expected, of the suite: a binding of its own has none."""
+    File = os.path.join(Here, File)
+
+    return [Each.split()[0] for Each in open(File).read().split("\n")
+            if Each.strip() and not Each.startswith("#")] if is_Suite and os.path.exists(File) else []
+
+
+Expected          = expected("expected-call-differences")
+Expected_abstract = expected("expected-abstract-differences")
 
 New  = [Each for Each in Differences if Each not in Expected]
 Gone = [Each for Each in Expected    if Each not in Differences]
 
+New_abstract  = [Each for Each in Abstract_differences if Each not in Expected_abstract]
+Gone_abstract = [Each for Each in Expected_abstract    if Each not in Abstract_differences]
+
 print(f"Classes which are checked: {Checked}, of which differ: {len(Differences) - len(Unanswered)}."
-      f" Cases which the compiler could not be asked of: {len(Unanswered)}. Passed over: {len(Passed_over)}.")
+      f" Cases which the compiler could not be asked of: {len(Unanswered)}. Passed over: {len(Passed_over)}."
+      f" Abstract for the binding or the compiler alone: {len(Abstract_differences)}.")
 
 check_the_Coverage (Checked, Passed_over, Reasons)
 
-if New or Gone:
+if New or Gone or New_abstract or Gone_abstract:
     for Each in New:
-        print(f"   differs, and is not expected to: {Report[Differences.index(Each)]}")
+        print(f"   differs, and is not expected to: {Said.get((Each, 'CALLS'), Said.get(Each))}")
     for Each in Gone:
         print(f"   no longer differs: {Each}")
+    for Each in New_abstract:
+        print(f"   differs, and is not expected to: {Said[(Each, 'ABSTRACT')]}")
+    for Each in Gone_abstract:
+        print(f"   is no longer abstract for one alone: {Each}")
     print(f"(see '{os.path.relpath(os.path.join(Build, 'report.txt'), Here)}')")
     sys.exit(1)

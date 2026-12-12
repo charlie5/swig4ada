@@ -1699,6 +1699,14 @@ interface file ignores (<tt>%ignore Narrow::w;</tt>), or has its definition from
 base class: the class has the function all the same, which makes the virtual call, and so
 calls the definition which C++ has for the class, or the override of a type which is
 derived from it in Ada.
+A class which C++ takes for an abstract one is an abstract type of Ada, whatever is bound
+of it: so is one whose only pure function is private, or is one which Ada cannot tell from
+another of its class, though the procedure which has the place of that function is not
+abstract.
+Where a class has its definition of a pure function in a part which the interface file
+does not show SWIG, SWIG takes the class for an abstract one (it says so with its warning
+403, where it is run with <tt>-Wextra</tt>); <tt>%feature("notabstract")</tt> says that it
+is none, and the class is then declared as any other is, with the function.
 A function which overrides one that a base class declares private has the place of that
 one; it is a function of the class-wide type, which C++ dispatches.
 A virtual function which returns, by value, a class that C++ constructs
