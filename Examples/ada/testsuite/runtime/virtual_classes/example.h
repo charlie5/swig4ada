@@ -749,3 +749,99 @@ inline int times_of (Keyed* k, int by)        { return k->times (by); }
 inline int turn_of  (Keyed* k, int by)        { return k->turn (by); }
 inline int flank_of (Sided* s)                { return s->flank (); }
 inline int taken_from (Sided* s, int less)    { return *s - less; }
+
+
+/* A class which defines a pure virtual function that is bound, by one which the interface file ignores, is a class
+   which C++ constructs, and is no abstract type of Ada. The function is overridden there by one which imports what
+   the pure function is given in the wrapper, the virtual call, and so calls the definition of the class. (Until
+   2026-12-12 nothing overrode it, and the class was an abstract type, of which Ada could declare no object.) */
+
+class Gauged {
+public:
+  virtual ~Gauged ()                          {}
+  virtual int    reading () = 0;
+  virtual double ranged (double by, int times) const = 0;
+  virtual int    steady ()                    { return 1; }
+};
+
+class Metered : public Gauged {
+public:
+  virtual int    reading ()                   { return 2; }                        /* Ignored. */
+  virtual double ranged (double by, int times) const   { return by * times; }      /* Ignored. */
+  virtual int    ticks ()                     { return 3; }
+};
+
+class Halfway : public Gauged {                 /* Which defines neither, and is abstract. */
+public:
+  virtual int    half ()                      { return 6; }
+};
+
+class Finished : public Halfway {
+public:
+  virtual int    reading ()                   { return 7; }                        /* Ignored. */
+  virtual double ranged (double by, int times) const   { return by + times; }      /* Ignored. */
+  virtual int    done ()                      { return 8; }
+};
+
+inline int    reading_of (Gauged*   g)        { return g->reading (); }
+inline double ranged_of  (Gauged*   g)        { return g->ranged (2.0, 3); }
+inline int    ticks_of   (Metered*  m)        { return m->ticks (); }
+inline int    done_of    (Finished* f)        { return f->done (); }
+
+
+/* A class which has the definition of a pure virtual function of a virtual base from its second base, as 'E' of
+   upstream's 'abstract_virtual' has, is a class which C++ constructs. Its parent, the first base, leaves the function
+   undefined, so its type of Ada is given the function, which makes the virtual call. (Until 2026-12-12 it was an
+   abstract type of Ada.) */
+
+class Stemmed {
+public:
+  virtual ~Stemmed ()                         {}
+  virtual int    sap () = 0;
+  virtual int    stem ()                      { return 1; }
+};
+
+class Grafted : public virtual Stemmed {
+public:
+  int            sap ()                       { return 5; }
+  virtual int    graft ()                     { return 2; }
+};
+
+class Budded : public virtual Stemmed {
+public:
+  virtual int    bud ()                       { return 3; }
+protected:
+  Budded ()                                   {}
+};
+
+class Twined : public Budded, public Grafted {
+public:
+  Twined ()                                   {}
+  virtual int    twine ()                     { return 4; }
+};
+
+inline int sap_of   (Stemmed* s)              { return s->sap (); }
+inline int twine_of (Twined*  t)              { return t->twine (); }
+
+
+/* A class whose base has a pure virtual destructor, and whose own destructor is ignored, is a class which C++
+   constructs: the places of its destructor are held, as they are where no base has a virtual destructor. (Until
+   2026-12-12 they were not, and the class was an abstract type of Ada.) */
+
+inline int closings (int more)                { static int made = 0;   made += more;   return made; }
+
+class Ended {
+public:
+  virtual ~Ended () = 0;
+  virtual int    first ()                     { return 1; }
+};
+
+inline Ended::~Ended ()                       {}
+
+class Closed : public Ended {
+public:
+  virtual ~Closed ()                          { closings (1); }       /* Ignored. */
+  virtual int    more ()                      { return 4; }
+};
+
+inline int more_of_closed (Closed* c)         { return c->more (); }

@@ -22,6 +22,13 @@ int Arena::lined   = 0;
 %ignore Bolted::turned;      // An override of a protected function, which is ignored: it has the place of that function.
 %ignore Hinged::flank;       // An override of a function of the second base, which is ignored: it has a place of its own.
 
+%ignore Metered::reading;    // The definitions of pure virtual functions which are bound: each class is one which C++ constructs.
+%ignore Metered::ranged;
+%ignore Finished::reading;
+%ignore Finished::ranged;
+
+%ignore Closed::~Closed;     // The destructor of a class whose base declares its own pure: its places are held.
+
 %include "example.h"
 
 %template (Crated_int) Crated<int>;

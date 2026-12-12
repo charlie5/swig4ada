@@ -1694,6 +1694,11 @@ which is not public, as <tt>destruct_0</tt> and <tt>destruct</tt>.
 Where such a function is pure, that procedure is abstract, and a class which defines the
 function overrides it, whether or not its definition is bound, so that an object of that
 class is declared in Ada as one of any other is.
+So it is where the pure function is bound, and a class defines it by a function which the
+interface file ignores (<tt>%ignore Narrow::w;</tt>), or has its definition from a second
+base class: the class has the function all the same, which makes the virtual call, and so
+calls the definition which C++ has for the class, or the override of a type which is
+derived from it in Ada.
 A function which overrides one that a base class declares private has the place of that
 one; it is a function of the class-wide type, which C++ dispatches.
 A virtual function which returns, by value, a class that C++ constructs

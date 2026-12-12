@@ -51,6 +51,13 @@ with
      virtual_classes.Latched,
      virtual_classes.Bolted,
      virtual_classes.Hinged,
+     virtual_classes.Gauged,
+     virtual_classes.Metered,
+     virtual_classes.Finished,
+     virtual_classes.Stemmed,
+     virtual_classes.Twined,
+     virtual_classes.Ended,
+     virtual_classes.Closed,
 
      swig.Pointers,
 
@@ -59,6 +66,7 @@ with
      Sieves,
      Seals,
      Phrases,
+     Gauges,
 
      interfaces.C,
 
@@ -700,6 +708,85 @@ begin
       Bolted .destruct_0 (the_Bolted);
       Latched.destruct_0 (the_Latched);
    end overrides_which_are_not_handed_on;
+
+   pure_Functions_which_are_bound_and_defined_by_ignored_ones :     -- '%ignore Metered::reading;', which 'Gauged' declares pure.
+   declare
+      the_Metered  : aliased Metered .Item := Metered .construct;     -- Which is no abstract type.
+      the_Finished : aliased Finished.Item := Finished.construct;     -- Nor is one whose parent leaves the functions undefined.
+      the_Plain    : aliased Gauges.Plain  := (Metered.construct with null record);
+      the_Own      : aliased Gauges.Own    := (Metered.construct with null record);
+   begin
+      check (         Metered.reading (the_Metered'Access)           = 2
+             and then Metered.ranged  (the_Metered'Access, 2.0, 3)   = 6.0,
+                                                             "a class which defines pure functions by ignored ones is declared in Ada, and each is called by its name");
+      check (         Gauged.Item'Class (the_Metered).reading        = 2
+             and then Gauged.Item'Class (the_Metered).ranged (2.0, 3) = 6.0,
+                                                             "and through the class of its base, which dispatches");
+      check (         reading_of (the_Metered'unchecked_Access) = 2
+             and then ranged_of  (the_Metered'unchecked_Access) = 6.0,
+                                                             "as C++ calls each");
+      check (         Metered.Item'Class (the_Metered).steady = 1
+             and then Metered.Item'Class (the_Metered).ticks  = 3
+             and then ticks_of (the_Metered'unchecked_Access) = 3,
+                                                             "the functions about them keep their places");
+
+      check (         Finished.reading (the_Finished'Access)         = 7
+             and then Finished.ranged  (the_Finished'Access, 2.0, 3) = 5.0
+             and then Gauged.Item'Class (the_Finished).reading       = 7
+             and then reading_of (the_Finished'unchecked_Access)     = 7
+             and then ranged_of  (the_Finished'unchecked_Access)     = 5.0,
+                                                             "so it is in a class whose parent leaves them undefined");
+      check (         Finished.Item'Class (the_Finished).half = 6
+             and then Finished.Item'Class (the_Finished).done = 8
+             and then done_of (the_Finished'unchecked_Access) = 8,
+                                                             "whose own functions keep their places");
+
+      check (         Gauges.reading (the_Plain'Access)       = 2
+             and then Gauged.Item'Class (the_Plain).reading   = 2
+             and then reading_of (the_Plain'unchecked_Access) = 2,
+                                                             "a type of Ada which overrides nothing has the definition of C++");
+      check (         reading_of (the_Own'unchecked_Access)   = 22
+             and then ticks_of   (the_Own'unchecked_Access)   = 33
+             and then ranged_of  (the_Own'unchecked_Access)   = 6.0,
+                                                             "and C++ calls the overrides of one which overrides, beside the definition which it leaves");
+      check (Metered.reading (Metered.Item (the_Own)'Access) = 22,    "the function of its parent makes the virtual call, and so reaches the override");
+
+      Metered .destruct_0 (Metered.Item (the_Own));
+      Metered .destruct_0 (Metered.Item (the_Plain));
+      Finished.destruct_0 (the_Finished);
+      Metered .destruct_0 (the_Metered);
+   end pure_Functions_which_are_bound_and_defined_by_ignored_ones;
+
+   a_pure_Function_which_the_second_Base_defines :     -- 'Twined : Budded, Grafted', whose virtual base declares 'sap' pure.
+   declare
+      the_Twined : aliased Twined.Item := Twined.construct;     -- Which is no abstract type, though its parent is one.
+   begin
+      check (         Twined.sap (the_Twined'Access)         = 5
+             and then Stemmed.Item'Class (the_Twined).sap    = 5
+             and then sap_of (the_Twined'unchecked_Access)   = 5,
+                                                             "a class which has the definition of a pure function from its second base is declared in Ada, and has the function");
+      check (         Twined.Item'Class (the_Twined).stem    = 1
+             and then Twined.Item'Class (the_Twined).bud     = 3
+             and then Twined.Item'Class (the_Twined).twine   = 4
+             and then twine_of (the_Twined'unchecked_Access) = 4,
+                                                             "and its other functions keep their places");
+
+      Twined.destruct_0 (the_Twined);
+   end a_pure_Function_which_the_second_Base_defines;
+
+   a_pure_Destructor_whose_Definition_is_ignored :     -- '%ignore Closed::~Closed;', where 'Ended' declares its destructor pure.
+   declare
+      the_Closed : aliased Closed.Item := Closed.construct;     -- Which is no abstract type.
+      Before     : constant int        := closings (0);
+   begin
+      check (         Closed.Item'Class (the_Closed).first       = 1
+             and then Closed.Item'Class (the_Closed).more        = 4
+             and then more_of_closed (the_Closed'unchecked_Access) = 4,
+                                                             "a class whose destructor is ignored, where that of its base is pure, is declared in Ada, and its functions dispatch");
+
+      Ended.destruct_0 (Ended.Item'Class (the_Closed));
+      check (Before = 0 and then closings (0) = 1,                "and its destructor is reached through the place which is held");
+   end a_pure_Destructor_whose_Definition_is_ignored;
 
    finish;
 end Tester;
