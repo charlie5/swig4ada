@@ -1054,3 +1054,84 @@ public:
 
 inline void     scuttle (Anchored* a)         { delete a; }
 inline Berthed* new_berthed ()                { return new Berthed; }
+
+
+/* A destructor is virtual where that of any base class is. Where the parent of the Ada type has none, it has two
+   places of its own among the functions of its class, in the order of their declaration, and after them where the
+   class declares none: whether or not it is handed on. (Until 2026-12-12 the places were held of a destructor which
+   is declared virtual alone. One which is not public, or is ignored, and is virtual by a second base or by a virtual
+   one, had none: each virtual function which a class below adds was called two places early, which gave a number
+   that is no result of the function, or ended the program.) */
+
+inline int sunk (int more)                    { static int count = 0;   count += more;   return count; }
+
+class Keeled {                                /* The parent of each type below: it has no destructor of its own. */
+public:
+  virtual int    keel ()                      { return 1; }
+};
+
+class Rigged {                                /* The second base, whose destructor is virtual. */
+public:
+  virtual ~Rigged ()                          { sunk (1); }
+  virtual int    rig ()                       { return 2; }
+};
+
+class Decked : public Keeled, public Rigged { /* Its destructor is not public, and is not declared virtual. */
+public:
+  Decked ()                                   {}
+  virtual int    deck ()                      { return 3; }
+protected:
+  ~Decked ()                                  {}
+};
+
+class Hulled : public Decked {
+public:
+  Hulled ()                                   {}
+  ~Hulled ()                                  {}
+  virtual int    hull ()                      { return 4; }
+};
+
+class Planked : public Keeled, public Rigged {   /* Its destructor is ignored, and is declared ahead of its function. */
+public:
+  ~Planked ()                                 {}
+  virtual int    plank ()                     { return 5; }
+};
+
+class Caulked : public Planked {
+public:
+  ~Caulked ()                                 {}
+  virtual int    caulk ()                     { return 6; }
+};
+
+class Ribbed : public Keeled, public Rigged { /* It declares none, and is given none ('%nodefaultdtor'). */
+public:
+  virtual int    rib ()                       { return 7; }
+};
+
+class Braced : public Ribbed {
+public:
+  ~Braced ()                                  {}
+  virtual int    brace ()                     { return 8; }
+};
+
+class Ballasted {                             /* A virtual base which is not nearly empty: a class below has no parent. */
+public:
+  Ballasted () : ballast (3)                  {}
+  virtual ~Ballasted ()                       { sunk (1); }
+  int            ballast;
+};
+
+class Stowed : public virtual Ballasted {     /* Its destructor is virtual by a virtual base, and is not public. */
+public:
+  Stowed ()                                   {}
+  virtual int    stow ()                      { return 9; }
+protected:
+  ~Stowed ()                                  {}
+};
+
+class Heeled : public Stowed {
+public:
+  Heeled ()                                   {}
+  ~Heeled ()                                  {}
+  virtual int    heel ()                      { return 10; }
+};

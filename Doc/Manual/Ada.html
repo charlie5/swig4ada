@@ -1698,7 +1698,8 @@ A virtual function which is not bound (one which the interface file ignores, say
 operator which it gives no name, or one whose types are not known) still has its place
 among the others, as a procedure
 <tt>unbound_virtual_&lt;n&gt;</tt> which must not be called; so has a virtual destructor
-which is not public, as <tt>destruct_0</tt> and <tt>destruct</tt>.
+which is not bound (one which is not public, say), as <tt>destruct_0</tt> and
+<tt>destruct</tt>, where the type does not inherit them.
 Where such a function is pure, that procedure is abstract, and a class which defines the
 function overrides it, whether or not its definition is bound, so that an object of that
 class is declared in Ada as one of any other is.

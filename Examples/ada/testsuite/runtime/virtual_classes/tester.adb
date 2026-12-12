@@ -78,6 +78,10 @@ with
      virtual_classes.Berthed.Guards,
      virtual_classes.Docked,
      virtual_classes.Towed,
+     virtual_classes.Hulled,
+     virtual_classes.Caulked,
+     virtual_classes.Braced,
+     virtual_classes.Heeled,
 
      swig.Pointers,
 
@@ -949,6 +953,41 @@ begin
                                                              "and its destructor is called by its name, and ends each of its classes");
       end;
    end Destructors_below_one_which_is_not_handed_on;
+
+   Destructors_which_are_virtual_by_another_Base_than_the_Parent :     -- Each has two places of its own, handed on or not.
+   declare
+      the_Hulled  : aliased Hulled .Item := Hulled .construct;     -- 'Decked', between, has '~Decked ()' protected.
+      the_Caulked : aliased Caulked.Item := Caulked.construct;     -- 'Planked' has its destructor ignored, ahead of 'plank'.
+      the_Braced  : aliased Braced .Item := Braced .construct;     -- 'Ribbed' declares none, and is given none.
+      the_Heeled  : aliased Heeled .Item := Heeled .construct;     -- 'Stowed' has its own by a virtual base, and no parent.
+   begin
+      check (         Hulled.Item'Class (the_Hulled).keel = 1
+             and then Hulled.Item'Class (the_Hulled).deck = 3
+             and then Hulled.Item'Class (the_Hulled).hull = 4,
+                                                             "a destructor which is virtual by a second base, and is not public, has its places: the functions of a class below are in theirs");
+      Hulled.destruct_0 (the_Hulled);
+      check (sunk (0) = 1,                                   "and the destructor of that class overrides them");
+
+      check (         Caulked.Item'Class (the_Caulked).keel  = 1
+             and then Caulked.Item'Class (the_Caulked).plank = 5
+             and then Caulked.Item'Class (the_Caulked).caulk = 6,
+                                                             "one which is ignored has its places where it is declared, ahead of a function of its class");
+      Caulked.destruct_0 (the_Caulked);
+      check (sunk (0) = 2,                                   "and is overridden so");
+
+      check (         Braced.Item'Class (the_Braced).keel  = 1
+             and then Braced.Item'Class (the_Braced).rib   = 7
+             and then Braced.Item'Class (the_Braced).brace = 8,
+                                                             "a class which declares no destructor, and is given none, has the places of the compiler's after its functions");
+      Braced.destruct_0 (the_Braced);
+      check (sunk (0) = 3,                                   "and they are overridden so");
+
+      check (         Heeled.Item'Class (the_Heeled).stow = 9
+             and then Heeled.Item'Class (the_Heeled).heel = 10,
+                                                             "one which is virtual by a virtual base has its places in a class whose type has no parent");
+      Heeled.destruct_0 (the_Heeled);
+      check (sunk (0) = 4,                                   "and is overridden so");
+   end Destructors_which_are_virtual_by_another_Base_than_the_Parent;
 
    finish;
 end Tester;

@@ -30,6 +30,9 @@ int Arena::lined   = 0;
 %ignore Closed::~Closed;     // The destructor of a class whose base declares its own pure: its places are held.
 %ignore Lashed::~Lashed;     // The destructor of a class whose base has a virtual one: that of the class below overrides it.
 
+%ignore Planked::~Planked;   // A destructor which is virtual by a second base alone: its places are held, ahead of 'plank'.
+%nodefaultdtor Ribbed;       // A class which is given no destructor: the places of the compiler's are held, after 'rib'.
+
 %feature ("notabstract") Brimmed;                // Its definition of 'fill' is not shown: the interface says that it has one.
 %warnfilter (SWIGWARN_TYPE_ABSTRACT) Brimmed;
 
