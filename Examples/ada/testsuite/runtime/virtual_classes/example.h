@@ -538,3 +538,214 @@ public:
 
 inline int mode_of (Dial* d)   { return d->mode (); }
 inline int last_of (Dial* d)   { return d->last (); }
+
+
+/* A virtual operator which the interface file gives no name is not bound, as it has no name which Ada can declare,
+   and has its place in the vtable all the same: a conversion, an operator with a symbol, two of one symbol, one
+   which is pure, an assignment, and one which is protected or private. (Until 2026-12-12 none had: each virtual
+   function which is declared after one, in its class and in those derived from it, was one place early, so that
+   'more' called through the vtable was 'last', and 'last' the conversion.) */
+
+class Spoken {
+public:
+  int n;
+  Spoken () : n (7)                           {}
+  virtual ~Spoken ()                          {}
+  virtual int    first ()                     { return 1; }
+  virtual        operator int () const        { return n; }
+  virtual int    last ()                      { return 3; }
+};
+
+class Voiced : public Spoken {
+public:
+  virtual int    more ()                      { return 4; }
+};
+
+class Totalled {
+public:
+  int n;
+  Totalled () : n (7)                         {}
+  virtual ~Totalled ()                        {}
+  virtual int    first ()                     { return 1; }
+  virtual int    operator+ (int more) const      { return n + more; }
+  virtual double operator+ (double more) const   { return n + more; }
+  virtual bool   operator== (const Totalled& other) const = 0;      /* The class is abstract. */
+  virtual int    last ()                      { return 3; }
+};
+
+/* One which defines the operator that is pure, with no name still, is a class which C++ constructs, and is no
+   abstract type of Ada: its definition overrides the place. */
+
+class Summed : public Totalled {
+public:
+  virtual int    operator+ (int more) const   { return n + 2 * more; }
+  virtual bool   operator== (const Totalled& other) const   { return n == other.n; }
+  virtual int    extra ()                     { return 5; }
+};
+
+/* One which is given a name, where the operator of its base has none, has nothing of Ada to override: it is left
+   out, with a warning, and has the place of its base. */
+
+class Termed : public Totalled {
+public:
+  virtual int    operator+ (int more) const   { return n + 3 * more; }
+  virtual bool   operator== (const Totalled& other) const   { return n == other.n; }
+  virtual int    after ()                     { return 6; }
+};
+
+class Reserved {
+public:
+  int n;
+  Reserved () : n (7)                         {}
+  virtual ~Reserved ()                        {}
+  virtual int    first ()                     { return 1; }
+  virtual Reserved& operator= (const Reserved& other)   { n = other.n;  return *this; }
+protected:
+  virtual int    operator* (int by) const     { return n * by; }
+private:
+  virtual int    operator/ (int by) const     { return n / by; }
+public:
+  virtual int    last ()                      { return 3; }
+};
+
+/* An operator which is not virtual has no place. */
+
+class Unmoved {
+public:
+  int n;
+  Unmoved () : n (7)                          {}
+  virtual ~Unmoved ()                         {}
+  virtual int    first ()                     { return 1; }
+  int            operator- (int less) const   { return n - less; }
+  virtual int    last ()                      { return 3; }
+};
+
+template <class T> class Weighed {
+public:
+  T v;
+  Weighed () : v (7)                          {}
+  virtual ~Weighed ()                         {}
+  virtual T      first ()                     { return v; }
+  virtual T      operator* (T by) const       { return v * by; }
+  virtual T      last ()                      { return v + 3; }
+};
+
+inline int last_of_spoken   (Spoken*   s)     { return s->last (); }
+inline int more_of_voiced   (Voiced*   v)     { return v->more (); }
+inline int last_of_totalled (Totalled* t)     { return t->last (); }
+inline int extra_of_summed  (Summed*   s)     { return s->extra (); }
+inline int after_of_termed  (Termed*   t)     { return t->after (); }
+inline int last_of_reserved (Reserved* r)     { return r->last (); }
+inline int last_of_unmoved  (Unmoved*  u)     { return u->last (); }
+inline int converted        (Spoken*   s)     { return (int) *s; }                  /* Through the operator itself. */
+inline int summed_with      (Totalled* t, int more)   { return *t + more; }
+
+
+/* A class which defines a pure virtual function that the interface file ignores is a class which C++ constructs, and
+   is no abstract type of Ada. (Until 2026-12-12 it was one, as the place holder which it has from its base stayed
+   abstract: Ada could declare no object of it.) */
+
+class Sketch {
+public:
+  virtual ~Sketch ()                          {}
+  virtual int    outline () = 0;
+  virtual int    sides ()                     { return 0; }
+};
+
+class Drawing : public Sketch {
+public:
+  virtual int    outline ()                   { return 12; }
+  virtual int    sides ()                     { return 4; }
+  virtual int    corners ()                   { return 44; }
+};
+
+inline int outline_of (Sketch*  s)            { return s->outline (); }
+inline int sides_of   (Sketch*  s)            { return s->sides (); }
+inline int corners_of (Drawing* d)            { return d->corners (); }
+
+
+/* A class which defines two pure virtual functions that differ by case alone, and which cannot be bound, is a class
+   which C++ constructs. The second is no primitive of Ada, which cannot tell it from the first, and is left out.
+   (Until 2026-12-12 its place holder stayed abstract, and the class was an abstract type of Ada: so was the painter
+   of PoDoFo, which nothing made.) */
+
+template <class T> struct Span { T* at; };      /* Of which the interface file names no instance. */
+
+class Inked {
+public:
+  virtual ~Inked ()                           {}
+  virtual int    first ()                     { return 1; }
+  virtual void   sc (const Span<double>&) = 0;
+  virtual void   SC (const Span<double>&) = 0;
+  virtual int    last ()                      { return 3; }
+};
+
+class Penned final : public Inked {
+public:
+  int strokes;
+  Penned () : strokes (0)                     {}
+  virtual void   sc (const Span<double>&)     { strokes += 1; }
+  virtual void   SC (const Span<double>&)     { strokes += 10; }
+  virtual int    extra ()                     { return 5; }
+};
+
+inline int last_of_inked   (Inked*  i)        { return i->last (); }
+inline int extra_of_penned (Penned* p)        { return p->extra (); }
+inline void stroke_twice   (Inked*  i)        { Span<double> s = { 0 };   i->sc (s);   i->SC (s); }
+
+
+/* A virtual function which is not handed on (an operator with no name, or one which is ignored) and which overrides
+   a function of a base. Where that base is the parent of the Ada type, it has the place of the function which it
+   overrides, whatever the access of either; where it is the second base, it has a place of its own among those of
+   its class. (Until 2026-12-12 the core was asked whether it overrides, which says so of any base, and only where
+   both are public: one which overrides a protected function was given a place too many, and one which overrides a
+   function of the second base none, so that 'more' of each class below was called a place late, or early.) */
+
+class Keyed {
+public:
+  virtual ~Keyed ()                           {}
+  virtual int    first ()                     { return 1; }
+protected:
+  virtual int    operator* (int by) const     { return by; }
+  virtual int    turned (int by) const        { return by; }
+public:
+  virtual int    last ()                      { return 3; }
+  int            times (int by) const         { return *this * by; }
+  int            turn (int by) const          { return turned (by); }
+};
+
+class Latched : public Keyed {
+protected:
+  virtual int    operator* (int by) const     { return 2 * by; }      /* Protected, as the one which it overrides. */
+public:
+  virtual int    more ()                      { return 4; }
+};
+
+class Bolted : public Keyed {
+public:
+  virtual int    operator* (int by) const     { return 3 * by; }      /* Public, where the one which it overrides is not. */
+  virtual int    turned (int by) const        { return 4 * by; }      /* Ignored. */
+  virtual int    more ()                      { return 4; }
+};
+
+class Sided {
+public:
+  virtual ~Sided ()                           {}
+  virtual int    flank ()                     { return 7; }
+  virtual int    operator- (int less) const   { return 70 - less; }
+};
+
+class Hinged : public Keyed, public Sided {
+public:
+  virtual int    flank ()                     { return 8; }           /* Ignored: of the second base. */
+  virtual int    operator- (int less) const   { return 80 - less; }   /* Of the second base too. */
+  virtual int    more ()                      { return 4; }
+};
+
+inline int more_of_latched (Latched* l)       { return l->more (); }
+inline int more_of_bolted  (Bolted*  b)       { return b->more (); }
+inline int more_of_hinged  (Hinged*  h)       { return h->more (); }
+inline int times_of (Keyed* k, int by)        { return k->times (by); }
+inline int turn_of  (Keyed* k, int by)        { return k->turn (by); }
+inline int flank_of (Sided* s)                { return s->flank (); }
+inline int taken_from (Sided* s, int less)    { return *s - less; }

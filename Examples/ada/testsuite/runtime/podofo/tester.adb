@@ -17,6 +17,8 @@ with
      podofo.PdfColor,
      podofo.PdfColorSpaceFilterLab,
      podofo.PdfContent,
+     podofo.PdfContents,
+     podofo.PdfPainter,
      podofo.Data,
      podofo.Rect,
      podofo.nullable_String_ref,
@@ -401,6 +403,33 @@ begin
       check (PdfContent.Operator (the_Content.all) = w,             "and is written, as its class then shows");
 
       PdfContent.delete (the_Content);
+   end;
+
+   --  A painter is a class which is final, and which defines each pure virtual function of its base, some of them
+   --  with a name which Ada cannot tell from another of its class ('SC_Operator' beside 'sc_Operator'), and with
+   --  parameters which cannot be bound. C++ constructs it, so the library makes one for Ada. (Until 2026-12-12 its
+   --  type was abstract, as the place holders of three of those functions stayed so, and nothing made one.)
+   --
+   declare
+      use type podofo.PdfContents.Pointer,
+               podofo.PdfPainter .Pointer;
+
+      the_Document : constant PdfMemDocument.Pointer := PdfMemDocument.new_Item;
+      the_Page     : constant PdfPage.Pointer        := PdfPageCollection.CreatePage (PdfDocument.GetPages (the_Document), A4);
+      the_Painter  : constant PdfPainter.Pointer     := PdfPainter.new_Item;
+   begin
+      check (         the_Painter /= null
+             and then PdfPage.GetContents (the_Page) = null,        "a class which defines each pure function of its base, some by a name which Ada cannot tell apart, is made by the library");
+
+      PdfPainter.SetCanvas     (the_Painter.all, PdfPage.as_PdfCanvas (the_Page));
+      PdfPainter.DrawLine      (the_Painter.all, 10.0, 10.0, 100.0, 100.0);
+      PdfPainter.FinishDrawing (the_Painter.all);
+
+      check (         not swig.Exceptions.is_Pending
+             and then PdfPage.GetContents (the_Page) /= null,       "and draws on a page, which then has contents");
+
+      PdfPainter    .delete (the_Painter);
+      PdfMemDocument.delete (the_Document);
    end;
 
    destruct (the_Bytes);

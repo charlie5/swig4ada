@@ -36,6 +36,21 @@ with
      virtual_classes.Crated_int,
      virtual_classes.Dial,
      virtual_classes.Knob,
+     virtual_classes.Spoken,
+     virtual_classes.Voiced,
+     virtual_classes.Totalled,
+     virtual_classes.Summed,
+     virtual_classes.Termed,
+     virtual_classes.Reserved,
+     virtual_classes.Unmoved,
+     virtual_classes.Weighed_int,
+     virtual_classes.Sketch,
+     virtual_classes.Drawing,
+     virtual_classes.Inked,
+     virtual_classes.Penned,
+     virtual_classes.Latched,
+     virtual_classes.Bolted,
+     virtual_classes.Hinged,
 
      swig.Pointers,
 
@@ -43,6 +58,7 @@ with
      Hexagons,
      Sieves,
      Seals,
+     Phrases,
 
      interfaces.C,
 
@@ -559,6 +575,131 @@ begin
       Knob.destruct_0 (the_Knob);
       Dial.destruct_0 (the_Dial);
    end an_override_of_a_function_which_is_Prefixed;
+
+   operators_which_have_no_Name :     -- 'virtual operator int () const;', which the interface file does not rename.
+   declare
+      the_Spoken   : aliased Spoken     .Item := Spoken     .construct;
+      the_Voiced   : aliased Voiced     .Item := Voiced     .construct;
+      the_Summed   : aliased Summed     .Item := Summed     .construct;     -- Which is no abstract type, as C++ constructs its class.
+      the_Termed   : aliased Termed     .Item := Termed     .construct;
+      the_Reserved : aliased Reserved   .Item := Reserved   .construct;
+      the_Unmoved  : aliased Unmoved    .Item := Unmoved    .construct;
+      the_Weighed  : aliased Weighed_int.Item := Weighed_int.construct;
+      the_Phrase   : aliased Phrases    .Item := (Spoken.construct with null record);
+      the_Sum      : aliased Phrases    .Sum  := (Summed.construct with null record);
+   begin
+      check (         Spoken.Item'Class (the_Spoken).first = 1
+             and then Spoken.Item'Class (the_Spoken).last  = 3,   "the virtual functions about a conversion which has no name dispatch, each in its place");
+      check (last_of_spoken (the_Spoken'unchecked_Access) = 3,    "as C++ finds");
+      check (converted (the_Spoken'unchecked_Access) = 7,         "and the conversion is in its own");
+
+      check (Voiced.Item'Class (the_Voiced).more = 4,             "a function which a derived class adds follows the place of the conversion");
+      check (Voiced.Item'Class (the_Voiced).last = 3,             "and those of the base keep theirs");
+      check (         more_of_voiced (the_Voiced'unchecked_Access) = 4
+             and then last_of_spoken (the_Voiced'unchecked_Access) = 3,
+                                                             "as C++ finds of each");
+
+      check (         Summed.Item'Class (the_Summed).first = 1
+             and then Summed.Item'Class (the_Summed).last  = 3,   "the functions about three operators, one of them pure, dispatch in a class which defines it");
+      check (Summed.Item'Class (the_Summed).extra = 5,            "one which that class adds follows them");
+      check (         extra_of_summed  (the_Summed'unchecked_Access) = 5
+             and then last_of_totalled (the_Summed'unchecked_Access) = 3,
+                                                             "as C++ finds");
+      check (summed_with (the_Summed'unchecked_Access, 10) = 27,  "and C++ calls the operator which the class overrides, through its place");
+
+      check (         Termed.Item'Class (the_Termed).after = 6
+             and then after_of_termed (the_Termed'unchecked_Access) = 6,
+                                                             "a class whose operator has a name, where that of its base has none, has no place more for it");
+      check (summed_with (the_Termed'unchecked_Access, 10) = 37,  "and its operator is in the place of its base");
+
+      check (         Reserved.Item'Class (the_Reserved).last = 3
+             and then last_of_reserved (the_Reserved'unchecked_Access) = 3,
+                                                             "an assignment, a protected and a private operator each hold a place");
+      check (         Unmoved.Item'Class (the_Unmoved).last = 3
+             and then last_of_unmoved (the_Unmoved'unchecked_Access) = 3,
+                                                             "an operator which is not virtual holds none");
+      check (         Weighed_int.Item'Class (the_Weighed).first = 7
+             and then Weighed_int.Item'Class (the_Weighed).last  = 10,
+                                                             "an operator of an instance of a template holds one");
+
+      check (last_of_spoken (the_Phrase'unchecked_Access) = 33,   "C++ calls an override of Ada of the function after the conversion");
+      check (converted (the_Phrase'unchecked_Access) = 7,         "and the conversion of C++ still, for the object of Ada");
+      check (extra_of_summed (the_Sum'unchecked_Access) = 55,     "an override of Ada of a function which follows the operators of a base");
+      check (last_of_totalled (the_Sum'unchecked_Access) = 3,     "beside the function of C++ before it");
+
+      Summed     .destruct_0 (Summed.Item (the_Sum));
+      Spoken     .destruct_0 (Spoken.Item (the_Phrase));
+      Weighed_int.destruct_0 (the_Weighed);
+      Unmoved    .destruct_0 (the_Unmoved);
+      Reserved   .destruct_0 (the_Reserved);
+      Termed     .destruct_0 (the_Termed);
+      Summed     .destruct_0 (the_Summed);
+      Voiced     .destruct_0 (the_Voiced);
+      Spoken     .destruct_0 (the_Spoken);
+   end operators_which_have_no_Name;
+
+   a_pure_Function_which_is_ignored :     -- '%ignore Sketch::outline;', which 'Drawing' defines.
+   declare
+      the_Drawing : aliased Drawing.Item := Drawing.construct;     -- Which is no abstract type.
+   begin
+      check (         Drawing.Item'Class (the_Drawing).sides   = 4
+             and then Drawing.Item'Class (the_Drawing).corners = 44,
+                                                             "a class which defines a pure function that is ignored is declared in Ada, and its functions dispatch");
+      check (         outline_of (the_Drawing'unchecked_Access) = 12
+             and then sides_of   (the_Drawing'unchecked_Access) = 4
+             and then corners_of (the_Drawing'unchecked_Access) = 44,
+                                                             "as C++ finds, with the function which is ignored in its place");
+      Drawing.destruct_0 (the_Drawing);
+   end a_pure_Function_which_is_ignored;
+
+   two_pure_Functions_which_differ_by_Case :     -- 'sc' and 'SC', neither of which can be bound, which 'Penned' defines.
+   declare
+      the_Penned : aliased Penned.Item := Penned.construct;     -- Which is no abstract type.
+   begin
+      check (         Penned.Item'Class (the_Penned).first = 1
+             and then Penned.Item'Class (the_Penned).last  = 3
+             and then Penned.Item'Class (the_Penned).extra = 5,   "a class which defines two pure functions that differ by case alone is declared in Ada, and its functions dispatch");
+      check (         last_of_inked   (the_Penned'unchecked_Access) = 3
+             and then extra_of_penned (the_Penned'unchecked_Access) = 5,
+                                                             "as C++ finds");
+
+      stroke_twice (the_Penned'unchecked_Access);
+      check (the_Penned.strokes = 11,                             "and C++ calls each of the two in its place, for the object of Ada");
+
+      Penned.destruct_0 (the_Penned);
+   end two_pure_Functions_which_differ_by_Case;
+
+   overrides_which_are_not_handed_on :     -- An operator with no name, or a function which is ignored, which overrides one of a base.
+   declare
+      the_Latched : aliased Latched.Item := Latched.construct;
+      the_Bolted  : aliased Bolted .Item := Bolted .construct;
+      the_Hinged  : aliased Hinged .Item := Hinged .construct;
+   begin
+      check (         Latched.Item'Class (the_Latched).more = 4
+             and then Latched.Item'Class (the_Latched).last = 3,  "a protected operator which overrides a protected one of the parent has the place of that one");
+      check (         more_of_latched (the_Latched'unchecked_Access)    = 4
+             and then times_of        (the_Latched'unchecked_Access, 5) = 10,
+                                                             "as C++ finds, which calls the operator through that place");
+
+      check (         Bolted.Item'Class (the_Bolted).more = 4
+             and then Bolted.Item'Class (the_Bolted).last = 3,    "so has a public operator, and a function which is ignored, where the one of the parent is protected");
+      check (         more_of_bolted (the_Bolted'unchecked_Access)    = 4
+             and then times_of       (the_Bolted'unchecked_Access, 5) = 15
+             and then turn_of        (the_Bolted'unchecked_Access, 5) = 20,
+                                                             "as C++ finds of each");
+
+      check (         Hinged.Item'Class (the_Hinged).more  = 4
+             and then Hinged.Item'Class (the_Hinged).first = 1
+             and then Hinged.Item'Class (the_Hinged).last  = 3,   "one which overrides a function of the second base has a place of its own, ahead of the function after it");
+      check (         more_of_hinged (the_Hinged'unchecked_Access) = 4
+             and then flank_of   (Hinged.as_Sided (the_Hinged'Access))     = 8
+             and then taken_from (Hinged.as_Sided (the_Hinged'Access), 30) = 50,
+                                                             "as C++ finds, which calls each through the second base");
+
+      Hinged .destruct_0 (the_Hinged);
+      Bolted .destruct_0 (the_Bolted);
+      Latched.destruct_0 (the_Latched);
+   end overrides_which_are_not_handed_on;
 
    finish;
 end Tester;
