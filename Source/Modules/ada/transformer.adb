@@ -985,6 +985,11 @@ is
                               new_ada_Record.has_virtual_Members;
                            end if;
 
+                           if the_c_Type.is_an_abstract_Class
+                           then
+                              new_ada_Record.is_an_abstract_Class;
+                           end if;
+
                            if the_c_Type.has_nontrivial_Members
                            then
                               new_ada_Record.has_nontrivial_Members;

@@ -360,6 +360,14 @@ is
 
 
 
+   procedure is_an_abstract_Class (Self : access Item)
+   is
+   begin
+      Self.is_an_abstract_Class := True;
+   end is_an_abstract_Class;
+
+
+
    procedure has_nontrivial_Members (Self : access Item)
    is
    begin
@@ -633,9 +641,16 @@ is
 
 
    function is_Abstract (Self : access Item) return Boolean
+   --
+   --  The type is abstract where C++ takes its class for an abstract one, as the model says, and where it has an
+   --  abstract function, as Ada asks. (Until 2026-12-12 the second alone was asked, and a class whose pure functions
+   --  have place holders which are not abstract, an overload which Ada cannot tell from another, or a private one,
+   --  was a type which a program could declare an object of, whose pure function ended the program.)
+   --
    is
    begin
-      return not unimplemented_pure_virtual_Functions (Self).is_Empty;
+      return        Self.is_an_abstract_Class
+             or else not unimplemented_pure_virtual_Functions (Self).is_Empty;
    end is_Abstract;
 
 

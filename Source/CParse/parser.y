@@ -1094,10 +1094,14 @@ static List *pure_abstracts(Node *n) {
       if (SwigType_isfunction(decl)) {
 	String *init = Getattr(n,"value");
 	if (Cmp(init,"0") == 0) {
-	  if (!abstracts) {
-	    abstracts = NewList();
+	  /* swig4ada: a form of fewer arguments, which is made for a default argument, is no function of C++, and is
+	     not listed: a class which defines the function of all its arguments was taken for an abstract one. */
+	  if (!Getattr(n,"defaultargs") && !Getattr(n,"needs_defaultargs")) {
+	    if (!abstracts) {
+	      abstracts = NewList();
+	    }
+	    Append(abstracts,n);
 	  }
-	  Append(abstracts,n);
 	  SetFlag(n,"abstract");
 	}
       }

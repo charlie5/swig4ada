@@ -49,6 +49,11 @@ is
    --
    function  unimplemented_pure_virtual_Functions (Self : access Item) return ada_Subprogram.Vector;
 
+   --  C++ takes its class for an abstract one. The type is abstract then, whatever is bound of the class: its pure
+   --  function may be one whose place a place holder has, which is not abstract.
+   --
+   procedure is_an_abstract_Class (Self : access Item);
+
    function  is_Union       (Self : access Item) return Boolean;
    procedure is_Union       (Self : access Item);
    procedure has_virtual_Members (Self : access Item);
@@ -150,6 +155,7 @@ private
 
          is_Union                                  : Boolean := False;
          has_virtual_Members                       : Boolean := False;
+         is_an_abstract_Class                      : Boolean := False;
          has_nontrivial_Members                    : Boolean := False;
          is_not_layout_Pod                         : Boolean := False;
          layout_Name                               : unbounded_String;

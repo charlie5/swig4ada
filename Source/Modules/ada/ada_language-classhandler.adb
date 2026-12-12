@@ -325,12 +325,17 @@ is
    --  Whether C++ takes the class for an abstract one, as the core says of it ('abstracts'): it has a pure virtual
    --  function, or has one from a base class which it does not define. The core says so whether or not the function
    --  is bound (one which the interface file ignores, an operator which it gives no name), so the transformer asks
-   --  it where a place holder alone stands for such a function.
+   --  it where a place holder alone stands for such a function, and the type of Ada is abstract by it.
+   --
+   --  Of a function which is inherited the core says what it sees, and the definition may be one which the interface
+   --  file does not show it: a class which the interface file says to be no abstract one ('%feature ("notabstract")')
+   --  is none, as the core gives it its constructors by that.
    --
    is
    begin
       new_c_Class.is_an_abstract_Class (Now =>          get_Attribute (the_Node, "abstracts") /= null
-                                               and then DohLen (DOH_Pointer (get_Attribute (the_Node, "abstracts"))) > 0);
+                                               and then DohLen (DOH_Pointer (get_Attribute (the_Node, "abstracts"))) > 0
+                                               and then get_Attribute (the_Node, "feature:notabstract") = null);
    end note_whether_it_is_Abstract;
 
 
