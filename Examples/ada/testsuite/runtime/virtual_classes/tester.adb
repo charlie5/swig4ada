@@ -70,6 +70,9 @@ with
      virtual_classes.Posted,
      virtual_classes.Sorted,
      virtual_classes.Carried,
+     virtual_classes.Retuned,
+     virtual_classes.Girded,
+     virtual_classes.Belted,
 
      swig.Pointers,
 
@@ -856,6 +859,31 @@ begin
              and then relay_of (the_Carried'unchecked_Access)     = 8,
                                                              "and so is one whose base is an instance of a template");
    end Classes_which_define_a_pure_Function_that_has_a_default_Argument;
+
+   Functions_which_differ_by_Case_from_a_Primitive_that_their_Class_inherits :     -- Each is prefixed, and both are called by their names.
+   declare
+      the_Tempered  : aliased Tempered .Item := Tempered .construct;     -- 'Pitch', beside the 'pitch' of 'Tuned'.
+      the_Retuned   : aliased Retuned  .Item := Retuned  .construct;     -- Which defines both.
+      the_Belted    : aliased Belted   .Item := Belted   .construct;     -- 'Girth ()', which is not virtual, and 'GIRTH ()', with no object.
+   begin
+      check (         Tempered.the_Pitch (the_Tempered'Access)          = 2
+             and then Tempered.pitch     (the_Tempered'Access)          = 1
+             and then lower_pitch_of (the_Tempered'unchecked_Access)    = 1,
+                                                             "a function which differs by its case alone from a primitive which its class inherits is prefixed, and each is called by its name");
+      check (         Retuned.the_Pitch (the_Retuned'Access)            = 4
+             and then Tempered.the_Pitch (Tempered.Item'Class (the_Retuned)'Access) = 4
+             and then upper_pitch_of (the_Retuned'unchecked_Access)     = 4,
+                                                             "that of a class below it is prefixed too, and the function of the class above makes the virtual call");
+      check (         Retuned.pitch (the_Retuned'Access)                = 5
+             and then Tuned.Item'Class (the_Retuned).pitch              = 5
+             and then lower_pitch_of (the_Retuned'unchecked_Access)     = 5,
+                                                             "and the class overrides the primitive, by its name");
+      check (         Belted.the_Girth (the_Belted'Access)              = 2
+             and then Belted.girth     (the_Belted'Access)              = 1
+             and then Belted.GIRTH                                      = 3
+             and then girth_of (the_Belted'unchecked_Access)            = 1,
+                                                             "a function which is not virtual, of the name of a primitive, is prefixed, and one with no object keeps its name");
+   end Functions_which_differ_by_Case_from_a_Primitive_that_their_Class_inherits;
 
    finish;
 end Tester;

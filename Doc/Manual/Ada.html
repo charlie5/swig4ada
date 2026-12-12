@@ -343,6 +343,10 @@ A virtual function keeps its name; one which Ada cannot then tell from another i
 out, with a warning, and its place among the virtual functions is kept.
 A class which defines such a function has that place for it: the function is one of the
 class-wide type there, which C++ dispatches.
+A function of the class-wide type which has the name of a virtual function that its class
+inherits, but for its case, and the same parameters, is prefixed (<tt>the_Peek</tt>, beside
+the <tt>peek</tt> of a base class): Ada could not tell a call of one from a call of the
+other, and the virtual function keeps its name, by which a type of Ada overrides it.
 Two literals of one enumeration which differ by case alone (<tt>J</tt> and <tt>j</tt>) are
 told apart as functions are, the later one prefixed (<tt>the_j</tt>), and so is a literal
 which has the name of the package of a class that is declared ahead of its enumeration.

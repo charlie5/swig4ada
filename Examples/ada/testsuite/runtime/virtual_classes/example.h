@@ -974,3 +974,32 @@ public:
 };
 
 inline int relay_of (Relayed<int>* r)         { return r->relay (4); }
+
+
+/* A function which is no primitive of the type of its class is a function of the class-wide type, and Ada cannot tell
+   a call of it from a call of a primitive which the type inherits, where the two have one name, as Ada reads it, and
+   the same parameters. One which differs so by its case alone is prefixed. (Until 2026-12-12 it kept its name, and
+   GNAT refused a call of either by it, as ambiguous.) 'Tempered', above, has one: its 'Pitch' is 'the_Pitch', beside
+   the 'pitch' which it inherits. */
+
+class Retuned : public Tempered {             /* Which defines both: its 'pitch' overrides the primitive. (It was left out.) */
+public:
+  virtual int    Pitch ()                     { return 4; }
+  virtual int    pitch ()                     { return 5; }
+};
+
+inline int lower_pitch_of (Tuned* t)          { return t->pitch (); }
+
+class Girded {
+public:
+  virtual ~Girded ()                          {}
+  virtual int    girth ()                     { return 1; }
+};
+
+class Belted : public Girded {                /* A function which is not virtual, and one with no object, of the name of a virtual one. */
+public:
+  int            Girth ()                     { return 2; }
+  static int     GIRTH ()                     { return 3; }
+};
+
+inline int girth_of (Girded* g)               { return g->girth (); }
