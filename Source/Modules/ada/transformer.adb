@@ -349,6 +349,97 @@ is
 
 
 
+      procedure tell_apart_from_what_is_Inherited (the_subProgram : in ada_subProgram.view;   of_Class : in ada_Type.composite.a_record.view)
+      --
+      --  A function of a class which is no primitive of its type is a function of the class-wide type, and a primitive
+      --  which the type inherits takes an object of the type too. Where the two have one name, as Ada reads it, and
+      --  the same parameters after 'Self' and the same result, Ada cannot resolve a call of either by that name for an
+      --  object of the class ('ambiguous expression'). A function which differs so from a primitive by its case alone
+      --  ('Peek ()', where a base class has 'virtual int peek ();') is prefixed, as one is which Ada cannot tell from
+      --  another of its package. The primitive keeps its name, by which a type of Ada that is derived from the class
+      --  overrides it. A form of the function which is met after it has the same name.
+      --
+      --  (Until 2026-12-12 the function kept its name, and neither could be called by it. Where the class overrides
+      --  the primitive too, after the function, the override was left out, as Ada could not tell it from the function.)
+      --
+      --  One which has the very name of the primitive is left as it is: it may be a function which C++ takes to
+      --  override the primitive, and which the model does not (one of a class whose base is ignored, a destructor
+      --  below one which is not public), whose name is then the right one, and prefixed it would leave the name to
+      --  the function of the base alone, for an object of this class.
+      --
+      is
+         use ada.Characters.handling;
+         use type ada.Containers.Count_type;
+
+         Name : constant String := to_String (the_subProgram.Name);
+         Key  : constant String := to_String (of_Class.declaration_Package.qualified_Name) & "/" & Name;
+
+         function type_Key (the_Type : in ada_Type.view) return String
+         is (to_Lower (to_String (the_Type.resolved_Type.qualified_Name)));
+
+         function is_called_as (the_Primitive : in ada_subProgram.view) return Boolean
+         is (         to_Lower (to_String (the_Primitive.Name)) = to_Lower (Name)
+             and then the_Primitive.c_Name                     /= ""
+             and then the_subProgram.c_Name                    /= ""
+             and then the_Primitive.c_Name                     /= the_subProgram.c_Name     -- Another function, by the name which C++ has it by.
+             and then the_Primitive.Parameters.Length           = the_subProgram.Parameters.Length
+             and then type_Key (the_Primitive.return_Type)      = type_Key (the_subProgram.return_Type)
+             and then (for all Place in 2 .. Natural (the_Primitive.Parameters.Length)
+                       =>         type_Key (the_Primitive.Parameters.Element (Place).my_Type) = type_Key (the_subProgram.Parameters.Element (Place).my_Type)
+                         and then the_Primitive.Parameters.Element (Place).is_Pointer         = the_subProgram.Parameters.Element (Place).is_Pointer));
+
+         function is_called_as_an_inherited_Primitive return Boolean
+         is
+            the_Class : ada_Type.composite.a_record.view := of_Class;
+         begin
+            while not the_Class.base_Classes.is_Empty
+            loop
+               the_Class := ada_Type.composite.a_record.view (the_Class.base_Classes.first_Element);
+
+               if (for some Each of the_Class.declaration_Package.Subprograms =>          Each.is_Virtual
+                                                                                  and then is_called_as (Each))
+               then
+                  return True;
+               end if;
+            end loop;
+
+            return False;
+         end is_called_as_an_inherited_Primitive;
+
+         function is_Used (Candidate : in String) return Boolean
+         is (for some Each of of_Class.declaration_Package.Subprograms => to_Lower (to_String (Each.Name)) = to_Lower (Candidate));
+
+      begin
+         if        the_subProgram.is_Virtual                                  -- A primitive, which overrides the one of its name.
+           or else the_subProgram.Parameters.is_Empty
+           or else the_subProgram.Parameters.first_Element.Name /= "Self"     -- A function of the class with no object.
+           or else not is_called_as_an_inherited_Primitive
+         then
+            return;
+         end if;
+
+         declare
+            Prefixed  : constant String  := "the_" & Name;
+            Candidate : unbounded_String := +Prefixed;
+            Count     : Positive         := 1;
+         begin
+            while is_Used (to_String (Candidate))
+            loop
+               Count     := Count + 1;
+               Candidate := +(Prefixed & "_" & ada.Strings.fixed.Trim (Count'Image, ada.Strings.Left));
+            end loop;
+
+            if not the_names_told_Apart.contains (Key)
+            then
+               the_names_told_Apart.insert (Key, to_String (Candidate));
+            end if;
+
+            the_subProgram.Name := Candidate;
+         end;
+      end tell_apart_from_what_is_Inherited;
+
+
+
       function unshown_Template_of (the_c_Function : in c_Function.view) return c_Type.view
       --
       --  A type which the function takes or returns as it is, and which stands for an instance of a template that the
@@ -2144,6 +2235,8 @@ is
                                           is_Overridable := is_Found or is_Unknown or the_c_Function.is_Destructor;
                                        end;
                                     end if;
+
+                                    tell_apart_from_what_is_Inherited (the_ada_subProgram, of_Class => the_ada_Record);
 
                                     if         is_Overridable
                                       and then is_already_Declared (the_ada_Record.declaration_Package, the_ada_subProgram)
