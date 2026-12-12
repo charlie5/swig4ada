@@ -73,6 +73,11 @@ with
      virtual_classes.Retuned,
      virtual_classes.Girded,
      virtual_classes.Belted,
+     virtual_classes.Anchored,
+     virtual_classes.Berthed,
+     virtual_classes.Berthed.Guards,
+     virtual_classes.Docked,
+     virtual_classes.Towed,
 
      swig.Pointers,
 
@@ -884,6 +889,66 @@ begin
              and then girth_of (the_Belted'unchecked_Access)            = 1,
                                                              "a function which is not virtual, of the name of a primitive, is prefixed, and one with no object keeps its name");
    end Functions_which_differ_by_Case_from_a_Primitive_that_their_Class_inherits;
+
+   Destructors_below_one_which_is_not_handed_on :     -- Each overrides the places which its type inherits, and is called by its name.
+   declare
+      function Ended (Times : in int) return Boolean     -- Each of the three destructors of a 'Berthed' has run so many times.
+      is (         cast_off (2, 0) = Times
+          and then cast_off (1, 0) = Times
+          and then cast_off (0, 0) = Times);
+   begin
+      declare
+         the_Berthed : aliased Berthed.Item := Berthed.construct;     -- 'Moored', between, has '~Moored ()' protected.
+      begin
+         check (         Anchored.Item'Class (the_Berthed).anchor = 1
+                and then Berthed .Item'Class (the_Berthed).moor   = 2
+                and then Berthed .Item'Class (the_Berthed).berth  = 3,
+                                                             "the functions of a class below one whose destructor is not public keep their places");
+         Berthed.destruct_0 (the_Berthed);
+         check (Ended (1),                                   "its destructor is called by its name, and ends each of its classes");
+      end;
+
+      declare
+         the_Berthed : aliased Berthed.Item := Berthed.construct;
+      begin
+         Anchored.destruct_0 (Anchored.Item'Class (the_Berthed));
+         check (Ended (2),                                   "and is dispatched to through the class of its base");
+      end;
+
+      declare
+         the_Berthed : aliased Berthed.Item := Berthed.construct;
+         the_Guard   : Berthed.Guards.Guard (the_Berthed'Access) with Unreferenced;
+      begin
+         null;
+      end;
+
+      check (Ended (3),                                      "the class has a guard, which destructs its object");
+
+      Berthed.delete (new_berthed);
+      scuttle (Anchored.Pointer (new_berthed));
+      check (Ended (5),                                      "one which C++ made is deleted, by Ada and by C++ through its base");
+
+      declare
+         the_Docked : aliased Docked.Item := Docked.construct;     -- Whose destructor is the compiler's.
+      begin
+         check (Docked.Item'Class (the_Docked).dock = 4,     "a class further below has its functions in their places");
+         Docked.destruct_0 (the_Docked);
+         check (Ended (6),                                   "and its destructor is called by its name too");
+      end;
+
+      declare
+         the_Towed : aliased Towed.Item := Towed.construct;     -- 'Lashed', between, has its destructor ignored.
+      begin
+         check (         Towed.Item'Class (the_Towed).lash = 5
+                and then Towed.Item'Class (the_Towed).tow  = 6,
+                                                             "the functions of a class below one whose destructor is ignored keep their places");
+         Towed.destruct_0 (the_Towed);
+         check (         cast_off (4, 0) = 1
+                and then cast_off (3, 0) = 1
+                and then cast_off (0, 0) = 7,
+                                                             "and its destructor is called by its name, and ends each of its classes");
+      end;
+   end Destructors_below_one_which_is_not_handed_on;
 
    finish;
 end Tester;

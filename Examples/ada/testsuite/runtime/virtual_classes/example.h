@@ -1003,3 +1003,54 @@ public:
 };
 
 inline int girth_of (Girded* g)               { return g->girth (); }
+
+
+/* The destructor of a class is virtual where that of a base class is, whatever the class declares and whatever the
+   access of its own. A class whose destructor is not handed on (it is not public, or is ignored) has the two places
+   which its type inherits, and the destructor of a class below it overrides them. (Until 2026-12-12 that one was
+   taken for a destructor which is not virtual, as its base was not noted to have a virtual one: it was two procedures
+   of the class-wide type beside the two which the type inherits, and GNAT refused a call of either as ambiguous, so
+   an object of the class was not destructed by name, and had no guard.) */
+
+inline int cast_off (int which, int more)     { static int made [5] = {0, 0, 0, 0, 0};   made [which] += more;   return made [which]; }
+
+class Anchored {
+public:
+  virtual ~Anchored ()                        { cast_off (0, 1); }
+  virtual int    anchor ()                    { return 1; }
+};
+
+class Moored : public Anchored {              /* Its destructor is not public, and is not declared virtual. */
+public:
+  virtual int    moor ()                      { return 2; }
+protected:
+  Moored ()                                   {}
+  ~Moored ()                                  { cast_off (1, 1); }
+};
+
+class Berthed : public Moored {               /* Whose destructor overrides the places which its type inherits. */
+public:
+  Berthed ()                                  {}
+  ~Berthed ()                                 { cast_off (2, 1); }
+  virtual int    berth ()                     { return 3; }
+};
+
+class Docked : public Berthed {               /* One further below, whose destructor is the compiler's. */
+public:
+  virtual int    dock ()                      { return 4; }
+};
+
+class Lashed : public Anchored {              /* Its destructor is ignored. */
+public:
+  ~Lashed ()                                  { cast_off (3, 1); }
+  virtual int    lash ()                      { return 5; }
+};
+
+class Towed : public Lashed {
+public:
+  ~Towed ()                                   { cast_off (4, 1); }
+  virtual int    tow ()                       { return 6; }
+};
+
+inline void     scuttle (Anchored* a)         { delete a; }
+inline Berthed* new_berthed ()                { return new Berthed; }

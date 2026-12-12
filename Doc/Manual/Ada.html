@@ -1269,7 +1269,11 @@ copy constructor of the base is not among them.
 <b>GNAT does not call a C++ destructor by itself.</b>
 An object which is declared in Ada must be destructed by a call of <tt>destruct_0</tt>
 before it goes out of scope, or it leaks whatever it owns.
-For a class with a virtual destructor there is a guard which does so:
+For a class with a virtual destructor there is a guard which does so
+(a destructor is virtual where that of a base class is, whether or not its class
+declares it so, and whatever the destructor of a class between the two: one which is
+not public, or which the interface file ignores, is not bound, and a class below it has
+its destructors and its guard as any other):
 </p>
 
 <div class="targetlang"><pre>
