@@ -2273,6 +2273,47 @@ is
 
                               next (Cursor);
                            end loop;
+
+                           --  A class which C++ does not take for an abstract one has no abstract place holder. Where
+                           --  one which it has from a parent is abstract still, the class has defined that function by
+                           --  one which nothing above has met: one which the core does not hand on (which the interface
+                           --  file ignores, or an operator which it gives no name), or one which is no primitive, as
+                           --  Ada cannot tell it from another of its class by more than case, and which cannot be bound
+                           --  either ('SC_Operator' beside 'sc_Operator' of PoDoFo's painter). The place holder is
+                           --  overridden here by one which is not abstract. (Until 2026-12-12 it was not, and such a
+                           --  class was an abstract type of Ada, of which no object could be declared or made, where
+                           --  C++ has a class that it constructs.)
+                           --
+                           if not the_c_Type.is_an_abstract_Class
+                           then
+                              for Held of the_ada_Record.unimplemented_pure_virtual_Functions
+                              loop
+                                 if Held.link_Symbol = "unbound"
+                                 then
+                                    declare
+                                       use c_Parameter.Vectors;
+
+                                       the_self_Parameter :          c_Parameter.Vector;
+                                       the_Placeholder    : constant ada_subProgram.view
+                                         := ada_subProgram.new_ada_subProgram (Held.Name,
+                                                                               c_type_Map_of_ada_type.Element (fetch_c_Type (+"void")));
+                                    begin
+                                       the_self_Parameter.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
+                                                                                               the_Type => the_c_Type));
+
+                                       the_Placeholder.Parameters    := Self.to_ada_Parameters (the_self_Parameter);
+                                       the_Placeholder.is_Virtual    := True;
+                                       the_Placeholder.is_Overriding := True;
+                                       the_Placeholder.Overridden    := Held;
+                                       the_Placeholder.link_Symbol   := +"unbound";
+                                       the_Placeholder.c_Name        := Held.c_Name;
+                                       the_Placeholder.c_Signature   := Held.c_Signature;
+
+                                       the_ada_Record.declaration_Package.add (the_Placeholder);
+                                    end;
+                                 end if;
+                              end loop;
+                           end if;
                         end add_Functions;
 
 

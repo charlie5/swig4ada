@@ -4,7 +4,6 @@ with
 
      ada_Utility,
      ada_Package,
-     ada_Subprogram,
 
      ada.Characters.handling;
 

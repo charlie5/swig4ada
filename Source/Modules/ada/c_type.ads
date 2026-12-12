@@ -479,6 +479,12 @@ is
    function  has_virtual_Destructor (Self : access Item)     return Boolean;
    procedure has_virtual_Destructor (Self : access Item;   Now : in Boolean := True);
 
+   --  Whether C++ takes the class for an abstract one, as the core says: it has a pure virtual function, or has one
+   --  from a base class which it does not define, whether or not that function is bound.
+   --
+   function  is_an_abstract_Class   (Self : access Item)     return Boolean;
+   procedure is_an_abstract_Class   (Self : access Item;   Now : in Boolean := True);
+
 
    --  'function_Pointer' Attributes
    --
@@ -547,6 +553,7 @@ private
                requires_Interfaces_C_Unsigned_Char_use   : Boolean := False;
                requires_Interfaces_C_Extensions_bool_use : Boolean := False;
                has_virtual_Destructor                    : Boolean := False;
+               is_an_abstract_Class                      : Boolean := False;
 
             when Enum =>
                Literals                   : enum_literal_vectors.Vector;

@@ -320,6 +320,21 @@ is
 
 
 
+   procedure note_whether_it_is_Abstract
+   --
+   --  Whether C++ takes the class for an abstract one, as the core says of it ('abstracts'): it has a pure virtual
+   --  function, or has one from a base class which it does not define. The core says so whether or not the function
+   --  is bound (one which the interface file ignores, an operator which it gives no name), so the transformer asks
+   --  it where a place holder alone stands for such a function.
+   --
+   is
+   begin
+      new_c_Class.is_an_abstract_Class (Now =>          get_Attribute (the_Node, "abstracts") /= null
+                                               and then DohLen (DOH_Pointer (get_Attribute (the_Node, "abstracts"))) > 0);
+   end note_whether_it_is_Abstract;
+
+
+
    procedure note_its_template_Forms
    --
    --  The two names of a template instance.
@@ -658,6 +673,7 @@ begin
 
    note_its_virtual_Members;
    note_its_virtual_Destructor;
+   note_whether_it_is_Abstract;
    note_its_template_Forms;
    note_its_nontrivial_Members;
    warn_of_what_is_not_followed;

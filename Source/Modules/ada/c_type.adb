@@ -2165,6 +2165,21 @@ is
 
 
 
+   function is_an_abstract_Class (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.is_an_abstract_Class;
+   end is_an_abstract_Class;
+
+
+   procedure is_an_abstract_Class (Self : access Item;   Now : in Boolean := True)
+   is
+   begin
+      Self.my.is_an_abstract_Class := Now;
+   end is_an_abstract_Class;
+
+
+
    --------------------------------
    --  function_Pointer Subprograms
    --

@@ -1,5 +1,6 @@
 with
-     ada_Variable;
+     ada_Variable,
+     ada_Subprogram;
 
 
 package ada_Type.composite.a_record
@@ -42,6 +43,11 @@ is
    function  is_tagged_Type (Self : access Item) return Boolean;
    function  is_Virtual     (Self : access Item) return Boolean;
    function  is_Abstract    (Self : access Item) return Boolean;
+
+   --  The pure virtual functions of the class, and those of its base classes which the class does not implement: it
+   --  is abstract where it has one.
+   --
+   function  unimplemented_pure_virtual_Functions (Self : access Item) return ada_Subprogram.Vector;
 
    function  is_Union       (Self : access Item) return Boolean;
    procedure is_Union       (Self : access Item);

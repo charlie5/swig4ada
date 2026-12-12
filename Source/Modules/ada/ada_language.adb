@@ -2143,6 +2143,40 @@ is
 
 
 
+   function owner_is_among_Bases (the_Class : in c_Type.view;   Owner        : in String;
+                                                                parents_only : in Boolean) return Boolean
+   --
+   --  Whether a class of the name is a base class of the class, or of one of those; with 'parents_only', whether it
+   --  is the parent of the Ada type, or a parent of that.
+   --
+   is
+      Bases : constant c_Type.Vector := the_Class.base_Classes;
+   begin
+      if parents_only
+      then   -- The parent of the Ada type, and the parents of that.
+         declare
+            the_Parent : constant c_Type.view := the_Class.ada_Parent;
+         begin
+            return          the_Parent /= null
+                   and then (        the_Parent.Name = Owner
+                             or else owner_is_among_Bases (the_Parent, Owner, parents_only));
+         end;
+      end if;
+
+      for Each of Bases
+      loop
+         if        Each.Name = Owner
+           or else owner_is_among_Bases (Each, Owner, parents_only)
+         then
+            return True;
+         end if;
+      end loop;
+
+      return False;
+   end owner_is_among_Bases;
+
+
+
    overriding
    function memberFunctionHandler (Self : access Item;
                                    N    : in     Node_Pointer) return C.int
@@ -2157,35 +2191,6 @@ is
       is_pure_Virtual : constant Boolean := is_Pure and is_Virtual;
 
       overriding_Value : constant Node_Pointer := get_Attribute (the_Node, "override");
-
-      function owner_is_among_Bases (the_Class : in c_Type.view;   Owner        : in String;
-                                                                   parents_only : in Boolean) return Boolean
-      is
-         Bases : constant c_Type.Vector := the_Class.base_Classes;
-      begin
-         if parents_only
-         then   -- The parent of the Ada type, and the parents of that.
-            declare
-               the_Parent : constant c_Type.view := the_Class.ada_Parent;
-            begin
-               return          the_Parent /= null
-                      and then (        the_Parent.Name = Owner
-                                or else owner_is_among_Bases (the_Parent, Owner, parents_only));
-            end;
-         end if;
-
-         for Each of Bases
-         loop
-            if        Each.Name = Owner
-              or else owner_is_among_Bases (Each, Owner, parents_only)
-            then
-               return True;
-            end if;
-         end loop;
-
-         return False;
-      end owner_is_among_Bases;
-
 
       function is_Overriding return Boolean
       --
@@ -4145,11 +4150,20 @@ is
    --  A tagged type of convention CPP has a place in its vtable for each of its primitive subprograms, in the order
    --  of their declaration, and that order must be the one in which C++ lays out the virtual functions of the class.
    --  So a virtual function which the core does not hand on must still have a place: one which the interface file
-   --  ignores, one which is deleted, and a virtual destructor which is not public. For each of those of the current
-   --  class which come before the given member (or all that remain, when it is null), a function is added which only
-   --  holds the place ('is_Placeholder'), and which the transformer makes a primitive 'unbound_virtual_<n>'.
+   --  ignores, one which is deleted, an operator which the interface file gives no name, and a virtual destructor
+   --  which is not public. For each of those of the current class which come before the given member (or all that
+   --  remain, when it is null), a function is added which only holds the place ('is_Placeholder'), and which the
+   --  transformer makes a primitive 'unbound_virtual_<n>'.
    --
-   --  A function which overrides takes the place of the one which it overrides, and needs none.
+   --  A function which overrides one of the parent of the Ada type takes the place of the one which it overrides,
+   --  and needs none ('overrides_one_of_the_Parent').
+   --
+   --  An operator has no name which Ada can declare ('operator +', 'operator std::string'), and the core leaves out
+   --  one which the interface file does not rename, with its warning 503: whether a name is one, the core is asked
+   --  ('validIdentifier'), as it asks itself. (Until 2026-12-12 such an operator which is virtual had no place: each
+   --  virtual function which is declared after it, in its class and in those derived from it, was one place early,
+   --  so that 'more' of a class derived from one with a virtual conversion operator, called through the vtable, was
+   --  the function before it.)
    --
    is
       the_Class : constant Node_Pointer := Self.getCurrentClass;
@@ -4168,6 +4182,102 @@ is
 
          Self.current_c_Class.nameSpace.add (the_Function.all'Access);
       end hold_a_Place;
+
+      function has_no_Name_of_Ada (the_Member : in Node_Pointer) return Boolean
+      --
+      --  Whether the name which the member is to be bound by is no identifier, so that the core leaves it out.
+      --
+      is
+         use type C.int;
+         its_Name : constant Node_Pointer := (if get_Attribute (the_Member, "sym:name") /= null then get_Attribute (the_Member, "sym:name")
+                                                                                                 else get_Attribute (the_Member, "name"));
+      begin
+         return          its_Name /= null
+                and then Self.validIdentifier (String_Pointer (its_Name)) = 0;
+      end has_no_Name_of_Ada;
+
+      function overrides_one_of_the_Parent (the_Member : in Node_Pointer) return Boolean
+      --
+      --  Whether the parent of the Ada type, or a parent of that, declares a virtual function of the name and the
+      --  parameters of the member, whatever the access of either: the member then has the place of that function,
+      --  and none of its own. One which overrides a function of another base alone, the second base or a virtual
+      --  one, has a place of its own among those of its class, as C++ gives it one there.
+      --
+      --  The core is not asked ('override'): it says that a function overrides one of any base, and only where both
+      --  are public. (Until 2026-12-12 it was asked, so that a function which is not handed on had no place where it
+      --  overrides one of a second base, and a place too many where it overrides one which is protected or private.)
+      --
+      is
+         use type DOH_Pointer;
+         use type C.int;
+
+         function plain (Name : in String) return String
+         --
+         --  The name less the class which the core qualifies it by, once a member has been dealt with. An operator
+         --  is named from that word on, as the type of a conversion may be qualified ('operator std::string').
+         --
+         is
+            Operator : constant Natural := ada.Strings.fixed.Index (Name, "operator ");
+            Colons   : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
+         begin
+            return (if    Operator /= 0 then Name (Operator   .. Name'Last)
+                    elsif Colons   /= 0 then Name (Colons + 2 .. Name'Last)
+                    else                     Name);
+         end plain;
+
+         function resolved (the_Function : in Node_Pointer) return String
+         is
+         begin
+            return (if get_Attribute (the_Function, "decl") = null then ""
+                    else +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Function, "decl")))));
+         end resolved;
+
+         function declared_above (the_Class : in Node_Pointer) return Boolean
+         is
+            Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
+         begin
+            if Bases = null
+            then
+               return False;
+            end if;
+
+            for Each in 0 .. DohLen (Bases) - 1
+            loop
+               declare
+                  the_Base  : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
+                  Owner     : constant String       := Attribute (the_Base, "sym:name");
+                  the_Other :          Node_Pointer := first_Child (the_Base);
+               begin
+                  if        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
+                    or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False)     -- Not known by this name, and taken for the parent.
+                  then
+                     while the_Other /= null
+                     loop
+                        if         Attribute (the_Other, "nodeType") = "cdecl"
+                          and then is_declared_Virtual (the_Other)
+                          and then plain (Attribute (the_Other, "name")) = plain (Attribute (the_Member, "name"))
+                          and then resolved (the_Other)                  = resolved (the_Member)     -- A parameter may be named by a typedef in one of them.
+                        then
+                           return True;
+                        end if;
+
+                        the_Other := next_Sibling (the_Other);
+                     end loop;
+
+                     if declared_above (the_Base)
+                     then
+                        return True;
+                     end if;
+                  end if;
+               end;
+            end loop;
+
+            return False;
+         end declared_above;
+
+      begin
+         return declared_above (the_Class);
+      end overrides_one_of_the_Parent;
 
       function a_Base_has_a_virtual_Destructor return Boolean
       --
@@ -4207,12 +4317,14 @@ is
             Kind       : constant String  := Attribute (the_Child, "nodeType");
             is_Virtual : constant Boolean := ada.Strings.fixed.Index (Attribute (the_Child, "storage"), "virtual") /= 0;
             is_Hidden  : constant Boolean :=        Attribute (the_Child, "feature:ignore") /= ""
-                                            or else Attribute (the_Child, "delete")         /= "";
+                                            or else Attribute (the_Child, "delete")         /= ""
+                                            or else (         Kind = "cdecl"
+                                                     and then has_no_Name_of_Ada (the_Child));
          begin
             if         Kind = "cdecl"
               and then is_Virtual
               and then is_Hidden
-              and then get_Attribute (the_Child, "override") = null
+              and then not overrides_one_of_the_Parent (the_Child)
               and then get_Attribute (the_Child, "defaultargs") = null
             then
                hold_a_Place (Attribute (the_Child, "name"), is_Abstract => Attribute (the_Child, "abstract") /= "");
