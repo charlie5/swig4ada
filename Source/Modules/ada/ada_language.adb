@@ -4279,7 +4279,7 @@ is
          return declared_above (the_Class);
       end overrides_one_of_the_Parent;
 
-      function a_Base_has_a_virtual_Destructor return Boolean
+      function the_Parent_has_a_virtual_Destructor return Boolean
       --
       --  Whether the parent of the Ada type has a virtual destructor, whose places a destructor here overrides.
       --
@@ -4289,7 +4289,28 @@ is
       begin
          return          the_Parent /= null
                 and then the_Parent.has_virtual_Destructor;
-      end a_Base_has_a_virtual_Destructor;
+      end the_Parent_has_a_virtual_Destructor;
+
+      function a_Base_has_a_virtual_Destructor return Boolean
+      --
+      --  Whether a base class has a virtual destructor, so that the destructor here is virtual whatever it is declared.
+      --
+      is (for some Each of Self.current_c_Class.base_Classes => Each.has_virtual_Destructor);
+
+      procedure hold_the_Places_of_the_Destructor
+      --
+      --  They have the names of a destructor which is bound, so that the destructor of a derived class, which may be
+      --  public, overrides them. They are not to be called, as no place holder is.
+      --
+      is
+      begin
+         Self.current_c_Class.has_virtual_Destructor;
+
+         hold_a_Place ("destruct_0", is_Abstract => False);     -- The destructor of the complete object,
+         hold_a_Place ("destruct",   is_Abstract => False);     -- and the one which frees it too.
+
+         Self.destructor_is_Bound := True;
+      end hold_the_Places_of_the_Destructor;
 
    begin
       if        the_Class = null
@@ -4329,19 +4350,19 @@ is
             then
                hold_a_Place (Attribute (the_Child, "name"), is_Abstract => Attribute (the_Child, "abstract") /= "");
 
+            --  A destructor is virtual where that of any base class is, declared so or not, and one which does not
+            --  override the places of the parent of the Ada type has two of its own. (Until 2026-12-12 the places
+            --  were held of a destructor which is declared virtual alone: one which is not public, or is ignored, and
+            --  is virtual by a second base or a virtual one had none, and each virtual function which a class below
+            --  adds was called two places early.)
+            --
             elsif      Kind = "destructor"
-              and then is_Virtual
+              and then (is_Virtual or else a_Base_has_a_virtual_Destructor)
               and then (is_Hidden or else Attribute (the_Child, "access") in "protected" | "private")
               and then not Self.destructor_is_Bound
-              and then not a_Base_has_a_virtual_Destructor
+              and then not the_Parent_has_a_virtual_Destructor
             then
-               Self.current_c_Class.has_virtual_Destructor;
-               --  They have the names of a destructor which is bound, so that the destructor of a derived class,
-               --  which may be public, overrides them. They are not to be called, as no place holder is.
-               --
-               hold_a_Place ("destruct_0", is_Abstract => False);     -- The destructor of the complete object,
-               hold_a_Place ("destruct",   is_Abstract => False);     -- and the one which frees it too.
-               Self.destructor_is_Bound := True;
+               hold_the_Places_of_the_Destructor;
             end if;
          end;
 
@@ -4352,6 +4373,15 @@ is
       if Before /= null
       then
          Self.virtuals_placed_upto := Before;
+
+      --  A class which declares no destructor, and which the core gives none (it is marked 'nodefaultdtor', or a base
+      --  class has a private one), has the one which the compiler declares, after its member functions.
+      --
+      elsif      not Self.destructor_is_Bound
+        and then a_Base_has_a_virtual_Destructor
+        and then not the_Parent_has_a_virtual_Destructor
+      then
+         hold_the_Places_of_the_Destructor;
       end if;
    end add_hidden_Virtuals;
 
