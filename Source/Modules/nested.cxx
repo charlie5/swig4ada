@@ -294,6 +294,74 @@ static Node *create_insert(Node *n, bool noTypedef = false) {
   return newnode;
 }
 
+/* swig4ada: whether a class of C declares an enumeration with its literals, in itself or in a class within it. The
+   literals are names of the file, as C has it, so the declaration of such a class cannot be written a second time, as
+   create_insert() writes it: 'struct Z { struct { enum { A, B } e; int v; } s; };' gave 'redeclaration of enumerator'
+   for each literal, in upstream too. */
+
+static bool declares_an_enumeration(Node *n) {
+  for (Node *c = firstChild(n); c; c = nextSibling(c)) {
+    if (Equal(nodeType(c), "enum") && firstChild(c))
+      return true;
+    if (Equal(nodeType(c), "class") && declares_an_enumeration(c))
+      return true;
+  }
+  return false;
+}
+
+/* swig4ada: the insert which names such a class as the type of the member that declares it, where create_insert()
+   writes its declaration again: 'typedef __typeof__ (((struct Z *) 0)->s) Z_s;'. It is the type itself, and nothing
+   is declared a second time. The member is the first of the declarators; where that is a pointer to the class, or an
+   array of them, what it points to or holds is taken ('(*((T *) 0)->first)'). Null where the declarator is of another
+   kind, and the declaration is then written as upstream has it. '__typeof__' is of GCC and of Clang, by which a
+   wrapper of C is compiled. */
+
+static Node *create_insert_by_the_member(Node *n, Node *outer, List *declarators) {
+  Node *first = Len(declarators) ? Getitem(declarators, 0) : 0;
+  SwigType *decl = first ? Copy(Getattr(first, "decl")) : 0;
+  String *member = 0;
+  String *outer_type = 0;
+  String *code = 0;
+  Node *newnode = 0;
+
+  if (!first || !Getattr(first, "name")) {
+    Delete(decl);
+    return 0;
+  }
+  /* The class which holds the member, as C names it: by its tag, or by the name of its typedef where it has no tag. */
+  outer_type = Getattr(outer, "unnamed") ? Copy(Getattr(outer, "name")) : NewStringf("%s %s", Getattr(outer, "kind"), Getattr(outer, "name"));
+  member = NewStringf("((%s *) 0)->%s", outer_type, Getattr(first, "name"));
+  while (decl && Len(decl)) {
+    String *inner = 0;
+    if (SwigType_ispointer(decl)) {
+      inner = NewStringf("(*%s)", member);
+      SwigType_del_pointer(decl);
+    } else if (SwigType_isarray(decl)) {
+      inner = NewStringf("(%s [0])", member);
+      SwigType_del_array(decl);
+    } else {
+      Delete(member);
+      Delete(outer_type);
+      Delete(decl);
+      return 0;
+    }
+    Delete(member);
+    member = inner;
+  }
+  code = NewStringf("typedef __typeof__ (%s) %s;\n", member, Getattr(n, "tdname"));
+  newnode = NewHash();
+  set_nodeType(newnode, "insert");
+  Setfile(newnode, Getfile(n));
+  Setline(newnode, Getline(n));
+  Setattr(newnode, "code", code);
+  Delattr(n, "code");
+  Delete(code);
+  Delete(member);
+  Delete(outer_type);
+  Delete(decl);
+  return newnode;
+}
+
 static void insertNodeAfter(Node *n, Node *c) {
   Node *g = parentNode(n);
   set_parentNode(c, g);
@@ -364,7 +432,11 @@ void Swig_nested_name_unnamed_c_structs(Node *n) {
         Swig_symbol_setscope(Swig_symbol_global_scope());
         add_symbols_c(c);
 
-        Node *ins = create_insert(c);
+        Node *ins = 0;
+        if (declares_an_enumeration(c))	/* swig4ada: its declaration cannot be written again. */
+          ins = create_insert_by_the_member(c, outer, declList);
+        if (!ins)
+          ins = create_insert(c);
         insertNodeAfter(c, ins);
         removeNode(c);
         insertNodeAfter(n, c);
