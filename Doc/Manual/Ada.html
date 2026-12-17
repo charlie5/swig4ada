@@ -1713,6 +1713,10 @@ none (<tt>with null record</tt>).
 The record is so of the size of its class, and an array of such objects
 (<tt>Circle.Item_Array</tt>) is laid out as C++ has it.
 This is so for a class with a virtual base in it too.
+A member which cannot be assigned has the first function alone: one which is constant,
+and one of a class whose assignment is private or deleted, or which C++ deletes as the
+class holds what is not assigned (a <tt>std::mutex</tt>, a <tt>std::unique_ptr</tt>, or
+a class which holds one) and declares no assignment of its own.
 A class whose layout is not known is bound otherwise: see below.
 A member of another class which is an object of a class of either kind
 (<tt>Circle rim;</tt>) is bytes of the size of the class, <tt>rim_storage</tt>, and is

@@ -106,6 +106,41 @@ public:
 };
 
 
+/* A member of a class which cannot be assigned for what it holds, in such a class: it too is given a function which
+   reads it, and none which sets it. C++ deletes the assignment of a class which holds a 'std::unique_ptr' and declares
+   none of its own, and the core does not see that; a class which declares its own is assigned as it says. (Until
+   2026-12-18 each was given both functions, and the wrapper of the first did not compile.) */
+
+struct Clasp
+{
+  std::unique_ptr<int> grip;
+  int                  turns;
+
+  Clasp () : grip (new int (3)), turns (4) {}
+};
+
+struct Hinge
+{
+  std::unique_ptr<int> pin;
+  int                  swings;
+
+  Hinge () : pin (new int (1)), swings (2) {}
+  Hinge& operator= (const Hinge& other)   { swings = other.swings;   return *this; }
+};
+
+class Fastened : public Page
+{
+public:
+  Fastened () : count (7) {}
+
+  Clasp clasp;        /* Read, and not set. */
+  Hinge hinge;        /* Read and set.      */
+  int   count;
+
+  int total () const   { return clasp.turns + hinge.swings + count; }
+};
+
+
 /* A ring of classes which closes through a base class: 'Entry' has a function which takes a pointer to a 'Shelf',
    which has functions that take a pointer to a 'Volume', which is derived from 'Entry'. The package of a derived class
    needs the whole of that of its base, so 'Entry' has a limited view of 'Shelf'. (That a derived class needs its base

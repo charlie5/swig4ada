@@ -6,6 +6,8 @@ with
      inherited.Printed,
      inherited.Page,
      inherited.Bound,
+     inherited.Hinge,
+     inherited.Fastened,
      inherited.the_Entry,
      inherited.Volume,
      inherited.Shelf,
@@ -110,6 +112,29 @@ begin
 
       Bound.destruct_0 (the_Bound);
    end a_Member_which_is_not_Assigned;
+
+   a_Member_whose_Class_is_not_Assigned :
+   declare
+      the_Fastened : aliased Fastened.Item := Fastened.construct;
+      the_Hinge    : aliased Hinge.Item    := Hinge.construct;
+   begin
+      --  'Fastened' has a member of a class which holds a 'std::unique_ptr' and declares no assignment, which C++
+      --  therefore deletes, and one of a class which holds one and declares its own. The first is read by its
+      --  function and has none which sets it; the second has both. (Until 2026-12-18 the first had both too, and
+      --  the wrapper did not compile.)
+      --
+      check (    Fastened.clasp (the_Fastened'Access).turns = 4
+             and Fastened.total (the_Fastened'Access)       = 4 + 2 + 7,
+                                                                   "a member whose class holds what cannot be assigned is read by its function");
+      the_Hinge.swings := 20;
+      Fastened.set_hinge (the_Fastened, the_Hinge'unchecked_Access);
+
+      check (    Fastened.hinge (the_Fastened'Access).swings = 20
+             and Fastened.total (the_Fastened'Access)        = 4 + 20 + 7,
+                                                                   "and one whose class declares its own assignment is set");
+      Hinge   .destruct_0 (the_Hinge);
+      Fastened.destruct_0 (the_Fastened);
+   end a_Member_whose_Class_is_not_Assigned;
 
    a_Ring_through_a_Base :
    declare
