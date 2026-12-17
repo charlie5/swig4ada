@@ -322,11 +322,11 @@ is
    function as_C_literal_Text (the_Text : in String) return String
    --
    --  The text which the core holds of a string literal ('stringval'), written so as to stand between the quotes of a
-   --  literal of C again. The core's scanner has made a character of each escape which it knows: so a quote and a
-   --  backslash are escaped again, a control character is written as its octal escape, and any other character is
-   --  left as it is. An escape which the scanner does not know it has left as it is written, with its backslash: a
-   --  universal character name ('\u20ac', '\U0001F600', which it also makes of a hexadecimal escape of more than a
-   --  byte, a local change) and a question mark. Such a backslash is left as it is.
+   --  literal of C again. The core's scanner has made a character of each escape, and the bytes of UTF-8 of a
+   --  universal character name: so a quote and a backslash are escaped again, a control character is written as its
+   --  octal escape, and any other character is left as it is. But a hexadecimal escape of more than a byte is held
+   --  as the universal character name of its number, of eight digits, with its backslash (a local change to the
+   --  scanner): that backslash is left as it is.
    --
    is
       Octal  : constant String := "01234567";
@@ -336,11 +336,10 @@ is
       is (         Last <= the_Text'Last
           and then (for all Each of the_Text (First .. Last) => Each in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F'));
 
-      function is_left_as_Written (At_Index : in Positive) return Boolean     -- The backslash there begins an escape which the scanner left.
+      function is_left_as_Written (At_Index : in Positive) return Boolean     -- The backslash there begins the name which the scanner made of a hexadecimal escape.
       is (         At_Index < the_Text'Last
-          and then (        (the_Text (At_Index + 1) = 'u' and then are_Digits (At_Index + 2, At_Index + 5))
-                    or else (the_Text (At_Index + 1) = 'U' and then are_Digits (At_Index + 2, At_Index + 9))
-                    or else  the_Text (At_Index + 1) = '?'));
+          and then the_Text (At_Index + 1) = 'U'
+          and then are_Digits (At_Index + 2, At_Index + 9));
    begin
       for i in the_Text'Range
       loop

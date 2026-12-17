@@ -424,6 +424,10 @@ static void get_escape(Scanner *s) {
   int result = 0;
   int state = 0;
   int c;
+  unsigned int ucn = 0;  /* swig4ada: the number of a universal character name, */
+  int ucn_wanted = 0;    /* how many digits it has, */
+  int ucn_count = 0;     /* how many of them are read, */
+  char ucn_text[12];     /* and what is read of it, less its backslash. */
 
   while (1) {
     c = nextchar(s);
@@ -493,6 +497,24 @@ static void get_escape(Scanner *s) {
         Delitem(s->text, DOH_END);
         return;
       }
+      if (c == '?') {
+        /* swig4ada: an escaped question mark is a question mark. Upstream leaves it as it is written, with its
+         * backslash, so that the string is of one character too many. */
+        Delitem(s->text, DOH_END);
+        Append(s->text, "?");
+        return;
+      }
+      if (c == 'u' || c == 'U') {
+        /* swig4ada: a universal character name is made the bytes of UTF-8 which it stands for, as the compiler makes
+         * it in a narrow string (state 30). Upstream leaves it as it is written, with its backslash: the string then
+         * holds the text of the escape, and it cannot be told from a backslash which is itself escaped ahead of the
+         * same letters ("\\u00e9"). */
+        ucn_wanted = (c == 'u') ? 4 : 8;
+        ucn_text[0] = (char) c;
+        Delitem(s->text, DOH_END);
+        state = 30;
+        break;
+      }
       if (isdigit(c)) {
         state = 10;
         result = (c - '0');
@@ -542,6 +564,41 @@ static void get_escape(Scanner *s) {
       else
         result = (result << 4) + (10 + tolower(c) - 'a');
       Delitem(s->text, DOH_END);
+      break;
+    case 30:  /* swig4ada: the digits of a universal character name */
+      if (!isxdigit(c)) {
+        /* It is none, as it has too few digits: what is read of it is left as it is written. */
+        retract(s, 1);
+        ucn_text[1 + ucn_count] = 0;
+        Printf(s->text, "\\%s", ucn_text);
+        return;
+      }
+      ucn_text[1 + ucn_count] = (char) c;
+      ucn_count++;
+      ucn = (ucn << 4) + (unsigned int) (isdigit(c) ? c - '0' : 10 + tolower(c) - 'a');
+      Delitem(s->text, DOH_END);
+      if (ucn_count == ucn_wanted) {
+        if (ucn < 0x80) {
+          Putc((char) ucn, s->text);
+        } else if (ucn < 0x800) {
+          Putc((char) (0xC0 | (ucn >> 6)), s->text);
+          Putc((char) (0x80 | (ucn & 0x3F)), s->text);
+        } else if (ucn < 0x10000) {
+          Putc((char) (0xE0 | (ucn >> 12)), s->text);
+          Putc((char) (0x80 | ((ucn >> 6) & 0x3F)), s->text);
+          Putc((char) (0x80 | (ucn & 0x3F)), s->text);
+        } else if (ucn <= 0x10FFFF) {
+          Putc((char) (0xF0 | (ucn >> 18)), s->text);
+          Putc((char) (0x80 | ((ucn >> 12) & 0x3F)), s->text);
+          Putc((char) (0x80 | ((ucn >> 6) & 0x3F)), s->text);
+          Putc((char) (0x80 | (ucn & 0x3F)), s->text);
+        } else {
+          /* It is the number of no character: it is left as it is written. */
+          ucn_text[1 + ucn_count] = 0;
+          Printf(s->text, "\\%s", ucn_text);
+        }
+        return;
+      }
       break;
     }
   }
