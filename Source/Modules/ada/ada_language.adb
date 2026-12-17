@@ -1165,6 +1165,8 @@ is
              or else new_Variable.is_null_Pointer
              or else new_Variable.is_empty_String);
 
+         has_it_from_the_Wrapper : Boolean := False;     -- A constant whose value is not worked out, and which the wrapper gives.
+
          function is_of_an_array_Typedef return Boolean     -- The variable has no bounds of its own, and its type is an array.
          is
             use type c_Type.view,
@@ -1352,17 +1354,56 @@ is
             --  A variable which is 'static', or constant and not 'extern', has no symbol outside its own file,
             --  so it cannot be imported. Where it has no value which is worked out, it is left out.
             --
+            --  But for a constant which is a number, a truth value, a character or a literal of an enumeration
+            --  ('const int doubled = twice (21);', 'constexpr long most = std::numeric_limits<int>::max ();'): it
+            --  has its value from the wrapper, which declares a constant of that value, as it does for a literal of
+            --  an enumeration and for a constant member of a class ('staticMemberVariableHandler'), and the variable
+            --  is imported as that. (Until 2026-12-18 it was left out too, with warning 861.)
+            --
             if         not has_a_Value
               and then has_no_Symbol
             then
-               warn (not_Bound, "Unable to bind the variable '" & to_String (the_Name) & "', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.");
-               unindent_Log;
-               return SWIG_OK;
+               if         is_Constant
+                 and then value_Text /= ""
+                 and then new_Variable.array_Bounds.is_Empty
+                 and then not new_Variable.is_Pointer
+                 and then not is_Pointer
+                 and then ada.Strings.fixed.Index (Storage, "thread_local") = 0
+                 and then (        new_Variable.my_Type.is_an_Integer
+                           or else new_Variable.my_Type.is_a_Truth
+                           or else new_Variable.my_Type.is_a_Character
+                           or else new_Variable.my_Type.is_a_wide_Character
+                           or else new_Variable.my_Type.is_a_Real
+                           or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum))
+               then
+                  declare
+                     use type swig_Module.swig_Module_view;
+
+                     its_Symbol : constant String := to_String (wrapper_Symbol (Self, "ada_constant_" & full_Name));
+                  begin
+                     if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+                     then
+                        print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" { extern const decltype (" & full_Name & ") " & its_Symbol
+                                                            & " = " & full_Name & "; }" & NL & NL);
+                     end if;
+
+                     new_Variable.link_Symbol := +its_Symbol;
+                     has_it_from_the_Wrapper  := True;
+                  end;
+               else
+                  warn (not_Bound, "Unable to bind the variable '" & to_String (the_Name) & "', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.");
+                  unindent_Log;
+                  return SWIG_OK;
+               end if;
             end if;
 
             --  A variable in a namespace is imported by its C++ symbol.
             --
-            if         not has_a_Value
+            if has_it_from_the_Wrapper
+            then
+               null;
+
+            elsif      not has_a_Value
               and then ada.Strings.fixed.Index (full_Name, "::") /= 0
             then
                new_Variable.link_Symbol := +cpp_Symbol (full_Name, Suffix => variable_Suffix (type_Text));
