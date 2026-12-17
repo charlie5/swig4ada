@@ -142,6 +142,10 @@ with
      layouts.Inside,
      layouts.Racked,
      layouts.Holding_friendly,
+     layouts.Descended,
+     layouts.Scion,
+     layouts.Further,
+     layouts.Holding_descended,
      layouts.Pointers,
 
      System,
@@ -1139,6 +1143,36 @@ begin
 
       check (friendly_sum (the_Friendly'unchecked_Access) = 56,    "C++ reads what Ada wrote into such a member");
    end classes_which_a_Friend_makes;
+
+   classes_below_a_Base_which_names_them_Friends :
+   declare
+      the_Descended : aliased Descended.Item         := Descended.construct;
+      the_Scion     : aliased Scion.Item             := Scion.construct;
+      the_Further   : aliased Further.Item           := Further.construct;
+      the_Holding   : aliased Holding_descended.Item := Holding_descended.construct;
+      Before        :         interfaces.C.int;
+   begin
+      --  A class which is derived from a class that names it a friend may use the constructor and the destructor of
+      --  that base which are private. (Until 2026-12-18 the core, which keeps no friend and says whether a class
+      --  below a base has a constructor, gave none of these one.)
+      --
+      check (         Descended.as_Founding (the_Descended).f        = 3
+             and then the_Descended.d                                = 5
+             and then descended_sum (the_Descended'unchecked_Access) = 35,
+                                                                   "a class below a base which names it a friend, and whose constructor is private, is made");
+      check (         the_Scion.s                            = 6
+             and then scion_sum (the_Scion'unchecked_Access) = 36, "and so is one which declares its constructor, below a base whose destructor is private too");
+      check (         the_Further.further                        = 7
+             and then further_sum (the_Further'unchecked_Access) = 357,
+                                                                   "a class below such a class is made as that is");
+      check (         the_Holding.held.d = 5
+             and then the_Holding.z      = 8,                      "and so is a class which holds one");
+
+      Before := closed;
+      Scion.destruct (the_Scion);
+
+      check (closed = Before + 100,                                "the destructor of such a class is bound, and runs");
+   end classes_below_a_Base_which_names_them_Friends;
 
    packed_Classes :
    declare

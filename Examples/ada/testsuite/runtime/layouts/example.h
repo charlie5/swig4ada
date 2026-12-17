@@ -890,6 +890,35 @@ inline int               friendly_sum      (const Friendly* f)            { retu
 inline int               racked_sum        (const Racked* r)              { return r->many [0].v + r->many [1].v + r->after; }
 
 
+/* So with a class which is derived from a class that names it a friend: it may use the constructor and the destructor
+   of that base which are private, and has those which C++ gives it, or which it declares. (Until 2026-12-18 the core,
+   which keeps no friend and says whether a class below a base has a constructor, gave 'Descended' none, and so none
+   to 'Further' and to 'Holding_descended'; and 'Scion', below a base whose destructor is private, was taken for a
+   class which cannot be made, whatever it declares.) A class which is no friend has neither. */
+
+class Founding
+{
+  Founding () : f (3) {}
+  ~Founding () {}
+
+  friend class  Descended;
+  friend struct Scion;
+
+public:
+  int f;
+};
+
+class  Descended : public Founding { public: int d = 5; };                                  /* It declares neither. */
+struct Scion     : Founding        { Scion () : s (6) {}   ~Scion () { closings () += 100; }   int s; };     /* It declares both. */
+struct Further   : Descended       { int further = 7; };                                    /* Below a friend: it is made as 'Descended' is. */
+struct Holding_descended           { Descended held;   int z = 8; };
+struct Unrelated : Founding        { int u; };                                              /* No friend: C++ gives it neither. */
+
+inline int               descended_sum     (const Descended* d)           { return d->f * 10 + d->d; }
+inline int               scion_sum         (const Scion* s)               { return s->f * 10 + s->s; }
+inline int               further_sum       (const Further* f)             { return f->f * 100 + f->d * 10 + f->further; }
+
+
 /* Classes which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on each
    class the packing that holds at its closing brace, and the record is laid out as GCC packs the class: no member,
    base class or pointer to a table is aligned to more than the packing. A class with a pointer to a table which is

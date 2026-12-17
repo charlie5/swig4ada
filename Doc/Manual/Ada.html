@@ -1487,9 +1487,12 @@ which is not public, and so may a class which is nested in the friend
 (<tt>class Kept { Kept ();  friend struct Keeper;  public: int k; };  struct Keeper { Kept k; };</tt>):
 <tt>Keeper</tt> has its <tt>construct</tt>, and a class which is no friend of <tt>Kept</tt>
 and holds one has none.
-A class which is derived from a class that names it a friend, and whose constructor is not
-public, is still taken for one which cannot be made: the interface file may add its
-constructor (<tt>%extend</tt>).
+So it is with a class which is derived from a class that names it a friend
+(<tt>class Heir : public Kept { ... };</tt>, where <tt>Kept</tt> has
+<tt>friend class Heir;</tt>): it may use the constructor and the destructor of that base
+which are private, so it has its <tt>construct</tt>, its <tt>delete</tt> and its
+<tt>destruct</tt>, and a class which is derived from <tt>Kept</tt> and is no friend of it has
+none of them.
 An object of a class with no <tt>construct</tt> comes from C++; where the class is bound
 as a plain record, one may be declared in Ada too, and given its members.
 </p>
