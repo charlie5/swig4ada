@@ -24,6 +24,12 @@ with
      c_library.several,
      c_library.fmt_set,
      c_library.toned,
+     c_library.held_within,
+     c_library.held_within_part,
+     c_library.Spanning,
+     c_library.Spanning_first,
+     c_library.deep_within,
+     c_library.deep_within_outer_inner,
      c_library.reel,
      c_library.reel_s,
      c_library.vault,
@@ -782,6 +788,30 @@ begin
       check (toned_sum (the_Toned'unchecked_Access) = 5 + 2 + 2 + 5 + 3 + 7,
                                                                    "and a structure holds each of them where C has it");
    end an_Enumeration_with_no_Tag_and_several_Names;
+
+   an_Enumeration_within_a_Structure_with_no_Name :
+   declare
+      the_Held  : aliased held_within.Item    := (part  => (level => held_within_part.WITHIN_HIGH,   count => 2),
+                                                  after => 3);
+      the_First : aliased Spanning_first.Item := (stretch => Spanning_first.STRETCH_FAR,   mark => interfaces.C.char'Val (1));
+      the_Span  : aliased Spanning.Item       := (first => the_First'unchecked_Access,
+                                                  plain => (stretch => Spanning_first.STRETCH_NEAR,   mark => interfaces.C.char'Val (5)),
+                                                  tail  => 7);
+      the_Deep  : aliased deep_within.Item    := (outer => (inner => (depth => deep_within_outer_inner.DEEP_HIGH,   x => 2),
+                                                            y     => 3),
+                                                  z     => 4);
+   begin
+      --  'struct held_within { struct { enum { ... } level;  int count; } part;  int after; };': the core names the
+      --  structure of 'part', and the wrapper declares that name. (Until 2026-12-18 it wrote the declaration of
+      --  the structure again, and so its literals a second time: the wrapper did not compile.)
+      --
+      check (within_sum (the_Held'unchecked_Access) = 4 * 100 + 2 * 10 + 3,
+                                                                   "a structure with no name which declares an enumeration is bound, and its members are where C has them");
+      check (spanning_sum (the_Span'unchecked_Access) = 3 * 100 + 2 * 10 + 5 + 7,
+                                                                   "so is one which a pointer and a member declare, whose enumeration has a tag");
+      check (deep_within_sum (the_Deep'unchecked_Access) = 6 * 100 + 2 * 10 + 3 + 4,
+                                                                   "and one within another");
+   end an_Enumeration_within_a_Structure_with_no_Name;
 
    packed_Structures :
    declare

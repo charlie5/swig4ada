@@ -528,6 +528,20 @@ static int        solo_through  (Solo_at place)                               { 
 static int        toned_sum     (const struct toned* t)                       { return (int) t->first + (int) t->second + (int) *t->place + (int) t->pair [1] + (int) t->pitch + (int) *t->pitch_place; }
 
 
+/* An enumeration which is declared within a structure with no name that a member declares. The core gives such a
+   structure a name, for which the wrapper must declare it, and wrote its declaration there a second time: that declares
+   the literals again, which are names of the file in C. (Until 2026-12-18 the wrapper of each structure below did not
+   compile, 'redeclaration of enumerator', in upstream too.) The name is now given to the type of the member itself. */
+
+struct held_within { struct { enum { WITHIN_LOW = 1, WITHIN_HIGH = 4 } level;   int count; } part;   int after; };
+typedef struct     { struct { enum stretch { STRETCH_NEAR = 2, STRETCH_FAR = 3 } stretch;   char mark; } *first, plain;   long tail; } Spanning;     /* The first declarator is a pointer. */
+struct deep_within { struct { struct { enum { DEEP_LOW, DEEP_HIGH = 6 } depth;   int x; } inner;   int y; } outer;   int z; };          /* Within a second one. */
+
+static int        within_sum      (const struct held_within* h)               { return (int) h->part.level * 100 + h->part.count * 10 + h->after; }
+static int        spanning_sum    (const Spanning* s)                         { return (int) s->first->stretch * 100 + (int) s->plain.stretch * 10 + s->plain.mark + (int) s->tail; }
+static int        deep_within_sum (const struct deep_within* d)               { return (int) d->outer.inner.depth * 100 + d->outer.inner.x * 10 + d->outer.y + d->z; }
+
+
 /* Structures which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on
    each structure the packing that holds at its closing brace, and the record is laid out as GCC packs the structure:
    no member is aligned to more than the packing. (Until 2026-12-18 the core handed no such pragma on, and the record

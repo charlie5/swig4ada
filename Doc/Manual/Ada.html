@@ -1006,6 +1006,10 @@ Interfaces.C.char'Val (0) .. Interfaces.C.char'Val (7);</tt>, and is read and se
 Its bits are those of C, whether <tt>char</tt> has a sign there or not.
 A structure or union with no name which is declared within another is given a type of
 its own, named <tt>&lt;outer&gt;_&lt;member&gt;</tt>.
+An enumeration which such a structure declares, in C, is a type of its package
+(<tt>struct held { struct { enum { low, high } level; int count; } part; };</tt> has
+<tt>held_part.high</tt>); the wrapper of such a structure names its type by
+<tt>__typeof__</tt>, which GCC and Clang have.
 One with a name (<tt>struct outer { char c; struct within { int j; } held; int k; };</tt>)
 is a package of its own in C, by that name, as C declares it outside the structure which
 holds it, and the member which it declares is a component of the record, at its place.
