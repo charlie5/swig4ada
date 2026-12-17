@@ -702,6 +702,27 @@ is
 
 
 
+   function wide_string_Element (Self : access Item) return String
+   --
+   --  The type of the characters of a wide string, where a constant of the type is one: the pointer to 'wchar_t', to
+   --  'char16_t' or to 'char32_t', or a typedef of it. Otherwise "".
+   --
+   is
+      the_Type : constant c_Type.view := Self.less_its_Typedefs;
+   begin
+      if         the_Type.my.c_type_Kind = type_Pointer
+        and then the_Type.my.accessed_Type /= null
+        and then the_Type.my.accessed_Type.my.c_type_Kind = standard_c_Type
+        and then to_String (the_Type.my.accessed_Type.Name) in "wchar_t" | "char16_t" | "char32_t"
+      then
+         return to_String (the_Type.my.accessed_Type.Name);
+      end if;
+
+      return "";
+   end wide_string_Element;
+
+
+
    procedure resolved_Type_is (Self : access Item;   Now : in c_Type.view)
    is
    begin

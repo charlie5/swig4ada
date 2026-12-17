@@ -319,6 +319,59 @@ is
 
 
 
+   function as_C_literal_Text (the_Text : in String) return String
+   --
+   --  The text which the core holds of a string literal ('stringval'), written so as to stand between the quotes of a
+   --  literal of C again. The core's scanner has made a character of each escape which it knows: so a quote and a
+   --  backslash are escaped again, a control character is written as its octal escape, and any other character is
+   --  left as it is. An escape which the scanner does not know it has left as it is written, with its backslash: a
+   --  universal character name ('\u20ac', '\U0001F600', which it also makes of a hexadecimal escape of more than a
+   --  byte, a local change) and a question mark. Such a backslash is left as it is.
+   --
+   is
+      Octal  : constant String := "01234567";
+      Result : unbounded_String;
+
+      function are_Digits (First, Last : in Positive) return Boolean
+      is (         Last <= the_Text'Last
+          and then (for all Each of the_Text (First .. Last) => Each in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F'));
+
+      function is_left_as_Written (At_Index : in Positive) return Boolean     -- The backslash there begins an escape which the scanner left.
+      is (         At_Index < the_Text'Last
+          and then (        (the_Text (At_Index + 1) = 'u' and then are_Digits (At_Index + 2, At_Index + 5))
+                    or else (the_Text (At_Index + 1) = 'U' and then are_Digits (At_Index + 2, At_Index + 9))
+                    or else  the_Text (At_Index + 1) = '?'));
+   begin
+      for i in the_Text'Range
+      loop
+         declare
+            Each : Character renames the_Text (i);
+         begin
+            if Each = '"'
+            then
+               append (Result, '\' & '"');
+
+            elsif Each = '\'
+            then
+               append (Result, (if is_left_as_Written (i) then "\" else "\\"));
+
+            elsif Each < ' ' or else Each = Character'Val (127)
+            then
+               append (Result,   '\'
+                               & Octal (Character'Pos (Each) / 64       + 1)
+                               & Octal (Character'Pos (Each) / 8  mod 8 + 1)
+                               & Octal (Character'Pos (Each)      mod 8 + 1));
+            else
+               append (Result, Each);
+            end if;
+         end;
+      end loop;
+
+      return to_String (Result);
+   end as_C_literal_Text;
+
+
+
    function is_a_Character_alone return Boolean
    --
    --  Whether the value is a character and no more ('a', '\n', L'a', and one within brackets), which the core holds
@@ -981,6 +1034,54 @@ begin
 
             print_to (DOH_Pointer (Self.f_Ada),   "extern " & String'(+doh_Item (SwigType_str (the_Type, const_String (-to_String (the_Symbol)))))
                                                 & " = " & to_String (value_Text) & ";" & NL & NL);     -- 'extern', as a constant has no linkage else.
+            new_c_Constant.link_Symbol  := the_Symbol;
+            new_c_Constant.from_Wrapper := True;
+            Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
+            Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);
+         end;
+
+      elsif      the_Type.wide_string_Element /= ""
+        and then get_Attribute (the_Node, "stringval") /= null
+      then
+         --  A wide string ('#define TITLE L"title"') is a pointer to its characters, which Ada has no literal for. The
+         --  wrapper defines the pointer, as a constant object of C linkage, and Ada imports it, as it does a pointer
+         --  to a class member (above). (Until 2026-12-18 the text between the quotes was written as the value, which
+         --  names nothing: the spec did not compile.)
+         --
+         --  The wrapper names the macro where it knows it, as it does where it includes the header which defines it:
+         --  the string is then the one which the library has. Otherwise it writes the literal, from the text which
+         --  the core holds ('as_C_literal_Text').
+         --
+         declare
+            use type swig_Module.swig_Module_view;
+
+            the_Element : constant String           := the_Type.wide_string_Element;
+            the_Prefix  : constant String           := (if    the_Element = "char16_t" then "u"
+                                                        elsif the_Element = "char32_t" then "U"
+                                                        else                                "L");
+            the_Symbol  : constant unbounded_String := wrapper_Symbol (Self, "ada_constant_" & to_String (the_Name));
+            the_Macro   : constant String           := Attribute (the_Node, "name");
+            is_a_Name   : constant Boolean          :=          the_Macro /= ""
+                                                       and then (for all Each of the_Macro => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
+            Opening     : constant String           :=   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
+                                                       & "const " & the_Element & "* const " & to_String (the_Symbol) & " = ";
+            Closing     : constant String           := (if Self.in_cpp_Mode then "; }" else ";");
+            the_Literal : constant String           := the_Prefix & '"' & as_C_literal_Text (Attribute (the_Node, "stringval")) & '"';
+         begin
+            if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+            then
+               if is_a_Name
+               then
+                  print_to (DOH_Pointer (Self.f_Ada),   "#ifdef " & the_Macro                & NL
+                                                      & Opening & the_Macro   & Closing      & NL
+                                                      & "#else"                              & NL
+                                                      & Opening & the_Literal & Closing      & NL
+                                                      & "#endif"                             & NL & NL);
+               else
+                  print_to (DOH_Pointer (Self.f_Ada),   Opening & the_Literal & Closing      & NL & NL);
+               end if;
+            end if;
+
             new_c_Constant.link_Symbol  := the_Symbol;
             new_c_Constant.from_Wrapper := True;
             Self.current_Module.C.new_c_Variables   .append (new_c_Constant);

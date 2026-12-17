@@ -240,6 +240,7 @@ is
    function  is_a_wide_Character    (Self : access Item) return Boolean;     -- 'wchar_t', 'char16_t' or 'char32_t', or a typedef of one.
    function  is_a_Truth             (Self : access Item) return Boolean;     -- 'bool', or a typedef of it.
    function  is_a_String            (Self : access Item) return Boolean;     -- A pointer to 'char', or a typedef of it.
+   function  wide_string_Element    (Self : access Item) return String;      -- 'wchar_t', 'char16_t' or 'char32_t' where it is a pointer to that, or a typedef of it. Otherwise "".
    function  less_its_Typedefs      (Self : access Item) return View;        -- The type which a typedef names at last, or the type itself.
 
    procedure resolved_Type_is       (Self : access Item;   Now : in c_Type.view);
