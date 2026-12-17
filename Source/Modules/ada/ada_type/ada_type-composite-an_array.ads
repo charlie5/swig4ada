@@ -44,6 +44,11 @@ is
    function  array_dimension_Count        (Self : access Item) return Natural;
    function  array_Dimensions_upper_Bound (Self : access Item) return array_dimension_upper_Bounds;
 
+   procedure stated_Alignment_is          (Self : access Item;   Now : in Natural);
+   function  stated_Alignment             (Self : access Item) return Natural;
+   --
+   --  The alignment, in bytes, which the typedef of an array that the type binds states, or nought.
+
    overriding
    function  context_required_Types
                             (Self : access Item) return ada_Type.views;
@@ -70,6 +75,7 @@ private
 
          array_dimension_Count        : Natural := 0;
          array_Dimensions_upper_Bound : array_dimension_upper_Bounds (1 .. 100);
+         stated_Alignment             : Natural := 0;
       end record;
 
 end ada_Type.composite.an_array;

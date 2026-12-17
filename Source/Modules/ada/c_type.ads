@@ -459,6 +459,13 @@ is
 
    procedure stated_Alignment_is                 (Self : access Item;   Now : in Natural);
    function  stated_Alignment                    (Self : access Item) return Natural;
+
+   procedure typedef_Alignment_is                (Self : access Item;   Now : in Natural);
+   function  typedef_Alignment                   (Self : access Item) return Natural;
+   --
+   --  The alignment, in bytes, which a typedef states ('typedef long loose __attribute__ ((aligned (1)));'), or nought:
+   --  the type which it makes is aligned so wherever it is a member, to less than the type which it names or to more.
+   --  A typedef of an array is an array of the model ('typedef float vec4 [4] __attribute__ ((aligned (16)));').
    --
    --  The alignment which an attribute states of a class ('__attribute__ ((aligned (8)))', 'alignas (8)'), in bytes,
    --  or 0 where there is none: the class is aligned to that at least.
@@ -555,6 +562,7 @@ private
                element_Type                 : c_Type.view;
                array_dimension_Count        : Natural := 0;
                array_Dimensions_upper_Bound : array_dimension_upper_Bounds (1 .. 55);
+               array_Alignment              : Natural := 0;     -- What an attribute of a typedef of the array states, in bytes.
 
             when c_Class =>
                base_Classes    : c_Type.Vector;
@@ -600,6 +608,7 @@ private
                accessed_Type              : c_Type.view;                      -- The base type to which the access refers.
 
             when Typedef =>
+               typedef_Alignment          : Natural := 0;                     -- What an attribute of the typedef states, in bytes.
                base_Type                  : c_Type.view;                      -- The base type of the typedef (ie, the 'int' in   'typedef  int  Index_Type;').
                is_of_UTF_8                : Boolean := False;                 -- It is 'char8_t' itself (see 'is_a_Character_of_UTF_8').
 

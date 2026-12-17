@@ -31,7 +31,8 @@ is
                                                     Name                         => Name,
                                                     element_Type                 => element_Type,
                                                     array_dimension_Count        => the_array_dimension_upper_Bounds'Length,
-                                                    array_Dimensions_upper_Bound => <>)
+                                                    array_Dimensions_upper_Bound => <>,
+                                                    stated_Alignment             => 0)
       do
          for Each in the_array_dimension_upper_Bounds'Range
          loop
@@ -44,6 +45,22 @@ is
 
    --  Attributes
    --
+
+   procedure stated_Alignment_is (Self : access Item;   Now : in Natural)
+   is
+   begin
+      Self.stated_Alignment := Now;
+   end stated_Alignment_is;
+
+
+
+   function stated_Alignment (Self : access Item) return Natural
+   is
+   begin
+      return Self.stated_Alignment;
+   end stated_Alignment;
+
+
 
    function element_Type (Self : access Item) return ada_Type.view
    is

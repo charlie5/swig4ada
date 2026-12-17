@@ -1383,7 +1383,10 @@ is
                            then
                               warn (not_Bound,   "The " & (if the_Component.is_base_Class then "base class" else "member") & " '" & the_Component.Name
                                                & "' of '" & the_Record.declaration_Package.qualified_Name
-                                               & "' is not aligned as its type is, as its class is packed, and is no number or pointer, nor an array"
+                                               & "' is not aligned as its type is, "
+                                               & (if is_lowered_by_a_Typedef (the_Record, Each) then "as a typedef aligns its type to less"
+                                                                                                else "as its class is packed")
+                                               & ", and is no number or pointer, nor an array"
                                                & " of those: it only reserves its storage, as '" & placed_Name (the_Record, Each, the_Places) & "'.");
                            end if;
                         end if;
@@ -2040,6 +2043,15 @@ is
             end loop;
 
             append (the_Source,  ") of aliased " & qualified_Name (my.element_Type) & ";");
+
+            --  A typedef of an array which states an alignment greater than that of an element ('typedef float vec4 [4]
+            --  __attribute__ ((aligned (16)));'): an object of the type which Ada declares is aligned so too, as C may
+            --  read what it is handed of the type as so aligned.
+            --
+            if raised_Alignment (My) /= 0
+            then
+               append (the_Source,  NL & "   for " & my.Name & "'Alignment use" & Natural'Image (raised_Alignment (My)) & ";");
+            end if;
          end;
 
 

@@ -60,6 +60,12 @@ is
    function  renames_its_Literals   (Self : access Item) return Boolean;
    --
    --  A subtype of an enumeration of another package, which is declared with a renaming of each literal.
+
+   procedure stated_Alignment_is    (Self : access Item;   Now : in Natural);
+   function  stated_Alignment       (Self : access Item) return Natural;
+   --
+   --  The alignment, in bytes, which the typedef that the subtype binds states, or nought. A subtype of Ada has the
+   --  alignment of its type: the layout engine places a member of such a type as C does ('ada_Layout').
    overriding
    function  resolved_Type          (Self : access Item) return ada_Type.view;
 
@@ -78,6 +84,7 @@ private
       record
          base_Type : ada_Type.view;     -- The base type of the typedef (ie, the 'int' in   'typedef  int  Index_Type;').
          renames_its_Literals : Boolean := False;
+         stated_Alignment     : Natural := 0;
       end record;
 
 end ada_Type.a_subType;

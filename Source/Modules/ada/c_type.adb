@@ -83,6 +83,7 @@ is
                                             array_Form             => null,
                                             unshown_Template       => None,
                                             pointer_Form           => null,
+                                            typedef_Alignment => 0,
                                             base_Type         => base_Type,
                                             is_of_UTF_8       => False,
                                             resolved_Type     => null));
@@ -1944,6 +1945,31 @@ is
    begin
       return (if Self.my.c_type_Kind = c_Class then Self.my.stated_Alignment else 0);
    end stated_Alignment;
+
+
+
+   procedure typedef_Alignment_is (Self : access Item;   Now : in Natural)
+   is
+   begin
+      if Self.my.c_type_Kind = Typedef
+      then
+         Self.my.typedef_Alignment := Now;
+
+      elsif Self.my.c_type_Kind = array_Type
+      then
+         Self.my.array_Alignment := Now;
+      end if;
+   end typedef_Alignment_is;
+
+
+
+   function typedef_Alignment (Self : access Item) return Natural
+   is
+   begin
+      return (if    Self.my.c_type_Kind = Typedef    then Self.my.typedef_Alignment
+              elsif Self.my.c_type_Kind = array_Type then Self.my.array_Alignment
+              else                                        0);
+   end typedef_Alignment;
 
 
 

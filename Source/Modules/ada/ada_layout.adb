@@ -1,7 +1,6 @@
 with
      ada_Type.elementary.scalar.discrete.enumeration,
      ada_Type.elementary.an_access,
-     ada_Type.composite.an_array,
      ada_Type.a_subType,
      ada_Package,
      ada_Variable,
@@ -365,12 +364,59 @@ is
 
 
 
-   function size_Known (the_Type  : in     ada_Type.view;
-                        Bounds    : in     ada_Variable.array_bounds_Vectors.Vector;
-                        Size      :    out Natural;
-                        Alignment :    out Natural) return Boolean
+   function stated_Alignment_of (the_Type : in ada_Type.view) return Natural
    --
-   --  Gives the size and alignment, in bits, of a component of the type and array bounds.
+   --  The alignment, in bits, which a typedef that names the type states ('typedef long loose __attribute__ ((aligned
+   --  (1)));'), or nought: that of the nearest typedef which states one, as 'typedef loose again;' is aligned as 'loose'
+   --  is.
+   --
+   is
+      Each : ada_Type.view := the_Type;
+   begin
+      while      Each /= null
+        and then Each.all in ada_Type.a_subType.item'Class
+      loop
+         if ada_Type.a_subType.view (Each).stated_Alignment /= 0
+         then
+            return ada_Type.a_subType.view (Each).stated_Alignment * 8;
+         end if;
+
+         Each := ada_Type.a_subType.view (Each).base_Type;
+      end loop;
+
+      --  A typedef of an array is an array type of its own ('typedef float vec4 [4] __attribute__ ((aligned (16)));').
+      --
+      if         Each /= null
+        and then Each.all in ada_Type.composite.an_array.item'Class
+      then
+         return ada_Type.composite.an_array.view (Each).stated_Alignment * 8;
+      end if;
+
+      return 0;
+   end stated_Alignment_of;
+
+
+
+   function size_Known_as (the_Type  : in     ada_Type.view;
+                           Bounds    : in     ada_Variable.array_bounds_Vectors.Vector;
+                           as_Stated : in     Boolean;
+                           Size      :    out Natural;
+                           Alignment :    out Natural) return Boolean;
+   --
+   --  Gives the size and alignment, in bits, of a component of the type and array bounds: aligned as a typedef which
+   --  names its type states ('as_Stated'), which is how C places it, or as the type of Ada is aligned, which a subtype
+   --  does not change.
+
+
+
+   function own_size_Known (the_Type  : in     ada_Type.view;
+                            Bounds    : in     ada_Variable.array_bounds_Vectors.Vector;
+                            as_Stated : in     Boolean;
+                            Size      :    out Natural;
+                            Alignment :    out Natural) return Boolean
+   --
+   --  Gives the size and alignment, in bits, of a component of the type and array bounds, by the type which its name
+   --  stands for. What a typedef which names the type states is 'size_Known_as's to add.
    --
    is
       address_Size  : constant Natural := Standard'Address_Size;
@@ -403,7 +449,7 @@ is
          then
             element_Type := ada_Type.composite.an_array.view (the_Resolved).element_Type;
 
-            if not size_Known (element_Type, ada_Variable.array_bounds_Vectors.empty_Vector, Size, Alignment)
+            if not size_Known_as (element_Type, ada_Variable.array_bounds_Vectors.empty_Vector, as_Stated, Size, Alignment)
             then
                return False;
             end if;
@@ -477,7 +523,7 @@ is
                Count := Count * (Bound + 1);
             end loop;
 
-            if not size_Known (the_Array.element_Type, ada_Variable.array_bounds_Vectors.empty_Vector, Size, Alignment)
+            if not size_Known_as (the_Array.element_Type, ada_Variable.array_bounds_Vectors.empty_Vector, as_Stated, Size, Alignment)
             then
                return False;
             end if;
@@ -491,7 +537,97 @@ is
 
       Alignment := Size;
       return True;
-   end size_Known;
+   end own_size_Known;
+
+
+
+   function size_Known_as (the_Type  : in     ada_Type.view;
+                           Bounds    : in     ada_Variable.array_bounds_Vectors.Vector;
+                           as_Stated : in     Boolean;
+                           Size      :    out Natural;
+                           Alignment :    out Natural) return Boolean
+   is
+   begin
+      if not own_size_Known (the_Type, Bounds, as_Stated, Size, Alignment)
+      then
+         return False;
+      end if;
+
+      --  A typedef which states an alignment makes a type of that alignment, which may be less than that of the type
+      --  which it names: 'typedef long loose __attribute__ ((aligned (1)));' is of eight bytes and is aligned as a byte
+      --  is. An array of them is aligned as its element is, which the type of the element then says.
+      --
+      if         as_Stated
+        and then Bounds.is_Empty
+        and then stated_Alignment_of (the_Type) /= 0
+      then
+         Alignment := stated_Alignment_of (the_Type);
+      end if;
+
+      return True;
+   end size_Known_as;
+
+
+
+   function size_Known (the_Type  : in     ada_Type.view;
+                        Bounds    : in     ada_Variable.array_bounds_Vectors.Vector;
+                        Size      :    out Natural;
+                        Alignment :    out Natural) return Boolean
+   --
+   --  Gives the size and alignment, in bits, of a component of the type and array bounds, as C places it.
+   --
+   is (size_Known_as (the_Type, Bounds, True, Size, Alignment));
+
+
+
+   function raised_Alignment (the_Array : in ada_Type.composite.an_array.view) return Natural
+   is
+      own_Size  : Natural;
+      own_Align : Natural;
+   begin
+      if         the_Array.stated_Alignment /= 0
+        and then own_size_Known (the_Array.all'Access, ada_Variable.array_bounds_Vectors.empty_Vector, False, own_Size, own_Align)
+        and then the_Array.stated_Alignment * 8 > own_Align
+      then
+         return the_Array.stated_Alignment;
+      end if;
+
+      return 0;
+   end raised_Alignment;
+
+
+
+   function is_aligned_by_a_Typedef (the_Component : access ada_Variable.item'Class;
+                                     to_Less       : in     Boolean) return Boolean
+   --
+   --  True for a component whose type, or whose element, a typedef aligns otherwise than the type of Ada is aligned
+   --  ('typedef long loose __attribute__ ((aligned (1)));', and 'typedef int wide __attribute__ ((aligned (16)));'):
+   --  to less, where that is asked, and otherwise to less or to more. (Until 2026-12-18 nothing was read of such a
+   --  typedef: a structure with a member of one failed its check of layout.)
+   --
+   is
+      of_one_Each   : ada_Variable.array_bounds_Vectors.Vector;
+      stated_Size   : Natural;
+      stated_Align  : Natural;
+      own_Size      : Natural;
+      own_Align     : Natural;
+   begin
+      if        the_Component.bit_Field >= 0     -- Placed by its bits.
+        or else the_Component.is_raw_Storage     -- Bytes, which are aligned as a byte is.
+      then
+         return False;
+      end if;
+
+      for Each of the_Component.array_Bounds
+      loop
+         of_one_Each.append (0);
+      end loop;
+
+      return         size_Known_as (the_Component.my_Type, of_one_Each, True,  stated_Size, stated_Align)
+            and then size_Known_as (the_Component.my_Type, of_one_Each, False, own_Size,    own_Align)
+            and then (if to_Less then stated_Align <  own_Align
+                                 else stated_Align /= own_Align);
+   end is_aligned_by_a_Typedef;
 
 
 
@@ -1057,6 +1193,12 @@ is
 
 
 
+   function is_lowered_by_a_Typedef (the_Record : in ada_Type.composite.a_record.view;
+                                     Index      : in Positive) return Boolean
+   is (is_aligned_by_a_Typedef (the_Record.Components (Index), to_Less => True));
+
+
+
    function may_be_Displaced (the_Record : in ada_Type.composite.a_record.view;
                               Index      : in Positive) return Boolean
    --
@@ -1071,9 +1213,21 @@ is
       the_Size      :          Natural;
       the_Alignment :          Natural;
    begin
-      if        Packing_of (the_Record, Index) = 0
-        or else the_Component.bit_Field >= 0     -- Placed by its bits, and never aliased.
+      if        the_Component.bit_Field >= 0     -- Placed by its bits, and never aliased.
         or else the_Component.is_raw_Storage     -- Bytes, which are aligned as a byte is.
+      then
+         return False;
+      end if;
+
+      --  One of a type which a typedef aligns to less than the type of Ada is aligned, whatever the packing: it is
+      --  placed as the typedef says, which may be where its type is not aligned.
+      --
+      if is_aligned_by_a_Typedef (the_Component, to_Less => True)
+      then
+         return True;
+      end if;
+
+      if Packing_of (the_Record, Index) = 0
       then
          return False;
       end if;
@@ -1153,6 +1307,15 @@ is
 
       if        the_Record.layout_is_not_Followed      -- It is no record which GNAT lays out as C does.
         or else the_Record.stated_Alignment /= 0       -- Its alignment, and so its size, are not those which GNAT would give it.
+      then
+         return True;
+      end if;
+
+      --  A member of a type which a typedef aligns to less, or to more, than the type of Ada is aligned: GNAT would
+      --  place it, and all that follows it, by the type.
+      --
+      if (for some Each in 1 .. the_Record.component_Count =>
+            is_aligned_by_a_Typedef (the_Record.Components (Each), to_Less => False))
       then
          return True;
       end if;

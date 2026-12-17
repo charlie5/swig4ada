@@ -1,5 +1,6 @@
 with
-     ada_Type.composite.a_record;
+     ada_Type.composite.a_record,
+     ada_Type.composite.an_array;
 
 
 package ada_Layout
@@ -48,6 +49,20 @@ is
    --
    -- Of a type extension it is the layout of the class, which is not that of the record: what the class adds begins
    -- in the tail of its parent, and its virtual bases, all of which follow, are given no places among the components.
+
+
+   function is_lowered_by_a_Typedef (the_Record : in ada_Type.composite.a_record.view;
+                                     Index      : in Positive) return Boolean;
+   --
+   -- True for a component whose type, or whose element, a typedef aligns to less than the type of Ada is aligned
+   -- ('typedef long loose __attribute__ ((aligned (1)));'): it is displaced, as one which a packing places is.
+
+
+   function raised_Alignment (the_Array : in ada_Type.composite.an_array.view) return Natural;
+   --
+   -- The alignment, in bytes, which a typedef of an array states, where it is more than that of an element of it
+   -- ('typedef float vec4 [4] __attribute__ ((aligned (16)));'), or nought: the array type of Ada is then aligned so
+   -- too, as what C is handed of the type may be read as so aligned.
 
 
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean;

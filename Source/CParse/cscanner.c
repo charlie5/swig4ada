@@ -1070,7 +1070,7 @@ static int yylex_of_upstream(void);
    'cparse_attribute' of 'parser.y'). */
 int yylex(void) {
   int token = yylex_of_upstream();
-  cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : 0);
+  cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5 : 0);
   return token;
 }
 

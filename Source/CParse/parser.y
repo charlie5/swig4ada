@@ -302,7 +302,34 @@ void cparse_pragma(String *text) {
    ('swig4ada_closed_enum', set by the rule 'enum_closed') and after 'enum' ('swig4ada_after_enum_key'), with no
    token between. It is kept ('swig4ada_enum_packed') until the action which makes the node of the enumeration
    takes it ('swig4ada_take_enum_packing'). (Until 2026-12-18 nothing was noted of one, which was bound as of the
-   size of an 'int'.) */
+   size of an 'int'.)
+
+   A typedef is given "ada:align" too, by which GCC makes a type of that alignment, which may be less than that
+   of the type which it names ('typedef long loose __attribute__ ((aligned (1)));'): wherever the attribute stands
+   between 'typedef' and its semicolon, outside the braces of a class which the typedef declares
+   ('swig4ada_typedef_open', and 'swig4ada_typedef_depth', the classes which were open at 'typedef'). One which a
+   comma or the semicolon follows is of the name before it alone ('typedef short a __attribute__ ((aligned (8))),
+   b;' aligns 'a'), and any other is of each name which the typedef declares: the token after the attribute says
+   which ('swig4ada_typedef_pending'), and the rule of a further declarator counts the names
+   ('swig4ada_typedef_name'). They are kept ('swig4ada_typedef_own', 'swig4ada_typedef_all') until the action of
+   the declaration takes them ('swig4ada_take_typedef_alignment'). (Until 2026-12-18 nothing was noted of one,
+   and a structure with a member of such a type failed its check of layout.) */
+#define SWIG4ADA_TYPEDEF_NAMES 16
+static int swig4ada_typedef_open = 0;
+static int swig4ada_typedef_depth = 0;
+static int swig4ada_typedef_pending = 0;
+static int swig4ada_typedef_all = 0;
+static int swig4ada_typedef_own[SWIG4ADA_TYPEDEF_NAMES];
+static int swig4ada_typedef_name = 0;
+
+static void swig4ada_forget_typedef_alignment(void) {
+  int i;
+  swig4ada_typedef_pending = 0;
+  swig4ada_typedef_all = 0;
+  swig4ada_typedef_name = 0;
+  for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++)
+    swig4ada_typedef_own[i] = 0;
+}
 static Node *swig4ada_closed_class = 0;
 static int swig4ada_closed_enum = 0;
 static int swig4ada_after_enum_key = 0;
@@ -314,8 +341,30 @@ static int swig4ada_leading_unfollowed = 0;
 static List *swig4ada_open_bodies = 0;
 
 void cparse_token_seen(int is_class_key) {
-  /* 1 is the keyword of a class, 2 is 'enum'. In 'enum class E' the keyword of a class is of the enumeration. */
+  /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef', 4 is a semicolon and 5 a comma. In 'enum class E' the
+     keyword of a class is of the enumeration. */
   int of_an_enum = is_class_key == 2 || (is_class_key == 1 && swig4ada_after_enum_key);
+  int open_classes = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+  if (swig4ada_typedef_pending) {
+    /* The token after an attribute of a typedef: a comma or the semicolon, and it was of the name before it. */
+    if (is_class_key == 4 || is_class_key == 5) {
+      if (swig4ada_typedef_name < SWIG4ADA_TYPEDEF_NAMES)
+	swig4ada_typedef_own[swig4ada_typedef_name] = swig4ada_typedef_pending;
+    } else {
+      swig4ada_typedef_all = swig4ada_typedef_pending;
+    }
+    swig4ada_typedef_pending = 0;
+  }
+  if (is_class_key == 3) {
+    swig4ada_typedef_open = 1;
+    swig4ada_typedef_depth = open_classes;
+    swig4ada_forget_typedef_alignment();
+  } else if (is_class_key == 4) {
+    if (swig4ada_typedef_open && open_classes == swig4ada_typedef_depth)
+      swig4ada_typedef_open = 0;     /* What it stated is kept for the action of its declaration. */
+  }
+  if (is_class_key > 2)
+    is_class_key = 0;
   swig4ada_closed_class = 0;
   swig4ada_closed_enum = 0;
   swig4ada_after_enum_key = of_an_enum;
@@ -452,9 +501,45 @@ void cparse_attribute(String *text, int is_alignas) {
       swig4ada_leading_aligned = aligned;
     if (unfollowed)
       swig4ada_leading_unfollowed = 1;
+  } else if (swig4ada_typedef_open && is_alignas != 1
+	     && (swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0) == swig4ada_typedef_depth) {
+    /* Of a typedef, which GCC aligns as it says. That it is packed says nothing of a typedef. */
+    if (aligned)
+      swig4ada_typedef_pending = aligned;
   } else if (swig4ada_open_bodies && Len(swig4ada_open_bodies)) {
     SetFlag(Getitem(swig4ada_open_bodies, Len(swig4ada_open_bodies) - 1), "ada:unfollowed");
   }
+}
+
+/* Called where a class ends, with what it declares: an alignment which an attribute of a typedef states of the
+   name which the typedef gives the class ('typedef struct { ... } T __attribute__ ((aligned (16)));') makes a type
+   which is aligned so and is of the size of the class, as a class which states its own alignment is not. The Ada
+   module does not lay such a type out: the class is noted as one whose layout is not followed. */
+static void swig4ada_take_typedef_alignment_of_class(Node *the_class) {
+  int i;
+  int stated = swig4ada_typedef_all;
+  for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++)
+    stated = stated || swig4ada_typedef_own[i];
+  if (stated && the_class)
+    SetFlag(the_class, "ada:unfollowed");
+  swig4ada_forget_typedef_alignment();
+}
+
+/* Called by the action of a declaration: each name which a typedef declares takes the alignment which an attribute
+   of the typedef stated. */
+static void swig4ada_take_typedef_alignment(Node *first, String *storage) {
+  if (first && storage && Strstr(storage, "typedef")) {
+    Node *each;
+    int name = 0;
+    for (each = first; each; each = nextSibling(each), name++) {
+      int own = name < SWIG4ADA_TYPEDEF_NAMES ? swig4ada_typedef_own[name] : 0;
+      if (own)
+	SetInt(each, "ada:align", own);
+      else if (swig4ada_typedef_all)
+	SetInt(each, "ada:align", swig4ada_typedef_all);
+    }
+  }
+  swig4ada_forget_typedef_alignment();
 }
 
 /* Called where the node of an enumeration is made: it takes what an attribute said of it. */
@@ -4281,6 +4366,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl($$));
               /* C++20 abbreviated function template: any parm typed 'auto' becomes an invented type template parameter. */
               if ($$) promote_abbreviated_template($$);
+	      swig4ada_take_typedef_alignment($$, $storage_class);     /* swig4ada */
 	      Delete($storage_class);
            }
 	   | storage_class type declarator cpp_const EQUAL error SEMI {
@@ -4678,7 +4764,9 @@ c_decl_tail    : SEMI {
                    $$ = 0;
                    Clear(scanner_ccode); 
                }
-               | COMMA declarator cpp_const initializer c_decl_tail[in] {
+               | COMMA {
+		 swig4ada_typedef_name++;     /* swig4ada: a further name of the declaration (see 'cparse_attribute'). */
+	       } declarator cpp_const initializer c_decl_tail[in] {
 		 $$ = new_node("cdecl");
 		 if ($cpp_const.qualifier) SwigType_push($declarator.type,$cpp_const.qualifier);
 		 Setattr($$,"refqualifier",$cpp_const.refqualifier);
@@ -5209,6 +5297,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   Node *am = 0;
 		   String *scpname = 0;
 		   $$ = currentOuterClass;
+		   swig4ada_take_typedef_alignment_of_class($$);     /* swig4ada */
 		   currentOuterClass = Getattr($$, "nested:outer");
 		   nscope_inner = Getattr($$, "nested:innerscope");
 		   nscope = Getattr($$, "nested:nscope");
@@ -5442,6 +5531,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       Classprefix = 0;
 	       (void)$node;
 	       $$ = currentOuterClass;
+	       swig4ada_take_typedef_alignment_of_class($$);     /* swig4ada */
 	       currentOuterClass = Getattr($$, "nested:outer");
 	       if (!currentOuterClass)
 		 inclass = 0;

@@ -50,7 +50,7 @@ extern int yylex(void);
 extern void cparse_pack(String *value);     /* swig4ada: notes a '#pragma pack', see 'parser.y'. */
 extern void cparse_pragma(String *text);    /* swig4ada: the same, of '_Pragma' and '__pragma'. */
 extern void cparse_attribute(String *text, int is_alignas);     /* swig4ada: notes '__attribute__ ((...))' and 'alignas (...)' (1), and one of '[[...]]' (2). */
-extern void cparse_token_seen(int is_class_key);                /* swig4ada: the scanner tells of each token (1 the keyword of a class, 2 'enum'). */
+extern void cparse_token_seen(int is_class_key);                /* swig4ada: the scanner tells of each token (1 the keyword of a class, 2 'enum', 3 'typedef', 4 ';', 5 ','). */
 
 /* parser.y */
 extern SwigType *Swig_cparse_type(String *);

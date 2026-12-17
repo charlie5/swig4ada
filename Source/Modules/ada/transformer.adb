@@ -848,6 +848,14 @@ is
                               new_ada_Type.declaration_Package.add (new_ada_Type);
                            end if;
 
+                           --  The alignment which the typedef states, by which the layout engine places a member of it.
+                           --
+                           if         the_c_Type.typedef_Alignment /= 0
+                             and then new_ada_Type.all in ada_Type.a_subType.item'Class
+                           then
+                              ada_Type.a_subType.view (new_ada_Type).stated_Alignment_is (the_c_Type.typedef_Alignment);
+                           end if;
+
                            c_type_Map_of_ada_type.insert (the_c_Type, new_ada_Type);
                         end;
                         end if;
@@ -1587,6 +1595,8 @@ is
                                  end if;
                                  end;
                               end if;
+
+                              new_ada_Array.stated_Alignment_is (the_c_Type.typedef_Alignment);     -- What a typedef of the array states.
 
                               new_ada_Array.declaration_Package.add (new_ada_Array.all'Access);
                               begin

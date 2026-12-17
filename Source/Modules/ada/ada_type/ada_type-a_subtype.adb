@@ -17,7 +17,8 @@ is
       return Item' (declaration_package => declaration_Package,
                     name                => Name,
                     base_type           => base_Type,
-                    renames_its_Literals => False);
+                    renames_its_Literals => False,
+                    stated_Alignment     => 0);
    end Subtype_construct;
 
 
@@ -92,6 +93,22 @@ is
    begin
       Self.renames_its_Literals := True;
    end renames_its_Literals;
+
+
+
+   procedure stated_Alignment_is (Self : access Item;   Now : in Natural)
+   is
+   begin
+      Self.stated_Alignment := Now;
+   end stated_Alignment_is;
+
+
+
+   function stated_Alignment (Self : access Item) return Natural
+   is
+   begin
+      return Self.stated_Alignment;
+   end stated_Alignment;
 
 
 

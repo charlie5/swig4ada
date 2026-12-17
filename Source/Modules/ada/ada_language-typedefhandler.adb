@@ -139,6 +139,31 @@ is
       end;
    end points_to_a_Class_which_it_declares;
 
+   --  Whether the model had a type of this name ahead of this call: what the call then makes is this typedef.
+   --
+   was_Known : constant Boolean := Self.swig_type_Map_of_c_type.contains (known_Name);
+
+
+   procedure note_the_Alignment_which_it_states
+   --
+   --  A typedef may state an alignment ('typedef long loose __attribute__ ((aligned (1)));', which the parser notes on
+   --  its node, in bytes): GCC makes a type of that alignment, which may be less than that of the type which is named,
+   --  and a member of it is placed so. The typedef of the model is told, and the layout engine places a member of
+   --  its subtype by it. (Until 2026-12-18 nothing of it was read, and a structure with such a member failed its
+   --  check of layout.)
+   --
+   is
+      Stated : constant String := Attribute (the_Node, "ada:align");
+   begin
+      if         Stated /= ""
+        and then not was_Known
+        and then Self.swig_type_Map_of_c_type.contains (known_Name)
+      then
+         Self.swig_type_Map_of_c_type.Element (known_Name).typedef_Alignment_is (Natural'Value (Stated));
+      end if;
+   end note_the_Alignment_which_it_states;
+
+
    procedure name_as_Chosen (the_Type : in c_Type.view)
    --
    --  Gives the type which this typedef makes the name which 'top' chose for it, where another type of the module
@@ -644,6 +669,8 @@ begin
          end if;
       end;
    end if;
+
+   note_the_Alignment_which_it_states;
 
    unindent_Log;
    return SWIG_OK;
