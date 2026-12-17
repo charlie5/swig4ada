@@ -391,6 +391,13 @@ begin
              and then length_of_text (Titled.title) = 6,                             "a static constant member which is a string is its text");
       check (         String'(Value (Titled.fixed)) = "fixed"
              and then String'(Value (Titled.blank)) = "",                            "one which is 'inline' too, and one which is empty");
+
+      check (         a_made_count = 42
+             and then a_made_most  = 2_147_483_647,                                  "a constant whose value is not worked out has it from the wrapper");
+      check (         a_made_ratio  = 1.5
+             and then a_made_truth  = swig.bool'Val (1)
+             and then a_made_letter = 'B'
+             and then a_made_mark   = High_mark,                                     "one of a 'double', a truth value, a character of a namespace and a literal of an enumeration");
    end characters_and_strings_which_were_left_out;
 
 

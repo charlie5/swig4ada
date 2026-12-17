@@ -424,6 +424,21 @@ struct Titled
 inline int   length_of_text   (const char* s)   { int n = 0;  while (s [n] != 0) ++n;  return n; }
 
 
+/* A constant which is declared in no class, and whose value the tool does not work out (a call of a function, a
+   member of a template of the library), has it from the wrapper, as a constant member of a class has. (Until
+   2026-12-18 it was left out, with a warning, as C++ gives a constant no symbol outside its file.) */
+
+#include <limits>
+
+const int             a_made_count   = twice (21);
+constexpr long        a_made_most    = (std::numeric_limits<int>::max) ();
+static const double   a_made_ratio   = twice (3) / 4.0;
+const bool            a_made_truth   = twice (1) == 2;
+const Marks           a_made_mark    = (Marks) twice (10);
+
+namespace letters { const char a_made_letter = (char) twice (33); }
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type

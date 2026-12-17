@@ -780,8 +780,11 @@ A variable which has no symbol outside its own file cannot be imported: one whic
 Where its value is worked out it is a constant of that value (a number, a
 <tt>bool</tt>, a <tt>char</tt>, a value of an enumeration, or the text of a constant pointer to a string literal,
 <tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, of a typedef of such a pointer too, and of a string which is empty, or a pointer, to an object
-or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>),
-and otherwise it is left out with a warning.
+or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>).
+Where it is not, a constant of C++ which is a number, a <tt>bool</tt>, a <tt>char</tt> or a
+value of an enumeration (<tt>const int doubled = twice (21);</tt>) is a variable which has
+its value from the wrapper: it is read as any variable is, and is not static in Ada.
+Any other is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
 and is left out with a warning likewise, unless it is such a constant.
 An array of such constants, of one dimension, is a constant array where each of its
