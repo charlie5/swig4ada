@@ -341,7 +341,7 @@ void cparse_attribute(String *text, int is_alignas) {
   int aligned = 0;
   int unfollowed = 0;
 
-  if (is_alignas) {
+  if (is_alignas == 1) {
     /* '(16)', or '(double)'. */
     const char *last = strrchr(c, ')');
     int alignment = (*c == '(' && last) ? swig4ada_alignment(c + 1, last) : -1;
@@ -398,7 +398,8 @@ void cparse_attribute(String *text, int is_alignas) {
             aligned = 16;     /* With no number: the greatest alignment which the target has for a type. */
           }
         } else if ((length == 9 && strncmp(word, "ms_struct", 9) == 0) || (length == 13 && strncmp(word, "__ms_struct__", 13) == 0)
-                   || (length == 20 && strncmp(word, "scalar_storage_order", 20) == 0)) {
+                   || (length == 20 && strncmp(word, "scalar_storage_order", 20) == 0)
+                   || (length == 17 && strncmp(word, "no_unique_address", 17) == 0) || (length == 21 && strncmp(word, "__no_unique_address__", 21) == 0)) {
           unfollowed = 1;     /* Another layout, or another order of the bytes, than the module works out. */
         }
       } else {
@@ -410,7 +411,9 @@ void cparse_attribute(String *text, int is_alignas) {
   if (!packed && !aligned && !unfollowed)
     return;
 
-  if (swig4ada_closed_class) {
+  /* One in the form of the standard ('[[gnu::packed]]', 2) is of a class where it follows its keyword alone: after the
+     closing brace it is of what the class declares there. */
+  if (swig4ada_closed_class && is_alignas != 2) {
     if (packed)
       SetFlag(swig4ada_closed_class, "ada:packed");
     if (aligned > GetInt(swig4ada_closed_class, "ada:align"))

@@ -457,6 +457,8 @@ Node *parse_requirement_seq(String *body_text) {
   return head;
 }
 
+static void swig4ada_standard_attributes(List *held);     /* swig4ada: below. */
+
 /* ----------------------------------------------------------------------------
  * int yylook()
  *
@@ -581,11 +583,22 @@ static int yylook(void) {
       return ELLIPSIS;
 
     case SWIG_TOKEN_LLBRACKET:
-      do {
-        tok = Scanner_token(scan);
-      } while ((tok != SWIG_TOKEN_RRBRACKET) && (tok > 0));
-      if (tok <= 0) {
-        Swig_error(cparse_file, cparse_line, "Unbalanced double brackets, missing closing (']]'). Reached end of input.\n");
+      {
+	List *held = NewList();	/* swig4ada: what the brackets hold, token by token (upstream passes over it). */
+	do {
+	  tok = Scanner_token(scan);
+	  if (tok != SWIG_TOKEN_RRBRACKET && tok > 0 && tok != SWIG_TOKEN_COMMENT) {
+	    String *text = Copy(Scanner_text(scan));	/* The scanner has one string for the text of every token. */
+	    Append(held, text);
+	    Delete(text);
+	  }
+	} while ((tok != SWIG_TOKEN_RRBRACKET) && (tok > 0));
+	if (tok <= 0) {
+	  Swig_error(cparse_file, cparse_line, "Unbalanced double brackets, missing closing (']]'). Reached end of input.\n");
+	} else {
+	  swig4ada_standard_attributes(held);
+	}
+	Delete(held);
       }
       break;
 
@@ -836,6 +849,59 @@ String *scanner_get_main_input_file(void) {
  *
  * Gets the lexene and returns tokens.
  * ------------------------------------------------------------------------- */
+
+/* swig4ada: the attributes which double square brackets hold ('[[gnu::packed, gnu::aligned (8)]]', the form of
+   C++11 and of C23), of which the parser is told what they say of the layout of a class, as it is of
+   '__attribute__ ((...))': each attribute of GNU ('gnu::', '__gnu__::', and every one after 'using gnu:') is handed
+   on in the form of GNU C, and so is 'no_unique_address', of whichever namespace, by which a member may have no
+   place of its own. An attribute of another kind says nothing of the layout, and is passed over as upstream passes
+   over them all. (Until 2026-12-18 each was: 'struct [[gnu::packed]] G { char c; long l; };' was laid out as a
+   class which is not packed, and failed its check of layout.) */
+static void swig4ada_standard_attributes(List *held) {
+  String *taken = NewString("((");
+  int count = Len(held);
+  int all_of_gnu = 0;
+  int any = 0;
+  int i = 0;
+#define SWIG4ADA_IS(at, word) ((at) < count && strcmp(Char(Getitem(held, (at))), (word)) == 0)
+
+  if (SWIG4ADA_IS(0, "using") && SWIG4ADA_IS(2, ":")) {
+    all_of_gnu = SWIG4ADA_IS(1, "gnu") || SWIG4ADA_IS(1, "__gnu__");
+    i = 3;
+  }
+  while (i < count) {
+    int of_gnu = all_of_gnu;
+    int depth = 0;
+    if (SWIG4ADA_IS(i + 1, "::")) {
+      of_gnu = SWIG4ADA_IS(i, "gnu") || SWIG4ADA_IS(i, "__gnu__");
+      i += 2;
+    }
+    if (SWIG4ADA_IS(i, "no_unique_address") || SWIG4ADA_IS(i, "__no_unique_address__"))
+      of_gnu = 1;
+    for (; i < count; i++) {
+      const char *text = Char(Getitem(held, i));
+      if (strcmp(text, "(") == 0) {
+	depth++;
+      } else if (strcmp(text, ")") == 0) {
+	depth--;
+      } else if (strcmp(text, ",") == 0 && depth == 0) {
+	i++;
+	break;
+      }
+      if (of_gnu) {
+	Printf(taken, "%s ", text);
+	any = 1;
+      }
+    }
+    if (of_gnu)
+      Append(taken, ", ");
+  }
+#undef SWIG4ADA_IS
+  Append(taken, "))");
+  if (any)
+    cparse_attribute(taken, 2);
+  Delete(taken);
+}
 
 /* swig4ada: what follows a keyword in brackets ('((packed))' of '__attribute__ ((packed))'), which is passed over
    with its brackets, or null where no bracket follows. */
