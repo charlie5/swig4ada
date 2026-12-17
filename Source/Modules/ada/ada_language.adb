@@ -5954,7 +5954,7 @@ is
    --    - a member with no initial value which is an object of a class, or an array of them, that cannot be made
    --      with no argument ('is_made_with_no_Argument'): one whose constructors all take an argument, or whose own
    --      default constructor is deleted, by what it declares or by what it holds in turn;
-   --    - a base class which cannot be so made.
+   --    - a base class which cannot be so made, or a virtual base of a base, at any depth, which cannot.
    --
    --  A union is made as none of its members is, so C++ deletes its default constructor otherwise: where a member
    --  is an object whose own default constructor is not trivial ('has_a_trivial_Default': one which the class of the
@@ -6176,8 +6176,76 @@ is
 
       function a_Base_deletes_it return Boolean
       is
-         its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));
-         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+         function Scope_of_the_Bases (of_Class : in Node_Pointer) return Symtab_Pointer
+         --
+         --  The scope in which the class names its bases.
+         --
+         is
+            its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (of_Class, "symtab"));
+            outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (of_Class, "sym:symtab"));
+         begin
+            return (if outer_Scope = null then its_Scope else outer_Scope);
+         end Scope_of_the_Bases;
+
+
+         function a_virtual_Base_below_deletes_it (of_Class : in Node_Pointer;   Level : in Positive) return Boolean
+         --
+         --  Whether a base of the class has a virtual base, of its own or by a base in its turn, which cannot be
+         --  made with no argument. The class which an object is of makes each of its virtual bases itself, whatever
+         --  the classes between do, so the default constructor which C++ gives the class is deleted by such a base:
+         --  'struct V { V (int); };   struct M : virtual V { M () : V (3) {} };   struct N : M {};' gives 'N' none,
+         --  though 'M', its one base, has one. (Until 2026-12-18 the bases which the class names were asked, and
+         --  no other: 'N' was given a constructor which the wrapper could not call.)
+         --
+         is
+         begin
+            if Level > 32
+            then
+               return False;
+            end if;
+
+            for Each of the_base_Lists
+            loop
+               declare
+                  the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (of_Class, to_String (Each)));
+               begin
+                  if the_Bases /= null
+                  then
+                     for i in 0 .. DohLen (the_Bases) - 1
+                     loop
+                        declare
+                           the_Base     : constant Node_Pointer := what_it_stands_for (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                                                       Scope_of_the_Bases (of_Class)).Node;
+                           its_Virtuals : constant DOH_Pointer  := (if the_Base = null then null
+                                                                    else DOH_Pointer (get_Attribute (the_Base, "virtualbaselist")));
+                        begin
+                           if         the_Base /= null
+                             and then the_Base /= the_Class
+                             and then Attribute (the_Base, "nodeType") = "class"
+                           then
+                              if         its_Virtuals /= null
+                                and then (for some j in 0 .. DohLen (its_Virtuals) - 1
+                                          => is_not_Made (SwigType_Pointer (DohGetitem (its_Virtuals, j)),
+                                                          Scope_of_the_Bases (the_Base),
+                                                          as_a_Base => True))
+                              then
+                                 return True;
+                              end if;
+
+                              if a_virtual_Base_below_deletes_it (the_Base, Level + 1)
+                              then
+                                 return True;
+                              end if;
+                           end if;
+                        end;
+                     end loop;
+                  end if;
+               end;
+            end loop;
+
+            return False;
+         end a_virtual_Base_below_deletes_it;
+
       begin
          for Each of the_base_Lists
          loop
@@ -6187,7 +6255,7 @@ is
                if         the_Bases /= null
                  and then (for some i in 0 .. DohLen (the_Bases) - 1
                            => is_not_Made (SwigType_Pointer (DohGetitem (the_Bases, i)),
-                                           (if outer_Scope = null then its_Scope else outer_Scope),
+                                           Scope_of_the_Bases (the_Class),
                                            as_a_Base => True))
                then
                   return True;
@@ -6195,7 +6263,7 @@ is
             end;
          end loop;
 
-         return False;
+         return a_virtual_Base_below_deletes_it (the_Class, Level => 1);
       end a_Base_deletes_it;
 
    begin
