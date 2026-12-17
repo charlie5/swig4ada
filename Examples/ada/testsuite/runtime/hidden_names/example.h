@@ -4,8 +4,10 @@
    which hides it. (The core takes the keyword off each type of C++, so the name was written alone in the wrapper,
    which did not compile, in upstream too. Found by 'struct Data Data;' of the 'PdfContent' of PoDoFo 1.1.3.)
 
-   The core gives the later of the two declarations no symbol, with warning 302, so it is not bound: in each section
-   below but the last two that is the function or variable which hides the type. */
+   Both are bound: the type is a package of its own, or a type of the package of the module, and the declaration which
+   hides it is of the binding package, or a member of its class. (Until 2026-12-18 the core gave the later of the two
+   no symbol, with warning 302, and it was not bound: in each section below but the last two that was the function or
+   variable which hides the type.) */
 
 #include <vector>
 
@@ -97,6 +99,8 @@ inline int rank_of (colour c)   { return (int) c; }
 
 inline int colour = 4;
 
+inline int colour_now ()   { return colour; }
+
 inline enum colour following (enum colour c)   { return c == blue ? red : (enum colour) ((int) c + 1); }
 
 
@@ -108,8 +112,8 @@ inline int point (const struct point& p)                      { return p.x + p.y
 inline int total (const std::vector<struct point>& all)       { int t = 0;  for (const auto& p : all) t += p.x + p.y;  return t; }
 
 
-/* A function which is declared ahead of the structure of its name: the function is bound, and the structure, which
-   the core gives no symbol, is known as one that is declared and not defined. */
+/* A function which is declared ahead of the structure of its name: both are bound, the structure with its members.
+   (Until 2026-12-18 the core gave the structure no symbol, and it was one which is declared and not defined.) */
 
 struct gauge;
 inline int gauge (const struct gauge* g);
@@ -128,3 +132,48 @@ struct handle { int number; };
 
 inline int              handle (const struct handle* h)   { return h->number; }
 inline struct handle*   opened (int number)               { static struct handle the;  the.number = number;  return &the; }
+
+
+/* Two functions of one name which hide a structure: they are overloaded as any two are. */
+
+struct span { int from;  int to; };
+
+inline int span     (int from)                { return from + 1; }
+inline int span     (int from, int to)        { return to - from; }
+inline int width_of (const struct span& s)    { return s.to - s.from; }
+
+
+/* A public member of the name of a structure which its class declares, and a member function of the name of another.
+   The member is a component of the record, at its place. (Until 2026-12-18 it was left out, and the wrapper did not
+   compile: its check of the layout of the class failed.) */
+
+struct Holder
+{
+  struct Part { int a;  int b; };
+  struct Mark { int m; };
+
+  char          first;
+  struct Part   Part;
+  int           after;
+
+  int           Mark  (int by) const             { return after + by; }
+  struct Mark   marked (int m) const             { struct Mark it;  it.m = m + first;  return it; }
+};
+
+inline void fill   (Holder& h)         { h.first = 2;  h.Part.a = 10;  h.Part.b = 20;  h.after = 30; }
+inline int  sum_of (const Holder& h)   { return h.Part.a + h.Part.b + h.after; }
+
+
+/* A member which has the name of the tag of its type, which is declared with it. (Until 2026-12-18 it was left out,
+   and the check of the layout failed likewise.) */
+
+struct Tinted
+{
+  enum   shade { dark, light }   shade;
+  char                           letter;
+  struct inner { int a;  int b; }   inner;
+  int                            last;
+};
+
+inline void tint    (Tinted& t)         { t.shade = Tinted::light;  t.letter = 't';  t.inner.a = 4;  t.inner.b = 3;  t.last = 6; }
+inline int  tint_of (const Tinted& t)   { return (int) t.shade * 1000 + t.inner.a * 100 + t.inner.b * 10 + t.last; }

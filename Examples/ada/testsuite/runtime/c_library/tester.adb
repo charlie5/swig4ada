@@ -68,6 +68,13 @@ with
      c_library.cased_bits,
      c_library.cased_words,
      c_library.cased_lists,
+     c_library.tag_status,
+     c_library.tag_gauge,
+     c_library.tag_cell,
+     c_library.tag_config,
+     c_library.tag_onion,
+     c_library.tag_count,
+     c_library.tag_member,
      c_library.Pointers,
 
      Callbacks,
@@ -1089,6 +1096,62 @@ begin
       check (cased_lists_sum (the_Lists'unchecked_Access) = 1000 + 2000 + 30 + 40,
                                                                    "which C reads as Ada writes them");
    end cased_Members;
+
+   tags_and_the_other_Names :
+   declare
+      use type c_library.tag_mode,
+               c_library.tag_action,
+               c_library.tag_member.tag_shade;
+
+      --  A structure and the function of its name are both use-visible here, so neither is: each is named from its
+      --  package.
+      --
+      the_Status : aliased c_library.tag_status.Item;
+      the_Gauge  : aliased c_library.tag_gauge .Item := (level => 4, limit => 2);
+      the_Cell   : aliased c_library.tag_cell  .Item (c_library.tag_cell.whole_variant);
+      the_Count  : aliased c_library.tag_count .Item := (from => 10, to => 20);
+      the_Member : aliased c_library.tag_member.Item;
+      the_Path   :         Strings.chars_ptr         := Strings.new_String ("a path");
+   begin
+      check (    Binding.tag_status (the_Path, the_Status'unchecked_Access) = 0
+             and the_Status.size = 12 and the_Status.mode = 7,     "a function which has the name of a structure is bound, and fills the structure");
+      check (Binding.tag_status (Strings.null_Ptr, the_Status'unchecked_Access) = -1 and the_Status.size = 0,
+                                                                   "and is given a null pointer");
+      check (Binding.tag_gauge (the_Gauge'unchecked_Access) = 42,  "so is a function which is declared ahead of the structure of its name, whose members Ada has");
+      check (Binding.tag_cell (the_Cell'unchecked_Access) = 1 and the_Cell.whole = 9,
+                                                                   "and one which has the name of a union");
+      check (    Binding.tag_mode (c_library.tag_mode_on)  = 10
+             and Binding.tag_mode (c_library.tag_mode_off) = 20,   "and one which has the name of an enumeration");
+
+      check (Binding.tag_config.level = 5 and Binding.tag_config.depth = 6,
+                                                                   "a variable which has the name of its structure is read");
+      Binding.tag_config.level := 8;
+      check (tag_config_sum = 86,                                  "and C reads what Ada writes to it");
+
+      check (Binding.tag_onion.cheese = 11,                        "so is a variable which has the name of its union");
+      Binding.tag_onion.cheese := 12;
+      check (tag_onion_now = 12,                                   "which Ada writes to");
+
+      check (c_library.the_tag_action = c_library.tag_action_exit, "a variable which has the name of its enumeration is prefixed, as both are of the package of the module");
+      c_library.the_tag_action := c_library.tag_action_throw;
+      check (tag_action_now = 2,                                   "and C reads what Ada writes to it");
+
+      check (    c_library.the_tag_count = 3
+             and tag_count_sum (the_Count'unchecked_Access) = 33,  "and so is a variable of a number whose name a later structure has, which is a package");
+
+      tag_member_fill (the_Member'unchecked_Access);
+      check (    the_Member.tag_shade        = c_library.tag_member.tag_light
+             and the_Member.letter           = 'm'
+             and the_Member.tag_inner.a      = 4 and the_Member.tag_inner.b = 3
+             and the_Member.tag_either.whole = 5
+             and the_Member.last             = 6,                  "a member which has the name of the tag of its type is a component of the record, at its place");
+      the_Member.tag_inner.b := 7;
+      the_Member.last        := 9;
+      check (tag_member_sum (the_Member'unchecked_Access) = 10_000 + 4_000 + 700 + 50 + 9,
+                                                                   "and C reads what Ada writes to it");
+
+      Strings.free (the_Path);
+   end tags_and_the_other_Names;
 
    finish;
 end Tester;

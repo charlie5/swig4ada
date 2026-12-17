@@ -9,11 +9,15 @@ with
      hidden_names.clock,
      hidden_names.point,
      hidden_names.Points,
+     hidden_names.gauge,
+     hidden_names.span,
+     hidden_names.Holder,
+     hidden_names.Tinted,
      hidden_names.Pointers,
 
      Counters,
 
-     interfaces.C,
+     interfaces.C.Strings,
 
      Checks;
 
@@ -25,6 +29,11 @@ procedure Tester
 --  (Until 2026-12-11 it was named alone, and the wrapper of a module which has one did not compile. Found by 'struct
 --  Data Data;' of the 'PdfContent' of PoDoFo 1.1.3.) The checks of the suite ask the compiler of each class by that name.
 --
+--  Both declarations are bound (since 2026-12-18; until then the core gave the later of the two no symbol, and it was
+--  left out): the type is a package of its own, or a type of the package of the module, and what hides it is declared
+--  in the binding package. Where a program uses both packages, as this one does, neither of the two is visible by its
+--  name alone, and each is named from its package.
+--
 is
    use hidden_names,
        hidden_names.Binding,
@@ -32,13 +41,14 @@ is
        Checks;
 
    use type hidden_names.colour,
-            hidden_names.Pointers.gauge_Pointer,
+            hidden_names.gauge.Pointer,
             hidden_names.Pointers.handle_Pointer;
 
 begin
    a_Structure_and_a_Function :
    declare
-      the_Status : aliased status.Item := made_status (5);
+      the_Status : aliased hidden_names.status.Item := made_status (5);
+      the_Path   :         Strings.chars_ptr        := Strings.new_String ("a path");
    begin
       --  'struct status' and the function 'status', as C has 'struct stat' and 'stat'.
       --
@@ -47,31 +57,39 @@ begin
 
       relink (the_Status'unchecked_Access, 3);
       check (the_Status.links = 3,                                  "and by a pointer, through which C++ changes it");
+
+      check (         Binding.status (the_Path, the_Status'unchecked_Access) = 0
+             and then the_Status.mode = 7,                          "the function which hides it is bound, and fills the structure");
+      Strings.free (the_Path);
    end a_Structure_and_a_Function;
 
    a_Class_with_virtual_Functions :
    declare
-      the_Shape  : aliased shape .Item := shape .construct (3);
-      the_Square : aliased square.Item := square.construct;
+      the_Shape  : aliased hidden_names.shape.Item := hidden_names.shape.construct (3);
+      the_Square : aliased square.Item             := square.construct;
    begin
-      check (         shape.area (the_Shape'Access) = 3
+      check (         hidden_names.shape.area (the_Shape'Access) = 3
              and then area_of (the_Shape'unchecked_Access) = 3
-             and then shape.kinds = 3,                              "a class whose name a function hides is constructed, and its functions are called");
+             and then hidden_names.shape.kinds = 3,                 "a class whose name a function hides is constructed, and its functions are called");
       check (         square.area (the_Square'Access) = 16
              and then area_of (the_Square'unchecked_Access) = 16
              and then the_Square.sides = 4,                         "and a class which is derived from it overrides its virtual function, for Ada and for C++");
+      check (         Binding.shape (the_Shape 'unchecked_Access) = 3
+             and then Binding.shape (the_Square'unchecked_Access) = 16,
+                                                                    "the function which hides the class is bound, and calls the virtual function of what it is given");
 
-      shape .destruct_0 (the_Shape);
+      hidden_names.shape.destruct_0 (the_Shape);
       square.destruct_0 (the_Square);
    end a_Class_with_virtual_Functions;
 
    an_abstract_Class :
    declare
-      the_Counter : aliased Counters.Item := (reader.construct (10) with null record);
+      the_Counter : aliased Counters.Item := (hidden_names.reader.construct (10) with null record);
    begin
       check (drained (the_Counter'unchecked_Access, 3) = 11 + 12 + 13,
                                                                     "an abstract class whose name a function hides is the parent of a type of Ada, which C++ dispatches to");
       check (the_Counter.place = 13,                                "and its constructor was given its argument");
+      check (Binding.reader (the_Counter'unchecked_Access) = 14,    "and the function which hides it dispatches to Ada too");
    end an_abstract_Class;
 
    a_nested_Structure_and_a_Member :
@@ -96,9 +114,10 @@ begin
 
    in_a_Namespace :
    declare
-      the_Clock : constant clock.Item := (ticks => 100);
+      the_Clock : constant hidden_names.clock.Item := (ticks => 100);
    begin
       check (later (the_Clock, 5).ticks = 105,                      "a structure of a namespace, whose name a function of the namespace hides, is taken and returned by value");
+      check (Binding.clock = 42,                                    "and that function is bound");
    end in_a_Namespace;
 
    an_Enumeration :
@@ -106,13 +125,19 @@ begin
       --  'rank_of' names the enumeration with no keyword, ahead of the variable 'colour'.
       --
       check (rank_of (green) = 1 and following (blue) = red,        "an enumeration whose name a variable hides is taken and returned");
+
+      --  The enumeration is a type of the package of the module, where the variable is declared too: it is prefixed.
+      --
+      check (the_colour = 4,                                        "the variable which hides it is bound, by a name of its own");
+      the_colour := 6;
+      check (colour_now = 6,                                        "and C++ reads what Ada writes to it");
    end an_Enumeration;
 
    an_Instance_of_a_Template :
    declare
       the_Points : aliased Points.Item := Points.construct;
-      One        : aliased point.Item := (x => 1, y => 2);
-      Two        : aliased point.Item := (x => 3, y => 4);
+      One        : aliased hidden_names.point.Item := (x => 1, y => 2);
+      Two        : aliased hidden_names.point.Item := (x => 3, y => 4);
    begin
       Points.add (the_Points, One'unchecked_Access);
       Points.add (the_Points, Two'unchecked_Access);
@@ -120,19 +145,22 @@ begin
       check (         Points.size (the_Points) = 2
              and then Points.get  (the_Points, 1).y = 4
              and then total (the_Points'unchecked_Access) = 10,     "a vector of a structure whose name a function hides is filled by Ada and read by C++");
+      check (Binding.point (Two'unchecked_Access) = 7,              "and that function is bound, and takes the structure by a reference");
 
       Points.destruct (the_Points);
    end an_Instance_of_a_Template;
 
    a_Function_ahead_of_its_Structure :
+   declare
+      the_Gauge : aliased hidden_names.gauge.Item := (level => 8);
    begin
-      --  The function is declared first, so the core gives the structure no symbol: it is a structure which is
-      --  declared and not defined, and the function of its name is bound.
-      --
-      --  Ada too has the two of one name, the function and the type, each in its package.
+      --  Ada too has the two of one name, the function and the package of the structure.
       --
       check (raised (6) /= null and then Binding.gauge (raised (6)) = 6,
                                                                     "a function which is declared ahead of the structure of its name is bound, and takes a pointer to it");
+      check (         raised (6).level = 6
+             and then Binding.gauge (the_Gauge'unchecked_Access) = 8,
+                                                                    "and the structure is bound with its members, so that Ada reads one of C++ and makes one of its own");
    end a_Function_ahead_of_its_Structure;
 
    a_Structure_which_a_Keyword_alone_declares :
@@ -140,6 +168,50 @@ begin
       check (opened (9) /= null and then Binding.handle (opened (9)) = 9,
                                                                     "a function of the name of a structure which a keyword alone declares takes a pointer to it");
    end a_Structure_which_a_Keyword_alone_declares;
+
+   two_Functions_of_one_Name :
+   declare
+      the_Span : aliased hidden_names.span.Item := (from => 3, to => 10);
+   begin
+      check (         Binding.span (4)     = 5
+             and then Binding.span (3, 10) = 7,                     "two functions of one name which hide a structure are both bound, as two which are overloaded");
+      check (width_of (the_Span'unchecked_Access) = 7,              "and the structure is");
+   end two_Functions_of_one_Name;
+
+   a_public_Member_of_the_Name_of_its_Structure :
+   declare
+      the_Holder : aliased Holder.Item := Holder.construct;
+   begin
+      --  'struct Part Part;', a public member of 'Holder', between two others. The wrapper holds the place of each
+      --  against the compiler.
+      --
+      fill (the_Holder'unchecked_Access);
+      check (the_Holder.Part.a = 10 and the_Holder.Part.b = 20 and the_Holder.after = 30,
+                                                                    "a public member of the name of a structure of its class is a component of the record, at its place");
+      the_Holder.Part.b := 5;
+      check (sum_of (the_Holder'unchecked_Access) = 45,             "which C++ reads as Ada writes it");
+
+      check (         Holder.Mark   (the_Holder, 4)   = 34
+             and then Holder.marked (the_Holder, 5).m = 7,          "and a member function of the name of another structure is bound, as that structure is");
+   end a_public_Member_of_the_Name_of_its_Structure;
+
+   a_Member_of_the_Name_of_the_Tag_of_its_Type :
+   declare
+      use type hidden_names.Tinted.shade;
+
+      the_Tinted : aliased Tinted.Item;
+   begin
+      --  'enum shade { dark, light } shade;' and 'struct inner { ... } inner;', members of 'Tinted'.
+      --
+      tint (the_Tinted'unchecked_Access);
+      check (         the_Tinted.shade   = Tinted.light
+             and then the_Tinted.letter  = 't'
+             and then the_Tinted.inner.a = 4 and then the_Tinted.inner.b = 3
+             and then the_Tinted.last    = 6,                       "a member which has the name of the enumeration or the structure that is declared with it is a component, at its place");
+      the_Tinted.inner.b := 7;
+      check (tint_of (the_Tinted'unchecked_Access) = 1000 + 400 + 70 + 6,
+                                                                    "which C++ reads as Ada writes it");
+   end a_Member_of_the_Name_of_the_Tag_of_its_Type;
 
    finish;
 end Tester;

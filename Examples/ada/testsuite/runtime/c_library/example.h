@@ -799,3 +799,61 @@ static void cased_words_fill  (struct cased_words *w)         { w->at = 1;   w->
 static long cased_words_sum   (const struct cased_words *w)   { return w->at * 100000L + w->At * 10000L + w->abc * 1000L + (w->Abc - 'a') * 100L + w->ABC * 10L + w->the_Abc; }
 static void cased_lists_fill  (struct cased_lists *l)         { l->list [2] = 1;   l->List [1] = 2;   l->part.a = 3;   l->Part.b = 4; }
 static int  cased_lists_sum   (const struct cased_lists *l)   { return l->list [2] * 1000 + l->List [1] * 100 + l->part.a * 10 + l->Part.b; }
+
+
+/* A structure, a union and an enumeration whose name a function or a variable has too. C keeps the names of tags apart
+   from the others: 'struct stat' and the function 'stat' of the C library are two names. In Ada the structure is a
+   package of its own, and the function or the variable is declared in the binding package; an enumeration is a type
+   of the package of the module, where a variable of its name is prefixed. (Until 2026-12-18 the core gave the later of
+   the two no symbol, with warning 302: the function or the variable was left out, or the structure was one which is
+   declared and not defined. Found by 'fann_error' of FANN; so are 'sysinfo', 'statfs' and 'mallinfo' of the C
+   library.) */
+
+struct tag_status { int size;   int mode; };
+
+static int tag_status (const char *path, struct tag_status *into)   { into->size = path ? 12 : 0;   into->mode = 7;   return path ? 0 : -1; }
+
+struct tag_gauge;                                                   /* The function is declared ahead of its structure. */
+static int tag_gauge (const struct tag_gauge *g);
+struct tag_gauge { int level;   int limit; };
+static int tag_gauge (const struct tag_gauge *g)                    { return g->level * 10 + g->limit; }
+
+union tag_cell { int whole;   float real; };
+
+static int tag_cell (union tag_cell *c)                             { c->whole = 9;   return 1; }
+
+enum tag_mode { tag_mode_off, tag_mode_on };
+
+static int tag_mode (enum tag_mode m)                               { return m == tag_mode_on ? 10 : 20; }
+
+struct tag_config { int level;   int depth; };                      /* A variable of its structure, */
+struct tag_config tag_config = { 5, 6 };
+
+union tag_onion { int cheese;   char rind [4]; };                   /* of its union, */
+union tag_onion tag_onion = { 11 };
+
+enum tag_action { tag_action_abort, tag_action_exit, tag_action_throw };
+enum tag_action tag_action = tag_action_exit;                       /* and of its enumeration. */
+
+int tag_count = 3;                                                  /* A variable of a number, ahead of the structure of its name. */
+struct tag_count { int from;   int to; };
+
+static int tag_config_sum (void)                                    { return tag_config.level * 10 + tag_config.depth; }
+static int tag_onion_now  (void)                                    { return tag_onion.cheese; }
+static int tag_action_now (void)                                    { return (int) tag_action; }
+static int tag_count_sum  (const struct tag_count *c)               { return tag_count + c->from + c->to; }
+
+/* A member which has the name of the tag of its type, which is declared with it. (Until 2026-12-18 such a member was
+   left out, with the same warning, and the wrapper did not compile: its check of the layout of the structure failed.) */
+
+struct tag_member
+{
+  enum   tag_shade  { tag_dark, tag_light }   tag_shade;
+  char                                        letter;
+  struct tag_inner  { int a;   int b; }       tag_inner;
+  union  tag_either { int whole;   float real; }   tag_either;
+  int                                         last;
+};
+
+static void tag_member_fill (struct tag_member *m)         { m->tag_shade = tag_light;   m->letter = 'm';   m->tag_inner.a = 4;   m->tag_inner.b = 3;   m->tag_either.whole = 5;   m->last = 6; }
+static int  tag_member_sum  (const struct tag_member *m)   { return (int) m->tag_shade * 10000 + m->tag_inner.a * 1000 + m->tag_inner.b * 100 + m->tag_either.whole * 10 + m->last; }

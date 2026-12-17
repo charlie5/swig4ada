@@ -7,6 +7,8 @@ with
      mutual_classes.Ledger,
      mutual_classes.Frond,
      mutual_classes.Frond_stem,
+     mutual_classes.Twig,
+     mutual_classes.Twig_tip,
 
      interfaces.C,
 
@@ -87,6 +89,19 @@ begin
 
       Frond.destruct (the_Frond);
    end a_function_which_is_named_as_a_Class;
+
+   a_function_ahead_of_the_Class_which_it_is_named_as :
+   declare
+      the_Twig : aliased Twig    .Item := Twig    .construct (4);
+      the_Tip  : aliased Twig_tip.Item := Twig_tip.construct (3);
+   begin
+      --  'Twig::tip ()' is 'Twig_tip' to the core, and the class 'Twig_tip' follows it.
+      --
+      check (         Twig.tip (the_Twig) = 5
+             and then the_Tip.sharpness   = 3
+             and then Twig_tip.scaled (the_Tip, the_Twig'unchecked_Access) = 15,
+                                                                    "and so are a function and the class which follows it, where the function is the first of the two");
+   end a_function_ahead_of_the_Class_which_it_is_named_as;
 
    finish;
 end Tester;

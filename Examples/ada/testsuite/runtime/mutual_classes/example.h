@@ -84,3 +84,21 @@ public:
   const Frond_stem* stem () const   { return &my_stem; }
   int               span () const   { return my_stem.length * 2; }
 };
+
+
+/* And the other order: the function 'tip' of 'Twig', which the core names 'Twig_tip', ahead of the class 'Twig_tip'.
+   (Until 2026-12-18 the run ended there: "'Twig_tip' is multiply defined in the generated target language module".) */
+
+class Twig {
+public:
+  int length;
+  Twig (int l) : length (l) {}
+  int tip () const   { return length + 1; }
+};
+
+class Twig_tip {
+public:
+  int sharpness;
+  Twig_tip (int s) : sharpness (s) {}
+  int scaled (const Twig& t) const   { return sharpness * t.tip (); }
+};
