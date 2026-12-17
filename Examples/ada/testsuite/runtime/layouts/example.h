@@ -1128,6 +1128,68 @@ inline int at_alignment_of (int which)
 }
 
 
+// The same attributes in the form of the standard, of C++11 and of C23 ('[[gnu::packed]]'). (Until 2026-12-18 the
+// scanner passed over what double square brackets hold, as upstream does: each class below which an attribute lays
+// out was bound as one with none, and failed its check of layout.) An attribute of another kind says nothing of the
+// layout, and one which is of a member, or which lets a member have no place of its own, leaves the class to C++.
+
+struct [[gnu::packed]] Std_packed                    { char c;   long l;   int i; };            // Of 13.
+struct [[gnu::packed, gnu::aligned (4)]] Std_both    { char c;   long l; };                     // Of 12.
+struct [[using gnu: packed, aligned (2)]] Std_using  { char c;   long l; };                     // Of 10.
+struct [[gnu::aligned (16)]] Std_aligned             { char c;   int i; };                      // Of 16.
+struct [[maybe_unused]] [[gnu::packed]] Std_second   { char c;   double d; };                   // Of 9: the second pair of brackets.
+struct [[maybe_unused]] Std_plain                    { char c;   long l; };                     // Of 16: it says nothing of the layout.
+
+class [[gnu::packed]] Std_class                                                                 // Which C++ constructs: of 9.
+{
+public:
+  Std_class () : c ('s'), l (7) {}
+  long sum () const   { return c + l; }
+
+  char c;
+  long l;
+};
+
+struct Std_empty                                     {};
+struct Std_unplaced                                  { [[no_unique_address]] Std_empty e;   int i = 6; };     // Of 4: 'e' has no place of its own.
+struct Std_member                                    { char c = 'c';   [[gnu::aligned (8)]] char d = 'd'; };  // An alignment of a member.
+
+inline void   std_packed_fill   (Std_packed& p)            { p.c = 'c';   p.l = 5000000000L;   p.i = 55; }
+inline long   std_packed_sum    (const Std_packed& p)      { return p.c + p.l + p.i; }
+inline long   std_both_sum      (const Std_both& b)        { return b.c + b.l; }
+inline long   std_using_sum     (const Std_using& u)       { return u.c + u.l; }
+inline double std_second_sum    (const Std_second& s)      { return s.c + s.d; }
+inline int    std_unplaced_read (const Std_unplaced* u)    { return u->i; }
+inline int    std_member_read   (const Std_member* m)      { return m->c + m->d; }
+
+inline int std_size_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (Std_packed);
+    case  2: return (int) sizeof (Std_both);
+    case  3: return (int) sizeof (Std_using);
+    case  4: return (int) sizeof (Std_aligned);
+    case  5: return (int) sizeof (Std_second);
+    case  6: return (int) sizeof (Std_plain);
+    case  7: return (int) sizeof (Std_class);
+    case  8: return (int) sizeof (Std_unplaced);
+    default: return (int) sizeof (Std_member);
+  }
+}
+
+inline int std_alignment_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) alignof (Std_packed);
+    case  2: return (int) alignof (Std_both);
+    case  3: return (int) alignof (Std_using);
+    default: return (int) alignof (Std_aligned);
+  }
+}
+
+
 // Members whose names differ by their case alone, which are one name of Ada: the later of two is prefixed, as is a
 // member of the name of a base class of its record. (Until 2026-12-18 each was declared by its name, and the spec did
 // not compile.)

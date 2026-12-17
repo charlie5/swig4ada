@@ -49,6 +49,15 @@ with
      layouts.Tabled_8,
      layouts.Under_8,
      layouts.At_packed,
+     layouts.Std_packed,
+     layouts.Std_both,
+     layouts.Std_using,
+     layouts.Std_aligned,
+     layouts.Std_second,
+     layouts.Std_plain,
+     layouts.Std_class,
+     layouts.Std_unplaced,
+     layouts.Std_member,
      layouts.At_leading,
      layouts.At_class,
      layouts.At_aligned,
@@ -1404,6 +1413,78 @@ begin
                                                                    "as is one with a member which 'alignas' aligns");
       At_member.delete (the_Member);
    end attributed_Classes;
+
+   --  The same attributes in the form of the standard, '[[gnu::packed]]'. (Until 2026-12-18 the scanner passed over
+   --  what double square brackets hold: each class was laid out as one with no attribute, and the wrapper, which
+   --  checks the layout of each, did not compile.)
+   --
+   Classes_with_Attributes_in_the_Form_of_the_Standard :
+   declare
+      use type interfaces.C.double;
+
+      the_Packed   : aliased  Std_packed  .Item;
+      the_Both     : aliased  Std_both    .Item;
+      the_Using    : aliased  Std_using   .Item;
+      the_Second   : aliased  Std_second  .Item;
+      the_Class    : aliased  Std_class   .Item    := Std_class.construct;
+      the_Unplaced : constant Std_unplaced.Pointer := Std_unplaced.new_Item;
+      the_Member   : constant Std_member  .Pointer := Std_member.new_Item;
+   begin
+      std_packed_fill (the_Packed'unchecked_Access);
+      check (    Std_packed.Item'Object_Size / 8 = Integer (std_size_of (1))
+             and Std_packed.Item'Alignment       = Integer (std_alignment_of (1))
+             and std_size_of (1)                 = 13
+             and the_Packed.c = 'c' and the_Packed.l = 5_000_000_000 and the_Packed.i = 55,
+                                                                   "a class which an attribute in the form of the standard packs is of the size of its members, and is read");
+      the_Packed.l := 5;
+      check (std_packed_sum (the_Packed'unchecked_Access) = Character'Pos ('c') + 5 + 55,
+                                                                   "and C++ reads what Ada wrote into it");
+
+      the_Both.c := 'b';
+      the_Both.l := 7;
+      check (    Std_both.Item'Object_Size / 8 = Integer (std_size_of (2))
+             and Std_both.Item'Alignment       = Integer (std_alignment_of (2))
+             and std_size_of (2)               = 12
+             and std_both_sum (the_Both'unchecked_Access) = Character'Pos ('b') + 7,
+                                                                   "two attributes in one pair of brackets pack and align a class");
+
+      the_Using.c := 'u';
+      the_Using.l := 9;
+      check (    Std_using.Item'Object_Size / 8 = Integer (std_size_of (3))
+             and Std_using.Item'Alignment       = Integer (std_alignment_of (3))
+             and std_size_of (3)                = 10
+             and std_using_sum (the_Using'unchecked_Access) = Character'Pos ('u') + 9,
+                                                                   "and so do two which follow 'using gnu:'");
+      check (    Std_aligned.Item'Object_Size / 8 = Integer (std_size_of (4))
+             and Std_aligned.Item'Alignment       = Integer (std_alignment_of (4))
+             and std_size_of (4)                  = 16,            "one aligns a class");
+
+      the_Second.c := 's';
+      the_Second.d := 2.5;
+      check (    Std_second.Item'Object_Size / 8 = Integer (std_size_of (5))
+             and std_size_of (5)                 = 9
+             and std_second_sum (the_Second'unchecked_Access) = interfaces.C.double (Character'Pos ('s')) + 2.5,
+                                                                   "one of a second pair of brackets is read");
+      check (    Std_plain.Item'Object_Size / 8 = Integer (std_size_of (6))
+             and std_size_of (6)                = 16,              "an attribute of another kind says nothing of the layout");
+      check (    Std_class.Item'Object_Size / 8 = Integer (std_size_of (7))
+             and std_size_of (7)                = 9
+             and Std_class.sum (the_Class)      = Character'Pos ('s') + 7,
+                                                                   "a class which C++ constructs is packed so too");
+
+      --  A member which may have no place of its own ('[[no_unique_address]]'), and one which an attribute aligns:
+      --  C++ alone makes the class, and its members are reached by functions.
+      --
+      check (         std_size_of (8)                   = 4
+             and then Std_unplaced.i (the_Unplaced).all = 6,       "a class with a member which has no place of its own is made by C++, and its members are reached");
+      Std_unplaced.i (the_Unplaced).all := 8;
+      check (std_unplaced_read (the_Unplaced) = 8,                 "and written");
+      Std_unplaced.delete (the_Unplaced);
+
+      check (std_member_read (the_Member) = Character'Pos ('c') + Character'Pos ('d'),
+                                                                   "as is one with a member which such an attribute aligns");
+      Std_member.delete (the_Member);
+   end Classes_with_Attributes_in_the_Form_of_the_Standard;
 
    --  Members whose names differ by their case alone are one name of Ada: the later of two is prefixed, as is a
    --  member of the name of a base class of its record, which is a component too. (Until 2026-12-18 each was

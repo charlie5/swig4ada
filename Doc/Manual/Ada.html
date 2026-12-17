@@ -1086,8 +1086,13 @@ What is not followed is a class which C or C++ alone makes (see
 alignment of a single member (<tt>long l __attribute__ ((packed));</tt>,
 <tt>alignas (8) char d;</tt>), a packed class with a reference, and a class with virtual
 functions which an attribute packs or aligns.
-An attribute in the form of the standard (<tt>[[gnu::packed]]</tt>), one which packs an
-enumeration, and an alignment which a typedef states, are not read.
+An attribute in the form of the standard is read as its form of GNU C is
+(<tt>struct [[gnu::packed]] G { char c; long l; };</tt>, <tt>[[gnu::aligned (16)]]</tt>,
+<tt>[[using gnu: packed, aligned (2)]]</tt>), where it follows the keyword of the class.
+A class with a member which <tt>[[no_unique_address]]</tt> marks is one which C++ alone
+makes.
+An attribute which packs an enumeration, and an alignment which a typedef states, are
+not read.
 </p>
 
 <p>
