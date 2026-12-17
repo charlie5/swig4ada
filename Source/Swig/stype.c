@@ -564,6 +564,38 @@ static void with_the_keyword_of_a_hidden_tag(String *written, const SwigType *ba
 }
 
 /* -----------------------------------------------------------------------------
+ * SwigType_note_tagless_enum()
+ *
+ * swig4ada: notes an enumeration which has no tag, and is named by its typedef ('typedef enum { ... } Fmt;'). The type
+ * pass enters each enumeration in the type table as 'enum <name>', by which the core knows the type that the name
+ * resolves to for an enumeration, and the call of a function casts each argument to its resolved type: the cast of a
+ * pointer to one was written '(enum Fmt const *)', a type which neither language has (C takes 'enum Fmt' for another
+ * enumeration, which is not complete, and GCC 14 refuses the pointer; C++ refuses the name of a typedef after 'enum'),
+ * in upstream too. Such a type is written without the keyword wherever a type is written, by
+ * without_the_keyword_of_a_tagless_enum() below. The name is given with its scopes, as the type table has it
+ * ('Outer::Kind'). Where none is noted, nothing differs.
+ * ----------------------------------------------------------------------------- */
+
+static Hash *tagless_enums = 0;
+
+void SwigType_note_tagless_enum(const_String_or_char_ptr name) {
+  if (!tagless_enums)
+    tagless_enums = NewHash();
+  Setattr(tagless_enums, name, "1");
+}
+
+static void without_the_keyword_of_a_tagless_enum(String *written, const SwigType *base) {
+  const char *c = Char(base);
+  if (!tagless_enums || !c || strncmp(c, "enum ", 5) != 0)
+    return;
+  c += 5;
+  if (c[0] == ':' && c[1] == ':')
+    c += 2;
+  if (Getattr(tagless_enums, c) && strncmp(Char(written), "enum ", 5) == 0)
+    Delslice(written, 0, 5);
+}
+
+/* -----------------------------------------------------------------------------
  * SwigType_str()
  *
  * Create a C string representation of a datatype.
@@ -707,6 +739,7 @@ String *SwigType_str(const SwigType *s, const_String_or_char_ptr id) {
       } else {
         String *bs = SwigType_namestr(element);
         with_the_keyword_of_a_hidden_tag(bs, element);	/* swig4ada */
+        without_the_keyword_of_a_tagless_enum(bs, element);	/* swig4ada */
         Insert(result, 0, " ");
         Insert(result, 0, bs);
         Delete(bs);
@@ -1030,6 +1063,7 @@ String *SwigType_rcaststr(const SwigType *s, const_String_or_char_ptr name) {
     } else {
       String *bs = SwigType_namestr(element);
       with_the_keyword_of_a_hidden_tag(bs, element);	/* swig4ada */
+      without_the_keyword_of_a_tagless_enum(bs, element);	/* swig4ada */
       Insert(result, 0, " ");
       Insert(result, 0, bs);
       Delete(bs);

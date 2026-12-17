@@ -1045,6 +1045,9 @@ class TypePass : private Dispatcher {
     String *enumtype = 0;
     if (unnamed && tdname && (Cmp(storage, "typedef") == 0)) {
       enumtype = Copy(Getattr(n, "tdname"));
+      /* swig4ada: it has no tag, and is entered above as 'enum <name>': the core writes that type without the keyword. */
+      if (name)
+	SwigType_note_tagless_enum(Getattr(n, "name"));
     } else if (name) {
       enumtype = NewStringf("%s%s", CPlusPlus ? "" : "enum ", Getattr(n, "name"));
     } else {

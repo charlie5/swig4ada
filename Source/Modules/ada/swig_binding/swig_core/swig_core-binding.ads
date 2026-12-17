@@ -261,6 +261,9 @@ package swig_Core.Binding is
      (name    : in DOHs.const_String_or_char_ptr.Item;
       keyword : in DOHs.const_String_or_char_ptr.Item);
 
+   procedure SwigType_note_tagless_enum
+     (name : in DOHs.const_String_or_char_ptr.Item);
+
    function SwigType_templateprefix
      (t : in swig_Core.Pointers.SwigType_Pointer)
       return swig_Core.Pointers.String_Pointer;
@@ -1470,6 +1473,8 @@ private
    pragma Import (C, SwigType_base, "Ada_SwigType_base");
    pragma Import (C, SwigType_namestr, "Ada_SwigType_namestr");
    pragma Import (C, SwigType_hide_tag, "Ada_SwigType_hide_tag");
+   pragma Import
+     (C, SwigType_note_tagless_enum, "Ada_SwigType_note_tagless_enum");
    pragma Import (C, SwigType_templateprefix, "Ada_SwigType_templateprefix");
    pragma Import (C, SwigType_templatesuffix, "Ada_SwigType_templatesuffix");
    pragma Import

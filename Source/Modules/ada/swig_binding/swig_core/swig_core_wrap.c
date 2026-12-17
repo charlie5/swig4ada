@@ -1868,6 +1868,21 @@ DllExport void SWIGSTDCALL Ada_SwigType_hide_tag (
 
 
 
+DllExport void SWIGSTDCALL Ada_SwigType_note_tagless_enum (
+  void* a_arg1
+  )
+{
+  const_String_or_char_ptr arg1 = 0 ;
+  
+  arg1 = (const_String_or_char_ptr)a_arg1; 
+  
+  SwigType_note_tagless_enum((void const *)arg1);
+  
+  
+}
+
+
+
 DllExport void* SWIGSTDCALL Ada_SwigType_templateprefix (
   void* a_arg1
   )
