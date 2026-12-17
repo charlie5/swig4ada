@@ -869,33 +869,44 @@
 
 
 // rename functions & class/struct members to guard reserved words and pre-underscored identifiers (tbd: better way ?)
-// 
+//
+// Each line states a condition, so that the core keeps it in its list of renames, and compares it with the name of
+// a declaration as that stands. A line with no condition is kept in the core's table, where a name of a class or of
+// a namespace is sought less its template arguments too ('Swig_name_object_get'): so each instance of a member
+// template of such a name, and of a template of a namespace, was given the one name of this list in place of the
+// name which its '%template' gives it. (Until 2026-12-18: '%extend Holder { %template (In_int) In<int>;
+// %template (In_long) In<long>; }' gave 'the_In', and the second instance was left out as an overload which Ada
+// cannot tell from the first; '%template (FloatArray3D) stir::Array<3, float>;' gave 'the_Array'.)
+//
+// The condition is one which every declaration that a line is for meets: it passes over an instance of a template
+// of a function, which has the name of its '%template'. The module guards that name where it is a reserved word.
+//
 
-%rename (a_declare)      declare;
-%rename (the_Declare)    Declare;
+%rename ("a_declare",    "notmatch$template$templatetype"="cdecl")   declare;
+%rename ("the_Declare",  "notmatch$template$templatetype"="cdecl")   Declare;
 
-%rename (an_array)       array;
-%rename (the_Array)      Array;
-%rename (an_ARRAY)       ARRAY;
+%rename ("an_array",     "notmatch$template$templatetype"="cdecl")   array;
+%rename ("the_Array",    "notmatch$template$templatetype"="cdecl")   Array;
+%rename ("an_ARRAY",     "notmatch$template$templatetype"="cdecl")   ARRAY;
 
-%rename (a_body)         body;
-%rename (the_Body)       Body;
+%rename ("a_body",       "notmatch$template$templatetype"="cdecl")   body;
+%rename ("the_Body",     "notmatch$template$templatetype"="cdecl")   Body;
 
-%rename (a_do)           do;
-%rename (the_Do)         Do;
+%rename ("a_do",         "notmatch$template$templatetype"="cdecl")   do;
+%rename ("the_Do",       "notmatch$template$templatetype"="cdecl")   Do;
 
-%rename (a_end)          end;
-%rename (the_End)        End;
+%rename ("a_end",        "notmatch$template$templatetype"="cdecl")   end;
+%rename ("the_End",      "notmatch$template$templatetype"="cdecl")   End;
 
-%rename (a_in)           in;
-%rename (the_In)         In;
+%rename ("a_in",         "notmatch$template$templatetype"="cdecl")   in;
+%rename ("the_In",       "notmatch$template$templatetype"="cdecl")   In;
 
-%rename (o_R)            oR;
+%rename ("o_R",          "notmatch$template$templatetype"="cdecl")   oR;
 //%rename (an_or)          or;             tbd: this causes an 'Error: Syntax error in input(1)' error, due to the 'or' part
-%rename (the_Or)         Or;
+%rename ("the_Or",       "notmatch$template$templatetype"="cdecl")   Or;
 
-%rename (a_raise)        raise;
-%rename (the_Raise)      Raise;
+%rename ("a_raise",      "notmatch$template$templatetype"="cdecl")   raise;
+%rename ("the_Raise",    "notmatch$template$templatetype"="cdecl")   Raise;
 
 //%rename (a_type)         type;
 //%rename (the_Type)       Type;
