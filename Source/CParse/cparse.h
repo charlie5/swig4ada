@@ -47,6 +47,7 @@ extern void Swig_cparse_follow_locators(int);
 extern void scanner_start_inline(String *, int);
 extern String *scanner_ccode;
 extern int yylex(void);
+extern void cparse_pack(String *value);     /* swig4ada: notes a '#pragma pack', see 'parser.y'. */
 
 /* parser.y */
 extern SwigType *Swig_cparse_type(String *);

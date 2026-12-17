@@ -659,6 +659,19 @@ static int yylook(void) {
     case SWIG_TOKEN_POUND:
       Scanner_skip_line(scan);
       yylval.id = Swig_copy_string(Char(Scanner_text(scan)));
+      {
+        /* swig4ada: a '#pragma pack(...)' is one which the preprocessor has handed on for the Ada module, with
+           what its brackets hold less the blanks (upstream's hands no pragma on). Its packing is noted here, as
+           the line is passed over: the parser is given no token of it, so the pragma may stand wherever a line
+           may. */
+        const char *line = yylval.id;
+        const char *last = line ? strchr(line, ')') : 0;
+        if (last && strncmp(line, "pragma pack(", 12) == 0) {
+          String *packing = NewStringWithSize(line + 12, (int) (last - line) - 12);
+          cparse_pack(packing);
+          Delete(packing);
+        }
+      }
       return POUND;
 
     case SWIG_TOKEN_CODEBLOCK:

@@ -245,6 +245,7 @@ is
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
+   function  Packing_of                          (the_Class : in Node_Pointer) return Natural;
 
 
    function from_the_global_Scope (the_Name : in String) return String
@@ -3966,6 +3967,19 @@ is
 
 
 
+   function Packing_of (the_Class : in Node_Pointer) return Natural
+   --
+   --  The packing which the core's parser notes on the node of a class ("ada:pack": that which held at its closing
+   --  brace, see 'cparse_pack' of 'parser.y'), in bytes, or 0 where there was none.
+   --
+   is
+      the_Packing : constant String := Attribute (the_Class, "ada:pack");
+   begin
+      return (if the_Packing = "" then 0 else Natural'Value (the_Packing));
+   end Packing_of;
+
+
+
    procedure bind_unnamed_nested_Classes (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String)
    --
    --  A nested class or union with no name ('union { long l; double d; } val;') is left out by the core, in C++, and its
@@ -4021,6 +4035,7 @@ is
                      new_c_Class.is_Union;
                   end if;
 
+                  new_c_Class.Packing_is (Packing_of (the_Node));
                   new_c_Class.nameSpace.models_cpp_class_Type (new_c_Class);
 
                   if         Self.in_cpp_Mode

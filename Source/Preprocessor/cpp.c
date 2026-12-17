@@ -1417,6 +1417,40 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
   return ns;
 }
 
+/* swig4ada: what a '#pragma pack (...)' holds between its brackets, less its blanks ('push,1' of '#pragma pack (push, 1)',
+   and nothing of '#pragma pack ()'), or null where the pragma is no such one, or is not of that form ('#pragma pack 8',
+   which GCC ignores too). The pragma is handed on with that for the Ada module, which lays a record out as its
+   class is packed. */
+static String *packing_of_a_pragma(String *value) {
+  const char *c = Char(value);
+  String *packing;
+  if (strncmp(c, "pack", 4) != 0)
+    return 0;
+  c += 4;
+  while (*c == ' ' || *c == '\t')
+    c++;
+  if (*c != '(')
+    return 0;
+  packing = NewStringEmpty();
+  for (c++; *c && *c != ')'; c++) {
+    if (isalnum((int) *c) || *c == '_' || *c == ',') {
+      Putc(*c, packing);
+    } else if (*c != ' ' && *c != '\t') {
+      Delete(packing);
+      return 0;
+    }
+  }
+  if (*c == ')') {
+    for (c++; *c == ' ' || *c == '\t'; c++) {
+    }
+  }
+  if (*c) {     /* It has no closing bracket, or something follows that. */
+    Delete(packing);
+    return 0;
+  }
+  return packing;
+}
+
 /* -----------------------------------------------------------------------------
  * int checkpp_id(DOH *s)
  *
@@ -2109,6 +2143,20 @@ state1:
             } else {
               Swig_error(Getfile(s), Getline(id), "Unknown SWIG pragma: %s\n", c);
             }
+          }
+        } else if (allow && Getattr(Getattr(cpp, kpp_symbols), "SWIGADA")) {
+          /* swig4ada: '#pragma pack (push, 1)' is handed on, as '#pragma pack(push,1)' on a line of its own,
+             which the scanner of the parser takes for itself (see 'yylook' of 'cscanner.c', and 'cparse_pack' of
+             'parser.y', which notes the packing of each class that follows). Upstream drops every pragma which is
+             not its own, so that a packed structure was laid out as one which is not. It is handed on as the
+             pragma itself, and not as a directive, as the text may be code which the wrapper is given too (the
+             body of a function of '%extend', a typemap, '%inline' with braces), where it packs what the module
+             has taken for packed. It is written for the Ada module alone, which defines 'SWIGADA'. */
+          String *packing = packing_of_a_pragma(value);
+          if (packing) {
+            Printf(ns, "#pragma pack(%s)\n", packing);
+            cpp_lines--;
+            Delete(packing);
           }
         }
       } else if (Equal(id, kpp_level)) {

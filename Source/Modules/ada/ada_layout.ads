@@ -11,6 +11,11 @@ package ada_Layout
 -- Itanium C++ ABI follows), to be written as a record representation clause. The sizes of the C types are
 -- those of the machine which generates the binding.
 --
+-- A class which is packed ('#pragma pack (push, 1)', 'Packing' of its record) is laid out as GCC packs it: no
+-- member, base class or pointer to a table is aligned to more than the packing, the class is aligned as the most
+-- aligned of those is, and a bit-field is at the next bit, across the units of its type (under any packing, of 8
+-- and of 16 too). A bit-field of no width still ends the unit of its own type.
+--
 is
    type component_Place is
       record
@@ -41,8 +46,27 @@ is
 
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean;
    --
-   -- True where GNAT would not lay the record out as C++ does: it has a bit-field, or a base class which takes
-   -- less than its size. A type extension is left to GNAT, and its members are reached by functions.
+   -- True where GNAT would not lay the record out as C++ does: it has a bit-field, a base class which takes
+   -- less than its size, or a component which a packing of its class displaces. A type extension is left to GNAT,
+   -- and its members are reached by functions.
+
+
+   type a_Displacement is (in_Place,       -- It is aligned as its type is.
+                           Displaced,      -- A packing of its class places it where its type is not aligned.
+                           as_Storage);    -- Likewise, and it is of a type which GNAT places only where it is aligned.
+
+   function Displacement (the_Record : in ada_Type.composite.a_record.view;
+                          Index      : in Positive) return a_Displacement;
+   --
+   -- What the packing of its class does to a component. GNAT takes a component which is aliased, or has an aliased
+   -- part, only where its type is aligned, and gives the record no less than the alignment of such a one:
+   --
+   --   - one which is displaced, a number, a pointer or an array of those, is written with nothing aliased;
+   --   - one which is a record, or an array of records, whose own components are aliased, is storage alone: bytes,
+   --     by the name which 'placed_Name' gives.
+   --
+   -- A record which is itself packed to no more than the packing is aligned so, and is in its place. So is a
+   -- bit-field, which is placed by its bits and is never aliased.
 
 
    function fits_its_Class (the_Record : in     ada_Type.composite.a_record.view;

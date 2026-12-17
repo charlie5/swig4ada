@@ -438,6 +438,19 @@ is
 
 
 
+   procedure note_its_Packing
+   --
+   --  The packing which held at the closing brace of the class ('#pragma pack (push, 1)'), which the core's parser
+   --  notes on its node, in bytes: the class is laid out by it (see 'ada_Layout'). (Until 2026-12-18 the core handed
+   --  no such pragma on, and a packed structure was laid out as one which is not.)
+   --
+   is
+   begin
+      new_c_Class.Packing_is (Packing_of (the_Node));
+   end note_its_Packing;
+
+
+
    procedure note_whether_it_is_a_plain_Structure
    --
    --  Whether a class derived from it may use its unused tail.
@@ -706,6 +719,7 @@ begin
    note_its_nontrivial_Members;
    warn_of_what_is_not_followed;
    name_it_for_the_layout_Checks;
+   note_its_Packing;
    note_whether_it_is_a_plain_Structure;
 
    bind_unnamed_nested_Classes (Self, the_Node,

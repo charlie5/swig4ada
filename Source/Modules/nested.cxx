@@ -269,6 +269,14 @@ static Node *create_insert(Node *n, bool noTypedef = false) {
   Setline(newnode, Getline(n));
   String *code = NewStringEmpty();
   Wrapper_pretty_print(ccode, code);
+  /* swig4ada: a structure within a packed one is packed as that is ('#pragma pack', whose packing the parser notes
+     on the node of each class, as "ada:pack", for the Ada module alone), and so must this copy of it be: it is
+     written outside the packing, and the wrapper would have its members where the library has them not. */
+  if (Getattr(n, "ada:pack")) {
+    String *packed = NewStringf("#pragma pack(push, %d)\n%s\n#pragma pack(pop)\n", GetInt(n, "ada:pack"), code);
+    Delete(code);
+    code = packed;
+  }
   Setattr(newnode, "code", code);
   Delete(code);
   Delattr(n, "code");

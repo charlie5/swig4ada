@@ -30,6 +30,16 @@ is
 
 
 
+   function capped (Alignment : in Natural;   the_Record : in ada_Type.composite.a_record.view) return Natural
+   --
+   --  The alignment, in bits, which a member, a base class or the pointer to the table has in the class: no more than
+   --  the packing of the class, where it has one ('#pragma pack (push, 1)').
+   --
+   is (if the_Record.Packing = 0 then Alignment
+       else                           Natural'Min (Alignment, the_Record.Packing * 8));
+
+
+
    function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind
    is
 
@@ -81,7 +91,8 @@ is
          return        (         needs_Layout (the_Record)
                         and then not laid_Out (the_Record, the_Places, the_Size, Alignment, data_Size))
                or else (         not the_Record.base_Classes.is_Empty
-                        and then the_Record.component_Count > 0
+                        and then (        the_Record.component_Count > 0
+                                  or else the_Record.Packing /= 0)     -- Which may make it smaller than its parent, with no member.
                         and then not fits_its_Class (the_Record, own_Bytes, Alignment));
       end is_left_to_GNAT;
 
@@ -571,6 +582,18 @@ is
          return False;
       end if;
 
+      if         the_Record.Packing /= 0
+        and then the_Record.Packing * 8 < Standard'Address_Size
+        and then (is_an_Extension or else is_Dynamic (the_Record))
+      then
+         --  A class with a pointer to a table which is packed to less than a pointer: it is aligned as its packing
+         --  has it, and is of a size which is no multiple of a pointer's, where a tagged type is aligned as a pointer
+         --  is. It is not followed.
+         --
+         dlog ("The class of '" & the_Record.declaration_Package.qualified_Name & "' has a pointer to a table, and is packed to less than a pointer.");
+         return False;
+      end if;
+
       if is_an_Extension
       then
          --  A type extension: its class is derived from one with virtual functions, which is its parent in Ada, and its
@@ -614,7 +637,7 @@ is
 
                the_Shared := the_Parent;
                Position   := Standard'Address_Size;
-               Alignment  := Standard'Address_Size;
+               Alignment  := capped (Standard'Address_Size, the_Record);
             else
                declare
                   parent_Places : component_Places (1 .. the_Parent.component_Count);
@@ -625,8 +648,8 @@ is
                   end if;
                end;
 
-               Position  := parent_Own;         -- The part of the parent which is not its virtual bases, whose places are
-               Alignment := parent_Aligned;     -- those of this class.
+               Position  := parent_Own;                             -- The part of the parent which is not its virtual bases, whose
+               Alignment := capped (parent_Aligned, the_Record);    -- places are those of this class.
             end if;
          end;
 
@@ -664,7 +687,7 @@ is
             --  class has no parent only where that base has none.
             --
             Position   := Standard'Address_Size;
-            Alignment  := Standard'Address_Size;
+            Alignment  := capped (Standard'Address_Size, the_Record);
             the_Shared := shared_Base_of (the_Record);
 
             if         the_Record.is_Virtual
@@ -677,7 +700,7 @@ is
 
          elsif the_Record.is_Virtual
          then   -- The tag is the pointer of the primary base, whose component is the rest of it (below).
-            Alignment := Standard'Address_Size;
+            Alignment := capped (Standard'Address_Size, the_Record);
          end if;
       end if;
 
@@ -698,6 +721,8 @@ is
             return False;
          end if;
 
+         component_Align := capped (component_Align, the_Record);
+
          if         the_Component.is_virtual_Base
            and then in_own_Part
          then   -- The first virtual base: what has been placed is the part of the object which is not its virtual bases.
@@ -716,6 +741,8 @@ is
                then
                   return False;
                end if;
+
+               component_Align := capped (component_Align, the_Record);
 
                if         Each = Primary
                  and then the_Record.is_Virtual
@@ -769,8 +796,10 @@ is
             Position := rounded_Up (Position, component_Size);
 
          elsif the_Component.bit_Field > 0
-         then   -- A bit-field does not cross a unit of its own type.
-            if Position / component_Size /= (Position + the_Component.bit_Field - 1) / component_Size
+         then   -- A bit-field does not cross a unit of its own type, unless its class is packed: it is then at the next
+                -- bit, whatever the packing is (GCC leaves the rule out under a packing of 8 or of 16 too).
+            if         the_Record.Packing = 0
+              and then Position / component_Size /= (Position + the_Component.bit_Field - 1) / component_Size
             then
                Position := rounded_Up (Position, component_Size);
             end if;
@@ -823,7 +852,8 @@ is
                      return False;
                   end if;
 
-                  Position  := rounded_Up (Position, base_Align) + base_Size;
+                  base_Align := capped (base_Align, the_Record);
+                  Position   := rounded_Up (Position, base_Align) + base_Size;
                   Alignment := Natural'Max (Alignment, base_Align);
                end if;
             end;
@@ -911,12 +941,85 @@ is
 
 
 
+   function may_be_Displaced (the_Record : in ada_Type.composite.a_record.view;
+                              Index      : in Positive) return Boolean
+   --
+   --  True for a component which the packing of its class places, or may place, where its type is not aligned: one of
+   --  a type which is aligned to more than the packing, whatever its length (an array of no length is aligned as its
+   --  elements are, 'int data [];'), or whose alignment is not known.
+   --
+   is
+      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
+      of_one_Each   :          ada_Variable.array_bounds_Vectors.Vector;
+      the_Size      :          Natural;
+      the_Alignment :          Natural;
+   begin
+      if        the_Record.Packing = 0
+        or else the_Component.bit_Field >= 0     -- Placed by its bits, and never aliased.
+        or else the_Component.is_raw_Storage     -- Bytes, which are aligned as a byte is.
+      then
+         return False;
+      end if;
+
+      for Each of the_Component.array_Bounds
+      loop
+         of_one_Each.append (0);
+      end loop;
+
+      return        not size_Known (the_Component.my_Type, of_one_Each, the_Size, the_Alignment)
+            or else the_Alignment > the_Record.Packing * 8;
+   end may_be_Displaced;
+
+
+
+   function Displacement (the_Record : in ada_Type.composite.a_record.view;
+                          Index      : in Positive) return a_Displacement
+   is
+      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
+      the_Type      :          ada_Type.view;
+   begin
+      if not may_be_Displaced (the_Record, Index)
+      then
+         return in_Place;
+      end if;
+
+      --  What it holds: its type, or the element of its array, through the dimensions of that.
+      --
+      the_Type := (if the_Component.my_Type.resolved_Type /= null then the_Component.my_Type.resolved_Type
+                   else                                                 the_Component.my_Type);
+
+      for Depth in 1 .. 8
+      loop
+         exit when the_Type.all not in ada_Type.composite.an_array.item'Class;
+
+         the_Type := ada_Type.composite.an_array.view (the_Type).element_Type;
+
+         if         the_Type /= null
+           and then the_Type.resolved_Type /= null
+         then
+            the_Type := the_Type.resolved_Type;
+         end if;
+
+         if the_Type = null
+         then
+            return as_Storage;
+         end if;
+      end loop;
+
+      return (if the_Type.all in ada_Type.composite.item'Class then as_Storage
+              else                                                  Displaced);
+   end Displacement;
+
+
+
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean
    --
    --  True where GNAT would not lay the record out as C++ does: it has a bit-field, a base class which takes less
-   --  than its size, or a member which is storage alone (bytes, which GNAT does not align as C++ aligns the class
+   --  than its size, a member which is storage alone (bytes, which GNAT does not align as C++ aligns the class
    --  that they are of: after a 'char' they were at the next byte, and all that followed was out of its place, which
-   --  no check found, until 2026-11-27). A type extension is left to GNAT, and its members are reached by functions.
+   --  no check found, until 2026-11-27), or a component which a packing of its class displaces (so a union may need
+   --  it too, which is then of another size and alignment than GNAT gives it). A type extension is left to GNAT, and
+   --  its members are reached by functions.
    --
    is
       the_Places    : component_Places (1 .. the_Record.component_Count);
@@ -926,10 +1029,21 @@ is
       base_Size     : Natural;
       base_Align    : Natural;
    begin
-      if        not the_Record.base_Classes.is_Empty
-        or else the_Record.is_Union
+      if not the_Record.base_Classes.is_Empty
       then
          return False;
+      end if;
+
+      if the_Record.is_Union
+      then
+         return (for some Each in 1 .. the_Record.component_Count => may_be_Displaced (the_Record, Each));
+      end if;
+
+      if         the_Record.Packing /= 0
+        and then the_Record.Packing * 8 < Standard'Address_Size
+        and then is_Dynamic (the_Record)
+      then   -- It is not followed (see 'laid_Out_in_Parts'), and is no record which GNAT lays out as C++ does.
+         return True;
       end if;
 
       if the_Record.contains_bit_Fields
@@ -944,11 +1058,17 @@ is
 
       if not laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size)
       then
-         return (for some Each in 1 .. the_Record.component_Count =>        the_Record.Components (Each).is_base_Class     -- So that the
-                                                                    or else the_Record.Components (Each).is_raw_Storage);  -- warning is given.
+         --  So that the warning is given. A packed class which is not followed, and whose packing may displace a member
+         --  (a structure which ends in an array of numbers of no length, whose size is not known), is no record which
+         --  GNAT may be left to lay out either.
+         --
+         return (for some Each in 1 .. the_Record.component_Count =>        the_Record.Components (Each).is_base_Class
+                                                                    or else the_Record.Components (Each).is_raw_Storage
+                                                                    or else may_be_Displaced (the_Record, Each));
       end if;
 
-      if (for some Each in 1 .. the_Record.component_Count => the_Record.Components (Each).is_raw_Storage)
+      if (for some Each in 1 .. the_Record.component_Count =>        the_Record.Components (Each).is_raw_Storage
+                                                              or else may_be_Displaced (the_Record, Each))
       then
          return True;
       end if;
@@ -997,11 +1117,18 @@ is
    --  constructed in Ada). (Until 2026-11-27 that was read from the name, by its last eight characters, so that a
    --  base class whose own name ends so, 'disk_storage', was not named as storage.)
    --
+   --  A component which a packing of its class displaces, and which GNAT cannot place there by its type, is storage
+   --  alone too (see 'Displacement').
+   --
    is
       the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
    begin
       return   to_String (the_Component.Name)
-             & (if is_reduced_Base (the_Record, Index, Places) and then not the_Component.is_raw_Storage then "_storage" else "");
+             & (if         (        is_reduced_Base (the_Record, Index, Places)
+                            or else Displacement (the_Record, Index) = as_Storage)
+                  and then not the_Component.is_raw_Storage
+                then "_storage"
+                else "");
    end placed_Name;
 
 end ada_Layout;

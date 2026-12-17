@@ -691,6 +691,7 @@ is
 
                   multi_dimensional : Boolean := False;
                   flat_Length       : Natural := 0;
+                  is_Displaced      : Boolean := False;     -- A packing of the class places the component where its type is not aligned.
 
                   function is_a_later_Type_of_this_Package (the_Name : in unbounded_String) return Boolean
                   --
@@ -751,10 +752,18 @@ is
                      end if;
 
                      if         is_laid_Out
-                       and then is_reduced_Base (Self, Each, the_Places)
+                       and then (        is_reduced_Base (Self, Each, the_Places)
+                                 or else Displacement (Self, Each) = as_Storage)
                      then   -- A base class of which C++ uses the tail: storage for the rest of it, or nothing where it has no members.
+                            -- So is a structure, or an array of them, which a packing of the class places where its type is not
+                            -- aligned: its own components are aliased, and GNAT takes it only where it is (see 'ada_Layout').
                         if the_Places (Each).Size > 0
                         then
+                           if is_a_Union
+                           then
+                              append (the_Source,  NL & "         when " & the_Component.Name & "_variant =>");
+                           end if;
+
                            append (the_Source,   NL & "         " & placed_Name (Self, Each, the_Places) & " : aliased interfaces.C.char_array (1 .."
                                                & Natural'Image (the_Places (Each).Size / 8) & ");");
                            Shown := Shown + 1;
@@ -765,6 +774,7 @@ is
 
                      Shown         := Shown + 1;
                      type_Modifier := null_unbounded_String;     -- A bit-field is not aliased.
+                     is_Displaced  := is_laid_Out and then Displacement (Self, Each) = Displaced;
 
                      if is_a_Union
                      then
@@ -909,7 +919,8 @@ is
 
                               insert (the_Source,
                                       record_Start,
-                                        NL & "   type " & to_String (type_Name) & " is array (" & to_String (the_Bounds) & ") of aliased "
+                                        NL & "   type " & to_String (type_Name) & " is array (" & to_String (the_Bounds) & ") of "
+                                      & (if is_Displaced then "" else "aliased ")
                                       & to_String (ada_Type.composite.an_array.view (the_Component.my_Type).element_Type.qualified_Name) & ";"
                                       & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
                            end;
@@ -923,6 +934,60 @@ is
                               flat_Length := flat_Length * (Bound + 1);
                            end loop;
                         end if;
+                     end if;
+
+                     --  A component which a packing of its class places where its type is not aligned ('#pragma pack (push,
+                     --  1)', 'struct { char kind;  long start;  int ids [4]; }') is not aliased: GNAT takes an aliased one
+                     --  only where its type is aligned, and gives the record no less than that alignment. An array of numbers
+                     --  or of pointers is of a type of its own, declared ahead of the record, whose elements are not aliased
+                     --  either, as those of the array type of its elements are.
+                     --
+                     if is_Displaced
+                     then
+                        if type_Modifier = "aliased"
+                        then
+                           type_Modifier := null_unbounded_String;
+                        end if;
+
+                        declare
+                           the_Type : constant ada_Type.view := (if the_Component.my_Type.resolved_Type /= null then the_Component.my_Type.resolved_Type
+                                                                 else                                                 the_Component.my_Type);
+                        begin
+                           if         not multi_dimensional     -- Else it has a type of its own already.
+                             and then the_Type.all in ada_Type.composite.an_array.item'Class
+                           then
+                              declare
+                                 the_Array  : constant ada_Type.composite.an_array.view := ada_Type.composite.an_array.view (the_Type);
+                                 the_Bounds :          unbounded_String;
+                              begin
+                                 if the_Component.array_Bounds.is_Empty
+                                 then   -- A typedef of an array, whose bounds are its own.
+                                    for Bound of the_Array.array_Dimensions_upper_Bound
+                                    loop
+                                       append (the_Bounds,   (if the_Bounds = "" then "" else ", ")
+                                                           & "interfaces.C.size_t range 0 .." & Integer'Image (Bound));
+                                    end loop;
+                                 else
+                                    for Bound of the_Component.array_Bounds
+                                    loop
+                                       append (the_Bounds,   (if the_Bounds = "" then "" else ", ")
+                                                           & "interfaces.C.size_t range 0 .." & Integer'Image (Bound));
+                                    end loop;
+                                 end if;
+
+                                 type_Name := own_array_Name (the_Component.Name);
+
+                                 insert (the_Source,
+                                         record_Start,
+                                           NL & "   type " & to_String (type_Name) & " is array (" & to_String (the_Bounds) & ") of "
+                                         & to_String (the_Array.element_Type.qualified_Name) & ";"
+                                         & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
+
+                                 multi_dimensional := True;     -- Its bounds are those of its type.
+                                 flat_Length       := 0;
+                              end;
+                           end if;
+                        end;
                      end if;
 
                      --  A member hides a package of its name from its own declaration to the end of the record: its type,
@@ -1311,6 +1376,16 @@ is
                            append (the_Source,   NL & "         " & placed_Name (the_Record, Each, the_Places) & " at 0 range"
                                                & Natural'Image (the_Places (Each).First) & " .."
                                                & Natural'Image (the_Places (Each).First + the_Places (Each).Size - 1) & ";");
+
+                           if         Displacement (the_Record, Each) = as_Storage
+                             and then not the_Component.is_raw_Storage                        -- Which is storage wherever it is,
+                             and then not is_reduced_Base (the_Record, Each, the_Places)      -- as is a base whose tail is used.
+                           then
+                              warn (not_Bound,   "The " & (if the_Component.is_base_Class then "base class" else "member") & " '" & the_Component.Name
+                                               & "' of '" & the_Record.declaration_Package.qualified_Name
+                                               & "' is not aligned as its type is, as its class is packed, and is no number or pointer, nor an array"
+                                               & " of those: it only reserves its storage, as '" & placed_Name (the_Record, Each, the_Places) & "'.");
+                           end if;
                         end if;
                      end loop;
 

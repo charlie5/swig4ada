@@ -1899,6 +1899,22 @@ is
 
 
 
+   procedure Packing_is (Self : access Item;   Now : in Natural)
+   is
+   begin
+      Self.my.Packing := Now;
+   end Packing_is;
+
+
+
+   function Packing (Self : access Item) return Natural
+   is
+   begin
+      return (if Self.my.c_type_Kind = c_Class then Self.my.Packing else 0);
+   end Packing;
+
+
+
    function layout_Name (Self : access Item) return unbounded_String
    is
    begin

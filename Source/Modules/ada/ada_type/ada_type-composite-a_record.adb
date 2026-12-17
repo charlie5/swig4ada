@@ -465,6 +465,22 @@ is
 
 
 
+   procedure Packing_is (Self : access Item;   Now : in Natural)
+   is
+   begin
+      Self.Packing := Now;
+   end Packing_is;
+
+
+
+   function Packing (Self : access Item) return Natural
+   is
+   begin
+      return Self.Packing;
+   end Packing;
+
+
+
    procedure cpp_Name_is (Self : access Item;   Now : in unbounded_String)
    is
    begin

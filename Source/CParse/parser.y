@@ -125,6 +125,119 @@ static void swig4ada_number_member(Node *member) {
   }
 }
 
+/* swig4ada: the packing of a class. The preprocessor hands '#pragma pack (push, 1)' on for the Ada module, as
+   '#pragma pack(push,1)' on a line of its own, which the scanner gives to 'cparse_pack' as it passes it over. The
+   packing is kept here as GCC keeps it: the one which holds, in bytes (0 is none), those which were pushed, each
+   with the name which it was pushed by, and the one which holds again once nothing is pushed. A class is given the
+   packing which holds at its closing brace ("ada:pack"), which is the one that GCC lays it out by: it is noted by
+   an action which follows the brace at once, ahead of the token after it, as the scanner may have changed the
+   packing by then. A pragma which GCC ignores, as it is not of its form, changes nothing. */
+static int swig4ada_packing = 0;
+static int swig4ada_packing_at_rest = 0;
+static List *swig4ada_pushed_packings = 0;
+static List *swig4ada_pushed_names = 0;
+
+static int swig4ada_is_a_packing(const char *word, int *packing) {
+  char *end = 0;
+  long number;
+  if (!isdigit((int) *word))
+    return 0;
+  number = strtol(word, &end, 0);
+  if (*end || !(number == 0 || number == 1 || number == 2 || number == 4 || number == 8 || number == 16))
+    return 0;
+  *packing = (int) number;
+  return 1;
+}
+
+void cparse_pack(String *value) {
+  char text[128];
+  char *words[3] = { 0, 0, 0 };
+  char *c;
+  int count = 0;
+  int packing = -1;     /* None is given. */
+  const char *name = 0;
+  int depth;
+
+  if (!value || Len(value) >= (int) sizeof(text))
+    return;
+  strcpy(text, Char(value));
+  words[count++] = text;
+  for (c = text; *c; c++) {
+    if (*c == ',') {
+      if (count == 3)
+	return;
+      *c = 0;
+      words[count++] = c + 1;
+    }
+  }
+  if (!swig4ada_pushed_packings) {
+    swig4ada_pushed_packings = NewList();
+    swig4ada_pushed_names = NewList();
+  }
+  depth = Len(swig4ada_pushed_packings);
+
+  if (strcmp(words[0], "push") == 0) {
+    /* '(push)', '(push, n)', '(push, name)' and '(push, name, n)'. */
+    if (count >= 2 && !swig4ada_is_a_packing(words[1], &packing)) {
+      if (isdigit((int) *words[1]) || !*words[1])
+	return;
+      name = words[1];
+      if (count == 3 && !swig4ada_is_a_packing(words[2], &packing))
+	return;
+    } else if (count == 3) {
+      return;
+    }
+    if (depth == 0)
+      swig4ada_packing_at_rest = swig4ada_packing;
+    if (packing >= 0)
+      swig4ada_packing = packing;
+    {
+      String *pushed = NewStringf("%d", swig4ada_packing);
+      String *pushed_name = NewString(name ? name : "");
+      Append(swig4ada_pushed_packings, pushed);
+      Append(swig4ada_pushed_names, pushed_name);
+      Delete(pushed);
+      Delete(pushed_name);
+    }
+
+  } else if (strcmp(words[0], "pop") == 0) {
+    /* '(pop)' and '(pop, name)', which takes off each which was pushed after that name too. */
+    if (count == 3 || (count == 2 && (isdigit((int) *words[1]) || !*words[1])) || depth == 0)
+      return;
+    if (count == 2) {
+      int each;
+      for (each = depth - 1; each >= 0; each--) {
+	if (Strcmp(Getitem(swig4ada_pushed_names, each), words[1]) == 0)
+	  break;
+      }
+      for (; each >= 0 && depth - 1 > each; depth--) {
+	Delitem(swig4ada_pushed_packings, depth - 1);
+	Delitem(swig4ada_pushed_names, depth - 1);
+      }
+    }
+    Delitem(swig4ada_pushed_packings, depth - 1);
+    Delitem(swig4ada_pushed_names, depth - 1);
+    depth--;
+    swig4ada_packing = depth ? atoi(Char(Getitem(swig4ada_pushed_packings, depth - 1))) : swig4ada_packing_at_rest;
+
+  } else if (count == 1 && (!*words[0] || swig4ada_is_a_packing(words[0], &packing))) {
+    /* '()' and '(n)': the packing which holds, in the place of the last which was pushed. */
+    swig4ada_packing = packing >= 0 ? packing : 0;
+    if (depth == 0) {
+      swig4ada_packing_at_rest = swig4ada_packing;
+    } else {
+      String *pushed = NewStringf("%d", swig4ada_packing);
+      Setitem(swig4ada_pushed_packings, depth - 1, pushed);
+      Delete(pushed);
+    }
+  }
+}
+
+static void swig4ada_note_packing(void) {
+  if (swig4ada_packing && currentOuterClass)
+    SetInt(currentOuterClass, "ada:pack", swig4ada_packing);
+}
+
 /* swig4ada: a nested class with no name is numbered among those of its outer class, in the order of their declaration
    ("unnamed_nested:number"), whether it is kept for the language module or left to the core, which names one of C
    that a member declares: a module names one which no member declares by its number, and the number is then the
@@ -4770,7 +4883,9 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		     Setattr($$, "code", code);
 		     Delete(code);
 		   }
-               }[node] cpp_members RBRACE cpp_opt_declarators {
+               }[node] cpp_members RBRACE {
+		   swig4ada_note_packing();     /* swig4ada: that which holds at the closing brace. */
+               } cpp_opt_declarators {
 		   Node *p;
 		   SwigType *ty;
 		   Symtab *cscope;
@@ -4996,7 +5111,9 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       code = get_raw_text_balanced('{', '}');
 	       Setattr($$, "code", code);
 	       Delete(code);
-	     }[node] cpp_members RBRACE cpp_opt_declarators {
+	     }[node] cpp_members RBRACE {
+	       swig4ada_note_packing();     /* swig4ada: that which holds at the closing brace. */
+	     } cpp_opt_declarators {
 	       String *unnamed;
                List *bases = 0;
 	       String *name = 0;

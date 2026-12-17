@@ -445,6 +445,12 @@ is
    --
    --  The name by which the wrapper file knows a class which is defined, for a check of its layout, or null.
 
+   procedure Packing_is                          (Self : access Item;   Now : in Natural);
+   function  Packing                             (Self : access Item) return Natural;
+   --
+   --  The packing which holds at the closing brace of a class ('#pragma pack (push, 1)'), in bytes, or 0 where
+   --  there is none: no member, base or pointer to a table of the class is aligned to more than that.
+
    procedure cpp_Name_is                         (Self : access Item;   Now : in unbounded_String);
    function  cpp_Name                            (Self : access Item) return unbounded_String;
    --
@@ -543,6 +549,7 @@ private
                has_nontrivial_Members                    : Boolean := False;
                is_not_layout_Pod                         : Boolean := False;
                layout_Name                               : unbounded_String;
+               Packing                                   : Natural := 0;
                cpp_Name                                  : unbounded_String;
                has_lost_Layout                           : Boolean := False;
                has_an_unknown_Base                       : Boolean := False;

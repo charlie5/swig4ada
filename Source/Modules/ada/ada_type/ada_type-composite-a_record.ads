@@ -70,6 +70,8 @@ is
    function  has_virtual_Bases      (Self : access Item) return Boolean;              -- Its class, or a base of it, inherits a base class virtually.
    procedure layout_Name_is         (Self : access Item;   Now : in unbounded_String);
    function  layout_Name            (Self : access Item) return unbounded_String;     -- The name of the class in the wrapper file, or null.
+   procedure Packing_is             (Self : access Item;   Now : in Natural);
+   function  Packing                (Self : access Item) return Natural;              -- The packing of its class ('#pragma pack'), in bytes, or 0.
    procedure cpp_Name_is            (Self : access Item;   Now : in unbounded_String);
    function  cpp_Name               (Self : access Item) return unbounded_String;     -- The name by which C++ knows the class, or null.
    function  is_of_the_standard_Library (Self : access Item) return Boolean;          -- Its class is of the namespace 'std', which its name in the wrapper file begins with.
@@ -159,6 +161,7 @@ private
          has_nontrivial_Members                    : Boolean := False;
          is_not_layout_Pod                         : Boolean := False;
          layout_Name                               : unbounded_String;
+         Packing                                   : Natural := 0;
          cpp_Name                                  : unbounded_String;
          has_lost_Layout                           : Boolean := False;
          is_Opaque                                 : Boolean := False;
