@@ -777,16 +777,22 @@ void Swig_symbol_cadd(const_String_or_char_ptr name, Node *n) {
  * declaration hide the type, which is then named with its keyword. The table of a scope has one place for a name, so
  * upstream gives the later of the two no symbol (warning 302), and it is not wrapped. Where a language module binds
  * the two apart, it sets Swig_symbol_tags_apart: the place of the name is then that of the function or variable,
- * which may be overloaded and still clashes with another of its kind, and the type has its symbol with no place. */
+ * which may be overloaded and still clashes with another of its kind, and the type has its symbol with no place.
+ * A template of a function or of a variable hides a type of its name as the function or the variable does. */
 
 int Swig_symbol_tags_apart = 0;
 
 static int is_a_tag(Node *n);
 static void note_a_hidden_tag(Node *n, Node *c);
 
+static int is_what_hides_a_tag(Node *n) {
+  String *kind = nodeType(n);
+  return (Equal(kind, "cdecl") && !Equal(Getattr(n, "storage"), "typedef"))
+      || (Equal(kind, "template") && Equal(Getattr(n, "templatetype"), "cdecl"));
+}
+
 static int hides_a_tag(Node *n, Node *c) {
-  Node *other = is_a_tag(n) ? c : n;
-  return is_a_tag(n) != is_a_tag(c) && Equal(nodeType(other), "cdecl") && !Equal(Getattr(other, "storage"), "typedef");
+  return is_a_tag(n) != is_a_tag(c) && is_what_hides_a_tag(is_a_tag(n) ? c : n);
 }
 
 static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
@@ -1063,7 +1069,7 @@ static void note_a_hidden_tag(Node *n, Node *c) {
   String *kind = nodeType(other);
 
   if (is_a_tag(tag) && !is_a_tag(other)
-      && (Equal(kind, "enumitem") || (Equal(kind, "cdecl") && !Equal(Getattr(other, "storage"), "typedef")))
+      && (Equal(kind, "enumitem") || is_what_hides_a_tag(other))
       && Getattr(tag, "name") && Getattr(other, "name")) {
     String *tag_name = Swig_scopename_last(Getattr(tag, "name"));
     String *other_name = Swig_scopename_last(Getattr(other, "name"));

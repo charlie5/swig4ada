@@ -489,7 +489,10 @@ is
    --  module writes itself ('as_a_Type'). A class which a keyword alone declares ('int stat (const char*, struct
    --  stat*);', with no more of the structure) is one of them where the other declaration is of no namespace.
    --
-   --  The core gives the later of the two declarations no symbol, with warning 302, in upstream too: it is not bound.
+   --  A template of a function hides a type of its name as a function does.
+   --
+   --  Both declarations are bound, as the core gives each its symbol for this module ('Swig_symbol_tags_apart', since
+   --  2026-12-18; until then it gave the later of the two none, with warning 302, as it does in upstream).
    --
    is
       Tags   : keyword_Maps.Map;          -- Each class and enumeration, by its name with its scopes, with its keyword.
@@ -534,6 +537,8 @@ is
                elsif   Kind = "enumitem"
                or else (         Kind = "cdecl"
                         and then Attribute (the_Child, "storage") /= "typedef")
+               or else (         Kind = "template"                                   -- A template of a function or of a variable
+                        and then Attribute (the_Child, "templatetype") = "cdecl")     -- hides as its instances do.
                then
                   Hiders.append (scoped_Name_of (the_Child));
                end if;
