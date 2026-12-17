@@ -758,6 +758,173 @@ is
 
 
 
+   function is_kept_as_a_Base (the_Base : in Node_Pointer) return Boolean
+   --
+   --  Whether a base class is one which is ignored, and which is bound for its shape alone ('keep_the_shape_of_ignored_Bases').
+   --
+   is (         the_Base /= null
+       and then Attribute (the_Base, "nodeType") = "class"
+       and then Attribute (the_Base, "feature:ignore") /= ""
+       and then ada.Strings.fixed.Index (Attribute (the_Base, "name"), "std::") /= 1);     -- A class of the standard library is declared
+                                                                                           -- by a library file, which does not show its members.
+
+
+   procedure note_what_overrides_in_an_ignored_Base
+   --
+   --  The core marks a member function which overrides a virtual one of a base class as virtual, whether or not it is
+   --  declared so, and notes what it overrides ('storage' and 'override', of its pass ahead of the walk, 'Allocate').
+   --  It passes over a base class which is ignored there, as no other language binds such a class. The Ada module
+   --  keeps it for its shape, with its virtual functions ('keep_the_shape_of_ignored_Bases'), so a function which
+   --  overrides one of those is noted here as the core notes the others. This is done before the shapes are kept, as
+   --  that step asks which class is ignored no longer, and which functions of an ignored class are virtual.
+   --
+   --  (Until 2026-12-17 such a function which is not declared virtual was taken for one which is not. It was a
+   --  function of the class-wide type beside the primitive of its name which the type inherits, so that Ada could
+   --  resolve a call of neither; and its function of the wrapper names its class, so that a call of it for an object
+   --  of a class below, which overrides it in turn, was not dispatched: 'two' of 'Shown', for a 'Lower', gave what
+   --  'Shown::two' returns. One which is declared virtual was not known to override: where Ada cannot tell it from
+   --  another of its name it was given a place of its own, and each virtual function after it was one place late.)
+   --
+   is
+      use type C.int;
+
+      Noted : constant String := "ada:overrides_noted";
+
+      function has_a_kept_Base (the_Class : in Node_Pointer) return Boolean
+      --
+      --  Whether a base class of the class, or of one of those, is ignored and kept.
+      --
+      is
+         base_List : constant doh_List := doh_List (get_Attribute (the_Class, "allbases"));
+      begin
+         if get_Attribute (the_Class, "allbases") = null
+         then
+            return False;
+         end if;
+
+         for Each in 1 .. DohLen (base_List)
+         loop
+            declare
+               the_Base : constant Node_Pointer := Node_Pointer (DohGetitem (base_List, Each - 1));
+            begin
+               if         the_Base /= null
+                 and then (        is_kept_as_a_Base (the_Base)
+                           or else has_a_kept_Base   (the_Base))
+               then
+                  return True;
+               end if;
+            end;
+         end loop;
+
+         return False;
+      end has_a_kept_Base;
+
+      function is_Public (the_Member : in Node_Pointer) return Boolean
+      is (Attribute (the_Member, "access") in "" | "public");
+
+      procedure note (the_Class : in Node_Pointer)
+      is
+         base_List  : constant doh_List := doh_List (get_Attribute (the_Class, "allbases"));
+         the_Member :          Node_Pointer;
+         Unused     :          C.int with Unreferenced;
+      begin
+         if        Attribute     (the_Class, Noted)      /= ""
+           or else get_Attribute (the_Class, "allbases")  = null
+         then
+            return;
+         end if;
+
+         set_Attribute (doh_Node (the_Class), Noted, "1");
+
+         for Each in 1 .. DohLen (base_List)     -- Its base classes first: a function may override one which is noted there.
+         loop
+            declare
+               the_Base : constant Node_Pointer := Node_Pointer (DohGetitem (base_List, Each - 1));
+            begin
+               if         the_Base /= null
+                 and then Attribute (the_Base, "nodeType") = "class"
+               then
+                  note (the_Base);
+               end if;
+            end;
+         end loop;
+
+         if not has_a_kept_Base (the_Class)
+         then
+            return;     -- The core has noted all that there is.
+         end if;
+
+         the_Member := first_Child (the_Class);
+
+         while the_Member /= null
+         loop
+            if         Attribute (the_Member, "nodeType") = "cdecl"
+              and then get_Attribute (the_Member, "decl") /= null
+              and then SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Member, "decl"))) /= 0
+              and then Attribute (the_Member, "storage") not in "static" | "typedef" | "friend" | "extern"
+              and then get_Attribute (the_Member, "override") = null     -- The core has not noted it.
+            then
+               declare
+                  Overridden : Node_Pointer := virtual_in_a_Base (the_Member, the_Class);
+               begin
+                  if Overridden /= null
+                  then
+                     if not is_declared_Virtual (the_Member)
+                     then
+                        set_Attribute (doh_Node (the_Member), "storage", "virtual");
+                     end if;
+
+                     --  The core notes what is overridden where both are public: the nearest such function, which may
+                     --  be above one that is not public.
+                     --
+                     while Overridden /= null
+                       and then not is_Public (Overridden)
+                     loop
+                        Overridden := virtual_in_a_Base (the_Member, parent_Node (Overridden));
+                     end loop;
+
+                     if         is_Public (the_Member)
+                       and then Overridden /= null
+                     then
+                        Unused := DohSetattr (DOH_Pointer (the_Member), DOH_Pointer (to_Doh ("override")), DOH_Pointer (Overridden));
+                     end if;
+                  end if;
+               end;
+            end if;
+
+            the_Member := next_Sibling (the_Member);
+         end loop;
+      end note;
+
+      procedure walk (Parent : in Node_Pointer)
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            if Attribute (the_Child, "nodeType") = "class"
+            then
+               note (the_Child);
+            end if;
+
+            if Attribute (the_Child, "nodeType") /= "template"
+            then
+               walk (the_Child);
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+   begin
+      if Self.in_cpp_Mode
+      then
+         walk (the_Node);
+      end if;
+   end note_what_overrides_in_an_ignored_Base;
+
+
+
    procedure keep_the_shape_of_ignored_Bases
    --
    --  A class which the interface file ignores ('%ignore Base;') is not handed on by the core. Where a class which is
@@ -791,11 +958,8 @@ is
             declare
                the_Base : constant Node_Pointer := Node_Pointer (DohGetitem (base_List, Each - 1));
             begin
-               if         the_Base /= null
-                 and then Attribute (the_Base, "nodeType") = "class"
-                 and then is_Ignored (the_Base)
-                 and then ada.Strings.fixed.Index (Attribute (the_Base, "name"), "std::") /= 1     -- A class of the standard library is declared
-               then                                                                                -- by a library file, which does not show its members.
+               if is_kept_as_a_Base (the_Base)
+               then
                   if Attribute (the_Base, "sym:name") = ""
                   then   -- A class which is ignored is given no name to be bound by: it takes its own, less its scope.
                      declare
@@ -921,6 +1085,7 @@ begin
    print_to (Doh_Pointer (Self.f_Ada),     "#endif");
 
    note_the_hidden_Tags;
+   note_what_overrides_in_an_ignored_Base;
    keep_the_shape_of_ignored_Bases;
    keep_the_shape_of_hidden_nested_Classes;
    name_the_Types_of_one_Name;

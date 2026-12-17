@@ -160,6 +160,11 @@ is
    --  C++20), so it is not compared with the one word. (Until 2026-11-23 it was, and a class whose one virtual
    --  function was such a destructor was bound as a record with no tag, smaller than its class.)
 
+   function virtual_in_a_Base (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer;
+   --
+   --  The virtual function of the name and the parameters of the given one which a base class of the class, or one
+   --  of those, has. Null where there is none.
+
    function  is_called_through_its_Wrapper (Self : access Item;   the_Node : in Node_Pointer) return Boolean;
 
    function  cpp_Symbol (qualified_Name : in String;   Suffix : in String) return String
@@ -2143,6 +2148,69 @@ is
 
 
 
+   function virtual_in_a_Base (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer
+   is
+      use type DOH_Pointer;
+      use type C.int;
+
+      function plain (Name : in String) return String
+      is
+         Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
+      begin
+         return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
+      end plain;
+
+      function resolved (the_Member : in Node_Pointer) return String
+      is
+      begin
+         return (if get_Attribute (the_Member, "decl") = null then ""
+                 else +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Member, "decl")))));
+      end resolved;
+
+      its_Name : constant String      := plain (Attribute (the_Function, "name"));     -- The name of a member which has been dealt with is qualified.
+      its_Decl : constant String      := resolved (the_Function);                      -- A parameter may be named by a typedef in one of the two.
+      Bases    : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
+   begin
+      if Bases = null
+      then
+         return null;
+      end if;
+
+      for Each in 0 .. DohLen (Bases) - 1
+      loop
+         declare
+            the_Base   : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
+            the_Member :          Node_Pointer := first_Child (the_Base);
+         begin
+            while the_Member /= null
+            loop
+               if         Attribute (the_Member, "nodeType") = "cdecl"
+                 and then plain (Attribute (the_Member, "name")) = its_Name
+                 and then resolved (the_Member)                  = its_Decl
+                 and then is_declared_Virtual (the_Member)
+               then
+                  return the_Member;
+               end if;
+
+               the_Member := next_Sibling (the_Member);
+            end loop;
+
+            declare
+               Above : constant Node_Pointer := virtual_in_a_Base (the_Function, the_Base);
+            begin
+               if Above /= null
+               then
+                  return Above;
+               end if;
+            end;
+         end;
+      end loop;
+
+      return null;
+   end virtual_in_a_Base;
+
+
+
    function owner_is_among_Bases (the_Class : in c_Type.view;   Owner        : in String;
                                                                 parents_only : in Boolean) return Boolean
    --
@@ -2238,63 +2306,10 @@ is
       end get_Namespace;
 
       function virtual_in_a_Base (the_Class : in Node_Pointer) return Node_Pointer
+      is (virtual_in_a_Base (the_Node, the_Class));
       --
       --  The virtual function of the name and the parameters of this one which a base class of the class, or
       --  one of those, has. Null where there is none.
-      --
-      is
-         use type DOH_Pointer;
-         use type C.int;
-
-         function plain (Name : in String) return String
-         is
-            Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
-         begin
-            return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
-         end plain;
-
-         function resolved (the_Function : in Node_Pointer) return String
-         is
-         begin
-            return (if get_Attribute (the_Function, "decl") = null then ""
-                    else +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Function, "decl")))));
-         end resolved;
-
-         Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
-      begin
-         if Bases = null
-         then
-            return null;
-         end if;
-
-         for Each in 0 .. DohLen (Bases) - 1
-         loop
-            declare
-               the_Base   : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
-               the_Member :          Node_Pointer := first_Child (the_Base);
-            begin
-               while the_Member /= null
-               loop
-                  if         Attribute (the_Member, "nodeType") = "cdecl"
-                    and then plain (Attribute (the_Member, "name")) = plain (function_Name)     -- The name of a member which has been dealt with is qualified.
-                    and then resolved (the_Member)              = resolved (the_Node)     -- A parameter may be named by a typedef in one of them.
-                    and then is_declared_Virtual (the_Member)
-                  then
-                     return the_Member;
-                  end if;
-
-                  the_Member := next_Sibling (the_Member);
-               end loop;
-
-               if virtual_in_a_Base (the_Base) /= null
-               then
-                  return virtual_in_a_Base (the_Base);
-               end if;
-            end;
-         end loop;
-
-         return null;
-      end virtual_in_a_Base;
 
       function has_a_hidden_Place return Boolean
       --
