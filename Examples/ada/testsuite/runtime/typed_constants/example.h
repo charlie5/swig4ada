@@ -468,6 +468,23 @@ inline int   at_16         (const char16_t* s, int i)   { return (int) s [i]; }
 inline int   at_32         (const char32_t* s, int i)   { return (int) s [i]; }
 
 
+/* A constant pointer to a wide string has no symbol in C++, and Ada no literal for it: the wrapper gives it too.
+   (Until 2026-12-18 it was left out, with a warning, and a member of a class which is one was imported by a symbol
+   which C++ gives it only where something uses it.) */
+
+const wchar_t* const        a_wide_name   = L"name\u20ac";
+constexpr const char16_t*   a_name_16     = u"sixteen";
+
+namespace letters { const char32_t* const a_name_32 = U"t\U0001F600"; }
+
+struct Worded
+{
+  static constexpr const wchar_t* label = L"label";
+
+  int n;
+};
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type

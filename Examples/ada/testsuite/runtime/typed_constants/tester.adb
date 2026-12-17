@@ -9,6 +9,7 @@ with
      typed_constants.Graded,
      typed_constants.Titled,
      typed_constants.Braced,
+     typed_constants.Worded,
      typed_constants.Signs,
 
      interfaces,
@@ -420,6 +421,13 @@ begin
              and then at_16 (A_TITLE_16, 8) = 0
              and then at_32 (A_TITLE_32, 6) = 16#1F600#
              and then at_32 (A_TITLE_32, 9) = Character'Pos ('o'),                   "and a string of UTF-16 and one of UTF-32 which a directive gives");
+
+      check (         wide_length (a_wide_name) = 5
+             and then wide_at (a_wide_name, 4) = 16#20AC#
+             and then at_16 (a_name_16, 6) = Character'Pos ('n')
+             and then at_32 (a_name_32, 1) = 16#1F600#,                              "a constant pointer to a wide string has its value from the wrapper");
+      check (         wide_length (Worded.label) = 5
+             and then wide_at (Worded.label, 0) = Character'Pos ('l'),               "and so has a member of a class which is one");
    end characters_and_strings_which_were_left_out;
 
 

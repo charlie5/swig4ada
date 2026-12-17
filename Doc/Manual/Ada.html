@@ -790,6 +790,9 @@ or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which 
 Where it is not, a constant of C++ which is a number, a <tt>bool</tt>, a <tt>char</tt> or a
 value of an enumeration (<tt>const int doubled = twice (21);</tt>) is a variable which has
 its value from the wrapper: it is read as any variable is, and is not static in Ada.
+So is a constant pointer to a wide string (<tt>const wchar_t* const name = L"abc";</tt>,
+which is <tt>name : aliased swig.pointers.wchar_t_Pointer;</tt>), and a static member of a
+class which is one.
 Any other is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
 and is left out with a warning likewise, unless it is such a constant.
