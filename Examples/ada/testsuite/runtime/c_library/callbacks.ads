@@ -54,4 +54,10 @@ is
    -- A function which C calls with a pointer to each of a list of an enumeration which has no tag: it gives twice
    -- the value of the one which it is given.
 
+
+   function thrice (Value : in int) return int
+     with Convention => C;
+   --
+   -- A function of the type 'kw_call_t', which an attribute follows: it gives three times its value.
+
 end Callbacks;

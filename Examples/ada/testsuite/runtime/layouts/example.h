@@ -723,3 +723,108 @@ inline int      size_of_squeezed (int which)
     default: return (int) sizeof (Under_8);
   }
 }
+
+
+// The layout which an attribute states (2026-12-18): 'packed', and 'aligned' or 'alignas'. Until then neither was read.
+// 'packed' is of the members of a class alone: G++ packs neither its base classes, nor a member which is a class that
+// is no plain structure ('ignoring packed attribute because of unpacked non-POD field'), nor a reference.
+
+struct At_plain    { long l;   char t; };                                                 // A plain structure,
+struct At_made     { long l = 1;   char t = 2;   At_made () {} };                          // and a class which is none.
+
+struct At_packed   { char c;   long l;   int i; } __attribute__ ((packed));              // Of 13.
+struct __attribute__ ((packed)) At_leading { char c;   double d;   long sum () const   { return c + (long) d; } };
+
+class __attribute__ ((packed)) At_class                                                   // Which C++ constructs: of 9.
+{
+public:
+  At_class () : c ('c'), l (9) {}
+
+  char c;
+  long l;
+};
+
+struct alignas (16) At_aligned   { char c;   int i; };                                    // Of 16,
+struct              At_aligned_8 { char c; } __attribute__ ((aligned (8)));               // of 8,
+struct alignas (8) __attribute__ ((packed)) At_both { char c;   long l;   int i; };      // and of 16, with 'l' at 1.
+
+struct At_derived  : At_made  { char d;   int i; } __attribute__ ((packed));             // Of 16: its base is not packed, and 'd' is in the tail of it.
+struct At_on_plain : At_plain { char d;   int i; } __attribute__ ((packed));             // Of 24: 'd' follows the whole of a plain base.
+struct At_on       : At_packed { char after; };                                           // Of 14: its base is packed.
+
+struct At_holds    { char c;   At_plain p;   At_made m;   char e;   long after; } __attribute__ ((packed));     // 'p' is packed, 'm' is not.
+struct At_text     { char c;   std::string text;   char e;   long after; } __attribute__ ((packed));            // Nor is a string.
+struct At_holder   { char c;   At_packed p;   At_aligned a;   char d; };                  // Not packed: of 48, and aligned to 16.
+
+template <class T> struct __attribute__ ((packed)) At_slot { char c;   T value; };
+
+struct At_tabled                                                                          // Its pointer to the table is packed too: it is
+{                                                                                         // of 17 bytes, and C++ alone makes it.
+  virtual ~At_tabled () {}
+  virtual int weight () const   { return c + (int) l; }
+
+  char c = 3;
+  long l = 4;
+} __attribute__ ((packed));
+
+struct At_refers                                                                          // G++ packs no reference: C++ alone makes it.
+{
+  At_refers (int& to) : c ('c'), r (to), e ('e') {}
+
+  char c;
+  int& r;
+  char e;
+} __attribute__ ((packed));
+
+struct At_member   { char c;   alignas (8) char d;   char e; };                           // An alignment of a member: likewise.
+
+inline void   at_packed_fill   (At_packed& p)             { p.c = 'c';   p.l = 5000000000L;   p.i = 55; }
+inline long   at_packed_sum    (const At_packed& p)       { return p.c + p.l + p.i; }
+inline void   at_both_fill     (At_both& b)               { b.c = 'c';   b.l = 7000000000L;   b.i = 77; }
+inline void   at_derived_fill  (At_derived& d)            { d.l = 1000;   d.t = 't';   d.d = 'd';   d.i = 10; }
+inline long   at_derived_sum   (const At_derived& d)      { return d.l + d.t + d.d + d.i; }
+inline void   at_on_plain_fill (At_on_plain& o)           { o.l = 2000;   o.t = 't';   o.d = 'd';   o.i = 20; }
+inline void   at_on_fill       (At_on& o)                 { at_packed_fill (o);   o.after = 'a'; }
+inline void   at_holds_fill    (At_holds& h)              { h.c = 'c';   h.p.l = 3000;   h.p.t = 'p';   h.m.l = 4000;   h.m.t = 'm';   h.e = 'e';   h.after = 5000; }
+inline long   at_holds_sum     (const At_holds& h)        { return h.c + h.p.l + h.p.t + h.m.l + h.m.t + h.e + h.after; }
+inline void   at_text_fill     (At_text& t)               { t.c = 'c';   t.text = "text";   t.e = 'e';   t.after = 6000; }
+inline long   at_text_sum      (const At_text& t)         { return t.c + (long) t.text.size () + t.e + t.after; }
+inline void   at_holder_fill   (At_holder& h)             { h.c = 'c';   at_packed_fill (h.p);   h.a.c = 'a';   h.a.i = 16;   h.d = 'd'; }
+inline int    at_tabled_weight (const At_tabled& t)       { return t.weight (); }
+inline int    at_refers_sum    (const At_refers& r)       { return r.c + r.r + r.e; }
+inline void   at_member_fill   (At_member& m)             { m.c = 'c';   m.d = 'd';   m.e = 'e'; }
+
+inline int at_size_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (At_packed);
+    case  2: return (int) sizeof (At_leading);
+    case  3: return (int) sizeof (At_class);
+    case  4: return (int) sizeof (At_aligned);
+    case  5: return (int) sizeof (At_aligned_8);
+    case  6: return (int) sizeof (At_both);
+    case  7: return (int) sizeof (At_derived);
+    case  8: return (int) sizeof (At_on_plain);
+    case  9: return (int) sizeof (At_on);
+    case 10: return (int) sizeof (At_holds);
+    case 11: return (int) sizeof (At_text);
+    case 12: return (int) sizeof (At_holder);
+    case 13: return (int) sizeof (At_slot<double>);
+    default: return (int) sizeof (At_tabled);
+  }
+}
+
+inline int at_alignment_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) alignof (At_packed);
+    case  4: return (int) alignof (At_aligned);
+    case  5: return (int) alignof (At_aligned_8);
+    case  6: return (int) alignof (At_both);
+    case  7: return (int) alignof (At_derived);
+    case 10: return (int) alignof (At_holds);
+    default: return (int) alignof (At_holder);
+  }
+}

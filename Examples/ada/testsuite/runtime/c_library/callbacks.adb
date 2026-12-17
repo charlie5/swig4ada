@@ -47,4 +47,12 @@ is
       return 2 * int (c_library.Fmt'Enum_Rep (Each.all));
    end weigh_it;
 
+
+
+   function thrice (Value : in int) return int
+   is
+   begin
+      return 3 * Value;
+   end thrice;
+
 end Callbacks;

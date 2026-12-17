@@ -19,3 +19,5 @@
 %template (Slot_int)    Slot<int>;            // An instance of a template which is packed, named outside its packing.
 %template (Slot_double) Slot<double>;
 %template (Loose_int)   Loose_slot<int>;      // And one of a template which is not.
+
+%template (At_slot_double) At_slot<double>;   // An instance of a template which an attribute packs.

@@ -47,6 +47,22 @@ with
      c_library.packed_text,
      c_library.packed_nest,
      c_library.frame_head,
+     c_library.kw_atomic,
+     c_library.at_packed,
+     c_library.at_leading,
+     c_library.at_named,
+     c_library.at_aligned,
+     c_library.at_both,
+     c_library.at_activity,
+     c_library.at_outer,
+     c_library.at_inner,
+     c_library.at_bits,
+     c_library.at_either,
+     c_library.at_holds,
+     c_library.at_member,
+     c_library.at_alignas,
+     c_library.at_pragma,
+     c_library.at_after,
      c_library.Pointers,
 
      Callbacks,
@@ -878,6 +894,150 @@ begin
       check (nest_sum (the_Nest'unchecked_Access) = Character'Pos ('c') + Character'Pos ('d') + 6 + 60 + 7_000_000_000,
                                                                    "and C reads what Ada writes into one");
    end packed_Structures;
+
+   --  The keywords of GNU C and of C11 which the parser did not know. (Until 2026-12-18 each was a syntax error which
+   --  ended the run, so that nothing of a header which uses one was bound.)
+   --
+   keywords :
+   declare
+      use type swig.long_long;
+
+      the_Text   :          interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("abc");
+      the_Number : aliased  interfaces.C.int               := 41;
+      the_Atomic : aliased  kw_atomic.Item;
+   begin
+      check (kw_inline (1) = 2 and kw_inline_2 (1) = 3,           "a function which is declared '__inline__', or '__inline', is bound");
+      check (kw_wide (the_Text, -1) = 2,                           "one of a type which '__extension__' declares, with a '__const' and a '__signed__' parameter");
+      check (kw_restrict (the_Text, the_Text, the_Text) = 3 * Character'Pos ('a'),
+                                                                   "one whose pointers are '__restrict', '__restrict__' and 'restrict'");
+      check (kw_volatile (the_Number'unchecked_Access) = 42,       "one which takes a pointer to a '__volatile__' number");
+      check (kw_typeof (2.5) = 2,                                  "one whose types are given by '__typeof__'");
+      check (kw_labelled (21) = 42,                                "one which '__asm__' gives a label");
+      check (kw_pure (4) = 7 and kw_apart (1, 2) = 2,              "one which an attribute follows, or stands ahead of, and one with an attribute of a parameter");
+      check (kw_called (Callbacks.thrice'Access, 5) = 15,          "a pointer to a function which an attribute follows");
+
+      kw_atomic_fill (the_Atomic'unchecked_Access);
+      check (    kw_atomic.Item'Object_Size / 8 = Integer (at_size_of (14))
+             and the_Atomic.count = 3 and the_Atomic.total = 4_000_000_000 and the_Atomic.last = 'l',
+                                                                   "a structure whose members are '_Atomic', in both its forms");
+      check (kw_last = 99,                                         "and what follows '_Static_assert', '_Noreturn', '_Thread_local' and '__int128' is read");
+
+      interfaces.C.Strings.free (the_Text);
+   end keywords;
+
+   --  The layout which an attribute states: 'packed', and 'aligned'. (Until 2026-12-18 neither was read: a structure
+   --  which one packs was laid out as one which is not, and the check of the wrapper refused it.)
+   --
+   attributed_Structures :
+   declare
+      use type interfaces.Unsigned_8,
+               interfaces.Unsigned_32,
+               interfaces.Unsigned_64;
+
+      the_Packed   : aliased  at_packed  .Item;
+      the_Leading  : aliased  at_leading .Item;
+      the_Named    : aliased  at_named   .Item;
+      the_Aligned  : aliased  at_aligned .Item;
+      the_Both     : aliased  at_both    .Item;
+      the_Activity : aliased  at_activity.Item;
+      the_Outer    : aliased  at_outer   .Item;
+      the_Inner    : aliased  at_inner   .Item;
+      the_Bits     : aliased  at_bits    .Item;
+      the_Holds    : aliased  at_holds   .Item;
+      the_Pragma   : aliased  at_pragma  .Item;
+      the_Member   : constant at_member  .Pointer := at_member .new_Item;
+      the_Alignas  : constant at_alignas .Pointer := at_alignas.new_Item;
+   begin
+      at_packed_fill (the_Packed'unchecked_Access);
+      check (    at_packed.Item'Object_Size / 8 = Integer (at_size_of (1))
+             and at_packed.Item'Alignment       = Integer (at_alignment_of (1))
+             and at_size_of (1)                 = 13
+             and the_Packed.c = 'c' and the_Packed.l = 5_000_000_000 and the_Packed.i = 55,
+                                                                   "a structure which an attribute packs, after its closing brace, is of the size of its members, and is read");
+      the_Packed.l := 5;
+      the_Packed.i := 6;
+      check (at_packed_sum (the_Packed'unchecked_Access) = Character'Pos ('c') + 5 + 6,
+                                                                   "and C reads what Ada writes");
+
+      at_leading_fill (the_Leading'unchecked_Access);
+      check (    at_leading.Item'Object_Size / 8 = Integer (at_size_of (2))
+             and the_Leading.c = 'c' and the_Leading.d = 1.5 and the_Leading.s = -7,
+                                                                   "one whose attribute follows its keyword");
+
+      at_named_fill (the_Named'unchecked_Access);
+      check (    at_named.Item'Object_Size / 8 = Integer (at_size_of (3))
+             and the_Named.kind = 4 and the_Named.start = 6_000_000_000 and the_Named.id = 66,
+                                                                   "one with no tag, whose attribute stands ahead of the name of its typedef");
+
+      at_aligned_fill (the_Aligned'unchecked_Access);
+      check (    at_aligned.Item'Object_Size / 8 = Integer (at_size_of (4))
+             and at_aligned.Item'Alignment       = Integer (at_alignment_of (4))
+             and at_alignment_of (4)             = 16
+             and the_Aligned.c = 'c' and the_Aligned.i = 16,       "a structure which an attribute aligns to sixteen bytes is aligned so, and is of sixteen");
+
+      at_both_fill (the_Both'unchecked_Access);
+      check (    at_both.Item'Object_Size / 8 = Integer (at_size_of (5))
+             and at_both.Item'Alignment       = Integer (at_alignment_of (5))
+             and the_Both.c = 'c' and the_Both.l = 7_000_000_000 and the_Both.i = 77,
+                                                                   "one which is packed and aligned has its members packed, and is of a multiple of its alignment");
+
+      at_activity_fill (the_Activity'unchecked_Access);
+      check (    at_activity.Item'Object_Size / 8 = Integer (at_size_of (6))
+             and at_activity.Item'Alignment       = Integer (at_alignment_of (6))
+             and the_Activity.kind = 8 and the_Activity.start = 8_000_000_000 and the_Activity.flag = 1,
+                                                                   "as has one with two attributes after its keyword, as a record of CUPTI is declared");
+      the_Activity.start := 9;
+      check (at_activity_sum (the_Activity'unchecked_Access) = 8 + 9 + 1,
+                                                                   "and C reads what Ada writes into it");
+
+      --  The attribute packs the members of its structure, and not those of a structure within it.
+      --
+      at_outer_fill (the_Outer'unchecked_Access);
+      check (    at_outer.Item'Object_Size / 8 = Integer (at_size_of (7))
+             and at_size_of (7)                = 25
+             and the_Outer.c = 'c' and the_Outer.k = 99,           "a structure within one which an attribute packs is not packed by it");
+
+      at_inner_fill (the_Inner'unchecked_Access);
+      check (    at_inner.Item'Object_Size / 8 = Integer (at_size_of (8))
+             and the_Inner.a_in.d = 'd' and the_Inner.a_in.m = 1_000_000_000_000 and the_Inner.k = 11,
+                                                                   "and one with no name which an attribute packs is, where its outer structure is not");
+
+      at_bits_fill (the_Bits'unchecked_Access);
+      check (    at_bits.Item'Object_Size / 8 = Integer (at_size_of (9))
+             and the_Bits.a = -3 and the_Bits.b = 500_000_000 and the_Bits.d = 'd',
+                                                                   "the bit-fields of a structure which an attribute packs follow one another");
+      the_Bits.b := 7;
+      check (at_bits_sum (the_Bits'unchecked_Access) = Character'Pos ('c') - 3 + 7 + Character'Pos ('d'),
+                                                                   "and C reads one which Ada writes");
+
+      at_holds_fill (the_Holds'unchecked_Access);
+      check (    at_holds .Item'Object_Size / 8 = Integer (at_size_of (11))
+             and at_holds .Item'Alignment       = Integer (at_alignment_of (11))
+             and at_either.Item'Object_Size / 8 = Integer (at_size_of (10))
+             and at_either.Item'Alignment       = Integer (at_alignment_of (10))
+             and the_Holds.p.l = 5_000_000_000 and the_Holds.e.l = 12 and the_Holds.a.i = 16 and the_Holds.d = 'd',
+                                                                   "a structure holds a packed one, a packed union and an aligned one, each where C has it");
+
+      --  The pragma as an operator, which a macro may hold.
+      --
+      at_pragma_fill (the_Pragma'unchecked_Access);
+      check (    at_pragma.Item'Object_Size / 8 = Integer (at_size_of (12))
+             and at_size_of (12)                = 9
+             and at_after .Item'Object_Size / 8 = Integer (at_size_of (13))
+             and the_Pragma.l = 14_000_000_000,                    "a structure which '_Pragma' packs, in a macro, is packed, and one after the packing is popped is not");
+
+      --  An attribute of a member, and an alignment of one, are not followed: C makes the structure.
+      --
+      at_member_fill (the_Member);
+      check (at_member.l (the_Member).all = 13_000_000_000 and at_member.i (the_Member).all = 13,
+                                                                   "a structure with a member which an attribute packs is made by C, and its members read by functions");
+      at_member.delete (the_Member);
+
+      at_alignas_fill (the_Alignas);
+      check (String'(interfaces.C.Strings.Value (at_alignas.d (the_Alignas), 1)) = "d",
+                                                                   "as is one with a member which '_Alignas' aligns");
+      at_alignas.delete (the_Alignas);
+   end attributed_Structures;
 
    finish;
 end Tester;

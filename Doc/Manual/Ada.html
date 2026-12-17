@@ -106,7 +106,8 @@ cannot be overridden again in Ada.
 functions is derived from directly in Ada. A director is made only for a function which
 Ada cannot override so (see <a href="#Ada_directors">Directors</a>).
 <li>A declaration which uses a type that SWIG has not been shown is left out of the
-binding, with a warning.
+binding, with a warning. So is one of a type of 128 bits (<tt>__int128</tt>,
+<tt>unsigned __int128</tt>, <tt>_Float128</tt>).
 <li>A pointer to a class member is laid out as the Itanium C++ ABI has it (GCC and Clang,
 on each machine but Windows). It can be given back to C++, not called through in Ada.
 <li>An object which C++ has made cannot be converted to a derived type in Ada, nor tested
@@ -164,6 +165,21 @@ usually tidied with a pretty printer:
 <div class="shell"><pre>
 $ gnatpp -rnb *.ads
 </pre></div>
+
+<p>
+A header may be written for GCC: the keywords of GNU C and of C11 which SWIG does not
+know are read by the Ada module's build of it.
+<tt>__inline__</tt>, <tt>__restrict</tt>, <tt>__extension__</tt> and <tt>_Noreturn</tt> are
+passed over; <tt>__const</tt>, <tt>__volatile__</tt>, <tt>__signed__</tt>,
+<tt>__typeof__</tt>, <tt>_Thread_local</tt>, <tt>_Static_assert</tt> and <tt>_Alignof</tt>
+are the keywords which they stand for; <tt>__asm__ ("label")</tt> and
+<tt>__attribute__ ((...))</tt> are passed over wherever they stand, the attribute being
+read for the layout of a structure (see
+<a href="#Ada_structures">Structures and unions</a>); and <tt>_Atomic</tt> is passed over, so
+that an atomic member is bound as the type which it is of.
+A number may have its digits separated, as C++14 and C23 allow
+(<tt>1'000'000</tt>, <tt>0x243f'6a88'85a3'08d3ULL</tt>).
+</p>
 
 <H3><a name="Ada_commandline">41.2.2 Command line options</a></H3>
 
@@ -959,7 +975,45 @@ pointer is one which C++ alone makes (see
 <a href="#Ada_layout">Layout</a>), as a tagged type is aligned as a pointer is; so is a
 packed structure which ends in an array of no length whose elements the packing puts out
 of their alignment.
-A packing which is said by an attribute (<tt>__attribute__ ((packed))</tt>) is not read.
+The pragma as an operator packs likewise (<tt>_Pragma ("pack (push, 1)")</tt>, which a
+macro may stand for).
+</p>
+
+<p>
+The layout which an attribute of GCC states is followed too:
+<tt>__attribute__ ((packed))</tt>, by which the members of a structure are aligned as a
+byte is, and <tt>__attribute__ ((aligned (16)))</tt>, <tt>alignas (16)</tt> and
+<tt>_Alignas (16)</tt>, by which the structure is aligned to so many bytes at least and is
+of a multiple of them.
+The attribute is of the structure where it follows the closing brace, or the keyword
+<tt>struct</tt>, <tt>union</tt> or <tt>class</tt>:
+</p>
+
+<div class="code"><pre>
+struct at_packed { char c;  long l;  int i; } __attribute__ ((packed));          /* Of 13 bytes. */
+
+typedef struct __attribute__ ((__packed__)) __attribute__ ((aligned (8)))        /* Of 16, with 'start' at 4. */
+{
+  uint32_t  kind;
+  uint64_t  start;
+  uint8_t   flag;
+} at_activity;
+</pre></div>
+
+<p>
+The record of each has its representation clause, and a member which is out of the
+alignment of its type is written as under a pragma.
+The attribute packs as GCC has it, which is not as the pragma does: it is of the members
+of the structure, and not of a structure which is declared within it; in C++ a base class
+is not packed, nor a member which is a class that is no plain structure (one with a
+constructor, a <tt>std::string</tt>), which stays where its type is aligned.
+What is not followed is a class which C or C++ alone makes (see
+<a href="#Ada_layout">Layout</a>), with warning 862: one with an attribute or an
+alignment of a single member (<tt>long l __attribute__ ((packed));</tt>,
+<tt>alignas (8) char d;</tt>), a packed class with a reference, and a class with virtual
+functions which an attribute packs or aligns.
+An attribute in the form of the standard (<tt>[[gnu::packed]]</tt>), one which packs an
+enumeration, and an alignment which a typedef states, are not read.
 </p>
 
 <p>

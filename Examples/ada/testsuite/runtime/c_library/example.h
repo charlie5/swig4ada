@@ -654,3 +654,125 @@ static int size_of_packed (int which)
 
 static void     nest_fill (struct packed_nest* n)         { n->c = 'c';   n->in.d = 'd';   n->in.m = 6000000000ULL;   n->n = 60;   n->k = 7000000000ULL; }
 static uint64_t nest_sum  (const struct packed_nest* n)   { return n->c + n->in.d + n->in.m + n->n + n->k; }
+
+
+/* The keywords of GNU C and of C11 which the parser did not know: each was a syntax error which ended the run
+   (2026-12-18). What is declared with one is bound as it is without it. */
+
+__extension__ typedef long long kw_wide_t;
+
+_Static_assert (sizeof (kw_wide_t) == 8, "a 'long long' is of eight bytes");
+
+static __inline__ int             kw_inline   (int a)                                 { return a + 1; }
+static __inline   int             kw_inline_2 (int a)                                 { return a + 2; }
+static kw_wide_t                  kw_wide     (__const char* text, __signed__ char c)   { return (kw_wide_t) strlen (text) + c; }
+static int                        kw_restrict (const char* __restrict a, const char* __restrict__ b, const char* restrict c)   { return a [0] + b [0] + c [0]; }
+static int                        kw_volatile (__volatile__ int* v)                   { return *v + 1; }
+static __typeof__ (1L)            kw_typeof   (__typeof__ (2.5) d)                    { return (long) d; }
+static _Noreturn void             kw_stop     (void)                                  { exit (3); }
+
+static int                        kw_labelled (int a) __asm__ ("kw_labelled_as");     /* The label of the assembler is no part of the binding. */
+static int                        kw_labelled (int a)                                 { return a * 2; }
+static int                        kw_pure     (int a) __attribute__ ((const, unused));
+static int                        kw_pure     (int a)                                 { return a + 3; }
+__attribute__ ((noinline)) static int kw_apart (int a __attribute__ ((unused)), int b)   { return b; }
+
+typedef int (*kw_call_t) (int) __attribute__ ((const));
+static int                        kw_called   (kw_call_t call, int a)                 { return call (a); }
+
+struct kw_atomic { _Atomic int count;   _Atomic (long) total;   char last; };
+
+static void                       kw_atomic_fill (struct kw_atomic* a)                { a->count = 3;   a->total = 4000000000L;   a->last = 'l'; }
+
+extern _Thread_local int          kw_per_thread;                                      /* Left out: each thread has its own. */
+static unsigned __int128          kw_huge     (void)                                  { return 1; }     /* Left out: its type is not known. */
+static int                        kw_last     (void)                                  { return 99; }    /* What follows them all is read. */
+
+
+/* The layout which an attribute states (2026-12-18): 'packed', by which the members of a structure are aligned as a
+   byte is, and 'aligned', by which the structure is aligned to so many bytes at least. Until then neither was read. */
+
+struct at_packed                       { char c;   long l;   int i; } __attribute__ ((packed));          /* After the closing brace, */
+struct __attribute__ ((__packed__)) at_leading { char c;   double d;   short s; };                      /* and after the keyword.   */
+
+typedef struct { uint8_t kind;   uint64_t start;   uint32_t id; } __attribute__ ((packed)) at_named;     /* Ahead of the name of a typedef. */
+
+struct at_aligned { char c;   int i; } __attribute__ ((aligned (16)));                                   /* Of sixteen bytes. */
+struct at_both    { char c;   long l;   int i; } __attribute__ ((packed, aligned (8)));                  /* Packed, and of a multiple of eight. */
+
+typedef struct __attribute__ ((__packed__)) __attribute__ ((aligned (8)))                                /* As the records of CUPTI are. */
+{
+  uint32_t   kind;
+  uint64_t   start;
+  uint8_t    flag;
+} at_activity;
+
+struct at_outer   { char c;   struct { char d;   long m; } in;   long k; } __attribute__ ((packed));    /* The structure within is not packed, */
+struct at_inner   { char c;   struct { char d;   long m; } __attribute__ ((packed)) in;   long k; };    /* and here it alone is.               */
+struct at_bits    { char c;   int a : 3;   int b : 30;   char d; } __attribute__ ((packed));            /* The bit-fields follow one another.  */
+union  at_either  { char c;   long l; } __attribute__ ((packed));
+struct at_holds   { char c;   struct at_packed p;   union at_either e;   struct at_aligned a;   char d; };
+
+struct at_member  { char c;   long l __attribute__ ((packed));   int i; };                              /* An attribute of a member, and an     */
+struct at_alignas { char c;   _Alignas (8) char d;   char e; };                                         /* alignment of one: C alone makes each. */
+
+#define AT_PACK     _Pragma ("pack (push, 1)")                                                           /* The pragma as an operator, which a macro may hold. */
+#define AT_UNPACK   _Pragma ("pack (pop)")
+
+AT_PACK
+struct at_pragma  { char c;   long l; };
+AT_UNPACK
+struct at_after   { char c;   long l; };
+
+static void   at_packed_fill   (struct at_packed* p)         { p->c = 'c';   p->l = 5000000000L;   p->i = 55; }
+static long   at_packed_sum    (const struct at_packed* p)   { return p->c + p->l + p->i; }
+static void   at_leading_fill  (struct at_leading* l)        { l->c = 'c';   l->d = 1.5;   l->s = -7; }
+static void   at_named_fill    (at_named* n)                 { n->kind = 4;   n->start = 6000000000ULL;   n->id = 66; }
+static void   at_aligned_fill  (struct at_aligned* a)        { a->c = 'c';   a->i = 16; }
+static void   at_both_fill     (struct at_both* b)           { b->c = 'c';   b->l = 7000000000L;   b->i = 77; }
+static void   at_activity_fill (at_activity* a)              { a->kind = 8;   a->start = 8000000000ULL;   a->flag = 1; }
+static long   at_activity_sum  (const at_activity* a)        { return (long) (a->kind + a->start + a->flag); }
+static void   at_outer_fill    (struct at_outer* o)          { o->c = 'c';   o->in.d = 'd';   o->in.m = 9000000000L;   o->k = 99; }
+static void   at_inner_fill    (struct at_inner* i)          { i->c = 'c';   i->in.d = 'd';   i->in.m = 1000000000000L;   i->k = 11; }
+static void   at_bits_fill     (struct at_bits* b)           { b->c = 'c';   b->a = -3;   b->b = 500000000;   b->d = 'd'; }
+static int    at_bits_sum      (const struct at_bits* b)     { return b->c + b->a + b->b + b->d; }
+static void   at_holds_fill    (struct at_holds* h)          { h->c = 'c';   at_packed_fill (&h->p);   h->e.l = 12;   at_aligned_fill (&h->a);   h->d = 'd'; }
+static void   at_member_fill   (struct at_member* m)         { m->c = 'c';   m->l = 13000000000L;   m->i = 13; }
+static void   at_alignas_fill  (struct at_alignas* a)        { a->c = 'c';   a->d = 'd';   a->e = 'e'; }
+static void   at_pragma_fill   (struct at_pragma* p)         { p->c = 'c';   p->l = 14000000000L; }
+
+static int at_size_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (struct at_packed);
+    case  2: return (int) sizeof (struct at_leading);
+    case  3: return (int) sizeof (at_named);
+    case  4: return (int) sizeof (struct at_aligned);
+    case  5: return (int) sizeof (struct at_both);
+    case  6: return (int) sizeof (at_activity);
+    case  7: return (int) sizeof (struct at_outer);
+    case  8: return (int) sizeof (struct at_inner);
+    case  9: return (int) sizeof (struct at_bits);
+    case 10: return (int) sizeof (union  at_either);
+    case 11: return (int) sizeof (struct at_holds);
+    case 12: return (int) sizeof (struct at_pragma);
+    case 13: return (int) sizeof (struct at_after);
+    case 14: return (int) sizeof (struct kw_atomic);
+    case 15: return (int) sizeof (struct at_member);
+    default: return (int) sizeof (struct at_alignas);
+  }
+}
+
+static int at_alignment_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) _Alignof (struct at_packed);
+    case  4: return (int) _Alignof (struct at_aligned);
+    case  5: return (int) _Alignof (struct at_both);
+    case  6: return (int) _Alignof (at_activity);
+    case 10: return (int) _Alignof (union  at_either);
+    default: return (int) _Alignof (struct at_holds);
+  }
+}

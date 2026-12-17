@@ -11,29 +11,33 @@ example.h:212: Warning 861: The member 'chain' of class 'Shelf' is a container o
 example.h:212: Warning 861: The member 'waiting' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'flags' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'items' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
-example.h:258: Warning 861: The member 'names' of class 'Pointing' is a pointer to a type which is not known, so it only reserves its storage.
 example.h:294: Warning 862: The member 'lock' of class 'Locked' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:281: Warning 862: The member 'ordered' of class 'Sorted' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+example.h:258: Warning 861: The member 'names' of class 'Pointing' is a pointer to a type which is not known, so it only reserves its storage.
+example.h:225: Warning 861: Unable to bind the type 'std::priority_queue<(int)>', which is not known.
 example.h:260: Warning 861: Unable to bind the type 'std::map<(std::string,int)>', which is not known.
-example.h:219: Warning 861: Unable to bind the type 'std::forward_list<(int)>', which is not known.
+example.h:222: Warning 861: Unable to bind the type 'std::unordered_map<(int,double)>', which is not known.
+example.h:221: Warning 861: Unable to bind the type 'std::multimap<(int,std::string)>', which is not known.
+example.h:271: Warning 861: Unable to bind the type 'std::vector<(int)>', which is not known.
 example.h:223: Warning 861: Unable to bind the type 'std::unordered_set<(int)>', which is not known.
 example.h:296: Warning 861: Unable to bind the type 'std::mutex', which is not known.
-example.h:271: Warning 861: Unable to bind the type 'std::vector<(int)>', which is not known.
-example.h:224: Warning 861: Unable to bind the type 'std::stack<(int)>', which is not known.
-example.h:216: Warning 861: Unable to bind the type 'std::vector<(bool)>', which is not known.
-example.h:221: Warning 861: Unable to bind the type 'std::multimap<(int,std::string)>', which is not known.
-example.h:225: Warning 861: Unable to bind the type 'std::priority_queue<(int)>', which is not known.
-example.h:217: Warning 861: Unable to bind the type 'std::deque<(double)>', which is not known.
-example.h:220: Warning 861: Unable to bind the type 'std::set<(int)>', which is not known.
-example.h:218: Warning 861: Unable to bind the type 'std::list<(long)>', which is not known.
 example.h:282: Warning 861: Unable to bind the type 'std::set<(int,std::function<(f(int,int).bool)>)>', which is not known.
+example.h:219: Warning 861: Unable to bind the type 'std::forward_list<(int)>', which is not known.
+example.h:216: Warning 861: Unable to bind the type 'std::vector<(bool)>', which is not known.
 example.h:214: Warning 861: Unable to bind the type 'std::vector<(p.Unshown)>', which is not known.
-example.h:222: Warning 861: Unable to bind the type 'std::unordered_map<(int,double)>', which is not known.
+example.h:217: Warning 861: Unable to bind the type 'std::deque<(double)>', which is not known.
+example.h:224: Warning 861: Unable to bind the type 'std::stack<(int)>', which is not known.
+example.h:218: Warning 861: Unable to bind the type 'std::list<(long)>', which is not known.
+example.h:220: Warning 861: Unable to bind the type 'std::set<(int)>', which is not known.
 example.h:274: Warning 861: Unable to bind the function 'construct' of class 'Referring', as one of its types is not known.
 example.i:1: Warning 862: The layout of class 'Sorted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Locked' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Keeping' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Tabled' is not known, as its bases and members are not placed by C++ as its record has them: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Has_tabled' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'At_tabled' is not known, as its bases and members are not placed by C++ as its record has them: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'At_refers' is not known, as its bases and members are not placed by C++ as its record has them: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'At_member' is not known, as its bases and members are not placed by C++ as its record has them: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 861: The base class 'Roomy' of 'layouts.On_plain' is not aligned as its type is, as its class is packed, and is no number or pointer, nor an array of those: it only reserves its storage, as 'Roomy_storage'.
 example.i:1: Warning 861: The member 'word' of 'layouts.Worded' is not aligned as its type is, as its class is packed, and is no number or pointer, nor an array of those: it only reserves its storage, as 'word_storage'.
+example.i:1: Warning 861: The member 'p' of 'layouts.At_holds' is not aligned as its type is, as its class is packed, and is no number or pointer, nor an array of those: it only reserves its storage, as 'p_storage'.

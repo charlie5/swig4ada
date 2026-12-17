@@ -765,5 +765,167 @@ begin
       check (not needs_Layout (the_Text) and not is_Unsized (the_Text),       "one which ends in such an array of bytes is, as nothing of it is displaced");
    end packed_classes;
 
+   attributed_classes :     -- Classes whose layout an attribute states ('__attribute__ ((packed))', 'aligned (n)'), with the places of G++.
+   declare
+      use type a_Displacement;
+
+      the_Plain   : constant Records.view := new_Record ("At_plain");     -- struct At_plain   { double l;  char t; };
+      the_Made    : constant Records.view := new_Record ("At_made");      -- struct At_made    { double l;  char t;  At_made (); };, no plain structure.
+
+      the_Packed  : constant Records.view := new_Record ("At_packed");    -- struct At_packed  { char c;  double l;  int i; } __attribute__ ((packed));
+      the_Derived : constant Records.view := new_Record ("At_derived");   -- struct At_derived : At_made { char d;  int i; } __attribute__ ((packed));
+      the_Holds   : constant Records.view := new_Record ("At_holds");     -- struct At_holds   { char c;  At_plain p;  At_made m;  char e;  double after; } __attribute__ ((packed));
+      the_Aligned : constant Records.view := new_Record ("At_aligned");   -- struct At_aligned { char c;  int i; } __attribute__ ((aligned (16)));
+      the_Lesser  : constant Records.view := new_Record ("At_lesser");    -- struct At_lesser  { char c;  double d; } __attribute__ ((aligned (2)));
+      the_Both    : constant Records.view := new_Record ("At_both");      -- struct At_both    { char c;  double l;  int i; } __attribute__ ((packed, aligned (8)));
+      the_Paired  : constant Records.view := new_Record ("At_paired");    -- struct At_paired  { char c;  double d; } __attribute__ ((aligned (8)));, under '#pragma pack (2)'.
+      the_Twice   : constant Records.view := new_Record ("At_twice");     -- struct At_twice   { char c;  int i; } __attribute__ ((packed));, under '#pragma pack (2)'.
+      the_Bits    : constant Records.view := new_Record ("At_bits");      -- struct At_bits    { char c;  int a : 3;  int b : 30;  char d; } __attribute__ ((packed));
+      the_Either  : constant Records.view := new_Record ("At_either");    -- union  At_either  { char c;  double l; } __attribute__ ((packed));
+      the_Tabled  : constant Records.view := new_Record ("At_tabled");    -- struct At_tabled  { virtual ~At_tabled ();  char c;  double l; } __attribute__ ((packed));
+      the_Wide    : constant Records.view := new_Record ("At_wide");      -- struct At_wide    { virtual ~At_wide ();  char c; } __attribute__ ((aligned (16)));
+      the_Member  : constant Records.view := new_Record ("At_member");    -- struct At_member  { char c;  alignas (8) char d;  char e; };
+
+      the_Places  : component_Places (1 .. 5);
+   begin
+      add (the_Plain, "l", Double);
+      add (the_Plain, "t", Char);
+
+      add (the_Made, "l", Double);
+      add (the_Made, "t", Char);
+      the_Made.is_not_layout_Pod;     -- It declares a constructor.
+
+      add (the_Packed, "c", Char);
+      add (the_Packed, "l", Double);
+      add (the_Packed, "i", Int);
+      the_Packed.is_Packed;
+
+      check (laid_Out (the_Packed, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure which an attribute packs is laid out");
+      check (    the_Places (2).First = 8 and the_Places (3).First = 72
+             and Size = 104 and Alignment = 8,                                "its members follow one another, and it is aligned as a byte is");
+      check (    needs_Layout (the_Packed)
+             and Displacement (the_Packed, 2) = Displaced,                    "it needs a clause, and a number which is out of its alignment is displaced");
+
+      --  G++ does not pack a base class: it is where its type is aligned, and the members of the class are in its tail.
+      --
+      add (the_Derived, "At_made", the_Made.all'Access, is_a_Base => True);
+      add (the_Derived, "d",       Char);
+      add (the_Derived, "i",       Int);
+      the_Derived.is_not_layout_Pod;
+      the_Derived.is_Packed;
+
+      check (laid_Out (the_Derived, the_Places (1 .. 3), Size, Alignment, data_Size),   "a class with a base class which an attribute packs is laid out");
+      check (    the_Places (1).First = 0  and the_Places (1).Size = 72
+             and the_Places (2).First = 72 and the_Places (3).First = 80,     "its members are packed, in the tail of the base");
+      check (Size = 128 and Alignment = 64,                                   "and it is aligned as its base is, which the attribute does not pack");
+      check (    Displacement (the_Derived, 1) = in_Place
+             and Displacement (the_Derived, 3) = Displaced,                   "the base is in its place, and a member is displaced");
+
+      --  Nor a member which is a class that is no plain structure; one which is, it packs, and the members which follow.
+      --
+      add (the_Holds, "c",     Char);
+      add (the_Holds, "p",     the_Plain.all'Access);
+      add (the_Holds, "m",     the_Made .all'Access);
+      add (the_Holds, "e",     Char);
+      add (the_Holds, "after", Double);
+      the_Holds.is_not_layout_Pod;
+      the_Holds.is_Packed;
+
+      check (laid_Out (the_Holds, the_Places, Size, Alignment, data_Size),    "a packed class which holds a plain structure, and a class which is none, is laid out");
+      check (    the_Places (2).First = 8   and the_Places (2).Size = 128
+             and the_Places (3).First = 192 and the_Places (3).Size = 128
+             and the_Places (4).First = 320 and the_Places (5).First = 328,   "the plain structure is packed, the class is aligned as its type is, and what follows it is packed");
+      check (Size = 448 and Alignment = 64,                                   "the class is aligned as the member which is not packed");
+      check (    Displacement (the_Holds, 2) = as_Storage
+             and Displacement (the_Holds, 3) = in_Place
+             and Displacement (the_Holds, 5) = Displaced,                     "the plain structure is storage, the class is in its place, and the number after it is displaced");
+
+      --  An alignment which is stated: it raises that of the class, and the size is a multiple of it.
+      --
+      add (the_Aligned, "c", Char);
+      add (the_Aligned, "i", Int);
+      the_Aligned.stated_Alignment_is (16);
+
+      check (laid_Out (the_Aligned, the_Places (1 .. 2), Size, Alignment, data_Size),   "a structure which an attribute aligns is laid out");
+      check (the_Places (2).First = 32 and Size = 128 and Alignment = 128,    "its members are where they were, and it is of sixteen bytes, aligned to sixteen");
+      check (needs_Layout (the_Aligned),                                      "it needs a clause, as GNAT would give it another size");
+
+      add (the_Lesser, "c", Char);
+      add (the_Lesser, "d", Double);
+      the_Lesser.stated_Alignment_is (2);
+
+      check (laid_Out (the_Lesser, the_Places (1 .. 2), Size, Alignment, data_Size),   "one which an attribute aligns to less than its members is laid out");
+      check (the_Places (2).First = 64 and Size = 128 and Alignment = 64,     "and is aligned as it was: the attribute raises an alignment, and lowers none");
+
+      add (the_Both, "c", Char);
+      add (the_Both, "l", Double);
+      add (the_Both, "i", Int);
+      the_Both.is_Packed;
+      the_Both.stated_Alignment_is (8);
+
+      check (laid_Out (the_Both, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure which is packed and aligned is laid out");
+      check (    the_Places (2).First = 8 and the_Places (3).First = 72
+             and Size = 128 and Alignment = 64,                               "its members are packed, and it is of a multiple of its alignment");
+
+      add (the_Paired, "c", Char);
+      add (the_Paired, "d", Double);
+      the_Paired.Packing_is (2);
+      the_Paired.stated_Alignment_is (8);
+
+      check (laid_Out (the_Paired, the_Places (1 .. 2), Size, Alignment, data_Size),   "one which a pragma packs and an attribute aligns is laid out");
+      check (the_Places (2).First = 16 and Size = 128 and Alignment = 64,     "its members by the pragma, and the structure by the attribute");
+
+      add (the_Twice, "c", Char);
+      add (the_Twice, "i", Int);
+      the_Twice.Packing_is (2);
+      the_Twice.is_Packed;
+
+      check (laid_Out (the_Twice, the_Places (1 .. 2), Size, Alignment, data_Size),   "one which a pragma packs to two bytes and an attribute packs is laid out");
+      check (the_Places (2).First = 8 and Size = 40 and Alignment = 8,        "by the attribute, which packs to one");
+
+      add (the_Bits, "c", Char);
+      add (the_Bits, "a", Int, Bits => 3);
+      add (the_Bits, "b", Int, Bits => 30);
+      add (the_Bits, "d", Char);
+      the_Bits.is_Packed;
+
+      check (laid_Out (the_Bits, the_Places (1 .. 4), Size, Alignment, data_Size),   "bit-fields which an attribute packs are laid out");
+      check (    the_Places (2).First = 8  and the_Places (3).First = 11
+             and the_Places (4).First = 48 and Size = 56 and Alignment = 8,   "each at the next bit, across the unit of its type");
+
+      add (the_Either, "c", Char);
+      add (the_Either, "l", Double);
+      the_Either.is_Union;
+      the_Either.is_Packed;
+
+      check (laid_Out (the_Either, the_Places (1 .. 2), Size, Alignment, data_Size),   "a union which an attribute packs is laid out");
+      check (Size = 64 and Alignment = 8 and needs_Layout (the_Either),       "it is aligned as a byte is, and needs a clause for that");
+
+      --  What is not followed.
+      --
+      add (the_Tabled, "c", Char);
+      add (the_Tabled, "l", Double);
+      the_Tabled.has_virtual_Members;
+      the_Tabled.is_Packed;
+
+      check (not laid_Out (the_Tabled, the_Places (1 .. 2), Size, Alignment, data_Size),   "a class with virtual functions which an attribute packs is not followed");
+      check (needs_Layout (the_Tabled) and is_Unsized (the_Tabled),           "and is no record which GNAT is left to lay out");
+
+      add (the_Wide, "c", Char);
+      the_Wide.has_virtual_Members;
+      the_Wide.stated_Alignment_is (16);
+
+      check (not laid_Out (the_Wide, the_Places (1 .. 1), Size, Alignment, data_Size),   "nor is one whose alignment an attribute states");
+      check (needs_Layout (the_Wide) and is_Unsized (the_Wide),               "which is not left to GNAT either");
+
+      add (the_Member, "c", Char);
+      add (the_Member, "d", Char);
+      add (the_Member, "e", Char);
+      the_Member.layout_is_not_Followed;
+
+      check (not laid_Out (the_Member, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure in which an attribute places a member is not laid out");
+      check (needs_Layout (the_Member) and is_Unsized (the_Member),           "and is one which C alone makes");
+   end attributed_classes;
+
    finish;
 end layout_Test;

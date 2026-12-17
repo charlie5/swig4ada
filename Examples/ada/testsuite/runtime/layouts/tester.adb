@@ -48,6 +48,23 @@ with
      layouts.Has_tabled,
      layouts.Tabled_8,
      layouts.Under_8,
+     layouts.At_packed,
+     layouts.At_leading,
+     layouts.At_class,
+     layouts.At_aligned,
+     layouts.At_aligned_8,
+     layouts.At_both,
+     layouts.At_derived,
+     layouts.At_made,
+     layouts.At_on_plain,
+     layouts.At_on,
+     layouts.At_holds,
+     layouts.At_text,
+     layouts.At_holder,
+     layouts.At_slot_double,
+     layouts.At_tabled,
+     layouts.At_refers,
+     layouts.At_member,
      layouts.Every,
      layouts.Lettered,
      layouts.Renamed,
@@ -808,6 +825,129 @@ begin
              and tabled_8_weighed (the_Tabled_8'unchecked_Access) = 5 + 60,
                                                                    "whose virtual function Ada and C++ both call");
    end packed_Classes;
+
+   --  The layout which an attribute states: 'packed', and 'aligned' or 'alignas'. (Until 2026-12-18 neither was read,
+   --  and '__attribute__' was a syntax error which ended the run.) 'packed' is of the members of a class alone.
+   --
+   attributed_Classes :
+   declare
+      the_Packed   : aliased  At_packed  .Item;
+      the_Leading  : aliased  At_leading .Item;
+      the_Class    : aliased  At_class   .Item := At_class.construct;
+      the_Both     : aliased  At_both    .Item;
+      the_Derived  : aliased  At_derived .Item := At_derived.construct;
+      the_On_plain : aliased  At_on_plain.Item;
+      the_On       : aliased  At_on      .Item;
+      the_Holds    : aliased  At_holds   .Item := At_holds.construct;
+      the_Text     : aliased  At_text    .Item := At_text.construct;
+      the_Holder   : aliased  At_holder  .Item;
+      the_Number   : aliased  interfaces.C.int := 41;
+      the_Tabled   : constant At_tabled  .Pointer := At_tabled.new_Item;
+      the_Refers   : constant At_refers  .Pointer := At_refers.new_Item (the_Number'unchecked_Access);
+      the_Member   : constant At_member  .Pointer := At_member.new_Item;
+   begin
+      at_packed_fill (the_Packed'unchecked_Access);
+      check (    At_packed.Item'Object_Size / 8 = Integer (at_size_of (1))
+             and At_packed.Item'Alignment       = Integer (at_alignment_of (1))
+             and at_size_of (1)                 = 13
+             and the_Packed.c = 'c' and the_Packed.l = 5_000_000_000 and the_Packed.i = 55,
+                                                                   "a class which an attribute packs is of the size of its members, and is read");
+      the_Packed.l := 5;
+      check (at_packed_sum (the_Packed'unchecked_Access) = Character'Pos ('c') + 5 + 55,
+                                                                   "and C++ reads what Ada writes");
+
+      the_Leading.c := 'a';
+      the_Leading.d := 2.5;
+      check (    At_leading.Item'Object_Size / 8 = Integer (at_size_of (2))
+             and At_leading.sum (the_Leading)    = Character'Pos ('a') + 2,
+                                                                   "one whose attribute follows its keyword, whose member function reads the object of Ada");
+      check (    At_class.Item'Object_Size / 8 = Integer (at_size_of (3))
+             and the_Class.c = 'c' and the_Class.l = 9,            "and one which C++ constructs in an object of Ada's");
+
+      --  An alignment, which 'alignas' or an attribute states, and both with a packing.
+      --
+      check (    At_aligned  .Item'Object_Size / 8 = Integer (at_size_of (4))
+             and At_aligned  .Item'Alignment       = Integer (at_alignment_of (4))
+             and At_aligned_8.Item'Object_Size / 8 = Integer (at_size_of (5))
+             and At_aligned_8.Item'Alignment       = Integer (at_alignment_of (5))
+             and at_alignment_of (4)               = 16,           "a class which 'alignas' or an attribute aligns is aligned so, and is of a multiple of it");
+
+      at_both_fill (the_Both'unchecked_Access);
+      check (    At_both.Item'Object_Size / 8 = Integer (at_size_of (6))
+             and At_both.Item'Alignment       = Integer (at_alignment_of (6))
+             and the_Both.l = 7_000_000_000 and the_Both.i = 77,   "one which is packed and aligned has its members packed");
+
+      --  G++ does not pack a base class, which a class that an attribute packs has where its type is aligned.
+      --
+      at_derived_fill (the_Derived'unchecked_Access);
+      check (    At_derived.Item'Object_Size / 8 = Integer (at_size_of (7))
+             and At_derived.Item'Alignment       = Integer (at_alignment_of (7))
+             and the_Derived.d = 'd' and the_Derived.i = 10
+             and At_derived.as_At_made (the_Derived).l = 1000,     "the base of a class which an attribute packs is not packed, and its members are in the tail of that base");
+      the_Derived.i := 11;
+      check (at_derived_sum (the_Derived'unchecked_Access) = 1000 + Character'Pos ('t') + Character'Pos ('d') + 11,
+                                                                   "and C++ reads what Ada writes");
+
+      at_on_plain_fill (the_On_plain'unchecked_Access);
+      check (    At_on_plain.Item'Object_Size / 8 = Integer (at_size_of (8))
+             and the_On_plain.At_plain.l = 2000 and the_On_plain.d = 'd' and the_On_plain.i = 20,
+                                                                   "one whose base is a plain structure has its members after the whole of it");
+
+      at_on_fill (the_On'unchecked_Access);
+      check (    At_on.Item'Object_Size / 8 = Integer (at_size_of (9))
+             and the_On.At_packed.l = 5_000_000_000 and the_On.after = 'a',
+                                                                   "and a class which is not packed is derived from one which is");
+
+      --  Nor does it pack a member which is a class that is no plain structure: one which C++ constructs, and a
+      --  string. The members after it are packed all the same.
+      --
+      at_holds_fill (the_Holds'unchecked_Access);
+      check (    At_holds.Item'Object_Size / 8 = Integer (at_size_of (10))
+             and At_holds.Item'Alignment       = Integer (at_alignment_of (10))
+             and the_Holds.m.l = 4000 and the_Holds.e = 'e' and the_Holds.after = 5000,
+                                                                   "a member which is a class that C++ constructs is not packed by the attribute of its class, and those after it are");
+      the_Holds.m.l   := 4;
+      the_Holds.after := 5;
+      check (at_holds_sum (the_Holds'unchecked_Access) = Character'Pos ('c') + 3000 + Character'Pos ('p') + 4 + Character'Pos ('m') + Character'Pos ('e') + 5,
+                                                                   "and C++ reads what Ada writes of both");
+
+      at_text_fill (the_Text'unchecked_Access);
+      check (    At_text.Item'Object_Size / 8 = Integer (at_size_of (11))
+             and the_Text.e = 'e' and the_Text.after = 6000,       "nor is a member which is a string");
+      the_Text.after := 6;
+      check (at_text_sum (the_Text'unchecked_Access) = Character'Pos ('c') + 4 + Character'Pos ('e') + 6,
+                                                                   "after which Ada writes a member");
+      At_text.destruct (the_Text);
+
+      at_holder_fill (the_Holder'unchecked_Access);
+      check (    At_holder.Item'Object_Size / 8 = Integer (at_size_of (12))
+             and At_holder.Item'Alignment       = Integer (at_alignment_of (12))
+             and the_Holder.p.l = 5_000_000_000 and the_Holder.a.i = 16 and the_Holder.d = 'd',
+                                                                   "a class holds a packed one and an aligned one, each where C++ has it");
+
+      check (At_slot_double.Item'Object_Size / 8 = Integer (at_size_of (13)),
+                                                                   "an instance of a template which an attribute packs is packed");
+
+      --  What is not followed, C++ makes: a class with virtual functions which an attribute packs (its pointer to
+      --  the table is packed too), one with a reference, which G++ does not pack, and one with a member which
+      --  'alignas' aligns.
+      --
+      check (at_size_of (14) = 17,                                 "a class with virtual functions which an attribute packs is no multiple of a pointer");
+      check (    at_tabled_weight (the_Tabled) = 3 + 4
+             and At_tabled.weight (the_Tabled) = 3 + 4,            "C++ makes one, and Ada calls its virtual function");
+      At_tabled.l (the_Tabled).all := 40;
+      check (at_tabled_weight (the_Tabled) = 3 + 40,               "and writes a member of it through a function of the wrapper");
+      At_tabled.delete (the_Tabled);
+
+      check (at_refers_sum (the_Refers) = Character'Pos ('c') + 41 + Character'Pos ('e'),
+                                                                   "a packed class with a reference is made by C++, with the reference which Ada gives");
+      At_refers.delete (the_Refers);
+
+      at_member_fill (the_Member);
+      check (String'(interfaces.C.Strings.Value (At_member.d (the_Member), 1)) = "d",
+                                                                   "as is one with a member which 'alignas' aligns");
+      At_member.delete (the_Member);
+   end attributed_Classes;
 
    finish;
 end Tester;

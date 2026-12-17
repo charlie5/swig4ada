@@ -656,5 +656,32 @@ begin
       Tagless_holder.destruct_0 (Tagless_holder.Item (the_Weigher));
    end pointers_and_references_to_an_Enumeration_with_no_Tag;
 
+   --  A number whose digits a single quote separates. (Until 2026-12-18 the quote was taken for the start of a
+   --  character constant, which has no end: an error which ended the run.)
+   --
+   separated_Digits :
+   declare
+      use type swig.unsigned_long_long;
+   begin
+      check (SEPARATED_MILLION = 1_000_000 and SEPARATED_HEX = 16#7fff_ffff# and SEPARATED_SUM = 3000,
+                                                             "a '#define' of a number with separators of its digits, of a hexadecimal one, and of an expression of them");
+      check (    separated_pi   = 16#243f_6a88_85a3_08d3#
+             and separated_pi   = separated_given
+             and separated_bits = 2#1010_1010#
+             and separated_real = 1234.5,                    "constants of such numbers have the values which C++ gives them");
+      check (    SEPARATED_MARK  = '''
+             and separated_quote = '''
+             and separated_digit = '1',                      "a character constant, of a single quote and of a digit, is still one");
+      check (    Separated'Enum_Rep (separated_low)  = 10
+             and Separated'Enum_Rep (separated_tick) = Character'Pos ('0')
+             and Separated'Enum_Rep (separated_high) = 20_000
+             and separated_number (separated_high)   = 20_000,
+                                                             "the literals of an enumeration, of numbers with separators and of a character");
+      check (    separated_scaled          = 10_000 + Character'Pos ('1')
+             and separated_scaled (5)      = 5      + Character'Pos ('1')
+             and separated_scaled (5, 'a') = 5      + Character'Pos ('a'),
+                                                             "and the default arguments of a function");
+   end separated_Digits;
+
    finish;
 end Tester;

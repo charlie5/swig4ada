@@ -628,3 +628,24 @@ inline int                  tagless_visit       (tagless_callback visit, const T
 {
   int sum = 0;   for (int i = 0; i < count; i++) sum += visit (list + i, Tagless_holder::choice_first);   return sum;
 }
+
+
+// A number whose digits a single quote separates (C++14: 1'000'000). Until 2026-12-18 the quote was taken for the start
+// of a character constant, which has no end: an error which ended the run. A character constant beside one is still one.
+
+#define SEPARATED_MILLION   1'000'000
+#define SEPARATED_HEX       0x7f'ff'ff'ff
+#define SEPARATED_SUM       (1'000 + 2'000)
+#define SEPARATED_MARK      '\''
+
+const unsigned long long    separated_pi      = 0x243f'6a88'85a3'08d3ULL;
+const int                   separated_bits    = 0b1010'1010;
+const double                separated_real    = 1'234.5;
+const char                  separated_quote   = '\'';
+const char                  separated_digit   = '1';
+
+enum Separated { separated_low = 1'0,   separated_tick = '0',   separated_high = 20'000 };
+
+inline long                 separated_scaled  (long by = 10'000, char mark = '1')               { return by + mark; }
+inline unsigned long long   separated_given   ()                                                { return separated_pi; }
+inline int                  separated_number  (Separated given)                                 { return (int) given; }
