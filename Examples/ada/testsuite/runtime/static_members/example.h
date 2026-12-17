@@ -1,5 +1,7 @@
 /* Static member variables of classes. */
 
+#include <limits>
+
 struct Point { int x;  int y; };
 
 class Counter {
@@ -137,4 +139,35 @@ protected:
   static int scaled (int a, int b)                                { return 2 * (a + b); }
 private:
   static int sum (int a, int b)                                   { return a + b; }
+};
+
+
+/* A constant member which has its value in its class, where the tool does not work that value out (a call of a
+   function, a member of a template of the library, the number of the arguments of a template), has it from the
+   wrapper. Nothing of this header uses one, so C++ gives none a symbol. (Until 2026-12-18 each was imported by its
+   own symbol, and a program which read one did not link.) */
+
+enum Grade { coarse, fine = 6 };
+
+constexpr int     twice_of (int n)     { return 2 * n; }
+constexpr Grade   finer    (Grade g)   { return g == coarse ? fine : coarse; }
+
+struct Quota
+{
+  static constexpr long     most    = (std::numeric_limits<int>::max) ();
+  static constexpr int      doubled = twice_of (21);
+  static constexpr double   ratio   = twice_of (3) / 4.0;
+  static constexpr bool     ready   = twice_of (1) == 2;
+  static constexpr char     letter  = (char) twice_of (33);
+  static constexpr Grade    grade   = finer (coarse);
+
+  int held;
+};
+
+template <class... Parts>
+struct Counted
+{
+  static const int parts = sizeof... (Parts);
+
+  int held;
 };

@@ -9,6 +9,8 @@ with
      static_members.Stamp,
      static_members.Token,
      static_members.Parser,
+     static_members.Quota,
+     static_members.Counted_3,
 
      interfaces.C.Strings,
      swig,
@@ -125,6 +127,24 @@ begin
       check (Parser.open_parse (5) = 4 and Parser.open_parse (5, 3) = 8,
                                                                     "and each form of one which is public, as before");
    end protected_static_functions;
+
+   --  A constant member whose value is not worked out has it from the wrapper. (Until 2026-12-18 it was imported by
+   --  its own symbol, which C++ gives it only where something uses it: this tester did not link.)
+   --
+   constant_Members_whose_Value_is_not_worked_out :
+   declare
+      use type interfaces.C.double,
+               interfaces.C.char,
+               swig.bool,
+               Grade;
+   begin
+      check (Quota.most = 2_147_483_647,                           "a constant member whose value is a member of a template of the library has it from the wrapper");
+      check (Quota.doubled = 42 and Quota.ratio = 1.5,             "and so has one whose value is a call of a function, of an 'int' and of a 'double'");
+      check (         Quota.ready  = swig.bool'Val (1)
+             and then Quota.letter = 'B'
+             and then Quota.grade  = fine,                         "one which is a truth value, a character and a literal of an enumeration");
+      check (Counted_3.parts = 3,                                  "and one of an instance of a template, which is the number of its arguments");
+   end constant_Members_whose_Value_is_not_worked_out;
 
    finish;
 end Tester;

@@ -1415,6 +1415,10 @@ that value, as C++ need give it no symbol.
 So is one which is a pointer to a string literal
 (<tt>static constexpr const char* name = "ring";</tt> is
 <tt>name : aliased constant interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("ring");</tt>).
+One whose value is not worked out
+(<tt>static constexpr long most = std::numeric_limits&lt;long&gt;::max ();</tt>) is a
+variable which has that value from the wrapper, as C++ may give the member no symbol: it
+is read as any variable is, and is not static in Ada.
 A static member of a template instance which is declared and never defined
 (<tt>template&lt;class T&gt; struct foo { static int test; };</tt>) is bound as any other,
 and a program which does not use it is linked all the same.
