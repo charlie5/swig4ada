@@ -42,6 +42,18 @@ is
    -- (*clone) (struct Ops**); }' has a member of the type of that package), which 'leads_to' does not follow, as it
    -- asks of the packages of classes alone.
 
+   function structure_which_leads_back (the_Type : in ada_Type.view;
+                                        To       : in ada_Package.view) return ada_Type.view;
+   --
+   -- The structure which a type points to, where the type is a typedef of a pointer to a structure ('typedef struct
+   -- _WidgetClassRec *WidgetClass;') and that structure holds a type of the package 'To' ('holds_a_Type_of'), and
+   -- null otherwise. The package of a pointer to a function asks it of each type which its profile names ('typedef
+   -- void (*ClassProc) (WidgetClass);', where a structure which '_WidgetClassRec' holds has a member that is a
+   -- 'ClassProc'). The typedef is a subtype of the pointer type of the structure, declared in a package of its own,
+   -- which so needs the whole of the package of the structure, as that one needs the whole of the package which
+   -- asks: a profile which named the typedef would close a ring of three, so it names the structure, through a
+   -- limited view of its package.
+
    function leads_to (Self : in out Item;   From : in ada_Package.view;
                                             To   : in ada_Package.view) return Boolean;
    --

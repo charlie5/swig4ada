@@ -312,6 +312,37 @@ is
 
 
 
+   function structure_which_leads_back (the_Type : in ada_Type.view;
+                                        To       : in ada_Package.view) return ada_Type.view
+   is
+      package Pointers renames ada_Type.elementary.an_access.to_Type;
+   begin
+      if        the_Type = null
+        or else the_Type.all not in ada_Type.a_subType.item'Class
+        or else the_Type.resolved_Type = null
+        or else the_Type.resolved_Type.all not in Pointers.item'Class
+      then
+         return null;
+      end if;
+
+      declare
+         the_Pointed : constant ada_Type.view := Pointers.view (the_Type.resolved_Type).accessed_Type;
+      begin
+         if         the_Pointed /= null
+           and then the_Pointed.all in ada_Type.composite.a_record.item'Class
+           and then the_Pointed.declaration_Package /= null
+           and then ada_Package.view (the_Pointed.declaration_Package) /= To
+           and then holds_a_Type_of (ada_Package.view (the_Pointed.declaration_Package), To)
+         then
+            return the_Pointed;
+         end if;
+      end;
+
+      return null;
+   end structure_which_leads_back;
+
+
+
    function leads_to (Self : in out Item;   From : in ada_Package.view;
                                             To   : in ada_Package.view) return Boolean
    is

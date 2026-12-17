@@ -2780,6 +2780,37 @@ is
                      with_of_interfaces_c_Required := True;     -- For class array index type.
                   end;
 
+               elsif the_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
+               then
+                  --  A pointer to a function needs the package of each type which its profile names. A typedef of a
+                  --  pointer to a structure ('typedef struct _WidgetClassRec *WidgetClass;', which 'typedef void
+                  --  (*ClassProc) (WidgetClass);' takes) is a subtype of the pointer type of the structure, in a package
+                  --  of its own, which needs the whole of the package of the structure. Where the structure holds a
+                  --  member of the type of this package, itself or within a structure which it holds ('CoreClassPart',
+                  --  with a 'ClassProc', which '_WidgetClassRec' has a member of), it needs the whole of this one in
+                  --  turn, and the packages cannot each 'with' the next. The profile then names the structure, through
+                  --  a limited view of its package ('arg_1 : access foo.a_WidgetClassRec.Item'), as it does where the
+                  --  pointer is written with no typedef, and the package of the typedef is not asked for. (Until
+                  --  2026-12-17 the typedef was named, and no spec of the ring compiled: 'circular unit dependency'.
+                  --  Found by the class records of Xt: 'WidgetClass', 'XtWidgetClassProc' and 'CoreClassPart'.)
+                  --
+                  for each_Type of the_Type.context_required_Types
+                  loop
+                     declare
+                        the_Structure : constant ada_Type.view
+                          := ada_Dependence.structure_which_leads_back (each_Type, To => ada_Package.view (the_Package));
+                     begin
+                        if the_Structure /= null
+                        then
+                           the_Context.add (the_Structure,
+                                            is_access => True,
+                                            in_a_Ring => True);
+                        else
+                           the_Context.add (each_Type);
+                        end if;
+                     end;
+                  end loop;
+
                else
                   the_Context.add (the_Type.context_required_Types);
                end if;

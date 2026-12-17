@@ -69,13 +69,17 @@ is
       use ada_Type;
 
       function as_an_Access (the_Type : in ada_Type.view) return ada_Type.view
+      --
+      --  The pointer type which a type is, itself or through its typedefs: the pointer type of a structure is a subtype
+      --  of the pointer which is instantiated for it, and a typedef of that ('typedef struct _WidgetRec *Widget;') a
+      --  subtype of that subtype. (Until 2026-12-17 one subtype alone was seen through, so a pointer to such a typedef
+      --  was taken for no pointer to a pointer.)
+      --
       is (if    the_Type = null
           then  null
-          elsif the_Type.all in ada_type.elementary.an_access.to_type.item'Class
-          then  the_Type
-          elsif          the_Type.all                          in ada_type.a_subType.item'Class
-                and then subType_view (the_Type).base_Type.all in ada_type.elementary.an_access.to_type.item'Class
-          then  subType_view (the_Type).base_Type
+          elsif          the_Type.resolved_Type /= null
+                and then the_Type.resolved_Type.all in ada_type.elementary.an_access.to_type.item'Class
+          then  the_Type.resolved_Type
           else  null);
 
       the_Access : constant ada_Type.view := as_an_Access (the_Type);
