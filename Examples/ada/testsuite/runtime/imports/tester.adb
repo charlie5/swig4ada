@@ -1,6 +1,9 @@
 with
      imports.Binding,
      imports.Horse,
+     imports.Logged,
+     imports.Gauge,
+     imports.Dial,
      imports.Horse.Guards,
      imports.Vec3,
      imports.More,
@@ -323,6 +326,34 @@ begin
       check (int (spanned) = spanned_by_default,           "the defaults of a function, of both typedefs, are what C++ passes");
       check (int (spanned (and_by => 4)) = 0,              "of which one may be given");
    end numbers_below_Zero_of_typedefs_of_the_imported_Module;
+
+   --  A header which is imported with no module name has no binding of its own: its types are bound with this module,
+   --  each in full. (Until 2026-12-18 a structure of it had no member, an enumeration no literal and a class no
+   --  function: 'Logged' failed its check of layout in the wrapper, and 'Dial' overrode nothing.)
+   --
+   Types_of_a_File_which_is_imported_with_no_Module_name :
+   declare
+      use type interfaces.C.long;
+
+      the_Logged : aliased Logged.Item := (mark    => 'm',
+                                           reading => (unit => 'u', value => 1_000),
+                                           scale   => imports.scale_high,
+                                           after   => 9);
+      the_Gauge  : aliased Gauge.Item := Gauge.construct;
+      the_Dial   : aliased Dial .Item := Dial .construct;
+   begin
+      check (logged_sum (the_Logged'unchecked_Access) = character'Pos ('m') + character'Pos ('u') + 1_000 + 7 + 9,
+                                                           "a structure and an enumeration of a file which is imported with no module name have their members and literals");
+      check (         Gauge.shown (the_Gauge'Access)       = 5
+             and then shown_by (the_Gauge'unchecked_Access) = 5,
+                                                           "a class of such a file has its members and its functions");
+      the_Dial.level := 6;
+      check (         Dial.shown (the_Dial'Access)         = 60
+             and then shown_by (the_Dial'unchecked_Access) = 60,
+                                                           "and a class of this module which is derived from it overrides them");
+      Dial .destruct_0 (the_Dial);
+      Gauge.destruct_0 (the_Gauge);
+   end Types_of_a_File_which_is_imported_with_no_Module_name;
 
    finish;
 end Tester;

@@ -1,6 +1,7 @@
 /* The module which imports: it uses the types of the other module, and derives from one of its classes. */
 
 #include "base.h"
+#include "plain.h"
 
 class Horse : public Animal {
 public:
@@ -141,3 +142,20 @@ inline int  value_of_a_span_back  ()        { return (int) a_span_back; }
 inline int  value_of_a_notch_down ()        { return (int) a_notch_down; }
 inline int  one_of_spans_back     (int i)   { return (int) spans_back [i]; }
 inline int  spanned_by_default    ()        { return (int) spanned (); }
+
+
+/* What uses the types of a header which is imported with no module name: a structure which holds one of its structures
+   and one of its enumerations by value, and a class which is derived from one of its classes. (Until 2026-12-18 such a
+   structure was bound with no member and such an enumeration with no literal, so 'Logged' failed its check of layout
+   in the wrapper, and the class was bound with no function, so 'Dial' overrode nothing.) */
+
+struct Logged { char mark;   Reading reading;   Scale scale;   int after; };
+
+class Dial : public Gauge
+{
+public:
+  int shown () const override       { return level * 10; }
+};
+
+inline long logged_sum (const Logged& l)     { return l.mark + l.reading.unit + l.reading.value + (long) l.scale + l.after; }
+inline int  shown_by   (const Gauge& g)      { return g.shown (); }

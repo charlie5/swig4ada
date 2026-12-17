@@ -2664,8 +2664,11 @@ module's; a static constant with a value is a constant of the importing module.
 A constructor or a destructor which is added so is left out, with warning 861: add it in the
 module of the class, or bind a function which returns the object.
 A file which is imported with no module name (<tt>%import "shapes.h"</tt>) has no binding
-of its own: its types, and its classes with no member, are bound with the module which
-imports it.
+of its own, so its types are bound with the module which imports it, each in full: a
+structure with its members, an enumeration with its literals, and a class with its
+constructors and its functions, which a class of the module may be derived from.
+Its functions, variables and constants of no class are not bound; the wrapper must see
+the file, as the header of the module does where it includes it.
 </p>
 
 <H2><a name="Ada_warnings">41.10 Warnings</a></H2>

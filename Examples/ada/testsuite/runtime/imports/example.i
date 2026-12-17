@@ -10,6 +10,10 @@
 
 %import "base.i"
 
+/* A header which is imported with no module name: its types are bound with this module, in full. */
+
+%import "plain.h"
+
 %feature ("compactdefaultargs") spanned;     // Whose defaults are then those of its parameters in Ada.
 
 %{
