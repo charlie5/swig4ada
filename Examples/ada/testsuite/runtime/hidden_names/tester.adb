@@ -13,6 +13,11 @@ with
      hidden_names.span,
      hidden_names.Holder,
      hidden_names.Tinted,
+     hidden_names.scale,
+     hidden_names.depth,
+     hidden_names.rate,
+     hidden_names.Works,
+     hidden_names.Piece,
      hidden_names.Pointers,
 
      Counters,
@@ -212,6 +217,38 @@ begin
       check (tint_of (the_Tinted'unchecked_Access) = 1000 + 400 + 70 + 6,
                                                                     "which C++ reads as Ada writes it");
    end a_Member_of_the_Name_of_the_Tag_of_its_Type;
+
+   Templates_of_Functions_which_hide_a_Type :
+   declare
+      use type hidden_names.grade;
+
+      the_Scale : aliased hidden_names.scale.Item := scale_made (4);
+      the_Depth : aliased hidden_names.depth.Item := (fathoms => 10);
+      the_Rate  : aliased hidden_names.rate.Item  := (per_cent => 2.5);
+      the_Works : aliased Works.Item              := Works.construct;
+   begin
+      --  'struct scale' and two templates 'scale': the structure is named with its keyword in the wrapper, and each
+      --  instance of either template is a function of the name which the interface file gives it.
+      --
+      check (         the_Scale.factor = 4
+             and then factor_of (the_Scale'unchecked_Access) = 4,   "a structure whose name a template of a function hides is returned by value and given by a reference");
+      check (         scale_int (21)           = 42
+             and then scale_double (1.5)       = 3.0
+             and then scale_int_double (4, 2.5) = 10,               "and the instances of that template, and of one which is overloaded with it, are bound");
+
+      check (         deepen (the_Depth'unchecked_Access, 5) = 15
+             and then the_Depth.fathoms                      = 15
+             and then depth_long (41)                        = 42,  "so it is where the template is declared ahead of the structure");
+
+      check (         upgraded (hidden_names.low) = hidden_names.high
+             and then grade_int (14)              = 42,             "with an enumeration and a template of its name");
+
+      check (         per_cent_of (the_Rate'unchecked_Access) = 2.5
+             and then rate_int (40)                           = 44, "with a structure and a template of a namespace");
+
+      check (         Works.made (the_Works, 6).size  = 7
+             and then Works.Piece_int (the_Works, 41) = 42,         "and with a structure and a member template of a class");
+   end Templates_of_Functions_which_hide_a_Type;
 
    finish;
 end Tester;

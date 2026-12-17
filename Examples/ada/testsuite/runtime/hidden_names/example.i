@@ -15,3 +15,14 @@
 // file adds to the instance names the structure too.
 
 %template (Points) std::vector<point>;
+
+// Instances of the templates of functions which hide a type of their name.
+
+%template (scale_int)        scale<int>;
+%template (scale_double)     scale<double>;
+%template (scale_int_double) scale<int, double>;
+%template (depth_long)       depth<long>;
+%template (grade_int)        grade<int>;
+%template (rate_int)         trade::rate<int>;
+
+%extend Works { %template (Piece_int) Piece<int>; }

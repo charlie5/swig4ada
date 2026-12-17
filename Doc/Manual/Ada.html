@@ -1354,7 +1354,10 @@ warning 861, though a class has declared a type of its name: that type is not it
 <p>
 A class may have the name of a function, a variable or a member of its scope, as C has
 <tt>struct stat</tt> beside the function <tt>stat</tt>, and as a class has a member
-<tt>struct Data Data;</tt> of a structure which it declares.
+<tt>struct Data Data;</tt> of a structure which it declares; and it may have the name of
+a template of a function (<tt>template &lt;class T&gt; T scale (T value);</tt> beside
+<tt>struct scale</tt>), of which each instance is a function of the name that
+<tt>%template</tt> gives it.
 C++ takes the name alone for that declaration, and names the class by its keyword; so
 does the wrapper, and the class is bound as any other is. So is an enumeration.
 </p>
@@ -1372,8 +1375,7 @@ it names each from its package (<tt>shapes.stat.Item</tt>,
 <tt>shapes.Binding.stat (...)</tt>).
 (SWIG keeps the first of two such declarations and leaves the second out, with warning
 302, as each of its other languages has one name space; the Ada module binds both.
-An enumerator which has the name of a structure is still left out so, and so is a
-template of a function which has the name of a class.)
+An enumerator which has the name of a structure is still left out so.)
 </p>
 
 <p>

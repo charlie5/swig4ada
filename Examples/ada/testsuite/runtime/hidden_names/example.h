@@ -177,3 +177,50 @@ struct Tinted
 
 inline void tint    (Tinted& t)         { t.shade = Tinted::light;  t.letter = 't';  t.inner.a = 4;  t.inner.b = 3;  t.last = 6; }
 inline int  tint_of (const Tinted& t)   { return (int) t.shade * 1000 + t.inner.a * 100 + t.inner.b * 10 + t.last; }
+
+
+/* A template of a function hides a structure or an enumeration of its name as a function does, whichever of the two
+   is declared first, and so do two templates which are overloaded. (Until 2026-12-18 the core gave the later of the
+   two no symbol, with warning 302. A structure which is declared first was named alone in the wrapper, which did not
+   compile, and no instance of the template could be named: "No matching function template" ended the run. One which
+   is declared after its template was not bound.) */
+
+struct scale { int factor; };
+
+template <class T>          T   scale (T value)          { return value * 2; }
+template <class T, class U> int scale (T value, U by)    { return (int) (value * by); }
+
+inline int          factor_of  (const struct scale& s)   { return s.factor; }
+inline struct scale scale_made (int factor)              { struct scale s;  s.factor = factor;  return s; }
+
+template <class T> int depth (T value)                   { return (int) value + 1; }     // Declared ahead of its structure.
+
+struct depth { int fathoms; };
+
+inline int deepen (struct depth* d, int by)              { d->fathoms += by;  return d->fathoms; }
+
+enum grade { low, high };                                                                // An enumeration,
+
+template <class T> int grade (T value)                   { return (int) value * 3; }
+
+inline enum grade upgraded (enum grade g)                { return g == low ? high : low; }
+
+namespace trade                                                                          // a structure of a namespace,
+{
+  struct rate { double per_cent; };
+
+  template <class T> T rate (T amount)                   { return amount + amount / 10; }
+
+  inline double per_cent_of (const struct rate& r)       { return r.per_cent; }
+}
+
+struct Works                                                                             // and one of a class.
+{
+  struct Piece { int size; };
+
+  template <class T> int Piece (T value) const           { return (int) value + bias; }
+
+  struct Piece made (int size) const                     { struct Piece p;  p.size = size + bias;  return p; }
+
+  int bias = 1;
+};
