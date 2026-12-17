@@ -125,6 +125,103 @@ static void swig4ada_number_member(Node *member) {
   }
 }
 
+/* swig4ada: a nested class with no name is numbered among those of its outer class, in the order of their declaration
+   ("unnamed_nested:number"), whether it is kept for the language module or left to the core, which names one of C
+   that a member declares: a module names one which no member declares by its number, and the number is then the
+   same in C as in C++, where each of them is kept. */
+static int swig4ada_next_unnamed(void) {
+  int number = GetInt(currentOuterClass, "ada:unnamed") + 1;
+  SetInt(currentOuterClass, "ada:unnamed", number);
+  return number;
+}
+
+/* swig4ada: in C, a structure or a union with no name which a member declares ('struct { short lo, hi; } parts;') is
+   left in the tree with its declarators after it, for the core to name. One which is among the members of a class
+   that is kept for the language module ('union { struct { short lo, hi; } parts; int whole; };', with no name and no
+   member which declares it, see below) is not in the tree, so the core does not come to name it: it is kept on the
+   node of that class in its turn, in the form which C++ has it in ("unnamed_nested", with the names and declarators
+   of its members, its line and its place), in the order of the declarations, and those within it likewise. An
+   enumeration which is declared within such a structure is of no scope in C: it is moved to the class which keeps the
+   structure, from which 'swig4ada_enumerations_of' takes it. */
+static void swig4ada_keep_unnamed_members(Node *outer) {
+  Node *c = firstChild(outer);
+  while (c) {
+    Node *next = nextSibling(c);
+    if (Equal(nodeType(c), "class") && Getattr(c, "nested:unnamed")) {
+      List *kept = Getattr(outer, "unnamed_nested");
+      List *declared = NewList();
+      String *line = NewStringf("%d", Getline(c));
+      int place = GetInt(c, "ada:member");
+      int at = 0;
+      if (!kept) {
+	kept = NewList();
+	Setattr(outer, "unnamed_nested", kept);
+	Delete(kept);
+	kept = Getattr(outer, "unnamed_nested");
+      }
+      while (next && Getattr(next, "nested:unnamedtype") == c) {
+	Node *d = next;
+	String *decl = Getattr(d, "decl");
+	String *member = decl ? NewStringf("%s|%s", Getattr(d, "name"), decl) : NewStringf("%s|", Getattr(d, "name"));
+	Append(declared, member);
+	Delete(member);
+	next = nextSibling(d);
+	removeNode(d);
+      }
+      Setattr(c, "unnamed_nested:members", declared);
+      Setattr(c, "unnamed_nested:line", line);
+      SetInt(c, "unnamed_nested:member", place);
+      Delattr(c, "nested:unnamed");
+      Delete(declared);
+      Delete(line);
+      removeNode(c);
+      swig4ada_keep_unnamed_members(c);
+      {
+	Node *e = firstChild(c);
+	while (e) {
+	  Node *after = nextSibling(e);
+	  if (Equal(nodeType(e), "enum")) {
+	    removeNode(e);
+	    appendChild(outer, e);
+	  }
+	  e = after;
+	}
+      }
+      while (at < Len(kept) && GetInt(Getitem(kept, at), "unnamed_nested:member") < place) {
+	at++;
+      }
+      Insert(kept, at, c);
+    }
+    c = next;
+  }
+}
+
+/* swig4ada: the enumerations which are declared within a class of C that is kept for the language module, taken out
+   of it, as a list of siblings: they are handed to the outer class, as its members were, so that the core and the
+   module meet them as they do one which is declared within a structure that has a name. */
+static Node *swig4ada_enumerations_of(Node *kept) {
+  Node *first = 0;
+  Node *last = 0;
+  Node *c = firstChild(kept);
+  while (c) {
+    Node *next = nextSibling(c);
+    if (Equal(nodeType(c), "enum")) {
+      removeNode(c);
+      Delattr(c, "sym:name");      /* It is entered again, in the scope of the outer class, where a member of its type seeks it. */
+      Delattr(c, "sym:symtab");
+      if (last) {
+	set_nextSibling(last, c);
+	set_previousSibling(c, last);
+      } else {
+	first = c;
+      }
+      last = c;
+    }
+    c = next;
+  }
+  return first;
+}
+
 /* -----------------------------------------------------------------------------
  *                            Doxygen Comment Globals
  * ----------------------------------------------------------------------------- */
@@ -4924,9 +5021,18 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       /* swig4ada: a class with no name is dealt with here whether or not nested classes are flattened, as flattening
 		  loses the members which are declared with it, and takes the members of an anonymous union for members of the
 		  outer class. A typedef of such a class gives it a name, and is still flattened. */
-	       if (cparse_cplusplus && currentOuterClass && (ignore_nested_classes || cparse_keep_unnamed_nested)
-		   && (!(GetFlag($$, "feature:flatnested") || cparse_keep_unnamed_nested) || !($storage_class && Equal($storage_class, "typedef")))) {
+	       /* swig4ada: so it is in C too, of one which no member declares ('union { long count; int parts[2]; };' within
+		  a structure), for a language module which keeps them: its members were handed to the outer class one after
+		  another, as those of an anonymous structure, where those of a union lie upon each other, and a structure
+		  within a union or with padding of its own is no better served. One which a member declares is left to the
+		  core, which names it. */
+	       if (currentOuterClass
+		   && (cparse_cplusplus
+		       ? (ignore_nested_classes || cparse_keep_unnamed_nested)
+			 && (!(GetFlag($$, "feature:flatnested") || cparse_keep_unnamed_nested) || !($storage_class && Equal($storage_class, "typedef")))
+		       : cparse_keep_unnamed_nested && !n)) {
 		 String *name;
+		 Node *enumerations = 0;     /* swig4ada: those of a class of C, which are handed on. */
 		 /* swig4ada: the class is kept on the node of the outer class, with its members and the names of the members
 		    which are declared with it, for a language module which lays the outer class out itself. */
 		 {
@@ -4950,13 +5056,26 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   Setattr($$, "unnamed_nested:members", declared);
 		   Setattr($$, "unnamed_nested:line", line);
 		   SetInt($$, "unnamed_nested:member", swig4ada_next_member());     /* swig4ada: its place among the members. */
+		   SetInt($$, "unnamed_nested:number", swig4ada_next_unnamed());
+		   Setattr($$, "symtab", Swig_symbol_current());     /* swig4ada: its scope, in which a class within it seeks the types of its members. */
 		   Delete(declared);
 		   Delete(line);
 		   appendChild($$, $cpp_members);
+		   if (!cparse_cplusplus) {
+		     swig4ada_keep_unnamed_members($$);     /* swig4ada: those within it which a member declares. */
+		     enumerations = swig4ada_enumerations_of($$);
+		   }
 		   Append(kept, $$);
 		 }
 		 name = n ? Copy(Getattr(n, "name")) : 0;
 		 $$ = nested_forward_declaration($storage_class, $cpptype, 0, name, n);
+		 if (enumerations) {
+		   Swig_symbol_setscope(cscope);
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(0);
+		   add_symbols(enumerations);
+		   $$ = enumerations;
+		 }
 	       } else if (n) {
 	         appendSibling($$,n);
 		 /* If a proper typedef name was given, we'll use it to set the scope name */
@@ -5007,6 +5126,8 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   Delete(scpname);
 		 } else { /* no suitable name was found for a struct */
 		   Setattr($$, "nested:unnamed", Getattr(n, "name")); /* save the name of the first declarator for later use in name generation*/
+		   if (currentOuterClass)
+		     SetInt($$, "unnamed_nested:number", swig4ada_next_unnamed());     /* swig4ada */
 		   while (n) { /* attach unnamed struct to the declarators, so that they would receive proper type later*/
 		     Setattr(n, "nested:unnamedtype", $$);
 		     Setattr(n, "storage", $storage_class);

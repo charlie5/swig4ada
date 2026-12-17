@@ -393,12 +393,11 @@ is
    is
    begin
       --  A member whose type is a nested class with no name (which the core leaves out) changes the layout of the
-      --  class in a way which is not followed here. The parser notes it. (A base class which is inherited virtually
-      --  is warned of by the prune step, where it is not followed.)
+      --  class in a way which is not followed here, where the parser has not kept the class. The parser notes it. (A
+      --  base class which is inherited virtually is warned of by the prune step, where it is not followed.)
       --
       if         Attribute (the_Node, "has_unnamed_member") /= ""
-        and then (        get_Attribute (the_Node, "unnamed_nested") = null
-                  or else not Self.in_cpp_Mode)
+        and then get_Attribute (the_Node, "unnamed_nested") = null
       then
          warn (Layout, "The class '" & class_Name & "' has a nested class or union with no name, whose members are left out."
                      & " The layout of its record does not match that of the class.");
@@ -709,12 +708,10 @@ begin
    name_it_for_the_layout_Checks;
    note_whether_it_is_a_plain_Structure;
 
-   if Self.in_cpp_Mode
-   then
-      bind_unnamed_nested_Classes (Self, the_Node,
-                                   outer_Name => class_Name,
-                                   cpp_Name   => +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name")))));
-   end if;
+   bind_unnamed_nested_Classes (Self, the_Node,
+                                outer_Name => class_Name,
+                                cpp_Name   => (if Self.in_cpp_Mode then +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name"))))
+                                                                   else ""));     -- C has no name for the type of a member.
 
    Self.c_class_Stack    .append (new_C_Class);
    Self.c_namespace_Stack.append (new_C_Class.nameSpace.all'Access);

@@ -11,8 +11,9 @@ procedure add_hidden_Members (Self : access Item;   Before : in Node_Pointer;   
 --    - A member variable which the interface file ignores ('%ignore Sensor::state;'). It becomes a component
 --      named '<member>_storage', as without it every member which follows would be out of place.
 --
---    - A member whose type is a nested class or union with no name, and the members of an anonymous union,
---      in C++ (see 'bind_unnamed_nested_Classes'). It becomes a component of the class made for that type.
+--    - A member whose type is a nested class or union with no name, in C++, and the members of an anonymous union
+--      or structure, in C too (see 'bind_unnamed_nested_Classes'). It becomes a component of the class made for
+--      that type.
 --
 --  Those of the class which come before the given member (or all of them, when it is null), and are not yet
 --  components, are added to the current class. 'of_Class' is the node of that class, where the core does not
@@ -43,6 +44,7 @@ is
          Width    : unbounded_String;
          the_Type : unbounded_String;
          Index    : Natural := 0;
+         Number   : unbounded_String;        -- Of a nested class with no name, among those of its class ('unnamed_Number').
       end record;
 
    package hidden_Vectors is new ada.Containers.Vectors (Positive, hidden_Member);
@@ -229,6 +231,7 @@ begin
                                       Place    => the_Place,
                                       the_Node => the_Node,
                                       Index    => Natural (i),
+                                      Number   => +unnamed_Number (the_Node, i),
                                       others   => <>));
                end if;
             end;
@@ -278,7 +281,7 @@ begin
 
                elsif DohLen (the_Declared) = 0
                then   -- An anonymous union or structure, whose members C++ takes as members of the outer class.
-                  new_Variable := c_Variable.new_c_Variable (+("anonymous_" & ada.Strings.fixed.Trim (Natural'Image (the_Member.Index), ada.Strings.Left)),
+                  new_Variable := c_Variable.new_c_Variable ("anonymous_" & the_Member.Number,
                                                              Self.name_Map_of_c_type.Element (+the_type_Name));
                   Self.current_c_Class.add_Component (new_Variable);
                else

@@ -3949,6 +3949,17 @@ is
 
 
 
+   function unnamed_Number (the_Nested : in Node_Pointer;   Index : in C.int) return String
+   --
+   --  The number of a nested class with no name among those of its outer class, by which one that no member declares
+   --  is named ('anonymous_<n>'): the parser's, which counts those of C that the core names too, so that the number is
+   --  the same in C as in C++, or else its place among those which are kept.
+   --
+   is (if Attribute (the_Nested, "unnamed_nested:number") /= "" then Attribute (the_Nested, "unnamed_nested:number")
+                                                                 else ada.Strings.fixed.Trim (C.int'Image (Index), ada.Strings.Left));
+
+
+
    procedure bind_unnamed_nested_Classes (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String)
    --
    --  A nested class or union with no name ('union { long l; double d; } val;') is left out by the core, in C++, and its
@@ -3956,6 +3967,11 @@ is
    --  declared with it. Each is given a class of its own, named '<outer>_<member>' as the core names one in C (or
    --  '<outer>_anonymous_<n>', where no member is declared with it, as for an anonymous union), whose name is noted
    --  on its node for 'add_hidden_Members', which gives the outer class its members.
+   --
+   --  In C the core names one which a member declares, and hands it on as a class. One which no member declares is
+   --  kept by the parser as in C++, with those within it (since 2026-12-17: its members were handed on as members of
+   --  the outer class, one after another, which they are not where it is a union, or is within one, or has padding
+   --  of its own).
    --
    --  This is called before the outer class is made the current class, so that the new class is declared beside it.
    --
@@ -3978,7 +3994,7 @@ is
                first_Member : constant String       := (if DohLen (the_Declared) > 0 then +DohGetitem (the_Declared, 0) else "");
                member_Name  : constant String       := (if first_Member = "" then ""
                                                         else first_Member (first_Member'First .. ada.Strings.fixed.Index (first_Member, "|") - 1));
-               the_Name     : constant String       := (if member_Name = "" then outer_Name & "_anonymous_" & ada.Strings.fixed.Trim (C.int'Image (i), ada.Strings.Left)
+               the_Name     : constant String       := (if member_Name = "" then outer_Name & "_anonymous_" & unnamed_Number (the_Node, i)
                                                                             else outer_Name & "_" & member_Name);
                the_cpp_Name : constant String       := (if member_Name = "" or else cpp_Name = "" then ""
                                                         else "decltype (" & cpp_Name & "::" & member_Name & ")");
@@ -4013,8 +4029,9 @@ is
                      end if;
                   end if;
 
-                  --  Its members, with those of the classes with no name which are nested in it. (They are added in the order
-                  --  of their declarations, with any of the latter after the member variables: a union is unaffected by this.)
+                  --  Its members, with those of the classes with no name which are nested in it, in the order of their
+                  --  declarations. (Until 2026-12-17 the latter came after the member variables, whatever their places:
+                  --  'struct { union { char c; int i; } u; short s; } inner;' had 's' ahead of 'u'.)
                   --
                   Self.c_class_Stack.append (new_c_Class);
 
@@ -4035,6 +4052,7 @@ is
                               the_Member.member_Name := +Attribute (the_Child, "name");
                            end if;
 
+                           add_hidden_Members (Self, before => the_Child, of_Class => the_Node);     -- Those which come before it.
                            new_c_Class.add_Component (the_Member);
                         end;
                      end if;
