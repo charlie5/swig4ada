@@ -553,3 +553,69 @@ inline int   size_of_units   ()                    { return (int) sizeof (Units)
 
 inline int   size_of_renamed ()                    { return (int) sizeof (Renamed); }
 inline long  renamed_sum     (const Renamed* r)    { return (long) r->u + r->v [0] + r->v [1] + (long) (r->big * 2) + (long) r->w + (long) r->p + r->l; }
+
+
+/* A class with a member which is a constant, and which the class gives no value, has no default constructor: C++
+   deletes the one which it would make, as it does for a member which is a reference. So it is with an array of
+   constants, of any length and of none, and with a constant by a typedef. (Until 2026-12-18 the tool saw a constant
+   with no declarator alone, and by the text of its type: the wrapper of each of the first seven classes below called
+   the default constructor, and did not compile. And a typedef of a constant type which a class declares, and a
+   constant with a value in braces, were each taken for such a member, so that 'Braced' and 'Scoped' had no
+   constructor. Found by the swig4ada GUI in upb, whose 'upb_SizePrefixString' ends in 'const char data [];' and
+   stopped 64 drafts.) */
+
+#include <cstdlib>
+#include <cstring>
+
+typedef struct             { size_t size;   const char data []; } Prefixed;                  /* As upb has it: an array of no length. */
+struct Sealed              { const int k [3];   int v; };                                     /* One with a length, */
+struct Gridded             { const short g [2][2];   char after; };                           /* and of two dimensions. */
+typedef const int          fixed_t;
+struct By_typedef          { fixed_t t;   fixed_t row [2];   int v; };                        /* A constant by a typedef, */
+typedef const char         label_t [4];
+struct By_array_typedef    { label_t label;   int v; };                                       /* and an array of constants by one. */
+enum Tone                  { dull = 1, vivid = 6 };
+struct Toned               { const Tone tones [2];   Tone last; };                            /* Constants of an enumeration, */
+struct Titled              { const char* const titles [2];   int count; };                    /* and constant pointers. */
+
+struct Braced              { const int j {5};   const int k [2] = { 6, 7 };   int v = 8; };   /* Each constant has a value: C++ makes the constructor. */
+struct Scoped              { typedef const int ci;   int v = 9; };                            /* A typedef is no member, */
+struct Aimed               { const char* names [2];   int count = 2; };                       /* and a pointer to a constant is no constant. */
+
+inline const Prefixed*   prefixed_made    (const char* text)
+{
+  size_t    length = strlen (text);
+  Prefixed* made   = (Prefixed*) malloc (sizeof (Prefixed) + length + 1);
+
+  made->size = length;
+  memcpy ((char*) made->data, text, length + 1);
+  return made;
+}
+
+inline void              prefixed_freed   (const Prefixed* p)             { free ((void*) p); }
+inline int               prefixed_char    (const Prefixed* p, int at)     { return p->data [at]; }
+inline int               prefixed_place   ()                              { return (int) offsetof (Prefixed, data); }
+
+inline Sealed            sealed_made      (int from)                      { return Sealed { { from, from + 1, from + 2 }, from + 3 }; }
+inline int               sealed_sum       (const Sealed* s)               { return s->k [0] + s->k [1] + s->k [2] + s->v; }
+inline int               sealed_taken     (Sealed s)                      { return sealed_sum (&s); }
+inline Gridded           gridded_made     ()                              { return Gridded { { { 1, 2 }, { 3, 4 } }, 'g' }; }
+inline By_typedef        typedef_made     ()                              { return By_typedef { 11, { 12, 13 }, 14 }; }
+inline By_array_typedef  labelled_made    ()                              { return By_array_typedef { { 'a', 'b', 'c', 0 }, 15 }; }
+inline Toned             toned_made       ()                              { return Toned { { dull, vivid }, vivid }; }
+inline Titled            titled_made      ()                              { return Titled { { "one", "two" }, 2 }; }
+inline int               titled_length    (const Titled* t)               { return (int) (strlen (t->titles [0]) + strlen (t->titles [1])) + t->count; }
+
+inline int               size_of_constant (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (Prefixed);
+    case 2:  return (int) sizeof (Sealed);
+    case 3:  return (int) sizeof (Gridded);
+    case 4:  return (int) sizeof (By_typedef);
+    case 5:  return (int) sizeof (By_array_typedef);
+    case 6:  return (int) sizeof (Toned);
+    default: return (int) sizeof (Titled);
+  }
+}

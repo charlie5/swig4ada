@@ -37,12 +37,22 @@ with
      layouts.Lettered,
      layouts.Renamed,
      layouts.Units,
+     layouts.Prefixed,
+     layouts.Sealed,
+     layouts.Gridded,
+     layouts.By_typedef,
+     layouts.By_array_typedef,
+     layouts.Toned,
+     layouts.Titled,
+     layouts.Braced,
+     layouts.Scoped,
+     layouts.Aimed,
      layouts.Pointers,
 
      System,
 
      swig,
-     interfaces.C,
+     interfaces.C.Strings,
 
      Checks;
 
@@ -603,6 +613,78 @@ begin
       check (units_sum (the_Units'unchecked_Access) = 9 + 600 + 30 + 5,
                                                                    "and C++ reads what Ada wrote into that one");
    end members_of_typedefs_of_Numbers;
+
+   classes_whose_default_Constructor_a_constant_Member_deletes :
+   declare
+      use type interfaces.C.short,
+               interfaces.C.size_t;
+
+      the_Text     :          interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("hello");
+      the_Prefixed : constant Prefixed.Pointer               := prefixed_made (the_Text);
+      the_Sealed   : constant Sealed.Item                    := sealed_made (10);
+      my_Sealed    : aliased  Sealed.Item                    := (k => [1, 2, 3],   v => 4);
+      the_Gridded  : constant Gridded.Item                   := gridded_made;
+      the_Typed    : constant By_typedef.Item                := typedef_made;
+      the_Labelled : constant By_array_typedef.Item          := labelled_made;
+      the_Toned    : constant Toned.Item                     := toned_made;
+      the_Titled   : aliased  Titled.Item                    := titled_made;
+      the_Braced   : constant Braced.Item                    := Braced.construct;
+      the_Scoped   : constant Scoped.Item                    := Scoped.construct;
+      the_Aimed    : constant Aimed.Item                     := Aimed.construct;
+   begin
+      --  C++ makes no default constructor for a class with a constant member which has no value, so the binding has
+      --  none for it: an object comes from C++, or is one which Ada declares and gives its values. (Until 2026-12-18 a
+      --  constant was seen only where its member has no declarator and its type says 'const' itself: the wrapper of
+      --  each of the first seven called a constructor which C++ has deleted, and did not compile.)
+      --
+      check (         bytes (Prefixed.Item'Object_Size)         = size_of_constant (1)
+             and then bytes (Sealed.Item'Object_Size)           = size_of_constant (2)
+             and then bytes (Gridded.Item'Object_Size)          = size_of_constant (3)
+             and then bytes (By_typedef.Item'Object_Size)       = size_of_constant (4)
+             and then bytes (By_array_typedef.Item'Object_Size) = size_of_constant (5)
+             and then bytes (Toned.Item'Object_Size)            = size_of_constant (6)
+             and then bytes (Titled.Item'Object_Size)           = size_of_constant (7),
+                                                                   "each structure with a constant member which has no value has the size of C++");
+
+      check (         the_Prefixed.size = 5
+             and then prefixed_char (the_Prefixed, 1) = Character'Pos ('e'),
+                                                                   "C++ makes a structure which ends in an array of constants of no length, and Ada reads it");
+      check (int (the_Prefixed.data'Position) = prefixed_place,    "whose array is where C++ has it");
+
+      check (         the_Sealed.k (0) = 10
+             and then the_Sealed.k (2) = 12
+             and then the_Sealed.v     = 13,                       "one with an array of constants of a length is returned by value");
+      check (         sealed_sum   (my_Sealed'unchecked_Access) = 1 + 2 + 3 + 4
+             and then sealed_taken (my_Sealed)                  = 1 + 2 + 3 + 4,
+                                                                   "and C++ reads one which Ada made, by a pointer and by value");
+      check (         the_Gridded.g (1, 0) = 3
+             and then the_Gridded.after    = 'g',                  "so it is with an array of two dimensions");
+      check (         the_Typed.t       = 11
+             and then the_Typed.row (1) = 13
+             and then the_Typed.v       = 14,                      "with a member and an array of a typedef of a constant type");
+      check (         the_Labelled.label (0) = 'a'
+             and then the_Labelled.label (2) = 'c'
+             and then the_Labelled.v         = 15,                 "with a member of a typedef of an array of constants");
+      check (         the_Toned.tones (0) = dull
+             and then the_Toned.tones (1) = vivid
+             and then the_Toned.last      = vivid,                 "with constants of an enumeration");
+      check (         titled_length (the_Titled'unchecked_Access) = 3 + 3 + 2
+             and then String'(interfaces.C.Strings.Value (the_Titled.titles (1))) = "two",
+                                                                   "and with constant pointers");
+
+      --  A class of which C++ does make the constructor has it. (Until 2026-12-18 'Braced' and 'Scoped' had none: a
+      --  value in braces was taken for no value, and a typedef of a constant type for a member.)
+      --
+      check (         the_Braced.j     = 5
+             and then the_Braced.k (0) = 6
+             and then the_Braced.k (1) = 7
+             and then the_Braced.v     = 8,                        "a class whose constants each have a value, one of them in braces, has its constructor");
+      check (the_Scoped.v = 9,                                     "so has one which declares a typedef of a constant type");
+      check (the_Aimed.count = 2,                                  "and one which holds pointers to constants");
+
+      prefixed_freed (the_Prefixed);
+      interfaces.C.Strings.free (the_Text);
+   end classes_whose_default_Constructor_a_constant_Member_deletes;
 
    finish;
 end Tester;

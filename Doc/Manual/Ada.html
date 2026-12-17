@@ -1291,6 +1291,15 @@ copy constructor of the base is not among them.
 </p>
 
 <p>
+A class which declares no constructor has a <tt>construct</tt> for the default constructor
+which C++ makes for it. C++ makes none for a class with a member which is a reference, or
+which is constant and is given no value (an array of constants among them, of any length
+or of none: <tt>const char data[];</tt>), and such a class has no <tt>construct</tt>. An
+object of it comes from C++; where the class is bound as a plain record, one may be
+declared in Ada too, and given its members.
+</p>
+
+<p>
 <b>GNAT does not call a C++ destructor by itself.</b>
 An object which is declared in Ada must be destructed by a call of <tt>destruct_0</tt>
 before it goes out of scope, or it leaks whatever it owns.
