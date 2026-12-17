@@ -142,6 +142,7 @@ package swig_Core is
    WARN_PP_CPP_WARNING                          : constant := 204;
    WARN_PP_CPP_ERROR                            : constant := 205;
    WARN_PP_UNEXPECTED_TOKENS                    : constant := 206;
+   WARN_PP_MACRO_REDEFINED                      : constant := 207;
    WARN_PARSE_CLASS_KEYWORD                     : constant := 301;
    WARN_PARSE_REDEFINED                         : constant := 302;
    WARN_PARSE_EXTEND_UNDEF                      : constant := 303;

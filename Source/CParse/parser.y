@@ -2929,7 +2929,14 @@ clear_directive : CLEAR tm_list SEMI {
 
 constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		 SwigType *type = NewSwigType($definetype.type);
-		 if (Len(type) > 0) {
+		 if (Preprocessor_superseded($identifier, cparse_file, cparse_line)) {
+		   /* swig4ada: the constant of a '#define' whose macro is defined again later ('#define LIMIT 10',
+		      '#undef LIMIT', '#define LIMIT 20') is not made: the constant of a macro is that of its last
+		      definition, which a program that includes the header has. Upstream keeps the first, and warns
+		      of the later (302). */
+		   Delete(type);
+		   $$ = 0;
+		 } else if (Len(type) > 0) {
 		   $$ = new_node("constant");
 		   Setattr($$, "name", $identifier);
 		   Setattr($$, "type", type);
@@ -2948,6 +2955,9 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		 }
 	       }
                | CONSTANT type declarator def_args SEMI {
+		 if (Preprocessor_superseded($declarator.id, cparse_file, cparse_line)) {
+		   $$ = 0;     /* swig4ada: likewise, of a macro whose value is an expression of names. */
+		 } else {
 		 SwigType_push($type, $declarator.type);
 		 /* Sneaky callback function trick */
 		 if (SwigType_isfunction($type)) {
@@ -2965,6 +2975,7 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		    has not: the Ada module binds the function by them where the interface declares it nowhere else. */
 		 if ($declarator.have_parms && $declarator.parms) Setattr($$, "ada:parms", $declarator.parms);
 		 add_symbols($$);
+		 }
                }
 	       /* Member function pointers with qualifiers. eg.
 	         %constant short (Funcs::*pmf)(bool) const = &Funcs::F; */

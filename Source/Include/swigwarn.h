@@ -65,6 +65,7 @@
 #define WARN_PP_CPP_WARNING                          204
 #define WARN_PP_CPP_ERROR                            205
 #define WARN_PP_UNEXPECTED_TOKENS                    206
+#define WARN_PP_MACRO_REDEFINED                      207     /* swig4ada: a macro which is defined again, an error of upstream's. */
 
 /* -- C/C++ Parser -- */
 

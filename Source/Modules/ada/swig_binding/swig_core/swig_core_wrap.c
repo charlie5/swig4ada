@@ -7318,6 +7318,41 @@ DllExport int SWIGSTDCALL Ada_Preprocessor_defined (
 
 
 
+DllExport int SWIGSTDCALL Ada_Preprocessor_superseded (
+  void* a_arg1
+  ,
+  
+  void* a_arg2
+  ,
+  
+  int a_arg3
+  )
+{
+  int jresult ;
+  const_String_or_char_ptr arg1 = 0 ;
+  const_String_or_char_ptr arg2 = 0 ;
+  int arg3 ;
+  int result;
+  
+  arg1 = (const_String_or_char_ptr)a_arg1; 
+  
+  arg2 = (const_String_or_char_ptr)a_arg2; 
+  
+  
+  arg3 = (int) a_arg3; 
+  
+  
+  result = (int)Preprocessor_superseded((void const *)arg1,(void const *)arg2,arg3);
+  jresult = result; 
+  
+  
+  
+  return jresult;
+  
+}
+
+
+
 DllExport void SWIGSTDCALL Ada_Preprocessor_init (
   )
 {

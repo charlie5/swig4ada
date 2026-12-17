@@ -331,6 +331,23 @@ void Preprocessor_error_as_warning(int a) {
  * SWIG macro semantics.
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: whether two definitions of a macro are one: of the same value, as upstream asks it, and of the same
+   parameters ('#define F(a, b) a' is not '#define F(b, a) a', nor '#define F a'). */
+static int defined_alike(Hash *one, Hash *other) {
+  List *these = Getattr(one, kpp_args);
+  List *those = Getattr(other, kpp_args);
+  int i;
+  if (!Checkattr(one, kpp_value, Getattr(other, kpp_value)) || !these != !those)
+    return 0;
+  if (these && Len(these) != Len(those))
+    return 0;
+  for (i = 0; these && i < Len(these); i++) {
+    if (!Equal(Getitem(these, i), Getitem(those, i)))
+      return 0;
+  }
+  return 1;
+}
+
 static String *Macro_vararg_name(const_String_or_char_ptr str, const_String_or_char_ptr line) {
   String *varargname;
   char *s, *dots;
@@ -567,13 +584,16 @@ Hash *Preprocessor_define(const_String_or_char_ptr _str, int swigmacro) {
     Setattr(macro, kpp_swigmacro, "1");
   }
   symbols = Getattr(cpp, kpp_symbols);
-  if ((m1 = Getattr(symbols, macroname))) {
-    if (!Checkattr(m1, kpp_value, macrovalue)) {
-      Swig_error(Getfile(macroname), Getline(macroname), "Macro '%s' redefined,\n", macroname);
-      Swig_error(Getfile(m1), Getline(m1), "previous definition of '%s'.\n", macroname);
-      goto macro_error;
-    }
+  if ((m1 = Getattr(symbols, macroname)) && defined_alike(m1, macro)) {
+    /* The earlier definition stands, as upstream has it. */
   } else {
+    if (m1) {
+      /* swig4ada: a macro which is defined again, otherwise than it was, is defined anew, with a warning, as a
+         compiler has it ('#define LIMIT 10', '#define LIMIT 20': the later holds). Upstream takes it for an error,
+         in the same words, which ends the run, and keeps the earlier. */
+      Swig_warning(WARN_PP_MACRO_REDEFINED, Getfile(macroname), Getline(macroname), "Macro '%s' redefined,\n", macroname);
+      Swig_warning(WARN_PP_MACRO_REDEFINED, Getfile(m1), Getline(m1), "previous definition of '%s'.\n", macroname);
+    }
     Setattr(symbols, macroname, macro);
     Delete(macro);
   }
@@ -592,6 +612,69 @@ macro_error:
   Delete(macroname);
   Delete(macrovalue);
   return 0;
+}
+
+/* -----------------------------------------------------------------------------
+ * swig4ada: the constant of a macro is that of its last definition.
+ *
+ * A '#define' of a value is handed on to the parser as a constant, where it stands. A macro which is defined again
+ * ('#define LIMIT 10', '#undef LIMIT', '#define LIMIT 20', or with no '#undef', which is a warning) is so handed on
+ * twice, and the parser keeps the first of two constants of one name: upstream binds the constant with the value
+ * which the macro had first, 10, where a program which includes the header has 20. The preprocessor therefore
+ * notes the place of each constant which a later definition of its macro takes the place of, and the parser, which
+ * runs once the whole of the input is preprocessed, asks of each constant whether it is one of those
+ * ('Preprocessor_superseded'), and makes none of it.
+ *
+ * 'note_the_constant_of_a_macro' is told of each definition which is read: the constant which it writes, or none
+ * (a macro with parameters, one of no value, one whose value is no constant). A definition which writes what the
+ * one before it wrote is itself the one which is not made, so that the constant stays where it was. A file which
+ * is read twice gives one place twice, of which nothing is noted.
+ * ----------------------------------------------------------------------------- */
+
+static Hash *last_constants = 0;        /* By the name of a macro: the place of the constant of its last definition, */
+static Hash *last_values = 0;           /* and what that constant was written as.                                    */
+static Hash *superseded_constants = 0;  /* The places of the constants which are not to be made.                     */
+
+static String *place_of_a_constant(const_String_or_char_ptr name, const_String_or_char_ptr file, int line) {
+  return NewStringf("%s\n%s\n%d", name, file, line);
+}
+
+static void note_the_constant_of_a_macro(const_String_or_char_ptr name, const_String_or_char_ptr file, int line, String *written) {
+  String *place = place_of_a_constant(name, file, line);
+  String *earlier;
+  if (!last_constants) {
+    last_constants = NewHash();
+    last_values = NewHash();
+    superseded_constants = NewHash();
+  }
+  earlier = Getattr(last_constants, name);
+  if (earlier && Equal(earlier, place)) {
+    /* The file is read again: as upstream has it. */
+  } else if (earlier && written && Equal(Getattr(last_values, name), written)) {
+    Setattr(superseded_constants, place, "1");
+  } else {
+    if (earlier)
+      Setattr(superseded_constants, earlier, "1");
+    if (written) {
+      Setattr(last_constants, name, place);
+      Setattr(last_values, name, written);
+    } else if (earlier) {
+      Delattr(last_constants, name);
+      Delattr(last_values, name);
+    }
+  }
+  Delete(place);
+}
+
+int Preprocessor_superseded(const_String_or_char_ptr name, const_String_or_char_ptr file, int line) {
+  String *place;
+  int superseded;
+  if (!superseded_constants)
+    return 0;
+  place = place_of_a_constant(name, file, line);
+  superseded = Getattr(superseded_constants, place) != 0;
+  Delete(place);
+  return superseded;
 }
 
 /* -----------------------------------------------------------------------------
@@ -1950,6 +2033,7 @@ state1:
         if (allow) {
           DOH *m, *v, *v1;
           Seek(value, 0, SEEK_SET);
+          String *written = 0;     /* swig4ada: the constant which the definition writes. */
           m = Preprocessor_define(value, 0);
           if ((m) && !(Getattr(m, kpp_args))) {
             v = Copy(Getattr(m, kpp_value));
@@ -1965,6 +2049,7 @@ state1:
                 else
                   Printf(ns, "%%constant %s = %s; /*%s*/\n", Getattr(m, kpp_name), v1, comment);
                 cpp_lines--;
+                written = Copy(v1);
               } else if (Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") && is_an_expression_of_names(v1, Getattr(m, kpp_name))) {
                 /* swig4ada: a macro whose value is an expression of names ('#define CURLVERSION_NOW
                    CURLVERSION_TWELFTH', of libcurl) is handed on to the Ada module, as a constant of a type which
@@ -1973,11 +2058,16 @@ state1:
                    alone, which defines 'SWIGADA'. */
                 Printf(ns, "%%constant swig_ada_named_define %s = %s;\n", Getattr(m, kpp_name), v1);
                 cpp_lines--;
+                written = Copy(v1);
               }
               Delete(v1);
             }
             Delete(v);
           }
+          if (m) {
+            note_the_constant_of_a_macro(Getattr(m, kpp_name), Getfile(s), Getline(id), written);
+          }
+          Delete(written);
         }
       } else if (Equal(id, kpp_undef)) {
         if (allow)

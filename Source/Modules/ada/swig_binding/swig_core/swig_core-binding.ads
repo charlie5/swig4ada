@@ -1181,6 +1181,11 @@ package swig_Core.Binding is
    function Preprocessor_defined
      (str : in DOHs.const_String_or_char_ptr.Item) return Interfaces.C.int;
 
+   function Preprocessor_superseded
+     (name : in DOHs.const_String_or_char_ptr.Item;
+      file : in DOHs.const_String_or_char_ptr.Item; line : in Interfaces.C.int)
+      return Interfaces.C.int;
+
    procedure Preprocessor_init;
 
    procedure Preprocessor_delete;
@@ -1771,6 +1776,7 @@ private
    pragma Import (C, Preprocessor_define, "Ada_Preprocessor_define");
    pragma Import (C, Preprocessor_undef, "Ada_Preprocessor_undef");
    pragma Import (C, Preprocessor_defined, "Ada_Preprocessor_defined");
+   pragma Import (C, Preprocessor_superseded, "Ada_Preprocessor_superseded");
    pragma Import (C, Preprocessor_init, "Ada_Preprocessor_init");
    pragma Import (C, Preprocessor_delete, "Ada_Preprocessor_delete");
    pragma Import (C, Preprocessor_parse, "Ada_Preprocessor_parse");

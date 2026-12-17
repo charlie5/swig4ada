@@ -41,6 +41,7 @@
 %define SWIGWARN_PP_CPP_WARNING                          204 %enddef
 %define SWIGWARN_PP_CPP_ERROR                            205 %enddef
 %define SWIGWARN_PP_UNEXPECTED_TOKENS                    206 %enddef
+%define SWIGWARN_PP_MACRO_REDEFINED                      207 %enddef
 
 /* -- C/C++ Parser -- */
 
