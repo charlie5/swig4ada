@@ -63,11 +63,12 @@ is
    --- Globals
    --
 
-   usage_help_Text : constant array (1 .. 4) of access String
+   usage_help_Text : constant array (1 .. 5) of access String
      := [new String'("Ada Options (available with -ada)"),
          new String'("       -debug-log      - Write a record of what the module does to 'swig4ada-debug.log'"),
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
-         new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here")];
+         new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
+         new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)")];
 
    NL : constant String := new_line_Token;
 
@@ -303,6 +304,41 @@ is
    --- Operations
    --
 
+   procedure define_the_Macros_of_the_Platform
+   --
+   --  Defines, for the preprocessor, the macros by which GCC tells the data of the platform: the sizes, the widths,
+   --  the limits and the names of its types, the order of its bytes, its processor and its system, each as the
+   --  compiler which built the tool has it ('platform_macros.cxx', which names them). A header which lays out its
+   --  types by one is then bound as the compiler compiles it: 'Xmd.h' of X11 makes 'CARD32' an 'unsigned long' where
+   --  '__SIZEOF_LONG__' is not 8, and every record which had one failed its check of layout.
+   --
+   --  It is done where it is asked for ('-platform-macros'), as upstream defines none of them, and an interface file
+   --  may define what it needs itself. One which the command line defines is left as it was given.
+   --
+   is
+      use interfaces.C.Strings;
+      use type C.int;
+
+      function Name_of  (Index : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_platform_macro";
+      function Value_of (Index : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_platform_macro_value";
+
+      Index  : C.int := 0;
+      Unused : Hash_Pointer with Unreferenced;
+   begin
+      while Name_of (Index) /= null_Ptr
+      loop
+         if         Value_of (Index) /= null_Ptr                                               -- The compiler defines it,
+           and then Preprocessor_defined (const_String (-Value (Name_of (Index)))) = 0         -- and the command line does not.
+         then
+            Unused := Preprocessor_define (const_String (-(Value (Name_of (Index)) & " " & Value (Value_of (Index)))),  0);
+         end if;
+
+         Index := Index + 1;
+      end loop;
+   end define_the_Macros_of_the_Platform;
+
+
+
    overriding
    procedure main (Self : in out Item;
                    argC : in     C.int;
@@ -310,6 +346,8 @@ is
    is
       use type C.int;
       Each : C.int := 0;
+
+      with_the_Macros_of_the_Platform : Boolean := False;     -- '-platform-macros' was given.
 
       --  The parser keeps a nested class with no name for this module, which binds it itself (see
       --  'bind_unnamed_nested_Classes'), though the other nested classes are moved out beside their class.
@@ -382,6 +420,11 @@ is
                Self.all_layout_Checks := False;
                swig_mark_Arg (Each);
 
+            elsif the_Command = "-platform-macros"
+            then
+               with_the_Macros_of_the_Platform := True;
+               swig_mark_Arg (Each);
+
             elsif the_Command = "-c++"
             then
                Self.in_CPP_mode := True;
@@ -406,6 +449,11 @@ is
                                      else null) with Unreferenced;
          Unused_2 : Hash_Pointer := Preprocessor_define (const_String (-"SWIGADA 1"),  0) with Unreferenced;   -- The usual upper case form, as the library files test for.
       begin
+         if with_the_Macros_of_the_Platform
+         then
+            define_the_Macros_of_the_Platform;
+         end if;
+
          swig_config_File (const_String (-"ada.swg"));
          Logger.Reporter_is (report'Access);
       end;
