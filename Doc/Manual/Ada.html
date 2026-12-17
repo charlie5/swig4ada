@@ -1094,7 +1094,15 @@ An attribute in the form of the standard is read as its form of GNU C is
 <tt>[[using gnu: packed, aligned (2)]]</tt>), where it follows the keyword of the class.
 A class with a member which <tt>[[no_unique_address]]</tt> marks is one which C++ alone
 makes.
-An alignment which a typedef states is not read.
+A typedef which states an alignment makes a type of that alignment, and a member of it is
+placed so: <tt>typedef long loose __attribute__ ((aligned (1)));</tt> is of eight bytes
+and is aligned as a byte is, so that <tt>struct S { char c; loose l; };</tt> is of nine
+bytes. A typedef of an array which states more than its element has
+(<tt>typedef float vec4 [4] __attribute__ ((aligned (16)));</tt>) is an array type which
+is aligned so (<tt>for vec4'Alignment use 16;</tt>), and an object of it which Ada
+declares is aligned as C expects.
+A structure whose typedef name states an alignment (<tt>typedef struct { char c; int i; }
+T __attribute__ ((aligned (16)));</tt>) is one which C alone makes.
 </p>
 
 <p>

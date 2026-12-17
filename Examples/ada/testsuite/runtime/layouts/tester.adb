@@ -51,6 +51,10 @@ with
      layouts.At_packed,
      layouts.Std_packed,
      layouts.Pk_holder,
+     layouts.Ta_scoped,
+     layouts.Ta_made,
+     layouts.Ta_either,
+     layouts.Ta_packed,
      layouts.Pk_switch,
      layouts.Std_both,
      layouts.Std_using,
@@ -1528,6 +1532,47 @@ begin
              and pk_switch_sum (the_Switch'unchecked_Access) = 100 + 7,
                                                                    "one which a member of a class declares is packed, and the class is a record");
    end packed_Enumerations;
+
+   --  A typedef which states an alignment makes a type of that alignment, and a member of it is placed so. (Until
+   --  2026-12-18 nothing was read of the attribute of a typedef: the wrapper of a class with such a member did not
+   --  compile, and a class within which the typedef stood was left to C++.)
+   --
+   Typedefs_which_state_an_Alignment :
+   declare
+      use type interfaces.C.long,
+               interfaces.C.double,
+               interfaces.C.c_float;
+
+      the_Scoped : aliased Ta_scoped.Item;
+      the_Made   : aliased Ta_made  .Item := Ta_made.construct;
+      the_Either : aliased Ta_either.Item := (union_Variant => Ta_either.v_variant,   v => [1.0, 2.0, 3.0, 4.5]);
+      the_Packed : aliased Ta_packed.Item;
+   begin
+      ta_scoped_fill (the_Scoped'unchecked_Access);
+      check (    Ta_scoped.Item'Object_Size / 8 = Integer (ta_size_of (1)) and ta_size_of (1) = 10
+             and the_Scoped.l = 5_000_000_000,
+                                                                   "a member of a typedef of its class which is aligned as a byte is, is where C++ has it");
+      the_Scoped.l := 6;
+      check (ta_scoped_sum (the_Scoped'unchecked_Access) = Character'Pos ('c') + 6 + Character'Pos ('d'),
+                                                                   "and C++ reads what Ada wrote into it");
+      check (    Ta_made.Item'Object_Size / 8 = Integer (ta_size_of (2)) and ta_size_of (2) = 10
+             and the_Made.l = 5
+             and Ta_made.sum (the_Made) = Character'Pos ('m') + 5 + Character'Pos ('e'),
+                                                                   "a class with such a member which C++ constructs is a record of its size");
+      check (    Ta_either.Item'Object_Size / 8 = Integer (ta_size_of (3)) and ta_size_of (3) = 16
+             and Ta_either.Item'Alignment       = 16
+             and ta_either_sum (the_Either'unchecked_Access) = 10.5,
+                                                                   "a union with an array which a typedef aligns to sixteen is aligned so");
+
+      ta_packed_fill (the_Packed'unchecked_Access);
+      check (    Ta_packed.Item'Object_Size / 8 = Integer (ta_size_of (4)) and ta_size_of (4) = 26
+             and the_Packed.v (3) = 3.5 and the_Packed.l = 77,
+                                                                   "a packing places a member of such a type as it places any other");
+      the_Packed.l     := 78;
+      the_Packed.v (0) := 1.5;
+      check (ta_packed_sum (the_Packed'unchecked_Access) = interfaces.C.double (Character'Pos ('c') + Character'Pos ('d')) + 1.5 + 1.5 + 2.5 + 3.5 + 78.0,
+                                                                   "and C++ reads what Ada wrote into it");
+   end Typedefs_which_state_an_Alignment;
 
    --  Members whose names differ by their case alone are one name of Ada: the later of two is prefixed, as is a
    --  member of the name of a base class of its record, which is a component too. (Until 2026-12-18 each was

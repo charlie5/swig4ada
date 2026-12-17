@@ -31,6 +31,15 @@ with
      c_library.deep_within,
      c_library.deep_within_outer_inner,
      c_library.tight_holder,
+     c_library.al_loose,
+     c_library.al_wide,
+     c_library.al_too,
+     c_library.al_row,
+     c_library.al_vec,
+     c_library.al_both,
+     c_library.al_holds,
+     c_library.Al_named,
+     c_library.al_named_holder,
      c_library.tight_switch,
      c_library.tight_row,
      c_library.reel,
@@ -864,6 +873,80 @@ begin
              and tight_row_sum (the_Row'unchecked_Access) = 3 * 200 + 9,
                                                                    "and an array of them has each where C has it");
    end packed_Enumerations;
+
+   --  A typedef which states an alignment makes a type of that alignment, and a member of it is placed so. (Until
+   --  2026-12-18 nothing was read of the attribute of a typedef: each structure here failed its check of layout, so
+   --  the wrapper did not compile.)
+   --
+   Typedefs_which_state_an_Alignment :
+   declare
+      the_Loose  : aliased  al_loose.Item;
+      the_Wide   : aliased  al_wide .Item;
+      the_Too    : aliased  al_too  .Item := (c => char'Val (1),   l => 6_000_000_000);
+      the_Row    : aliased  al_row  .Item := (c => char'Val (1),   cells => [7_000_000_000, 8],   d => char'Val (2));
+      the_Vec    : aliased  al_vec  .Item;
+      a_Vector   : aliased  Vec4          := [1.0, 2.0, 3.0, 4.0];
+      the_Both   : aliased  al_both .Item := (c => char'Val (1),   f => 300,   d => char'Val (2),   s => -400);
+      the_Holds  : aliased  al_holds.Item;
+      the_Named  : constant Al_named       .Pointer := Al_named.new_Item;
+      the_Holder : constant al_named_holder.Pointer := al_named_holder.new_Item;
+   begin
+      al_loose_fill (the_Loose'unchecked_Access);
+      check (    al_loose.Item'Object_Size / 8 = Integer (al_size_of (1)) and al_size_of (1) = 10
+             and the_Loose.c = 'c' and the_Loose.l = 5_000_000_000 and the_Loose.d = 'd',
+                                                                   "a member of a typedef which is aligned to less than its type is where C has it");
+      the_Loose.l := 6;
+      check (al_loose_sum (the_Loose'unchecked_Access) = Character'Pos ('c') + 6 + Character'Pos ('d'),
+                                                                   "and C reads what Ada wrote into it");
+
+      al_wide_fill (the_Wide'unchecked_Access);
+      check (    al_wide.Item'Object_Size / 8 = Integer (al_size_of (2)) and al_size_of (2) = 32
+             and al_wide.Item'Alignment       = 16
+             and the_Wide.c = 'c' and the_Wide.w = 70_000 and the_Wide.d = 'd',
+                                                                   "so is one of a typedef which is aligned to more");
+      the_Wide.w := 5;
+      check (al_wide_sum (the_Wide'unchecked_Access) = Character'Pos ('c') + 5 + Character'Pos ('d'),
+                                                                   "which C reads too");
+      check (    al_too.Item'Object_Size / 8 = Integer (al_size_of (3)) and al_size_of (3) = 9
+             and al_row.Item'Object_Size / 8 = Integer (al_size_of (4)) and al_size_of (4) = 18
+             and al_too_sum (the_Too'unchecked_Access) = 1 + 6_000_000_000
+             and al_row_sum (the_Row'unchecked_Access) = 1 + 7_000_000_000 + 8 + 2,
+                                                                   "a typedef of such a typedef, and an array of them, are aligned as it is");
+
+      al_vec_fill (the_Vec'unchecked_Access);
+      check (    al_vec.Item'Object_Size / 8 = Integer (al_size_of (5)) and al_size_of (5) = 48
+             and the_Vec.v (0) = 1.5 and the_Vec.v (3) = 4.5 and the_Vec.d = 'd'
+             and al_vec_sum (the_Vec'unchecked_Access) = double (Character'Pos ('c')) + 12.0 + double (Character'Pos ('d')),
+                                                                   "a typedef of an array which states an alignment is aligned so in a structure");
+      check (    Vec4'Alignment = 16
+             and al_vec_aligned (a_Vector) /= 0 and al_vec_aligned (the_Vec.v) /= 0
+             and vec4_sum (a_Vector) = 10.0,
+                                                                   "and an object of it which Ada declares is aligned as C expects");
+      check (    al_both.Item'Object_Size / 8 = Integer (al_size_of (6)) and al_size_of (6) = 16
+             and al_both_sum (the_Both'unchecked_Access) = 1 + 300 + 2 - 400,
+                                                                   "an alignment which follows the first name of two is of that name alone");
+
+      al_holds_fill (the_Holds'unchecked_Access);
+      check (    al_holds.Item'Object_Size / 8 = Integer (al_size_of (7)) and al_size_of (7) = 16
+             and the_Holds.h.l = 77 and the_Holds.i = 9,
+                                                                   "a structure which holds one with such a member has it where C does");
+      the_Holds.h.l := 78;
+      check (al_holds_sum (the_Holds'unchecked_Access) = Character'Pos ('c') + Character'Pos ('h') + 78 + Character'Pos ('e') + 9,
+                                                                   "and C reads it");
+
+      --  'typedef struct { ... } Al_named __attribute__ ((aligned (16)));' is of eight bytes and is aligned to sixteen,
+      --  which no record is: C makes it, and the structure which holds one.
+      --
+      al_named_fill  (the_Named);
+      al_holder_fill (the_Holder);
+      check (    al_size_of (8) = 8 and al_size_of (9) = 32
+             and Al_named.i (the_Named).all = 31
+             and Al_named.i (al_named_holder.n (the_Holder)).all = 31
+             and al_named_held (the_Holder) = Character'Pos ('h') + Character'Pos ('n') + 31,
+                                                                   "a structure whose typedef name states an alignment is made by C, and its members are reached");
+      Al_named       .delete (the_Named);
+      al_named_holder.delete (the_Holder);
+   end Typedefs_which_state_an_Alignment;
 
    packed_Structures :
    declare

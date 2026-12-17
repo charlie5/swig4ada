@@ -1248,6 +1248,49 @@ inline int pk_size_of (int which)
 }
 
 
+// A typedef which states an alignment makes a type of that alignment, and a member of it is placed so. (Until
+// 2026-12-18 nothing was read of the attribute of a typedef: a class with such a member failed its check of layout,
+// and one within which the typedef stood was left to C++.)
+
+typedef long  Ta_loose   __attribute__ ((aligned (1)));                                         // Of eight bytes, aligned as a byte is.
+typedef float Ta_vec [4] __attribute__ ((aligned (16)));                                        // An array which is aligned to sixteen.
+
+struct Ta_scoped { typedef long Inner __attribute__ ((aligned (1)));   char c;   Inner l;   char d; };      // Of 10: the typedef is of the class.
+
+struct Ta_made                                                                                  // Which C++ constructs: of 10.
+{
+  Ta_made () : c ('m'), l (5), d ('e') {}
+  long sum () const   { return c + l + d; }
+
+  char     c;
+  Ta_loose l;
+  char     d;
+};
+
+union  Ta_either { char c;   Ta_vec v; };                                                       // Of 16, aligned to sixteen.
+
+#pragma pack (push, 1)
+struct Ta_packed { char c;   Ta_vec v;   Ta_loose l;   char d; };                               // Of 26: the packing places each.
+#pragma pack (pop)
+
+inline void   ta_scoped_fill (Ta_scoped& s)            { s.c = 'c';   s.l = 5000000000L;   s.d = 'd'; }
+inline long   ta_scoped_sum  (const Ta_scoped& s)      { return s.c + s.l + s.d; }
+inline double ta_either_sum  (const Ta_either& e)      { return (double) e.v [0] + e.v [1] + e.v [2] + e.v [3]; }
+inline void   ta_packed_fill (Ta_packed& p)            { p.c = 'c';   p.v [0] = 0.5f;   p.v [1] = 1.5f;   p.v [2] = 2.5f;   p.v [3] = 3.5f;   p.l = 77;   p.d = 'd'; }
+inline double ta_packed_sum  (const Ta_packed& p)      { return p.c + (double) p.v [0] + p.v [1] + p.v [2] + p.v [3] + p.l + p.d; }
+
+inline int ta_size_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (Ta_scoped);
+    case  2: return (int) sizeof (Ta_made);
+    case  3: return (int) sizeof (Ta_either);
+    default: return (int) sizeof (Ta_packed);
+  }
+}
+
+
 // Members whose names differ by their case alone, which are one name of Ada: the later of two is prefixed, as is a
 // member of the name of a base class of its record. (Until 2026-12-18 each was declared by its name, and the spec did
 // not compile.)

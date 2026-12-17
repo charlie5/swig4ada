@@ -584,6 +584,60 @@ static int tight_size_of (int which)
 }
 
 
+/* A typedef which states an alignment makes a type of that alignment, which may be less than that of the type which
+   it names, and a member of it is placed so. (Until 2026-12-18 nothing was read of the attribute of a typedef: each
+   structure below failed its check of layout, so the wrapper did not compile.) */
+
+typedef long   Loose     __attribute__ ((aligned (1)));                     /* Of eight bytes, aligned as a byte is. */
+typedef int    Wide_int  __attribute__ ((aligned (16)));                    /* Of four, aligned to sixteen. */
+typedef Loose  Loose_too;                                                   /* As 'Loose' is. */
+typedef float  Vec4 [4]  __attribute__ ((aligned (16)));                    /* An array, as a library of vectors has them. */
+typedef short  Al_first  __attribute__ ((aligned (8))), Al_second;          /* The first alone is aligned to eight. */
+typedef struct { char c;   int i; } Al_named __attribute__ ((aligned (16)));   /* Of eight, aligned to sixteen: C makes it. */
+
+struct al_loose  { char c;   Loose l;   char d; };                          /* Of 10. */
+struct al_wide   { char c;   Wide_int w;   char d; };                       /* Of 32. */
+struct al_too    { char c;   Loose_too l; };                                /* Of 9. */
+struct al_row    { char c;   Loose cells [2];   char d; };                  /* Of 18. */
+struct al_vec    { char c;   Vec4 v;   char d; };                           /* Of 48. */
+struct al_both   { char c;   Al_first f;   char d;   Al_second s; };        /* Of 16. */
+struct al_holds  { char c;   struct al_loose h;   int i; };                 /* Of 16: what it holds is aligned as a byte is. */
+struct al_named_holder { char c;   Al_named n; };                           /* Of 32: C makes it too. */
+
+static void   al_loose_fill  (struct al_loose* a)              { a->c = 'c';   a->l = 5000000000L;   a->d = 'd'; }
+static long   al_loose_sum   (const struct al_loose* a)        { return a->c + a->l + a->d; }
+static void   al_wide_fill   (struct al_wide* a)               { a->c = 'c';   a->w = 70000;   a->d = 'd'; }
+static long   al_wide_sum    (const struct al_wide* a)         { return a->c + (long) a->w + a->d; }
+static long   al_too_sum     (const struct al_too* a)          { return a->c + a->l; }
+static long   al_row_sum     (const struct al_row* a)          { return a->c + a->cells [0] + a->cells [1] + a->d; }
+static void   al_vec_fill    (struct al_vec* a)                { a->c = 'c';   a->v [0] = 1.5f;   a->v [1] = 2.5f;   a->v [2] = 3.5f;   a->v [3] = 4.5f;   a->d = 'd'; }
+static double al_vec_sum     (const struct al_vec* a)          { return a->c + (double) a->v [0] + a->v [1] + a->v [2] + a->v [3] + a->d; }
+static int    al_vec_aligned (const Vec4 v)                    { return (size_t) v % 16 == 0; }
+static double vec4_sum       (const Vec4 v)                    { return (double) v [0] + v [1] + v [2] + v [3]; }
+static long   al_both_sum    (const struct al_both* a)         { return a->c + (long) a->f + a->d + (long) a->s; }
+static void   al_holds_fill  (struct al_holds* a)              { a->c = 'c';   a->h.c = 'h';   a->h.l = 77;   a->h.d = 'e';   a->i = 9; }
+static long   al_holds_sum   (const struct al_holds* a)        { return a->c + a->h.c + a->h.l + a->h.d + a->i; }
+static void   al_named_fill  (Al_named* n)                     { n->c = 'n';   n->i = 31; }
+static void   al_holder_fill (struct al_named_holder* h)       { h->c = 'h';   al_named_fill (&h->n); }
+static int    al_named_held  (const struct al_named_holder* h) { return h->c + h->n.c + h->n.i; }
+
+static int al_size_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (struct al_loose);
+    case 2:  return (int) sizeof (struct al_wide);
+    case 3:  return (int) sizeof (struct al_too);
+    case 4:  return (int) sizeof (struct al_row);
+    case 5:  return (int) sizeof (struct al_vec);
+    case 6:  return (int) sizeof (struct al_both);
+    case 7:  return (int) sizeof (struct al_holds);
+    case 8:  return (int) sizeof (Al_named);
+    default: return (int) sizeof (struct al_named_holder);
+  }
+}
+
+
 /* Structures which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on
    each structure the packing that holds at its closing brace, and the record is laid out as GCC packs the structure:
    no member is aligned to more than the packing. (Until 2026-12-18 the core handed no such pragma on, and the record
