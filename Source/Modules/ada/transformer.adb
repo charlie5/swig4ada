@@ -354,18 +354,20 @@ is
       --  A function of a class which is no primitive of its type is a function of the class-wide type, and a primitive
       --  which the type inherits takes an object of the type too. Where the two have one name, as Ada reads it, and
       --  the same parameters after 'Self' and the same result, Ada cannot resolve a call of either by that name for an
-      --  object of the class ('ambiguous expression'). A function which differs so from a primitive by its case alone
-      --  ('Peek ()', where a base class has 'virtual int peek ();') is prefixed, as one is which Ada cannot tell from
-      --  another of its package. The primitive keeps its name, by which a type of Ada that is derived from the class
-      --  overrides it. A form of the function which is met after it has the same name.
+      --  object of the class ('ambiguous expression'). Such a function is prefixed, as one is which Ada cannot tell
+      --  from another of its package: one which differs from the primitive by its case alone ('Peek ()', where a base
+      --  class has 'virtual int peek ();'), and one of its very name which hides it and does not override it ('int
+      --  get () const;', where a base class has 'virtual int get ();', and a function which '%extend' adds to a
+      --  class whose base has a virtual one of its name). The primitive keeps its name, by which a type of Ada that
+      --  is derived from the class overrides it. A form of the function which is met after it has the same name.
       --
       --  (Until 2026-12-12 the function kept its name, and neither could be called by it. Where the class overrides
       --  the primitive too, after the function, the override was left out, as Ada could not tell it from the function.)
       --
-      --  One which has the very name of the primitive is left as it is: it may be a function which C++ takes to
-      --  override the primitive, and which the model does not (one of a class whose base is ignored, a destructor
-      --  below one which is not public), whose name is then the right one, and prefixed it would leave the name to
-      --  the function of the base alone, for an object of this class.
+      --  (Until 2026-12-18 one which has the very name of the primitive was left as it is, as the model then took
+      --  two kinds of function which C++ has as an override for no override: one of a class whose base is ignored,
+      --  and a destructor below one which is not public. Each is a primitive since 2026-12-17 and 2026-12-12, so
+      --  what is left with the name of a primitive is a function which hides it.)
       --
       is
          use ada.Characters.handling;
@@ -381,7 +383,6 @@ is
          is (         to_Lower (to_String (the_Primitive.Name)) = to_Lower (Name)
              and then the_Primitive.c_Name                     /= ""
              and then the_subProgram.c_Name                    /= ""
-             and then the_Primitive.c_Name                     /= the_subProgram.c_Name     -- Another function, by the name which C++ has it by.
              and then the_Primitive.Parameters.Length           = the_subProgram.Parameters.Length
              and then type_Key (the_Primitive.return_Type)      = type_Key (the_subProgram.return_Type)
              and then (for all Place in 2 .. Natural (the_Primitive.Parameters.Length)
@@ -2240,9 +2241,16 @@ is
                                              --  name, was not found, and the function which overrides it was left out, with a
                                              --  warning that the one which it overrides is not bound.)
                                              --
+                                             --  It is a virtual function: one of the name which is not, in a class between the
+                                             --  two, hides the virtual one and is not what this overrides ('int get () const;',
+                                             --  below 'virtual int get ();' and above 'int get () override;'). (Until 2026-12-18
+                                             --  that one was taken, and this function then took the name which it has been given
+                                             --  since that day, 'the_get'.)
+                                             --
                                              for Each of the_Class.declaration_Package.Subprograms
                                              loop
-                                                if         Each.c_Name            = the_ada_subProgram.c_Name
+                                                if         Each.is_Virtual
+                                                  and then Each.c_Name            = the_ada_subProgram.c_Name
                                                   and then Each.Parameters.Length = the_ada_subProgram.Parameters.Length
                                                   and then (for all Place in 2 .. Natural (Each.Parameters.Length)
                                                             => Each.Parameters.Element (Place).my_Type = the_ada_subProgram.Parameters.Element (Place).my_Type)
@@ -2278,7 +2286,8 @@ is
                                              begin
                                                 for Each of the_Class.declaration_Package.Subprograms
                                                 loop
-                                                   if         Each.c_Name            = the_ada_subProgram.c_Name
+                                                   if         Each.is_Virtual
+                                                     and then Each.c_Name            = the_ada_subProgram.c_Name
                                                      and then Each.Parameters.Length = the_ada_subProgram.Parameters.Length
                                                    then
                                                       Candidates := Candidates + 1;
