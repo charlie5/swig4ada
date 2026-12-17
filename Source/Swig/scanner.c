@@ -230,6 +230,37 @@ static int nextchar(Scanner *s) {
 }
 
 /* -----------------------------------------------------------------------------
+ * nextchar_of_number()
+ *
+ * swig4ada: the next character of a number, less a separator of its digits (C++14 and
+ * C23: 1'000'000, 0x243f'6a88'85a3'08d3ULL). A single quote which a digit follows is
+ * passed over, and is no part of the text of the number. Upstream ends the number at
+ * the quote and takes it for the start of a character constant, which has no end
+ * ("Unterminated character constant"), in every language.
+ * ----------------------------------------------------------------------------- */
+
+static void retract(Scanner *s, int n);
+
+static int nextchar_of_number(Scanner *s, int hexadecimal) {
+  int c = nextchar(s);
+  if (c == '\'') {
+    int after = nextchar(s);
+    if (after == EOF) {
+      Delitem(s->text, DOH_END);
+      return EOF;
+    }
+    if (hexadecimal ? isxdigit(after) : isdigit(after)) {
+      Delitem(s->text, DOH_END);
+      Delitem(s->text, DOH_END);
+      Putc(after, s->text);
+      return after;
+    }
+    retract(s, 1);
+  }
+  return c;
+}
+
+/* -----------------------------------------------------------------------------
  * set_error()
  *
  * Sets error information on the scanner.
@@ -1103,7 +1134,7 @@ static int look(Scanner *s) {
       break;
 
     case 8: /* A numerical digit */
-      if ((c = nextchar(s)) == EOF)
+      if ((c = nextchar_of_number(s, 0)) == EOF)
         return SWIG_TOKEN_INT;
       if (c == '.') {
         state = 81;
@@ -1123,7 +1154,7 @@ static int look(Scanner *s) {
       }
       break;
     case 81: /* A floating pointer number of some sort */
-      if ((c = nextchar(s)) == EOF)
+      if ((c = nextchar_of_number(s, 0)) == EOF)
         return SWIG_TOKEN_DOUBLE;
       if (isdigit(c))
         state = 81;
@@ -1170,7 +1201,7 @@ static int look(Scanner *s) {
       break;
     case 83:
       /* Might be a hexadecimal, octal or binary number */
-      if ((c = nextchar(s)) == EOF)
+      if ((c = nextchar_of_number(s, 0)) == EOF)
         return SWIG_TOKEN_INT;
       if (isdigit(c))
         state = 84;
@@ -1196,7 +1227,7 @@ static int look(Scanner *s) {
       if (c == '8' || c == '9') {
         Swig_error(Scanner_file(s), Scanner_line(s), "Invalid digit '%c' in octal constant\n", c);
       }
-      if ((c = nextchar(s)) == EOF)
+      if ((c = nextchar_of_number(s, 0)) == EOF)
         return SWIG_TOKEN_INT;
       if (isdigit(c))
         state = 84;
@@ -1215,7 +1246,7 @@ static int look(Scanner *s) {
       break;
     case 85:
       /* This is an hex number */
-      if ((c = nextchar(s)) == EOF)
+      if ((c = nextchar_of_number(s, 1)) == EOF)
         return SWIG_TOKEN_INT;
       if (isxdigit(c))
         state = 85;
@@ -1234,7 +1265,7 @@ static int look(Scanner *s) {
       break;
     case 850:
       /* This is a binary number */
-      if ((c = nextchar(s)) == EOF)
+      if ((c = nextchar_of_number(s, 0)) == EOF)
         return SWIG_TOKEN_INT;
       if ((c == '0') || (c == '1'))
         state = 850;
@@ -1251,7 +1282,7 @@ static int look(Scanner *s) {
       break;
     case 860:
       /* hexadecimal float */
-      if ((c = nextchar(s)) == EOF) {
+      if ((c = nextchar_of_number(s, 1)) == EOF) {
         Swig_error(cparse_file, cparse_start_line, "Hexadecimal floating literals require an exponent\n");
         return SWIG_TOKEN_ERROR;
       }
@@ -1268,7 +1299,7 @@ static int look(Scanner *s) {
     case 86:
       /* Rest of floating point number */
 
-      if ((c = nextchar(s)) == EOF)
+      if ((c = nextchar_of_number(s, 0)) == EOF)
         return SWIG_TOKEN_DOUBLE;
       if (isdigit(c))
         state = 86;

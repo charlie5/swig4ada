@@ -40,39 +40,115 @@ is
 
 
 
+   function held_Type (the_Type : in ada_Type.view) return ada_Type.view
+   --
+   --  The type of which an object of the type holds one or more: the type itself, through its subtypes, or the
+   --  element of an array of them.
+   --
+   is
+      Resolved : ada_Type.view := (if the_Type = null                  then null
+                                   elsif the_Type.resolved_Type /= null then the_Type.resolved_Type
+                                   else                                      the_Type);
+   begin
+      for Depth in 1 .. 8     -- An array of arrays.
+      loop
+         exit when Resolved = null
+           or else Resolved.all not in ada_Type.composite.an_array.item'Class;
+
+         Resolved := ada_Type.composite.an_array.view (Resolved).element_Type;
+
+         if         Resolved /= null
+           and then Resolved.resolved_Type /= null
+         then
+            Resolved := Resolved.resolved_Type;
+         end if;
+      end loop;
+
+      return Resolved;
+   end held_Type;
+
+
+
+   function held_Record (the_Type : in ada_Type.view) return ada_Type.composite.a_record.view
+   --
+   --  The record which an object of the type holds, or null for any other type, a pointer among them.
+   --
+   is
+      Held : constant ada_Type.view := held_Type (the_Type);
+   begin
+      return (if         Held /= null
+                and then Held.all in ada_Type.composite.a_record.item'Class
+              then ada_Type.composite.a_record.view (Held)
+              else null);
+   end held_Record;
+
+
+
+   the_standard_String : constant String := "swig.std_strings.std_string";
+
+
+   function is_a_standard_String (the_Type : in ada_Type.view) return Boolean
+   --
+   --  Whether the type is that of a string of the C++ standard library, by its own name or by another ('typedef
+   --  std::string Text;'). It is a class which is no plain structure, of which the model has no more than its name.
+   --
+   is (         the_Type /= null
+       and then (        to_Lower (to_String (the_Type.qualified_Name)) = the_standard_String
+                 or else (         the_Type.resolved_Type /= null
+                          and then to_Lower (to_String (the_Type.resolved_Type.qualified_Name)) = the_standard_String)));
+
+
+
+   function Packing_of (the_Record : in ada_Type.composite.a_record.view;
+                        Index      : in Positive) return Natural
+   --
+   --  The packing, in bytes, by which the component at the index is placed, or 0 where it has none: that of its
+   --  class ('#pragma pack'), and one byte where an attribute packs the class ('__attribute__ ((packed))') and the
+   --  component is a member which GCC then packs. It packs no base class, and no member which is a class, or an
+   --  array of them, that is neither a plain structure nor packed by an attribute itself ('ignoring packed attribute
+   --  because of unpacked non-POD field', as G++ warns): such a member is aligned as its type is, and those which
+   --  follow it are packed all the same.
+   --
+   is
+      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
+      Held          :          ada_Type.composite.a_record.view;
+   begin
+      if        not the_Record.is_Packed
+        or else the_Component.is_base_Class
+        or else the_Component.is_virtual_Base
+      then
+         return the_Record.Packing;
+      end if;
+
+      Held := held_Record (the_Component.my_Type);
+
+      if        (         Held /= null
+                 and then not Held.is_Packed
+                 and then not is_plain_Structure (Held))
+        or else is_a_standard_String (the_Component.my_Type)
+        or else is_a_standard_String (held_Type (the_Component.my_Type))
+      then
+         return the_Record.Packing;
+      end if;
+
+      return 1;
+   end Packing_of;
+
+
+
+   function capped (Alignment  : in Natural;
+                    the_Record : in ada_Type.composite.a_record.view;
+                    Index      : in Positive) return Natural
+   --
+   --  The alignment, in bits, which the component at the index has in the class.
+   --
+   is (if Packing_of (the_Record, Index) = 0 then Alignment
+       else                                       Natural'Min (Alignment, Packing_of (the_Record, Index) * 8));
+
+
+
    function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind
    is
-
-      function held_Record (the_Type : in ada_Type.view) return ada_Type.composite.a_record.view
-      --
-      --  The record which an object of the type holds: the type itself, through its subtypes, or the element of an
-      --  array of them. Null for any other type, a pointer among them.
-      --
-      is
-         Resolved : ada_Type.view := (if the_Type = null                  then null
-                                      elsif the_Type.resolved_Type /= null then the_Type.resolved_Type
-                                      else                                      the_Type);
-      begin
-         for Depth in 1 .. 8     -- An array of arrays.
-         loop
-            exit when Resolved = null
-              or else Resolved.all not in ada_Type.composite.an_array.item'Class;
-
-            Resolved := ada_Type.composite.an_array.view (Resolved).element_Type;
-
-            if         Resolved /= null
-              and then Resolved.resolved_Type /= null
-            then
-               Resolved := Resolved.resolved_Type;
-            end if;
-         end loop;
-
-         return (if         Resolved /= null
-                   and then Resolved.all in ada_Type.composite.a_record.item'Class
-                 then ada_Type.composite.a_record.view (Resolved)
-                 else null);
-      end held_Record;
-
 
       function is_left_to_GNAT (the_Record : in ada_Type.composite.a_record.view) return Boolean
       --
@@ -92,7 +168,10 @@ is
                         and then not laid_Out (the_Record, the_Places, the_Size, Alignment, data_Size))
                or else (         not the_Record.base_Classes.is_Empty
                         and then (        the_Record.component_Count > 0
-                                  or else the_Record.Packing /= 0)     -- Which may make it smaller than its parent, with no member.
+                                  or else the_Record.Packing /= 0      -- Which may make it smaller than its parent, with no member.
+                                  or else the_Record.is_Packed
+                                  or else the_Record.stated_Alignment /= 0
+                                  or else the_Record.layout_is_not_Followed)
                         and then not fits_its_Class (the_Record, own_Bytes, Alignment));
       end is_left_to_GNAT;
 
@@ -284,7 +363,6 @@ is
    --
    is
       address_Size  : constant Natural := Standard'Address_Size;
-      the_Type_Name : constant String  := to_Lower (to_String (the_Type.qualified_Name));
       the_Resolved  : constant ada_Type.view := (if the_Type.resolved_Type /= null then the_Type.resolved_Type else the_Type);
       the_Name      : constant String  := to_Lower (to_String (the_Resolved.qualified_Name));
       Count         :          Natural := 1;
@@ -326,9 +404,8 @@ is
          end if;
       end if;
 
-      if        the_Type_Name = "swig.std_strings.std_string"
-        or else the_Name      = "swig.std_strings.std_string"     -- By another name ('typedef std::string Text;': until 2026-11-28 a class
-      then                                                        -- with a member of such a type was not laid out, and nothing said so).
+      if is_a_standard_String (the_Type)     -- By its name or by another ('typedef std::string Text;': until 2026-11-28 a class
+      then                                   -- with a member of such a type was not laid out, and nothing said so).
          --  A string of the C++ standard library, whose record gives its layout in GNU libstdc++.
          --
          Size      := 4 * address_Size;
@@ -582,13 +659,35 @@ is
          return False;
       end if;
 
-      if         the_Record.Packing /= 0
-        and then the_Record.Packing * 8 < Standard'Address_Size
+      if the_Record.layout_is_not_Followed
+      then
+         --  An attribute places a member of the class otherwise than its type is aligned ('__attribute__ ((aligned
+         --  (16)))' or 'packed' of a member, 'alignas' of one), or states an alignment of the class which is no
+         --  number. It is not followed.
+         --
+         dlog ("An attribute changes the layout of the class of '" & the_Record.declaration_Package.qualified_Name & "' as is not followed.");
+         return False;
+      end if;
+
+      if         the_Record.stated_Alignment /= 0
+        and then (is_an_Extension or else is_Dynamic (the_Record))
+      then
+         --  A class with a pointer to a table whose alignment an attribute states: what that does to the places of
+         --  its bases was not measured. It is not followed.
+         --
+         dlog ("The class of '" & the_Record.declaration_Package.qualified_Name & "' has a pointer to a table, and an alignment which an attribute states.");
+         return False;
+      end if;
+
+      if         (        the_Record.is_Packed
+                  or else (         the_Record.Packing /= 0
+                           and then the_Record.Packing * 8 < Standard'Address_Size))
         and then (is_an_Extension or else is_Dynamic (the_Record))
       then
          --  A class with a pointer to a table which is packed to less than a pointer: it is aligned as its packing
          --  has it, and is of a size which is no multiple of a pointer's, where a tagged type is aligned as a pointer
-         --  is. It is not followed.
+         --  is. It is not followed. (An attribute which packs the class packs the pointer to its table too: 'struct
+         --  TF { virtual void f (); char c; long l; } __attribute__ ((packed));' is of 17 bytes.)
          --
          dlog ("The class of '" & the_Record.declaration_Package.qualified_Name & "' has a pointer to a table, and is packed to less than a pointer.");
          return False;
@@ -721,7 +820,7 @@ is
             return False;
          end if;
 
-         component_Align := capped (component_Align, the_Record);
+         component_Align := capped (component_Align, the_Record, Each);
 
          if         the_Component.is_virtual_Base
            and then in_own_Part
@@ -799,6 +898,7 @@ is
          then   -- A bit-field does not cross a unit of its own type, unless its class is packed: it is then at the next
                 -- bit, whatever the packing is (GCC leaves the rule out under a packing of 8 or of 16 too).
             if         the_Record.Packing = 0
+              and then not the_Record.is_Packed
               and then Position / component_Size /= (Position + the_Component.bit_Field - 1) / component_Size
             then
                Position := rounded_Up (Position, component_Size);
@@ -871,6 +971,11 @@ is
       end if;
 
       data_Size := rounded_Up (Size, 8);
+
+      --  The alignment which an attribute states of the class ('__attribute__ ((aligned (8)))'): the class is
+      --  aligned to that at least, whatever its packing, and is of a multiple of it.
+      --
+      Alignment := Natural'Max (Alignment,   the_Record.stated_Alignment * 8);
 
       if in_own_Part
       then
@@ -946,7 +1051,8 @@ is
    --
    --  True for a component which the packing of its class places, or may place, where its type is not aligned: one of
    --  a type which is aligned to more than the packing, whatever its length (an array of no length is aligned as its
-   --  elements are, 'int data [];'), or whose alignment is not known.
+   --  elements are, 'int data [];'), or whose alignment is not known. The packing is that of the component
+   --  ('Packing_of'): an attribute which packs the class packs its members, and not all of them.
    --
    is
       the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
@@ -954,7 +1060,7 @@ is
       the_Size      :          Natural;
       the_Alignment :          Natural;
    begin
-      if        the_Record.Packing = 0
+      if        Packing_of (the_Record, Index) = 0
         or else the_Component.bit_Field >= 0     -- Placed by its bits, and never aliased.
         or else the_Component.is_raw_Storage     -- Bytes, which are aligned as a byte is.
       then
@@ -967,7 +1073,7 @@ is
       end loop;
 
       return        not size_Known (the_Component.my_Type, of_one_Each, the_Size, the_Alignment)
-            or else the_Alignment > the_Record.Packing * 8;
+            or else the_Alignment > Packing_of (the_Record, Index) * 8;
    end may_be_Displaced;
 
 
@@ -1034,13 +1140,20 @@ is
          return False;
       end if;
 
+      if        the_Record.layout_is_not_Followed      -- It is no record which GNAT lays out as C does.
+        or else the_Record.stated_Alignment /= 0       -- Its alignment, and so its size, are not those which GNAT would give it.
+      then
+         return True;
+      end if;
+
       if the_Record.is_Union
       then
          return (for some Each in 1 .. the_Record.component_Count => may_be_Displaced (the_Record, Each));
       end if;
 
-      if         the_Record.Packing /= 0
-        and then the_Record.Packing * 8 < Standard'Address_Size
+      if         (        the_Record.is_Packed
+                  or else (         the_Record.Packing /= 0
+                           and then the_Record.Packing * 8 < Standard'Address_Size))
         and then is_Dynamic (the_Record)
       then   -- It is not followed (see 'laid_Out_in_Parts'), and is no record which GNAT lays out as C++ does.
          return True;

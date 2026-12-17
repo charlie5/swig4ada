@@ -442,11 +442,13 @@ is
    --
    --  The packing which held at the closing brace of the class ('#pragma pack (push, 1)'), which the core's parser
    --  notes on its node, in bytes: the class is laid out by it (see 'ada_Layout'). (Until 2026-12-18 the core handed
-   --  no such pragma on, and a packed structure was laid out as one which is not.)
+   --  no such pragma on, and a packed structure was laid out as one which is not.) With it, what an attribute says
+   --  of the layout of the class ('__attribute__ ((packed))', '__attribute__ ((aligned (8)))', 'alignas (8)'), which
+   --  until 2026-12-18 was a syntax error.
    --
    is
    begin
-      new_c_Class.Packing_is (Packing_of (the_Node));
+      note_what_is_said_of_its_Layout (the_Node, new_c_Class);
    end note_its_Packing;
 
 

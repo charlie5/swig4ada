@@ -154,6 +154,16 @@ is
          the_Member.is_ignored_Member := True;
       end if;
 
+      if         of_Class.is_Packed
+        and then the_Member.kept_as not in c_Variable.a_Pointer
+      then
+         --  An attribute packs the class ('__attribute__ ((packed))'), and GCC packs no member which is a class that
+         --  is no plain structure, as a smart pointer, a container and a 'std::function' are. The addresses which
+         --  stand for it here are packed by the layout engine, as a pointer is: the class is not followed.
+         --
+         of_Class.layout_is_not_Followed;
+      end if;
+
       the_Member.my_Type     := the_Address;
       the_Member.smart_Words := 0;     -- Which is done once: the prune step may pass over the classes again.
       the_Member.kept_as     := c_Variable.Not_kept;

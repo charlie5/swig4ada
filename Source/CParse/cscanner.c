@@ -837,7 +837,178 @@ String *scanner_get_main_input_file(void) {
  * Gets the lexene and returns tokens.
  * ------------------------------------------------------------------------- */
 
+/* swig4ada: what follows a keyword in brackets ('((packed))' of '__attribute__ ((packed))'), which is passed over
+   with its brackets, or null where no bracket follows. */
+static String *swig4ada_bracketed(void) {
+  int tok = Scanner_token(scan);
+  while (tok == SWIG_TOKEN_COMMENT)
+    tok = Scanner_token(scan);
+  if (tok != SWIG_TOKEN_LPAREN) {
+    if (tok > 0)
+      Scanner_pushtoken(scan, tok, Scanner_text(scan));
+    return 0;
+  }
+  if (Scanner_skip_balanced(scan, '(', ')') < 0)
+    return 0;
+  return Copy(Scanner_text(scan));
+}
+
+/* swig4ada: 'signed' or 'unsigned', which has been read. Ahead of '__int128' it is one name with it, of a type
+   which the grammar has no word for ('unsigned __int128' was a syntax error, where '__int128' alone is a name
+   to the grammar): the name of a type which is not known, as '__int128' is, so that what is declared with it is
+   left out and the rest of the header is read. Otherwise it is the keyword, as upstream returns it. The text of
+   the scanner is that of the token which follows once this returns, so the caller must not read the word again. */
+static int swig4ada_signedness(int is_unsigned) {
+  int tok = Scanner_token(scan);
+  if (tok == SWIG_TOKEN_ID && strcmp(Char(Scanner_text(scan)), "__int128") == 0) {
+    yylval.id = Swig_copy_string(is_unsigned ? "unsigned __int128" : "__int128");
+    last_id = 1;
+    return ID;
+  }
+  if (tok > 0)
+    Scanner_pushtoken(scan, tok, Scanner_text(scan));
+  yylval.type = NewSwigType(is_unsigned ? T_UINT : T_INT);
+  return is_unsigned ? TYPE_UNSIGNED : TYPE_SIGNED;
+}
+
+/* swig4ada: the keywords of GNU C and of C11 which upstream's scanner does not know, each of which was a syntax
+   error that ended the run. It returns the token which the word stands for, -1 where the word, with what
+   belongs to it, is passed over, and 0 where it is no such word. '__attribute__', 'alignas' and '_Pragma' are
+   read for what they say of the layout of a class, which is noted for the Ada module ('cparse_attribute' and
+   'cparse_pragma' of 'parser.y'); the text itself is left as it is, as it may be code which the wrapper is given. */
+static int swig4ada_keyword(const char *word) {
+  String *text;
+
+  if (word[0] != '_') {
+    if (strcmp(word, "unsigned") == 0)
+      return swig4ada_signedness(1);
+    if (strcmp(word, "signed") == 0)
+      return swig4ada_signedness(0);
+    if (strcmp(word, "alignas") == 0) {
+      if ((text = swig4ada_bracketed())) {
+        cparse_attribute(text, 1);
+        Delete(text);
+      }
+      return -1;
+    }
+    if (!cparse_cplusplus) {
+      /* Keywords of C23, which a header has by the macros of <assert.h> and <threads.h> too. */
+      if (strcmp(word, "typeof") == 0 || strcmp(word, "typeof_unqual") == 0)
+        return DECLTYPE;
+      if (strcmp(word, "static_assert") == 0)
+        return STATIC_ASSERT;
+      if (strcmp(word, "thread_local") == 0)
+        return THREAD_LOCAL;
+      if (strcmp(word, "alignof") == 0)
+        return ALIGNOF;
+    }
+    return 0;
+  }
+
+  if (word[1] == '_') {
+    /* The spellings of GNU. */
+    if (strcmp(word, "__inline") == 0 || strcmp(word, "__inline__") == 0)
+      return -1;
+    if (strcmp(word, "__restrict") == 0 || strcmp(word, "__restrict__") == 0)
+      return -1;
+    if (strcmp(word, "__extension__") == 0)
+      return -1;
+    if (strcmp(word, "__volatile") == 0 || strcmp(word, "__volatile__") == 0)
+      return VOLATILE;
+    if (strcmp(word, "__const") == 0 || strcmp(word, "__const__") == 0)
+      return CONST_QUAL;
+    if (strcmp(word, "__signed") == 0 || strcmp(word, "__signed__") == 0)
+      return swig4ada_signedness(0);
+    if (strcmp(word, "__typeof") == 0 || strcmp(word, "__typeof__") == 0)
+      return DECLTYPE;
+    if (strcmp(word, "__alignof") == 0 || strcmp(word, "__alignof__") == 0)
+      return ALIGNOF;
+    if (strcmp(word, "__thread") == 0)
+      return THREAD_LOCAL;
+    if (strcmp(word, "__asm") == 0 || strcmp(word, "__asm__") == 0) {
+      /* The name which the linker is given: a function is called through the wrapper, which has it from the header. */
+      Delete(swig4ada_bracketed());
+      return -1;
+    }
+    if (strcmp(word, "__attribute") == 0 || strcmp(word, "__attribute__") == 0) {
+      if ((text = swig4ada_bracketed())) {
+        cparse_attribute(text, 0);
+        Delete(text);
+      }
+      return -1;
+    }
+    if (strcmp(word, "__pragma") == 0) {
+      /* That of Microsoft's compiler: '__pragma (pack (push, 1))'. */
+      if ((text = swig4ada_bracketed())) {
+        Delitem(text, 0);
+        Delitem(text, DOH_END);
+        cparse_pragma(text);
+        Delete(text);
+      }
+      return -1;
+    }
+    return 0;
+  }
+
+  /* The keywords of C11. */
+  if (strcmp(word, "_Noreturn") == 0)
+    return -1;
+  if (strcmp(word, "_Thread_local") == 0)
+    return THREAD_LOCAL;
+  if (strcmp(word, "_Static_assert") == 0)
+    return STATIC_ASSERT;
+  if (strcmp(word, "_Alignof") == 0)
+    return ALIGNOF;
+  if (strcmp(word, "_Alignas") == 0) {
+    if ((text = swig4ada_bracketed())) {
+      cparse_attribute(text, 1);
+      Delete(text);
+    }
+    return -1;
+  }
+  if (strcmp(word, "_Atomic") == 0) {
+    /* A qualifier, which is passed over, or a specifier, '_Atomic (long)', of which the type in its brackets
+       is read in its place. */
+    if ((text = swig4ada_bracketed())) {
+      Delitem(text, 0);
+      Delitem(text, DOH_END);
+      Seek(text, 0, SEEK_SET);
+      Setfile(text, cparse_file);
+      Setline(text, cparse_line);
+      Scanner_push(scan, text);
+      Delete(text);
+    }
+    return -1;
+  }
+  if (strcmp(word, "_Pragma") == 0) {
+    /* '_Pragma ("pack (push, 1)")', which a macro stands for where a directive cannot. */
+    if ((text = swig4ada_bracketed())) {
+      char *first = strchr(Char(text), '"');
+      char *last = strrchr(Char(text), '"');
+      if (first && last > first) {
+        String *pragma = NewStringWithSize(first + 1, (int) (last - first) - 1);
+        cparse_pragma(pragma);
+        Delete(pragma);
+      }
+      Delete(text);
+    }
+    return -1;
+  }
+  return 0;
+}
+
+static int yylex_of_upstream(void);
+
+/* swig4ada: the scanner is upstream's, 'yylex_of_upstream', which was 'yylex'. The parser is told of each token
+   which it is handed, so that it knows which class an attribute that the scanner passes over belongs to (see
+   'cparse_attribute' of 'parser.y'). */
 int yylex(void) {
+  int token = yylex_of_upstream();
+  cparse_token_seen(token == STRUCT || token == UNION || token == CLASS);
+  return token;
+}
+
+static int yylex_of_upstream(void) {
 
   int l;
   char *yytext;
@@ -960,6 +1131,14 @@ num_common:
   case ID:
     yytext = Char(Scanner_text(scan));
     if (yytext[0] != '%') {
+      {
+        /* swig4ada: the keywords of GNU C and of C11. */
+        int keyword = swig4ada_keyword(yytext);
+        if (keyword < 0)
+          return yylex();
+        if (keyword > 0)
+          return keyword;
+      }
       /* Look for keywords now */
 
       if (strcmp(yytext, "int") == 0) {

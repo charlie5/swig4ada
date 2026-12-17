@@ -72,6 +72,12 @@ is
    function  layout_Name            (Self : access Item) return unbounded_String;     -- The name of the class in the wrapper file, or null.
    procedure Packing_is             (Self : access Item;   Now : in Natural);
    function  Packing                (Self : access Item) return Natural;              -- The packing of its class ('#pragma pack'), in bytes, or 0.
+   procedure is_Packed              (Self : access Item);
+   function  is_Packed              (Self : access Item) return Boolean;              -- An attribute packs its class ('__attribute__ ((packed))').
+   procedure stated_Alignment_is    (Self : access Item;   Now : in Natural);
+   function  stated_Alignment       (Self : access Item) return Natural;              -- The alignment which an attribute states of its class, in bytes, or 0.
+   procedure layout_is_not_Followed (Self : access Item);
+   function  layout_is_not_Followed (Self : access Item) return Boolean;              -- An attribute places a member of its class as the layout engine does not.
    procedure cpp_Name_is            (Self : access Item;   Now : in unbounded_String);
    function  cpp_Name               (Self : access Item) return unbounded_String;     -- The name by which C++ knows the class, or null.
    function  is_of_the_standard_Library (Self : access Item) return Boolean;          -- Its class is of the namespace 'std', which its name in the wrapper file begins with.
@@ -162,6 +168,9 @@ private
          is_not_layout_Pod                         : Boolean := False;
          layout_Name                               : unbounded_String;
          Packing                                   : Natural := 0;
+         is_Packed                                 : Boolean := False;
+         stated_Alignment                          : Natural := 0;
+         layout_is_not_Followed                    : Boolean := False;
          cpp_Name                                  : unbounded_String;
          has_lost_Layout                           : Boolean := False;
          is_Opaque                                 : Boolean := False;

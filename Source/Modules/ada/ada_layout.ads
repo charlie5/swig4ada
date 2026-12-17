@@ -14,7 +14,13 @@ package ada_Layout
 -- A class which is packed ('#pragma pack (push, 1)', 'Packing' of its record) is laid out as GCC packs it: no
 -- member, base class or pointer to a table is aligned to more than the packing, the class is aligned as the most
 -- aligned of those is, and a bit-field is at the next bit, across the units of its type (under any packing, of 8
--- and of 16 too). A bit-field of no width still ends the unit of its own type.
+-- and of 16 too). A bit-field of no width still ends the unit of its own type. A class which an attribute packs
+-- ('__attribute__ ((packed))', 'is_Packed' of its record) has its members at a packing of one byte, but not its
+-- base classes, nor a member which is a class that is neither a plain structure nor packed by an attribute itself,
+-- as G++ packs none of those; the classes within it are not packed by it. One whose alignment an attribute states
+-- ('__attribute__ ((aligned (8)))', 'stated_Alignment' of its record) is aligned to that at least, whatever its
+-- packing, and is of a multiple of it. A class in which an attribute places a member ('layout_is_not_Followed')
+-- is not laid out.
 --
 is
    type component_Place is

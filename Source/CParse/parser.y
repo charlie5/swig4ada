@@ -233,9 +233,211 @@ void cparse_pack(String *value) {
   }
 }
 
-static void swig4ada_note_packing(void) {
-  if (swig4ada_packing && currentOuterClass)
+/* swig4ada: '_Pragma ("pack (push, 1)")' and '__pragma (pack (push, 1))', which the scanner passes over: the
+   text of the pragma, of which a packing is noted as that of a directive is. */
+void cparse_pragma(String *text) {
+  const char *c = Char(text);
+  String *packing;
+  while (isspace((int) *c))
+    c++;
+  if (strncmp(c, "pack", 4) != 0)
+    return;
+  for (c += 4; isspace((int) *c); c++) {
+  }
+  if (*c != '(')
+    return;
+  packing = NewStringEmpty();
+  for (c++; *c && *c != ')'; c++) {
+    if (isalnum((int) *c) || *c == '_' || *c == ',') {
+      Putc(*c, packing);
+    } else if (!isspace((int) *c)) {
+      Delete(packing);
+      return;
+    }
+  }
+  if (*c == ')')
+    cparse_pack(packing);
+  Delete(packing);
+}
+
+/* swig4ada: what an attribute of GCC, or 'alignas', says of the layout of a class. The scanner passes such a
+   word over with its brackets, wherever it stands, and gives the text here ('cparse_attribute'), where three
+   things are read from it, and nothing else: 'packed', by which the members of a class are aligned as a byte is
+   (the class alone, and not those within it); 'aligned (n)', by which the class is aligned to n bytes at
+   least; and an alignment which is not read here, as it is no number. Which class it is of, the place of the
+   attribute says, and the scanner tells of each token which it hands on, so that the place is known
+   ('cparse_token_seen'):
+
+     - after the closing brace of a class, with no token between, it is of that class ('swig4ada_closed_class',
+       set by the action which follows the brace);
+     - after 'struct', 'union' or 'class', with no token between, it is of the class which that keyword opens,
+       and is kept until its opening brace ('swig4ada_leading_...', taken by 'swig4ada_open_class');
+     - elsewhere within the braces of a class it is of a member, whose place it changes: the class is noted as
+       one whose layout is not followed ("ada:unfollowed"), and the Ada module has C alone make it;
+     - anywhere else it is of a variable, a function or a typedef, and nothing is noted.
+
+   A class is given "ada:packed", "ada:align" (in bytes) and "ada:unfollowed". The Ada module alone reads them.
+   'packed' is kept apart from the packing of a pragma ("ada:pack"), as GCC applies the attribute to the members
+   of the class alone: not to its base classes, nor to a member which is a class that is no plain structure. */
+static Node *swig4ada_closed_class = 0;
+static int swig4ada_after_class_key = 0;
+static int swig4ada_leading_packed = 0;
+static int swig4ada_leading_aligned = 0;
+static int swig4ada_leading_unfollowed = 0;
+static List *swig4ada_open_bodies = 0;
+
+void cparse_token_seen(int is_class_key) {
+  swig4ada_closed_class = 0;
+  swig4ada_after_class_key = is_class_key;
+  if (is_class_key) {
+    swig4ada_leading_packed = 0;
+    swig4ada_leading_aligned = 0;
+    swig4ada_leading_unfollowed = 0;
+  }
+}
+
+/* The alignment which the text from 'from' up to 'to' states, in bytes, or -1 where it is no number which is a
+   power of two (an expression, or a type). */
+static int swig4ada_alignment(const char *from, const char *to) {
+  char number[32];
+  char *end = 0;
+  long value;
+  while (from < to && isspace((int) *from))
+    from++;
+  while (to > from && isspace((int) to[-1]))
+    to--;
+  if (from == to || (size_t) (to - from) >= sizeof(number) || !isdigit((int) *from))
+    return -1;
+  memcpy(number, from, (size_t) (to - from));
+  number[to - from] = 0;
+  value = strtol(number, &end, 0);
+  while (*end == 'u' || *end == 'U' || *end == 'l' || *end == 'L')
+    end++;
+  if (*end || value <= 0 || value > 4096 || (value & (value - 1)))
+    return -1;
+  return (int) value;
+}
+
+void cparse_attribute(String *text, int is_alignas) {
+  const char *c = Char(text);
+  int packed = 0;
+  int aligned = 0;
+  int unfollowed = 0;
+
+  if (is_alignas) {
+    /* '(16)', or '(double)'. */
+    const char *last = strrchr(c, ')');
+    int alignment = (*c == '(' && last) ? swig4ada_alignment(c + 1, last) : -1;
+    if (alignment > 0)
+      aligned = alignment;
+    else
+      unfollowed = 1;
+  } else {
+    /* '((packed, aligned (8)))': the names which stand within the two brackets, each with its arguments or without. */
+    int depth = 0;
+    while (*c) {
+      if (*c == '(') {
+        depth++;
+        c++;
+      } else if (*c == ')') {
+        depth--;
+        c++;
+      } else if (*c == '"') {
+        for (c++; *c && *c != '"'; c++) {
+          if (*c == '\\' && c[1])
+            c++;
+        }
+        if (*c)
+          c++;
+      } else if (depth == 2 && (isalpha((int) *c) || *c == '_')) {
+        const char *word = c;
+        size_t length;
+        while (isalnum((int) *c) || *c == '_')
+          c++;
+        length = (size_t) (c - word);
+        if ((length == 6 && strncmp(word, "packed", 6) == 0) || (length == 10 && strncmp(word, "__packed__", 10) == 0)) {
+          packed = 1;
+        } else if ((length == 7 && strncmp(word, "aligned", 7) == 0) || (length == 11 && strncmp(word, "__aligned__", 11) == 0)) {
+          const char *open = c;
+          while (isspace((int) *open))
+            open++;
+          if (*open == '(') {
+            const char *close = open + 1;
+            int within = 1;
+            int alignment;
+            for (; *close; close++) {
+              if (*close == '(')
+                within++;
+              else if (*close == ')' && --within == 0)
+                break;
+            }
+            alignment = swig4ada_alignment(open + 1, close);
+            if (alignment > aligned)
+              aligned = alignment;
+            else if (alignment < 0)
+              unfollowed = 1;
+            c = *close ? close + 1 : close;
+          } else if (aligned < 16) {
+            aligned = 16;     /* With no number: the greatest alignment which the target has for a type. */
+          }
+        } else if ((length == 9 && strncmp(word, "ms_struct", 9) == 0) || (length == 13 && strncmp(word, "__ms_struct__", 13) == 0)
+                   || (length == 20 && strncmp(word, "scalar_storage_order", 20) == 0)) {
+          unfollowed = 1;     /* Another layout, or another order of the bytes, than the module works out. */
+        }
+      } else {
+        c++;
+      }
+    }
+  }
+
+  if (!packed && !aligned && !unfollowed)
+    return;
+
+  if (swig4ada_closed_class) {
+    if (packed)
+      SetFlag(swig4ada_closed_class, "ada:packed");
+    if (aligned > GetInt(swig4ada_closed_class, "ada:align"))
+      SetInt(swig4ada_closed_class, "ada:align", aligned);
+    if (unfollowed)
+      SetFlag(swig4ada_closed_class, "ada:unfollowed");
+  } else if (swig4ada_after_class_key) {
+    if (packed)
+      swig4ada_leading_packed = 1;
+    if (aligned > swig4ada_leading_aligned)
+      swig4ada_leading_aligned = aligned;
+    if (unfollowed)
+      swig4ada_leading_unfollowed = 1;
+  } else if (swig4ada_open_bodies && Len(swig4ada_open_bodies)) {
+    SetFlag(Getitem(swig4ada_open_bodies, Len(swig4ada_open_bodies) - 1), "ada:unfollowed");
+  }
+}
+
+/* Called where a class opens, once its node is made: it takes what stood after its keyword. */
+static void swig4ada_open_class(Node *the_class) {
+  if (swig4ada_leading_packed)
+    SetFlag(the_class, "ada:packed");
+  if (swig4ada_leading_aligned)
+    SetInt(the_class, "ada:align", swig4ada_leading_aligned);
+  if (swig4ada_leading_unfollowed)
+    SetFlag(the_class, "ada:unfollowed");
+  swig4ada_leading_packed = 0;
+  swig4ada_leading_aligned = 0;
+  swig4ada_leading_unfollowed = 0;
+  if (!swig4ada_open_bodies)
+    swig4ada_open_bodies = NewList();
+  Append(swig4ada_open_bodies, the_class);
+}
+
+/* Called at the closing brace of a class: the packing which holds there is its own, and what the scanner passes
+   over next is of the class. */
+static void swig4ada_close_class(void) {
+  if (!currentOuterClass)
+    return;
+  if (swig4ada_packing)
     SetInt(currentOuterClass, "ada:pack", swig4ada_packing);
+  if (swig4ada_open_bodies && Len(swig4ada_open_bodies))
+    Delitem(swig4ada_open_bodies, DOH_END);
+  swig4ada_closed_class = currentOuterClass;
 }
 
 /* swig4ada: a nested class with no name is numbered among those of its outer class, in the order of their declaration
@@ -4877,6 +5079,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   Delete(prefix);
 		   inclass = 1;
 		   currentOuterClass = $$;
+		   swig4ada_open_class($$);     /* swig4ada */
 		   if (cparse_cplusplusout) {
 		     /* save the structure declaration to declare it in global scope for C++ to see */
 		     code = get_raw_text_balanced('{', '}');
@@ -4884,7 +5087,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		     Delete(code);
 		   }
                }[node] cpp_members RBRACE {
-		   swig4ada_note_packing();     /* swig4ada: that which holds at the closing brace. */
+		   swig4ada_close_class();     /* swig4ada: the packing which holds at the closing brace. */
                } cpp_opt_declarators {
 		   Node *p;
 		   SwigType *ty;
@@ -5103,6 +5306,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       Swig_symbol_newscope();
 	       cparse_start_line = cparse_line;
 	       currentOuterClass = $$;
+	       swig4ada_open_class($$);     /* swig4ada */
 	       inclass = 1;
 	       Classprefix = 0;
 	       Delete(Namespaceprefix);
@@ -5112,7 +5316,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       Setattr($$, "code", code);
 	       Delete(code);
 	     }[node] cpp_members RBRACE {
-	       swig4ada_note_packing();     /* swig4ada: that which holds at the closing brace. */
+	       swig4ada_close_class();     /* swig4ada: the packing which holds at the closing brace. */
 	     } cpp_opt_declarators {
 	       String *unnamed;
                List *bases = 0;

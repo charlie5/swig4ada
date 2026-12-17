@@ -1915,6 +1915,54 @@ is
 
 
 
+   procedure is_Packed (Self : access Item)
+   is
+   begin
+      Self.my.is_Packed := True;
+   end is_Packed;
+
+
+
+   function is_Packed (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.c_type_Kind = c_Class and then Self.my.is_Packed;
+   end is_Packed;
+
+
+
+   procedure stated_Alignment_is (Self : access Item;   Now : in Natural)
+   is
+   begin
+      Self.my.stated_Alignment := Now;
+   end stated_Alignment_is;
+
+
+
+   function stated_Alignment (Self : access Item) return Natural
+   is
+   begin
+      return (if Self.my.c_type_Kind = c_Class then Self.my.stated_Alignment else 0);
+   end stated_Alignment;
+
+
+
+   procedure layout_is_not_Followed (Self : access Item)
+   is
+   begin
+      Self.my.layout_is_not_Followed := True;
+   end layout_is_not_Followed;
+
+
+
+   function layout_is_not_Followed (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.c_type_Kind = c_Class and then Self.my.layout_is_not_Followed;
+   end layout_is_not_Followed;
+
+
+
    function layout_Name (Self : access Item) return unbounded_String
    is
    begin

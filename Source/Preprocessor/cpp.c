@@ -57,6 +57,30 @@ static void skip_whitespace(String *s, String *out) {
 }
 
 /* Skip to a specified character taking line breaks into account */
+/* swig4ada: whether a single quote is a separator of the digits of a number (C++14 and C23: 1'000'000,
+   0x243f'6a88'85a3'08d3ULL), and so no start of a character constant: it stands in a run of letters, digits,
+   points and such quotes which begins with a digit, and a letter or a digit follows it. Upstream takes each
+   for the start of a character constant, which has no end ("Unterminated character constant"), or which ends at
+   the next separator with what stands between them passed over, in every language. 'start' is where the text
+   begins which the quote stands in, and 'next' the character after the quote. */
+static int is_digit_separator(const char *start, const char *quote, int next) {
+  const char *c = quote;
+  if (next == EOF || !isalnum(next) || quote == start || !isalnum((int) quote[-1]))
+    return 0;
+  while (c > start && (isalnum((int) c[-1]) || c[-1] == '_' || c[-1] == '.' || c[-1] == '\''))
+    c--;
+  return isdigit((int) *c) || (*c == '.' && isdigit((int) c[1]));
+}
+
+/* swig4ada: likewise, of the quote which was the last character to be put into 'text', read from 's'. */
+static int ends_in_a_digit_separator(String *text, String *s) {
+  const char *start = Char(text);
+  int next = Getc(s);
+  if (next != EOF)
+    Ungetc(next, s);
+  return Len(text) > 0 && is_digit_separator(start, start + Len(text) - 1, next);
+}
+
 static int skip_tochar(String *s, int ch, String *out) {
   int c;
   while ((c = Getc(s)) != EOF) {
@@ -454,7 +478,7 @@ Hash *Preprocessor_define(const_String_or_char_ptr _str, int swigmacro) {
           *cc = '\001';
         else if (*cc == '/')
           state = 10;
-        else if (*cc == '\'')
+        else if (*cc == '\'' && !is_digit_separator(Char(macrovalue), cc, cc[1]))     /* swig4ada */
           state = 20;
         else if (*cc == '\"')
           state = 30;
@@ -641,7 +665,8 @@ static List *find_args(String *s, int ismacro, String *macro_name) {
         continue;
       } else if (c == '\'') {
         Putc(c, str);
-        skip_tochar(s, '\'', str);
+        if (!ends_in_a_digit_separator(str, s))     /* swig4ada */
+          skip_tochar(s, '\'', str);
         c = Getc(s);
         continue;
       } else if (c == '/') {
@@ -1174,7 +1199,18 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
       break;
     case 5:
       /* swig4ada: in a number. A sign is of it after the mark of an exponent: 'e' of a decimal number, 'p' of a
-         hexadecimal one. */
+         hexadecimal one. A single quote which a letter or a digit follows is a separator of its digits (1'000). */
+      if (c == '\'') {
+        int next = Getc(s);
+        if (next != EOF)
+          Ungetc(next, s);
+        if (next != EOF && isalnum(next)) {
+          Putc(c, ns);
+          number_last = c;
+          number_length++;
+          break;
+        }
+      }
       if (isidchar(c) || (c == '.')
           || (((c == '+') || (c == '-'))
               && (number_is_hex ? ((number_last == 'p') || (number_last == 'P'))
@@ -1746,6 +1782,8 @@ state1:
           if (skip_tochar(s, '\"', chunk) < 0) {
             Swig_error(Getfile(s), start_line, "Unterminated string constant\n");
           }
+        } else if (c == '\'' && ends_in_a_digit_separator(chunk, s)) {
+          /* swig4ada: a separator of the digits of a number, and no character constant. */
         } else if (c == '\'') {
           start_line = Getline(s);
           if (skip_tochar(s, '\'', chunk) < 0) {
@@ -1844,7 +1882,8 @@ state1:
         skip_tochar_or_eol(s, '\"', value);
       } else if (c == '\'') {
         Putc(c, value);
-        skip_tochar_or_eol(s, '\'', value);
+        if (!ends_in_a_digit_separator(value, s))     /* swig4ada */
+          skip_tochar_or_eol(s, '\'', value);
       } else {
         Putc(c, value);
         if (c == '\\')

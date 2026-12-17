@@ -451,6 +451,24 @@ is
    --  The packing which holds at the closing brace of a class ('#pragma pack (push, 1)'), in bytes, or 0 where
    --  there is none: no member, base or pointer to a table of the class is aligned to more than that.
 
+   procedure is_Packed                           (Self : access Item);
+   function  is_Packed                           (Self : access Item) return Boolean;
+   --
+   --  An attribute packs the class ('__attribute__ ((packed))'): each member of it which is a plain structure, or
+   --  packed itself, or no class, is aligned as a byte is. Its base classes are not.
+
+   procedure stated_Alignment_is                 (Self : access Item;   Now : in Natural);
+   function  stated_Alignment                    (Self : access Item) return Natural;
+   --
+   --  The alignment which an attribute states of a class ('__attribute__ ((aligned (8)))', 'alignas (8)'), in bytes,
+   --  or 0 where there is none: the class is aligned to that at least.
+
+   procedure layout_is_not_Followed              (Self : access Item);
+   function  layout_is_not_Followed              (Self : access Item) return Boolean;
+   --
+   --  An attribute changes the place of a member of the class, or states an alignment which is not read, so that
+   --  its layout is not worked out.
+
    procedure cpp_Name_is                         (Self : access Item;   Now : in unbounded_String);
    function  cpp_Name                            (Self : access Item) return unbounded_String;
    --
@@ -550,6 +568,9 @@ private
                is_not_layout_Pod                         : Boolean := False;
                layout_Name                               : unbounded_String;
                Packing                                   : Natural := 0;
+               is_Packed                                 : Boolean := False;
+               stated_Alignment                          : Natural := 0;
+               layout_is_not_Followed                    : Boolean := False;
                cpp_Name                                  : unbounded_String;
                has_lost_Layout                           : Boolean := False;
                has_an_unknown_Base                       : Boolean := False;

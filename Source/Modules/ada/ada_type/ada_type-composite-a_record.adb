@@ -481,6 +481,54 @@ is
 
 
 
+   procedure is_Packed (Self : access Item)
+   is
+   begin
+      Self.is_Packed := True;
+   end is_Packed;
+
+
+
+   function is_Packed (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_Packed;
+   end is_Packed;
+
+
+
+   procedure stated_Alignment_is (Self : access Item;   Now : in Natural)
+   is
+   begin
+      Self.stated_Alignment := Now;
+   end stated_Alignment_is;
+
+
+
+   function stated_Alignment (Self : access Item) return Natural
+   is
+   begin
+      return Self.stated_Alignment;
+   end stated_Alignment;
+
+
+
+   procedure layout_is_not_Followed (Self : access Item)
+   is
+   begin
+      Self.layout_is_not_Followed := True;
+   end layout_is_not_Followed;
+
+
+
+   function layout_is_not_Followed (Self : access Item) return Boolean
+   is
+   begin
+      return Self.layout_is_not_Followed;
+   end layout_is_not_Followed;
+
+
+
    procedure cpp_Name_is (Self : access Item;   Now : in unbounded_String)
    is
    begin

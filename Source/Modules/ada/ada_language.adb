@@ -245,7 +245,8 @@ is
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
-   function  Packing_of                          (the_Class : in Node_Pointer) return Natural;
+   procedure note_what_is_said_of_its_Layout     (the_Class : in Node_Pointer;   the_c_Class : in c_Type.view);
+   function  has_a_reference_Member              (the_Class : in Node_Pointer) return Boolean;
 
 
    function from_the_global_Scope (the_Name : in String) return String
@@ -3967,16 +3968,41 @@ is
 
 
 
-   function Packing_of (the_Class : in Node_Pointer) return Natural
+   procedure note_what_is_said_of_its_Layout (the_Class : in Node_Pointer;   the_c_Class : in c_Type.view)
    --
-   --  The packing which the core's parser notes on the node of a class ("ada:pack": that which held at its closing
-   --  brace, see 'cparse_pack' of 'parser.y'), in bytes, or 0 where there was none.
+   --  What the core's parser notes on the node of a class of the pragmas and the attributes which change its layout
+   --  (see 'cparse_pack' and 'cparse_attribute' of 'parser.y'): its packing ("ada:pack": that which held at its
+   --  closing brace) and the alignment which an attribute states of it ("ada:align"), both in bytes, that an
+   --  attribute packs it ("ada:packed"), and that one places a member of it as the layout engine does not
+   --  ("ada:unfollowed").
+   --
+   --  GCC does not pack a member which is a reference, and the model does not tell a reference from a pointer: a
+   --  class which an attribute packs, and which has one, is not followed.
    --
    is
-      the_Packing : constant String := Attribute (the_Class, "ada:pack");
+      function Bytes (Named : in String) return Natural
+      is
+         the_Value : constant String := Attribute (the_Class, Named);
+      begin
+         return (if the_Value = "" then 0 else Natural'Value (the_Value));
+      end Bytes;
+
    begin
-      return (if the_Packing = "" then 0 else Natural'Value (the_Packing));
-   end Packing_of;
+      the_c_Class.Packing_is          (Bytes ("ada:pack"));
+      the_c_Class.stated_Alignment_is (Bytes ("ada:align"));
+
+      if Attribute (the_Class, "ada:packed") /= ""
+      then
+         the_c_Class.is_Packed;
+      end if;
+
+      if        Attribute (the_Class, "ada:unfollowed") /= ""
+        or else (         Attribute (the_Class, "ada:packed") /= ""
+                 and then has_a_reference_Member (the_Class))
+      then
+         the_c_Class.layout_is_not_Followed;
+      end if;
+   end note_what_is_said_of_its_Layout;
 
 
 
@@ -4035,7 +4061,7 @@ is
                      new_c_Class.is_Union;
                   end if;
 
-                  new_c_Class.Packing_is (Packing_of (the_Node));
+                  note_what_is_said_of_its_Layout (the_Node, new_c_Class);
                   new_c_Class.nameSpace.models_cpp_class_Type (new_c_Class);
 
                   if         Self.in_cpp_Mode
@@ -4583,6 +4609,62 @@ is
 
       return String'(+doh_Item (Pad)) = "";
    end is_held_by_Value;
+
+
+
+   function has_a_reference_Member (the_Class : in Node_Pointer) return Boolean
+   --
+   --  Whether the class has a member variable which is a reference, or an array of them, as the core resolves its
+   --  whole type: its type with its declarator, less its typedefs, the bounds of an array and the qualifiers.
+   --
+   is
+      use type C.int;
+
+      function is_a_Reference (the_Member : in Node_Pointer) return Boolean
+      is
+         Whole    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "type"))));
+         Resolved :          SwigType_Pointer;
+         Unused   :          SwigType_Pointer with Unreferenced;
+      begin
+         if Attribute (the_Member, "decl") /= ""
+         then
+            SwigType_push (Whole, String_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "decl")))));
+         end if;
+
+         Resolved := SwigType_typedef_resolve_all (Whole);
+
+         loop
+            if    SwigType_isarray     (Resolved) /= 0 then   Unused := SwigType_del_array     (Resolved);
+            elsif SwigType_isqualifier (Resolved) /= 0 then   Unused := SwigType_del_qualifier (Resolved);
+            else                                              exit;
+            end if;
+         end loop;
+
+         return         SwigType_isreference        (Resolved) /= 0
+                or else SwigType_isrvalue_reference (Resolved) /= 0;
+      end is_a_Reference;
+
+      the_Child : Node_Pointer := first_Child (the_Class);
+   begin
+      while the_Child /= null
+      loop
+         if          Attribute (the_Child, "nodeType") = "cdecl"
+            and then Attribute (the_Child, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
+            and then Attribute (the_Child, "feature:extend") = ""
+            and then get_Attribute (the_Child, "type") /= null
+            and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Child, "storage"), to_String (Each)) = 0)
+            and then (        get_Attribute (the_Child, "decl") = null
+                      or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
+            and then is_a_Reference (the_Child)
+         then
+            return True;
+         end if;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      return False;
+   end has_a_reference_Member;
 
 
 

@@ -1093,6 +1093,18 @@ is
 
                            new_ada_Record.layout_Name_is (the_c_Type.layout_Name);
                            new_ada_Record.Packing_is     (the_c_Type.Packing);
+                           new_ada_Record.stated_Alignment_is (the_c_Type.stated_Alignment);
+
+                           if the_c_Type.is_Packed
+                           then
+                              new_ada_Record.is_Packed;
+                           end if;
+
+                           if the_c_Type.layout_is_not_Followed
+                           then
+                              new_ada_Record.layout_is_not_Followed;
+                           end if;
+
                            new_ada_Record.cpp_Name_is    (the_c_Type.cpp_Name);
 
                            if the_c_Type.has_lost_Layout

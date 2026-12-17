@@ -212,10 +212,18 @@ static Node *create_insert(Node *n, bool noTypedef = false) {
     Push(ccode, Getattr(n, "name"));
     Push(ccode, " ");
     Push(ccode, Getattr(n, "kind"));
+    if (GetFlag(n, "ada:packed"))     /* swig4ada: see below. */
+      Append(ccode, " __attribute__ ((packed))");
+    if (Getattr(n, "ada:align"))
+      Printf(ccode, " __attribute__ ((aligned (%d)))", GetInt(n, "ada:align"));
   } else {
     Push(ccode, Getattr(n, "kind"));
     Push(ccode, "typedef ");
     Append(ccode, " ");
+    if (GetFlag(n, "ada:packed"))     /* swig4ada: see below. */
+      Append(ccode, "__attribute__ ((packed)) ");
+    if (Getattr(n, "ada:align"))
+      Printf(ccode, "__attribute__ ((aligned (%d))) ", GetInt(n, "ada:align"));
     Append(ccode, Getattr(n, "tdname"));
   }
   Append(ccode, ";");
@@ -271,7 +279,10 @@ static Node *create_insert(Node *n, bool noTypedef = false) {
   Wrapper_pretty_print(ccode, code);
   /* swig4ada: a structure within a packed one is packed as that is ('#pragma pack', whose packing the parser notes
      on the node of each class, as "ada:pack", for the Ada module alone), and so must this copy of it be: it is
-     written outside the packing, and the wrapper would have its members where the library has them not. */
+     written outside the packing, and the wrapper would have its members where the library has them not. So it
+     is with a structure which an attribute packs or aligns ('__attribute__ ((packed))', "ada:packed", and
+     '__attribute__ ((aligned (8)))', "ada:align"): the attribute stands outside the braces, which alone are
+     copied, and is written again above. */
   if (Getattr(n, "ada:pack")) {
     String *packed = NewStringf("#pragma pack(push, %d)\n%s\n#pragma pack(pop)\n", GetInt(n, "ada:pack"), code);
     Delete(code);
