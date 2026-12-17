@@ -5229,8 +5229,187 @@ is
 
 
    the_deleted_default_Mark : constant String := "ada:default_deleted";     -- Of a class, once it is asked of: "1" or "0".
+   the_trivial_default_Mark : constant String := "ada:default_trivial";     -- Likewise.
 
    function holds_what_deletes_its_Default (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean;
+
+
+   function is_a_data_Member (the_Node : in Node_Pointer) return Boolean
+   --
+   --  Whether the node is a member variable of which each object of its class holds one: no function, no typedef, no
+   --  static member and none which '%extend' adds. A pointer and a reference are such members.
+   --
+   is
+      use type C.int;
+   begin
+      return          Attribute (the_Node, "nodeType") = "cdecl"
+             and then Attribute (the_Node, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
+             and then Attribute (the_Node, "feature:extend") = ""
+             and then get_Attribute (the_Node, "type") /= null
+             and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Node, "storage"), to_String (Each)) = 0)
+             and then (        get_Attribute (the_Node, "decl") = null
+                       or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Node, "decl"))) = 0);
+   end is_a_data_Member;
+
+
+   function has_an_initial_Value (the_Member : in Node_Pointer) return Boolean
+   --
+   --  Whether the class gives the member a value ('= 5', or '{5}', which the parser keeps as code).
+   --
+   is (        Attribute (the_Member, "value") /= ""
+       or else Attribute (the_Member, "code")  /= "");
+
+
+
+   function class_has_a_trivial_Default      (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean;
+   function is_fixed_in_the_standard_Library (the_Type  : in String)                              return Boolean;     -- (Below.)
+
+
+   function has_a_trivial_Default (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer;
+                                                                     Depth    : in Positive) return Boolean
+   --
+   --  Whether an object of the type is made with no argument by doing nothing: a number, a pointer, an enumeration,
+   --  and a class whose default constructor is trivial ('class_has_a_trivial_Default'). A union may hold such an
+   --  object and keep the default constructor which C++ gives it.
+   --
+   --  An object of 'std::array' is made as its elements are. Any other instance of a template of the standard
+   --  library is not made so (a 'std::pair', a 'std::complex', a 'std::optional'), nor is a string of it, a view of
+   --  one, or what can be neither copied nor moved, as the standard has it. Of another type which the tool is not
+   --  shown, nothing is known, and it is taken to be made so (a 'std::byte', a 'std::tm', a 'std::chrono::seconds').
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+
+
+      function has_a_Constructor_of_the_standard_Library return Boolean
+      is
+         Name : constant String := without_the_outermost_Scope (+doh_Item (Stood.the_Type));
+      begin
+         return        standard_Template (Stood.the_Type) /= ""
+               or else is_fixed_in_the_standard_Library (Name)
+               or else Name in   "std::string"      | "std::wstring"      | "std::u8string"      | "std::u16string"      | "std::u32string"
+                               | "std::string_view" | "std::wstring_view" | "std::u8string_view" | "std::u16string_view" | "std::u32string_view";
+      end has_a_Constructor_of_the_standard_Library;
+
+   begin
+      if        Stood.the_Type = null
+        or else SwigType_issimple (Stood.the_Type) = 0     -- A pointer, a reference or a function.
+      then
+         return True;
+      end if;
+
+      if standard_array_Element (Stood.the_Type) /= null
+      then
+         return has_a_trivial_Default (standard_array_Element (Stood.the_Type), Stood.Scope, Depth + 1);
+      end if;
+
+      if has_a_Constructor_of_the_standard_Library
+      then
+         return False;
+      end if;
+
+      return        Stood.Node = null
+            or else class_has_a_trivial_Default (Stood.Node, Depth + 1);
+   end has_a_trivial_Default;
+
+
+
+   function class_has_a_trivial_Default (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean
+   --
+   --  Whether the default constructor of a class is trivial, so that it does nothing: it is the compiler's (the class
+   --  declares no constructor, or leaves the one which takes no argument to the compiler), C++ does not delete it,
+   --  and the class has no virtual function and no virtual base, gives no member an initial value, and holds, as a
+   --  member or as a base, only what is made so in turn. So it is asked of a class with no name which the parser
+   --  has kept. Of a template with no instance what it declares is asked alone.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type Symtab_Pointer;
+
+      Declared : constant a_declared_Default := declared_Default (the_Class);
+      Noted    : constant String             := Attribute (the_Class, the_trivial_default_Mark);
+
+
+      function holds_what_is_trivial_alone return Boolean
+      is
+         own_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
+         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+         the_Nested  : constant DOH_Pointer    := DOH_Pointer (get_Attribute (the_Class, "unnamed_nested"));
+         the_Child   :          Node_Pointer   := first_Child (the_Class);
+      begin
+         while the_Child /= null
+         loop
+            if is_a_data_Member (the_Child)
+            then
+               if        has_an_initial_Value (the_Child)
+                 or else (         is_held_by_Value (Attribute (the_Child, "decl"))
+                          and then not has_a_trivial_Default (SwigType_Pointer (get_Attribute (the_Child, "type")), own_Scope, Depth + 1))
+               then
+                  return False;
+               end if;
+
+            elsif      Attribute (the_Child, "nodeType") in "cdecl" | "destructor"
+              and then Attribute (the_Child, "feature:extend") = ""
+              and then is_declared_Virtual (the_Child)
+            then
+               return False;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if         the_Bases /= null
+                 and then (for some i in 0 .. DohLen (the_Bases) - 1
+                           => not has_a_trivial_Default (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                         (if outer_Scope = null then own_Scope else outer_Scope),
+                                                         Depth + 1))
+               then
+                  return False;
+               end if;
+            end;
+         end loop;
+
+         return        the_Nested = null
+               or else (for all i in 0 .. DohLen (the_Nested) - 1
+                        =>        not is_held_in_its_outer_Class  (Node_Pointer (DohGetitem (the_Nested, i)))
+                           or else    class_has_a_trivial_Default (Node_Pointer (DohGetitem (the_Nested, i)), Depth + 1));
+      end holds_what_is_trivial_alone;
+
+   begin
+      if Noted /= ""
+      then
+         return Noted = "1";
+      end if;
+
+      if not is_left_to_the_Compiler (Declared)
+      then
+         return False;     -- It is the class's own, or the class has none.
+      end if;
+
+      if        Depth > 32
+        or else Attribute (the_Class, "nodeType") /= "class"     -- A template with no instance: what it holds may depend on its arguments.
+      then
+         return True;
+      end if;
+
+      set_Attribute (doh_Node (the_Class), the_trivial_default_Mark, "1");     -- Until it is known.
+
+      return Trivial : constant Boolean :=          get_Attribute (the_Class, "has_virtual_base") = null
+                                           and then not holds_what_deletes_its_Default (the_Class, Depth)
+                                           and then holds_what_is_trivial_alone
+      do
+         set_Attribute (doh_Node (the_Class), the_trivial_default_Mark, (if Trivial then "1" else "0"));
+      end return;
+   end class_has_a_trivial_Default;
 
 
    function is_made_with_no_Argument (the_Class : in Node_Pointer;   as_a_Base : in Boolean;
@@ -5288,6 +5467,16 @@ is
    --      default constructor is deleted, by what it declares or by what it holds in turn;
    --    - a base class which cannot be so made.
    --
+   --  A union is made as none of its members is, so C++ deletes its default constructor otherwise: where a member
+   --  is an object whose own default constructor is not trivial ('has_a_trivial_Default': one which the class of the
+   --  member declares, or which a virtual function, an initial value or a part of that class keeps from doing
+   --  nothing), or where a member is a constant; and not at all where a member has an initial value, by which the
+   --  union is made. So it is with the members of an anonymous union of a class, which are those of the class.
+   --  (Until 2026-12-18 a union was asked of as a structure is: one which holds an object of a class with a default
+   --  constructor of its own was given a constructor which the wrapper could not call.) One constant among the
+   --  members deletes it for G++, which the wrapper is compiled by; the standard asks that each member be one, and
+   --  Clang follows it.
+   --
    --  What a member is, the core is asked of its whole type less its typedefs, as a member may be a constant, or an
    --  array, by a typedef alone. (Until 2026-12-18 a constant was sought in the text of the type of a member with no
    --  declarator. An array of constants was not seen, nor a constant by a typedef; and a typedef of a constant
@@ -5306,25 +5495,6 @@ is
       use type Symtab_Pointer;
 
       Noted : constant String := Attribute (the_Class, the_deleted_default_Mark);
-
-
-      function holds_no_Value (the_Member : in Node_Pointer) return Boolean
-      --
-      --  Whether the node is a member variable of which each object of the class holds one, and which the class gives
-      --  no initial value ('= 5', or '{5}', which the parser keeps as code).
-      --
-      is
-      begin
-         return          Attribute (the_Member, "nodeType") = "cdecl"
-                and then Attribute (the_Member, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
-                and then Attribute (the_Member, "feature:extend") = ""
-                and then get_Attribute (the_Member, "type") /= null
-                and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Member, "storage"), to_String (Each)) = 0)
-                and then (        get_Attribute (the_Member, "decl") = null
-                          or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Member, "decl"))) = 0)
-                and then Attribute (the_Member, "value") = ""
-                and then Attribute (the_Member, "code")  = "";
-      end holds_no_Value;
 
 
       function must_be_given_a_Value (the_Member : in Node_Pointer) return Boolean
@@ -5400,10 +5570,62 @@ is
                                                                        else Symtab_Pointer (get_Attribute (the_Class, "symtab")));
          the_Nested : constant DOH_Pointer    := DOH_Pointer (get_Attribute (of_Class, "unnamed_nested"));
          the_Child  :          Node_Pointer   := first_Child (of_Class);
+
+
+         function a_Variant_deletes_it return Boolean
+         --
+         --  Of a union, whose members lie upon each other: one which cannot be made with no argument deletes it, as
+         --  it does that of a structure (a constructor which is not public among them), and so does one which is
+         --  made by doing something.
+         --
+         is
+            has_a_Constant : Boolean := False;
+            not_Trivial    : Boolean := False;
+         begin
+            while the_Child /= null
+            loop
+               if is_a_data_Member (the_Child)
+               then
+                  if has_an_initial_Value (the_Child)
+                  then
+                     return False;     -- The union is made by that value.
+                  end if;
+
+                  has_a_Constant :=        has_a_Constant
+                                    or else must_be_given_a_Value (the_Child);
+                  not_Trivial    :=        not_Trivial
+                                    or else (         is_held_by_Value (Attribute (the_Child, "decl"))
+                                             and then (        is_not_Made (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope, as_a_Base => False)
+                                                       or else not has_a_trivial_Default (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope, Depth + 1)));
+               end if;
+
+               the_Child := next_Sibling (the_Child);
+            end loop;
+
+            if the_Nested /= null
+            then
+               for i in 0 .. DohLen (the_Nested) - 1
+               loop
+                  not_Trivial :=        not_Trivial
+                                 or else (         is_held_in_its_outer_Class      (Node_Pointer (DohGetitem (the_Nested, i)))
+                                          and then not class_has_a_trivial_Default (Node_Pointer (DohGetitem (the_Nested, i)), Depth + 1));
+               end loop;
+            end if;
+
+            return        not_Trivial
+                  or else has_a_Constant;
+         end a_Variant_deletes_it;
+
       begin
+         if Attribute (of_Class, "kind") = "union"
+         then
+            return a_Variant_deletes_it;
+         end if;
+
          while the_Child /= null
          loop
-            if         holds_no_Value (the_Child)
+            if         is_a_data_Member (the_Child)
+              and then not has_an_initial_Value (the_Child)
               and then (        must_be_given_a_Value (the_Child)
                         or else (         is_held_by_Value (Attribute (the_Child, "decl"))
                                  and then is_not_Made (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope, as_a_Base => False)))
