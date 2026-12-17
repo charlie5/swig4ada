@@ -315,6 +315,27 @@ inline int    level_of       (const Locked& l)     { return l.level; }
 inline int    after_of       (Keeping* k)          { return k->after + k->held.level; }
 inline Locked make_locked    (int level)           { return Locked (level); }
 
+/* A member whose function would take a name which the package of its class has: that of a type which the class
+   declares, but for its case, of a type which the package of every class declares ('Item', 'Pointer'), or of the
+   module, which it would hide. The function is prefixed, as a member function is. (Until 2026-12-18 it was not: the
+   spec of the class did not compile.) */
+
+struct Nm_taken
+{
+  enum Nm_mode { Nm_slow = 3, Nm_fast = 5 };
+
+  Locked    held;               /* So C++ alone makes an object of it, and each member is reached by a function. */
+  Nm_mode   nm_mode;
+  long      Item;
+  int       pointer;
+  long      layouts;
+  int       plain;
+
+  Nm_taken () : nm_mode (Nm_fast), Item (11), pointer (12), layouts (13), plain (14) {}
+};
+
+inline long   nm_sum (const Nm_taken& n)           { return (long) n.nm_mode + n.Item + n.pointer + n.layouts + n.plain; }
+
 static Locked the_locked;                          // A variable of the class, which is left out.
 
 

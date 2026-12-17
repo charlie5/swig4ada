@@ -404,6 +404,9 @@ which has the name of the package of a class that is declared ahead of its enume
 A member function which has the name of a type of its class, but for its case, is prefixed
 too (<tt>int mode ();</tt> beside <tt>enum Mode</tt> is <tt>the_mode</tt>), whether it is
 virtual or not, and a function which overrides it in a derived class has that name.
+So is the function which reaches a member of a class that C++ alone makes, where the
+member has such a name, that of a type which the package of every class declares
+(<tt>long Item;</tt> is reached by <tt>the_Item</tt>), or that of the module.
 A name which is a reserved word of Ada is prefixed in the same way, whichever version of
 the language reserves it: <tt>some</tt>, of Ada 2012, is <tt>the_some</tt>, and
 <tt>parallel</tt>, of Ada 2022, is <tt>the_parallel</tt>.

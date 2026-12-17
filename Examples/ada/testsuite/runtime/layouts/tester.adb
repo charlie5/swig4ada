@@ -27,6 +27,7 @@ with
      layouts.Marked,
      layouts.Locked,
      layouts.Keeping,
+     layouts.Nm_taken,
      layouts.Dial,
      layouts.Fitted,
      layouts.casing,
@@ -490,6 +491,31 @@ begin
       Locked .delete (a_Locked);
       Locked .delete (the_Locked);
    end a_class_whose_Layout_is_not_known;
+
+   --  The function of a member is prefixed where it would take a name which the package of its class has: that of a
+   --  type which the class declares, but for its case, of a type which the package of every class declares, or of
+   --  the module, which it would hide. (Until 2026-12-18 it was not, and the spec of the class did not compile.)
+   --
+   Members_whose_Function_would_take_a_Name_of_the_Package :
+   declare
+      use type Nm_taken.Nm_mode,
+               interfaces.C.long;
+
+      the_Taken : constant Nm_taken.Pointer := Nm_taken.new_Item;
+   begin
+      check (Nm_taken.the_nm_mode (the_Taken).all = Nm_taken.Nm_fast,
+                                                                   "a member which has the name of a type of its class, but for its case, is reached by a function with a prefix");
+      check (    Nm_taken.the_Item    (the_Taken).all = 11
+             and Nm_taken.the_pointer (the_Taken).all = 12,        "so is one which has the name of a type which the package of every class declares");
+      check (Nm_taken.the_layouts (the_Taken).all = 13,            "and one which has the name of the module");
+      check (Nm_taken.plain (the_Taken).all = 14,                  "a member which takes no such name has no prefix");
+
+      Nm_taken.the_nm_mode (the_Taken).all := Nm_taken.Nm_slow;
+      Nm_taken.the_layouts (the_Taken).all := 30;
+      check (nm_sum (the_Taken) = 3 + 11 + 12 + 30 + 14,           "what is written through them is what C++ reads");
+
+      Nm_taken.delete (the_Taken);
+   end Members_whose_Function_would_take_a_Name_of_the_Package;
 
    bit_fields_of_fixed_Widths :
    declare
