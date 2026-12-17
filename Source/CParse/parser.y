@@ -1912,6 +1912,24 @@ static String *try_to_find_a_name_for_unnamed_structure(const String *storage, N
   return name;
 }
 
+/* swig4ada: the name which a typedef gives an enumeration: that of the first declarator which declares the enumeration
+   itself, and not a pointer to one or an array of them ('typedef enum { A, B } *Kind_ptr, Kind;' is 'Kind'), or null.
+   Upstream takes the first declarator, whatever it declares, so that a pointer was bound as the enumeration. The
+   string is a new one. */
+
+static String *swig4ada_name_of_a_typedef_enum(const String *storage, const char *first_name, SwigType *first_decl, Node *more) {
+  Node *n = more;
+  if (!storage || !Equal(storage, "typedef"))
+    return 0;
+  if (first_name && !Len(first_decl))
+    return NewString(first_name);
+  for (; n; n = nextSibling(n)) {
+    if (Getattr(n, "name") && !Len(Getattr(n, "decl")))
+      return Copy(Getattr(n, "name"));
+  }
+  return 0;
+}
+
 /* traverse copied tree segment, and update outer class links*/
 static void update_nested_classes(Node *n)
 {
@@ -4842,6 +4860,8 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		 String   *unnamed = 0;
 		 int       unnamedinstance = 0;
 		 int scopedenum = $ename && !Equal($c_enum_key, "enum");
+		 /* swig4ada: the declarator which names the enumeration, where upstream takes the first. */
+		 String   *named_by = swig4ada_name_of_a_typedef_enum($storage_class, $declarator.id, $declarator.type, $c_decl_tail);
 
 		 $$ = new_enum_node($c_enum_inherit);
 		 Setattr($$,"enumkey",$c_enum_key);
@@ -4856,14 +4876,15 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		   Setattr($$,"unnamed",unnamed);
                    /* name is not set for unnamed enum instances, e.g. enum { foo } Instance; */
 		   if ($storage_class && Cmp($storage_class,"typedef") == 0) {
-		     Setattr($$,"name",$declarator.id);
+		     if (named_by)	/* swig4ada: none where each declarator is a pointer or an array: it has no name then. */
+		       Setattr($$,"name",named_by);
                    } else {
                      unnamedinstance = 1;
                    }
 		   Setattr($$,"storage",$storage_class);
 		 }
-		 if ($declarator.id && Cmp($storage_class,"typedef") == 0) {
-		   Setattr($$,"tdname",$declarator.id);
+		 if (named_by) {	/* swig4ada (upstream: 'if ($declarator.id && Cmp($storage_class,"typedef") == 0)', and the first declarator). */
+		   Setattr($$,"tdname",named_by);
                    Setattr($$,"allows_typedef","1");
                  }
 		 appendChild($$,$enumlist);
@@ -4901,10 +4922,29 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		   }
 		 }
 
+		 /* swig4ada: each further name of an enumeration with no tag is a typedef of the name which the enumeration
+		    has ('typedef enum { A, B } First, Second, *Third;': 'Second' is 'First', and 'Third' a pointer to one),
+		    where upstream leaves each a typedef of a name which it makes ('enum $unnamed1$') and nothing declares. */
+		 if (unnamed && named_by) {
+		   Node *p = n;
+		   int   seen = 0;
+		   while (p) {
+		     if (!seen && Equal(Getattr(p,"name"), named_by) && !Len(Getattr(p,"decl"))) {
+		       seen = 1;	/* The one which names it: as upstream has the first. */
+		     } else {
+		       SwigType *cty = Copy(named_by);
+		       Setattr(p,"type",cty);
+		       Delattr(p,"unnamed");
+		       Delete(cty);
+		     }
+		     p = nextSibling(p);
+		   }
+		 }
+
                  /* Ensure that typedef enum ABC {foo} XYZ; uses XYZ for sym:name, like structs.
                   * Note that class_rename/yyrename are bit of a mess so used this simple approach to change the name. */
-                 if ($declarator.id && $ename && Cmp($storage_class,"typedef") == 0) {
-		   String *name = NewString($declarator.id);
+                 if (named_by && $ename) {	/* swig4ada (upstream: the first declarator, whatever it declares). */
+		   String *name = NewString(named_by);
                    Setattr($$, "parser:makename", name);
 		   Delete(name);
                  }
@@ -4931,6 +4971,7 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 	         add_symbols(n);
 		 Delete($storage_class);
 		 Delete(unnamed);
+		 Delete(named_by);	/* swig4ada */
 	       }
                ;
 
