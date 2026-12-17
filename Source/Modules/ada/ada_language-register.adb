@@ -51,13 +51,20 @@ is
    --  One which is declared in a class is noted, as it holds that name only until a type which is declared by it
    --  outside any class takes it (see 'yield_the_Name').
    --
+   --  In C a structure is no scope: an enumeration which one declares is of the file, and is named by its tag alone
+   --  outside that structure ('struct with_tag { enum tagging { A, B } t; };   struct row { enum tagging t; };'). The
+   --  core's parser has it as one of the structure, as C++ does ('with_tag::tagging'), so it is not noted, and its
+   --  name is its own. (Until 2026-12-18 it was noted, and so was known within its structure alone: the member of
+   --  'row' was left out, with warnings 861 and 862, and a function which took one was not bound.)
+   --
    is
    begin
       if not Self.swig_type_Map_of_c_type.contains (Key)
       then
          Self.swig_type_Map_of_c_type.insert (Key, the_Type);
 
-         if not Self.c_class_Stack.is_Empty
+         if         Self.in_cpp_Mode
+           and then not Self.c_class_Stack.is_Empty
          then
             Self.member_Names.insert (Key, the_c_Type);     -- With the type itself, for each of its forms.
          end if;
