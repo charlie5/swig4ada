@@ -212,7 +212,9 @@ is
       end rid;
 
    begin
-      rid ("q(const).");
+      rid ("q(const volatile).");     -- The two together, which the core hands on as one, in this order, however they are
+                                      -- written. (Until 2026-12-18 it was not taken off: 'const volatile int cv;' was
+      rid ("q(const).");              -- of a type which is not known.)
       rid ("q(volatile).");
       rid ("struct ", in_Arguments_too => True);     -- Which names the same type.
       rid ("union ",  in_Arguments_too => True);     -- (Until 2026-11-27 it was not taken off, so that in C a member of a union
