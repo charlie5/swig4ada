@@ -35,6 +35,11 @@ is
    function Withs         (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;     -- Once 'to_Source' has been called.
 
 
+   function structure_behind_the_Pointer (the_Type : in ada_Type.view) return ada_Type.view;
+   --
+   --  The plain structure which a type points to the pointer of, itself or through its typedefs ('struct Rec **'; 'Ref
+   --  *' and 'typedef Ref *RefList;', where 'typedef struct Rec *Ref;'), and null for any other type.
+
    function points_to_the_Pointer_of_a_Structure (the_Type : in ada_Type.view) return Boolean;
    --
    --  Whether the type is a pointer to a pointer to a plain structure ('sqlite3_vtab_cursor **'). Such a type names the

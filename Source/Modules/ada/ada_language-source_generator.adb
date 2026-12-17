@@ -259,15 +259,28 @@ is
    --  access to an access. So it is an address, as a member which points to a pointer to its own structure is. (Until
    --  2026-12-05 it was written through the limited view, 'access Ops.Pointer', and the spec did not compile.)
    --
+   --  So is one which points to a typedef of the pointer of such a structure ('Ref *', where 'typedef struct Ops *Ref;'),
+   --  or is a typedef of that: it is of the package of a typedef, which needs the whole of that of the structure, so
+   --  that it cannot be had where the structure has only a limited view (2026-12-18; see 'to_Source' of the context).
+   --
    --  The context of the package must have been worked out ('to_Source').
    --
    is
    begin
-      return          the_Type /= null
-             and then the_Type.resolved_Type /= null
-             and then ada_Context.points_to_the_Pointer_of_a_Structure (the_Type.resolved_Type)
-             and then the_Type.resolved_Type.declaration_Package /= null
-             and then the_Package.Context.limited_Withs (the_Type.resolved_Type.declaration_Package.all'Access);
+      if        the_Type = null
+        or else the_Type.resolved_Type = null
+      then
+         return False;
+      end if;
+
+      declare
+         the_Structure : constant ada_Type.view := ada_Context.structure_behind_the_Pointer (the_Type.resolved_Type);
+      begin
+         return          the_Structure /= null
+                and then (        (         the_Type.resolved_Type.declaration_Package /= null
+                                   and then the_Package.Context.limited_Withs (the_Type.resolved_Type.declaration_Package.all'Access))
+                          or else the_Package.Context.limited_Withs (the_Structure.declaration_Package.all'Access));
+      end;
    end is_an_Address_in;
 
 

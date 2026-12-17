@@ -64,7 +64,7 @@ is
    --  Attributes
    --
 
-   function points_to_the_Pointer_of_a_Structure (the_Type : in ada_Type.view) return Boolean
+   function structure_behind_the_Pointer (the_Type : in ada_Type.view) return ada_Type.view
    is
       use ada_Type;
 
@@ -88,16 +88,30 @@ is
    begin
       if the_Inner = null
       then
-         return False;
+         return null;
       end if;
 
       declare
          the_Pointed : constant ada_Type.view := ada_type.elementary.an_access.to_type.view (the_Inner).accessed_Type;
       begin
-         return          the_Pointed /= null
-                and then the_Pointed.declaration_Package /= null
-                and then not ada_Package.view (the_Pointed.declaration_Package).has_a_plain_Pointer;
+         if         the_Pointed /= null
+           and then the_Pointed.declaration_Package /= null
+           and then not ada_Package.view (the_Pointed.declaration_Package).has_a_plain_Pointer
+         then
+            return the_Pointed;
+         end if;
       end;
+
+      return null;
+   end structure_behind_the_Pointer;
+
+
+
+   function points_to_the_Pointer_of_a_Structure (the_Type : in ada_Type.view) return Boolean
+   is
+      use type ada_Type.view;
+   begin
+      return structure_behind_the_Pointer (the_Type) /= null;
    end points_to_the_Pointer_of_a_Structure;
 
 
@@ -136,6 +150,32 @@ is
          while has_Element (Cursor)
          loop
             the_type_Info := Element (Cursor);
+
+            --  A pointer to a typedef of a pointer to a structure ('Ref *', where 'typedef struct Rec *Ref;'), or a
+            --  typedef of such a pointer ('typedef Ref *RefList;'), is a type of the package of a typedef, which needs
+            --  the whole of the package of the structure. Where the structure needs the whole of this package in its
+            --  turn (it holds a pointer to a function, say, whose profile this is), the package of the typedef cannot
+            --  be had: the structure is given a limited view in its place, and the source generator writes what is
+            --  of the type as an address ('is_an_Address_in'), as it does a pointer to the pointer of the structure
+            --  which is written with no typedef. (Until 2026-12-18 the package of the typedef was asked whether it
+            --  needs this one, which only that of the structure says: it was withed, and the specs were a ring.)
+            --
+            declare
+               the_Structure : constant ada_Type.view := structure_behind_the_Pointer (the_type_Info.my_Type);
+            begin
+               if         the_Structure /= null
+                 and then ada_Package.view (the_Structure.declaration_Package) /= ada_Package.view (the_type_Info.my_Type.declaration_Package)
+                 and then ada_Package.view (the_Structure.declaration_Package) /= own_Package
+                 and then (        the_Dependence.leads_to (From => ada_Package.view (the_Structure.declaration_Package),
+                                                            To   => own_Package)
+                           or else ada_Dependence.holds_a_Type_of (ada_Package.view (the_Structure.declaration_Package),
+                                                                   own_Package))
+               then
+                  the_type_Info := (my_Type     => the_Structure,
+                                    is_accessed => True,
+                                    in_a_Ring   => True);
+               end if;
+            end;
 
 --              log ("required type name:      " & the_type_Info.my_Type.qualified_Name);
 --              log ("required typed decl pkg: " & the_type_Info.my_Type.declaration_Package.qualified_Name);
