@@ -31,6 +31,9 @@ with
      c_library.deep_within,
      c_library.deep_within_outer_inner,
      c_library.tight_holder,
+     c_library.arr_pairs,
+     c_library.arr_grid,
+     c_library.arr_deep,
      c_library.al_loose,
      c_library.al_wide,
      c_library.al_too,
@@ -824,6 +827,38 @@ begin
       check (deep_within_sum (the_Deep'unchecked_Access) = 6 * 100 + 2 * 10 + 3 + 4,
                                                                    "and one within another");
    end an_Enumeration_within_a_Structure_with_no_Name;
+
+   --  A member which is an array of a structure with no name, whose structure the core places after the one which
+   --  holds the member. (Until 2026-12-18 the array was a type which is not known: the member was left out, and C
+   --  alone made the structure which holds it.)
+   --
+   Arrays_of_a_Structure_with_no_Name :
+   declare
+      the_Pairs : aliased arr_pairs.Item;
+      the_Grid  : aliased arr_grid .Item := (union_Variant => arr_grid.cell_variant,
+                                             cell          => [[(1, 2), (3, 4), (5, 6)],
+                                                               [(7, 8), (9, 1), (2, 3)]]);
+      the_Deep  : aliased arr_deep .Item;
+   begin
+      arr_pairs_fill (the_Pairs'unchecked_Access);
+      check (    arr_pairs.Item'Object_Size / 8 = Integer (arr_size_of (1)) and arr_size_of (1) = 20
+             and the_Pairs.pair (0).a = 1 and the_Pairs.pair (1).b = 'y' and the_Pairs.after = 3,
+                                                                   "a member which is an array of a structure with no name is a component, where C has it");
+      the_Pairs.pair (1).a := 40;
+      check (arr_pairs_sum (the_Pairs'unchecked_Access) = 1 + Character'Pos ('x') + 40 + Character'Pos ('y') + 3,
+                                                                   "and C reads what Ada wrote into it");
+      check (    arr_grid.Item'Object_Size / 8 = Integer (arr_size_of (2)) and arr_size_of (2) = 24
+             and arr_grid_sum (the_Grid'unchecked_Access) = (1 + 3 + 5 + 7 + 9 + 2) * 10 + 2 + 4 + 6 + 8 + 1 + 3,
+                                                                   "so is one of two dimensions, in a union");
+
+      arr_deep_fill (the_Deep'unchecked_Access);
+      check (    arr_deep.Item'Object_Size / 8 = Integer (arr_size_of (3)) and arr_size_of (3) = 28
+             and the_Deep.outer (1).inner (0).deep = 3 and the_Deep.outer (0).c = 'a' and the_Deep.last = 'z',
+                                                                   "and one within another");
+      the_Deep.outer (1).inner (1).deep := 50;
+      check (arr_deep_sum (the_Deep'unchecked_Access) = 1 + 2 + Character'Pos ('a') + 3 + 50 + Character'Pos ('b') + Character'Pos ('z'),
+                                                                   "which C reads");
+   end Arrays_of_a_Structure_with_no_Name;
 
    --  An enumeration which an attribute packs is of the smallest integer type which holds its literals. (Until
    --  2026-12-18 the attribute was not read of an enumeration, which was of the size of an 'int': the wrapper of a

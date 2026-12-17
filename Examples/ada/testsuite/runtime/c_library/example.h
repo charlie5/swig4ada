@@ -542,6 +542,22 @@ static int        spanning_sum    (const Spanning* s)                         { 
 static int        deep_within_sum (const struct deep_within* d)               { return (int) d->outer.inner.depth * 100 + d->outer.inner.x * 10 + d->outer.y + d->z; }
 
 
+/* A member which is an array of a structure with no name. The core names the structure and places it after the one
+   which holds the member, so the array is met ahead of what it holds. (Until 2026-12-18 the array was then a type
+   which is not known: the member was left out, with warnings 861 and 862, and C alone made its structure.) */
+
+struct arr_pairs { struct { int a;   char b; } pair [2];   int after; };                                       /* Of 20. */
+union  arr_grid  { struct { short x, y; } cell [2][3];   long whole; };                                        /* Of 24. */
+struct arr_deep  { struct { struct { int deep; } inner [2];   char c; } outer [2];   char last; };             /* Of 28. */
+
+static void arr_pairs_fill (struct arr_pairs* p)        { p->pair [0].a = 1;   p->pair [0].b = 'x';   p->pair [1].a = 2;   p->pair [1].b = 'y';   p->after = 3; }
+static int  arr_pairs_sum  (const struct arr_pairs* p)  { return p->pair [0].a + p->pair [0].b + p->pair [1].a + p->pair [1].b + p->after; }
+static int  arr_grid_sum   (const union arr_grid* g)    { int i, j, sum = 0;   for (i = 0; i < 2; i++) for (j = 0; j < 3; j++) sum += g->cell [i][j].x * 10 + g->cell [i][j].y;   return sum; }
+static void arr_deep_fill  (struct arr_deep* d)         { d->outer [0].inner [0].deep = 1;   d->outer [0].inner [1].deep = 2;   d->outer [0].c = 'a';   d->outer [1].inner [0].deep = 3;   d->outer [1].inner [1].deep = 4;   d->outer [1].c = 'b';   d->last = 'z'; }
+static int  arr_deep_sum   (const struct arr_deep* d)   { return d->outer [0].inner [0].deep + d->outer [0].inner [1].deep + d->outer [0].c + d->outer [1].inner [0].deep + d->outer [1].inner [1].deep + d->outer [1].c + d->last; }
+static int  arr_size_of    (int which)                  { return which == 1 ? (int) sizeof (struct arr_pairs) : which == 2 ? (int) sizeof (union arr_grid) : (int) sizeof (struct arr_deep); }
+
+
 /* An enumeration which an attribute packs is of the smallest integer type that holds its literals: with a sign where
    one is less than nought, and with none otherwise. (Until 2026-12-18 the attribute was not read of an enumeration,
    which was bound as of the size of an 'int': a structure which held one failed its check of layout, and a function
