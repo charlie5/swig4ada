@@ -24,3 +24,5 @@
 
 %template (Kept_needing) Kept_in<Needing>;    // Named after the class which holds one: what is decided of that class does
 %template (Kept_int)     Kept_in<int>;        // not depend on the order of the two.
+
+%template (Keyed_holder) Keyed<Key_holder>;   // An instance which names its argument a friend ('friend T;').

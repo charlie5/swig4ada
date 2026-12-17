@@ -1534,6 +1534,10 @@ So it is with a class which is derived from a class that names it a friend
 which are private, so it has its <tt>construct</tt>, its <tt>delete</tt> and its
 <tt>destruct</tt>, and a class which is derived from <tt>Kept</tt> and is no friend of it has
 none of them.
+A friend which is a parameter of a template
+(<tt>template &lt;class T&gt; class Made { Made ();  friend T; };</tt>) is the class which
+the instance gives for it: <tt>struct Maker { Made&lt;Maker&gt; m; };</tt> has its
+<tt>construct</tt>, and so has a class which is derived from such an instance of itself.
 An object of a class with no <tt>construct</tt> comes from C++; where the class is bound
 as a plain record, one may be declared in Ada too, and given its members.
 </p>

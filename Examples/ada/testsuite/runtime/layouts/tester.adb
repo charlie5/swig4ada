@@ -153,6 +153,8 @@ with
      layouts.Veiled,
      layouts.Vault,
      layouts.Befriended,
+     layouts.Key_holder,
+     layouts.Key_alone,
      layouts.Friendly,
      layouts.Plainly,
      layouts.Encloser,
@@ -1206,6 +1208,22 @@ begin
 
       check (friendly_sum (the_Friendly'unchecked_Access) = 56,    "C++ reads what Ada wrote into such a member");
    end classes_which_a_Friend_makes;
+
+   --  A friend which is a parameter of a template ('friend T;') is the class which the instance gives for it. (Until
+   --  2026-12-18 it was taken for the name of a class, and neither of these was given a function which makes one.)
+   --
+   a_Friend_which_is_a_Parameter_of_a_Template :
+   declare
+      the_Holder : aliased  Key_holder.Item    := Key_holder.construct;
+      the_Alone  : constant Key_alone .Pointer := Key_alone .new_Item;
+   begin
+      check (         the_Holder.keyed.key                  = 4
+             and then key_sum (the_Holder'unchecked_Access) = 46,
+                                                                   "a class which an instance of a template names its friend, by a parameter, makes its member");
+      check (key_alone_sum (the_Alone) = 47,                       "and so where the instance has no name, and C++ alone makes the class");
+
+      Key_alone.delete (the_Alone);
+   end a_Friend_which_is_a_Parameter_of_a_Template;
 
    classes_below_a_Base_which_names_them_Friends :
    declare

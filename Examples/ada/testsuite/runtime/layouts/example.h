@@ -932,6 +932,29 @@ inline int               friendly_sum      (const Friendly* f)            { retu
 inline int               racked_sum        (const Racked* r)              { return r->many [0].v + r->many [1].v + r->after; }
 
 
+/* A friend which is a parameter of a template ('friend T;') is the class which the instance gives for it: that class
+   may make the object, and C++ gives it its default constructor. So it is for a template whose instance the interface
+   file names ('Keyed<Key_holder>', with '%template'), and for one which it does not ('Keyed<Key_alone>', whose holder
+   C++ alone makes). A class which the instance does not name is no friend. (Until 2026-12-18 such a friend was taken
+   for the name of a class, which no class has, and neither holder was given a constructor.) */
+
+template <class T> class Keyed
+{
+  Keyed () : key (4) {}
+  friend T;
+
+public:
+  int key;
+};
+
+struct Key_holder          { Keyed<Key_holder> keyed;   int after = 6; };
+struct Key_alone           { Keyed<Key_alone>  keyed;   int after = 7; };
+struct Key_stranger        { Keyed<Key_holder> keyed;   int after; };                         /* It is no friend, and has no constructor. */
+
+inline int               key_sum           (const Key_holder* h)          { return h->keyed.key * 10 + h->after; }
+inline int               key_alone_sum     (const Key_alone*  a)          { return a->keyed.key * 10 + a->after; }
+
+
 /* So with a class which is derived from a class that names it a friend: it may use the constructor and the destructor
    of that base which are private, and has those which C++ gives it, or which it declares. (Until 2026-12-18 the core,
    which keeps no friend and says whether a class below a base has a constructor, gave 'Descended' none, and so none
