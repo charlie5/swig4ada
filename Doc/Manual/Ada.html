@@ -1474,6 +1474,11 @@ namespace: <tt>namespace curly { struct Hair { enum colour { ... };  typedef col
 typedef shade_t tint_t; }; }</tt> has <tt>subtype tint_t is Hair.shade_t;</tt> in the
 package of <tt>Hair</tt>, and <tt>typedef curly::Hair::shade_t far_t;</tt>, outside the
 class, has a package <tt>far_t</tt> whose <tt>Item</tt> is that subtype.
+Where two classes each declare a typedef of one name, that of the first is declared, and
+what names that of the second is of the type which it stands for: a member, a parameter,
+and a typedef which names it (<tt>typedef cut_t sawn_t;</tt>, in a class <tt>Elm</tt> whose
+<tt>cut_t</tt> is of its enumeration <tt>fibre</tt>, is
+<tt>subtype sawn_t is Elm.fibre;</tt>).
 </p>
 
 <H3><a name="Ada_constructors">41.5.2 Constructors and destructors</a></H3>

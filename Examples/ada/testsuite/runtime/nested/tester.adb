@@ -11,6 +11,7 @@ with
      nested.Castle,
      nested.Dial,
      nested.Gearbox,
+     nested.Elm,
      nested.Shift,
      nested.Tank,
      nested.Pedal,
@@ -258,6 +259,25 @@ begin
              and then Events.the_item (the_Events, 1).kind = Timeline.Stop
              and then Events.the_item (the_Events, 1).time = 5,    "whose members are of an enumeration of the class");
    end a_ring_of_three;
+
+   --  A typedef which names a typedef of a class that is not made, as another class has one of its name, is the type
+   --  which that stands for. (Until 2026-12-18 it was a structure which is declared and not defined: an address.)
+   --
+   Typedefs_of_a_typedef_which_another_Class_has_the_Name_of :
+   declare
+      use type Elm.fibre;
+
+      the_Elm : aliased Elm.Item  := Elm.construct;
+      the_Cut : aliased Elm.fibre := Elm.wavy;
+   begin
+      check (the_Elm.sawn = Elm.crossed and the_Elm.rings = 70,   "a member of a typedef of a typedef which another class has the name of is where C++ has it");
+      check (elm_cut_of (Elm.crossed) = 9,                        "a typedef of that typedef, outside the class, is the number which C++ is passed");
+      check (elm_rings_of (70) = 71,                              "and so is one of a number, which is constant");
+      check (elm_sawn (the_Elm'unchecked_Access) = Elm.crossed,   "and the enumeration is returned");
+
+      elm_turn (the_Cut'unchecked_Access);
+      check (the_Cut = Elm.crossed,                               "and a typedef of a pointer to it points to the enumeration");
+   end Typedefs_of_a_typedef_which_another_Class_has_the_Name_of;
 
    finish;
 end Tester;

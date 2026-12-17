@@ -286,3 +286,44 @@ public:
     return found;
   }
 };
+
+
+/* Two classes which each declare typedefs of the same names. Those of the second are not made (the first has their
+   names), and a typedef which names one of them is the type which that stands for: the enumeration of the second
+   class, and its number. (Until 2026-12-18 such a typedef found nothing, as the core gives what it stands for with
+   its keyword, 'enum Elm::fibre', and with 'const', where the model has the type by its name: it was a structure
+   which is declared and not defined, with nothing said, and a function which took one took an address where C++
+   passes a number.) */
+
+class Oak
+{
+public:
+  enum fibre { straight, spiral = 4 };
+
+  typedef fibre cut_t;
+  typedef int   rings_t;
+};
+
+class Elm
+{
+public:
+  enum fibre { wavy = 2, crossed = 8 };
+
+  typedef fibre cut_t;
+  typedef long  rings_t;
+  typedef cut_t sawn_t;
+
+  sawn_t  sawn;
+  rings_t rings;
+
+  Elm () : sawn (crossed), rings (70)   {}
+};
+
+typedef Elm::cut_t          elm_cut_t;
+typedef const Elm::rings_t  elm_rings_t;
+typedef Elm::cut_t*         elm_cut_p;
+
+inline int               elm_cut_of     (elm_cut_t c)             { return (int) c + 1; }
+inline long              elm_rings_of   (elm_rings_t r)           { return r + 1; }
+inline Elm::sawn_t       elm_sawn       (const Elm& e)            { return e.sawn; }
+inline void              elm_turn       (elm_cut_p c)             { *c = (*c == Elm::wavy) ? Elm::crossed : Elm::wavy; }
