@@ -12,6 +12,7 @@ with
      callbacks.Link,
      callbacks.Spender_pointer,
      callbacks.Grid,
+     callbacks.Hop,
      callbacks.Teller,
      callbacks.Adder,
      callbacks.Trigger,
@@ -220,6 +221,35 @@ begin
       Trigger.destruct (Made);
       Trigger.destruct (the_Trigger);
    end a_structure_which_holds_a_Function;
+
+   --  A pointer to a function which returns a pointer to the class that holds it, within a member. The package of the
+   --  pointer to a function has a limited view of the class, and its result names the pointer type which is declared
+   --  beside the class. (Until 2026-12-18 the package of that pointer type was not withed for it, and the spec did not
+   --  compile.)
+   --
+   a_Function_which_returns_a_Pointer_to_its_Class :
+   declare
+      use type Hop.Pointer;
+
+      the_Hop  : aliased Hop.Item := Hop.construct;
+      the_Next : aliased Hop.Item := Hop.construct;
+   begin
+      hop_arm (the_Hop'unchecked_Access);
+      check (    the_Hop.part.step (the_Hop'Access, 4) = the_Hop'unchecked_Access
+             and the_Hop.tag = 5,                                       "a function of C++ which returns a pointer to its class is called through a member");
+
+      the_Hop.next := the_Next'unchecked_Access;
+      check (the_Hop.part.step (the_Hop'Access, 1) = the_Next'unchecked_Access,
+                                                                        "and gives the pointer which C++ returned");
+      check (the_Hop.part.same (the_Hop'Access) = the_Hop'unchecked_Access,
+                                                                        "so does one which returns a reference");
+
+      the_Hop.part.step := ada_Functions.hop_back'Access;
+      check (hop_run (the_Hop'unchecked_Access, 2) = 4,                 "a function of Ada which returns such a pointer is called by C++");
+
+      Hop.destruct (the_Next);
+      Hop.destruct (the_Hop);
+   end a_Function_which_returns_a_Pointer_to_its_Class;
 
    finish;
 end Tester;

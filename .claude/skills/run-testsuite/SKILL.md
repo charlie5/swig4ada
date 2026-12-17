@@ -5,7 +5,7 @@ description: Run the full swig4ada test suite, read its reports, accept the base
 
 # Run the test suite
 
-1. Build the tool: `./build_ada_swig.sh` at the repository root. Never rebuild it while a run is under way.
+1. Build the tool: `./build_ada_swig.sh` at the repository root. Never rebuild it while a run is under way. Nor edit a source of `Source/Modules/ada` while one is: the unit tests compile those sources, so an unfinished edit fails them (on 2026-12-18 one of `ada_dependence.adb` failed `layout` and `dependence`).
 2. If the launcher was edited: `cd Examples/ada/testsuite && gprbuild -q -P testsuite.gpr`.
 3. Start the run in the background (the harness's own background mechanism, not `&`, so that its end is notified), from `Examples/ada/testsuite`:
 

@@ -3,6 +3,8 @@ with
      callbacks.Listener,
      callbacks.Link,
      callbacks.Budget,
+     callbacks.Hop,
+     callbacks.Hop_Pointer,
 
      swig,
      interfaces.C.Strings;
@@ -31,5 +33,7 @@ is
    function  add       (Left       : in int;   Right : in int)             return int           with Convention => C;
 
    Counted : int := 0;    -- The sum of what 'count_up' was told.
+
+   function  hop_back  (the_Hop    : access Hop.Item;   By : in int)       return Hop_Pointer.Pointer   with Convention => C;
 
 end ada_Functions;

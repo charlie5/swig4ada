@@ -133,3 +133,30 @@ struct Grid
   void  fill   (float with)   { for (int i = 0; i < 3; ++i) for (int j = 0; j < 3; ++j) cells [i][j] = with; }
   float corner () const       { return cells [2][2]; }
 };
+
+// A pointer to a function which returns a pointer to the class that holds it, within a member: the package of the
+// pointer to a function has a limited view of the class, and its result names the pointer type which is declared
+// beside the class. (Until 2026-12-18 the package of that pointer type was not withed for it, as it is for the
+// result of a function, and the spec did not compile.)
+//
+struct Hop;
+
+typedef Hop* (*Hop_step) (Hop*, int);
+typedef Hop& (*Hop_same) (Hop&);
+
+struct Hop_part { Hop_step step;   Hop_same same; };
+
+struct Hop
+{
+  Hop_part part;
+  int        tag;
+  Hop*     next;
+
+  Hop ()  : tag (1), next (0)   { part.step = 0;   part.same = 0; }
+  ~Hop () {}
+};
+
+inline Hop* hop_advance (Hop* c, int by)   { c->tag += by;   return c->next ? c->next : c; }
+inline Hop& hop_itself  (Hop& c)           { return c; }
+inline void   hop_arm     (Hop& c)           { c.part.step = hop_advance;   c.part.same = hop_itself; }
+inline int    hop_run     (Hop& c, int by)   { return c.part.step ? c.part.step (&c, by)->tag : -1; }

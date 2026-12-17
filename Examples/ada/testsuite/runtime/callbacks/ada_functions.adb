@@ -95,4 +95,13 @@ is
 
 
 
+   function hop_back (the_Hop : access Hop.Item;   By : in int) return Hop_Pointer.Pointer
+   is
+   begin
+      the_Hop.tag := the_Hop.tag - By;
+      return Hop_Pointer.Pointer (the_Hop);
+   end hop_back;
+
+
+
 end ada_Functions;

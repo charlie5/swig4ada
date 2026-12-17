@@ -1827,6 +1827,9 @@ package beside that of the class (<tt>shapes.Circle_Pointer</tt>, of which
 limited view of the class returns a pointer of that type, which is converted to the
 pointer type of a base class as any pointer is
 (<tt>XMLNode.Pointer (XMLDocument.NewElement (...))</tt>).
+So does a pointer to a function which the class holds, and which returns a pointer to
+the class (<tt>typedef Rec* (*Proc) (Rec*, int);</tt> is
+<tt>access function (arg_1 : access m.Rec.Item; arg_2 : in interfaces.c.int) return m.Rec_Pointer.Pointer</tt>).
 A pointer which is itself constant (<tt>const Node* const</tt>) is passed as any pointer is.
 </p>
 
