@@ -857,3 +857,34 @@ struct tag_member
 
 static void tag_member_fill (struct tag_member *m)         { m->tag_shade = tag_light;   m->letter = 'm';   m->tag_inner.a = 4;   m->tag_inner.b = 3;   m->tag_either.whole = 5;   m->last = 6; }
 static int  tag_member_sum  (const struct tag_member *m)   { return (int) m->tag_shade * 10000 + m->tag_inner.a * 1000 + m->tag_inner.b * 100 + m->tag_either.whole * 10 + m->last; }
+
+
+/* A member which a nested structure with a name declares is in its place among the members. (Until 2026-12-18 it was
+   the first of its record: the parser made it a member of the outer structure at once, ahead of the members which it
+   had read before it, in upstream too, where the order matters to no language. The checks of the layout failed, and
+   the wrapper did not compile. One with no name was in its place.) */
+
+struct nest_outer  { char c;   struct nest_within { char d;   int j; } held;   int k; };
+
+struct nest_deep   { char c;   struct nest_mid { char d;   struct nest_leaf { int x; } leaf;   short e; } mid;   int f; };     /* One within another. */
+
+struct nest_forms  { char c;   struct nest_pt { int x;   int y; } *ptr, arr [3], one;   char z; };                              /* A pointer, an array and an object, of one declaration. */
+
+union  nest_either { int whole;   struct nest_pair { short a, b; } pair;   double real; };
+
+struct nest_bits   { unsigned a : 3;   unsigned : 5;   struct nest_in { char q; } within;   unsigned b : 4;   int last; };      /* Among bit-fields, one of them with no name. */
+
+struct nest_mixed  { char c;   union { int i;   float f; };   struct nest_named { int n; } named;   struct { int u; } unnamed;   int last; };
+
+static void nest_outer_fill  (struct nest_outer *o)          { o->c = 'c';   o->held.d = 'd';   o->held.j = 7;   o->k = 9; }
+static int  nest_outer_sum   (const struct nest_outer *o)    { return o->held.j * 10 + o->k; }
+static void nest_deep_fill   (struct nest_deep *d)           { d->c = 1;   d->mid.d = 2;   d->mid.leaf.x = 3;   d->mid.e = 4;   d->f = 5; }
+static int  nest_deep_sum    (const struct nest_deep *d)     { return d->c * 10000 + d->mid.d * 1000 + d->mid.leaf.x * 100 + d->mid.e * 10 + d->f; }
+static void nest_forms_fill  (struct nest_forms *f)          { static struct nest_pt far = { 8, 9 };   f->c = 1;   f->ptr = &far;   f->arr [2].y = 4;   f->one.x = 5;   f->z = 6; }
+static int  nest_forms_sum   (const struct nest_forms *f)    { return f->ptr->x * 10000 + f->ptr->y * 1000 + f->arr [2].y * 100 + f->one.x * 10 + f->z; }
+static void nest_either_fill (union nest_either *e)          { e->pair.a = 3;   e->pair.b = 4; }
+static int  nest_either_sum  (const union nest_either *e)    { return e->pair.a * 10 + e->pair.b; }
+static void nest_bits_fill   (struct nest_bits *b)           { b->a = 5;   b->within.q = 'q';   b->b = 9;   b->last = 4; }
+static int  nest_bits_sum    (const struct nest_bits *b)     { return b->a * 1000 + (b->within.q - 'a') * 100 + b->b * 10 + b->last; }
+static void nest_mixed_fill  (struct nest_mixed *m)          { m->c = 1;   m->i = 2;   m->named.n = 3;   m->unnamed.u = 4;   m->last = 5; }
+static int  nest_mixed_sum   (const struct nest_mixed *m)    { return m->i * 1000 + m->named.n * 100 + m->unnamed.u * 10 + m->last; }

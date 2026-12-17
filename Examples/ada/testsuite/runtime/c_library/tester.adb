@@ -75,6 +75,12 @@ with
      c_library.tag_onion,
      c_library.tag_count,
      c_library.tag_member,
+     c_library.nest_outer,
+     c_library.nest_deep,
+     c_library.nest_forms,
+     c_library.nest_either,
+     c_library.nest_bits,
+     c_library.nest_mixed,
      c_library.Pointers,
 
      Callbacks,
@@ -1152,6 +1158,59 @@ begin
 
       Strings.free (the_Path);
    end tags_and_the_other_Names;
+
+   members_which_a_named_nested_Structure_declares :
+   declare
+      the_Outer  : aliased nest_outer .Item;
+      the_Deep   : aliased nest_deep  .Item;
+      the_Forms  : aliased nest_forms .Item;
+      the_Either : aliased nest_either.Item (nest_either.pair_variant);
+      the_Bits   : aliased nest_bits  .Item;
+      the_Mixed  : aliased nest_mixed .Item;
+   begin
+      --  'struct nest_within { char d;  int j; } held;', between two other members. The wrapper holds the place of
+      --  each member of each of these against the compiler.
+      --
+      nest_outer_fill (the_Outer'unchecked_Access);
+      check (the_Outer.c = 'c' and the_Outer.held.d = 'd' and the_Outer.held.j = 7 and the_Outer.k = 9,
+                                                                   "a member which a named nested structure declares is in its place, between the members around it");
+      the_Outer.held.j := 3;
+      check (nest_outer_sum (the_Outer'unchecked_Access) = 39,     "and C reads what Ada writes to it");
+
+      nest_deep_fill (the_Deep'unchecked_Access);
+      check (    the_Deep.c = char'Val (1) and the_Deep.mid.d = char'Val (2)
+             and the_Deep.mid.leaf.x = 3   and the_Deep.mid.e = 4 and the_Deep.f = 5,
+                                                                   "so is one within another");
+      the_Deep.mid.leaf.x := 8;
+      check (nest_deep_sum (the_Deep'unchecked_Access) = 12_845,   "which C reads as Ada writes it");
+
+      nest_forms_fill (the_Forms'unchecked_Access);
+      check (         the_Forms.ptr /= null
+             and then (    the_Forms.ptr.x = 8 and the_Forms.ptr.y = 9
+                       and the_Forms.arr (2).y = 4 and the_Forms.one.x = 5 and the_Forms.z = char'Val (6)),
+                                                                   "a pointer, an array and an object which one such declaration makes are three members, in their order");
+      the_Forms.arr (2).y := 7;
+      the_Forms.one.x     := 2;
+      check (nest_forms_sum (the_Forms'unchecked_Access) = 89_726, "which C reads as Ada writes them");
+
+      nest_either_fill (the_Either'unchecked_Access);
+      check (the_Either.pair.a = 3 and the_Either.pair.b = 4,      "a variant of a union which such a structure declares");
+      the_Either.pair.b := 6;
+      check (nest_either_sum (the_Either'unchecked_Access) = 36,   "which C reads as Ada writes it");
+
+      nest_bits_fill (the_Bits'unchecked_Access);
+      check (the_Bits.a = 5 and the_Bits.within.q = 'q' and the_Bits.b = 9 and the_Bits.last = 4,
+                                                                   "one among bit-fields, after a bit-field with no name");
+      the_Bits.within.q := 'c';
+      check (nest_bits_sum (the_Bits'unchecked_Access) = 5_294,    "which C reads as Ada writes it");
+
+      nest_mixed_fill (the_Mixed'unchecked_Access);
+      check (    the_Mixed.anonymous_1.i = 2 and the_Mixed.named.n = 3
+             and the_Mixed.unnamed.u     = 4 and the_Mixed.last    = 5,
+                                                                   "and one between an anonymous union and a member which a structure with no name declares");
+      the_Mixed.named.n := 6;
+      check (nest_mixed_sum (the_Mixed'unchecked_Access) = 2_645,  "which C reads as Ada writes it");
+   end members_which_a_named_nested_Structure_declares;
 
    finish;
 end Tester;
