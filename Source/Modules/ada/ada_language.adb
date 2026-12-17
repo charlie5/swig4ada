@@ -680,7 +680,16 @@ is
 
       if        Self.only_the_Model
         or else not Self.is_of_an_imported_Module (of_Node)
-        or else is_of_a_nameless_Import (of_Node)     -- Of which the module which imports it binds the types alone, in its own run too.
+      then
+         return;
+      end if;
+
+      --  Of a file which an imported module imports with no module name, that module binds the types alone, each in
+      --  full (see the class handler): a class and an enumeration of it are handed on as that module's own are, and
+      --  nothing else of it is.
+      --
+      if         is_of_a_nameless_Import (of_Node)
+        and then Attribute (of_Node, "nodeType") not in "class" | "enum"
       then
          return;
       end if;
@@ -2066,10 +2075,23 @@ is
          end;
       else   -- Those of an enumeration of an imported module are handed on too, for their values (see 'begin_the_Model_alone').
          declare
-            Kept : a_Modelling;
+            Kept          :          a_Modelling;
+            was_Importing : constant C.int := swigMod.ImportMode;
          begin
             begin_the_Model_alone (Self, of_Node => the_Node, Kept => Kept);
+
+            --  So are those of an enumeration of a file which is imported with no module name, which is bound with
+            --  this module, as a class of such a file is (see the class handler). (Until 2026-12-18 the core left
+            --  them out, and the enumeration had the one literal 'nil'.)
+            --
+            if is_of_a_nameless_Import (the_Node)
+            then
+               swigMod.ImportMode := 0;
+            end if;
+
             Status := swigMod.Language.item (Self.all).enumDeclaration (the_Node);     -- Process each enum element (ie the enum literals).
+
+            swigMod.ImportMode := was_Importing;
             end_the_Model_alone (Self, Kept);
          end;
       end if;

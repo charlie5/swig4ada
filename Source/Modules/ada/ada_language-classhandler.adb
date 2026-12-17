@@ -766,10 +766,23 @@ begin
    --  The members of a class of an imported module are handed on as those of a class of the module itself are, for
    --  the model, and what is written of them is thrown away (see 'begin_the_Model_alone').
    --
+   --
+   --  So are those of a class of a file which is imported with no module name ('%import "shapes.h"'), and nothing of
+   --  them is thrown away: such a file has no binding of its own, so its types are bound with the module which
+   --  imports it, and a class which is bound with none of its members is not laid out as C has it. (Until 2026-12-18
+   --  the core left them out, as it does those of any import: the record of such a class was empty, and a class
+   --  which holds one failed its check of layout in the wrapper.)
+   --
    declare
-      Kept : a_Modelling;
+      Kept          :          a_Modelling;
+      was_Importing : constant C.int := swigMod.ImportMode;
    begin
       begin_the_Model_alone (Self, of_Node => the_Node, Kept => Kept);
+
+      if is_of_a_nameless_Import (the_Node)
+      then
+         swigMod.ImportMode := 0;
+      end if;
 
       Status := swigMod.Language.item (Self.all).classHandler (the_Node);     -- Process all class members.
 
@@ -789,6 +802,11 @@ begin
 
       bind_the_Director                   (Self, the_Node);
       bind_other_base_Classes             (Self, the_Node);
+
+      if is_of_a_nameless_Import (the_Node)
+      then
+         swigMod.ImportMode := was_Importing;
+      end if;
 
       end_the_Model_alone (Self, Kept);
    end;
