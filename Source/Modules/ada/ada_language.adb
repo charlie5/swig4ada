@@ -1708,11 +1708,38 @@ is
          held_by_an_int      : Boolean := True;
          held_by_an_unsigned : Boolean := True;
          has_a_Sign          : Boolean := False;
+
+         --  An enumeration which an attribute packs ('enum small { A, B = 200 } __attribute__ ((packed));', which
+         --  the parser notes) is of the smallest integer type which holds its literals: a type with a sign where one
+         --  is less than nought, and one with none otherwise, as GCC and G++ have it ('{ -1, 200 }' is of two bytes,
+         --  '{ 0, 255 }' of one). (Until 2026-12-18 the attribute was not read of an enumeration, which was of the
+         --  size of an 'int': a structure which held one failed its check of layout, and a function which took a
+         --  pointer to one read and wrote four bytes where C has one, with nothing said.)
+         --
+         is_Packed : constant Boolean := get_Attribute (the_Node, "ada:packed") /= null;
+
+
+         function all_are_held_by (the_Type : in an_integer_Type) return Boolean
+         is
+         begin
+            return (for all Each of new_c_Enum.Literals => holds (the_Type, Each.Value));
+         end all_are_held_by;
+
       begin
          if        Self.current_c_enum_is_Typed
-           or else get_Attribute (the_Node, "enumbase") /= null
-           or else new_c_Enum.is_open_Enum
+           or else get_Attribute (the_Node, "enumbase") /= null     -- Which the attribute does not change.
          then
+            return;
+         end if;
+
+         if new_c_Enum.is_open_Enum
+         then
+            if is_Packed
+            then
+               new_c_Enum.warn (Layout,   "The size of the enumeration '" & to_String (new_c_Enum.Name) & "' is not known, as an attribute"
+                                        & " packs it and the value of a literal of it is not: it is taken to be of the size of an 'int'.");
+            end if;
+
             return;
          end if;
 
@@ -1722,6 +1749,33 @@ is
             held_by_an_unsigned := held_by_an_unsigned and then holds (an_unsigned_int, Each.Value);
             has_a_Sign          := has_a_Sign          or else  not holds (an_unsigned_long_long, Each.Value);
          end loop;
+
+         --  One which is packed into less than an 'int'. Each of its literals stays an 'int' to a later expression, as
+         --  it is in C, and as C++ promotes it. One which is not less is of the type which it has unpacked, below.
+         --
+         if is_Packed
+         then
+            declare
+               the_narrow_Types : constant array (1 .. 2) of an_integer_Type
+                 := (if has_a_Sign then [a_signed_char,    a_short]
+                                   else [an_unsigned_char, an_unsigned_short]);
+            begin
+               for Each of the_narrow_Types
+               loop
+                  if all_are_held_by (Each)
+                  then
+                     new_c_Enum.enum_Size_is (Bits (Each));
+
+                     if not has_a_Sign
+                     then
+                        new_c_Enum.enum_is_Unsigned;
+                     end if;
+
+                     return;
+                  end if;
+               end loop;
+            end;
+         end if;
 
          declare
             its_Type       : constant an_integer_Type := (if    held_by_an_int      then an_int

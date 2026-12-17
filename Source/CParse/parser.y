@@ -295,8 +295,18 @@ void cparse_pragma(String *text) {
 
    A class is given "ada:packed", "ada:align" (in bytes) and "ada:unfollowed". The Ada module alone reads them.
    'packed' is kept apart from the packing of a pragma ("ada:pack"), as GCC applies the attribute to the members
-   of the class alone: not to its base classes, nor to a member which is a class that is no plain structure. */
+   of the class alone: not to its base classes, nor to a member which is a class that is no plain structure.
+
+   An enumeration is given "ada:packed" likewise, by which GCC makes it of the smallest integer type that holds
+   its literals ('enum small { A, B } __attribute__ ((packed));' is of one byte): after its closing brace
+   ('swig4ada_closed_enum', set by the rule 'enum_closed') and after 'enum' ('swig4ada_after_enum_key'), with no
+   token between. It is kept ('swig4ada_enum_packed') until the action which makes the node of the enumeration
+   takes it ('swig4ada_take_enum_packing'). (Until 2026-12-18 nothing was noted of one, which was bound as of the
+   size of an 'int'.) */
 static Node *swig4ada_closed_class = 0;
+static int swig4ada_closed_enum = 0;
+static int swig4ada_after_enum_key = 0;
+static int swig4ada_enum_packed = 0;
 static int swig4ada_after_class_key = 0;
 static int swig4ada_leading_packed = 0;
 static int swig4ada_leading_aligned = 0;
@@ -304,7 +314,13 @@ static int swig4ada_leading_unfollowed = 0;
 static List *swig4ada_open_bodies = 0;
 
 void cparse_token_seen(int is_class_key) {
+  /* 1 is the keyword of a class, 2 is 'enum'. In 'enum class E' the keyword of a class is of the enumeration. */
+  int of_an_enum = is_class_key == 2 || (is_class_key == 1 && swig4ada_after_enum_key);
   swig4ada_closed_class = 0;
+  swig4ada_closed_enum = 0;
+  swig4ada_after_enum_key = of_an_enum;
+  if (of_an_enum)
+    is_class_key = 0;
   swig4ada_after_class_key = is_class_key;
   if (is_class_key) {
     swig4ada_leading_packed = 0;
@@ -411,6 +427,15 @@ void cparse_attribute(String *text, int is_alignas) {
   if (!packed && !aligned && !unfollowed)
     return;
 
+  /* Of an enumeration: that it is packed is noted for it. An alignment of one is not followed, and is taken as
+     that of a member is, below. One in the form of the standard is of an enumeration after its keyword alone. */
+  if ((swig4ada_closed_enum && is_alignas != 2) || swig4ada_after_enum_key) {
+    if (packed)
+      swig4ada_enum_packed = 1;
+    if (!aligned && !unfollowed)
+      return;
+  }
+
   /* One in the form of the standard ('[[gnu::packed]]', 2) is of a class where it follows its keyword alone: after the
      closing brace it is of what the class declares there. */
   if (swig4ada_closed_class && is_alignas != 2) {
@@ -430,6 +455,13 @@ void cparse_attribute(String *text, int is_alignas) {
   } else if (swig4ada_open_bodies && Len(swig4ada_open_bodies)) {
     SetFlag(Getitem(swig4ada_open_bodies, Len(swig4ada_open_bodies) - 1), "ada:unfollowed");
   }
+}
+
+/* Called where the node of an enumeration is made: it takes what an attribute said of it. */
+static void swig4ada_take_enum_packing(Node *the_enum) {
+  if (swig4ada_enum_packed && the_enum)
+    SetFlag(the_enum, "ada:packed");
+  swig4ada_enum_packed = 0;
 }
 
 /* Called where a class opens, once its node is made: it takes what stood after its keyword. */
@@ -4818,9 +4850,17 @@ c_enum_forward_decl : storage_class c_enum_key ename c_enum_inherit SEMI {
 		   Setattr($$,"type",ty);
 		   Setattr($$,"sym:weak", "1");
 		   Delete($storage_class);
+		   swig4ada_take_enum_packing(0);     /* swig4ada: none is kept for a later enumeration. */
 		   add_symbols($$);
 	      }
               ;
+
+/* swig4ada: the closing brace of an enumeration, which an attribute may follow. It is reduced before the token
+   after the brace is read, as it is all that may follow the brace. */
+enum_closed : %empty {
+		   swig4ada_closed_enum = 1;
+	      }
+	      ;
 
 /* ------------------------------------------------------------
    enum [class] Name [: base_type] { ... };
@@ -4828,10 +4868,11 @@ c_enum_forward_decl : storage_class c_enum_key ename c_enum_inherit SEMI {
    enum [class] Name [: base_type] { ... } MyEnum [= ...];
  * ------------------------------------------------------------ */
 
-c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE SEMI {
+c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE enum_closed SEMI {
 		  SwigType *ty = 0;
 		  int scopedenum = $ename && !Equal($c_enum_key, "enum");
 		  $$ = new_enum_node($c_enum_inherit);
+		  swig4ada_take_enum_packing($$);     /* swig4ada */
 		  ty = NewStringf("enum %s", $ename);
 		  Setattr($$,"enumkey",$c_enum_key);
 		  if (scopedenum)
@@ -4857,7 +4898,7 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		  }
 		  Delete($storage_class);
                }
-	       | storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE declarator cpp_const initializer c_decl_tail {
+	       | storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE enum_closed declarator cpp_const initializer c_decl_tail {
 		 Node *n;
 		 SwigType *ty = 0;
 		 String   *unnamed = 0;
@@ -4867,6 +4908,7 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		 String   *named_by = swig4ada_name_of_a_typedef_enum($storage_class, $declarator.id, $declarator.type, $c_decl_tail);
 
 		 $$ = new_enum_node($c_enum_inherit);
+		 swig4ada_take_enum_packing($$);     /* swig4ada */
 		 Setattr($$,"enumkey",$c_enum_key);
 		 if (scopedenum)
 		   SetFlag($$, "scopedenum");
