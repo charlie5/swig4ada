@@ -304,9 +304,16 @@ is
       --  And a private nested class, which is bound for its shape (see 'keep_the_shape_of_hidden_nested_Classes').
       --
       keep_private_nested_Classes : C.int with Import, Convention => C, External_Name => "cparse_keep_private_nested";
+
+      --  And the core gives a class or an enumeration and a function or a variable of its name and its scope a symbol
+      --  each ('struct stat' beside the function 'stat'), where it gives the later of the two none: the type is of a
+      --  package of its own, or a type of the module's, and the other is declared in the binding package.
+      --
+      keep_tags_Apart : C.int with Import, Convention => C, External_Name => "Swig_symbol_tags_apart";
    begin
       keep_unnamed_nested_Classes := 1;
       keep_private_nested_Classes := 1;
+      keep_tags_Apart             := 1;
 
       indent_Log;
       log ("");

@@ -772,6 +772,23 @@ void Swig_symbol_cadd(const_String_or_char_ptr name, Node *n) {
  * for namespace support, type resolution, and other issues.
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: a class or an enumeration and a function or a variable of one name and one scope are two declarations
+ * ('struct stat' and the function 'stat'): C keeps the names of tags apart from the others, and C++ lets the other
+ * declaration hide the type, which is then named with its keyword. The table of a scope has one place for a name, so
+ * upstream gives the later of the two no symbol (warning 302), and it is not wrapped. Where a language module binds
+ * the two apart, it sets Swig_symbol_tags_apart: the place of the name is then that of the function or variable,
+ * which may be overloaded and still clashes with another of its kind, and the type has its symbol with no place. */
+
+int Swig_symbol_tags_apart = 0;
+
+static int is_a_tag(Node *n);
+static void note_a_hidden_tag(Node *n, Node *c);
+
+static int hides_a_tag(Node *n, Node *c) {
+  Node *other = is_a_tag(n) ? c : n;
+  return is_a_tag(n) != is_a_tag(c) && Equal(nodeType(other), "cdecl") && !Equal(Getattr(other, "storage"), "typedef");
+}
+
 static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
   Hash *c, *cl = 0;
   SwigType *decl, *ndecl;
@@ -830,6 +847,15 @@ static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
      definition of Foo would replace the entry if it appeared later. */
 
   if (c && Getattr(c, "sym:weak")) {
+    c = 0;
+  }
+  if (c && Swig_symbol_tags_apart && hides_a_tag(n, c)) {	/* swig4ada */
+    note_a_hidden_tag(n, c);
+    if (is_a_tag(n)) {
+      Setattr(n, "sym:symtab", current_symtab);
+      Setattr(n, "sym:name", symname);
+      return n;
+    }
     c = 0;
   }
   if (c) {
@@ -1624,7 +1650,7 @@ void Swig_symbol_remove(Node *n) {
       Setattr(symtab, symname, symnext);
       fixovername = symnext; /* fix as symbol to remove is at head of linked list */
     } else {
-      if (symname)
+      if (symname && (!Swig_symbol_tags_apart || Getattr(symtab, symname) == n))	/* swig4ada: a type which a function or a variable hides has no place. */
         Delattr(symtab, symname);
     }
   }

@@ -738,10 +738,24 @@ begin
    --
    freshen_current_module_Package (Self, the_Node);
 
-   if Self.addSymbol (-class_Name, the_Node) = 0
-   then
-      return SWIG_ERROR;
-   end if;
+   --  A function or a variable which has the name of the class is no clash, as the class is a package of its own and
+   --  the other is declared in the binding package, or in the package of another class: the function 'stat' ahead of
+   --  'struct stat', which the core gives a symbol each for this module ('Swig_symbol_tags_apart'), and a member
+   --  function which the core names as a later class is named ('page::transition ()' ahead of 'class
+   --  page_transition'). The name stays that declaration's, as it stays the class's where the class is the first
+   --  (see 'functionWrapper'). (Until 2026-12-18 the core's error ended the run on the second form.)
+   --
+   declare
+      Other : constant Node_Pointer := Self.symbolLookup (-class_Name);
+   begin
+      if         (        Other  = null
+                  or else Other  = the_Node
+                  or else Attribute (Other, "nodeType") /= "cdecl")
+        and then Self.addSymbol (-class_Name, the_Node) = 0
+      then
+         return SWIG_ERROR;
+      end if;
+   end;
 
    add_its_base_Classes;
    note_the_virtual_Destructor_of_its_Parent;

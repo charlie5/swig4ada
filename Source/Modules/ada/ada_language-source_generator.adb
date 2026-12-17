@@ -2431,6 +2431,26 @@ is
       --
       is
          the_Name : constant String := to_String (to_ada_Identifier (the_Variable.Name));
+
+
+         function has_a_child_Package (Among : in ada_Package.vector) return Boolean
+         --
+         --  Whether a package of those which are given is a child of the package of the variable, and has its name.
+         --
+         is
+         begin
+            for each_Package of Among
+            loop
+               if         each_Package.Parent.qualified_Name = the_Package.qualified_Name
+                 and then to_Lower (to_String (each_Package.ada_Name)) = to_Lower (the_Name)
+               then
+                  return True;
+               end if;
+            end loop;
+
+            return False;
+         end has_a_child_Package;
+
       begin
          --  So is one which has the name of the module, or of another package which the spec names by, which it would
          --  hide ('#define SHAPE 4', in a module 'shape'; 2026-12-05).
@@ -2467,10 +2487,19 @@ is
             end if;
          end loop;
 
-         for each_Package of the_ada_Lang.Module_top.Ada.new_Packages     -- A variable 'a' and a class 'A', which has a child package.
+         --  A variable 'a' and a class 'A', which has a child package; and, in C, a variable of the very name of a
+         --  structure. The package is one of the module which the spec is of, the main one or one which it imports.
+         --  (Until 2026-12-18 the packages of the main module alone were asked, so a module which imports another
+         --  named such a variable of it otherwise than that module's own run did.)
+         --
+         if has_a_child_Package (the_ada_Lang.Module_top.Ada.new_Packages)
+         then
+            return "the_" & the_Name;
+         end if;
+
+         for each_Module of the_ada_Lang.new_Modules
          loop
-            if         each_Package.Parent.qualified_Name = the_Package.qualified_Name
-              and then to_Lower (to_String (each_Package.ada_Name)) = to_Lower (the_Name)
+            if has_a_child_Package (each_Module.Ada.new_Packages)
             then
                return "the_" & the_Name;
             end if;
