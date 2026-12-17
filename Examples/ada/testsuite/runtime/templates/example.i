@@ -21,4 +21,6 @@
 
 %template (whole_Tracked)  Tracked<Whole>;
 
+%extend Sorter { %template (In_int) In<int>;   %template (In_long) In<long>;   %template (End) End<int>; }
+
 %include "derived.h"     // After the instance of the template which it uses as a base class.

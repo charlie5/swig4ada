@@ -52,3 +52,19 @@ inline Tracked<Whole>* new_tracked (int v)                  { return new Tracked
 inline Pair<int>       pair_of     (int a, int b)           { Pair<int> p;  p.first = a;  p.second = b;  return p; }
 inline int             difference  (const Pair<int>& p)     { return p.first - p.second; }
 inline long            first_of    (Ring<long, 8>* r)       { return r->get (0); }
+
+
+/* Member templates whose names are reserved words of Ada. Each instance has the name which its '%template' gives it;
+   one which is named as the word itself is given the prefix of such a name. (The library gives a declaration which is
+   named as some of the words another name, 'the_In', and each instance was given that one in place of its own: the
+   second instance of 'In' was left out, as an overload which Ada cannot tell from the first.) */
+
+struct Sorter
+{
+  int bias;
+
+  Sorter () : bias (1) {}
+
+  template <class T> int In  (T value) const     { return (int) value + bias; }
+  template <class T> int End (T value) const     { return (int) value + bias + 10; }
+};

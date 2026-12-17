@@ -2085,6 +2085,11 @@ same way, by naming its instances within an <tt>%extend</tt> of the class:
 </pre></div>
 
 <p>
+An instance has the name which its <tt>%template</tt> gives it where the template is
+named as a reserved word of Ada too (<tt>%template (In_int) In&lt;int&gt;;</tt> is
+<tt>In_int</tt>, and <tt>%template (FloatArray3D) stir::Array&lt;3, float&gt;;</tt> is
+<tt>FloatArray3D</tt>); one which is named as the word itself is prefixed, as any such
+name is.
 A member template of a class template is named after the instance of the class, with the
 class named by its own namespace and each argument of the member template given, as SWIG
 finds it neither through another name of the namespace (<tt>namespace Imath =

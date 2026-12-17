@@ -9,6 +9,7 @@ with
      templates.Counter,
      templates.Counter.Guards,
      templates.whole_Tracked,
+     templates.Sorter,
 
      interfaces.C,
 
@@ -111,6 +112,15 @@ begin
       long_Ring_8.put (the_Ring, Value'unchecked_Access);
       check (first_of (the_Ring'unchecked_Access) = 77,      "an instance with a default argument is taken by pointer");
    end instances_used_ahead_of_their_template_lines;
+
+   Member_templates_named_as_reserved_Words :
+   declare
+      the_Sorter : aliased Sorter.Item := Sorter.construct;
+   begin
+      check (    Sorter.In_int  (the_Sorter,  4) =  5
+             and Sorter.In_long (the_Sorter, 40) = 41,       "each instance of a member template named as a reserved word has the name which its '%template' gives");
+      check (Sorter.the_End (the_Sorter, 4) = 15,            "and one which is named as the word is given the prefix");
+   end Member_templates_named_as_reserved_Words;
 
    finish;
 end Tester;
