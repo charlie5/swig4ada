@@ -314,6 +314,22 @@ begin
                                                           then Self.typedefs_by_Scope.Element (Sought)
                                                           else null);
 
+         --  The type which the typedef stands for, by its name with no keyword and no qualifier: the core gives an
+         --  enumeration with its keyword ('enum Elm::fibre'), and what is constant with its qualifier
+         --  ('q(const).long'), where the model has each by its name. A typedef of a class which is passed over, as a
+         --  typedef of another class has its name ('hides_another_Type'), is found so by a typedef which names it
+         --  ('typedef cut_t sawn_t;' within 'Elm', 'typedef Elm::cut_t elm_cut_t;' and 'typedef const Elm::rings_t
+         --  elm_rings_t;', where 'Oak' has declared a 'cut_t' and a 'rings_t' first). (Until 2026-12-18 the resolved
+         --  type was sought as the core gives it alone: such a typedef found nothing, and was a structure which is
+         --  declared and not defined, with nothing said, so that a function which took one took an address where
+         --  C++ passes the number.)
+         --
+         resolved_Plain   : constant swig_Type        := +without_all_Qualifiers (to_String (resolved_Base));
+         as_Resolved      : constant c_Type.view      := (if         resolved_Plain /= resolved_Base
+                                                            and then Self.swig_type_Map_of_c_type.contains (resolved_Plain)
+                                                          then Self.swig_type_Map_of_c_type.Element (resolved_Plain)
+                                                          else null);
+
          --  The type of the C library which the typedef names in the namespace 'std' ('typedef std::size_t count_t;',
          --  'typedef const std::int32_t* levels;'), which is the type itself, as 'demand_c_Type_for' has it (see
          --  'c_library_Type'). (Until 2026-12-11 it was not asked here: the typedef was a structure which is declared
@@ -485,6 +501,7 @@ begin
               or else Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (Sought)))     -- 'std::basic_string<(char)>'.
               or else Self.known_in_another_template_Form (Sought) /= null
               or else Self.swig_type_Map_of_c_type.contains (resolved_Base)
+              or else as_Resolved      /= null
               or else of_the_C_Library /= null
               or else of_UTF_8         /= null
             then
@@ -504,6 +521,8 @@ begin
                                                            then  Self.known_in_another_template_Form (Sought)
                                                            elsif Self.swig_type_Map_of_c_type.contains (resolved_Base)
                                                            then  Self.swig_type_Map_of_c_type.Element (resolved_Base)
+                                                           elsif as_Resolved /= null
+                                                           then  as_Resolved
                                                            elsif of_the_C_Library /= null
                                                            then  of_the_C_Library
                                                            else  of_UTF_8);
