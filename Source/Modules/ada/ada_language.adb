@@ -5889,6 +5889,28 @@ is
 
 
 
+   function names_its_Friend_for_the_Core (the_Class : in Node_Pointer;   the_Other : in Node_Pointer) return C.int
+     with Export, Convention => C, External_Name => "swig4ada_names_its_friend";
+   --
+   --  'names_its_Friend', for the core, which says whether a class below a base has the default constructor and
+   --  the destructor of the compiler, and whether it can be made at all ('Allocate' of 'Source/Modules/allocate.cxx'
+   --  and 'abstractClassTest' of 'lang.cxx'): a class which is derived from one that names it a friend may use a
+   --  constructor and a destructor of that base which are private. (Until 2026-12-18 the core, which keeps no
+   --  friend, gave such a class neither: 'class Kept { Kept ();  friend class Heir; };  class Heir : public Kept
+   --  {};' had no 'construct', and a class below one whose destructor is private had none whatever it declared.)
+   --
+
+   function names_its_Friend_for_the_Core (the_Class : in Node_Pointer;   the_Other : in Node_Pointer) return C.int
+   is
+   begin
+      return (if names_its_Friend (the_Class, the_Other) then 1 else 0);
+   exception
+      when others =>
+         return 0;     -- Nothing is raised into the core.
+   end names_its_Friend_for_the_Core;
+
+
+
    function is_made_with_no_Argument (the_Class : in Node_Pointer;   as_a_Base : in Boolean;
                                                                       Depth     : in Positive;
                                                                       held_by   : in Node_Pointer) return Boolean

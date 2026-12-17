@@ -27,6 +27,12 @@
  * ----------------------------------------------------------------------------- */
 
 #include "swigmod.h"
+
+/* swig4ada: whether a class names another its friend ('friend struct Heir;', which the parser notes on the class as
+   'ada:friends'). The Ada module answers ('names_its_Friend' of 'ada_language.adb'), by the core's symbol tables: a
+   class which is derived from one that names it a friend may use a constructor and a destructor of that base which
+   are private, where upstream, which keeps no friend, gives such a class neither. */
+extern "C" int swig4ada_names_its_friend(Node *the_class, Node *the_other);
 #include "cparse.h"
 
 static int virtual_elimination_mode = 0; /* set to 0 on default */
@@ -861,12 +867,15 @@ public:
           /* Check base classes */
           List *bases = Getattr(n, "allbases");
           int allows_default = 1;
+          Node *below = n;	/* swig4ada: the class itself, which a base may name its friend. */
 
           for (int i = 0; i < Len(bases); i++) {
             Node *n = Getitem(bases, i);
             /* If base class does not allow default constructor, we don't allow it either */
             if (!Getattr(n, "allocate:default_constructor") && (!Getattr(n, "allocate:default_base_constructor"))) {
-              allows_default = 0;
+              /* swig4ada: unless the base has one which is private, and names the class its friend. */
+              if (!(Getattr(n, "allocate:default_private_constructor") && swig4ada_names_its_friend(n, below)))
+                allows_default = 0;
             }
             /* not constructible if base destructor is deleted */
             if (Getattr(n, "allocate:deleted_default_destructor")) {
@@ -924,12 +933,15 @@ public:
         /* Check base classes */
         List *bases = Getattr(n, "allbases");
         int allows_destruct = 1;
+        Node *below = n;	/* swig4ada: the class itself, which a base may name its friend. */
 
         for (int i = 0; i < Len(bases); i++) {
           Node *n = Getitem(bases, i);
           /* If base class does not allow default destructor, we don't allow it either */
           if (!Getattr(n, "allocate:default_destructor") && (!Getattr(n, "allocate:default_base_destructor"))) {
-            allows_destruct = 0;
+            /* swig4ada: unless the base has one which is private, and names the class its friend. */
+            if (!(Getattr(n, "allocate:private_destructor") && swig4ada_names_its_friend(n, below)))
+              allows_destruct = 0;
           }
         }
         if (allows_destruct) {
@@ -1395,6 +1407,8 @@ public:
             Setattr(inclass, "allocate:default_constructor", "1");
           } else if (access_mode == PROTECTED) {
             Setattr(inclass, "allocate:default_base_constructor", "1");
+          } else {
+            Setattr(inclass, "allocate:default_private_constructor", "1");	/* swig4ada: which a friend of the class may use. */
           }
         }
         /* Class defines some kind of constructor. May or may not be public */

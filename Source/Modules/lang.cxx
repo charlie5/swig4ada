@@ -3694,6 +3694,9 @@ String *Language::getClassType() const {
   return ClassType;
 }
 
+/* swig4ada: whether a class names another its friend, which the Ada module answers (see 'allocate.cxx'). */
+extern "C" int swig4ada_names_its_friend(Node *the_class, Node *the_other);
+
 /* -----------------------------------------------------------------------------
  * Dispatcher::abstractClassTest()
  * ----------------------------------------------------------------------------- */
@@ -3711,7 +3714,7 @@ int Dispatcher::abstractClassTest(Node *n) {
   if (bases) {
     for (int i = 0; i < Len(bases); i++) {
       Node *b = Getitem(bases, i);
-      if (GetFlag(b, "allocate:private_destructor"))
+      if (GetFlag(b, "allocate:private_destructor") && !swig4ada_names_its_friend(b, n))	/* swig4ada: a friend may use it. */
         return 1;
     }
   }
