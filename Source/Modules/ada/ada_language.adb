@@ -258,6 +258,7 @@ is
    function  as_a_Type                           (Self : access Item;   the_Class : in String) return String;
    function  without_all_Qualifiers              (swig_Type : in String) return String;
    function  is_seen_not_to_be_Copied            (the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean;
+   function  holds_what_is_not_Assigned          (the_Class : in Node_Pointer;       Depth    : in Positive := 1)  return Boolean;
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
    procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
@@ -3176,7 +3177,8 @@ is
                begin
                   if         the_Class /= null
                     and then Attribute (the_Class, "nodeType") = "class"
-                    and then Attribute (the_Class, "allocate:noassign") /= ""
+                    and then (        Attribute (the_Class, "allocate:noassign") /= ""
+                              or else holds_what_is_not_Assigned (the_Class))     -- Which the core does not see.
                   then
                      set_Attribute (the_Node, "feature:immutable", "1");
                   end if;
@@ -7714,6 +7716,93 @@ is
                      and then standard_array_Element (Stood.the_Type) /= null     -- A 'std::array', which is copied as its elements are.
                      and then is_seen_not_to_be_Copied (standard_array_Element (Stood.the_Type), Stood.Scope));
    end is_seen_not_to_be_Copied;
+
+
+
+   function holds_what_is_not_Assigned (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean
+   --
+   --  Whether C++ deletes the assignment of a class of the interface for what the class holds, where the core does
+   --  not see it: an object of a type of the standard library which is not copied ('is_seen_not_to_be_Copied': a
+   --  'std::mutex', a 'std::unique_ptr'), as a member or as a base, or one of a class of the interface which holds
+   --  such an object. The core says so of a class which holds a constant, a reference or an object of a class whose
+   --  assignment is private or deleted ('allocate:noassign'), as it sees those; a type of the standard library it
+   --  seldom sees.
+   --
+   --  A class which declares an assignment of its own is assigned as it says, whatever it holds
+   --  ('allocate:has_assign' of the core, which says too where that one cannot be used).
+   --
+   --  (Until 2026-12-18 it was not asked: 'struct Locked { std::mutex m; int level; };' as a member of a derived
+   --  class was given a function which sets it, and the wrapper did not compile.)
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type Symtab_Pointer;
+      use type SwigType_Pointer;
+
+
+      function is_not_Assigned (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+      is
+      begin
+         if is_seen_not_to_be_Copied (the_Type, in_Scope)
+         then
+            return True;
+         end if;
+
+         declare
+            Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+         begin
+            return          Stood.the_Type /= null
+                   and then SwigType_issimple (Stood.the_Type) /= 0
+                   and then Stood.Node /= null
+                   and then Attribute (Stood.Node, "nodeType") = "class"
+                   and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1     -- Which is as the standard has it.
+                   and then (        Attribute (Stood.Node, "allocate:noassign") /= ""
+                             or else holds_what_is_not_Assigned (Stood.Node, Depth + 1));
+         end;
+      end is_not_Assigned;
+
+   begin
+      if        Depth > 32
+        or else Attribute (the_Class, "allocate:has_assign") /= ""
+      then
+         return False;
+      end if;
+
+      declare
+         its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
+         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+         the_Child   :          Node_Pointer   := first_Child (the_Class);
+      begin
+         while the_Child /= null
+         loop
+            if         is_a_held_Member (the_Child)
+              and then is_not_Assigned (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope)
+            then
+               return True;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if         the_Bases /= null
+                 and then (for some i in 0 .. DohLen (the_Bases) - 1
+                           => is_not_Assigned (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                               (if outer_Scope = null then its_Scope else outer_Scope)))
+               then
+                  return True;
+               end if;
+            end;
+         end loop;
+      end;
+
+      return False;
+   end holds_what_is_not_Assigned;
 
 
 
