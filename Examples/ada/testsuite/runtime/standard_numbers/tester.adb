@@ -3,11 +3,14 @@ with
      standard_numbers.counter,
      standard_numbers.outer_record,
      standard_numbers.byte_record,
+     standard_numbers.null_arg,
+     standard_numbers.null_record,
 
      Tallies,
 
      swig.Pointers,
      interfaces.C,
+     system,
 
      Checks;
 
@@ -292,6 +295,25 @@ begin
                                                                     "a reference to a constant byte is taken and returned");
       check (octet_halved (200) = 100,                              "and a typedef of the byte is the number too");
    end the_Byte_of_cpp17;
+
+   --  The type of the null pointer is an address. (Until 2026-12-18 it was a type which is not known.)
+   --
+   the_Type_of_the_null_Pointer :
+   declare
+      use type system.Address;
+
+      the_Arg    : aliased null_arg   .Item := null_arg.construct (system.null_Address);
+      the_Record : aliased null_record.Item := (tag     => 'n',
+                                                nothing => system.null_Address,
+                                                count   => 5);
+   begin
+      check (the_Arg.kind = 1,                                      "a constructor which takes a 'std::nullptr_t' is bound, and is the one which is called");
+      check (         null_taken (system.null_Address) = 7
+             and then null_taken (the_Record'Address)  = 7,         "C++ is given the null pointer, whatever address Ada gives");
+      check (null_given = system.null_Address,                      "and one which is returned is the null address");
+      check (         null_record.Item'Size = 8 * size_of_null_record
+             and then null_count (the_Record'unchecked_Access) = 5, "and a record with a member of one is of the size of its structure");
+   end the_Type_of_the_null_Pointer;
 
    finish;
 end Tester;

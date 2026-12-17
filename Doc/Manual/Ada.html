@@ -826,6 +826,9 @@ The byte of C++17, <tt>std::byte</tt>, is <tt>interfaces.C.unsigned_char</tt>: C
 as an enumeration of no literal, whose values are those of that number, and Ada has the
 number. A member of it, an array of them and a pointer to one are those of an
 <tt>unsigned_char</tt>.
+The type of the null pointer, <tt>std::nullptr_t</tt>, is an address
+(<tt>swig.void_ptr</tt>): C++ is given <tt>nullptr</tt> whatever address is passed, as the
+type has no other value.
 A name which is written from the outermost scope (<tt>::std::size_t</tt>,
 <tt>::geometry::Size</tt>, <tt>::std::vector&lt;int&gt;</tt>, as the headers of some libraries
 write every name) is that of the type with no such mark, wherever it is written: in what a

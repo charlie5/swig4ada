@@ -235,3 +235,16 @@ inline void             byte_fill            (std::byte* b, int n, std::byte wit
 inline const std::byte& byte_widest          (const std::byte& a, const std::byte& b)   { return a < b ? b : a; }
 inline octet_t          octet_halved         (octet_t o)               { return octet_t ((int) o / 2); }
 inline int              size_of_byte_record  ()                        { return (int) sizeof (byte_record); }
+
+
+/* The type of the null pointer ('std::nullptr_t', of the same header) is an address in Ada, and C++ is given
+   'nullptr' whatever the address: as a parameter, of a constructor too, as a result and as a member. (Until 2026-12-18
+   it was a type which is not known, and what took one was left out.) */
+
+struct null_arg    { int kind;   null_arg () : kind (0) {}   null_arg (std::nullptr_t) : kind (1) {}   null_arg (int) : kind (2) {} };
+struct null_record { char tag;   std::nullptr_t nothing;   int count; };
+
+inline int              null_taken           (std::nullptr_t p)        { return p == nullptr ? 7 : 0; }
+inline std::nullptr_t   null_given           ()                        { return nullptr; }
+inline int              null_count           (const null_record& r)    { return r.count; }
+inline int              size_of_null_record  ()                        { return (int) sizeof (null_record); }

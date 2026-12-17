@@ -113,7 +113,6 @@ PdfEncodingCommon.h: Warning 861: Unable to bind the type 'std::vector<(PoDoFo::
 PdfEncodingCommon.h: Warning 861: Unable to bind the type 'std::initializer_list<(PoDoFo::codepoint)>', which is not known.
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.PoDoFo::PdfAction)>', which is not known.
 PdfObjectStream.h: Warning 861: Unable to bind the type 'std::vector<(p.q(const).PoDoFo::PdfDictionary,std::allocator<(p.q(const).PoDoFo::PdfDictionary)>)>', which is not known.
-nullable.h: Warning 861: Unable to bind the type 'std::nullptr_t', which is not known.
 PdfFontMetricsObject.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfFontDescriptorFlags)>', which is not known.
 PdfAnnotation_Types.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(r.PoDoFo::PdfFileSpec)>', which is not known.
 PdfDate.h: Warning 861: Unable to bind the type 'std::chrono::seconds', which is not known.
@@ -219,7 +218,6 @@ PdfBaseDataTypes.h: Warning 861: Unable to bind the function 'ToString' of class
 PdfBaseDataTypes.h: Warning 861: Unable to bind the function 'ToString' of class 'Provider_of_Data', as Ada cannot tell it from another of its name.
 PdfName.h: Warning 862: The member 'Chars_storage' of class 'NameData' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfString.h: Warning 862: The member 'Chars_storage' of class 'StringData' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
-nullable.h: Warning 861: Unable to bind the function 'construct' of class 'nullable_String', as one of its types is not known.
 PdfBaseDataTypes.h: Warning 861: Unable to bind the function 'ToString' of class 'nullable_String', as Ada cannot tell it from another of its name.
 PdfData.h: Warning 862: The member 'm_data' of class 'PdfData' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfData.h: Warning 861: Unable to bind the function 'construct' of class 'PdfData', as one of its types is not known.
@@ -228,7 +226,6 @@ PdfDictionary.h: Warning 861: Unable to bind the function 'GetIndirectIterator' 
 PdfDictionary.h: Warning 861: Unable to bind the function 'begin' of class 'PdfDictionary', as one of its types is not known.
 PdfDictionary.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfDictionary', as one of its types is not known.
 PdfVariant.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfVariant', as Ada cannot tell it from another of its name.
-PdfObject.h: Warning 861: Unable to bind the function 'construct' of class 'PdfObject', as one of its types is not known.
 PdfObject.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfObject', as Ada cannot tell it from another of its name.
 PdfObject.h: Warning 861: Unable to bind the virtual function 'delayedLoad' of class 'PdfObject', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
 PdfObject.h: Warning 861: Unable to bind the virtual function 'delayedLoadStream' of class 'PdfObject', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
