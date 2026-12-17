@@ -588,6 +588,19 @@ static int        ring_run    (struct ring_rec* r, Ring_inner inner)    { return
 static int        ring_count  (struct ring_rec* r, Ring_list list, int n)   { return r->part.count (list, list, n); }
 
 
+/* What is both constant and volatile. The core hands the two qualifiers on as one ('q(const volatile).'), however they
+   are written, which the module did not take off as it does either alone, until 2026-12-18: a member of such a type
+   was of a type which is not known, and was left out, with warnings 861 and 862, so that C alone made its structure;
+   a function which took or returned a pointer to one was not bound. */
+
+struct cv_reg { const volatile int status;   volatile const long count;   const volatile char* name;   int plain; };     /* Of 32. */
+
+static int                 cv_sum     (const volatile struct cv_reg* r)   { return r->status + (int) r->count + r->name [0] + r->plain; }
+static const volatile int* cv_place   (struct cv_reg* r)                  { return &r->status; }
+static int                 cv_read    (const volatile int* at)            { return *at; }
+static int                 cv_size_of (void)                              { return (int) sizeof (struct cv_reg); }
+
+
 /* An enumeration with a tag which a structure declares. In C a structure is no scope: the enumeration is of the file,
    and is named by its tag alone outside that structure. (Until 2026-12-18 it was known within its structure alone: a
    member of another structure was left out, with warnings 861 and 862, a function which took one was not bound, and

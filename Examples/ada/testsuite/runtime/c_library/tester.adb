@@ -41,6 +41,7 @@ with
      c_library.etag_deep_s,
      c_library.etag_named,
      c_library.ring_rec,
+     c_library.cv_reg,
      c_library.Ring_ref,
      c_library.al_loose,
      c_library.al_wide,
@@ -905,6 +906,29 @@ begin
       check (etag_named_sum (the_Named'unchecked_Access) = 1000 + 4 + 5 + Character'Pos ('n'),
                                                                    "which C reads");
    end Enumerations_which_a_Structure_declares;
+
+   --  What is both constant and volatile: the core hands the two qualifiers on as one, which the module now takes off
+   --  as it does either alone. (Until 2026-12-18 a member of such a type was left out, C alone made its structure,
+   --  and a function which took or returned a pointer to one was not bound.)
+   --
+   what_is_both_Constant_and_Volatile :
+   declare
+      use type interfaces.C.long,
+               interfaces.C.Strings.chars_ptr;
+
+      the_Name : interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("cv");
+      the_Reg  : aliased cv_reg.Item            := (status => 5,   count => 6,   name => the_Name,   plain => 7);
+   begin
+      check (    cv_reg.Item'Object_Size / 8 = Integer (cv_size_of) and cv_size_of = 32
+             and cv_sum (the_Reg'unchecked_Access) = 5 + 6 + Character'Pos ('c') + 7,
+                                                                   "a member which is both constant and volatile is a component, where C has it");
+      check (cv_place (the_Reg'unchecked_Access).all = 5,          "a function returns a pointer to what is both constant and volatile");
+      the_Reg.plain := 9;
+      check (    cv_read (the_Reg.plain'unchecked_Access) = 9
+             and cv_read (cv_place (the_Reg'unchecked_Access)) = 5,
+                                                                   "and one takes such a pointer");
+      interfaces.C.Strings.free (the_Name);
+   end what_is_both_Constant_and_Volatile;
 
    --  A structure which holds a pointer to a function that takes another, or returns one, whose parameter is a typedef
    --  of a pointer to the structure. (Until 2026-12-18 the specs were a ring, through the profile of the first to the

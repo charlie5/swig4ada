@@ -1156,6 +1156,8 @@ A pointer to a structure is <tt>Pointer</tt> of its package, an instance of
 <tt>Interfaces.C.Pointers</tt>, so pointer arithmetic is available.
 A pointer to a standard C type is in <tt>swig.Pointers</tt>
 (<tt>swig.Pointers.int_Pointer</tt>), and <tt>void*</tt> is <tt>swig.void_ptr</tt>.
+What is <tt>const</tt>, <tt>volatile</tt> or both is of the type which it qualifies
+(<tt>const volatile int*</tt> is <tt>swig.Pointers.int_Pointer</tt>).
 An array member or variable is an Ada array with the bounds of the C array, indexed from 0.
 </p>
 
