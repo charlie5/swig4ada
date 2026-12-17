@@ -123,6 +123,7 @@ is
    procedure add_Component   (Self : access Item;   new_Component : access ada_Variable.item'Class);
    function  component_Count (Self : access Item) return Natural;
    function  Components      (Self : access Item) return record_Components;
+   function  shown_Components (Self : access Item) return record_Components;     -- Those which it has, or had until it was made opaque: what its class shows.
 
    function contains_bit_Fields (Self : access Item) return Boolean;
 
@@ -160,6 +161,7 @@ private
 
          Components      : record_Components_view := new record_Components (1 .. 16);     -- In storage which grows as components are added ('make_Room').
          component_Count : Natural := 0;
+         shown_Count     : Natural := 0;     -- How many it had when it was made opaque.
 
          is_Union                                  : Boolean := False;
          has_virtual_Members                       : Boolean := False;

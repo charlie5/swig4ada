@@ -1913,14 +1913,16 @@ is
                                     if         not the_ada_Record.base_Classes.is_Empty
                                       and then not the_c_Components (Each).is_ignored_Member     -- Which is named so already.
                                     then
-                                       the_Component.Name := the_Component.Name & "_storage";
+                                       the_Component.storage_of := the_Component.Name;
+                                       the_Component.Name       := the_Component.Name & "_storage";
 
                                     elsif (        is_never_constructed_in_Ada (the_c_Components (Each).my_Type)
                                            or else is_a_type_Extension         (the_c_Components (Each).my_Type))
                                       and then the_c_Components (Each).array_Bounds.is_Empty
                                       and then not the_c_Components (Each).is_ignored_Member
                                     then
-                                       the_Component.Name := the_Component.Name & "_storage";
+                                       the_Component.storage_of := the_Component.Name;
+                                       the_Component.Name       := the_Component.Name & "_storage";
                                     end if;
 
                                     --  A member which is an object of a type extension is bytes of the size of its class

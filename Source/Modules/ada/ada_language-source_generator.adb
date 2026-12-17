@@ -4316,6 +4316,104 @@ is
       end pointer_to;
 
 
+      procedure reach_the_Members (the_Package     : in     ada_Package.view;
+                                   the_Pointer     : in     ada_Type.view;
+                                   only_the_Stored : in     Boolean;
+                                   is_Said         : in     Boolean;
+                                   Reached         : in out Natural)
+      --
+      --  Each member which a class that C++ alone makes shows is reached by a function of the wrapper which returns a
+      --  pointer to it, as C++ alone knows where it is: 'the_Guarded.held' is 'Guarded.held (the_Guarded).all', to
+      --  read and to write. It takes the pointer to the object, and so is no primitive of the type. A member which is
+      --  an array or a bit-field has none, nor one whose type has no pointer type in the binding.
+      --
+      --  So is a member which is storage alone, as Ada cannot construct its class, in any class ('only_the_Stored',
+      --  for one which is laid out): it is named as the member is, and not after its component ('<member>_storage').
+      --  One which has its functions already has no other (a member of a type extension, which the core gives them).
+      --  (Until 2026-12-18 no function reached such a member: 'struct Holding { Untold u;  int z; };', where C++
+      --  deletes the destructor of 'Untold', had 'z' alone.)
+      --
+      --  The members of an anonymous union or structure are those of the class, for C++, so each is reached from the
+      --  class which holds it, and so on within one. (Until 2026-12-18 they were not: the union is a class of the
+      --  binding with no name of C++, which no wrapper can ask of.)
+      --
+      is
+         the_Record : constant ada_Type.composite.a_record.view := the_Package.cpp_class_Type;
+
+
+         procedure reach (the_Member : access ada_Variable.item'Class;   Depth : in Positive)
+         is
+            is_Stored : constant Boolean          := the_Member.is_raw_Storage;
+            the_Name  : constant unbounded_String := (if is_Stored then the_Member.storage_of else the_Member.Name);
+         begin
+            if the_Member.is_anonymous_Part
+            then
+               if         Depth < 8
+                 and then the_Member.my_Type /= null
+                 and then the_Member.my_Type.all in ada_Type.composite.a_record.item'Class
+                 and then the_Member.array_Bounds.is_Empty
+               then
+                  for Each of ada_Type.composite.a_record.view (the_Member.my_Type).shown_Components
+                  loop
+                     reach (Each, Depth + 1);
+                  end loop;
+               end if;
+
+               return;
+            end if;
+
+            if        the_Member.member_Name = ""
+              or else the_Member.bit_Field >= 0
+              or else the_Member.is_base_Class
+              or else not the_Member.array_Bounds.is_Empty
+              or else (only_the_Stored and then not is_Stored)
+              or else (         is_Stored
+                       and then (        the_Name = ""                                                    -- An ignored member, which is not reached.
+                                 or else (for some Each of the_Package.Subprograms => Each.Name = the_Name)))
+              or else pointer_to (the_Member.my_Type) = null
+            then
+               return;
+            end if;
+
+            declare
+               the_Symbol   : constant String              :=   "ada_member_"
+                                                              & to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))
+                                                              & "_" & to_String (the_Member.member_Name);
+               the_Class    : constant String              := to_String (the_Record.layout_Name);
+               the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_Name, pointer_to (the_Member.my_Type));
+            begin
+               the_Accessor.c_Name        := the_Name;
+               the_Accessor.link_Symbol   := +the_Symbol;
+               the_Accessor.is_in_Wrapper := True;
+               the_Accessor.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
+
+               the_Package.add (the_Accessor);
+               Reached := Reached + 1;
+
+               if is_Said
+               then
+                  append (the_Allocators,   "extern void * " & the_Symbol & " (" & the_Class & " * object)"                   & NL
+                                          & "{"                                                                              & NL
+                                          & "  return (void *) &object->" & to_String (the_Member.member_Name) & ";"          & NL
+                                          & "}"                                                                              & NL
+                                          & NL);
+               end if;
+            end;
+         end reach;
+
+      begin
+         if         the_Pointer /= null
+           and then the_Record.layout_Name /= ""
+         then
+            for Each of the_Record.Components
+            loop
+               reach (Each, Depth => 1);
+            end loop;
+         end if;
+      end reach_the_Members;
+
+
+
       procedure convert (the_Package : in ada_Package.view;   Kind : in an_unsized_Kind;   is_Said : in Boolean)
       --
       --  Makes the class of the package one which C++ alone makes.
@@ -4336,56 +4434,7 @@ is
             end if;
          end loop;
 
-         --  Each member which the class shows is reached by a function of the wrapper which returns a pointer to it,
-         --  as C++ alone knows where it is: 'the_Guarded.held' is 'Guarded.held (the_Guarded).all', to read and to
-         --  write. It takes the pointer to the object, and so is no primitive of the type. A member which is an array
-         --  or a bit-field has none, nor one whose type has no pointer type in the binding.
-         --
-         if         the_Pointer /= null
-           and then the_Record.layout_Name /= ""
-         then
-            for Each in 1 .. the_Record.component_Count
-            loop
-               declare
-                  the_Member  : constant access ada_Variable.item'Class := the_Record.Components (Each);
-                  its_Pointer : constant ada_Type.view                  := (if         the_Member.member_Name /= ""
-                                                                              and then the_Member.bit_Field < 0
-                                                                              and then not the_Member.is_base_Class
-                                                                              and then not the_Member.is_raw_Storage
-                                                                              and then the_Member.array_Bounds.is_Empty
-                                                                            then pointer_to (the_Member.my_Type)
-                                                                            else null);
-               begin
-                  if its_Pointer /= null
-                  then
-                     declare
-                        the_Symbol   : constant String              :=   "ada_member_"
-                                                                       & to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))
-                                                                       & "_" & to_String (the_Member.member_Name);
-                        the_Class    : constant String              := to_String (the_Record.layout_Name);
-                        the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_Member.Name, its_Pointer);
-                     begin
-                        the_Accessor.c_Name        := the_Member.Name;
-                        the_Accessor.link_Symbol   := +the_Symbol;
-                        the_Accessor.is_in_Wrapper := True;
-                        the_Accessor.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
-
-                        the_Package.add (the_Accessor);
-                        Reached := Reached + 1;
-
-                        if is_Said
-                        then
-                           append (the_Allocators,   "extern void * " & the_Symbol & " (" & the_Class & " * object)"                   & NL
-                                                   & "{"                                                                              & NL
-                                                   & "  return (void *) &object->" & to_String (the_Member.member_Name) & ";"          & NL
-                                                   & "}"                                                                              & NL
-                                                   & NL);
-                        end if;
-                     end;
-                  end if;
-               end;
-            end loop;
-         end if;
+         reach_the_Members (the_Package, the_Pointer, only_the_Stored => False, is_Said => is_Said, Reached => Reached);
 
          the_Record.make_Opaque;
 
@@ -4584,6 +4633,34 @@ is
             leave_out_what_needs_an_Object (all_Packages.Element (Index), is_Said => is_of_this_Module (Index));
          end loop;
       end if;
+
+      --  A member which is storage alone is reached by a function in a class which is laid out, too.
+      --
+      for Index in 1 .. Natural (all_Packages.Length)
+      loop
+         declare
+            use type ada_Type.composite.a_record.view;
+
+            the_Package : constant ada_Package.view := all_Packages.Element (Index);
+            the_Pointer :          ada_Type.view;
+            Unused      :          Natural := 0;
+         begin
+            if         the_Package.cpp_class_Type /= null
+              and then not the_Package.cpp_class_Type.is_interface_Type
+              and then not the_Package.cpp_class_Type.is_Opaque
+            then
+               for Each of the_Package.Types
+               loop
+                  if to_Lower (to_String (Each.Name)) = "pointer"
+                  then
+                     the_Pointer := Each;
+                  end if;
+               end loop;
+
+               reach_the_Members (the_Package, the_Pointer, only_the_Stored => True, is_Said => is_of_this_Module (Index), Reached => Unused);
+            end if;
+         end;
+      end loop;
    end make_the_unsized_Classes_opaque;
 
 

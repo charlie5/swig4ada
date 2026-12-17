@@ -25,6 +25,7 @@ is
                    owner_Class      => null,
                    is_anonymous_Bits => False,
                    is_ignored_Member => False,
+                   is_anonymous_Part => False,
                    Line              => 0,
                    smart_Words       => 0,
                    kept_as           => Not_kept,

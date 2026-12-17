@@ -38,6 +38,8 @@ is
          link_Symbol : unbounded_String;     -- The C++ symbol of a variable which is declared in a namespace.
          cpp_Name    : unbounded_String;     -- Its name as C++ has it, with its namespaces, by which two of one name are told apart.
          is_raw_Storage : Boolean := False;  -- A record component which only reserves the storage of its type.
+         storage_of     : unbounded_String;  -- The name which the member had, where its component is named as storage ('<name>_storage').
+         is_anonymous_Part : Boolean := False;     -- A component which C++ has not: an anonymous union or structure, whose members are those of the class.
 
          bit_Field        : Integer                    := undefined_Bitfield;
          is_anonymous_Bits : Boolean                   := False;     -- A bit-field with no name, which only takes part in the layout of its record.

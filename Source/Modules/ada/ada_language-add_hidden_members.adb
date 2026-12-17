@@ -283,6 +283,7 @@ begin
                then   -- An anonymous union or structure, whose members C++ takes as members of the outer class.
                   new_Variable := c_Variable.new_c_Variable ("anonymous_" & the_Member.Number,
                                                              Self.name_Map_of_c_type.Element (+the_type_Name));
+                  new_Variable.is_anonymous_Part := Attribute (the_Member.the_Node, "access") not in "private" | "protected";     -- Else no wrapper reaches its members.
                   Self.current_c_Class.add_Component (new_Variable);
                else
                   for i in 1 .. DohLen (the_Declared)

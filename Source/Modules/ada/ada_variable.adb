@@ -25,6 +25,8 @@ is
                     link_Symbol => <>,
                     cpp_Name    => <>,
                     is_raw_Storage => False,
+                    storage_of     => <>,
+                    is_anonymous_Part => False,
 
                     bit_Field        => -1,
                     is_anonymous_Bits => False,

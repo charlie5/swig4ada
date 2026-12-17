@@ -344,6 +344,14 @@ is
 
 
 
+   function shown_Components (Self : access Item) return record_Components
+   is
+   begin
+      return Self.Components (1 .. (if Self.is_Opaque then Self.shown_Count else Self.component_Count));
+   end shown_Components;
+
+
+
    procedure is_Union (Self : access Item)
    is
    begin
@@ -403,6 +411,11 @@ is
    procedure make_Opaque (Self : access Item)
    is
    begin
+      if not Self.is_Opaque
+      then
+         Self.shown_Count := Self.component_Count;
+      end if;
+
       Self.is_Opaque       := True;
       Self.component_Count := 0;     -- Not one of them is where its class has it, or is known to be.
    end make_Opaque;

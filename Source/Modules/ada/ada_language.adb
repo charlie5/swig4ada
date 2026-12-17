@@ -9374,6 +9374,7 @@ is
       the_ada_Variable.bit_Field         := the_c_Variable.bit_Field;
       the_ada_Variable.member_Name       := the_c_Variable.member_Name;
       the_ada_Variable.is_anonymous_Bits := the_c_Variable.is_anonymous_Bits;
+      the_ada_Variable.is_anonymous_Part := the_c_Variable.is_anonymous_Part;
       the_ada_Variable.is_empty_String   := the_c_Variable.is_empty_String;
       the_ada_Variable.is_null_Pointer   := the_c_Variable.is_null_Pointer;
       the_ada_Variable.value_Kind        := ada_Variable.a_value_Kind'Val (c_Variable.a_value_Kind'Pos (the_c_Variable.value_Kind));     -- The two are alike.
