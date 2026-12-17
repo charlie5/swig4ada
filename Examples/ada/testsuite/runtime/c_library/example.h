@@ -477,3 +477,28 @@ static int  size_of_nameless (int which)
     default: return (int) sizeof (struct several);
   }
 }
+
+
+/* A pointer to an enumeration which has no tag, and which a typedef names. The core knows such a type, once its
+   typedefs are followed, as 'enum Fmt', and wrote the cast of an argument so: '(enum Fmt const *)arg1'. C takes that
+   for another enumeration, one which is never completed, and GCC 14 refuses the pointer. (Until 2026-12-17 the wrapper
+   of each function below which takes a pointer to a constant one did not compile, in upstream too. Found by the
+   swig4ada GUI in GStreamer, 32 of 150 drafts, and in Clutter.) */
+
+typedef enum { FMT_PLAIN = 1, FMT_BOLD = 4, FMT_WIDE = 16 } Fmt;
+typedef Fmt        Fmt_alias;                                                     /* A typedef of it, */
+typedef const Fmt* Fmt_list;                                                      /* and one of a pointer to it. */
+
+struct fmt_set { const Fmt* formats;   int count;   Fmt chosen; };
+
+static int        fmt_contains  (const Fmt* formats, int count, Fmt sought)   { int i;   for (i = 0; i < count; i++) if (formats [i] == sought) return 1;   return 0; }
+static int        fmt_sum       (int count, const Fmt formats [])             { int i, sum = 0;   for (i = 0; i < count; i++) sum += (int) formats [i];   return sum; }
+static void       fmt_choose    (Fmt* chosen, Fmt wanted)                     { *chosen = wanted; }
+static const Fmt* fmt_all       (void)                                        { static const Fmt all [3] = { FMT_PLAIN, FMT_BOLD, FMT_WIDE };   return all; }
+static int        fmt_aliased   (const Fmt_alias* one, Fmt_list several)      { return (int) *one + (int) several [2]; }
+static int        fmt_second    (const Fmt* const* lists)                     { return (int) lists [1][0]; }
+static int        fmt_of_set    (const struct fmt_set* set)                   { return fmt_sum (set->count, set->formats) + (int) set->chosen; }
+static int        fmt_visit     (int (*visit) (const Fmt* each), const Fmt* formats, int count)
+{
+  int i, sum = 0;   for (i = 0; i < count; i++) sum += visit (formats + i);   return sum;
+}

@@ -584,3 +584,47 @@ inline Grown_top            gtop_of             (unsigned long long given)      
 inline long long            least_number        (By_least64 given)                                { return (long long) given; }
 inline unsigned long long   mixed64_number      (By_mixed64 given)                                { return (unsigned long long) given; }
 inline By_top64             top_default         (By_top64 given = By_top64::top_high)             { return given; }
+
+
+/* A pointer and a reference to an enumeration which has no tag, and which a typedef names. The core knows such a type,
+   once its typedefs are followed, as 'enum Tagless', and wrote the cast of an argument so: '(enum Tagless const *)arg1'.
+   C++ refuses the name of a typedef after 'enum', and C takes it for another enumeration, which is never completed.
+   (Until 2026-12-17 the wrapper of each function below which takes a pointer or a reference did not compile, in
+   upstream too. Found by the swig4ada GUI in GStreamer, 32 of 150 drafts, and in Clutter.) */
+
+typedef enum                                     { tagless_low = 2,   tagless_mid = 5,   tagless_high = 9 } Tagless;
+typedef Tagless            Tagless_too;                                                                             /* A typedef of it. */
+namespace sized            { typedef enum        { near_low = 1,      near_high = 7 } Near; }                       /* One of a namespace, */
+
+struct Tagless_holder                                                                                               /* and one of a class. */
+{
+  typedef enum { choice_first = 3, choice_last = 11 } Choice;
+
+  Choice          chosen;
+  const Choice*   choices;
+
+  Tagless_holder () : chosen (choice_last), choices (&chosen) {}
+
+  int             taken    (const Choice* list, const Choice& one, const Tagless* other) const   { return (int) list [1] + (int) one + (int) *other; }
+  const Choice&   same     (const Choice& given) const                                           { return given; }
+  static int      counted  (const Choice list [], int count)                                     { int sum = 0;   for (int i = 0; i < count; i++) sum += (int) list [i];   return sum; }
+  virtual int     weighed  (const Choice* list, const sized::Near& by) const                     { return (int) *list * (int) by; }
+  virtual ~Tagless_holder () {}
+};
+
+typedef int                 (*tagless_callback) (const Tagless* each, const Tagless_holder::Choice& with);
+
+inline int                  tagless_sum         (const Tagless* list, int count)                  { int sum = 0;   for (int i = 0; i < count; i++) sum += (int) list [i];   return sum; }
+inline int                  tagless_number      (const Tagless& given)                            { return (int) given; }
+inline void                 tagless_set         (Tagless* into, Tagless value)                    { *into = value; }
+inline void                 tagless_raise       (Tagless& given)                                  { given = tagless_high; }
+inline const Tagless*       tagless_all         ()                                                { static const Tagless all [3] = { tagless_low, tagless_mid, tagless_high };   return all; }
+inline const Tagless&       tagless_same        (const Tagless& given)                            { return given; }
+inline int                  tagless_twice       (const Tagless_too* one, const Tagless_too& other) { return (int) *one + (int) other; }
+inline int                  tagless_second      (const Tagless* const* lists)                     { return (int) lists [1][0]; }
+inline int                  near_sum            (const sized::Near* list, int count, const sized::Near& more)   { int sum = (int) more;   for (int i = 0; i < count; i++) sum += (int) list [i];   return sum; }
+inline int                  tagless_weighed     (const Tagless_holder* holder, const Tagless_holder::Choice* list)   { return holder->weighed (list, sized::near_high); }
+inline int                  tagless_visit       (tagless_callback visit, const Tagless* list, int count)
+{
+  int sum = 0;   for (int i = 0; i < count; i++) sum += visit (list + i, Tagless_holder::choice_first);   return sum;
+}

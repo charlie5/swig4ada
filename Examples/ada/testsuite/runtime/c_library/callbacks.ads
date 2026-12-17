@@ -3,6 +3,7 @@ with
      c_library.reader,
      c_library.craft,
      c_library.guild_rec,
+     c_library.Pointers,
 
      swig,
      interfaces.C,
@@ -45,5 +46,12 @@ is
    --
    -- A function of the type of the member 'rate' of 'guild_part', whose first parameter is a typedef of a pointer to
    -- the structure which holds that member, and so an access to the structure: it gives the rank less 'By'.
+
+
+   function weigh_it (Each : in c_library.Pointers.Fmt_Pointer) return int
+     with Convention => C;
+   --
+   -- A function which C calls with a pointer to each of a list of an enumeration which has no tag: it gives twice
+   -- the value of the one which it is given.
 
 end Callbacks;

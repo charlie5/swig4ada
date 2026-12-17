@@ -39,4 +39,12 @@ is
       return the_Guild.rank - By;
    end rate_it;
 
+
+
+   function weigh_it (Each : in c_library.Pointers.Fmt_Pointer) return int
+   is
+   begin
+      return 2 * int (c_library.Fmt'Enum_Rep (Each.all));
+   end weigh_it;
+
 end Callbacks;

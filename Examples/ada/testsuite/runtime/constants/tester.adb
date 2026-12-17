@@ -9,6 +9,8 @@ with
      constants.Top_holder,
      constants.Far_user,
      constants.Far_seer,
+     constants.Tagless_holder,
+     constants.Pointers,
 
      Seers,
 
@@ -593,6 +595,66 @@ begin
       check (part_number (the_Sprocket) = 1 and a_Sprocket.teeth = 12,
                                                              "a literal gives way to the package of a class which is declared ahead of it");
    end;
+
+   pointers_and_references_to_an_Enumeration_with_no_Tag :
+   declare
+      use constants.Pointers;
+      use type Tagless_holder.Choice;
+
+      the_List    : aliased Tagless_array               := [tagless_mid, tagless_high, tagless_low];
+      the_Others  : aliased Tagless_array               := [tagless_high, tagless_mid];
+      the_Lists   : aliased Tagless_Pointer_Array       := [the_List (0)'unchecked_Access, the_Others (0)'unchecked_Access];
+      One         : aliased Tagless                     := tagless_low;
+      the_Nears   : aliased Near_array                  := [near_high, near_low];
+      More        : aliased Near                        := near_high;
+      the_Choices : aliased Tagless_holder.Choice_array := [Tagless_holder.choice_first, Tagless_holder.choice_last];
+      the_Holder  : aliased Tagless_holder.Item         := Tagless_holder.construct;
+      the_Weigher : aliased Seers.Weigher               := (Tagless_holder.construct with Calls => 0);
+   begin
+      --  'Tagless' is a typedef of an enumeration which has no tag, 'Near' is one of a namespace and 'Choice' one of a
+      --  class. (Until 2026-12-17 the wrapper cast each pointer and reference to a constant one to a type which it
+      --  wrote with the keyword, '(enum Tagless const *)', which C++ refuses of the name of a typedef, and did not
+      --  compile.)
+      --
+      check (tagless_sum (the_List (0)'unchecked_Access, 3) = 5 + 9 + 2,
+                                                             "C++ reads a list of an enumeration with no tag, by a pointer to a constant one");
+      check (tagless_number (One'unchecked_Access) = 2,      "and one by a reference to a constant");
+
+      tagless_set (One'unchecked_Access, tagless_mid);
+      check (One = tagless_mid,                              "C++ writes one through a pointer");
+
+      tagless_raise (One'unchecked_Access);
+      check (One = tagless_high,                             "and through a reference");
+
+      check (C_Tagless_Pointers.Value (tagless_all, 3) = [tagless_low, tagless_mid, tagless_high],
+                                                             "a function returns a pointer to a constant list of them");
+      check (tagless_same (One'unchecked_Access).all = tagless_high,
+                                                             "and a reference to a constant one");
+      check (tagless_twice (One'unchecked_Access, One'unchecked_Access) = 9 + 9,
+                                                             "one is taken through a typedef of it");
+      check (tagless_second (the_Lists (0)'unchecked_Access) = 9,
+                                                             "a pointer to pointers to them is followed");
+      check (near_sum (the_Nears (0)'unchecked_Access, 2, More'unchecked_Access) = 7 + 1 + 7,
+                                                             "one of a namespace is taken by a pointer and by a reference");
+
+      check (the_Holder.chosen = Tagless_holder.choice_last, "a class has a member of one which it declares");
+      check (the_Holder.taken (the_Choices (0)'unchecked_Access, the_Choices (0)'unchecked_Access, One'unchecked_Access) = 11 + 3 + 9,
+                                                             "a member function takes pointers and a reference to them");
+      check (the_Holder.same (the_Choices (1)'unchecked_Access).all = Tagless_holder.choice_last,
+                                                             "and returns a reference to one");
+      check (Tagless_holder.counted (the_Choices (0)'unchecked_Access, 2) = 3 + 11,
+                                                             "a static one takes an array of them");
+      check (         Tagless_holder.weighed (the_Holder'Access, the_Choices (0)'unchecked_Access, More'unchecked_Access) = 3 * 7
+             and then tagless_weighed (the_Holder'unchecked_Access, the_Choices (1)'unchecked_Access)                     = 11 * 7,
+                                                             "a virtual function takes them");
+      check (         tagless_weighed (the_Weigher'unchecked_Access, the_Choices (1)'unchecked_Access) = 11 + 7
+             and then the_Weigher.Calls = 1,                 "C++ calls an override of Ada with them");
+      check (tagless_visit (Seers.weigh'Access, the_List (0)'unchecked_Access, 3) = (5 + 9 + 2) * 3,
+                                                             "and a function of Ada");
+
+      Tagless_holder.destruct_0 (the_Holder);
+      Tagless_holder.destruct_0 (Tagless_holder.Item (the_Weigher));
+   end pointers_and_references_to_an_Enumeration_with_no_Tag;
 
    finish;
 end Tester;

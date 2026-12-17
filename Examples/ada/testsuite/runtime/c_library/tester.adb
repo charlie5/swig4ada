@@ -22,6 +22,7 @@ with
      c_library.shaded,
      c_library.ordered,
      c_library.several,
+     c_library.fmt_set,
      c_library.reel,
      c_library.reel_s,
      c_library.vault,
@@ -667,6 +668,37 @@ begin
       check (span_size   = literal_of_span_size   and span_size   = 4,             "and of four where an 'unsigned' holds them all");
       check (loose_below = literal_of_loose_below and loose_below = 4294967295,    "so it is of an enumeration with no name");
    end literals_of_the_type_which_C_gives_them;
+
+   pointers_to_an_Enumeration_with_no_Tag :
+   declare
+      use c_library.Pointers;
+
+      the_Formats : aliased Fmt_array         := [FMT_BOLD, FMT_WIDE, FMT_PLAIN];
+      the_Others  : aliased Fmt_array         := [FMT_WIDE, FMT_BOLD];
+      the_Lists   : aliased Fmt_Pointer_Array := [the_Formats (0)'unchecked_Access, the_Others (0)'unchecked_Access];
+      the_Choice  : aliased Fmt               := FMT_PLAIN;
+      the_Set     : aliased fmt_set.Item      := (formats => the_Formats (0)'unchecked_Access,   count => 3,   chosen => FMT_BOLD);
+   begin
+      --  'Fmt' is a typedef of an enumeration which has no tag. (Until 2026-12-17 the wrapper cast each pointer to a
+      --  constant one to '(enum Fmt const *)', an enumeration which C does not know, and did not compile.)
+      --
+      check (         fmt_contains (the_Formats (0)'unchecked_Access, 2, FMT_WIDE)  = 1
+             and then fmt_contains (the_Formats (0)'unchecked_Access, 2, FMT_PLAIN) = 0,
+                                                                   "C reads a list of an enumeration with no tag, by a pointer to a constant one");
+      check (fmt_sum (3, the_Formats (0)'unchecked_Access) = 4 + 16 + 1,
+                                                                   "and by a parameter which is declared as an array");
+
+      fmt_choose (the_Choice'unchecked_Access, FMT_WIDE);
+      check (the_Choice = FMT_WIDE,                                "C writes one through a pointer");
+      check (C_Fmt_Pointers.Value (fmt_all, 3) = [FMT_PLAIN, FMT_BOLD, FMT_WIDE],
+                                                                   "a function returns a pointer to a constant list of them");
+      check (fmt_aliased (the_Choice'unchecked_Access, the_Formats (0)'unchecked_Access) = 16 + 1,
+                                                                   "one is taken through a typedef of it, and a list through a typedef of a pointer to it");
+      check (fmt_second (the_Lists (0)'unchecked_Access) = 16,     "a pointer to pointers to them is followed");
+      check (fmt_of_set (the_Set'unchecked_Access) = 21 + 4,       "a structure holds a pointer to them");
+      check (fmt_visit (Callbacks.weigh_it'Access, the_Formats (0)'unchecked_Access, 3) = 2 * 21,
+                                                                   "and C gives a function of Ada a pointer to each");
+   end pointers_to_an_Enumeration_with_no_Tag;
 
    finish;
 end Tester;

@@ -29,4 +29,30 @@ is
       return (if given = i64_low then i64_high elsif given = i64_high then i64_low else given);
    end other_far;
 
+
+
+   overriding
+   function weighed (Self : access Weigher;
+                     list : in     Tagless_holder.Choice_Pointer;
+                     by   : in     constants.Pointers.Near_Pointer) return interfaces.C.int
+   is
+      use type interfaces.C.int;
+   begin
+      Self.Calls := Self.Calls + 1;
+
+      return   interfaces.C.int (Tagless_holder.Choice'Enum_Rep (list.all))     -- Where the class multiplies them.
+             + interfaces.C.int (Near'Enum_Rep (by.all));
+   end weighed;
+
+
+
+   function weigh (Each : in constants.Pointers.Tagless_Pointer;
+                   By   : in Tagless_holder.Choice_Pointer) return interfaces.C.int
+   is
+      use type interfaces.C.int;
+   begin
+      return   interfaces.C.int (Tagless'Enum_Rep (Each.all))
+             * interfaces.C.int (Tagless_holder.Choice'Enum_Rep (By.all));
+   end weigh;
+
 end Seers;
