@@ -338,6 +338,19 @@
 %typemap (in)                             char8_t *, char8_t [ANY], char8_t [], const char8_t &     %{ $1 = ($1_ltype) $input; %}
 %typemap (out)                            char8_t *, char8_t [ANY], char8_t [], const char8_t &     %{ $result = $1; %}
 
+// - and the byte of C++17 ('std::byte', of '<cstddef>'), which Ada has as an 'unsigned char': it is an enumeration of
+//   no literal, whose values are those of that number. It is passed and returned by value, and a pointer to one, a
+//   reference and an array are of its own type in the wrapper, as C++ does not take a pointer to 'unsigned char'
+//   for one to 'std::byte'. (Until 2026-12-18 it was a type which is not known.)
+
+%typemap (ctype)                          std::byte            "std::byte"
+%typemap (in)                             std::byte            %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            std::byte            %{ $result = $1; %}
+
+%typemap (ctype)                          std::byte *, std::byte [ANY], std::byte [], const std::byte &     "std::byte *"
+%typemap (in)                             std::byte *, std::byte [ANY], std::byte [], const std::byte &     %{ $1 = ($1_ltype) $input; %}
+%typemap (out)                            std::byte *, std::byte [ANY], std::byte [], const std::byte &     %{ $result = $1; %}
+
 // - and the integers of the size of an address. (Until 2026-12-11 they had no typemaps of their own, and were taken
 //   for a class, as a wide character had been.)
 

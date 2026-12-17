@@ -9536,6 +9536,14 @@ is
    --  The core is told the same by the library, which gives each such name the typemaps of its type ('ada.swg'), so
    --  that the function of the wrapper takes the number by value, as Ada gives it.
    --
+   --  So is the byte of C++17 ('std::byte', which '<cstddef>' declares as an enumeration of no literal whose values
+   --  are those of an 'unsigned char'): Ada has no enumeration of no literal, and a byte is that number to it, so the
+   --  name stands for 'unsigned char', and a pointer, a reference or an array of it for that of 'unsigned char'. The
+   --  library gives it typemaps of its own, by which the wrapper takes and returns the byte itself. (Until 2026-12-18
+   --  it was a type which is not known: what took or returned one was left out, and a class with a member of one
+   --  lost its layout.) An interface file which declares 'std::byte' itself has it as it declares it, as the name is
+   --  then known, and this is not asked.
+   --
    --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
    --
    is
@@ -9546,6 +9554,15 @@ is
 
       First : constant Natural := ada.Strings.fixed.Index (Named, "std::");
    begin
+      if         First /= 0
+        and then (        First = Named'First
+                  or else Named (First - 1) = '.')
+        and then Named (First + 5 .. Named'Last) = "byte"
+        and then is_Known (Named (Named'First .. First - 1) & "unsigned char")
+      then
+         return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. First - 1) & "unsigned char"));
+      end if;
+
       if         First /= 0
         and then (        First = Named'First
                   or else Named (First - 1) = '.')
