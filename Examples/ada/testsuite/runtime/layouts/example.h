@@ -756,6 +756,48 @@ inline int               size_of_either    (int which)
 }
 
 
+/* A union which C++ constructs: one which declares a destructor or a copy constructor, or holds an object of a class
+   which does. C++ passes and returns it through a hidden pointer, as it does such a structure, and no record of Ada
+   is such a union (an unchecked union has a discriminant, which a type of convention CPP may not have), so C++ alone
+   makes an object of it, and of a class which holds one. (Until 2026-12-18 a union was never asked whether C++
+   constructs it: one which holds such an object was an unchecked union with a limited member, whose spec did not
+   compile, and one which declares a destructor was passed and returned as a union of C is.)
+
+   Where such a union leaves its destructor to the compiler, C++ deletes it, as the compiler cannot know which member
+   is to be destroyed, and so that of each class which holds an object of the union: none of these has 'delete' or
+   'destruct'. (Until then each was given both, and the wrapper did not compile, in upstream too.) */
+
+#include <new>
+
+inline int&              closings          ()                             { static int count = 0;   return count; }   /* What the destructors below have counted. */
+inline int               closed            ()                             { return closings (); }
+
+struct Closing             { Closing () : d (4) {}   ~Closing () { closings () += 1; }   int d; };
+
+union  Told                { Closing c;   int i;   Told () : i (7) {}   ~Told () { closings () += 10; }   int doubled () const { return i * 2; } };   /* It declares its destructor. */
+union  Texted              { std::string word;   int count;   Texted () { new (&word) std::string ("held"); }   ~Texted () { word.~basic_string ();   closings () += 1000; }   int length () const { return (int) word.size (); } };
+struct Kinded              { union { Closing c;   double d; };   int kind;   Kinded () : d (1.5), kind (2) {}   ~Kinded () { closings () += 100; }   double number () const { return d; } };   /* The members of an anonymous union, of which one has a destructor. */
+struct Holding_told        { Told t;   int z;   Holding_told () : z (9) {} };                 /* It holds such a union, whose destructor is the union's own. */
+
+union  Untold              { Closing c;   int i; };                                          /* C++ deletes its destructor, */
+union  Untold_two          { Closing two [2];   int i; };                                    /* for an array of such objects, */
+union  Untold_text         { std::string s;   int i; };                                      /* for a string of the standard library, */
+struct Untold_within       { union { Closing c;   int i; };   int z; };                      /* for a member of an anonymous union, */
+struct Holding_untold      { Untold u;   int z; };                                           /* for a member whose destructor is deleted, */
+struct Below_untold : Untold_within { int m; };                                              /* and for such a base. */
+struct Refusing            { ~Refusing () = delete;   int r; };
+struct Holding_refusing    { Refusing r;   int z; };                                         /* So it is with a member whose destructor is declared so. */
+
+union  Told_default        { Closing* p;   int i;   ~Told_default () = default; };           /* These keep their destructor: nothing is to be destroyed, */
+struct Closing_within      { union { int a;   float f; };   Closing c; };                    /* and the object with a destructor is no member of the union. */
+
+inline Told              told_made         ()                             { return Told (); }
+inline int               told_taken        (Told t)                       { return t.i; }
+inline int               told_read         (const Told& t)                { return t.i; }
+inline Untold*           untold_at         ()                             { alignas (Untold) static unsigned char room [sizeof (Untold)];   return new (room) Untold { Closing () }; }
+inline int               untold_read       (const Untold* u)              { return u->c.d; }
+
+
 /* Classes which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on each
    class the packing that holds at its closing brace, and the record is laid out as GCC packs the class: no member,
    base class or pointer to a table is aligned to more than the packing. A class with a pointer to a table which is

@@ -941,7 +941,11 @@ package shapes.Point is
 </pre></div>
 
 <p>
-A union is an unchecked union.
+A union is an unchecked union, unless C++ constructs it: one which declares a destructor
+or a copy constructor, or holds an object of a class which does
+(<tt>union Either { std::string s;  int i;  Either ();  ~Either (); };</tt>), is a class
+which C++ alone makes (see below), as is a class which holds one, or which holds such an
+object in an anonymous union.
 A structure with bit-fields is given a full record representation clause, as GNAT does
 not place bit-fields as C does.
 A bit-field is a component of its type, of any integer type of C
@@ -1483,6 +1487,13 @@ Shape.delete (the_Shape);
 
 <p>
 A class whose destructor is not public, or which may not be deleted (below), has none.
+Nor has a class whose destructor is deleted: one which declares it so
+(<tt>~Kept () = delete;</tt>), and one for which C++ deletes the destructor that it would
+give it, which is a union with a member that has a destructor of its own
+(<tt>union Either { std::string s;  int i; };</tt>), a class which holds such a member in an
+anonymous union, and a class which holds or is derived from a class whose destructor is
+deleted. Such a class has no <tt>destruct</tt> and no constructor in the binding either:
+an object of it comes from C++.
 Where the interface gives the class an <tt>unref</tt> feature, or a destructor by
 <tt>%extend</tt>, <tt>delete</tt> does what that says.
 </p>
@@ -1636,6 +1647,8 @@ with a member or a base class of a type which the interface does not show, and w
 is not known either (a class of a header which SWIG is not given, a <tt>std::mutex</tt>);
 a class which holds an object of such a class, or is derived from one; and a class whose
 bases C++ places otherwise than its record has them.
+So is a union which C++ constructs, whose layout is known: C++ passes and returns it
+through a hidden pointer, and no record of Ada is such a union.
 Its type is private and has unknown discriminants
 (<tt>type Item (&lt;&gt;) is limited private;</tt>), so Ada can declare no object of it and
 no array of them, and its record has no component: an object which Ada declared would be

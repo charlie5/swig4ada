@@ -121,6 +121,14 @@ with
      layouts.Either_pointer,
      layouts.Either_plain,
      layouts.Tinted_plain,
+     layouts.Closing,
+     layouts.Told,
+     layouts.Texted,
+     layouts.Kinded,
+     layouts.Holding_told,
+     layouts.Untold,
+     layouts.Told_default,
+     layouts.Closing_within,
      layouts.Pointers,
 
      System,
@@ -929,6 +937,85 @@ begin
       check (the_Declared.i = 2,                                   "and one which declares a constructor");
       check (the_Tint.s.s = 8,                                     "a class with an anonymous union of numbers makes its other member");
    end unions_whose_default_Constructor_a_Member_deletes;
+
+   unions_which_Cpp_constructs :
+   declare
+      the_Told    : constant Told.Pointer         := Told.new_Item;
+      a_Result    : constant Told.Pointer         := Told.new_Item;
+      the_Texted  : constant Texted.Pointer       := Texted.new_Item;
+      the_Kinded  : constant Kinded.Pointer       := Kinded.new_Item;
+      the_Holding : constant Holding_told.Pointer := Holding_told.new_Item;
+      the_Untold  : constant Untold.Pointer       := untold_at;
+
+      the_Default : constant Told_default.Item    := Told_default.construct;
+      the_Within  : aliased  Closing_within.Item;
+      Before      :          interfaces.C.int;
+   begin
+      --  A union which declares a destructor, or holds an object of a class which does, is one which C++ constructs,
+      --  and passes and returns through a hidden pointer. No record of Ada is such a union, so C++ alone makes an
+      --  object of it, and of a class which holds one: Ada has a pointer, and reaches a member by a function which
+      --  returns a pointer to it. (Until 2026-12-18 a union was never asked: the spec of one which holds such an
+      --  object did not compile, and one which declares a destructor was passed and returned as a union of C is.)
+      --
+      check (         Told.i (the_Told).all    = 7
+             and then Told.doubled (the_Told.all) = 14,            "a union which declares its destructor is made by C++, and its member is reached by a function");
+
+      Told.i (the_Told).all := 8;
+
+      check (         told_read  (the_Told)     = 8
+             and then told_taken (the_Told.all) = 8,               "and C++ reads what Ada wrote into it, by a pointer and by value");
+
+      Told.destruct (a_Result.all);
+      told_made (Result => a_Result);
+
+      check (Told.i (a_Result).all = 7,                            "and returns one by value into an object of the caller");
+
+      Before := closed;
+      Told.delete (the_Told);
+      Told.delete (a_Result);
+
+      check (closed = Before + 20,                                 "'delete' of such a union runs the destructor which it declares");
+      check (Texted.length (the_Texted.all) = 4,                   "so it is with a union which holds a string of the standard library");
+
+      Before := closed;
+      Texted.delete (the_Texted);
+
+      check (closed = Before + 1000,                               "whose destructor 'delete' runs");
+      check (         Kinded.number (the_Kinded.all) = 1.5
+             and then Kinded.kind (the_Kinded).all   = 2,          "and with a class which holds such an object in an anonymous union");
+
+      Before := closed;
+      Kinded.delete (the_Kinded);
+
+      check (closed = Before + 100,                                "whose destructor 'delete' runs too");
+      check (         Told.i (Holding_told.t (the_Holding)).all = 7
+             and then Holding_told.z (the_Holding).all          = 9,
+                                                                   "a class which holds such a union is made by C++, and its union is reached by a function");
+
+      Before := closed;
+      Holding_told.delete (the_Holding);
+
+      check (closed = Before + 10,                                 "and its destructor runs that of the union");
+
+      --  Where such a union leaves its destructor to the compiler, C++ deletes it, as that of each class which holds
+      --  the union: none has 'delete' or 'destruct', and an object comes from C++. (Until 2026-12-18 each was given
+      --  both, and the wrapper did not compile.)
+      --
+      check (         Untold.c (the_Untold).d  = 4
+             and then untold_read (the_Untold) = 4,                "a union whose destructor C++ deletes comes from C++, and its member is reached");
+
+      Untold.c (the_Untold).d := 6;
+
+      check (untold_read (the_Untold) = 6,                         "and C++ reads what Ada wrote into it");
+
+      --  A union which C++ does not construct is the unchecked union which it was, and has its destructor.
+      --
+      the_Within.anonymous_1.a := 3;
+
+      check (         the_Default.i            = 0
+             and then the_Within.c.d           = 4
+             and then the_Within.anonymous_1.a = 3,                "a union of a pointer and a number, and an anonymous union of numbers beside an object, are records");
+   end unions_which_Cpp_constructs;
 
    packed_Classes :
    declare

@@ -21,7 +21,9 @@ vtables-swigmod 2
 calls-swigmod 2
 
 calls-layouts
+   layouts-kinded_anonymous_1.ads
    layouts-ordered_anonymous_2_inner.ads
+   layouts-untold_within_anonymous_1.ads
 
 calls-podofo
    podofo-codepointspan_anonymous_1_m_array.ads
