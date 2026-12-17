@@ -73,6 +73,23 @@ static String  *Namespaceprefix = 0;
 static int      inclass = 0;
 static Node    *currentOuterClass = 0; /* for nested classes */
 
+/* swig4ada: a class is told the name of each class which it declares its friend ('friend struct Keeper;', 'friend
+   Keeper;'), in the list 'ada:friends' of its node, where upstream passes over the declaration and keeps nothing: a
+   friend may make an object of a class whose constructor is not public, which the Ada module asks of. */
+
+static void note_a_friend(String *name) {
+  if (currentOuterClass && name) {
+    List *friends = Getattr(currentOuterClass, "ada:friends");
+    if (!friends) {
+      friends = NewList();
+      Setattr(currentOuterClass, "ada:friends", friends);
+      Delete(friends);
+      friends = Getattr(currentOuterClass, "ada:friends");
+    }
+    Append(friends, name);
+  }
+}
+
 /* swig4ada: a base class which is inherited virtually, or a member whose type is a nested class with no name,
    changes the layout of its class in a way which a language module cannot see from the parse tree. Each is
    noted on the node of the class ("has_virtual_base", "has_unnamed_member"). */
@@ -5516,6 +5533,7 @@ cpp_opt_declarators :  SEMI { $$ = 0; }
 cpp_forward_class_decl : storage_class cpptype idcolon SEMI {
 	      if ($storage_class && Strstr($storage_class, "friend")) {
 		/* Ignore */
+		note_a_friend($idcolon);	/* swig4ada */
                 $$ = 0; 
 	      } else {
 		$$ = new_node("classforward");
@@ -6238,7 +6256,11 @@ cpp_member_no_dox : c_declaration
              | cpp_conversion_operator
              | cpp_forward_class_decl
 	     | cpp_class_decl
-             | storage_class idcolon SEMI { $$ = 0; Delete($storage_class); }
+             | storage_class idcolon SEMI {
+		 if ($storage_class && Strstr($storage_class, "friend"))
+		   note_a_friend($idcolon);	/* swig4ada: 'friend Keeper;', which names a class with no key. */
+		 $$ = 0; Delete($storage_class);
+	       }
              | cpp_using_decl
              | cpp_template_decl
              | cpp_catch_decl

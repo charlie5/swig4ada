@@ -5775,21 +5775,138 @@ is
 
 
 
-   function is_made_with_no_Argument (the_Class : in Node_Pointer;   as_a_Base : in Boolean;
-                                                                      Depth     : in Positive) return Boolean
+   function names_its_Friend (the_Class : in Node_Pointer;   the_Other : in Node_Pointer) return Boolean
    --
-   --  Whether the class which holds an object of this class, as a member or as a base ('as_a_Base'), can make it with
-   --  no argument, as its own default constructor must:
+   --  Whether the class names the other class its friend ('friend struct Keeper;', which the parser notes on the
+   --  class as it passes over the declaration), or a class which the other is nested in: a friend, and a class
+   --  within one, may use what is not public.
+   --
+   --  A name with no scope is that of a class of the innermost namespace which the class is declared in, or of a
+   --  class which it is nested in, and of no scope beyond, as C++ has it: 'friend struct Spacer;' in a class of the
+   --  namespace 'space' is 'space::Spacer', whatever the scopes about it declare.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type Symtab_Pointer;
+
+      the_Friends : constant doh_List := doh_List (get_Attribute (the_Class, "ada:friends"));
+
+
+      function Outer_of (the_Scope : in Symtab_Pointer) return Symtab_Pointer
+      is (Symtab_Pointer (get_Attribute (doh_Node (the_Scope), "parentNode")));
+
+
+      function innermost_Namespace return Symtab_Pointer
+      --
+      --  The scope of the namespace which the class is declared in, which is the outermost scope where it is in none.
+      --
+      is
+         the_Parent : Node_Pointer := parent_Node (the_Class);
+      begin
+         while the_Parent /= null
+         loop
+            if Attribute (the_Parent, "nodeType") = "namespace"
+            then
+               return Symtab_Pointer (get_Attribute (the_Parent, "symtab"));
+            end if;
+
+            the_Parent := parent_Node (the_Parent);
+         end loop;
+
+         return Swig_symbol_global_scope;
+      end innermost_Namespace;
+
+
+      function Named (the_Name : in String) return Node_Pointer
+      is
+         the_Last  : constant Symtab_Pointer := innermost_Namespace;
+         the_Scope :          Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));
+         Found     :          Node_Pointer;
+      begin
+         if ada.Strings.fixed.Index (the_Name, "::") /= 0     -- It says which scope it is of.
+         then
+            return Swig_symbol_clookup (const_String (-the_Name), the_Scope);
+         end if;
+
+         while the_Scope /= null
+         loop
+            Found := Swig_symbol_clookup_local (const_String (-the_Name), the_Scope);
+
+            exit when Found /= null
+              or else the_Scope = the_Last;
+
+            the_Scope := Outer_of (the_Scope);
+         end loop;
+
+         if         Found /= null
+           and then Attribute (Found, "nodeType") = "constructor"     -- A class is known by its name within itself, where the core finds
+         then                                                         -- its constructor, which has that name ('friend struct Shell;' in
+            Found := parent_Node (Found);                             -- a class which is nested in 'Shell').
+         end if;
+
+         return Found;
+      end Named;
+
+   begin
+      if        the_Friends = null
+        or else the_Other   = null
+      then
+         return False;
+      end if;
+
+      for i in 1 .. DohLen (the_Friends)
+      loop
+         declare
+            the_Friend : constant Node_Pointer := Named (+DohGetitem (the_Friends, i - 1));
+            its_Scope  : constant Symtab_Pointer := (if the_Friend = null then null
+                                                     else Symtab_Pointer (get_Attribute (the_Friend, "symtab")));
+            the_Scope  :          Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Other, "symtab"));
+         begin
+            if         the_Friend /= null
+              and then the_Friend  = the_Other
+            then
+               return True;
+            end if;
+
+            if its_Scope /= null
+            then
+               while the_Scope /= null     -- The scopes which the other class is declared within.
+               loop
+                  if the_Scope = its_Scope
+                  then
+                     return True;
+                  end if;
+
+                  the_Scope := Outer_of (the_Scope);
+               end loop;
+            end if;
+         end;
+      end loop;
+
+      return False;
+   end names_its_Friend;
+
+
+
+   function is_made_with_no_Argument (the_Class : in Node_Pointer;   as_a_Base : in Boolean;
+                                                                      Depth     : in Positive;
+                                                                      held_by   : in Node_Pointer) return Boolean
+   --
+   --  Whether the class which holds an object of this class ('held_by'), as a member or as a base ('as_a_Base'), can
+   --  make it with no argument, as its own default constructor must:
    --
    --    - A class which declares a constructor that takes no argument is made by that one, where it can be used: it
-   --      is not deleted, and it is public, or protected where the class is a base.
+   --      is not deleted, and it is public, or protected where the class is a base, or the class names the holder
+   --      its friend ('names_its_Friend').
    --    - A class which declares constructors, and none which takes no argument, is not: C++ gives it no other.
    --    - A class which declares none, or leaves the one which takes no argument to the compiler, has the one which
    --      C++ gives it, unless C++ deletes that for what the class holds ('holds_what_deletes_its_Default').
    --
-   --  A friend is not known, as the parser keeps none: a class whose constructor is not public is taken not to be
-   --  made by a class which holds it, though it may name that class its friend. Of a template with no instance the
-   --  constructors are asked, which do not depend on its arguments, and not what it holds, which may.
+   --  (Until 2026-12-18 a friend was not known, as the parser kept none: 'class Kept { Kept ();  friend struct
+   --  Keeper; };  struct Keeper { Kept k; };' gave 'Keeper' no constructor, where C++ gives it one.) A friend which
+   --  is a parameter of a template ('friend T;') is not known. Of a template with no instance the constructors are
+   --  asked, which do not depend on its arguments, and not what it holds, which may.
    --
    --  A class whose destructor is deleted is not made by what holds it either, whatever its constructors are: the
    --  constructor of the holder would have to destroy it where a later part of the holder fails.
@@ -5809,7 +5926,8 @@ is
          begin
             if        Attribute (Declared.the_Default, "value") = "delete"
               or else not (        the_Access in "public" | ""
-                           or else (as_a_Base and then the_Access = "protected"))
+                           or else (as_a_Base and then the_Access = "protected")
+                           or else names_its_Friend (the_Class, held_by))
             then
                return False;
             end if;
@@ -5967,7 +6085,7 @@ is
          return          Stood.Node /= null
                 and then Stood.Node /= the_Class
                 and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1     -- Which is as the standard has it, not as a library file declares it for the tool.
-                and then not is_made_with_no_Argument (Stood.Node, as_a_Base, Depth + 1);
+                and then not is_made_with_no_Argument (Stood.Node, as_a_Base, Depth + 1, held_by => the_Class);
       end is_not_Made;
 
 
