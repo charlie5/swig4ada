@@ -1135,3 +1135,79 @@ public:
   ~Heeled ()                                  {}
   virtual int    heel ()                      { return 10; }
 };
+
+
+/* A function which overrides a virtual one of a base class that the interface file ignores is virtual, declared so
+   or not, and overrides the place which its type inherits: the core passes such a base over where it notes what
+   overrides, and the base is bound for its shape all the same. (Until 2026-12-17 one which is not declared virtual
+   was a function of the class-wide type beside the primitive of its name, so that GNAT refused a call of either as
+   ambiguous, and a call of it for an object of a class below was not dispatched. One which is declared virtual, and
+   which Ada cannot tell from another of its name, was given a place of its own, so that each virtual function after
+   it was one place late, which ended the program.) */
+
+class Screened {                              /* Ignored. */
+public:
+  virtual ~Screened ()                        {}
+  virtual int    sift ()                      { return 1; }
+  virtual int    strain () const              { return 2; }
+  virtual int    strain ()                    { return 3; }
+};
+
+class Riddled : public Screened {             /* 'sift' is not declared virtual. Ada cannot tell its second 'strain' from the first. */
+public:
+  int            sift ()                      { return 4; }
+  virtual int    strain () const              { return 5; }
+  virtual int    strain ()                    { return 6; }
+  virtual int    mesh ()                      { return 7; }
+};
+
+class Meshed : public Riddled {               /* Which overrides in turn. */
+public:
+  int            sift ()                      { return 8; }
+  virtual int    weave ()                     { return 9; }
+};
+
+inline int sift_of (Riddled* r)               { return r->sift (); }
+
+class Warped {
+public:
+  virtual ~Warped ()                          {}
+  virtual int    warp ()                      { return 1; }
+};
+
+class Wefted {                                /* Ignored: the second base of the class below. */
+public:
+  virtual ~Wefted ()                          {}
+  virtual int    weft ()                      { return 2; }
+};
+
+class Woven : public Warped, public Wefted {  /* Its 'weft' has a place of its own, as one of a second base has. */
+public:
+  int            weft ()                      { return 3; }
+  virtual int    cloth ()                     { return 4; }
+};
+
+class Felted : public Woven {
+public:
+  int            weft ()                      { return 5; }
+  virtual int    felt ()                      { return 6; }
+};
+
+class Carded {                                /* Ignored. */
+public:
+  virtual ~Carded ()                          {}
+  virtual int    card ()                      { return 1; }
+};
+
+class Combed : public Carded {                /* Ignored too: its 'card' overrides that of an ignored base. */
+public:
+  int            card ()                      { return 2; }
+  virtual int    comb ()                      { return 3; }
+};
+
+class Spun : public Combed {
+public:
+  int            card ()                      { return 4; }
+  int            comb ()                      { return 5; }
+  virtual int    spin ()                      { return 6; }
+};

@@ -1456,6 +1456,8 @@ A base class which the interface file ignores (<tt>%ignore Base;</tt>) is still 
 each class which is derived from it, so it is bound for its shape alone: its data members
 are storage (<tt>&lt;member&gt;_storage</tt>), its virtual functions are bound, as they
 may be overridden, and nothing else of it is.
+A function of a class below which overrides one of them is the primitive which overrides
+it, whether or not it is declared <tt>virtual</tt>, as it is below any other base class.
 </p>
 
 <p>

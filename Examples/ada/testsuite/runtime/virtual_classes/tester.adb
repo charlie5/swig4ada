@@ -82,6 +82,11 @@ with
      virtual_classes.Caulked,
      virtual_classes.Braced,
      virtual_classes.Heeled,
+     virtual_classes.Riddled,
+     virtual_classes.Meshed,
+     virtual_classes.Woven,
+     virtual_classes.Felted,
+     virtual_classes.Spun,
 
      swig.Pointers,
 
@@ -91,6 +96,7 @@ with
      Seals,
      Phrases,
      Gauges,
+     Screens,
 
      interfaces.C,
 
@@ -988,6 +994,45 @@ begin
       Heeled.destruct_0 (the_Heeled);
       check (sunk (0) = 4,                                   "and is overridden so");
    end Destructors_which_are_virtual_by_another_Base_than_the_Parent;
+
+   Functions_which_override_one_of_an_ignored_Base :     -- Each is a primitive, declared virtual or not.
+   declare
+      the_Riddled : aliased Riddled.Item := Riddled.construct;     -- 'int sift ();', where the ignored 'Screened' has 'virtual int sift ();'.
+      the_Meshed  : aliased Meshed .Item := Meshed .construct;     -- Which overrides it in turn.
+      the_Screen  : aliased Screens.Item := (Riddled.construct with null record);     -- A type of Ada, which overrides it too.
+      the_Woven   : aliased Woven  .Item := Woven  .construct;     -- 'weft' overrides that of its second base, which is ignored.
+      the_Felted  : aliased Felted .Item := Felted .construct;
+      the_Spun    : aliased Spun   .Item := Spun   .construct;     -- Two ignored classes above it, of which the nearer overrides too.
+   begin
+      check (         Riddled.sift (the_Riddled'Access)                 = 4
+             and then Riddled.Item'Class (the_Riddled).sift             = 4
+             and then sift_of (the_Riddled'unchecked_Access)            = 4,
+                                                             "a function which overrides one of an ignored base, and is not declared virtual, is a primitive, and is called by its name");
+      check (         Meshed.sift (the_Meshed'Access)                   = 8
+             and then Riddled.Item'Class (the_Meshed).sift              = 8
+             and then sift_of (the_Meshed'unchecked_Access)             = 8
+             and then Riddled.sift (Riddled.Item (the_Meshed)'Access)   = 4,
+                                                             "a call of it for an object of a class below is dispatched, and one of the function as such is not");
+      check (         Meshed.Item'Class (the_Meshed).strain             = 5
+             and then Meshed.Item'Class (the_Meshed).mesh               = 7
+             and then Meshed.Item'Class (the_Meshed).weave              = 9,
+                                                             "one which is declared virtual, and which Ada cannot tell from another, has no place of its own: the functions after it are in theirs");
+      check (         sift_of (the_Screen'unchecked_Access)             = 100
+             and then Riddled.Item'Class (the_Screen).sift              = 100
+             and then Riddled.Item'Class (the_Screen).mesh              = 7,
+                                                             "a type of Ada overrides the function, and C++ dispatches to it");
+      check (         Woven.weft (the_Woven'Access)                     = 3
+             and then Felted.Item'Class (the_Felted).warp               = 1
+             and then Woven .Item'Class (the_Felted).weft               = 5
+             and then Felted.Item'Class (the_Felted).cloth              = 4
+             and then Felted.Item'Class (the_Felted).felt               = 6,
+                                                             "one which overrides a function of an ignored second base has a place of its own, which a class below overrides");
+      check (         Spun.card (the_Spun'Access)                       = 4
+             and then Spun.Item'Class (the_Spun).card                   = 4
+             and then Spun.Item'Class (the_Spun).comb                   = 5
+             and then Spun.Item'Class (the_Spun).spin                   = 6,
+                                                             "and so it is below two ignored classes, of which the nearer overrides the function of the other");
+   end Functions_which_override_one_of_an_ignored_Base;
 
    finish;
 end Tester;
