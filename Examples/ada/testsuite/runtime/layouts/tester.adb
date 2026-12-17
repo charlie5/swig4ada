@@ -135,6 +135,13 @@ with
      layouts.Shaped,
      layouts.Veiled,
      layouts.Vault,
+     layouts.Befriended,
+     layouts.Friendly,
+     layouts.Plainly,
+     layouts.Encloser,
+     layouts.Inside,
+     layouts.Racked,
+     layouts.Holding_friendly,
      layouts.Pointers,
 
      System,
@@ -1099,6 +1106,39 @@ begin
       Veiled.delete (the_Veiled);
       Vault .delete (the_Vault);
    end members_which_a_Function_reaches;
+
+   classes_which_a_Friend_makes :
+   declare
+      the_Friendly : aliased Friendly.Item         := Friendly.construct;
+      the_Plainly  : aliased Plainly.Item          := Plainly.construct;
+      the_Encloser : aliased Encloser.Item         := Encloser.construct;
+      the_Inside   : aliased Inside.Item           := Inside.construct;
+      the_Racked   : aliased Racked.Item           := Racked.construct;
+      the_Holding  : aliased Holding_friendly.Item := Holding_friendly.construct;
+   begin
+      --  A class which is named a friend may make an object of a class whose constructor is not public, so C++ gives
+      --  it its default constructor, and so with a class which is nested in the friend. (Until 2026-12-18 the parser
+      --  kept no friend, and none of these was given a constructor.) The constructor of C++ made the member: its
+      --  value is the one which that gives it.
+      --
+      check (         the_Friendly.b.v                             = 4
+             and then the_Friendly.after                           = 6
+             and then friendly_sum (the_Friendly'unchecked_Access) = 46,
+                                                                   "a class which is named a friend makes its member, whose constructor is not public");
+      check (         the_Plainly.b.v   = 4
+             and then the_Plainly.after = 7,                       "and so does one which is named with no key of a class");
+      check (         the_Inside.b.v        = 4
+             and then the_Inside.after      = 8
+             and then the_Encloser.held.b.v = 4
+             and then the_Encloser.z        = 9,                   "a class which is nested in a friend, and the friend which holds it");
+      check (racked_sum (the_Racked'unchecked_Access) = 18,        "a friend which holds an array of such objects");
+      check (         the_Holding.f.b.v = 4
+             and then the_Holding.z     = 11,                      "and a class which holds a friend");
+
+      the_Friendly.b.v := 5;
+
+      check (friendly_sum (the_Friendly'unchecked_Access) = 56,    "C++ reads what Ada wrote into such a member");
+   end classes_which_a_Friend_makes;
 
    packed_Classes :
    declare

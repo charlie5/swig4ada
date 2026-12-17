@@ -1476,9 +1476,14 @@ and so a member of a class which gives a member a value, which has a virtual fun
 which holds or is derived from such a class), unless a member of the union is given a
 value: such a union has no <tt>construct</tt>, nor has a class which holds one, or which
 holds such an object in an anonymous union.
-A class whose member names it a friend, and so lets it use a constructor which is not
-public, is taken for one which cannot: the interface file may add its constructor
-(<tt>%extend</tt>).
+A class which the class of its member names a friend may use a constructor of that class
+which is not public, and so may a class which is nested in the friend
+(<tt>class Kept { Kept ();  friend struct Keeper;  public: int k; };  struct Keeper { Kept k; };</tt>):
+<tt>Keeper</tt> has its <tt>construct</tt>, and a class which is no friend of <tt>Kept</tt>
+and holds one has none.
+A class which is derived from a class that names it a friend, and whose constructor is not
+public, is still taken for one which cannot be made: the interface file may add its
+constructor (<tt>%extend</tt>).
 An object of a class with no <tt>construct</tt> comes from C++; where the class is bound
 as a plain record, one may be declared in Ada too, and given its members.
 </p>

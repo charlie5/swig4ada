@@ -858,6 +858,38 @@ inline int               wrapping_read     (const Wrapping* w)            { retu
 inline int               paired_read       (const Paired_plain* p)        { return p->p.first + p->p.second + p->v; }
 
 
+/* A class which is named a friend may make an object of a class whose constructor is not public, and so may a class
+   which is nested in the friend: C++ gives each of them its default constructor. (Until 2026-12-18 the parser kept no
+   friend, and the tool took a class whose constructor is not public for one which no class that holds it can make:
+   none of the five below was given a constructor, with nothing said.) A class which is no friend has none. */
+
+struct Plainly;
+
+class Befriended
+{
+  Befriended () : v (4) {}
+
+  friend struct Friendly;      /* With the key of a class, */
+  friend Plainly;              /* and with none, as C++11 has it. */
+  friend struct Encloser;
+  friend struct Racked;
+
+public:
+  int v;
+};
+
+struct Friendly            { Befriended b;   int after = 6; };
+struct Plainly             { Befriended b;   int after = 7; };
+struct Encloser            { struct Inside { Befriended b;   int after = 8; };   Inside held;   int z = 9; };     /* 'Inside' is within a friend. */
+struct Racked              { Befriended many [2];   int after = 10; };
+struct Holding_friendly    { Friendly f;   int z = 11; };
+
+struct Estranged           { Befriended b;   int after; };                                    /* It is no friend, and has no constructor. */
+
+inline int               friendly_sum      (const Friendly* f)            { return f->b.v * 10 + f->after; }
+inline int               racked_sum        (const Racked* r)              { return r->many [0].v + r->many [1].v + r->after; }
+
+
 /* Classes which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on each
    class the packing that holds at its closing brace, and the record is laid out as GCC packs the class: no member,
    base class or pointer to a table is aligned to more than the packing. A class with a pointer to a table which is
