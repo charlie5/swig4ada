@@ -1157,9 +1157,13 @@ is
          new_Variable : constant c_Variable.view := new_c_Variable (Name    => the_Name,
                                                                     of_Type => null);
 
+         --  A string of no characters is a value which has no text ('const char* const none = "";'). (Until
+         --  2026-12-18 it was taken for no value: the constant was left out, with warning 861.)
+         --
          function has_a_Value return Boolean     -- One which Ada writes, or the null pointer.
          is (       new_Variable.Value /= ""
-             or else new_Variable.is_null_Pointer);
+             or else new_Variable.is_null_Pointer
+             or else new_Variable.is_empty_String);
 
          function is_of_an_array_Typedef return Boolean     -- The variable has no bounds of its own, and its type is an array.
          is
@@ -3490,7 +3494,22 @@ is
             end;
          end if;
 
-         if new_Variable.Value = ""
+         --  A constant pointer to a string literal ('static constexpr const char* name = "abc";') is given the text,
+         --  as one which is declared in no class is (see 'globalVariableHandler'). (Until 2026-12-18 it was imported
+         --  by its symbol, which C++ gives such a member only where something uses it, so that a binding which read
+         --  one might not link.)
+         --
+         if         is_Constant
+           and then get_Attribute (the_Node, "stringval") /= null
+           and then new_Variable.array_Bounds.is_Empty
+           and then new_Variable.my_Type.is_a_String
+         then
+            new_Variable.Value           := +as_Ada_string_Text (Attribute (the_Node, "stringval"));
+            new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
+         end if;
+
+         if         new_Variable.Value = ""
+           and then not new_Variable.is_empty_String
          then
             if Attribute (the_Node, "feature:extend") /= ""
             then
