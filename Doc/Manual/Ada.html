@@ -814,6 +814,10 @@ They may be wide characters, each of which is given by its position: <tt>const w
 Marks[2] = {L'a', L'b'};</tt> is <tt>(interfaces.c.wchar_t'Val (97),
 interfaces.c.wchar_t'Val (98))</tt>, as an array of <tt>char16_t</tt> or of
 <tt>char32_t</tt> is of its own type.
+One whose value is a wide string (<tt>const wchar_t Name[] = L"abc";</tt>) is its
+characters and its nul, as a narrow one is; a character beyond the 65,536 of UTF-16 is
+the two of its surrogate pair in an array of <tt>char16_t</tt>, and makes an array of
+<tt>wchar_t</tt> one which Ada cannot state, which is left out with a warning.
 An array of an enumeration which has no literal of zero, with an element which is not
 given, is left out, as Ada has no value for that element.
 One of two dimensions is a constant array of two dimensions:

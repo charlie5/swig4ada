@@ -439,6 +439,17 @@ begin
              and then a_named_array'Length = 5
              and then a_named_array (3) = interfaces.C.char'Val (63)
              and then named_length = 4,                                              "a constant pointer, an array and a default argument with such a name");
+
+      check (         a_wide_array'Length = 4
+             and then a_wide_array (2) = wchar_t'Val (16#20AC#)
+             and then a_wide_array (3) = wide_nul
+             and then a_wide_room'Length = 6
+             and then to_Ada (a_wide_room) = "ab",                                   "a wide string which is the value of an array is its characters and its nul");
+      check (         an_array_16'Length = 4
+             and then an_array_16 (1) = char16_t'Val (16#D83D#)
+             and then an_array_16 (2) = char16_t'Val (16#DE00#)
+             and then an_array_32'Length = 3
+             and then an_array_32 (1) = char32_t'Val (16#1F600#),                    "one of UTF-16, with a surrogate pair, and one of UTF-32");
    end characters_and_strings_which_were_left_out;
 
 

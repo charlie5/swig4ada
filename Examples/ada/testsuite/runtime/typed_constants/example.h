@@ -500,6 +500,15 @@ const char          a_named_array []   = "\u20ac\?";
 inline int   named_length   (const char* s = "d\u00e9f")   { return length_of_text (s); }
 
 
+/* A wide string which is the value of an array is its characters and its nul, as a narrow one is. (Until 2026-12-18
+   the array was left out, with a warning.) */
+
+const wchar_t    a_wide_array   []    = L"ab\u20ac";
+const wchar_t    a_wide_room    [6]   = L"ab";
+const char16_t   an_array_16    []    = u"s\U0001F600";     /* Whose last character is a surrogate pair. */
+const char32_t   an_array_32    []    = U"t\U0001F600";
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type
