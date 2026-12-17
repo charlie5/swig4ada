@@ -701,6 +701,61 @@ inline int               size_of_holding   (int which)
 }
 
 
+/* A union is made as none of its members is, so C++ deletes its default constructor where a member is an object whose
+   own default constructor is not trivial: one which its class declares, or which an initial value, a base or a
+   member of that class keeps from doing nothing. It does not where a member of the union has an initial value, by
+   which the union is made. So it is with the members of an anonymous union of a class. (Until 2026-12-18 a union was
+   asked of as a structure is, whether each member can be made with no argument: each class of the first group below
+   was given a default constructor, which the wrapper called, and the wrapper did not compile, in upstream too.) */
+
+struct Starting            { Starting () : s (8) {}   int s; };                              /* Its default constructor is its own, */
+struct Preset              { int p = 4; };                                                   /* that of this class gives a member its value, */
+struct Bare                { int b; };                                                       /* and that of this one does nothing. */
+struct Lower : Starting    { int m; };
+struct Having              { Starting s; };
+
+union  Either_start        { Starting s;   int i; };                                         /* A member whose constructor is not trivial, */
+union  Either_preset       { Preset p;   int i; };                                           /* by an initial value, */
+union  Either_two          { Starting two [2];   int i; };                                   /* an array of them, */
+union  Either_lower        { Lower l;   int i; };                                            /* a class which is derived from one, */
+union  Either_having       { Having h;   int i; };                                           /* one which holds one, */
+union  Either_unnamed      { struct { Starting s; } u;   int i; };                           /* and a structure with no name which does. */
+struct Tinted_by           { union { Starting rgb;   float c [3]; };   int z; };             /* An anonymous union of a class, */
+struct Held_union          { union { Starting s;   int i; } u;   int z; };                   /* a union with no name which a member declares, */
+struct Holding_either      { Either_start e;   int z; };                                     /* and a class which holds such a union. */
+
+union  Either_bare         { Bare b;   int i; };                                             /* These keep their constructor: nothing is to be done, */
+union  Either_valued       { Starting s;   int i = 3; };                                     /* a member has an initial value, */
+union  Either_declared     { Starting s;   int i;   Either_declared () : i (2) {} };         /* the union declares its own, */
+union  Either_pointer      { Starting* p;   long l; };                                       /* a pointer holds no object, */
+union  Either_plain        { Bare two [2];   std::array<int, 2> a;   struct { int x;   int y; } s; };   /* and arrays and a structure of numbers do nothing. */
+struct Tinted_plain        { union { Bare b;   int i; };   Starting s; };                    /* An anonymous union of such members, in a class which makes its other member. */
+
+inline Either_start      start_made        ()                             { return Either_start { Starting () }; }
+inline int               start_taken       (Either_start e)               { return e.s.s; }
+inline void              start_set         (Either_start* e, int to)      { e->i = to; }
+inline Either_two        two_started       ()                             { return Either_two { { Starting (), Starting () } }; }
+inline Tinted_by         tinted_made       ()                             { return Tinted_by { Starting (), 5 }; }
+inline int               tinted_sum        (const Tinted_by* t)           { return t->rgb.s * 10 + t->z; }
+inline Held_union        held_made         ()                             { return Held_union { { Starting () }, 7 }; }
+inline Holding_either    either_held       ()                             { return Holding_either { { Starting () }, 6 }; }
+inline int               size_of_either    (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (Either_start);
+    case 2:  return (int) sizeof (Either_preset);
+    case 3:  return (int) sizeof (Either_two);
+    case 4:  return (int) sizeof (Either_lower);
+    case 5:  return (int) sizeof (Either_having);
+    case 6:  return (int) sizeof (Either_unnamed);
+    case 7:  return (int) sizeof (Tinted_by);
+    case 8:  return (int) sizeof (Held_union);
+    default: return (int) sizeof (Holding_either);
+  }
+}
+
+
 /* Classes which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on each
    class the packing that holds at its closing brace, and the record is laid out as GCC packs the class: no member,
    base class or pointer to a table is aligned to more than the packing. A class with a pointer to a table which is

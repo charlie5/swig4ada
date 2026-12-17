@@ -105,6 +105,22 @@ with
      layouts.Holding_unnamed,
      layouts.Holding_any,
      layouts.Holding_plain,
+     layouts.Starting,
+     layouts.Either_start,
+     layouts.Either_preset,
+     layouts.Either_two,
+     layouts.Either_lower,
+     layouts.Either_having,
+     layouts.Either_unnamed,
+     layouts.Tinted_by,
+     layouts.Held_union,
+     layouts.Holding_either,
+     layouts.Either_bare,
+     layouts.Either_valued,
+     layouts.Either_declared,
+     layouts.Either_pointer,
+     layouts.Either_plain,
+     layouts.Tinted_plain,
      layouts.Pointers,
 
      System,
@@ -848,6 +864,71 @@ begin
 
       refused_freed (the_Refused);
    end classes_whose_default_Constructor_what_they_hold_deletes;
+
+   unions_whose_default_Constructor_a_Member_deletes :
+   declare
+      the_Start    : constant Either_start.Item    := start_made;
+      my_Start     : aliased  Either_start.Item    := (union_Variant => Either_start.s_variant,   s => Starting.construct);
+      the_Two      : constant Either_two.Item      := two_started;
+      the_Tinted   : aliased  Tinted_by.Item       := tinted_made;
+      the_Held     : constant Held_union.Item      := held_made;
+      the_Holding  : constant Holding_either.Item  := either_held;
+
+      the_Bare     : aliased  Either_bare.Item     := Either_bare.construct;
+      the_Valued   : constant Either_valued.Item   := Either_valued.construct;
+      the_Declared : constant Either_declared.Item := Either_declared.construct;
+      the_Pointer  : aliased  Either_pointer.Item  := Either_pointer.construct;
+      the_Plain    : aliased  Either_plain.Item    := Either_plain.construct;
+      the_Tint     : constant Tinted_plain.Item    := Tinted_plain.construct;
+   begin
+      --  A union is made as none of its members is, so C++ makes no default constructor for one which holds an object
+      --  whose own default constructor does something, and the binding has none for it: an object comes from C++, or
+      --  is one which Ada declares and gives a member. (Until 2026-12-18 each of these was given one, which the
+      --  wrapper called, and the wrapper did not compile.)
+      --
+      check (         bytes (Either_start.Item'Object_Size)   = size_of_either (1)
+             and then bytes (Either_preset.Item'Object_Size)  = size_of_either (2)
+             and then bytes (Either_two.Item'Object_Size)     = size_of_either (3)
+             and then bytes (Either_lower.Item'Object_Size)   = size_of_either (4)
+             and then bytes (Either_having.Item'Object_Size)  = size_of_either (5)
+             and then bytes (Either_unnamed.Item'Object_Size) = size_of_either (6)
+             and then bytes (Tinted_by.Item'Object_Size)      = size_of_either (7)
+             and then bytes (Held_union.Item'Object_Size)     = size_of_either (8)
+             and then bytes (Holding_either.Item'Object_Size) = size_of_either (9),
+                                                                   "each union which holds an object that its own constructor makes has the size of C++");
+
+      check (the_Start.s.s = 8,                                    "a union which holds an object with a constructor of its own is returned by value");
+      check (start_taken (my_Start) = 8,                           "and C++ reads one which Ada made of an object that C++ constructed");
+
+      start_set (my_Start'unchecked_Access, 21);
+
+      check (my_Start.i = 21,                                      "and Ada reads the other member of it, which C++ wrote");
+      check (         the_Two.two (0).s = 8
+             and then the_Two.two (1).s = 8,                       "so it is with a union which holds an array of such objects");
+      check (         the_Tinted.anonymous_1.rgb.s = 8
+             and then the_Tinted.z                 = 5
+             and then tinted_sum (the_Tinted'unchecked_Access) = 85,
+                                                                   "with a class which holds such an object in an anonymous union");
+      check (         the_Held.u.s.s = 8
+             and then the_Held.z     = 7,                          "with one whose member is a union with no name which holds one");
+      check (         the_Holding.e.s.s = 8
+             and then the_Holding.z     = 6,                       "and with a class which holds a union that has no default constructor");
+
+      --  A union of which C++ does make the default constructor has it.
+      --
+      the_Bare.b.b       := 31;
+      the_Pointer.l      := 32;
+      the_Plain.a        := [33, 34];
+
+      check (         the_Bare.i        = 31
+             and then the_Pointer.l     = 32
+             and then the_Plain.s.x     = 33
+             and then the_Plain.s.y     = 34
+             and then the_Plain.two (1).b = 34,                    "a union of a class with nothing to do, of a pointer, or of arrays of numbers has its constructor");
+      check (the_Valued.i = 3,                                     "so has one which gives a member its value, whatever its other member is");
+      check (the_Declared.i = 2,                                   "and one which declares a constructor");
+      check (the_Tint.s.s = 8,                                     "a class with an anonymous union of numbers makes its other member");
+   end unions_whose_default_Constructor_a_Member_deletes;
 
    packed_Classes :
    declare

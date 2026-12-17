@@ -1421,6 +1421,13 @@ in turn: none of these has a <tt>construct</tt> either, and so it is with a clas
 leaves its constructor to the compiler (<tt>Holding () = default;</tt>).
 A member which the class gives a value (<tt>Needing n {5};</tt>) does not count, nor a
 pointer.
+A union is made as none of its members is, so C++ makes no default constructor for one
+which holds an object whose own default constructor does something
+(<tt>struct Starting { Starting () : s (8) {}  int s; };  union Either { Starting s;  int i; };</tt>,
+and so a member of a class which gives a member a value, which has a virtual function, or
+which holds or is derived from such a class), unless a member of the union is given a
+value: such a union has no <tt>construct</tt>, nor has a class which holds one, or which
+holds such an object in an anonymous union.
 A class whose member names it a friend, and so lets it use a constructor which is not
 public, is taken for one which cannot: the interface file may add its constructor
 (<tt>%extend</tt>).
