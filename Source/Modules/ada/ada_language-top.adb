@@ -925,6 +925,57 @@ is
 
 
 
+   procedure note_the_deleted_default_Constructors
+   --
+   --  The core's pass ahead of the walk ('Allocate') says which class has a default constructor
+   --  ('allocate:default_constructor'): one which declares it, and one which declares no constructor and whose base
+   --  classes each have one. It does not ask what the class holds, so a class with a member that cannot be made with
+   --  no argument is said to have one, which C++ deletes ('struct Has { NoDefault n; };'), and so is each class which
+   --  is derived from such a class or holds one in turn. By that attribute the core adds the constructor to the class,
+   --  and holds a result and an argument of the class by value in an object which it makes with no argument ('Has
+   --  result;'), where it holds one of a class with none in its value wrapper.
+   --
+   --  Each class whose default constructor C++ deletes ('default_Constructor_is_deleted' of the module body) is here
+   --  told to the core as one which has none, ahead of the walk, as a function may take or return a class which is
+   --  defined after it. The constructor which the core has added already is passed over by its handler.
+   --
+   --  (Until 2026-12-18 the handler of a constructor alone asked, and of the members of the class alone: the wrapper
+   --  of a class which holds or is derived from one with no default constructor did not compile, nor that of a
+   --  function which takes or returns such a class by value, in upstream too.)
+   --
+   is
+      procedure walk (Parent : in Node_Pointer)
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+         Unused    : C.int with Unreferenced;
+      begin
+         while the_Child /= null
+         loop
+            if         Attribute (the_Child, "nodeType") = "class"
+              and then default_Constructor_is_deleted (the_Child)
+            then
+               Unused := DohDelattr (DOH_Pointer (the_Child), DOH_Pointer (to_Doh ("allocate:default_constructor")));
+               Unused := DohDelattr (DOH_Pointer (the_Child), DOH_Pointer (to_Doh ("allocate:default_base_constructor")));
+            end if;
+
+            if Attribute (the_Child, "nodeType") /= "template"
+            then
+               walk (the_Child);
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+   begin
+      if Self.in_cpp_Mode
+      then
+         walk (the_Node);
+      end if;
+   end note_the_deleted_default_Constructors;
+
+
+
    procedure keep_the_shape_of_ignored_Bases
    --
    --  A class which the interface file ignores ('%ignore Base;') is not handed on by the core. Where a class which is
@@ -1085,6 +1136,7 @@ begin
    print_to (Doh_Pointer (Self.f_Ada),     "#endif");
 
    note_the_hidden_Tags;
+   note_the_deleted_default_Constructors;
    note_what_overrides_in_an_ignored_Base;
    keep_the_shape_of_ignored_Bases;
    keep_the_shape_of_hidden_nested_Classes;

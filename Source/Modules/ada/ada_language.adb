@@ -167,6 +167,16 @@ is
 
    function  is_called_through_its_Wrapper (Self : access Item;   the_Node : in Node_Pointer) return Boolean;
 
+   function takes_no_Argument (the_Constructor : in Node_Pointer) return Boolean;
+   --
+   --  Whether a constructor can be called with no argument: it has no parameter, or its first has a default value.
+
+   function default_Constructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean;
+   --
+   --  Whether C++ deletes the default constructor which it gives a class that declares no constructor, or that leaves
+   --  its own to the compiler: by a member which must be given a value, or by a member or a base which cannot be made
+   --  with no argument.
+
    function  cpp_Symbol (qualified_Name : in String;   Suffix : in String) return String
      renames cpp_Mangling.Symbol;
    function  variable_Suffix (swig_Type : in String) return String;
@@ -4619,6 +4629,43 @@ is
 
 
 
+   function is_held_in_its_outer_Class (the_Nested : in Node_Pointer) return Boolean
+   --
+   --  Whether each object of a class holds one of this class with no name, which the parser has kept for it
+   --  ('unnamed_nested' of the outer class): an anonymous one, which no member declares, and one of which a member
+   --  that is no pointer is declared ('unnamed_nested:members', each '<name>|<declarator>').
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+
+      the_Declared : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Nested, "unnamed_nested:members"));
+   begin
+      if        the_Declared = null
+        or else DohLen (the_Declared) = 0
+      then
+         return True;
+      end if;
+
+      for j in 0 .. DohLen (the_Declared) - 1
+      loop
+         declare
+            the_Member : constant String  := +DohGetitem (the_Declared, j);
+            Bar        : constant Natural := ada.Strings.fixed.Index (the_Member, "|");
+         begin
+            if        Bar = 0
+              or else is_held_by_Value (the_Member (Bar + 1 .. the_Member'Last))
+            then
+               return True;
+            end if;
+         end;
+      end loop;
+
+      return False;
+   end is_held_in_its_outer_Class;
+
+
+
    function has_a_reference_Member (the_Class : in Node_Pointer) return Boolean
    --
    --  Whether the class has a member variable which is a reference, or an array of them, as the core resolves its
@@ -5113,6 +5160,322 @@ is
                  else null);
       end;
    end standard_array_Element;
+
+
+
+   function takes_no_Argument (the_Constructor : in Node_Pointer) return Boolean
+   is
+      use type C.int;
+
+      the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Constructor, "parms"));
+   begin
+      return        the_First = null
+            or else get_Attribute (the_First, "value") /= null
+            or else SwigType_type      (SwigType_Pointer (get_Attribute (the_First, "type"))) = T_VOID
+            or else SwigType_isvarargs (SwigType_Pointer (get_Attribute (the_First, "type"))) /= 0;     -- 'Foo (...)'.
+   end takes_no_Argument;
+
+
+
+   type a_declared_Default is
+      record
+         declares_a_Constructor : Boolean      := False;     -- Of any kind: C++ then gives the class no default one.
+         the_Default            : Node_Pointer := null;      -- The constructor which takes no argument, where the class declares it.
+      end record;
+
+   function declared_Default (the_Class : in Node_Pointer) return a_declared_Default
+   --
+   --  What a class, or a template of one, declares of its default constructor.
+   --
+   --  The constructors which the core adds to a class are not asked of, as they are what is being decided, nor one
+   --  which '%extend' adds, which is no constructor of C++. A template of a constructor is passed over, as the core
+   --  passes over it.
+   --
+   is
+      the_Child : Node_Pointer := first_Child (the_Class);
+      Result    : a_declared_Default;
+   begin
+      while the_Child /= null
+      loop
+         if         Attribute (the_Child, "nodeType")            = "constructor"
+           and then Attribute (the_Child, "feature:extend")      = ""
+           and then Attribute (the_Child, "default_constructor") = ""     -- Those which the core adds.
+           and then Attribute (the_Child, "copy_constructor")    = ""
+         then
+            Result.declares_a_Constructor := True;
+
+            if         Result.the_Default = null
+              and then takes_no_Argument (the_Child)
+            then
+               Result.the_Default := the_Child;
+            end if;
+         end if;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      return Result;
+   end declared_Default;
+
+
+   function is_left_to_the_Compiler (the_Default : in a_declared_Default) return Boolean
+   --
+   --  Whether the default constructor of a class is the one which C++ gives it: the class declares no constructor,
+   --  or declares the one which takes no argument and leaves it to the compiler ('Foo () = default;').
+   --
+   is (if the_Default.the_Default = null then not the_Default.declares_a_Constructor
+                                         else Attribute (the_Default.the_Default, "value") = "default");
+
+
+
+   the_deleted_default_Mark : constant String := "ada:default_deleted";     -- Of a class, once it is asked of: "1" or "0".
+
+   function holds_what_deletes_its_Default (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean;
+
+
+   function is_made_with_no_Argument (the_Class : in Node_Pointer;   as_a_Base : in Boolean;
+                                                                      Depth     : in Positive) return Boolean
+   --
+   --  Whether the class which holds an object of this class, as a member or as a base ('as_a_Base'), can make it with
+   --  no argument, as its own default constructor must:
+   --
+   --    - A class which declares a constructor that takes no argument is made by that one, where it can be used: it
+   --      is not deleted, and it is public, or protected where the class is a base.
+   --    - A class which declares constructors, and none which takes no argument, is not: C++ gives it no other.
+   --    - A class which declares none, or leaves the one which takes no argument to the compiler, has the one which
+   --      C++ gives it, unless C++ deletes that for what the class holds ('holds_what_deletes_its_Default').
+   --
+   --  A friend is not known, as the parser keeps none: a class whose constructor is not public is taken not to be
+   --  made by a class which holds it, though it may name that class its friend. Of a template with no instance the
+   --  constructors are asked, which do not depend on its arguments, and not what it holds, which may.
+   --
+   is
+      Declared : constant a_declared_Default := declared_Default (the_Class);
+   begin
+      if Declared.the_Default /= null
+      then
+         declare
+            the_Access : constant String := Attribute (Declared.the_Default, "access");
+         begin
+            if        Attribute (Declared.the_Default, "value") = "delete"
+              or else not (        the_Access in "public" | ""
+                           or else (as_a_Base and then the_Access = "protected"))
+            then
+               return False;
+            end if;
+         end;
+
+      elsif Declared.declares_a_Constructor
+      then
+         return False;
+      end if;
+
+      return        not is_left_to_the_Compiler (Declared)
+            or else not holds_what_deletes_its_Default (the_Class, Depth);
+   end is_made_with_no_Argument;
+
+
+
+   function holds_what_deletes_its_Default (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean
+   --
+   --  Whether a class holds what makes C++ delete the default constructor which it gives the class:
+   --
+   --    - a member with no initial value which is a reference, or a constant of a type which is no class (jsoncpp's
+   --      'MemberProxy', with a 'Value&'), or an array of such constants, of any length and of none ('const char
+   --      data [];', which ends 'upb_SizePrefixString' of upb);
+   --    - a member with no initial value which is an object of a class, or an array of them, that cannot be made
+   --      with no argument ('is_made_with_no_Argument'): one whose constructors all take an argument, or whose own
+   --      default constructor is deleted, by what it declares or by what it holds in turn;
+   --    - a base class which cannot be so made.
+   --
+   --  What a member is, the core is asked of its whole type less its typedefs, as a member may be a constant, or an
+   --  array, by a typedef alone. (Until 2026-12-18 a constant was sought in the text of the type of a member with no
+   --  declarator. An array of constants was not seen, nor a constant by a typedef; and a typedef of a constant
+   --  which the class declares, and a constant with a value in braces, were each taken for such a member, so that
+   --  the class was given no constructor. And until later that day the classes of the members, and the bases, were
+   --  not asked.)
+   --
+   --  A class of which the tool is not shown the members (one of the standard library, or one which is declared and
+   --  not defined) is taken to be made with no argument. An object of 'std::array' is its elements, and is asked of
+   --  as they are.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+      use type Symtab_Pointer;
+
+      Noted : constant String := Attribute (the_Class, the_deleted_default_Mark);
+
+
+      function holds_no_Value (the_Member : in Node_Pointer) return Boolean
+      --
+      --  Whether the node is a member variable of which each object of the class holds one, and which the class gives
+      --  no initial value ('= 5', or '{5}', which the parser keeps as code).
+      --
+      is
+      begin
+         return          Attribute (the_Member, "nodeType") = "cdecl"
+                and then Attribute (the_Member, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
+                and then Attribute (the_Member, "feature:extend") = ""
+                and then get_Attribute (the_Member, "type") /= null
+                and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Member, "storage"), to_String (Each)) = 0)
+                and then (        get_Attribute (the_Member, "decl") = null
+                          or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Member, "decl"))) = 0)
+                and then Attribute (the_Member, "value") = ""
+                and then Attribute (the_Member, "code")  = "";
+      end holds_no_Value;
+
+
+      function must_be_given_a_Value (the_Member : in Node_Pointer) return Boolean
+      --
+      --  Whether the member is a reference, or a constant of a type which is no class, or an array of such constants.
+      --
+      is
+         Whole       : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "type"))));
+         Resolved    :          SwigType_Pointer;
+         is_Constant :          Boolean          := False;
+         Unused      :          SwigType_Pointer with Unreferenced;
+      begin
+         if Attribute (the_Member, "decl") /= ""
+         then
+            SwigType_push (Whole, String_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "decl")))));
+         end if;
+
+         Resolved := SwigType_typedef_resolve_all (Whole);
+
+         loop     -- 'const' stands after the bounds of an array, and ahead of them where a typedef names the array.
+            if SwigType_isarray (Resolved) /= 0
+            then
+               Unused := SwigType_del_array (Resolved);
+
+            elsif SwigType_isqualifier (Resolved) /= 0
+            then
+               is_Constant := is_Constant or else SwigType_isconst (Resolved) /= 0;
+               Unused      := SwigType_del_qualifier (Resolved);
+            else
+               exit;
+            end if;
+         end loop;
+
+         return         SwigType_isreference        (Resolved) /= 0
+                or else SwigType_isrvalue_reference (Resolved) /= 0
+                or else (         is_Constant
+                         and then SwigType_type (Resolved) /= T_USER);     -- A class may give itself a value, and of one which is not shown nothing is known.
+      end must_be_given_a_Value;
+
+
+      function is_not_Made (the_Type : in SwigType_Pointer;   in_Scope  : in Symtab_Pointer;
+                                                              as_a_Base : in Boolean) return Boolean
+      --
+      --  Whether the type is a class of the interface, held by value, which cannot be made with no argument.
+      --
+      is
+         Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+      begin
+         if         Stood.Node = null
+           and then Stood.the_Type /= null
+           and then SwigType_issimple (Stood.the_Type) /= 0
+           and then standard_array_Element (Stood.the_Type) /= null
+         then
+            return is_not_Made (standard_array_Element (Stood.the_Type), Stood.Scope, as_a_Base => False);
+         end if;
+
+         return          Stood.Node /= null
+                and then Stood.Node /= the_Class
+                and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1     -- Which is as the standard has it, not as a library file declares it for the tool.
+                and then not is_made_with_no_Argument (Stood.Node, as_a_Base, Depth + 1);
+      end is_not_Made;
+
+
+      function a_Member_deletes_it (of_Class : in Node_Pointer) return Boolean
+      --
+      --  Of the class itself, and of each class with no name which it holds: the core leaves such a class out, and
+      --  the parser keeps its node ('unnamed_nested'). The members of an anonymous one are those of the class, and
+      --  one which a member declares has the default constructor which C++ gives it, or none.
+      --
+      is
+         own_Scope  : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (of_Class,  "symtab"));
+         its_Scope  : constant Symtab_Pointer := (if own_Scope /= null then own_Scope     -- In which its members are declared.
+                                                                       else Symtab_Pointer (get_Attribute (the_Class, "symtab")));
+         the_Nested : constant DOH_Pointer    := DOH_Pointer (get_Attribute (of_Class, "unnamed_nested"));
+         the_Child  :          Node_Pointer   := first_Child (of_Class);
+      begin
+         while the_Child /= null
+         loop
+            if         holds_no_Value (the_Child)
+              and then (        must_be_given_a_Value (the_Child)
+                        or else (         is_held_by_Value (Attribute (the_Child, "decl"))
+                                 and then is_not_Made (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope, as_a_Base => False)))
+            then
+               return True;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         return          the_Nested /= null
+                and then (for some i in 0 .. DohLen (the_Nested) - 1
+                          =>          is_held_in_its_outer_Class (Node_Pointer (DohGetitem (the_Nested, i)))
+                             and then a_Member_deletes_it        (Node_Pointer (DohGetitem (the_Nested, i))));
+      end a_Member_deletes_it;
+
+
+      function a_Base_deletes_it return Boolean
+      is
+         its_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));
+         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+      begin
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if         the_Bases /= null
+                 and then (for some i in 0 .. DohLen (the_Bases) - 1
+                           => is_not_Made (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                           (if outer_Scope = null then its_Scope else outer_Scope),
+                                           as_a_Base => True))
+               then
+                  return True;
+               end if;
+            end;
+         end loop;
+
+         return False;
+      end a_Base_deletes_it;
+
+   begin
+      if Noted /= ""
+      then
+         return Noted = "1";
+      end if;
+
+      if        Depth > 32
+        or else Attribute (the_Class, "nodeType") /= "class"     -- A template with no instance: what it holds may depend on its arguments.
+      then
+         return False;
+      end if;
+
+      set_Attribute (doh_Node (the_Class), the_deleted_default_Mark, "0");     -- Until it is known, and for a class which is asked of again on the way.
+
+      return Deleted : constant Boolean :=        a_Member_deletes_it (of_Class => the_Class)
+                                          or else a_Base_deletes_it
+      do
+         set_Attribute (doh_Node (the_Class), the_deleted_default_Mark, (if Deleted then "1" else "0"));
+      end return;
+   end holds_what_deletes_its_Default;
+
+
+
+   function default_Constructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean
+   --
+   --  The core does not tell: it asks the base classes alone, and of those only what they declare, so that it gave
+   --  such a class a default constructor, which the wrapper called, and held a result and an argument of the class
+   --  by value in an object which was made with none ('note_the_deleted_default_Constructors' of 'top').
+   --
+   is (         is_left_to_the_Compiler (declared_Default (the_Class))
+       and then holds_what_deletes_its_Default (the_Class, Depth));
 
 
 
@@ -5974,26 +6337,9 @@ is
             for i in 0 .. DohLen (the_Nested) - 1
             loop
                declare
-                  the_Node     : constant Node_Pointer := Node_Pointer (DohGetitem (the_Nested, i));
-                  the_Declared : constant DOH_Pointer  := DOH_Pointer (get_Attribute (the_Node, "unnamed_nested:members"));
-                  is_Held      :          Boolean      := the_Declared = null or else DohLen (the_Declared) = 0;     -- An anonymous one.
+                  the_Node : constant Node_Pointer := Node_Pointer (DohGetitem (the_Nested, i));
                begin
-                  if not is_Held
-                  then
-                     for j in 0 .. DohLen (the_Declared) - 1
-                     loop
-                        declare
-                           the_Member : constant String  := +DohGetitem (the_Declared, j);     -- '<name>|<declarator>'
-                           Bar        : constant Natural := ada.Strings.fixed.Index (the_Member, "|");
-                        begin
-                           is_Held :=         is_Held
-                                      or else Bar = 0
-                                      or else is_held_by_Value (the_Member (Bar + 1 .. the_Member'Last));
-                        end;
-                     end loop;
-                  end if;
-
-                  if         is_Held
+                  if         is_held_in_its_outer_Class (the_Node)
                     and then class_is_constructed (Self, the_Node, null, Asked)
                   then
                      return True;
