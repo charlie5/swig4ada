@@ -621,6 +621,86 @@ inline int               size_of_constant (int which)
 }
 
 
+/* A class which holds an object of a class that cannot be made with no argument, or which is derived from one, has no
+   default constructor either: C++ deletes the one which it would make, for the class and for each which holds it or
+   is derived from it in turn. (Until 2026-12-18 the core asked the base classes alone, and of those only what they
+   declare, and the tool asked the members for a constant or a reference alone: each class of the first group below
+   was given a default constructor, which the wrapper called, and a result and an argument of one by value were held
+   in an object which was made with none. None of that compiled, in upstream too.) */
+
+#include <array>
+
+struct Needing             { Needing (int v) : held (v) {}   int held; };                    /* Its one constructor takes an argument, */
+struct Refused             { Refused () = delete;   int d; };                                /* and the default one of this class is deleted. */
+class  Guarded             { protected: Guarded () : g (4) {}   public: int g; };            /* A protected one serves a class below alone. */
+template <class T> struct Kept_in   { T item;   int count; };
+template <class T> struct Taking_in { Taking_in (T v) : item (v) {}   T item; };             /* Of which the interface names no instance. */
+
+struct Holding             { Needing n;   int after; };                                      /* Holds one, */
+struct Holding_two         { Needing pair [2]; };                                            /* an array of them, */
+typedef Needing            needing_t;
+struct Holding_typedef     { needing_t n; };                                                 /* one by a typedef, */
+struct Holding_refused     { Refused r;   int v; };                                          /* one whose constructor is deleted, */
+struct Holding_sealed      { Sealed s;   int n; };                                           /* one which holds a constant, */
+struct Holding_guarded     { Guarded g; };                                                   /* one whose constructor it cannot use, */
+struct Holding_instance    { Kept_in<Needing> k; };                                          /* an instance of a template which holds one, named after it, */
+struct Holding_taking      { Taking_in<int> t; };                                            /* one of a template whose constructor takes an argument, */
+struct Holding_array       { std::array<Needing, 2> a; };                                    /* and a 'std::array', which is its elements. */
+struct Below_sealed : Sealed       { int m; };                                               /* Derived from a class which has none, */
+struct Holding_deep        { Holding h;   int z; };                                          /* holding a class which holds one, */
+struct Below_deep : Holding_deep   { int y; };                                               /* and derived from that. */
+struct Left_to_compiler    { Left_to_compiler () = default;   Needing n; };                  /* One which is left to the compiler is deleted as the implicit one is. */
+struct Left_below : Left_to_compiler { int x; };
+struct Holding_anonymous   { union { Needing n;   int i; };   int z; };                      /* One in an anonymous union, whose members are those of the class, */
+struct Holding_unnamed     { struct { Needing n;   int j; } s;   int z; };                   /* and one in a structure with no name. */
+
+struct Valued              { Needing n {5};   Needing m = Needing (6);   int v = 7; };       /* Each member has a value: C++ makes the constructor. */
+struct Its_own             { Needing n;   Its_own () : n (8) {} };                           /* The class makes its member itself. */
+struct Below_its_own : Its_own     { int z = 9; };                                           /* Derived from that class, */
+struct Holding_its_own     { Its_own o;   int w = 10; };                                     /* and holding it. */
+struct Below_guarded : Guarded     { int q = 11; };                                          /* A protected constructor serves a class below. */
+struct Pointing_to         { Needing* p = nullptr;   int v = 12; };                          /* A pointer holds no object. */
+struct Defaulted           { Defaulted (int a = 13, int b = 1) : sum (a + b) {}   int sum; };   /* Each argument has a default. */
+struct Holding_defaulted   { Defaulted d; };
+struct Left_plain          { Left_plain () = default;   int n = 15; };                       /* Left to the compiler, which makes it. */
+struct Holding_kept        { Kept_in<int> k {};   int v = 16; };
+struct Any_taking          { Any_taking (...) : a (17) {}   int a; };                        /* Takes any arguments, and so none. */
+struct Holding_any         { Any_taking t;   int v = 18; };
+struct Holding_plain       { union { int a;   float f; };   struct { int u; } s;   int v = 19; };   /* Nothing which it holds needs an argument. */
+
+inline Holding           holding_made      (int from)                     { return Holding { Needing (from), from + 1 }; }
+inline int               holding_sum       (const Holding* h)             { return h->n.held * 10 + h->after; }
+inline int               holding_taken     (Holding h)                    { return holding_sum (&h); }
+inline Holding_two       two_made          ()                             { return Holding_two { { Needing (21), Needing (22) } }; }
+inline Holding_refused*  refused_made      ()                             { Holding_refused* made = (Holding_refused*) malloc (sizeof (Holding_refused));   made->r.d = 31;   made->v = 32;   return made; }
+inline void              refused_freed     (Holding_refused* r)           { free (r); }
+inline Holding_sealed    sealed_held       ()                             { return Holding_sealed { { { 41, 42, 43 }, 44 }, 45 }; }
+inline Below_sealed      sealed_below      ()                             { return Below_sealed { { { 51, 52, 53 }, 54 }, 55 }; }
+inline Below_deep        deep_made         (int from)                     { return Below_deep { { { Needing (from), from + 1 }, from + 2 }, from + 3 }; }
+inline int               deep_sum          (const Below_deep* b)          { return b->h.n.held * 1000 + b->h.after * 100 + b->z * 10 + b->y; }
+inline int               deep_taken        (Below_deep b)                 { return deep_sum (&b); }
+inline Holding_instance  instance_made     ()                             { return Holding_instance { { Needing (61), 62 } }; }
+inline Holding_array     array_made        ()                             { return Holding_array { { { Needing (71), Needing (72) } } }; }
+inline int               array_taken       (Holding_array h)              { return h.a [0].held * 100 + h.a [1].held; }
+inline Holding_anonymous anonymous_made    ()                             { return Holding_anonymous { Needing (81), 82 }; }
+inline Holding_unnamed   unnamed_made      ()                             { return Holding_unnamed { { Needing (91), 92 }, 93 }; }
+
+inline int               size_of_holding   (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (Holding);
+    case 2:  return (int) sizeof (Holding_two);
+    case 3:  return (int) sizeof (Holding_refused);
+    case 4:  return (int) sizeof (Holding_sealed);
+    case 5:  return (int) sizeof (Below_sealed);
+    case 6:  return (int) sizeof (Below_deep);
+    case 7:  return (int) sizeof (Holding_instance);
+    default: return (int) sizeof (Holding_array);
+  }
+}
+
+
 /* Classes which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on each
    class the packing that holds at its closing brace, and the record is laid out as GCC packs the class: no member,
    base class or pointer to a table is aligned to more than the packing. A class with a pointer to a table which is

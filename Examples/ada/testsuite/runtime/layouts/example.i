@@ -21,3 +21,6 @@
 %template (Loose_int)   Loose_slot<int>;      // And one of a template which is not.
 
 %template (At_slot_double) At_slot<double>;   // An instance of a template which an attribute packs.
+
+%template (Kept_needing) Kept_in<Needing>;    // Named after the class which holds one: what is decided of that class does
+%template (Kept_int)     Kept_in<int>;        // not depend on the order of the two.

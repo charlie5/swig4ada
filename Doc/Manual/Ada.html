@@ -1410,9 +1410,20 @@ copy constructor of the base is not among them.
 A class which declares no constructor has a <tt>construct</tt> for the default constructor
 which C++ makes for it. C++ makes none for a class with a member which is a reference, or
 which is constant and is given no value (an array of constants among them, of any length
-or of none: <tt>const char data[];</tt>), and such a class has no <tt>construct</tt>. An
-object of it comes from C++; where the class is bound as a plain record, one may be
-declared in Ada too, and given its members.
+or of none: <tt>const char data[];</tt>), and such a class has no <tt>construct</tt>.
+Nor does it make one for a class which holds an object of a class that cannot be made with
+no argument (<tt>struct Needing { Needing (int); };  struct Holding { Needing n; };</tt>,
+where each constructor of the member takes an argument, or its default constructor is
+deleted or is not public), nor for a class which is derived from such a class or holds one
+in turn: none of these has a <tt>construct</tt> either, and so it is with a class which
+leaves its constructor to the compiler (<tt>Holding () = default;</tt>).
+A member which the class gives a value (<tt>Needing n {5};</tt>) does not count, nor a
+pointer.
+A class whose member names it a friend, and so lets it use a constructor which is not
+public, is taken for one which cannot: the interface file may add its constructor
+(<tt>%extend</tt>).
+An object of a class with no <tt>construct</tt> comes from C++; where the class is bound
+as a plain record, one may be declared in Ada too, and given its members.
 </p>
 
 <p>

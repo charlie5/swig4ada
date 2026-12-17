@@ -83,6 +83,28 @@ with
      layouts.Braced,
      layouts.Scoped,
      layouts.Aimed,
+     layouts.Needing,
+     layouts.Holding,
+     layouts.Holding_two,
+     layouts.Holding_refused,
+     layouts.Holding_sealed,
+     layouts.Below_sealed,
+     layouts.Below_deep,
+     layouts.Holding_instance,
+     layouts.Holding_array,
+     layouts.Valued,
+     layouts.Its_own,
+     layouts.Below_its_own,
+     layouts.Holding_its_own,
+     layouts.Below_guarded,
+     layouts.Pointing_to,
+     layouts.Holding_defaulted,
+     layouts.Left_plain,
+     layouts.Holding_kept,
+     layouts.Holding_anonymous,
+     layouts.Holding_unnamed,
+     layouts.Holding_any,
+     layouts.Holding_plain,
      layouts.Pointers,
 
      System,
@@ -721,6 +743,111 @@ begin
       prefixed_freed (the_Prefixed);
       interfaces.C.Strings.free (the_Text);
    end classes_whose_default_Constructor_a_constant_Member_deletes;
+
+   classes_whose_default_Constructor_what_they_hold_deletes :
+   declare
+      use type Needing.Pointer;
+
+      a_Needing     : constant Needing.Item            := Needing.construct (5);
+      the_Holding   : constant Holding.Item            := holding_made (3);
+      my_Holding    : aliased  Holding.Item            := (n => a_Needing,   after => 6);
+      the_Two       : constant Holding_two.Item        := two_made;
+      the_Refused   : constant Holding_refused.Pointer := refused_made;
+      the_Sealed    : constant Holding_sealed.Item     := sealed_held;
+      the_Below     : constant Below_sealed.Item       := sealed_below;
+      the_Deep      : aliased  Below_deep.Item         := deep_made (1);
+      the_Instance  : constant Holding_instance.Item   := instance_made;
+      the_Array     : constant Holding_array.Item      := array_made;
+      the_Anonymous : constant Holding_anonymous.Item  := anonymous_made;
+      the_Unnamed   : constant Holding_unnamed.Item    := unnamed_made;
+
+      the_Valued    : constant Valued.Item             := Valued.construct;
+      the_Own       : constant Its_own.Item            := Its_own.construct;
+      below_Own     : constant Below_its_own.Item      := Below_its_own.construct;
+      holding_Own   : constant Holding_its_own.Item    := Holding_its_own.construct;
+      the_Guarded   : constant Below_guarded.Item      := Below_guarded.construct;
+      the_Pointing  : constant Pointing_to.Item        := Pointing_to.construct;
+      the_Defaulted : constant Holding_defaulted.Item  := Holding_defaulted.construct;
+      the_Plain     : constant Left_plain.Item         := Left_plain.construct;
+      the_Kept      : constant Holding_kept.Item       := Holding_kept.construct;
+      the_Any       : constant Holding_any.Item        := Holding_any.construct;
+      the_Plainly   : constant Holding_plain.Item      := Holding_plain.construct;
+   begin
+      --  C++ makes no default constructor for a class which holds an object of a class that cannot be made with no
+      --  argument, or which is derived from one, so the binding has none for it: an object comes from C++, or is one
+      --  which Ada declares and gives its members. (Until 2026-12-18 each of these classes was given one, which the
+      --  wrapper called, and the wrapper did not compile; nor did that of a function which takes or returns one by
+      --  value, as its object was made with no argument.)
+      --
+      check (         bytes (Holding.Item'Object_Size)          = size_of_holding (1)
+             and then bytes (Holding_two.Item'Object_Size)      = size_of_holding (2)
+             and then bytes (Holding_refused.Item'Object_Size)  = size_of_holding (3)
+             and then bytes (Holding_sealed.Item'Object_Size)   = size_of_holding (4)
+             and then bytes (Below_sealed.Item'Object_Size)     = size_of_holding (5)
+             and then bytes (Below_deep.Item'Object_Size)       = size_of_holding (6)
+             and then bytes (Holding_instance.Item'Object_Size) = size_of_holding (7)
+             and then bytes (Holding_array.Item'Object_Size)    = size_of_holding (8),
+                                                                   "each class which holds what cannot be made with no argument has the size of C++");
+
+      check (         the_Holding.n.held = 3
+             and then the_Holding.after  = 4,                      "a class which holds an object whose constructor takes an argument is returned by value");
+      check (         holding_sum   (my_Holding'unchecked_Access) = 56
+             and then holding_taken (my_Holding)                  = 56,
+                                                                   "and C++ reads one which Ada made, by a pointer and by value");
+      check (         the_Two.pair (0).held = 21
+             and then the_Two.pair (1).held = 22,                  "so it is with one which holds an array of them");
+      check (         the_Refused.r.d = 31
+             and then the_Refused.v   = 32,                        "with one which holds an object whose default constructor is deleted");
+      check (         the_Sealed.s.k (2) = 43
+             and then the_Sealed.s.v     = 44
+             and then the_Sealed.n       = 45,                     "with one which holds a class that a constant member leaves with none");
+      check (         the_Below.Sealed.k (0) = 51
+             and then the_Below.Sealed.v     = 54
+             and then the_Below.m            = 55,                 "and with one which is derived from that class");
+      check (         the_Deep.Holding_deep.h.n.held = 1
+             and then the_Deep.Holding_deep.h.after  = 2
+             and then the_Deep.Holding_deep.z        = 3
+             and then the_Deep.y                     = 4,          "a class which is derived from one that holds one that holds such an object is returned by value");
+
+      the_Deep.y := 9;
+
+      check (         deep_sum   (the_Deep'unchecked_Access) = 1239
+             and then deep_taken (the_Deep)                  = 1239,
+                                                                   "and C++ reads what Ada wrote into it, by a pointer and by value");
+      check (         the_Instance.k.item.held = 61
+             and then the_Instance.k.count     = 62,               "so it is with one which holds an instance of a template that is named after it");
+      check (         the_Array.a (0).held = 71
+             and then the_Array.a (1).held = 72
+             and then array_taken (the_Array) = 7172,              "and with one which holds a 'std::array' of such objects");
+      check (         the_Anonymous.anonymous_1.n.held = 81
+             and then the_Anonymous.z                  = 82,       "with one which holds such an object in an anonymous union");
+      check (         the_Unnamed.s.n.held = 91
+             and then the_Unnamed.s.j      = 92
+             and then the_Unnamed.z        = 93,                   "and with one which holds it in a structure with no name");
+
+      --  A class of which C++ does make the default constructor has it.
+      --
+      check (         the_Valued.n.held = 5
+             and then the_Valued.m.held = 6
+             and then the_Valued.v      = 7,                       "a class which gives each such member a value has its constructor");
+      check (the_Own.n.held = 8,                                   "so has one which declares a constructor that makes the member");
+      check (         below_Own.Its_own.n.held = 8
+             and then below_Own.z              = 9
+             and then holding_Own.o.n.held     = 8
+             and then holding_Own.w            = 10,               "and a class which is derived from that one, or holds it");
+      check (         the_Guarded.Guarded.g = 4
+             and then the_Guarded.q         = 11,                  "a class whose base has a protected default constructor has its own");
+      check (         the_Pointing.p = null
+             and then the_Pointing.v = 12,                         "so has one with a pointer to a class which cannot be made with no argument");
+      check (the_Defaulted.d.sum = 14,                             "one which holds a class whose constructor has a default for each argument");
+      check (the_Plain.n = 15,                                     "one which leaves its constructor to the compiler, where nothing deletes it");
+      check (the_Kept.v = 16,                                      "one which holds an instance of a template of no such member");
+      check (         the_Any.t.a = 17
+             and then the_Any.v   = 18,                            "one which holds a class whose constructor takes any arguments");
+      check (the_Plainly.v = 19,                                   "and one which holds an anonymous union and a structure with no name of numbers");
+
+      refused_freed (the_Refused);
+   end classes_whose_default_Constructor_what_they_hold_deletes;
 
    packed_Classes :
    declare
