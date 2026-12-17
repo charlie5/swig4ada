@@ -5,7 +5,7 @@ function demand_c_Type_for (Self : access Item;   swig_Type          : in doh_sw
                                                   written_in_a_Class : in Boolean := False) return c_Type.view
 --
 --  The type of the C model which a type of the core names. It is the one which is entered by that name, where there
---  is one. Otherwise the type may be known by another name, of which there are thirteen kinds, each a step below, tried in
+--  is one. Otherwise the type may be known by another name, of which there are fourteen kinds, each a step below, tried in
 --  the order in which they are declared: the first which knows the type gives it, and some then enter it by this name
 --  too, for whatever seeks it so later. Where none does, the type is made: as a class which is declared and not
 --  defined, where the interface names it by the keyword of a class ('declared_by_its_Keyword'), and otherwise as one
@@ -174,8 +174,9 @@ is
    --  Where a typedef of the interface names the instance, the model has that typedef as the array, and the pointer
    --  is one to it: it is entered with the typedef, and is found ahead of this step, which seeks it by that name
    --  where the type is written otherwise (with a qualifier, or through a typedef which was not made). An instance
-   --  of instances is an array of arrays, a pointer to which is not bound, as that of C is not; one whose elements
-   --  are of such a typedef is a pointer to the first of them.
+   --  of instances is an array of arrays, a pointer to which is a pointer to the first of its elements, as that of C
+   --  is ('to_an_Array', the next step; until 2026-12-18 neither was bound); one whose elements are of such a
+   --  typedef is a pointer to the first of them.
    --
    is
       use type SwigType_Pointer;
@@ -216,6 +217,51 @@ is
          return Self.demand_c_Type_for (doh_swigType (to_the_First));
       end;
    end to_a_standard_Array;
+
+
+
+   function to_an_Array return c_Type.view
+   --
+   --  A pointer to an array of C is a pointer to the first of its elements: 'float (*rows) [3]', which is what a
+   --  parameter 'float m [4][3]' is, and what a function which gives a row returns. The two addresses are one, and
+   --  Ada has no type for the other. So it is for an array of arrays ('float t [2][3][4]', a pointer to an array of
+   --  three arrays of four), and for a reference to an array. (Until 2026-12-18 it was a type which is not known:
+   --  what took or returned one was left out, with a warning, and a member which is one reserved its storage alone.
+   --  'Matrix33 (const T a [3][3])' of Imath is such a function.)
+   --
+   --  A typedef of an array is not brought here, as the model has it as its array, and a parameter of it as that.
+   --
+   is
+      Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (SwigType_Pointer (swig_Type)))));
+      Unused :          SwigType_Pointer with Unreferenced;
+   begin
+      if    SwigType_ispointer          (Pad) /= 0 then   Unused := SwigType_del_pointer          (Pad);
+      elsif SwigType_isreference        (Pad) /= 0 then   Unused := SwigType_del_reference        (Pad);
+      elsif SwigType_isrvalue_reference (Pad) /= 0 then   Unused := SwigType_del_rvalue_reference (Pad);
+      else
+         return null;
+      end if;
+
+      if SwigType_isarray (Pad) = 0
+      then
+         return null;
+      end if;
+
+      while SwigType_isarray (Pad) /= 0
+      loop
+         Unused := SwigType_del_array (Pad);
+      end loop;
+
+      if        SwigType_isfunction (Pad) /= 0     -- An array of functions is none.
+        or else String'(+doh_Item (Pad)) = ""
+      then
+         return null;
+      end if;
+
+      Unused := SwigType_add_pointer (Pad);
+
+      return Self.demand_c_Type_for (doh_swigType (Pad));
+   end to_an_Array;
 
 
 
@@ -524,6 +570,7 @@ is
          of_the_C_Library        'Access,
          of_UTF_8                'Access,
          to_a_standard_Array     'Access,
+         to_an_Array             'Access,
          with_what_it_points_to  'Access,
          as_the_Core_resolves_it 'Access,
          by_a_Name_with_Typedefs 'Access,
