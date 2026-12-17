@@ -5148,9 +5148,11 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 
 		   p = $cpp_opt_declarators;
 		   if (p && !nscope_inner) {
-		     if (!cparse_cplusplus && currentOuterClass)
-		       appendChild(currentOuterClass, p);
-		     else
+		     /* swig4ada: in C the members which a nested structure with a name declares ('struct W { int a; } w;')
+			were made children of the outer class here, at once, and so ahead of the members which were read
+			before them, which are its children only once it is closed: they are handed on as the value of the
+			rule, below, and take their place among the members, and their number. */
+		     if (cparse_cplusplus || !currentOuterClass)
 		      appendSibling($$, p);
 		   }
 		   
@@ -5261,7 +5263,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		       if (!cparse_cplusplusout)
 			 Delattr($$, "nested:outer");
 		       Delattr($$, "class_rename");
-		       $$ = 0;
+		       $$ = $cpp_opt_declarators;     /* swig4ada: where upstream hands nothing on (see above). */
 		     } else {
 		       yyrename = Copy(Getattr($$, "class_rename"));
 		       add_symbols($$);
