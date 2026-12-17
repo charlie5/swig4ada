@@ -132,6 +132,9 @@ with
      layouts.Wrapping,
      layouts.Paired_plain,
      layouts.Pointing_wrapping,
+     layouts.Shaped,
+     layouts.Veiled,
+     layouts.Vault,
      layouts.Pointers,
 
      System,
@@ -1043,6 +1046,59 @@ begin
 
       Paired_plain.delete (the_Paired);
    end classes_which_hold_what_the_standard_Library_does_not_make;
+
+   members_which_a_Function_reaches :
+   declare
+      the_Shaped : constant Shaped.Pointer := Shaped.new_Item;
+      the_Kinded : constant Kinded.Pointer := Kinded.new_Item;
+      the_Veiled : constant Veiled.Pointer := Veiled.new_Item;
+      the_Vault  : constant Vault.Pointer  := Vault.new_Item;
+
+      use type system.Address;
+   begin
+      --  The members of an anonymous union or structure are those of the class, for C++, so a class which C++ alone
+      --  makes has a function for each, which returns a pointer to it, as for any other member. (Until 2026-12-18 it
+      --  had none: the union is a class with no name of C++, which had a pointer and nothing else.)
+      --
+      check (         Shaped.w (the_Shaped).all   = 3
+             and then Shaped.h (the_Shaped).all   = 4
+             and then Shaped.tag (the_Shaped).all = 6,             "the members of an anonymous structure of a class which C++ alone makes are reached by functions");
+      check (         Shaped.a (the_Shaped).all = 1
+             and then Shaped.b (the_Shaped).all = 2,               "and those of a structure within an anonymous union");
+
+      Shaped.h (the_Shaped).all := 5;
+      Shaped.b (the_Shaped).all := 7;
+
+      check (         Shaped.area   (the_Shaped.all) = 15
+             and then Shaped.pair (the_Shaped.all) = 17,           "and C++ reads what Ada wrote through them");
+
+      Shaped.l (the_Shaped).all := 0;
+
+      check (Shaped.pair (the_Shaped.all) = 0,                     "a member of the union is written over the structure which it shares its place with");
+      check (         Kinded.d (the_Kinded).all = 1.5
+             and then Kinded.c (the_Kinded).all'Address = Kinded.d (the_Kinded).all'Address,
+                                                                   "the members of an anonymous union which C++ constructs are reached too, each at the place of the union");
+
+      Kinded.d (the_Kinded).all := 2.5;
+
+      check (Kinded.number (the_Kinded.all) = 2.5,                 "and written");
+      check (         Veiled.shown (the_Veiled).all = 4
+             and then Veiled.told  (the_Veiled.all) = 8,           "a class with an anonymous union which is not public has the functions of its other members");
+
+      --  A member whose class the binding cannot construct is storage alone, and is reached by a function too.
+      --
+      check (         Vault.held  (the_Vault).weight = 2.5
+             and then Vault.coins (the_Vault).all    = 7,          "a member whose class the binding cannot construct is reached by a function");
+
+      Vault.held (the_Vault).weight := 3.5;
+
+      check (Vault.weight (the_Vault.all) = 3.5,                   "through which Ada writes into it");
+
+      Shaped.delete (the_Shaped);
+      Kinded.delete (the_Kinded);
+      Veiled.delete (the_Veiled);
+      Vault .delete (the_Vault);
+   end members_which_a_Function_reaches;
 
    packed_Classes :
    declare

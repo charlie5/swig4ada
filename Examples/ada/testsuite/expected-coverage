@@ -23,6 +23,8 @@ calls-swigmod 2
 calls-layouts
    layouts-kinded_anonymous_1.ads
    layouts-ordered_anonymous_2_inner.ads
+   layouts-shaped_anonymous_1.ads
+   layouts-shaped_anonymous_2_anonymous_1.ads
    layouts-untold_within_anonymous_1.ads
 
 calls-podofo

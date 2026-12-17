@@ -455,6 +455,11 @@ begin
       the_Chest.coins := 70;
       check (chest_coins  (the_Chest'unchecked_Access) = 70,             "where C++ reads what Ada wrote");
       check (chest_weight (the_Chest'unchecked_Access) = 1.5,            "and the member which is storage is as C++ made it");
+      check (Chest.held (the_Chest'unchecked_Access).weight = 1.5,       "which a function reaches, by a pointer to it");
+
+      Chest.held (the_Chest'unchecked_Access).weight := 2.5;
+
+      check (chest_weight (the_Chest'unchecked_Access) = 2.5,            "through which Ada writes into it");
 
       House.destruct (the_House);
       Chest.destruct (the_Chest);

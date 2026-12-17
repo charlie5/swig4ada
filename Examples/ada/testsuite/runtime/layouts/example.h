@@ -798,6 +798,41 @@ inline Untold*           untold_at         ()                             { alig
 inline int               untold_read       (const Untold* u)              { return u->c.d; }
 
 
+/* What a class which C++ alone makes shows of its members is reached by functions, each of which returns a pointer to
+   its member. The members of an anonymous union or structure are those of the class, for C++, and so are reached
+   from it, to any depth; and a member whose class the binding cannot construct, which is storage alone in a record,
+   is reached so too. (Until 2026-12-18 neither was reached: the class of an anonymous union has no name of C++, so
+   it had a pointer and nothing else, and a member which is storage alone was passed over.) One of an anonymous union
+   which is not public is not reached, as no wrapper can name it where access is not opened. */
+
+struct Shaped
+{
+  struct { int w;   int h; };
+  union  { struct { short a;   short b; };   long l; };
+  Told   t;
+  int    tag;
+
+  Shaped () : l (0), tag (6)   { w = 3;   h = 4;   a = 1;   b = 2; }
+
+  int area () const            { return w * h; }
+  int pair () const            { return a * 10 + b; }
+};
+
+class Veiled
+{
+  union { int secret;   char c; };
+  Told  t;
+public:
+  int   shown;
+
+  Veiled () : secret (8), shown (4) {}
+  int told () const            { return secret; }
+};
+
+class Barred               { Barred () : weight (2.5) {}   friend struct Vault;   public: ~Barred () {}   double weight; };   /* The binding cannot construct it, */
+struct Vault               { char label;   Barred held;   Told t;   int coins;   Vault () : label ('v'), coins (7) {}   double weight () const { return held.weight; } };   /* so this member of it is storage alone. */
+
+
 /* A class of the standard library is made as the standard has it: a 'std::reference_wrapper' has no default
    constructor, and a 'std::pair' and a 'std::tuple' are made with no argument where each of their arguments is, so
    C++ deletes the default constructor of a class which holds one that cannot be, or is derived from one. (Until

@@ -1663,6 +1663,8 @@ Each of its public members is reached by a function of its name, which takes the
 to the object and returns a pointer to the member, to read and to write
 (<tt>Guarded.held (the_Guarded).all</tt>); a member which is an array or a bit-field has
 none.
+The members of an anonymous union or structure of the class, which is public, are members
+of the class for C++, and each is reached so too, by a function of the class itself.
 </p>
 
 <div class="code"><pre>
@@ -1717,6 +1719,9 @@ Where a class of that kind has no constructor in the binding, as each of its
 constructors takes a type which is not known, a base class or member of its type is
 storage too (<tt>Base_storage</tt>), and a base is reached through
 <tt>as_&lt;base&gt;</tt>.
+Such a member (<tt>held_storage</tt>) is reached by a function of its name, which takes a
+pointer to the object and returns a pointer to the member
+(<tt>Chest.held (the_Chest'Access).weight</tt>).
 A component which has the name of one of a parent of the Ada type is given a number
 (<tt>d_storage_3</tt>).
 </p>
