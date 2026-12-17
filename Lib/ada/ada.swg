@@ -351,6 +351,14 @@
 %typemap (in)                             std::byte *, std::byte [ANY], std::byte [], const std::byte &     %{ $1 = ($1_ltype) $input; %}
 %typemap (out)                            std::byte *, std::byte [ANY], std::byte [], const std::byte &     %{ $result = $1; %}
 
+// - and the type of the null pointer ('std::nullptr_t', of the same header), which Ada has as an address: it has the
+//   one value, which C++ is given whatever address Ada gives, and which is returned as the null address. (Until
+//   2026-12-18 it was a type which is not known.)
+
+%typemap (ctype)                          std::nullptr_t       "void *"
+%typemap (in)                             std::nullptr_t       %{ $1 = nullptr; %}
+%typemap (out)                            std::nullptr_t       %{ $result = nullptr; %}
+
 // - and the integers of the size of an address. (Until 2026-12-11 they had no typemaps of their own, and were taken
 //   for a class, as a wide character had been.)
 

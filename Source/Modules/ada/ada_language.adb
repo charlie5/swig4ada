@@ -9544,6 +9544,11 @@ is
    --  lost its layout.) An interface file which declares 'std::byte' itself has it as it declares it, as the name is
    --  then known, and this is not asked.
    --
+   --  And so is the type of the null pointer ('std::nullptr_t', of the same header), which has the one value and is
+   --  of the size of an address: it stands for 'void*', and the library's typemaps give C++ 'nullptr' for whatever
+   --  address Ada gives. (Until 2026-12-18 it was a type which is not known, and what took one was left out: the
+   --  constructor 'Arg (std::nullptr_t)' of RE2.)
+   --
    --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
    --
    is
@@ -9561,6 +9566,15 @@ is
         and then is_Known (Named (Named'First .. First - 1) & "unsigned char")
       then
          return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. First - 1) & "unsigned char"));
+      end if;
+
+      if         First /= 0
+        and then (        First = Named'First
+                  or else Named (First - 1) = '.')
+        and then Named (First + 5 .. Named'Last) = "nullptr_t"
+        and then is_Known (Named (Named'First .. First - 1) & "p.void")
+      then
+         return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. First - 1) & "p.void"));
       end if;
 
       if         First /= 0
