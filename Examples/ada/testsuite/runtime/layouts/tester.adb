@@ -28,6 +28,7 @@ with
      layouts.Locked,
      layouts.Keeping,
      layouts.Nm_taken,
+     layouts.Nm_derived,
      layouts.Dial,
      layouts.Fitted,
      layouts.casing,
@@ -516,6 +517,27 @@ begin
 
       Nm_taken.delete (the_Taken);
    end Members_whose_Function_would_take_a_Name_of_the_Package;
+
+   --  A derived class which C++ alone makes: each member which it adds has the functions which the core gives a member
+   --  of a type extension, and no other. (Until 2026-12-18 it had a second, which returned a pointer to the member and
+   --  was named after its component, 'level_storage (Object)'.)
+   --
+   the_Members_of_a_derived_Class_which_Cpp_alone_makes :
+   declare
+      use type interfaces.C.long,
+               interfaces.C.char;
+
+      the_Derived : constant Nm_derived.Pointer := Nm_derived.new_Item;
+   begin
+      check (    Nm_derived.mark  (the_Derived) = 'm'
+             and Nm_derived.level (the_Derived) = 21
+             and Nm_derived.wide  (the_Derived) = 22,              "a member of a derived class which C++ alone makes is read by its function");
+      Nm_derived.set_level (the_Derived.all, 40);
+      Nm_derived.set_wide  (the_Derived.all, 50);
+      check (nm_derived_sum (the_Derived) = 2 + 40 + 50,           "and set by the other, where C++ reads it");
+
+      Nm_derived.delete (the_Derived);
+   end the_Members_of_a_derived_Class_which_Cpp_alone_makes;
 
    bit_fields_of_fixed_Widths :
    declare

@@ -1759,6 +1759,9 @@ Each of its public members is reached by a function of its name, which takes the
 to the object and returns a pointer to the member, to read and to write
 (<tt>Guarded.held (the_Guarded).all</tt>); a member which is an array or a bit-field has
 none.
+A member which a derived class adds has the two functions of a member of a derived class
+in their place (<tt>level (Self)</tt> and <tt>set_level (Self, to)</tt>; see
+<a href="#Ada_inheritance">Inheritance</a>).
 The members of an anonymous union or structure of the class, which is public, are members
 of the class for C++, and each is reached so too, by a function of the class itself.
 </p>

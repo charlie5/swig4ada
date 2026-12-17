@@ -336,6 +336,27 @@ struct Nm_taken
 
 inline long   nm_sum (const Nm_taken& n)           { return (long) n.nm_mode + n.Item + n.pointer + n.layouts + n.plain; }
 
+/* A derived class which C++ alone makes. Each member which it adds has the functions which the core gives a member of
+   a type extension, and no other. (Until 2026-12-18 it had a second, which returned a pointer to the member and was
+   named after its component: 'level_storage (Object)'.) */
+
+struct Nm_base { virtual ~Nm_base () {}   int base_level;   Nm_base () : base_level (2) {} };
+
+#pragma pack (push, 1)          /* So C++ alone makes an object of it: its members are not where a record of Ada has them. */
+
+struct Nm_derived : Nm_base
+{
+  char      mark;
+  int       level;
+  long      wide;
+
+  Nm_derived () : mark ('m'), level (21), wide (22) {}
+};
+
+#pragma pack (pop)
+
+inline long   nm_derived_sum (const Nm_derived& d) { return (long) d.base_level + d.level + d.wide; }
+
 static Locked the_locked;                          // A variable of the class, which is left out.
 
 
