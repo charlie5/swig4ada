@@ -483,6 +483,95 @@ begin
       then
          add ("interfaces.c.nul");
       end if;
+
+   elsif      get_Attribute (the_Node, "stringval") /= null
+     and then the_Element.is_a_wide_Character
+     and then Dimensions = 1
+   then
+      --  A wide string ('const wchar_t name [] = L"abc";', and one of 'char16_t' or of 'char32_t') is its characters
+      --  and its nul too, each given by its position, as an element of an array of wide characters is. (Until
+      --  2026-12-18 such an array was left out, with a warning.)
+      --
+      --  The core holds the text of the literal as UTF-8: the bytes of a character which the source holds so, and of
+      --  a universal character name. A hexadecimal escape of more than a byte it holds as the universal character
+      --  name of its number, of eight digits, with its backslash (a local change to the scanner). A byte which
+      --  begins no character of UTF-8 is an escape of that number. A character beyond the 65,536 of UTF-16 is the
+      --  two of its surrogate pair there; in a 'wchar_t' it is one which Ada cannot state, and the array is left out.
+      --
+      declare
+         the_Text  : constant String  := Attribute (the_Node, "stringval");
+         is_UTF_16 : constant Boolean := to_String (the_Element.less_its_Typedefs.Name) = "char16_t";
+         Index     :          Natural := the_Text'First;
+
+         procedure add_Position (Position : in Long_Long_Integer)
+         is
+            its_Value : constant String := wide_Value (Self, the_Text => ada.Strings.fixed.Trim (Position'Image, ada.Strings.Left),
+                                                             of_Type  => the_Element);
+         begin
+            if its_Value = ""
+            then
+               raise Constraint_Error;     -- A character which Ada cannot state.
+            end if;
+
+            add (its_Value);
+         end add_Position;
+
+      begin
+         while Index <= the_Text'Last
+         loop
+            declare
+               Lead     : constant Natural   := Character'Pos (the_Text (Index));
+               Bytes    : constant Natural   := (if    Lead >= 16#F0# then 4
+                                                 elsif Lead >= 16#E0# then 3
+                                                 elsif Lead >= 16#C0# then 2
+                                                 else                      1);
+               Length   :          Positive          := 1;
+               Position :          Long_Long_Integer := Long_Long_Integer (Lead);
+            begin
+               if         the_Text (Index) = '\'
+                 and then Index + 9 <= the_Text'Last
+                 and then the_Text (Index + 1) = 'U'
+                 and then (for all Each of the_Text (Index + 2 .. Index + 9) => Each in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F')
+               then
+                  Position := Long_Long_Integer'Value ("16#" & the_Text (Index + 2 .. Index + 9) & "#");
+                  Length   := 10;
+
+               elsif      Bytes > 1
+                 and then Index + Bytes - 1 <= the_Text'Last
+                 and then (for all Each of the_Text (Index + 1 .. Index + Bytes - 1) => Character'Pos (Each) in 16#80# .. 16#BF#)
+               then
+                  Position := Long_Long_Integer (Lead - (case Bytes is
+                                                            when 2      => 16#C0#,
+                                                            when 3      => 16#E0#,
+                                                            when others => 16#F0#));
+
+                  for Each of the_Text (Index + 1 .. Index + Bytes - 1)
+                  loop
+                     Position := Position * 64 + (Character'Pos (Each) - 16#80#);
+                  end loop;
+
+                  Length := Bytes;
+               end if;
+
+               if         is_UTF_16
+                 and then Position > 16#FFFF#
+               then
+                  add_Position (16#D800# + (Position - 16#1_0000#) /   16#400#);
+                  add_Position (16#DC00# + (Position - 16#1_0000#) mod 16#400#);
+               else
+                  add_Position (Position);
+               end if;
+
+               Index := Index + Length;
+            end;
+         end loop;
+
+         if        Bound = -1             -- As for a narrow string, above.
+           or else Count /= Bound + 1
+         then
+            add_Position (0);
+         end if;
+      end;
    else
       return braced_Aggregate (value_Text, Dimension => 1);
    end if;
