@@ -5876,11 +5876,19 @@ is
 
 
 
-   function names_its_Friend (the_Class : in Node_Pointer;   the_Other : in Node_Pointer) return Boolean
+   function names_its_Friend (the_Class : in Node_Pointer;   the_Other : in Node_Pointer;
+                                                             as_Type   : in SwigType_Pointer := null;
+                                                             in_Scope  : in Symtab_Pointer   := null) return Boolean
    --
    --  Whether the class names the other class its friend ('friend struct Keeper;', which the parser notes on the
    --  class as it passes over the declaration), or a class which the other is nested in: a friend, and a class
    --  within one, may use what is not public.
+   --
+   --  A friend which is a parameter of a template ('template <class T> class Made { Made ();  friend T; };') is the
+   --  class which the instance gives for that parameter: the argument of its place, in the name of the instance,
+   --  or in the type by which the class is held where the template has no instance of its own ('as_Type', which is
+   --  written in the scope 'in_Scope': 'Made<Maker>'). (Until 2026-12-18 such a friend was the name of no class,
+   --  so 'struct Maker { Made<Maker> m; };' had no constructor, where C++ gives it one.)
    --
    --  A name with no scope is that of a class of the innermost namespace which the class is declared in, or of a
    --  class which it is nested in, and of no scope beyond, as C++ has it: 'friend struct Spacer;' in a class of the
@@ -5949,6 +5957,53 @@ is
          return Found;
       end Named;
 
+
+      function Argument_named (the_Name : in String) return Node_Pointer
+      --
+      --  The class which the instance gives for the parameter of that name of its template, or null: where the name
+      --  is that of no parameter, where nothing says which instance the class is, and where the argument is no class.
+      --
+      is
+         use type SwigType_Pointer;
+
+         the_Template  : constant Node_Pointer     := (if get_Attribute (the_Class, "template") /= null
+                                                       then Node_Pointer (get_Attribute (the_Class, "template"))
+                                                       else the_Class);
+         the_Instance  : constant SwigType_Pointer := (if as_Type /= null
+                                                       then as_Type
+                                                       else SwigType_Pointer (get_Attribute (the_Class, "name")));
+         its_Scope     : constant Symtab_Pointer   := (if in_Scope /= null
+                                                       then in_Scope
+                                                       else Symtab_Pointer (get_Attribute (the_Class, "sym:symtab")));
+         the_Parameter :          Node_Pointer     := get_Attribute (the_Template, "templateparms");
+         Arguments     :          doh_List;
+         Place         :          C.int            := 0;
+      begin
+         while the_Parameter /= null
+         loop
+            if Attribute (the_Parameter, "name") = the_Name
+            then
+               if        the_Instance = null
+                 or else SwigType_istemplate (the_Instance) = 0
+               then
+                  return null;
+               end if;
+
+               Arguments := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (the_Instance))));
+
+               return (if         Arguments /= null
+                         and then DohLen (Arguments) > Place
+                       then what_it_stands_for (SwigType_Pointer (DohGetitem (Arguments, Place)), its_Scope).Node
+                       else null);
+            end if;
+
+            Place         := Place + 1;
+            the_Parameter := next_Sibling (the_Parameter);
+         end loop;
+
+         return null;
+      end Argument_named;
+
    begin
       if        the_Friends = null
         or else the_Other   = null
@@ -5959,7 +6014,9 @@ is
       for i in 1 .. DohLen (the_Friends)
       loop
          declare
-            the_Friend : constant Node_Pointer := Named (+DohGetitem (the_Friends, i - 1));
+            the_Name   : constant String       := +DohGetitem (the_Friends, i - 1);
+            Argument   : constant Node_Pointer := Argument_named (the_Name);
+            the_Friend : constant Node_Pointer := (if Argument /= null then Argument else Named (the_Name));
             its_Scope  : constant Symtab_Pointer := (if the_Friend = null then null
                                                      else Symtab_Pointer (get_Attribute (the_Friend, "symtab")));
             the_Scope  :          Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Other, "symtab"));
@@ -6014,7 +6071,9 @@ is
 
    function is_made_with_no_Argument (the_Class : in Node_Pointer;   as_a_Base : in Boolean;
                                                                       Depth     : in Positive;
-                                                                      held_by   : in Node_Pointer) return Boolean
+                                                                      held_by   : in Node_Pointer;
+                                                                      as_Type   : in SwigType_Pointer := null;
+                                                                      in_Scope  : in Symtab_Pointer   := null) return Boolean
    --
    --  Whether the class which holds an object of this class ('held_by'), as a member or as a base ('as_a_Base'), can
    --  make it with no argument, as its own default constructor must:
@@ -6028,8 +6087,9 @@ is
    --
    --  (Until 2026-12-18 a friend was not known, as the parser kept none: 'class Kept { Kept ();  friend struct
    --  Keeper; };  struct Keeper { Kept k; };' gave 'Keeper' no constructor, where C++ gives it one.) A friend which
-   --  is a parameter of a template ('friend T;') is not known. Of a template with no instance the constructors are
-   --  asked, which do not depend on its arguments, and not what it holds, which may.
+   --  is a parameter of a template ('friend T;') is the argument of the type by which the class is held ('as_Type',
+   --  written in 'in_Scope'). Of a template with no instance the constructors are asked, which do not depend on its
+   --  arguments, and not what it holds, which may.
    --
    --  A class whose destructor is deleted is not made by what holds it either, whatever its constructors are: the
    --  constructor of the holder would have to destroy it where a later part of the holder fails.
@@ -6050,7 +6110,7 @@ is
             if        Attribute (Declared.the_Default, "value") = "delete"
               or else not (        the_Access in "public" | ""
                            or else (as_a_Base and then the_Access = "protected")
-                           or else names_its_Friend (the_Class, held_by))
+                           or else names_its_Friend (the_Class, held_by, as_Type, in_Scope))
             then
                return False;
             end if;
@@ -6208,7 +6268,9 @@ is
          return          Stood.Node /= null
                 and then Stood.Node /= the_Class
                 and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1     -- Which is as the standard has it, not as a library file declares it for the tool.
-                and then not is_made_with_no_Argument (Stood.Node, as_a_Base, Depth + 1, held_by => the_Class);
+                and then not is_made_with_no_Argument (Stood.Node, as_a_Base, Depth + 1, held_by  => the_Class,
+                                                                                         as_Type  => Stood.the_Type,
+                                                                                         in_Scope => Stood.Scope);
       end is_not_Made;
 
 
