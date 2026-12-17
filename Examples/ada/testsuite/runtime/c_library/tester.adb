@@ -23,6 +23,7 @@ with
      c_library.ordered,
      c_library.several,
      c_library.fmt_set,
+     c_library.toned,
      c_library.reel,
      c_library.reel_s,
      c_library.vault,
@@ -749,6 +750,38 @@ begin
       check (fmt_visit (Callbacks.weigh_it'Access, the_Formats (0)'unchecked_Access, 3) = 2 * 21,
                                                                    "and C gives a function of Ada a pointer to each");
    end pointers_to_an_Enumeration_with_no_Tag;
+
+   an_Enumeration_with_no_Tag_and_several_Names :
+   declare
+      the_Tone  : aliased Tone       := TONE_LOW;
+      the_Other : aliased Tone_too   := TONE_HIGH;
+      the_Pitch : aliased Pitch      := PITCH_SHARP;
+      the_Grain : aliased Grain      := GRAIN_COARSE;
+      the_Toned : aliased toned.Item := (first       => TONE_HIGH,
+                                         second      => TONE_LOW,
+                                         place       => the_Tone'unchecked_Access,
+                                         pair        => [TONE_LOW, TONE_HIGH],
+                                         pitch       => PITCH_FLAT,
+                                         pitch_place => the_Pitch'unchecked_Access);
+   begin
+      --  'typedef enum { ... } Tone, Tone_too, *Tone_at, Tone_pair [2];' is named after the first name which declares
+      --  the enumeration itself, and each other name is a typedef of that one. (Until 2026-12-18 each further name
+      --  was a typedef of a name which nothing declares: a structure which is not shown, and the wrapper of
+      --  'tone_both' did not compile. An enumeration whose first name is a pointer was named after that pointer.)
+      --
+      check (tone_both (the_Tone'unchecked_Access, the_Other'unchecked_Access) = 25,
+                                                                   "a second name of an enumeration with no tag is the enumeration, and a pointer to one is taken");
+      check (         tone_raised (TONE_LOW)  = TONE_HIGH
+             and then tone_raised (the_Other) = TONE_LOW,          "one is taken and returned by its second name");
+      check (tone_through (the_Tone'unchecked_Access) = 2,         "a further name which is a pointer is a pointer to one");
+      check (pitch_through (the_Pitch'unchecked_Access, PITCH_FLAT) = 73,
+                                                                   "one whose first name is a pointer is named after the name which declares the enumeration");
+      check (grain_through (the_Grain'unchecked_Access, GRAIN_FINE, GRAIN_COARSE) = 616,
+                                                                   "and so is one with a tag, which is known by its tag too");
+      check (solo_through (solo_given) = 8,                        "one which no name declares has none, and a pointer to one is returned and taken");
+      check (toned_sum (the_Toned'unchecked_Access) = 5 + 2 + 2 + 5 + 3 + 7,
+                                                                   "and a structure holds each of them where C has it");
+   end an_Enumeration_with_no_Tag_and_several_Names;
 
    packed_Structures :
    declare

@@ -10,6 +10,7 @@ with
      constants.Far_user,
      constants.Far_seer,
      constants.Tagless_holder,
+     constants.Octave_holder,
      constants.Pointers,
 
      Seers,
@@ -655,6 +656,38 @@ begin
       Tagless_holder.destruct_0 (the_Holder);
       Tagless_holder.destruct_0 (Tagless_holder.Item (the_Weigher));
    end pointers_and_references_to_an_Enumeration_with_no_Tag;
+
+   an_Enumeration_with_no_Tag_and_several_Names :
+   declare
+      use constants.Pointers;
+      use type Octave_holder.Pedal;
+
+      One        : aliased Octave                  := octave_low;
+      Other      : aliased Octave_too              := octave_high;
+      the_Chord  : aliased Chord                   := chord_major;
+      a_Chord    : aliased Chord_too               := chord_minor;
+      the_Pedal  : aliased Octave_holder.Pedal_too := Octave_holder.pedal_loud;
+      the_Holder : aliased Octave_holder.Item      := Octave_holder.construct;
+   begin
+      --  'typedef enum { ... } Octave, Octave_too, *Octave_at;' is named after the first name which declares the
+      --  enumeration itself, and each other name is a typedef of that one. (Until 2026-12-18 each further name was
+      --  a typedef of a name which nothing declares, and the wrapper of 'octave_both' did not compile.)
+      --
+      check (octave_both (One'unchecked_Access, Other'unchecked_Access, One'unchecked_Access) = 252,
+                                                             "a second name of an enumeration with no tag is the enumeration: a pointer and a reference to one are taken");
+      check (         octave_raised (octave_low) = octave_high
+             and then octave_raised (Other)      = octave_low,
+                                                             "one is taken and returned by its second name");
+      check (chord_both (the_Chord'unchecked_Access, a_Chord'unchecked_Access) = 83,
+                                                             "one of a namespace, whose first name is a pointer, is named after the name which declares it");
+      check (         the_Holder.pedal  = Octave_holder.pedal_soft
+             and then the_Holder.other  = Octave_holder.pedal_loud
+             and then the_Holder.octave = octave_high,       "a class has members of one which it declares, by either name");
+      check (Octave_holder.pressed (the_Holder, the_Pedal'unchecked_Access, a_Chord'unchecked_Access) = 4 + 6 + 6 + 3 + 5,
+                                                             "and a member function takes a pointer and a reference to them");
+
+      Octave_holder.destruct_0 (the_Holder);
+   end an_Enumeration_with_no_Tag_and_several_Names;
 
    --  A number whose digits a single quote separates. (Until 2026-12-18 the quote was taken for the start of a
    --  character constant, which has no end: an error which ended the run.)

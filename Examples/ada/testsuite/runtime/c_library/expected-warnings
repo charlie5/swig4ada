@@ -1,11 +1,11 @@
 example.h:82: Warning 863: Unable to evaluate the value 'sizeof(struct sealed)' of the enumeration literal 'BLOCK'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it is not known.
 example.h:82: Warning 863: Unable to evaluate the value 'INT_MAX' of the enumeration literal 'LIMIT'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it is not known.
-example.h:687: Warning 861: Unable to bind the variable 'kw_per_thread', of which each thread has its own ('thread_local'): it has no one address which Ada can import.
+example.h:711: Warning 861: Unable to bind the variable 'kw_per_thread', of which each thread has its own ('thread_local'): it has no one address which Ada can import.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
 example.h:164: Warning 861: Unable to bind the type 'va_list', which is not known.
-example.h:688: Warning 861: Unable to bind the type 'unsigned __int128', which is not known.
-example.h:688: Warning 861: Unable to bind the function 'kw_huge', as its result type 'unsigned __int128' is not known.
+example.h:712: Warning 861: Unable to bind the type 'unsigned __int128', which is not known.
+example.h:712: Warning 861: Unable to bind the function 'kw_huge', as its result type 'unsigned __int128' is not known.
 example.h:294: Warning 861: Unable to bind the function 'vault_copy', as its result type 'vault_s' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:164: Warning 861: Unable to bind the function 'sum_list', as the type 'va_list' of its parameter 'list' is not known.
 example.i:31: Warning 862: The member 'hidden' of class 'Info' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.

@@ -504,6 +504,30 @@ static int        fmt_visit     (int (*visit) (const Fmt* each), const Fmt* form
 }
 
 
+/* An enumeration which has no tag and more names than one. It is named after the first of them which declares the
+   enumeration itself, and each other is a typedef of that name, or of a pointer to one or an array of them. (Until
+   2026-12-18 the parser named it after its first declarator, whatever that declares, and left each further one a
+   typedef of a name which nothing declares, as upstream does: 'Tone_too' was a structure which is not shown, the
+   wrapper of 'tone_both' did not compile, and 'Pitch_at', a pointer, was bound as the enumeration, with 'Pitch' a
+   structure. One with a tag was known by the name of its first declarator, 'Grain_at'.) */
+
+typedef enum { TONE_LOW = 2, TONE_HIGH = 5 }            Tone, Tone_too, *Tone_at, Tone_pair [2];
+typedef enum { PITCH_FLAT = 3, PITCH_SHARP = 7 }        *Pitch_at, Pitch;                 /* The first is a pointer. */
+typedef enum grain { GRAIN_FINE = 1, GRAIN_COARSE = 6 } *Grain_at, Grain;                 /* One with a tag. */
+typedef enum { SOLO_FIRST = 4, SOLO_LAST = 8 }          *Solo_at;                         /* No name declares the enumeration: it has none. */
+
+struct toned { Tone first;   Tone_too second;   Tone_at place;   Tone_pair pair;   Pitch pitch;   Pitch_at pitch_place; };
+
+static int        tone_both     (const Tone* one, const Tone_too* other)      { return (int) *one * 10 + (int) *other; }
+static Tone_too   tone_raised   (Tone_too given)                              { return given == TONE_LOW ? TONE_HIGH : TONE_LOW; }
+static int        tone_through  (Tone_at place)                               { return (int) *place; }
+static int        pitch_through (Pitch_at place, Pitch other)                 { return (int) *place * 10 + (int) other; }
+static int        grain_through (Grain_at place, Grain other, enum grain third)   { return (int) *place * 100 + (int) other * 10 + (int) third; }
+static Solo_at    solo_given    (void)                                        { static int held = SOLO_LAST;   return (Solo_at) &held; }
+static int        solo_through  (Solo_at place)                               { return (int) *place; }
+static int        toned_sum     (const struct toned* t)                       { return (int) t->first + (int) t->second + (int) *t->place + (int) t->pair [1] + (int) t->pitch + (int) *t->pitch_place; }
+
+
 /* Structures which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on
    each structure the packing that holds at its closing brace, and the record is laid out as GCC packs the structure:
    no member is aligned to more than the packing. (Until 2026-12-18 the core handed no such pragma on, and the record

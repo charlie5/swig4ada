@@ -630,6 +630,30 @@ inline int                  tagless_visit       (tagless_callback visit, const T
 }
 
 
+/* An enumeration which has no tag and more names than one: it is named after the first of them which declares the
+   enumeration itself, and each other is a typedef of that name, or of a pointer to one. (Until 2026-12-18 each further
+   name was a typedef of a name which nothing declares, as upstream has it: a structure which is not shown, and the
+   wrapper of 'octave_both' and of 'chord_both' did not compile. 'Chord_at', a pointer, was bound as the enumeration.) */
+
+typedef enum                                     { octave_low = 2,    octave_high = 5 } Octave, Octave_too, *Octave_at;
+namespace sized            { typedef enum        { chord_minor = 3,   chord_major = 8 } *Chord_at, Chord, Chord_too; }     /* The first is a pointer. */
+
+struct Octave_holder
+{
+  typedef enum { pedal_soft = 4, pedal_loud = 6 } Pedal, Pedal_too;
+
+  Pedal             pedal  = pedal_soft;
+  Pedal_too         other  = pedal_loud;
+  Octave_too        octave = octave_high;
+
+  int               pressed (const Pedal_too* p, const sized::Chord_too& c) const   { return (int) pedal + (int) other + (int) *p + (int) c + (int) octave; }
+};
+
+inline int                  octave_both         (const Octave* one, const Octave_too& other, Octave_at place)   { return (int) *one * 100 + (int) other * 10 + (int) *place; }
+inline Octave_too           octave_raised       (Octave_too given)                                { return given == octave_low ? octave_high : octave_low; }
+inline int                  chord_both          (sized::Chord_at place, const sized::Chord_too* other)   { return (int) *place * 10 + (int) *other; }
+
+
 // A number whose digits a single quote separates (C++14: 1'000'000). Until 2026-12-18 the quote was taken for the start
 // of a character constant, which has no end: an error which ended the run. A character constant beside one is still one.
 

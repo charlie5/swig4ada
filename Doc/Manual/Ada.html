@@ -921,6 +921,11 @@ A literal with no value which is beyond the type of the one before it (<tt>enum 
 SWIG has the choice of GCC.
 A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t;</tt> is
 <tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
+An enumeration which has no tag is named after the first name which its typedef gives the
+enumeration itself, and each other name is a subtype of it, or a pointer to one:
+<tt>typedef enum { low, high } Tone, Tone_too, *Tone_at;</tt> is <tt>type Tone</tt>,
+<tt>subtype Tone_too is Tone;</tt> and a pointer type, and
+<tt>typedef enum { flat, sharp } *Pitch_at, Pitch;</tt> is <tt>type Pitch</tt>.
 A typedef of a number is a subtype likewise, whether or not it is constant (<tt>typedef const
 int fixed_t;</tt>), with a pointer and an array type of its own.
 </p>
