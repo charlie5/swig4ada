@@ -3072,6 +3072,28 @@ is
                   with_the_pointer_Package (through_a_limited_View (each_Subprogram, each_Subprogram.return_Type));
                end if;
             end loop;
+
+            --  So is that of a class which a pointer to a function of this package returns a pointer to: its profile is
+            --  written as that of a function is ('typedef Rec* (*Proc) (Rec*, int);', where 'Rec' holds a 'Proc'
+            --  within a member, and so is had through a limited view). (Until 2026-12-18 it was not asked of, and the
+            --  spec of the pointer to a function did not compile: '"Rec_Pointer" not declared in "m"'.)
+            --
+            for each_Type of all_Types
+            loop
+               if each_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
+               then
+                  declare
+                     the_Profile : constant ada_Subprogram.view
+                       := ada_Type.elementary.an_access.to_subProgram.view (each_Type).accessed_subProgram;
+                  begin
+                     if         the_Profile /= null
+                       and then the_Profile.is_Function
+                     then
+                        with_the_pointer_Package (through_a_limited_View (the_Profile, the_Profile.return_Type));
+                     end if;
+                  end;
+               end if;
+            end loop;
          end;
 
          if         the_Context.Withs (the_ada_Lang.Package_swig_std_strings)
