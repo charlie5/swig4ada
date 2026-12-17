@@ -558,6 +558,30 @@ static int  arr_deep_sum   (const struct arr_deep* d)   { return d->outer [0].in
 static int  arr_size_of    (int which)                  { return which == 1 ? (int) sizeof (struct arr_pairs) : which == 2 ? (int) sizeof (union arr_grid) : (int) sizeof (struct arr_deep); }
 
 
+/* An enumeration with a tag which a structure declares. In C a structure is no scope: the enumeration is of the file,
+   and is named by its tag alone outside that structure. (Until 2026-12-18 it was known within its structure alone: a
+   member of another structure was left out, with warnings 861 and 862, a function which took one was not bound, and
+   a typedef of one was a structure of which nothing is known.) */
+
+struct etag_owner  { enum etag_level { ETAG_LOW = 2, ETAG_HIGH = 1000 } level;   char mark; };
+struct etag_user   { enum etag_level level;   int after; };                                                    /* Of 8. */
+struct etag_row    { enum etag_level cells [3];   enum etag_level* at; };                                       /* Of 24. */
+union  etag_either { enum etag_side { ESIDE_LEFT = 3, ESIDE_RIGHT } side;   long whole; };                       /* One which a union declares. */
+struct etag_deep   { struct { enum etag_buried { EBURIED_ONE = 5, EBURIED_TWO } b;   int v; } s;   int w; };     /* And a structure with no name. */
+typedef enum etag_level etag_level;                                                                            /* The usual second name. */
+typedef enum etag_side  Etag_side_too;
+struct etag_named  { etag_level first;   Etag_side_too second;   enum etag_buried third;   char c; };            /* Of 16. */
+
+static enum etag_level etag_level_next (enum etag_level l)           { return l == ETAG_LOW ? ETAG_HIGH : ETAG_LOW; }
+static etag_level      etag_level_of   (const struct etag_user* u)   { return u->level; }
+static void           etag_row_fill   (struct etag_row* r, enum etag_level l)   { r->cells [0] = l;   r->cells [1] = ETAG_LOW;   r->cells [2] = l;   r->at = &r->cells [1]; }
+static int            etag_row_sum    (const struct etag_row* r)    { return (int) r->cells [0] + (int) r->cells [1] + (int) r->cells [2] + (int) *r->at; }
+static enum etag_side  etag_side_other (enum etag_side s)            { return s == ESIDE_LEFT ? ESIDE_RIGHT : ESIDE_LEFT; }
+static void           etag_named_fill (struct etag_named* n)        { n->first = ETAG_HIGH;   n->second = ESIDE_RIGHT;   n->third = EBURIED_TWO;   n->c = 'n'; }
+static int            etag_named_sum  (const struct etag_named* n)  { return (int) n->first + (int) n->second + (int) n->third + n->c; }
+static int            etag_size_of    (int which)                  { return which == 1 ? (int) sizeof (struct etag_user) : which == 2 ? (int) sizeof (struct etag_row) : (int) sizeof (struct etag_named); }
+
+
 /* An enumeration which an attribute packs is of the smallest integer type that holds its literals: with a sign where
    one is less than nought, and with none otherwise. (Until 2026-12-18 the attribute was not read of an enumeration,
    which was bound as of the size of an 'int': a structure which held one failed its check of layout, and a function

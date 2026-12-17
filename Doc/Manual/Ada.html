@@ -1420,6 +1420,10 @@ later of the two is given a suffix (<tt>Ratio</tt> and <tt>Ratio_2</tt>); so are
 typedefs of an array, or of a pointer to a function.
 A function which takes a type that the interface file does not declare is left out, with
 warning 861, though a class has declared a type of its name: that type is not it.
+In C a structure is no scope, so an enumeration which one declares is named by its tag
+alone outside it (<tt>struct with_tag { enum tagging { A, B } t; };  struct row { enum tagging t; };</tt>):
+it is declared in the package of its structure (<tt>with_tag.tagging</tt>), and is the
+type of the member of <tt>row</tt>.
 </p>
 
 <p>

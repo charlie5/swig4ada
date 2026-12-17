@@ -34,6 +34,12 @@ with
      c_library.arr_pairs,
      c_library.arr_grid,
      c_library.arr_deep,
+     c_library.etag_owner,
+     c_library.etag_user,
+     c_library.etag_row,
+     c_library.etag_either,
+     c_library.etag_deep_s,
+     c_library.etag_named,
      c_library.al_loose,
      c_library.al_wide,
      c_library.al_too,
@@ -859,6 +865,44 @@ begin
       check (arr_deep_sum (the_Deep'unchecked_Access) = 1 + 2 + Character'Pos ('a') + 3 + 50 + Character'Pos ('b') + Character'Pos ('z'),
                                                                    "which C reads");
    end Arrays_of_a_Structure_with_no_Name;
+
+   --  An enumeration with a tag which a structure declares is of the file, in C, and is named by its tag alone outside
+   --  that structure. (Until 2026-12-18 it was known within its structure alone: a member of another structure was left
+   --  out, a function which took one was not bound, and a typedef of one was a structure of which nothing is known.)
+   --
+   Enumerations_which_a_Structure_declares :
+   declare
+      use type etag_owner.etag_level, etag_either.etag_side, etag_deep_s.etag_buried;
+
+      the_User  : aliased etag_user .Item := (level => etag_owner.ETAG_HIGH, after => 7);
+      the_Row   : aliased etag_row  .Item;
+      the_Named : aliased etag_named.Item;
+   begin
+      check (    etag_user.Item'Object_Size / 8 = Integer (etag_size_of (1)) and etag_size_of (1) = 8
+             and etag_level_of (the_User'unchecked_Access) = etag_owner.ETAG_HIGH,
+                                                                   "a member of an enumeration which another structure declares is a component, which C reads");
+      check (    etag_level_next (etag_owner.ETAG_LOW)  = etag_owner.ETAG_HIGH
+             and etag_level_next (etag_owner.ETAG_HIGH) = etag_owner.ETAG_LOW,
+                                                                   "a function takes one and gives one");
+
+      etag_row_fill (the_Row'unchecked_Access, etag_owner.ETAG_HIGH);
+      check (    etag_row.Item'Object_Size / 8 = Integer (etag_size_of (2)) and etag_size_of (2) = 24
+             and the_Row.cells (0) = etag_owner.ETAG_HIGH and the_Row.cells (1) = etag_owner.ETAG_LOW
+             and the_Row.the_at.all = etag_owner.ETAG_LOW
+             and etag_row_sum (the_Row'unchecked_Access) = 1000 + 2 + 1000 + 2,
+                                                                   "so are an array of them and a pointer to one");
+      check (etag_side_other (etag_either.ESIDE_LEFT) = etag_either.ESIDE_RIGHT,
+                                                                   "one which a union declares is known too");
+
+      etag_named_fill (the_Named'unchecked_Access);
+      check (    etag_named.Item'Object_Size / 8 = Integer (etag_size_of (3)) and etag_size_of (3) = 16
+             and the_Named.first = etag_owner.ETAG_HIGH and the_Named.second = etag_either.ESIDE_RIGHT
+             and the_Named.third = etag_deep_s.EBURIED_TWO,
+                                                                   "and so is one by a typedef of it, and one which a structure with no name declares");
+      the_Named.third := etag_deep_s.EBURIED_ONE;
+      check (etag_named_sum (the_Named'unchecked_Access) = 1000 + 4 + 5 + Character'Pos ('n'),
+                                                                   "which C reads");
+   end Enumerations_which_a_Structure_declares;
 
    --  An enumeration which an attribute packs is of the smallest integer type which holds its literals. (Until
    --  2026-12-18 the attribute was not read of an enumeration, which was of the size of an 'int': the wrapper of a
