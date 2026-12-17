@@ -1360,11 +1360,14 @@ is
             --  an enumeration and for a constant member of a class ('staticMemberVariableHandler'), and the variable
             --  is imported as that. (Until 2026-12-18 it was left out too, with warning 861.)
             --
+            --  It is not asked whether the parser kept a value: a constant of C++ which is not 'extern' has one, and
+            --  one which is written with braces and no equals sign ('const int size {3};') is given none by the
+            --  parser, which passes over the braces.
+            --
             if         not has_a_Value
               and then has_no_Symbol
             then
                if         is_Constant
-                 and then value_Text /= ""
                  and then new_Variable.array_Bounds.is_Empty
                  and then not new_Variable.is_Pointer
                  and then not is_Pointer
@@ -1380,11 +1383,16 @@ is
                      use type swig_Module.swig_Module_view;
 
                      its_Symbol : constant String := to_String (wrapper_Symbol (Self, "ada_constant_" & full_Name));
+
+                     --  As C++ writes it: the name of an instance of a variable template has its arguments in the
+                     --  form of the core ('Addable<(int)>'), which is no name to C++ where an argument is a type.
+                     --
+                     cpp_Name   : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name"))));
                   begin
                      if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
                      then
-                        print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" { extern const decltype (" & full_Name & ") " & its_Symbol
-                                                            & " = " & full_Name & "; }" & NL & NL);
+                        print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" { extern const decltype (" & cpp_Name & ") " & its_Symbol
+                                                            & " = " & cpp_Name & "; }" & NL & NL);
                      end if;
 
                      new_Variable.link_Symbol := +its_Symbol;
@@ -3576,8 +3584,13 @@ is
             --  which needs that symbol. (Until 2026-12-18 it was imported by its own symbol, so that a program which
             --  read one did not link, where nothing else of the library made C++ give the symbol.)
             --
+            --  One which is 'constexpr' has its value in its class though the parser kept none, as it keeps none of
+            --  a value which is written with braces and no equals sign ('static constexpr int depth {4};'). Any other
+            --  with no value there is declared alone, and has its definition, and its symbol, elsewhere.
+            --
             if         is_Constant
-              and then value_Text /= ""
+              and then (        value_Text /= ""
+                        or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0)
               and then new_Variable.array_Bounds.is_Empty
               and then not new_Variable.is_Pointer
               and then not new_Variable.is_class_Pointer
