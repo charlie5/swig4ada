@@ -43,5 +43,7 @@ int Arena::lined   = 0;
 
 %include "example.h"
 
+%extend Spanned { int reach () { return 20 + $self->width; } }     // A function of the name of a virtual one of its base, which it hides.
+
 %template (Crated_int) Crated<int>;
 %template (Weighed_int) Weighed<int>;

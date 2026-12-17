@@ -73,6 +73,10 @@ with
      virtual_classes.Retuned,
      virtual_classes.Girded,
      virtual_classes.Belted,
+     virtual_classes.Probed,
+     virtual_classes.Masked,
+     virtual_classes.Unmasked,
+     virtual_classes.Spanned,
      virtual_classes.Anchored,
      virtual_classes.Berthed,
      virtual_classes.Berthed.Guards,
@@ -908,6 +912,28 @@ begin
              and then girth_of (the_Belted'unchecked_Access)            = 1,
                                                              "a function which is not virtual, of the name of a primitive, is prefixed, and one with no object keeps its name");
    end Functions_which_differ_by_Case_from_a_Primitive_that_their_Class_inherits;
+
+   Functions_which_hide_a_Primitive_that_their_Class_inherits :     -- Each is prefixed, and both are called by their names.
+   declare
+      the_Masked   : aliased Masked  .Item := Masked  .construct;     -- 'probe () const', beside the 'probe' of 'Probed'.
+      the_Unmasked : aliased Unmasked.Item := Unmasked.construct;     -- Which overrides the virtual one, past it.
+      the_Spanned  : aliased Spanned .Item := Spanned .construct;     -- To which the interface file adds 'reach'.
+   begin
+      check (         Masked.the_probe (the_Masked'Access)              = 2
+             and then Masked.probe     (the_Masked'Access)              = 1
+             and then probe_of (the_Masked'unchecked_Access)            = 1,
+                                                             "a function which hides a primitive which its class inherits is prefixed, and each is called by its name");
+      check (         Unmasked.probe (the_Unmasked'Access)              = 3
+             and then Probed.Item'Class (the_Unmasked).probe            = 3
+             and then probe_of (the_Unmasked'unchecked_Access)          = 3,
+                                                             "a class below it overrides the primitive, past the function which hides it");
+      check (         Masked.the_probe (Masked.Item'Class (the_Unmasked)'Access) = 2,
+                                                             "and the function which hides it is called for an object of that class");
+      check (         Spanned.the_reach (the_Spanned'Access)            = 24
+             and then Spanned.reach     (the_Spanned'Access)            = 10
+             and then reach_of (the_Spanned'unchecked_Access)           = 10,
+                                                             "and so is one which the interface file adds to a class");
+   end Functions_which_hide_a_Primitive_that_their_Class_inherits;
 
    Destructors_below_one_which_is_not_handed_on :     -- Each overrides the places which its type inherits, and is called by its name.
    declare

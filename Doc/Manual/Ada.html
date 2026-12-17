@@ -398,6 +398,10 @@ A function of the class-wide type which has the name of a virtual function that 
 inherits, but for its case, and the same parameters, is prefixed (<tt>the_Peek</tt>, beside
 the <tt>peek</tt> of a base class): Ada could not tell a call of one from a call of the
 other, and the virtual function keeps its name, by which a type of Ada overrides it.
+So is a function of the very name which hides the virtual one and does not override it:
+<tt>int probe () const;</tt>, in a class whose base has <tt>virtual int probe ();</tt>, is
+<tt>the_probe</tt>, and so is a function which <tt>%extend</tt> adds to a class whose base
+has a virtual function of its name.
 Two literals of one enumeration which differ by case alone (<tt>J</tt> and <tt>j</tt>) are
 told apart as functions are, the later one prefixed (<tt>the_j</tt>), and so is a literal
 which has the name of the package of a class that is declared ahead of its enumeration.

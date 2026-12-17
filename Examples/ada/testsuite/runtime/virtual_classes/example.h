@@ -1005,6 +1005,39 @@ public:
 inline int girth_of (Girded* g)               { return g->girth (); }
 
 
+/* A function which hides a virtual one that its class inherits, and does not override it, has the very name of the
+   primitive and its parameters, and is prefixed likewise: one which differs by 'const', and one which the interface
+   file adds to the class. (Until 2026-12-18 it kept its name, and GNAT refused a call of either as ambiguous. A
+   function of a class below, which overrides the virtual one past the one which hides it, was taken to override
+   that one, which it does not.) */
+
+class Probed {
+public:
+  virtual ~Probed ()                          {}
+  virtual int    probe ()                     { return 1; }
+  virtual int    reach ()                     { return 10; }
+};
+
+class Masked : public Probed {                /* Whose 'probe' is constant: another function, which hides that of the base. */
+public:
+  int            probe () const               { return 2; }
+};
+
+class Unmasked : public Masked {              /* Which overrides the virtual one, past the function which hides it. */
+public:
+  int            probe () override            { return 3; }
+};
+
+class Spanned : public Probed {               /* To which the interface file adds a 'reach'. */
+public:
+  int            width;
+  Spanned () : width (4)                      {}
+};
+
+inline int probe_of (Probed* p)               { return p->probe (); }
+inline int reach_of (Probed* p)               { return p->reach (); }
+
+
 /* The destructor of a class is virtual where that of a base class is, whatever the class declares and whatever the
    access of its own. A class whose destructor is not handed on (it is not public, or is ignored) has the two places
    which its type inherits, and the destructor of a class below it overrides them. (Until 2026-12-12 that one was
