@@ -1367,17 +1367,23 @@ is
             if         not has_a_Value
               and then has_no_Symbol
             then
+               --  So has a constant pointer to a wide string ('const wchar_t* const name = L"abc";'), which Ada has no
+               --  literal for: it points to the characters which the wrapper has of the literal. (Until 2026-12-18
+               --  it was left out too. One to a narrow string is given its text, above.)
+               --
                if         is_Constant
                  and then new_Variable.array_Bounds.is_Empty
-                 and then not new_Variable.is_Pointer
-                 and then not is_Pointer
                  and then ada.Strings.fixed.Index (Storage, "thread_local") = 0
-                 and then (        new_Variable.my_Type.is_an_Integer
-                           or else new_Variable.my_Type.is_a_Truth
-                           or else new_Variable.my_Type.is_a_Character
-                           or else new_Variable.my_Type.is_a_wide_Character
-                           or else new_Variable.my_Type.is_a_Real
-                           or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum))
+                 and then (        (         not new_Variable.is_Pointer
+                                    and then not is_Pointer
+                                    and then (        new_Variable.my_Type.is_an_Integer
+                                              or else new_Variable.my_Type.is_a_Truth
+                                              or else new_Variable.my_Type.is_a_Character
+                                              or else new_Variable.my_Type.is_a_wide_Character
+                                              or else new_Variable.my_Type.is_a_Real
+                                              or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)))
+                           or else (         new_Variable.my_Type.wide_string_Element /= ""
+                                    and then get_Attribute (the_Node, "stringval") /= null))
                then
                   declare
                      use type swig_Module.swig_Module_view;
@@ -3592,14 +3598,16 @@ is
               and then (        value_Text /= ""
                         or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0)
               and then new_Variable.array_Bounds.is_Empty
-              and then not new_Variable.is_Pointer
-              and then not new_Variable.is_class_Pointer
-              and then (        new_Variable.my_Type.is_an_Integer
-                        or else new_Variable.my_Type.is_a_Truth
-                        or else new_Variable.my_Type.is_a_Character
-                        or else new_Variable.my_Type.is_a_wide_Character
-                        or else new_Variable.my_Type.is_a_Real
-                        or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum))
+              and then (        (         not new_Variable.is_Pointer
+                                 and then not new_Variable.is_class_Pointer
+                                 and then (        new_Variable.my_Type.is_an_Integer
+                                           or else new_Variable.my_Type.is_a_Truth
+                                           or else new_Variable.my_Type.is_a_Character
+                                           or else new_Variable.my_Type.is_a_wide_Character
+                                           or else new_Variable.my_Type.is_a_Real
+                                           or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)))
+                        or else (         new_Variable.my_Type.wide_string_Element /= ""     -- A pointer to a wide string, which Ada has no literal for.
+                                 and then get_Attribute (the_Node, "stringval") /= null))
             then
                declare
                   cpp_Class  : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
