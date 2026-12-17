@@ -213,6 +213,14 @@ record has a representation clause. By default every class whose layout can be w
 out is checked.</td>
 </tr>
 
+<tr>
+<td>-platform-macros</td>
+<td>Define the macros by which GCC tells the data of the platform
+(<tt>__SIZEOF_LONG__</tt>, <tt>__LP64__</tt>, <tt>__BYTE_ORDER__</tt>,
+<tt>__x86_64__</tt>, <tt>__linux__</tt>), each as the compiler which built SWIG has it. By
+default none is defined.</td>
+</tr>
+
 </table>
 
 <p>
@@ -220,6 +228,28 @@ The general options of SWIG apply as usual, among them <tt>-I</tt>, <tt>-D</tt>,
 <tt>-outdir</tt>, <tt>-o</tt> and <tt>-w</tt>.
 The symbols <tt>SWIGADA</tt> and <tt>SWIGAda</tt> are defined when an interface file
 is read, for conditional compilation.
+</p>
+
+<p>
+SWIG defines none of the macros by which a compiler tells the data of its platform, so a
+header which lays out its types by one (<tt>#if __SIZEOF_LONG__ == 8</tt>, <tt>#ifdef
+__LP64__</tt>, <tt>#ifdef __x86_64__</tt>) is read otherwise than the compiler compiles
+it, and a record of it then fails its check of layout in the wrapper file.
+With <tt>-platform-macros</tt> the module defines those of GCC, for the platform on which
+SWIG was built: the sizes, the widths and the limits of the types
+(<tt>__SIZEOF_POINTER__</tt>, <tt>__INT_WIDTH__</tt>, <tt>__LONG_MAX__</tt>), the types
+which the named types are (<tt>__SIZE_TYPE__</tt>, <tt>__INT64_TYPE__</tt>), whether a
+character has a sign, the model of the numbers (<tt>__LP64__</tt>), the order of the bytes
+(<tt>__BYTE_ORDER__</tt>, <tt>__ORDER_LITTLE_ENDIAN__</tt>), the processor
+(<tt>__x86_64__</tt>, <tt>__aarch64__</tt>) and the system (<tt>__linux__</tt>,
+<tt>__unix__</tt>, <tt>__APPLE__</tt>, <tt>_WIN32</tt>).
+The macros of the compiler itself are not defined (<tt>__GNUC__</tt>), as a header which
+is told that GCC compiles it takes to extensions which SWIG does not read; an interface
+file which needs one defines it.
+A macro which <tt>-D</tt> defines is left as it was given.
+</p>
+
+<p>
 GCC's attributes, which a library's headers may put in a macro of their own
 (<tt>__attribute__((visibility("default")))</tt>), are passed over (see
 <a href="#Ada_running_swig">Running SWIG</a>): an interface file need not define them to be

@@ -17,7 +17,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `types-and-templates-2.md` — what follows it: an instance of a template which a typedef names, and which the interface does not make, makes under another spelling, or names as the typedef does.
 - `constants-and-variables.md` — C expressions and casts, constants, global and static variables, `%extend` and smart pointer members, default arguments, C++ symbols.
 - `constants-and-variables-2.md` — what follows it: a number as one token of the preprocessor.
-- `constants-and-variables-3.md` — what follows that: a macro which is defined again, and the constant of its last definition.
+- `constants-and-variables-3.md` — what follows that: a macro which is defined again, and the constant of its last definition; and the macros of the platform, which `-platform-macros` defines.
 - `wrapper-and-library.md` — the `_wrap` file, exceptions, `std::string`, the `Lib/ada` files, typemaps.
 - `wrapper-and-library-2.md` — what follows it: the integer types of POSIX, which a file of the library declares, a list of arguments, the strings of UTF-16, the shared pointer, a function of the program in a `std::function`, and the type of an enumeration which has no tag.
 - `found-by-libraries-1.md` — LevelDB, pugixml, TagLib, jsoncpp.
