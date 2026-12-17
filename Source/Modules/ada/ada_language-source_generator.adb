@@ -4367,7 +4367,8 @@ is
                                    the_Pointer     : in     ada_Type.view;
                                    only_the_Stored : in     Boolean;
                                    is_Said         : in     Boolean;
-                                   Reached         : in out Natural)
+                                   Reached         : in out Natural;
+                                   Served          : in out Natural)
       --
       --  Each member which a class that C++ alone makes shows is reached by a function of the wrapper which returns a
       --  pointer to it, as C++ alone knows where it is: 'the_Guarded.held' is 'Guarded.held (the_Guarded).all', to
@@ -4391,7 +4392,16 @@ is
          procedure reach (the_Member : access ada_Variable.item'Class;   Depth : in Positive)
          is
             is_Stored : constant Boolean          := the_Member.is_raw_Storage;
-            the_Name  : constant unbounded_String := (if is_Stored then the_Member.storage_of else the_Member.Name);
+
+            --  A component which is named as storage ('<member>_storage') is that of a member whose name it had: one
+            --  which is storage alone, or a member of a type extension, which may not be where C++ has it. Its function
+            --  is named as the member is. (Until 2026-12-18 that of a member of a type extension was named after the
+            --  component, beside the functions which the core gives the member: 'e_storage (Object)', with 'e' and
+            --  'set_e'.)
+            --
+            is_named_as_Storage : constant Boolean          := the_Member.storage_of /= "";
+            the_Name            : constant unbounded_String := (if is_Stored or else is_named_as_Storage then the_Member.storage_of
+                                                                                                         else the_Member.Name);
          begin
             if the_Member.is_anonymous_Part
             then
@@ -4414,10 +4424,25 @@ is
               or else the_Member.is_base_Class
               or else not the_Member.array_Bounds.is_Empty
               or else (only_the_Stored and then not is_Stored)
-              or else (         is_Stored
-                       and then (        the_Name = ""                                                    -- An ignored member, which is not reached.
-                                 or else (for some Each of the_Package.Subprograms => Each.Name = the_Name)))
-              or else pointer_to (the_Member.my_Type) = null
+            then
+               return;
+            end if;
+
+            if is_Stored or else is_named_as_Storage
+            then
+               if the_Name = ""     -- An ignored member, which is not reached.
+               then
+                  return;
+               end if;
+
+               if (for some Each of the_Package.Subprograms => Each.Name = the_Name)
+               then
+                  Served := Served + 1;     -- It has its functions already, and no other.
+                  return;
+               end if;
+            end if;
+
+            if pointer_to (the_Member.my_Type) = null
             then
                return;
             end if;
@@ -4485,6 +4510,7 @@ is
          the_Pointer     :          ada_Type.view;
          Made            :          Natural := 0;     -- The functions which make an object of it.
          Reached         :          Natural := 0;     -- The members which are reached by a function.
+         Served          :          Natural := 0;     -- Those which have functions of their own already.
       begin
          for Each of the_Package.Types
          loop
@@ -4494,7 +4520,7 @@ is
             end if;
          end loop;
 
-         reach_the_Members (the_Package, the_Pointer, only_the_Stored => False, is_Said => is_Said, Reached => Reached);
+         reach_the_Members (the_Package, the_Pointer, only_the_Stored => False, is_Said => is_Said, Reached => Reached, Served => Served);
 
          the_Record.make_Opaque;
 
@@ -4598,8 +4624,9 @@ is
                                         when others           => "it holds an object of a class whose layout is not known, or is derived from one"))
                           & ": " & (if Self.in_cpp_Mode then "C++" else "C") & " alone makes an object of it."
                           & " Ada has a pointer to one"
-                          & (if Reached > 0 then ", and reaches its members by functions which return pointers to them; "
-                                            else " and none of its members; ")
+                          & (if    Reached > 0 then ", and reaches its members by functions which return pointers to them; "
+                             elsif Served  > 0 then ", and reaches its members by the functions which each has; "
+                                               else " and none of its members; ")
                           & (if Made > 0 then "'new_Item' makes one, and 'delete' frees it."
                                          else "no function of the binding makes one."));
          end if;
@@ -4704,6 +4731,7 @@ is
             the_Package : constant ada_Package.view := all_Packages.Element (Index);
             the_Pointer :          ada_Type.view;
             Unused      :          Natural := 0;
+            Unused_too  :          Natural := 0;
          begin
             if         the_Package.cpp_class_Type /= null
               and then not the_Package.cpp_class_Type.is_interface_Type
@@ -4717,7 +4745,7 @@ is
                   end if;
                end loop;
 
-               reach_the_Members (the_Package, the_Pointer, only_the_Stored => True, is_Said => is_of_this_Module (Index), Reached => Unused);
+               reach_the_Members (the_Package, the_Pointer, only_the_Stored => True, is_Said => is_of_this_Module (Index), Reached => Unused, Served => Unused_too);
             end if;
          end;
       end loop;
