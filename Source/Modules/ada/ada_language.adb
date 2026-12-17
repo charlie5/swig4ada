@@ -171,6 +171,11 @@ is
    --
    --  Whether a constructor can be called with no argument: it has no parameter, or its first has a default value.
 
+   function destructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean;
+   --
+   --  Whether C++ deletes the destructor of a class: the class declares it so, or leaves it to the compiler and holds
+   --  what cannot then be destroyed (see its body).
+
    function default_Constructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean;
    --
    --  Whether C++ deletes the default constructor which it gives a class that declares no constructor, or that leaves
@@ -5291,7 +5296,7 @@ is
          return        standard_Template (Stood.the_Type) /= ""
                or else is_fixed_in_the_standard_Library (Name)
                or else Name in   "std::string"      | "std::wstring"      | "std::u8string"      | "std::u16string"      | "std::u32string"
-                               | "std::string_view" | "std::wstring_view" | "std::u8string_view" | "std::u16string_view" | "std::u32string_view";
+                               | "std::string_view" | "std::wstring_view" | "std::u8string_view" | "std::u16string_view" | "std::u32string_view";     -- (The strings again, as 'is_a_standard_String' is declared below.)
       end has_a_Constructor_of_the_standard_Library;
 
    begin
@@ -5412,6 +5417,316 @@ is
    end class_has_a_trivial_Default;
 
 
+   the_deleted_destructor_Mark : constant String := "ada:destructor_deleted";     -- Of a class, once it is asked of: "1" or "0".
+   the_trivial_destructor_Mark : constant String := "ada:destructor_trivial";     -- Likewise.
+
+
+   function declared_Destructor (the_Class : in Node_Pointer) return Node_Pointer
+   --
+   --  The destructor which the class declares, or null: neither the one which the core adds to a class that declares
+   --  none ('allocate:implicit_destructor'), nor one which '%extend' adds, which is no destructor of C++.
+   --
+   is
+      the_Child : Node_Pointer := first_Child (the_Class);
+   begin
+      if Attribute (the_Class, "allocate:implicit_destructor") /= ""
+      then
+         return null;
+      end if;
+
+      while the_Child /= null
+      loop
+         if         Attribute (the_Child, "nodeType") = "destructor"
+           and then Attribute (the_Child, "feature:extend") = ""
+         then
+            return the_Child;
+         end if;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      return null;
+   end declared_Destructor;
+
+
+   function is_a_standard_String (Name : in String) return Boolean
+   --
+   --  Whether the name, less the mark of the outermost scope, is that of a string of the standard library.
+   --
+   is (Name in "std::string" | "std::wstring" | "std::u8string" | "std::u16string" | "std::u32string");
+
+
+
+   function class_has_a_trivial_Destructor (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean;
+
+
+   function has_a_trivial_Destructor (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer;
+                                                                        Depth    : in Positive) return Boolean
+   --
+   --  Whether an object of the type is destroyed by doing nothing: a number, a pointer, an enumeration, and a class
+   --  whose destructor is trivial ('class_has_a_trivial_Destructor'). A union may hold such an object and keep the
+   --  destructor which C++ gives it.
+   --
+   --  An object of 'std::array' is destroyed as its elements are. A string, a container, a smart pointer and a
+   --  'std::function' of the standard library have a destructor of their own, as the standard has it. Of another type
+   --  which the tool is not shown, nothing is known, and it is taken to be destroyed so: a class which may have its
+   --  destructor keeps it.
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+   begin
+      if        Stood.the_Type = null
+        or else SwigType_issimple (Stood.the_Type) = 0     -- A pointer, a reference or a function.
+      then
+         return True;
+      end if;
+
+      if standard_array_Element (Stood.the_Type) /= null
+      then
+         return has_a_trivial_Destructor (standard_array_Element (Stood.the_Type), Stood.Scope, Depth + 1);
+      end if;
+
+      if        smart_Pointer (Stood.the_Type, Stood.Scope).is_One
+        or else is_a_standard_Container (Stood.the_Type)
+        or else standard_Template (Stood.the_Type) in "function" | "basic_string"
+        or else is_a_standard_String (without_the_outermost_Scope (+doh_Item (Stood.the_Type)))
+      then
+         return False;
+      end if;
+
+      return        Stood.Node = null
+            or else ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") = 1     -- Which is as the standard has it, not as a library file declares it for the tool.
+            or else class_has_a_trivial_Destructor (Stood.Node, Depth + 1);
+   end has_a_trivial_Destructor;
+
+
+
+   function class_has_a_trivial_Destructor (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean
+   --
+   --  Whether the destructor of a class is trivial, so that it does nothing: it is the compiler's (the class declares
+   --  none, or declares it as '= default'), it is not virtual, and the class holds, as a member or as a base, only
+   --  what is destroyed so in turn. One which is deleted is not. So it is asked of a class with no name which the
+   --  parser has kept. Of a template with no instance what it declares is asked alone.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type Symtab_Pointer;
+
+      Declared : constant Node_Pointer := declared_Destructor (the_Class);
+      Noted    : constant String       := Attribute (the_Class, the_trivial_destructor_Mark);
+
+
+      function holds_what_is_trivial_alone return Boolean
+      is
+         own_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
+         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+         the_Nested  : constant DOH_Pointer    := DOH_Pointer (get_Attribute (the_Class, "unnamed_nested"));
+         the_Child   :          Node_Pointer   := first_Child (the_Class);
+      begin
+         while the_Child /= null
+         loop
+            if         is_a_data_Member (the_Child)
+              and then is_held_by_Value (Attribute (the_Child, "decl"))
+              and then not has_a_trivial_Destructor (SwigType_Pointer (get_Attribute (the_Child, "type")), own_Scope, Depth + 1)
+            then
+               return False;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if         the_Bases /= null
+                 and then (for some i in 0 .. DohLen (the_Bases) - 1
+                           => not has_a_trivial_Destructor (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                            (if outer_Scope = null then own_Scope else outer_Scope),
+                                                            Depth + 1))
+               then
+                  return False;
+               end if;
+            end;
+         end loop;
+
+         return        the_Nested = null
+               or else (for all i in 0 .. DohLen (the_Nested) - 1
+                        =>        not is_held_in_its_outer_Class     (Node_Pointer (DohGetitem (the_Nested, i)))
+                           or else    class_has_a_trivial_Destructor (Node_Pointer (DohGetitem (the_Nested, i)), Depth + 1));
+      end holds_what_is_trivial_alone;
+
+   begin
+      if Noted /= ""
+      then
+         return Noted = "1";
+      end if;
+
+      if         Declared /= null
+        and then (        Attribute (Declared, "value") /= "default"     -- It is the class's own, or is deleted.
+                  or else is_declared_Virtual (Declared))
+      then
+         return False;
+      end if;
+
+      if        Depth > 32
+        or else Attribute (the_Class, "nodeType") /= "class"     -- A template with no instance: what it holds may depend on its arguments.
+      then
+         return True;
+      end if;
+
+      set_Attribute (doh_Node (the_Class), the_trivial_destructor_Mark, "1");     -- Until it is known.
+
+      return Trivial : constant Boolean :=          not destructor_is_deleted (the_Class, Depth)
+                                           and then holds_what_is_trivial_alone
+      do
+         set_Attribute (doh_Node (the_Class), the_trivial_destructor_Mark, (if Trivial then "1" else "0"));
+      end return;
+   end class_has_a_trivial_Destructor;
+
+
+
+   function destructor_is_deleted (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean
+   --
+   --  Whether C++ deletes the destructor of a class. One which the class declares as deleted is so, and one which is
+   --  the class's own is not. One which is left to the compiler (the class declares none, or declares it as
+   --  '= default') C++ deletes for what the class holds:
+   --
+   --    - in a union, and in an anonymous union of a class, a member which is an object, or an array of objects,
+   --      whose destructor is not trivial ('has_a_trivial_Destructor'), as the compiler cannot know which member is
+   --      to be destroyed;
+   --    - elsewhere a member which is an object, or an array of objects, of a class whose destructor is deleted, a
+   --      class with no name which the class holds and whose destructor is so, and a base class of which it is.
+   --
+   --  A destructor which is not public is not asked of, as a wrapper which reaches what is not public is compiled
+   --  with access opened. Of a template with no instance nothing is asked. The answer is noted on the node
+   --  ('ada:destructor_deleted').
+   --
+   --  The core says that a class has a destructor without asking what the class holds, as it does of the default
+   --  constructor: until 2026-12-18 such a class was given 'delete' and 'destruct', whose functions of the wrapper
+   --  did not compile, in upstream too.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type Symtab_Pointer;
+      use type SwigType_Pointer;
+
+      Declared    : constant Node_Pointer   := declared_Destructor (the_Class);
+      Noted       : constant String         := Attribute (the_Class, the_deleted_destructor_Mark);
+      is_a_Union  : constant Boolean        := Attribute (the_Class, "kind") = "union";
+      own_Scope   : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "symtab"));         -- In which its members are declared.
+      outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
+
+
+      function is_not_Destroyed (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+      --
+      --  Whether the type is a class of the interface whose destructor is deleted.
+      --
+      is
+         Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+      begin
+         if         Stood.Node = null
+           and then Stood.the_Type /= null
+           and then SwigType_issimple (Stood.the_Type) /= 0
+           and then standard_array_Element (Stood.the_Type) /= null
+         then
+            return is_not_Destroyed (standard_array_Element (Stood.the_Type), Stood.Scope);
+         end if;
+
+         return          Stood.Node /= null
+                and then Stood.Node /= the_Class
+                and then ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") /= 1
+                and then destructor_is_deleted (Stood.Node, Depth + 1);
+      end is_not_Destroyed;
+
+
+      function a_Part_deletes_it return Boolean
+      is
+         the_Nested : constant DOH_Pointer  := DOH_Pointer (get_Attribute (the_Class, "unnamed_nested"));
+         the_Child  :          Node_Pointer := first_Child (the_Class);
+      begin
+         while the_Child /= null
+         loop
+            if         is_a_data_Member (the_Child)
+              and then is_held_by_Value (Attribute (the_Child, "decl"))
+              and then (if is_a_Union then not has_a_trivial_Destructor (SwigType_Pointer (get_Attribute (the_Child, "type")), own_Scope, Depth + 1)
+                                      else     is_not_Destroyed         (SwigType_Pointer (get_Attribute (the_Child, "type")), own_Scope))
+            then
+               return True;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         if the_Nested /= null
+         then
+            for i in 0 .. DohLen (the_Nested) - 1
+            loop
+               declare
+                  the_Held : constant Node_Pointer := Node_Pointer (DohGetitem (the_Nested, i));
+               begin
+                  if         is_held_in_its_outer_Class (the_Held)
+                    and then (if is_a_Union then not class_has_a_trivial_Destructor (the_Held, Depth + 1)
+                                            else     destructor_is_deleted          (the_Held, Depth + 1))
+                  then
+                     return True;
+                  end if;
+               end;
+            end loop;
+         end if;
+
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if         the_Bases /= null
+                 and then (for some i in 0 .. DohLen (the_Bases) - 1
+                           => is_not_Destroyed (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                (if outer_Scope = null then own_Scope else outer_Scope)))
+               then
+                  return True;
+               end if;
+            end;
+         end loop;
+
+         return False;
+      end a_Part_deletes_it;
+
+   begin
+      if Noted /= ""
+      then
+         return Noted = "1";
+      end if;
+
+      if         Declared /= null
+        and then Attribute (Declared, "value") /= "default"
+      then
+         return Attribute (Declared, "value") = "delete";
+      end if;
+
+      if        Depth > 32
+        or else Attribute (the_Class, "nodeType") /= "class"
+      then
+         return False;
+      end if;
+
+      set_Attribute (doh_Node (the_Class), the_deleted_destructor_Mark, "0");     -- Until it is known.
+
+      return Deleted : constant Boolean := a_Part_deletes_it
+      do
+         set_Attribute (doh_Node (the_Class), the_deleted_destructor_Mark, (if Deleted then "1" else "0"));
+      end return;
+   end destructor_is_deleted;
+
+
+
    function is_made_with_no_Argument (the_Class : in Node_Pointer;   as_a_Base : in Boolean;
                                                                       Depth     : in Positive) return Boolean
    --
@@ -5428,9 +5743,17 @@ is
    --  made by a class which holds it, though it may name that class its friend. Of a template with no instance the
    --  constructors are asked, which do not depend on its arguments, and not what it holds, which may.
    --
+   --  A class whose destructor is deleted is not made by what holds it either, whatever its constructors are: the
+   --  constructor of the holder would have to destroy it where a later part of the holder fails.
+   --
    is
       Declared : constant a_declared_Default := declared_Default (the_Class);
    begin
+      if destructor_is_deleted (the_Class, Depth)
+      then
+         return False;
+      end if;
+
       if Declared.the_Default /= null
       then
          declare
@@ -6363,8 +6686,7 @@ is
       end Argument_for;
 
    begin
-      if        Attribute (the_Class, "kind") = "union"     -- Which is bound as an unchecked union, and is never one.
-        or else Asked.contains (the_Class)                  -- Which was not one, or is being asked of.
+      if Asked.contains (the_Class)     -- Which was not one, or is being asked of.
       then
          return False;
       end if;
@@ -6548,8 +6870,8 @@ is
          end if;
       end;
 
-      --  So does a member which is a class with no name, and no union, where it holds something which is one. The
-      --  core leaves such a class out, and the parser keeps its node (see 'bind_unnamed_nested_Classes').
+      --  So does a member which is a class with no name, a union among them, where it holds something which is one.
+      --  The core leaves such a class out, and the parser keeps its node (see 'bind_unnamed_nested_Classes').
       --
       declare
          the_Nested : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "unnamed_nested"));

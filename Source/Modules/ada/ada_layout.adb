@@ -222,13 +222,24 @@ is
       end holds_one_which_lacks;
 
 
+      function is_a_constructed_Union (the_Record : in ada_Type.composite.a_record.view) return Boolean
+      --
+      --  True for a union which C++ constructs: one which declares a destructor or a copy constructor, or holds an
+      --  object of a class which C++ constructs. No record of Ada is such a union.
+      --
+      is (         the_Record.is_Union
+          and then the_Record.is_constructed_by_Cpp);
+
+
       function lacks (the_Record : in ada_Type.composite.a_record.view;   Depth : in Positive) return Boolean
       is (        the_Record.has_lost_Layout
+          or else is_a_constructed_Union (the_Record)
           or else holds_one_which_lacks (the_Record, Depth)
           or else is_left_to_GNAT (the_Record));
 
    begin
       return (if    the_Record.has_lost_Layout                       then lacks_a_Member
+              elsif is_a_constructed_Union (the_Record)              then is_a_constructed_Union
               elsif holds_one_which_lacks (the_Record, Depth => 1)   then holds_an_Unsized
               elsif is_left_to_GNAT (the_Record)                     then is_left_to_GNAT
               else                                                        Sized);

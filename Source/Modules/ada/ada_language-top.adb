@@ -930,6 +930,46 @@ is
 
 
 
+   procedure note_the_deleted_Destructors
+   --
+   --  The core's pass ahead of the walk says of a class whose destructor is declared as deleted that it is so
+   --  ('allocate:deleted_default_destructor'), by which the module gives it no 'delete', no 'destruct' and no
+   --  constructor which returns an object. It does not ask what a class holds, so one whose destructor C++ deletes
+   --  for a member or a base is not said to be so ('union Either { std::string s;  int i; };', and a class which holds
+   --  an object of that union). Each such class ('destructor_is_deleted' of the module body) is here told to be so in
+   --  the core's own way. The destructor which the core has added to it already is passed over by its handler.
+   --
+   is
+      procedure walk (Parent : in Node_Pointer)
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            if         Attribute (the_Child, "nodeType") = "class"
+              and then destructor_is_deleted (the_Child)
+            then
+               set_Attribute (doh_Node (the_Child), "allocate:deleted_default_destructor", "1");
+            end if;
+
+            if Attribute (the_Child, "nodeType") /= "template"
+            then
+               walk (the_Child);
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+   begin
+      if Self.in_cpp_Mode
+      then
+         walk (the_Node);
+      end if;
+   end note_the_deleted_Destructors;
+
+
+
    procedure note_the_deleted_default_Constructors
    --
    --  The core's pass ahead of the walk ('Allocate') says which class has a default constructor
@@ -1141,6 +1181,7 @@ begin
    print_to (Doh_Pointer (Self.f_Ada),     "#endif");
 
    note_the_hidden_Tags;
+   note_the_deleted_Destructors;
    note_the_deleted_default_Constructors;
    note_what_overrides_in_an_ignored_Base;
    keep_the_shape_of_ignored_Bases;

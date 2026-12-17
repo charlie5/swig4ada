@@ -2005,11 +2005,6 @@ is
             return Self.ultimate_base_Type.is_constructed_by_Cpp;
 
          when c_Class =>
-            if Self.my.is_Union
-            then
-               return False;
-            end if;
-
             if        Self.my.has_nontrivial_Members
               or else Self.is_Virtual
             then

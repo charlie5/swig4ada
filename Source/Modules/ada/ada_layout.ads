@@ -92,9 +92,10 @@ is
 
 
    type an_unsized_Kind is (Sized,
-                            lacks_a_Member,       -- A member or a base class of its class was left out, as its type is not known.
-                            is_left_to_GNAT,      -- It needs its places worked out, and its class cannot be followed.
-                            holds_an_Unsized);    -- It holds an object of a record which is one of those, or is derived from one.
+                            lacks_a_Member,            -- A member or a base class of its class was left out, as its type is not known.
+                            is_left_to_GNAT,           -- It needs its places worked out, and its class cannot be followed.
+                            is_a_constructed_Union,    -- It is a union which C++ constructs: an unchecked union has a discriminant, which a type of convention CPP may not have.
+                            holds_an_Unsized);         -- It holds an object of a record which is one of those, or is derived from one.
 
    function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind;
    function is_Unsized   (the_Record : in ada_Type.composite.a_record.view) return Boolean;

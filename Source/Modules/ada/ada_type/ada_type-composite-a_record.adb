@@ -565,11 +565,6 @@ is
    function is_Nontrivial (Self : access Item) return Boolean
    is
    begin
-      if Self.is_Union     -- A union is bound as an unchecked union, whose discriminant a type of convention CPP may not have.
-      then
-         return False;
-      end if;
-
       if Self.has_nontrivial_Members
       then
          return True;

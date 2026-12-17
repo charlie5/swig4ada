@@ -198,6 +198,21 @@ begin
 
    add_hidden_Virtuals (Self, before => the_Node);
 
+   --  A destructor which the class leaves to the compiler, and which C++ deletes for what the class holds, is no
+   --  destructor: the class has no 'delete' and no 'destruct'. (One which is virtual keeps its places, and is bound
+   --  as it was.)
+   --
+   if         Attribute (the_Node, "feature:extend") = ""
+     and then (        Attribute (the_Node, "value") = "default"
+               or else Attribute (Self.getCurrentClass, "allocate:implicit_destructor") /= "")
+     and then not is_Virtual
+     and then not (for some Each of Self.current_c_Class.base_Classes => Each.has_virtual_Destructor)
+     and then destructor_is_deleted (Self.getCurrentClass)
+   then
+      unindent_Log;
+      return SWIG_OK;
+   end if;
+
    if Self.destructor_is_Bound
    then   -- Its places are held already (a virtual destructor which is not public, then the one which the core adds).
       unindent_Log;

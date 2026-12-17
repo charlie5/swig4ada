@@ -4478,12 +4478,15 @@ is
 
          if is_Said
          then
-            warn (Layout,   "The layout of class '" & class_Name (the_Record) & "' is not known, as "
-                          & (case Kind
-                             is
-                                when lacks_a_Member   => "a member or a base class of it is of a type which is not known",
-                                when is_left_to_GNAT  => "its bases and members are not placed by C++ as its record has them",
-                                when others           => "it holds an object of a class whose layout is not known, or is derived from one")
+            warn (Layout,   (if Kind = is_a_constructed_Union
+                             then   "The class '" & class_Name (the_Record) & "' is a union which C++ constructs, as it declares a destructor or"
+                                  & " a copy constructor or holds an object of a class which does, and no record of Ada is such a union"
+                             else   "The layout of class '" & class_Name (the_Record) & "' is not known, as "
+                                  & (case Kind
+                                     is
+                                        when lacks_a_Member   => "a member or a base class of it is of a type which is not known",
+                                        when is_left_to_GNAT  => "its bases and members are not placed by C++ as its record has them",
+                                        when others           => "it holds an object of a class whose layout is not known, or is derived from one"))
                           & ": " & (if Self.in_cpp_Mode then "C++" else "C") & " alone makes an object of it."
                           & " Ada has a pointer to one"
                           & (if Reached > 0 then ", and reaches its members by functions which return pointers to them; "
