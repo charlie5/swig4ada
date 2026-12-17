@@ -3526,15 +3526,51 @@ is
                return SWIG_OK;
             end if;
 
-            if the_Symbol = ""
+            --  A constant member which is a number or a literal of an enumeration, and has its value in its class,
+            --  where that value is not worked out ('static constexpr size_type kMaxSize = (std::numeric_limits
+            --  <difference_type>::max) ();', 'static const int size = sizeof... (Args);'), has it from the wrapper, as
+            --  a literal of an enumeration has: the wrapper declares a constant of that value, which the variable is
+            --  imported as. C++ gives such a member a symbol only where something uses it, or where it is defined
+            --  outside its class, which the wrapper cannot know of; a constant which takes its value is no use of it
+            --  which needs that symbol. (Until 2026-12-18 it was imported by its own symbol, so that a program which
+            --  read one did not link, where nothing else of the library made C++ give the symbol.)
+            --
+            if         is_Constant
+              and then value_Text /= ""
+              and then new_Variable.array_Bounds.is_Empty
+              and then not new_Variable.is_Pointer
+              and then not new_Variable.is_class_Pointer
+              and then (        new_Variable.my_Type.is_an_Integer
+                        or else new_Variable.my_Type.is_a_Truth
+                        or else new_Variable.my_Type.is_a_Character
+                        or else new_Variable.my_Type.is_a_wide_Character
+                        or else new_Variable.my_Type.is_a_Real
+                        or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum))
+            then
+               declare
+                  cpp_Class  : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
+                  Member     : constant String := cpp_Class & "::" & Attribute (the_Node, "name");
+                  its_Symbol : constant String := to_String (wrapper_Symbol (Self, "ada_member_" & Member));
+               begin
+                  if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+                  then
+                     print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" { extern const decltype (" & Member & ") " & its_Symbol
+                                                         & " = " & Member & "; }" & NL & NL);
+                  end if;
+
+                  new_Variable.link_Symbol := +its_Symbol;
+               end;
+
+            elsif the_Symbol = ""
             then
                warn (not_Bound, "Unable to bind the static member variable '" & variable_Name & "' of class '" & class_Name
                               & "', as its C++ symbol cannot be made.");
                unindent_Log;
                return SWIG_OK;
-            end if;
 
-            new_Variable.link_Symbol := +the_Symbol;
+            else
+               new_Variable.link_Symbol := +the_Symbol;
+            end if;
 
             --  A static member of a template instance ('template<class T> int foo<T>::test = 0;') is made by C++ only where
             --  something uses it, and nothing else of the wrapper does, so the wrapper refers to it: until 2026-11-26 a

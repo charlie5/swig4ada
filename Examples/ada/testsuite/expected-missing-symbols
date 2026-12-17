@@ -1,14 +1,4 @@
 Ada_do_test
-_ZN3oss6ModuleINS_7etraitsEE1PE
-_ZN5Piece13SimpleJust123E
-_ZN5Piece20SimpleAsYouExpect123E
-_ZN5Piece4kOk2E
-_ZN5Piece7Just123E
-_ZN5Piece8kMaxSizeE
-_ZN6SizeOfILiEE4sizeE
-_ZN6SizeOfIiE4sizeE
-_ZN6SizeOfIiiE4sizeE
-_ZN6SizeOfIiiiE4sizeE
 _ZSt3cin
 _ZSt4cerr
 _ZSt4clog
