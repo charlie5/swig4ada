@@ -55,4 +55,12 @@ is
       return 3 * Value;
    end thrice;
 
+
+
+   function ring_thrice (the_Ring : access c_library.ring_rec.Item) return int
+   is
+   begin
+      return 3 * the_Ring.tag;
+   end ring_thrice;
+
 end Callbacks;

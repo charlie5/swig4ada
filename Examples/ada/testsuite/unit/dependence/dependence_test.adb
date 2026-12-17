@@ -500,6 +500,35 @@ begin
       the_Proc  : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"proc", Void);
       Proc      : constant ada_Type.view       := Callbacks.new_Item (Proc_p, +"Item", the_Proc).all'Access;
 
+      --  'typedef struct Deep *Deep_ref;   typedef void (*Inner) (Deep_ref);   typedef void (*Outer) (Inner, int);
+      --   struct Deep_part { Outer run; };   struct Deep { Deep_part part; };'
+      --
+      --  The structure holds a pointer to a function which takes another, and that one takes the typedef: the ring goes
+      --  through the profile of the first to the package of the second. So it does where the first returns the second
+      --  ('typedef Inner (*Giver) (int);   struct Given { Giver give; };   typedef struct Given *Given_ref;').
+      --
+      Deep       : constant a_Class := new_Class ("Deep");
+      Deep_part  : constant a_Class := new_Class ("Deep_part");
+      Given      : constant a_Class := new_Class ("Given");
+
+      Deep_ref_p  : constant ada_Package.view := ada_Package.new_ada_Package ("Deep_ref",  Parent => Module_p);
+      Given_ref_p : constant ada_Package.view := ada_Package.new_ada_Package ("Given_ref", Parent => Module_p);
+      Inner_p     : constant ada_Package.view := ada_Package.new_ada_Package ("Inner",     Parent => Module_p);
+      Outer_p     : constant ada_Package.view := ada_Package.new_ada_Package ("Outer",     Parent => Module_p);
+      Giver_p     : constant ada_Package.view := ada_Package.new_ada_Package ("Giver",     Parent => Module_p);
+
+      deep_Pointer  : constant ada_Type.view := subTypes.new_Subtype (Deep .Unit,  +"Pointer", base_Type => Deep .Pointer).all'Access;
+      given_Pointer : constant ada_Type.view := subTypes.new_Subtype (Given.Unit,  +"Pointer", base_Type => Given.Pointer).all'Access;
+      Deep_ref      : constant ada_Type.view := subTypes.new_Subtype (Deep_ref_p,  +"Item",    base_Type => deep_Pointer) .all'Access;
+      Given_ref     : constant ada_Type.view := subTypes.new_Subtype (Given_ref_p, +"Item",    base_Type => given_Pointer).all'Access;
+
+      the_Inner : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"inner", Void);
+      Inner     : constant ada_Type.view       := Callbacks.new_Item (Inner_p, +"Item", the_Inner).all'Access;
+      the_Outer : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"outer", Void);
+      Outer     : constant ada_Type.view       := Callbacks.new_Item (Outer_p, +"Item", the_Outer).all'Access;
+      the_Giver : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"giver", Inner);
+      Giver     : constant ada_Type.view       := Callbacks.new_Item (Giver_p, +"Item", the_Giver).all'Access;
+
       function leads_back (the_Type : in ada_Type.view;   To : in ada_Package.view) return ada_Type.view
         renames ada_Dependence.structure_which_leads_back;
 
@@ -529,6 +558,25 @@ begin
                                                                               "the typedef of the pointer itself does not");
       check (not points_to_a_Pointer (Rec.Pointer) and not points_to_a_Pointer (Whole (Rec)) and not points_to_a_Pointer (Int),
                                                                               "nor a pointer to a structure, a structure or a number");
+
+      --  The profile of a pointer to a function which a structure holds is followed. (Until 2026-12-18 it was not: the
+      --  structure was not known to need the package of a pointer to a function which that profile names, and the
+      --  specs of such a ring did not compile.)
+      --
+      the_Inner.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", Deep_ref));
+      the_Outer.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", Inner));
+      the_Outer.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_2", Int));
+      the_Giver.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", Int));
+      holds (Deep_part, Outer);
+      holds (Deep,      Whole (Deep_part));
+      holds (Given,     Giver);
+
+      check (leads_back (Deep_ref,  To => Inner_p) = Whole (Deep),            "a typedef leads back to the package of a pointer to a function which one that its structure holds takes");
+      check (leads_back (Deep_ref,  To => Outer_p) = Whole (Deep),            "as to that of the one which the structure holds");
+      check (leads_back (Given_ref, To => Inner_p) = Whole (Given),           "and to that of one which a pointer to a function that its structure holds returns");
+      check (leads_back (Deep_ref,  To => Giver_p) = null and leads_back (Given_ref, To => Outer_p) = null,
+                                                                              "it leads to no package which no profile of its structure names");
+      check (leads_back (Ref,       To => Inner_p) = null,                    "nor does one of a structure which holds no such pointer to a function");
    end a_typedef_of_a_pointer_to_a_structure;
 
 

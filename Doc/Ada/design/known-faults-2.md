@@ -14,7 +14,6 @@ Each is laid out otherwise than C has it, which the checks of layout of the wrap
 
 ## 2. Specs which do not compile
 
-- **A pointer to a function which takes another, whose profile has a typedef of a pointer to the structure that holds the first** (`typedef struct _Rec *Ref;  typedef void (*Inner) (Ref);  typedef void (*Outer) (Inner, int);  typedef struct { Outer run; } Part;  struct _Rec { Part part; };`). The ring goes through the package of `Outer`, which the structure holds a member of, to that of `Inner`, which it does not: `holds_a_Type_of` of `ada_Dependence` does not follow the profile of a pointer to a function, so the rule of 2026-12-17 does not see it (`circular unit dependency`, as before the rule).
 - **A pointer to a typedef of a pointer to a structure, in the profile of a pointer to a function which that structure holds** (`typedef struct _Rec *Ref;  typedef Ref *RefList;  typedef void (*Proc) (RefList, Ref *);  typedef struct { Proc run; } Part;  struct _Rec { Part part; };`). Each parameter is to be an address, as a member of such a type is since 2026-12-17 and as `struct _Rec **` is there since 2026-12-05; the context of the package takes the typedef `RefList` for a type which is used by value, and asks whether the package of the typedef `Ref` needs this one, where it is that of the structure which does (`circular unit dependency`, as before).
 
 ## 3. What the core's parser and preprocessor refuse

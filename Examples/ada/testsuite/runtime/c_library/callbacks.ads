@@ -3,6 +3,7 @@ with
      c_library.reader,
      c_library.craft,
      c_library.guild_rec,
+     c_library.ring_rec,
      c_library.Pointers,
 
      swig,
@@ -59,5 +60,12 @@ is
      with Convention => C;
    --
    -- A function of the type 'kw_call_t', which an attribute follows: it gives three times its value.
+
+
+   function ring_thrice (the_Ring : access c_library.ring_rec.Item) return int
+     with Convention => C;
+   --
+   -- A function of the type 'Ring_inner', whose parameter is the structure that holds a pointer to a function which
+   -- takes one: it gives three times the tag of the structure.
 
 end Callbacks;

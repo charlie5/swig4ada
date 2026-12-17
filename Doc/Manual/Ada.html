@@ -1249,6 +1249,9 @@ The profile then names the structure, through a limited view of its package
 (<tt>arg_1 : access shapes.a_Rec.Item</tt>, and <tt>return access shapes.a_Rec.Item</tt>
 for a result), as it does where the pointer is written with no typedef, and a function of
 Ada of the type is declared so.
+So it does where the structure holds a pointer to a function which takes that one, or
+returns it (<tt>typedef void (*Outer) (Inner, int);</tt>, where <tt>Inner</tt> is
+<tt>void (*) (Ref)</tt> and <tt>Part</tt> has a member of the type <tt>Outer</tt>).
 A member of such a structure which points to the typedef (<tt>Ref *list;</tt>) is a
 <tt>system.Address</tt>, as a pointer to the pointer of the structure is.
 </p>

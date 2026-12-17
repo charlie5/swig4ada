@@ -40,6 +40,7 @@ with
      c_library.etag_either,
      c_library.etag_deep_s,
      c_library.etag_named,
+     c_library.ring_rec,
      c_library.al_loose,
      c_library.al_wide,
      c_library.al_too,
@@ -903,6 +904,25 @@ begin
       check (etag_named_sum (the_Named'unchecked_Access) = 1000 + 4 + 5 + Character'Pos ('n'),
                                                                    "which C reads");
    end Enumerations_which_a_Structure_declares;
+
+   --  A structure which holds a pointer to a function that takes another, or returns one, whose parameter is a typedef
+   --  of a pointer to the structure. (Until 2026-12-18 the specs were a ring, through the profile of the first to the
+   --  package of the second, and none of them compiled.)
+   --
+   a_Ring_through_the_Profile_of_a_Pointer_to_a_Function :
+   declare
+      the_Ring : aliased ring_rec.Item;
+   begin
+      ring_arm (the_Ring'unchecked_Access);
+      the_Ring.tag := 7;
+
+      check (the_Ring.part.run (the_Ring.part.give (1), the_Ring'Access) = 2 * 7 + 1,
+                                                                   "a pointer to a function which takes another is called, with one that a third returned");
+      check (the_Ring.part.run (the_Ring.part.give (0), the_Ring'Access) = 7 + 1,
+                                                                   "each of which is given the structure which holds them");
+      check (ring_run (the_Ring'unchecked_Access, Callbacks.ring_thrice'Access) = 3 * 7 + 1,
+                                                                   "and a function of Ada is taken where the profile names the structure");
+   end a_Ring_through_the_Profile_of_a_Pointer_to_a_Function;
 
    --  An enumeration which an attribute packs is of the smallest integer type which holds its literals. (Until
    --  2026-12-18 the attribute was not read of an enumeration, which was of the size of an 'int': the wrapper of a

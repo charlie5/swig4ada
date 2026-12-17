@@ -558,6 +558,26 @@ static int  arr_deep_sum   (const struct arr_deep* d)   { return d->outer [0].in
 static int  arr_size_of    (int which)                  { return which == 1 ? (int) sizeof (struct arr_pairs) : which == 2 ? (int) sizeof (union arr_grid) : (int) sizeof (struct arr_deep); }
 
 
+/* A structure which holds a pointer to a function that takes another, or returns one, whose parameter is a typedef of
+   a pointer to the structure. The packages of the specs were a ring, through the profile of the first to the package
+   of the second, and none of them compiled ('circular unit dependency'): the second now names the structure, through
+   a limited view of its package, as it did since 2026-12-17 where the structure holds it. */
+
+typedef struct ring_rec *Ring_ref;
+typedef int        (*Ring_inner) (Ring_ref);
+typedef int        (*Ring_outer) (Ring_inner, Ring_ref);
+typedef Ring_inner (*Ring_giver) (int);
+typedef struct     { Ring_outer run;   Ring_giver give; } Ring_part;
+struct ring_rec    { Ring_part part;   int tag; };
+
+static int        ring_tag_of (Ring_ref r)                              { return r->tag; }
+static int        ring_twice  (Ring_ref r)                              { return 2 * r->tag; }
+static int        ring_apply  (Ring_inner inner, Ring_ref r)            { return inner (r) + 1; }
+static Ring_inner ring_choose (int which)                               { return which ? ring_twice : ring_tag_of; }
+static void       ring_arm    (struct ring_rec* r)                      { r->part.run = ring_apply;   r->part.give = ring_choose; }
+static int        ring_run    (struct ring_rec* r, Ring_inner inner)    { return r->part.run (inner, r); }
+
+
 /* An enumeration with a tag which a structure declares. In C a structure is no scope: the enumeration is of the file,
    and is named by its tag alone outside that structure. (Until 2026-12-18 it was known within its structure alone: a
    member of another structure was left out, with warnings 861 and 862, a function which took one was not bound, and
