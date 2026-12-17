@@ -1835,6 +1835,59 @@ is
                               return False;
                            end is_a_Component_of_the_Parents;
 
+
+                           function is_a_Component_so_far (Name : in unbounded_String) return Boolean
+                           --
+                           --  Whether the record has a component of the name already: a member which is declared ahead, or
+                           --  a base class.
+                           --
+                           is
+                              use ada.Characters.handling;
+                           begin
+                              return (for some Each of the_ada_Record.Components
+                                      => to_Lower (to_String (Each.Name)) = to_Lower (to_String (Name)));
+                           end is_a_Component_so_far;
+
+
+                           procedure tell_apart_from_the_Components_so_far (the_Component : in ada_Variable.view)
+                           --
+                           --  C tells names apart by their case, and Ada does not: a member whose name differs only in case
+                           --  from that of a member which is declared ahead of it ('unsigned char repType;  unsigned char
+                           --  RepType;', of the replies of the X input extension) is another member, and one name of Ada with
+                           --  it. The later is prefixed, as a function and a variable are ('the_RepType'), and given a number
+                           --  where that name is taken too. So is a member of the name of a base class of its record, which
+                           --  is a component too. (Until 2026-12-18 each was declared by its name, and the spec did not
+                           --  compile.)
+                           --
+                           --  The name of C is kept apart ('member_Name'), by which the wrapper checks the place of the member.
+                           --
+                           is
+                              Name : constant String := to_String (the_Component.Name);
+                           begin
+                              if not is_a_Component_so_far (the_Component.Name)
+                              then
+                                 return;
+                              end if;
+
+                              declare
+                                 Prefixed  : constant String := (if         Name'Length > 4
+                                                                   and then Name (Name'First .. Name'First + 3) = "the_"
+                                                                 then Name                 -- Which has the prefix already, as a reserved word of Ada has.
+                                                                 else "the_" & Name);
+                                 Candidate : unbounded_String := +Prefixed;
+                                 Count     : Positive         := 1;
+                              begin
+                                 while        is_a_Component_so_far         (Candidate)
+                                      or else is_a_Component_of_the_Parents (Candidate)
+                                 loop
+                                    Count     := Count + 1;
+                                    Candidate := +(Prefixed & "_" & ada.Strings.fixed.Trim (Count'Image, ada.Strings.Left));
+                                 end loop;
+
+                                 the_Component.Name := Candidate;
+                              end;
+                           end tell_apart_from_the_Components_so_far;
+
                         begin
                            for Each in the_c_Components'Range
                            loop
@@ -1898,6 +1951,7 @@ is
                                        end;
                                     end if;
 
+                                    tell_apart_from_the_Components_so_far (the_Component);
                                     the_ada_Record.add_Component (the_Component);
                                  end;
                               else
