@@ -798,6 +798,31 @@ inline Untold*           untold_at         ()                             { alig
 inline int               untold_read       (const Untold* u)              { return u->c.d; }
 
 
+/* A class of the standard library is made as the standard has it: a 'std::reference_wrapper' has no default
+   constructor, and a 'std::pair' and a 'std::tuple' are made with no argument where each of their arguments is, so
+   C++ deletes the default constructor of a class which holds one that cannot be, or is derived from one. (Until
+   2026-12-18 a 'std::array' alone was asked of, as its elements: each class of the first group below was given a
+   constructor, which the wrapper called, and the wrapper did not compile, in upstream too.) */
+
+#include <functional>
+#include <utility>
+#include <tuple>
+
+struct Wrapping            { std::reference_wrapper<int> r;   int v; };
+struct Paired_needing      { std::pair<int, Needing> p;   int v; };
+struct Tupled_needing      { std::tuple<char, Needing> t;   int v;   ~Tupled_needing () {} };   /* (It says itself that C++ constructs it: whether a tuple is so is the library's choice.) */
+struct Paired_deep         { std::pair<int, std::pair<char, Needing> > p;   int v; };
+struct Below_paired : std::pair<int, Needing> { int z; };
+struct Holding_wrapping    { Wrapping w;    int z; };
+
+struct Paired_plain        { std::pair<int, int> p;   int v = 5; };                          /* These keep their constructor. */
+struct Pointing_wrapping   { std::reference_wrapper<int>* p = nullptr;   int v = 6; };
+
+inline Wrapping*         wrapping_at       ()                             { static int held = 4;   static Wrapping the { held, 3 };    return &the; }
+inline int               wrapping_read     (const Wrapping* w)            { return w->r.get () * 10 + w->v; }
+inline int               paired_read       (const Paired_plain* p)        { return p->p.first + p->p.second + p->v; }
+
+
 /* Classes which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on each
    class the packing that holds at its closing brace, and the record is laid out as GCC packs the class: no member,
    base class or pointer to a table is aligned to more than the packing. A class with a pointer to a table which is

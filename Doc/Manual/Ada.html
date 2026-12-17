@@ -1425,6 +1425,9 @@ in turn: none of these has a <tt>construct</tt> either, and so it is with a clas
 leaves its constructor to the compiler (<tt>Holding () = default;</tt>).
 A member which the class gives a value (<tt>Needing n {5};</tt>) does not count, nor a
 pointer.
+A member of a class of the standard library counts as the standard has it: a
+<tt>std::reference_wrapper</tt> cannot be made with no argument, and a <tt>std::pair</tt>,
+a <tt>std::tuple</tt> or a <tt>std::array</tt> of a class which cannot be, cannot either.
 A union is made as none of its members is, so C++ makes no default constructor for one
 which holds an object whose own default constructor does something
 (<tt>struct Starting { Starting () : s (8) {}  int s; };  union Either { Starting s;  int i; };</tt>,

@@ -129,6 +129,9 @@ with
      layouts.Untold,
      layouts.Told_default,
      layouts.Closing_within,
+     layouts.Wrapping,
+     layouts.Paired_plain,
+     layouts.Pointing_wrapping,
      layouts.Pointers,
 
      System,
@@ -1016,6 +1019,30 @@ begin
              and then the_Within.c.d           = 4
              and then the_Within.anonymous_1.a = 3,                "a union of a pointer and a number, and an anonymous union of numbers beside an object, are records");
    end unions_which_Cpp_constructs;
+
+   classes_which_hold_what_the_standard_Library_does_not_make :
+   declare
+      the_Wrapping : constant Wrapping.Pointer       := wrapping_at;
+      the_Paired   : constant Paired_plain.Pointer   := Paired_plain.new_Item;
+      the_Pointing : constant Pointing_wrapping.Item := Pointing_wrapping.construct;
+   begin
+      --  A class of the standard library is made as the standard has it: a 'std::reference_wrapper' has no default
+      --  constructor, and a 'std::pair' or a 'std::tuple' has none where an argument of it has none, so a class which
+      --  holds one, or is derived from one, has none either. (Until 2026-12-18 each was given a constructor, which
+      --  the wrapper called, and the wrapper did not compile.)
+      --
+      check (         Wrapping.v (the_Wrapping).all = 3
+             and then wrapping_read (the_Wrapping)  = 43,          "a class which holds a 'std::reference_wrapper' comes from C++, and is read");
+
+      Wrapping.v (the_Wrapping).all := 5;
+
+      check (wrapping_read (the_Wrapping) = 45,                    "and C++ reads what Ada wrote into it");
+      check (         Paired_plain.v (the_Paired).all = 5
+             and then paired_read (the_Paired)        = 5,         "a class which holds a pair of numbers keeps its constructor");
+      check (the_Pointing.v = 6,                                   "and so does one with a pointer to a 'std::reference_wrapper'");
+
+      Paired_plain.delete (the_Paired);
+   end classes_which_hold_what_the_standard_Library_does_not_make;
 
    packed_Classes :
    declare
