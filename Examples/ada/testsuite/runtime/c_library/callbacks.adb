@@ -63,4 +63,23 @@ is
       return 3 * the_Ring.tag;
    end ring_thrice;
 
+
+
+   function ring_sum (List : in System.Address;   More : in System.Address;   Count : in int) return int
+   is
+      pragma Unreferenced (More);
+
+      the_List : c_library.Ring_ref.Item_Array (0 .. size_t (Count) - 1)
+        with Import, Address => List;
+
+      Sum : int := 100;
+   begin
+      for Each of the_List
+      loop
+         Sum := Sum + Each.tag;
+      end loop;
+
+      return Sum;
+   end ring_sum;
+
 end Callbacks;

@@ -561,21 +561,31 @@ static int  arr_size_of    (int which)                  { return which == 1 ? (i
 /* A structure which holds a pointer to a function that takes another, or returns one, whose parameter is a typedef of
    a pointer to the structure. The packages of the specs were a ring, through the profile of the first to the package
    of the second, and none of them compiled ('circular unit dependency'): the second now names the structure, through
-   a limited view of its package, as it did since 2026-12-17 where the structure holds it. */
+   a limited view of its package, as it did since 2026-12-17 where the structure holds it.
+
+   So were they where the profile has a pointer to the typedef, or a typedef of that pointer ('Ring_count' and
+   'Ring_pick'): the type is of the package of a typedef, which needs the whole of that of the structure. It is an
+   address there, as a pointer to the pointer of the structure is which is written with no typedef. */
 
 typedef struct ring_rec *Ring_ref;
+typedef Ring_ref   *Ring_list;
 typedef int        (*Ring_inner) (Ring_ref);
 typedef int        (*Ring_outer) (Ring_inner, Ring_ref);
 typedef Ring_inner (*Ring_giver) (int);
-typedef struct     { Ring_outer run;   Ring_giver give; } Ring_part;
+typedef int        (*Ring_count) (Ring_list, Ring_ref *, int);
+typedef Ring_ref*  (*Ring_pick)  (Ring_list, int);
+typedef struct     { Ring_outer run;   Ring_giver give;   Ring_count count;   Ring_pick pick; } Ring_part;
 struct ring_rec    { Ring_part part;   int tag; };
 
 static int        ring_tag_of (Ring_ref r)                              { return r->tag; }
 static int        ring_twice  (Ring_ref r)                              { return 2 * r->tag; }
 static int        ring_apply  (Ring_inner inner, Ring_ref r)            { return inner (r) + 1; }
 static Ring_inner ring_choose (int which)                               { return which ? ring_twice : ring_tag_of; }
-static void       ring_arm    (struct ring_rec* r)                      { r->part.run = ring_apply;   r->part.give = ring_choose; }
+static int        ring_tags   (Ring_list list, Ring_ref *more, int n)   { int i, sum = 0;   for (i = 0; i < n; i++) sum += list [i]->tag + 10 * more [i]->tag;   return sum; }
+static Ring_ref*  ring_nth    (Ring_list list, int which)               { return &list [which]; }
+static void       ring_arm    (struct ring_rec* r)                      { r->part.run = ring_apply;   r->part.give = ring_choose;   r->part.count = ring_tags;   r->part.pick = ring_nth; }
 static int        ring_run    (struct ring_rec* r, Ring_inner inner)    { return r->part.run (inner, r); }
+static int        ring_count  (struct ring_rec* r, Ring_list list, int n)   { return r->part.count (list, list, n); }
 
 
 /* An enumeration with a tag which a structure declares. In C a structure is no scope: the enumeration is of the file,

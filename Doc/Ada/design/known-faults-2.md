@@ -14,7 +14,7 @@ Each is laid out otherwise than C has it, which the checks of layout of the wrap
 
 ## 2. Specs which do not compile
 
-- **A pointer to a typedef of a pointer to a structure, in the profile of a pointer to a function which that structure holds** (`typedef struct _Rec *Ref;  typedef Ref *RefList;  typedef void (*Proc) (RefList, Ref *);  typedef struct { Proc run; } Part;  struct _Rec { Part part; };`). Each parameter is to be an address, as a member of such a type is since 2026-12-17 and as `struct _Rec **` is there since 2026-12-05; the context of the package takes the typedef `RefList` for a type which is used by value, and asks whether the package of the typedef `Ref` needs this one, where it is that of the structure which does (`circular unit dependency`, as before).
+None is recorded. The four which were here until 2026-12-18 are fixed, and described in `generated-output-2.md`: a member whose function took a name of the package of its class, the result of a pointer to a function which points to a class that C++ constructs, and two rings of specs through the profile of a pointer to a function.
 
 ## 3. What the core's parser and preprocessor refuse
 

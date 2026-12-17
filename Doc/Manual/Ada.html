@@ -1254,6 +1254,9 @@ returns it (<tt>typedef void (*Outer) (Inner, int);</tt>, where <tt>Inner</tt> i
 <tt>void (*) (Ref)</tt> and <tt>Part</tt> has a member of the type <tt>Outer</tt>).
 A member of such a structure which points to the typedef (<tt>Ref *list;</tt>) is a
 <tt>system.Address</tt>, as a pointer to the pointer of the structure is.
+So is a parameter or a result of such a profile which points to the typedef, or is a
+typedef of that pointer (<tt>typedef Ref *RefList;  typedef void (*Proc) (RefList, Ref *);</tt>
+is <tt>access procedure (arg_1 : in system.Address; arg_2 : in system.Address)</tt>).
 </p>
 
 <div class="code"><pre>

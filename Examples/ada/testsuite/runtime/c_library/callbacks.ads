@@ -4,6 +4,7 @@ with
      c_library.craft,
      c_library.guild_rec,
      c_library.ring_rec,
+     c_library.Ring_ref,
      c_library.Pointers,
 
      swig,
@@ -67,5 +68,12 @@ is
    --
    -- A function of the type 'Ring_inner', whose parameter is the structure that holds a pointer to a function which
    -- takes one: it gives three times the tag of the structure.
+
+
+   function ring_sum (List : in System.Address;   More : in System.Address;   Count : in int) return int
+     with Convention => C;
+   --
+   -- A function of the type 'Ring_count', whose first parameters point to a typedef of a pointer to that structure,
+   -- and are addresses: it gives a hundred more than the sum of the tags of the structures which the first lists.
 
 end Callbacks;

@@ -41,6 +41,7 @@ with
      c_library.etag_deep_s,
      c_library.etag_named,
      c_library.ring_rec,
+     c_library.Ring_ref,
      c_library.al_loose,
      c_library.al_wide,
      c_library.al_too,
@@ -922,6 +923,27 @@ begin
                                                                    "each of which is given the structure which holds them");
       check (ring_run (the_Ring'unchecked_Access, Callbacks.ring_thrice'Access) = 3 * 7 + 1,
                                                                    "and a function of Ada is taken where the profile names the structure");
+
+      --  A profile which has a pointer to the typedef, or a typedef of that pointer: each is an address. (Until
+      --  2026-12-18 it named the type of the package of the typedef, and the specs were a ring.)
+      --
+      declare
+         use type System.Address;
+
+         the_Other : aliased ring_rec.Item;
+         the_List  : aliased Ring_ref.Item_Array (0 .. 1) := [the_Ring'unchecked_Access, the_Other'unchecked_Access];
+      begin
+         the_Other.tag := 2;
+
+         check (the_Ring.part.count (the_List'Address, the_List'Address, 2) = (7 + 2) + 10 * (7 + 2),
+                                                                   "a pointer to a function is called with a pointer to a typedef of a pointer to its structure, as an address");
+         check (the_Ring.part.pick (the_List'Address, 1) = the_List (1)'Address,
+                                                                   "and returns one so");
+
+         the_Ring.part.count := Callbacks.ring_sum'Access;
+         check (ring_count (the_Ring'unchecked_Access, the_List (0)'unchecked_Access, 2) = 100 + 7 + 2,
+                                                                   "a function of Ada of that profile is called by C, with the list which Ada made");
+      end;
    end a_Ring_through_the_Profile_of_a_Pointer_to_a_Function;
 
    --  An enumeration which an attribute packs is of the smallest integer type which holds its literals. (Until

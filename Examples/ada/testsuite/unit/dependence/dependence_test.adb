@@ -534,6 +534,9 @@ begin
 
       function points_to_a_Pointer (the_Type : in ada_Type.view) return Boolean
         renames ada_Context.points_to_the_Pointer_of_a_Structure;
+
+      function Behind (the_Type : in ada_Type.view) return ada_Type.view
+        renames ada_Context.structure_behind_the_Pointer;
    begin
       the_Dependence.clear;
 
@@ -577,6 +580,38 @@ begin
       check (leads_back (Deep_ref,  To => Giver_p) = null and leads_back (Given_ref, To => Outer_p) = null,
                                                                               "it leads to no package which no profile of its structure names");
       check (leads_back (Ref,       To => Inner_p) = null,                    "nor does one of a structure which holds no such pointer to a function");
+
+      --  A pointer to the typedef, and a typedef of that pointer, are of the package of a typedef, which needs the whole
+      --  of the package of the structure. In the context of a package which the structure needs the whole of, the
+      --  structure is given a limited view in place of that package. (Until 2026-12-18 the package of the typedef
+      --  was withed there, and the specs were a ring.)
+      --
+      check (Behind (to_Ref) = Whole (Rec) and Behind (Refs) = Whole (Rec),   "a pointer to a typedef of a pointer to a structure, and a typedef of it, have that structure behind them");
+      check (Behind (Ref) = null and Behind (Rec.Pointer) = null and Behind (Int) = null and Behind (null) = null,
+                                                                              "the typedef itself, a pointer to the structure, a number and no type have none");
+      declare
+         use ada.Strings.fixed,
+             ada.Characters.handling;
+
+         function Source_of (the_Unit : in ada_Package.view) return String
+         is
+            the_Context : ada_Context.item := ada_Context.to_Context;
+         begin
+            the_Context.add (to_Ref);
+            the_Context.add (Refs);
+            return to_Lower (the_Context.to_Source (the_Unit, the_Dependence, null_unbounded_String));
+         end Source_of;
+
+         in_the_Ring : constant String := Source_of (Proc_p);         -- Which 'Rec' holds a type of, within 'Part'.
+         Outside     : constant String := Source_of (Apart.Unit);     -- Which 'Rec' holds nothing of.
+      begin
+         check (    Index (in_the_Ring, "limited with shapes.rec;") /= 0
+                and Index (in_the_Ring, "with shapes.ref;") = 0 and Index (in_the_Ring, "with shapes.refs;") = 0,
+                                                                              "where the structure needs the package, it is given a limited view in place of the packages of the typedefs");
+         check (    Index (Outside, "with shapes.ref;") /= 0 and Index (Outside, "with shapes.refs;") /= 0
+                and Index (Outside, "limited with shapes.ref;") = 0 and Index (Outside, "with shapes.rec;") = 0,
+                                                                              "and where it does not, the packages of the typedefs are withed as they were");
+      end;
    end a_typedef_of_a_pointer_to_a_structure;
 
 
