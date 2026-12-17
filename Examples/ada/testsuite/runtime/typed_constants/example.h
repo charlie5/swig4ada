@@ -439,6 +439,22 @@ const Marks           a_made_mark    = (Marks) twice (10);
 namespace letters { const char a_made_letter = (char) twice (33); }
 
 
+/* A constant which is written with braces and no equals sign has its value from the wrapper too: the parser passes
+   over the braces, and keeps no value. (Until 2026-12-18 it was left out, with a warning, and a member of a class
+   which is written so was imported by a symbol which C++ gives it only where something uses it.) */
+
+const int          a_braced_count {3};
+constexpr double   a_braced_ratio {2.5};
+const Marks        a_braced_mark  {High_mark};
+
+struct Braced
+{
+  static constexpr int depth {4};
+
+  int n;
+};
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type

@@ -8,6 +8,7 @@ with
      typed_constants.Reach_derived,
      typed_constants.Graded,
      typed_constants.Titled,
+     typed_constants.Braced,
      typed_constants.Signs,
 
      interfaces,
@@ -398,6 +399,10 @@ begin
              and then a_made_truth  = swig.bool'Val (1)
              and then a_made_letter = 'B'
              and then a_made_mark   = High_mark,                                     "one of a 'double', a truth value, a character of a namespace and a literal of an enumeration");
+      check (         a_braced_count = 3
+             and then a_braced_ratio = 2.5
+             and then a_braced_mark  = High_mark,                                    "a constant which is written with braces and no equals sign has its value from the wrapper");
+      check (Braced.depth = 4,                                                       "and so has a member of a class which is written so");
    end characters_and_strings_which_were_left_out;
 
 
