@@ -13,6 +13,7 @@ with
      c_library.keeper,
      c_library.craft,
      c_library.fleet,
+     c_library.guild_rec,
      c_library.reel,
      c_library.reel_s,
      c_library.vault,
@@ -313,6 +314,44 @@ begin
          check (the_Owner /= null and then the_Owner.ships = 5,    "at which Ada reads the pointer");
       end;
    end pointers_which_are_Addresses;
+
+   a_Typedef_of_a_Pointer_to_the_Structure_which_holds_what_names_it :
+   declare
+      use type guild_rec.Pointer,
+               System.Address;
+
+      the_Guild : aliased guild_rec.Item;
+   begin
+      --  'Guild' is a typedef of a pointer to 'guild_rec', which holds a 'guild_part', whose members 'rate' and 'next'
+      --  are pointers to functions that take and return a 'Guild'. The package of the typedef needs the whole of that
+      --  of the structure, which needs the whole of those of the two pointers to functions: their profiles name the
+      --  structure, through a limited view. (Until 2026-12-17 they named the typedef, and no spec of the ring compiled.
+      --  Found by the class records of Xt.) The members 'peers' and 'members' point to such a typedef, and are addresses.
+      --
+      guild_fill (the_Guild'unchecked_Access);
+
+      check (guild_rec.Item'Object_Size / 8 = Integer (size_of_guild),    "a structure of such a ring has the size of C");
+      check (the_Guild.rank = 6 and the_Guild.part.dues = 4,              "and its members are where C has them");
+      check (the_Guild.part.rate (the_Guild'Access, 7) = 42,              "a function of C is called through a member, with a pointer to the structure for the typedef");
+      check (the_Guild.part.next (the_Guild'Access).rank = 60,            "and one which returns the typedef gives a pointer to the structure");
+      check (the_Guild.part.above.rank = 60,                              "which a member of the typedef is too");
+
+      the_Guild.part.rate := Callbacks.rate_it'Access;
+      check (guild_rated (the_Guild'unchecked_Access, 2) = 4,             "C calls a function of Ada of that type, with the structure");
+      check (guild_next_rank (the_Guild'unchecked_Access) = 60,           "and the function which C gave beside it");
+
+      check (    the_Guild.part.peers   /= System.null_Address
+             and the_Guild.part.members  = the_Guild.part.peers,          "a member which points to the typedef is the address which C set");
+      declare
+         type Peers is array (0 .. 1) of guild_rec.Pointer with Convention => C;
+
+         the_Peers : Peers with Import, Address => the_Guild.part.members;
+      begin
+         check (         the_Peers (0) /= null
+                and then the_Peers (0).rank = 60
+                and then the_Peers (1)      = the_Guild'unchecked_Access,  "at which Ada reads the pointers");
+      end;
+   end a_Typedef_of_a_Pointer_to_the_Structure_which_holds_what_names_it;
 
    names_which_would_hide_a_Package :
    declare

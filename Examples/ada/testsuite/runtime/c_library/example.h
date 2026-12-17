@@ -193,6 +193,41 @@ static int    owners_ships  (struct fleet* f)   { return (*f->mark.owners)->ship
 static int    size_of_fleet (void)              { return (int) sizeof (struct fleet); }
 
 
+/* A typedef of a pointer to a structure, in the profile of a pointer to a function which is the type of a member of a
+   structure that the first one holds, as the class records of Xt have it ('typedef struct _WidgetClassRec *WidgetClass;',
+   'typedef void (*XtWidgetClassProc) (WidgetClass);', a member of 'CoreClassPart', which '_WidgetClassRec' holds). The
+   package of the typedef needs the whole of that of the structure, which needs the whole of that of the pointer to the
+   function, so its profile names the structure, through a limited view, and not the typedef. (It named the typedef, and
+   no spec of the ring compiled.) A pointer to such a typedef ('typedef Widget *WidgetList;', the 'popup_list' of
+   'CorePart', which '_WidgetRec' holds) is an address, as a pointer to the pointer of the structure is. (It was written
+   through a limited view of the package of the typedef, which shows no subtype.) */
+
+typedef struct guild_rec *Guild;
+typedef Guild            *Guild_list;
+
+typedef int   (*guild_proc) (Guild, int);
+typedef Guild (*guild_next) (Guild);
+
+typedef struct { Guild above;   guild_proc rate;   guild_next next;   Guild *peers;   Guild_list members;   int dues; } guild_part;
+
+struct guild_rec { guild_part part;   int rank; };
+
+#ifndef SWIG
+static struct guild_rec the_upper_guild;
+static Guild            the_peers [2];
+
+static int   guild_rate  (Guild g, int by)   { return g->rank * by; }
+static Guild guild_above (Guild g)           { return g->part.above; }
+#endif
+
+static void   guild_fill      (Guild g)           { the_upper_guild.rank = 60;   the_peers [0] = &the_upper_guild;   the_peers [1] = g;
+                                                    g->part.above   = &the_upper_guild;   g->part.rate    = guild_rate;   g->part.next = guild_above;
+                                                    g->part.peers   = the_peers;          g->part.members = the_peers;    g->part.dues = 4;   g->rank = 6; }
+static int    guild_rated     (Guild g, int by)   { return g->part.rate (g, by); }
+static int    guild_next_rank (Guild g)           { return g->part.next (g)->rank; }
+static int    size_of_guild   (void)              { return (int) sizeof (struct guild_rec); }
+
+
 /* Declarations which have the name of the module, or of a package by which a spec names what it uses ('interfaces',
    'system', 'ada', 'standard'): C tells names apart by their case, and Ada does not, so each would hide that package
    from what follows it. A type, a function, a variable and a literal of such a name are given another, and a member

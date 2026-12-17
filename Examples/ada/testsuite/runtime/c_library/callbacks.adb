@@ -31,4 +31,12 @@ is
       return 1;
    end copy_it;
 
+
+
+   function rate_it (the_Guild : access c_library.guild_rec.Item;   By : in int) return int
+   is
+   begin
+      return the_Guild.rank - By;
+   end rate_it;
+
 end Callbacks;

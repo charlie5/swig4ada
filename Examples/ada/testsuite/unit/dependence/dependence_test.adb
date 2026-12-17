@@ -471,6 +471,67 @@ begin
    end rings_and_depth;
 
 
+   a_typedef_of_a_pointer_to_a_structure :
+   declare
+      --  'typedef struct Rec *Ref;   typedef void (*Proc) (Ref);   struct Part { Proc run; };   struct Rec { Part part; };'
+      --
+      --  The pointer type of a structure is a subtype of the pointer which is instantiated for it, and a typedef of it
+      --  a subtype of that subtype, in a package of its own.
+      --
+      Rec       : constant a_Class := new_Class ("Rec");
+      Part      : constant a_Class := new_Class ("Part");
+      Apart     : constant a_Class := new_Class ("Apart");          -- Which holds nothing of the pointer to the function.
+
+      Ref_p     : constant ada_Package.view := ada_Package.new_ada_Package ("Ref",       Parent => Module_p);
+      Ref_2_p   : constant ada_Package.view := ada_Package.new_ada_Package ("Ref_2",     Parent => Module_p);
+      Refs_p    : constant ada_Package.view := ada_Package.new_ada_Package ("Refs",      Parent => Module_p);
+      Far_p     : constant ada_Package.view := ada_Package.new_ada_Package ("Far",       Parent => Module_p);
+      Proc_p    : constant ada_Package.view := ada_Package.new_ada_Package ("Proc",      Parent => Module_p);
+
+      rec_Pointer   : constant ada_Type.view := subTypes.new_Subtype (Rec  .Unit, +"Pointer", base_Type => Rec  .Pointer).all'Access;
+      apart_Pointer : constant ada_Type.view := subTypes.new_Subtype (Apart.Unit, +"Pointer", base_Type => Apart.Pointer).all'Access;
+
+      Ref       : constant ada_Type.view := subTypes.new_Subtype (Ref_p,   +"Item",    base_Type     => rec_Pointer)  .all'Access;     -- 'typedef struct Rec *Ref;'
+      Ref_2     : constant ada_Type.view := subTypes.new_Subtype (Ref_2_p, +"Item",    base_Type     => Ref)          .all'Access;     -- 'typedef Ref Ref_2;'
+      Far       : constant ada_Type.view := subTypes.new_Subtype (Far_p,   +"Item",    base_Type     => apart_Pointer).all'Access;     -- 'typedef struct Apart *Far;'
+      to_Ref    : constant ada_Type.view := Pointers.new_Item    (Ref_p,   +"Pointer", accessed_Type => Ref)          .all'Access;     -- 'Ref *'
+      Refs      : constant ada_Type.view := subTypes.new_Subtype (Refs_p,  +"Item",    base_Type     => to_Ref)       .all'Access;     -- 'typedef Ref *Refs;'
+
+      the_Proc  : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"proc", Void);
+      Proc      : constant ada_Type.view       := Callbacks.new_Item (Proc_p, +"Item", the_Proc).all'Access;
+
+      function leads_back (the_Type : in ada_Type.view;   To : in ada_Package.view) return ada_Type.view
+        renames ada_Dependence.structure_which_leads_back;
+
+      function points_to_a_Pointer (the_Type : in ada_Type.view) return Boolean
+        renames ada_Context.points_to_the_Pointer_of_a_Structure;
+   begin
+      the_Dependence.clear;
+
+      the_Proc.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", Ref));
+      holds (Part, Proc);
+      holds (Rec,  Whole (Part));
+
+      check (leads_back (Ref,   To => Proc_p) = Whole (Rec),                  "a typedef of a pointer to a structure which holds a type of a package leads back to it");
+      check (leads_back (Ref_2, To => Proc_p) = Whole (Rec),                  "as does a typedef of that typedef");
+      check (leads_back (rec_Pointer, To => Proc_p) = Whole (Rec),            "and the pointer type of the structure, which is a subtype too");
+      check (leads_back (Rec.Pointer, To => Proc_p) = null,                   "the pointer which that is a subtype of does not, as it is no subtype");
+      check (leads_back (Far,   To => Proc_p) = null,                         "nor a typedef of a pointer to a structure which holds nothing of the package");
+      check (leads_back (Ref,   To => Apart.Unit) = null,                     "nor one to a package which the structure holds nothing of");
+      check (leads_back (Ref,   To => Rec.Unit) = null,                       "nor to the package of the structure itself");
+      check (leads_back (Refs,  To => Proc_p) = null,                         "a typedef of a pointer to such a typedef points to no structure");
+      check (leads_back (Int,   To => Proc_p) = null and leads_back (Whole (Rec), To => Proc_p) = null and leads_back (null, To => Proc_p) = null,
+                                                                              "and neither a number, a structure nor no type is such a typedef");
+
+      check (    points_to_a_Pointer (to_Ref),                                "a pointer to a typedef of a pointer to a structure points to the pointer of a structure");
+      check (    points_to_a_Pointer (Refs),                                  "as does a typedef of it");
+      check (not points_to_a_Pointer (Ref) and not points_to_a_Pointer (Ref_2),
+                                                                              "the typedef of the pointer itself does not");
+      check (not points_to_a_Pointer (Rec.Pointer) and not points_to_a_Pointer (Whole (Rec)) and not points_to_a_Pointer (Int),
+                                                                              "nor a pointer to a structure, a structure or a number");
+   end a_typedef_of_a_pointer_to_a_structure;
+
+
    the_context_of_a_package :
    declare
       use ada.Strings.fixed,

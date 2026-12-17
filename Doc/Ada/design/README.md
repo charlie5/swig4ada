@@ -7,7 +7,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 ```
 
 - `generated-output.md` — the family of specs, packages, naming, overloads, limited views, imported modules, warnings, pointer and guard packages, and the comparison with `g++ -fdump-ada-spec`.
-- `generated-output-2.md` — what follows it: a declaration which has the name of its module, or of a package of Ada, and a ring of packages which closes through a type that is no class.
+- `generated-output-2.md` — what follows it: a declaration which has the name of its module, or of a package of Ada, a ring of packages which closes through a type that is no class, and one which closes through a typedef of a pointer, in the profile of a pointer to a function.
 - `classes-and-layout.md` — classes which C++ constructs, constructors and destructors, base classes, the layout engine and its checks, bit-fields, hidden and nested members.
 - `classes-and-layout-2.md` — what follows it: a class whose layout is not known, which C++ alone makes, a class whose base declares its constructors protected, classes of one name in several namespaces, static functions which are protected or private, the size of an enumeration, and how one of eight bytes is passed.
 - `virtual-functions.md` — vtable places and place holders, overriding, `using` declarations, virtual bases, abstract classes, directors.
@@ -24,6 +24,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `found-by-libraries-4.md` — libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell, qpdf.
 - `found-by-libraries-5.md` — PoDoFo.
 - `known-faults.md` — faults which a review found on 2026-11-27 and which are not yet fixed, with the input which shows each, and the improvements of design which it proposed.
+- `known-faults-2.md` — what follows it: the faults which the front end, swig4ada-gui, reported on 2026-12-17 from drafting the headers of `/usr/include`, and what it reads of the tool's messages and names.
 - `testsuite-history.md` — what the cases of upstream's suite found, batch by batch, and the baseline's counts.
 
 A change to how a construct is bound is described in the file which it belongs to, and in the user manual, `Doc/Manual/Ada.html`. No file here is to pass 40,000 characters: divide one which does.

@@ -2,6 +2,7 @@ with
      c_library.ledger,
      c_library.reader,
      c_library.craft,
+     c_library.guild_rec,
 
      swig,
      interfaces.C,
@@ -37,5 +38,12 @@ is
    --
    -- A function of the type of the member 'copy' of 'craft', whose parameter is a pointer to a pointer to a 'craft'
    -- and so an address: it sets the pointer at that address to 'a_Craft'.
+
+
+   function rate_it (the_Guild : access c_library.guild_rec.Item;   By : in int) return int
+     with Convention => C;
+   --
+   -- A function of the type of the member 'rate' of 'guild_part', whose first parameter is a typedef of a pointer to
+   -- the structure which holds that member, and so an access to the structure: it gives the rank less 'By'.
 
 end Callbacks;
