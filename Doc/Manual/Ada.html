@@ -1469,6 +1469,11 @@ A friend function which is defined in a class is a function of
 <tt>shapes.Binding</tt>, like any function which is no member.
 A typedef which a class declares, of a number or an enumeration, is a subtype in the
 package of the class.
+A typedef which names such a typedef is a subtype of it, whether or not the class is in a
+namespace: <tt>namespace curly { struct Hair { enum colour { ... };  typedef colour shade_t;
+typedef shade_t tint_t; }; }</tt> has <tt>subtype tint_t is Hair.shade_t;</tt> in the
+package of <tt>Hair</tt>, and <tt>typedef curly::Hair::shade_t far_t;</tt>, outside the
+class, has a package <tt>far_t</tt> whose <tt>Item</tt> is that subtype.
 </p>
 
 <H3><a name="Ada_constructors">41.5.2 Constructors and destructors</a></H3>

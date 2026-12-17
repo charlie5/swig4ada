@@ -84,7 +84,7 @@ The lookup maps tying the two models together (`name_Map_of_c_type`, `c_type_Map
 | The shape of the specs of a module | `Doc/Ada/design/generated-output.md`, `-2.md` |
 | Classes, layout, constructors | `Doc/Ada/design/classes-and-layout.md`, `-2.md`, `-3.md`, `-4.md` |
 | Virtual functions, virtual bases, directors | `Doc/Ada/design/virtual-functions.md`, `-2.md` |
-| Types, typedefs, templates | `Doc/Ada/design/types-and-templates.md`, `-2.md` |
+| Types, typedefs, templates | `Doc/Ada/design/types-and-templates.md`, `-2.md`, `-3.md` |
 | Constants, expressions, variables, default arguments | `Doc/Ada/design/constants-and-variables.md`, `-2.md`, `-3.md` |
 | The wrapper file, exceptions, `Lib/ada` | `Doc/Ada/design/wrapper-and-library.md`, `-2.md` |
 | What binding LevelDB, pugixml, TagLib, jsoncpp, yaml-cpp, tinyxml2, Bullet, Assimp, RE2, Imath, FLAC++, SQLite, libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell, qpdf and PoDoFo found | `Doc/Ada/design/found-by-libraries-1.md`, `-2.md`, `-3.md`, `-4.md`, `-5.md` |

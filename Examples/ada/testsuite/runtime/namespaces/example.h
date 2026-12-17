@@ -214,3 +214,35 @@ inline int                outer_extent  (const outer_extent_t& s)        { retur
 inline outer_axis_t       outer_turned  (outer_axis_t a)                 { return a == ::geometry::Horizontal ? ::geometry::Vertical : ::geometry::Horizontal; }
 inline ::geometry::Size   outer_square  (int side)                       { ::geometry::Size s;  s.width = side;  s.height = side;  return s; }
 inline int                outer_width   (const ::geometry::Size* s)      { return s->width; }
+
+
+/* A typedef of a class of a namespace, and the typedefs which name it: one within the class, which names it with no
+   scope, one within the namespace and one outside it. Each is the enumeration. (Until 2026-12-18 a typedef of a class
+   was entered by the name of its class alone, 'Hair::shade_t', where the core names it by its whole scope,
+   'curly::Hair::shade_t': each typedef which names it then found no such type, and was a structure which is declared
+   and not defined. A function which took one took an address where C++ passes a number, with nothing said, and a
+   class with a member of one lost its layout.) */
+
+namespace curly
+{
+  struct Hair
+  {
+    enum colour { blonde, ginger = 5 };
+
+    typedef colour  shade_t;
+    typedef shade_t tint_t;
+
+    tint_t tint;
+    int    length;
+  };
+
+  typedef Hair::shade_t near_t;
+
+  inline int             near_of       (near_t s)                         { return (int) s + 10; }
+}
+
+typedef curly::Hair::tint_t far_t;
+
+inline int                far_of        (far_t s)                        { return (int) s + 20; }
+inline curly::Hair::tint_t next_tint    (curly::Hair::tint_t t)          { return t == curly::Hair::blonde ? curly::Hair::ginger : curly::Hair::blonde; }
+inline int                hair_sum      (const curly::Hair& h)           { return (int) h.tint + h.length; }

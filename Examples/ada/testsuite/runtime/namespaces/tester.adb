@@ -1,6 +1,7 @@
 with
      namespaces.Binding,
      namespaces.Size,
+     namespaces.Hair,
      namespaces.Counter,
      namespaces.Figure,
      namespaces.Box,
@@ -244,6 +245,22 @@ begin
       check (the_Square.width = 5 and the_Square.height = 5,      "a structure which is named so is returned by value");
       check (outer_width (the_Size'unchecked_Access) = 3,         "and a pointer to one is taken");
    end named_from_the_outermost_Scope;
+
+   --  A typedef of a class of a namespace, and the typedefs which name it, are the enumeration which it names. (Until
+   --  2026-12-18 each of the latter was a structure which is declared and not defined: an address.)
+   --
+   Typedefs_of_a_typedef_of_a_Class_of_a_Namespace :
+   declare
+      use type Hair.colour;
+
+      the_Hair : aliased Hair.Item := (tint => Hair.ginger, length => 30);
+   begin
+      check (hair_sum (the_Hair'unchecked_Access) = 35,           "a member of a typedef of a typedef of its class, in a namespace, is where C++ has it");
+      check (near_of (Hair.ginger) = 15 and far_of (Hair.ginger) = 25,
+                                                                  "a typedef of it, within the namespace and outside it, is the number which C++ is passed");
+      check (next_tint (Hair.blonde) = Hair.ginger and next_tint (Hair.ginger) = Hair.blonde,
+                                                                  "and which it returns");
+   end Typedefs_of_a_typedef_of_a_Class_of_a_Namespace;
 
    finish;
 end Tester;
