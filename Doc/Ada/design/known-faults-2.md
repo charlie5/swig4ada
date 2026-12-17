@@ -8,12 +8,14 @@ Each input is a header `m.h`, beside an interface file of the lines `%module m`,
 
 ## 1. Wrappers which do not compile
 
-Each of the first two is a record which is laid out otherwise than its class, which the checks of layout of the wrapper catch: nothing wrong is run.
+The first is a record which is laid out otherwise than its class, which the checks of layout of the wrapper catch: nothing wrong is run. (The second of the report, an anonymous union within a structure of C, whose members were laid out one after another, went on 2026-12-17, in `classes-and-layout-2.md`.)
 
-- **An anonymous union within a structure is laid out as members one after another** (`typedef struct object { union { ptrdiff_t ob_refcnt; uint32_t ob_refcnt_split[2]; }; void *ob_type; } Object;  typedef struct { Object ob_base; void *wr_object; long hash; } WeakRef;`, with `%include <stdint.i>` ahead of the header). The checks fail for the size of `Object` and the places of `ob_refcnt_split` and `ob_type`, and so for `WeakRef`, which holds one. `PyObject` of Python 3.14 begins with such a union, so every record of an object of Python fails: a draft of `Python.h` binds 1,367 subprograms, and its wrapper does not compile.
 - **A packed structure is laid out as one which is not** (`#pragma pack(push, 1)`, `typedef struct { uint8_t kind; uint64_t start; uint32_t id; } PackedRecord;`, `#pragma pack(pop)`). The record is of 24 bytes where the structure is of 13, and `start` is at 8 where C has it at 1. The core hands on no `#pragma pack`, and the form `__attribute__ ((packed))` does not parse (section 3). The records of the activities of CUPTI are packed.
 - **A pointer to an enumeration which is a typedef with no tag** (`typedef enum { FMT_A, FMT_B, FMT_C } Fmt;  int fmt_contains (const Fmt *formats, Fmt f);`, and `const Fmt modes[]`). The wrapper casts the argument to `(enum Fmt const *)`; there is no tag `Fmt`, so `enum Fmt` is another type, and one which is not complete. GCC 16 takes the pointer for an incompatible one, as an error. `gst_formats_contains` of GStreamer's `gstformat.h` stops 32 of 150 drafts of its headers, and `clutter_keyframe_transition_set_modes` 8 of Clutter's.
 - **A structure which ends in a constant array of no length, in C++** (`typedef struct { size_t size; const char data[]; } SizePrefixString;  const SizePrefixString *sps_make (const char *s);`, with `-c++`). The wrapper calls the default constructor, which C++ deletes for the member which is constant and has no value. In C the wrapper compiles, as does a constant member which is no such array in C++. `upb_SizePrefixString` stops 64 drafts of upb.
+
+- **A member which has the name of the tag of its type** (`struct T { enum shade { DARK, LIGHT } shade; char c; };`, in C and in C++): the core's table of symbols has one place for a name of a scope, so the member is given no symbol, with warning 302, and is left out of the record, whose checks of layout then fail. It is the fault of a function which has the name of a structure (section 4), within a class. Found on 2026-12-17 by the cases of the anonymous union.
+- **An enumeration which is declared within a structure with no name that a member declares, in C** (`struct Z { struct { enum { A, B } e; int v; } s; int after; };`): the core names such a structure and writes its declaration again in the wrapper, by which it is checked, and that declares the literals a second time (`redeclaration of enumerator`), in upstream too. Found the same day.
 
 ## 2. Specs which do not compile
 
@@ -35,6 +37,8 @@ Each ends the run, in upstream too.
 - **No macro of the data of the platform is defined** (`__SIZEOF_LONG__`, `__LP64__`, `__BYTE_ORDER__`, `__x86_64__`, `__linux__`), so a header which lays out its types by one binds otherwise than GCC compiles it: `Xmd.h` of X11 makes `CARD32` an `unsigned long` where `__SIZEOF_LONG__` is not 8, and every record which has one fails its check of layout. The front end's drafts define what they need; an option which defines the macros of GCC would make an interface file which is written by hand right too.
 - **An `%import` of a header which has no module binds hollow types**, and says nothing: each structure with no member, and each enumeration with no literal but `nil`, so that a record which holds one by value has not its size, and no value fits a member of such an enumeration (`fann_errno_enum` of fann, `SDL_bool` of SDL). The front end tells of them and offers an `%include`.
 - **The text of warning 863** is of a value which could not be worked out, and says "not known", as of a type.
+
+- **A type which is declared within a nested class of C++ that has no name is not bound** (`struct Z { struct { enum { A, B } e; int v; } s; };`, and a structure with a name there): the module makes such a class from its member variables alone, so the member of that type is of a type which is not known, and the class is one which C++ alone makes, with warnings 861 and 862. In C the enumeration of an anonymous structure is handed to the outer class (2026-12-17). Found that day.
 
 ## 5. What the front end reads
 

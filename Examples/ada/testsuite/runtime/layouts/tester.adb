@@ -13,6 +13,7 @@ with
      layouts.Sensor,
      layouts.Packed,
      layouts.Lined,
+     layouts.Ordered,
      layouts.Paired,
      layouts.Chain,
      layouts.Hook,
@@ -249,6 +250,26 @@ begin
       the_Paired.last := 60;
       check (paired_last (the_Paired'unchecked_Access) = 60,         "and C++ reads what Ada wrote");
    end members_which_are_declared_on_one_Line;
+
+   a_class_with_no_Name_which_holds_another_ahead_of_a_Member :
+   declare
+      the_Ordered : aliased Ordered.Item;
+   begin
+      --  The members of a class with no name are in the order of their declaration, those which are nested classes
+      --  with no name among the others. (Until 2026-12-17 the nested ones came after the member variables: the 'k' of
+      --  's' was ahead of its anonymous union, which the check of the wrapper refused, and the 's' of 'inner' ahead of
+      --  its 'u', which no check of the wrapper names.)
+      --
+      check (bytes (Ordered.Item'Object_Size) = size_of_ordered,     "a structure whose nested types with no name hold others ahead of a member has the size of C++");
+      fill_ordered (the_Ordered'unchecked_Access);
+      check (the_Ordered.s.anonymous_1.i = 1 and the_Ordered.s.k = 2,   "an anonymous union ahead of a member of a structure with no name is ahead of it");
+      check (    the_Ordered.anonymous_2.inner.u.i = 3
+             and the_Ordered.anonymous_2.inner.s   = 4
+             and the_Ordered.mark                  = 'm',            "as is a union with no name, in a structure which an anonymous union holds");
+      the_Ordered.s.k                 := 20;
+      the_Ordered.anonymous_2.inner.s := 40;
+      check (ordered_sum (the_Ordered'unchecked_Access) = 1 + 20 + 3 + 40,   "and C++ reads what Ada wrote after each");
+   end a_class_with_no_Name_which_holds_another_ahead_of_a_Member;
 
    arrays_of_pointers_to_the_structure_itself :     -- Whose array type has a name which the structure does not have already.
    declare

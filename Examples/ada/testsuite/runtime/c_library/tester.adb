@@ -14,6 +14,14 @@ with
      c_library.craft,
      c_library.fleet,
      c_library.guild_rec,
+     c_library.counted,
+     c_library.either,
+     c_library.padded,
+     c_library.split,
+     c_library.wrapped,
+     c_library.shaded,
+     c_library.ordered,
+     c_library.several,
      c_library.reel,
      c_library.reel_s,
      c_library.vault,
@@ -352,6 +360,88 @@ begin
                 and then the_Peers (1)      = the_Guild'unchecked_Access,  "at which Ada reads the pointers");
       end;
    end a_Typedef_of_a_Pointer_to_the_Structure_which_holds_what_names_it;
+
+   structures_and_unions_with_no_Name_which_no_Member_declares :
+   declare
+      use type c_library.shaded_shade,
+               System.Address;
+
+      the_Counted : aliased counted.Item;
+      the_Either  : aliased either .Item;
+      the_Padded  : aliased padded .Item;
+      the_Split   : aliased split  .Item;
+      the_Wrapped : aliased wrapped.Item;
+      the_Shaded  : aliased shaded .Item;
+      the_Ordered : aliased ordered.Item;
+      the_Several : aliased several.Item;
+   begin
+      --  The members of such a structure or union are those of the structure which holds it, in C. The binding has a
+      --  record for each, as in C++, which the outer record holds as 'anonymous_<n>'. (Until 2026-12-17 its members were
+      --  given to the outer record one after another: the wrapper of a structure with an anonymous union did not
+      --  compile, and the 'high' of 'either' lay upon its 'low', with nothing said. Found by 'PyObject' of Python 3.14.)
+      --
+      check (    counted.Item'Object_Size / 8 = Integer (size_of_nameless (1))
+             and either .Item'Object_Size / 8 = Integer (size_of_nameless (2))
+             and padded .Item'Object_Size / 8 = Integer (size_of_nameless (3))
+             and split  .Item'Object_Size / 8 = Integer (size_of_nameless (4)),   "a structure which holds a structure or a union with no name has the size of C");
+      check (    wrapped.Item'Object_Size / 8 = Integer (size_of_nameless (5))
+             and shaded .Item'Object_Size / 8 = Integer (size_of_nameless (6))
+             and ordered.Item'Object_Size / 8 = Integer (size_of_nameless (7))
+             and several.Item'Object_Size / 8 = Integer (size_of_nameless (8)),   "as do those which hold one within another");
+
+      counted_fill (the_Counted'unchecked_Access);
+      check (    the_Counted.anonymous_1.halves (0) = 7
+             and the_Counted.anonymous_1.halves (1) = 9,                          "the members of an anonymous union lie upon each other");
+      check (the_Counted.kind = the_Counted'Address,                              "and the member after it is where C has it");
+      the_Counted.anonymous_1.count := 5;
+      check (counted_count (the_Counted'unchecked_Access) = 5,                    "where C reads what Ada wrote to one of them");
+
+      either_fill (the_Either'unchecked_Access);
+      check (the_Either.anonymous_1.low = 3 and the_Either.anonymous_1.high = 4,  "the members of an anonymous structure within a union follow each other");
+      the_Either.anonymous_1.high := 40;
+      check (either_high (the_Either'unchecked_Access) = 40,                      "and C reads what Ada wrote to the second");
+
+      padded_fill (the_Padded'unchecked_Access);
+      check (the_Padded.first = 'f' and the_Padded.last = 'l',                    "an anonymous structure has padding of its own, and the members about it are in their places");
+      check (the_Padded.anonymous_1.wide = 70000 and the_Padded.anonymous_1.narrow = 'n',   "as are its own");
+      the_Padded.anonymous_1.narrow := 'm';
+      the_Padded.last               := 'z';
+      check (padded_sum (the_Padded'unchecked_Access) = 71100,                    "and C reads what Ada wrote within it and after it");
+
+      split_fill (the_Split'unchecked_Access);
+      check (    the_Split.anonymous_1.parts.lo = 11
+             and the_Split.anonymous_1.parts.hi = 12
+             and the_Split.mark                 = 'm',                            "a structure which a member declares, within an anonymous union");
+      the_Split.anonymous_1.whole := 99;
+      check (split_whole (the_Split'unchecked_Access) = 99,                       "and the member of the union beside it");
+
+      wrapped_fill (the_Wrapped'unchecked_Access);
+      check (    the_Wrapped.s.anonymous_1.i = 21
+             and the_Wrapped.s.k             = 22
+             and the_Wrapped.mark            = 'w',                               "an anonymous union within a structure which a member declares");
+      the_Wrapped.s.k := 220;
+      check (wrapped_sum (the_Wrapped'unchecked_Access) = 241,                    "and C reads what Ada wrote after it");
+
+      shaded_fill (the_Shaded'unchecked_Access);
+      check (the_Shaded.n = 5 and the_Shaded.anonymous_1.shade_of = BRIGHT,       "an enumeration which is declared within an anonymous union is bound, and types its member");
+      the_Shaded.anonymous_1.shade_of := DIM;
+      check (shaded_raw (the_Shaded'unchecked_Access) = 0,                        "and C reads the literal which Ada wrote");
+
+      ordered_fill (the_Ordered'unchecked_Access);
+      check (    the_Ordered.anonymous_1.inner.u.i = 31
+             and the_Ordered.anonymous_1.inner.s   = 32
+             and the_Ordered.after                 = 33,                          "a union with no name ahead of a member, within a structure with none, is ahead of it");
+      the_Ordered.anonymous_1.inner.s := 320;
+      check (ordered_sum (the_Ordered'unchecked_Access) = 31 + 320 + 33,          "and C reads what Ada wrote after it");
+
+      several_fill (the_Several'unchecked_Access);
+      check (    the_Several.n             = 1
+             and the_Several.anonymous_1.d = 2.5
+             and the_Several.named.e       = 'e'
+             and the_Several.anonymous_3.l = 4,                                   "each is numbered among the nested types of its structure which have no name, as in C++");
+      the_Several.anonymous_3.l := 44;
+      check (several_last (the_Several'unchecked_Access) = 44,                    "and C reads what Ada wrote to the last");
+   end structures_and_unions_with_no_Name_which_no_Member_declares;
 
    names_which_would_hide_a_Package :
    declare

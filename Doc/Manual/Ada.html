@@ -923,6 +923,15 @@ Interfaces.C.char'Val (0) .. Interfaces.C.char'Val (7);</tt>, and is read and se
 Its bits are those of C, whether <tt>char</tt> has a sign there or not.
 A structure or union with no name which is declared within another is given a type of
 its own, named <tt>&lt;outer&gt;_&lt;member&gt;</tt>.
+One which no member declares (an anonymous union,
+<tt>struct counted { union { long count; int halves [2]; }; void* kind; };</tt>, whose
+members C and C++ take for members of the structure that holds it) is named
+<tt>&lt;outer&gt;_anonymous_&lt;n&gt;</tt>, where it is the n-th of the nested types of
+that structure which have no name, and the record holds it as
+<tt>anonymous_&lt;n&gt;</tt>: a member of it is read and set as
+<tt>the_Counted.anonymous_1.count</tt>, in C as in C++.
+The members of such a union lie upon each other, and those of such a structure follow
+each other, as the compiler has them.
 A member of it is of the type which its name stands for in the class that holds it: a
 typedef or an enumeration of that class, though another class has one of the same name.
 A structure which is declared and never defined is an opaque type, used through its

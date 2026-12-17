@@ -159,6 +159,19 @@ inline int  size_of_lined    ()           { return sizeof (Lined); }
 inline int  size_of_paired   ()           { return sizeof (Paired); }
 
 
+/* A class with no name which holds another ahead of a member of its own: the members of each are in the order of their
+   declaration. (Until 2026-12-17 the nested ones came after the member variables, whatever their places: the 'k' of
+   's' was ahead of its anonymous union, which the check of the wrapper refused, and the 's' of 'inner' ahead of 'u',
+   which is within an anonymous union, has no name by which the wrapper could check it, and was read from the wrong
+   place with nothing said.) */
+
+struct Ordered { struct { union { int i;  float f; };  int k; } s;   union { struct { union { char c;  int i; } u;  short s; } inner;  long whole; };   char mark; };
+
+inline void fill_ordered    (Ordered* o)   { o->s.i = 1;  o->s.k = 2;  o->inner.u.i = 3;  o->inner.s = 4;  o->mark = 'm'; }
+inline int  ordered_sum     (Ordered* o)   { return o->s.i + o->s.k + o->inner.u.i + o->inner.s; }
+inline int  size_of_ordered ()             { return sizeof (Ordered); }
+
+
 /* A member which is an array of pointers to its own structure has an array type of its own, ahead of the record:
    one named 'item' or 'pointer' would give that type the name of an array type which the structure has, and one
    of no length ends the structure. */

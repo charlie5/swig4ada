@@ -427,3 +427,53 @@ LITERAL_OF (next_unsigned_size)                             LITERAL_OF (loose_bi
 
 LITERAL_OF (none_sum)       LITERAL_OF (span_below)         LITERAL_OF (wide_twice)        LITERAL_OF (wide_below)         LITERAL_OF (wide_size)
 LITERAL_OF (span_size)      LITERAL_OF (loose_below)
+
+
+/* A structure or a union with no name, which no member declares: its members are those of the structure that holds it,
+   and lie where it has them, those of a union upon each other. The binding has a record for each, as in C++, which the
+   record of the outer structure holds as 'anonymous_<n>', the n-th of the nested types of that structure which have
+   no name. (Until 2026-12-17 its members were given to the outer record one after another. The record of a structure
+   with an anonymous union was not laid out as C has it, and the wrapper did not compile; so with an anonymous structure
+   which has padding of its own; and the members of an anonymous structure within a union all lay at its start, with
+   nothing said. Found by the object of Python 3.14, 'PyObject', which begins with such a union.) */
+
+struct counted { union { long count;   int halves [2]; };   void* kind; };                              /* As 'PyObject' begins. */
+union  either  { struct { int low;   int high; };   long both; };                                       /* A structure within a union. */
+struct padded  { char first;   struct { int wide;   char narrow; };   char last; };                     /* Which has padding of its own. */
+struct split   { union { struct { short lo;   short hi; } parts;   int whole; };   char mark; };        /* One which a member declares, within one which none does. */
+struct wrapped { struct { union { int i;   float f; };   int k; } s;   char mark; };                    /* One which none declares, within one which a member does. */
+struct shaded  { int n;   union { enum shade { DIM, BRIGHT } shade_of;   long raw; }; };                /* An enumeration which is declared within one. */
+struct ordered { union { struct { union { char c;   int i; } u;   short s; } inner;   long whole; };   int after; };     /* One ahead of a member, within one which a member declares. */
+struct several { int n;   union { char c;   double d; };   struct { char e; } named;   union { long l; }; };             /* The first and the third of those with no name. */
+
+static void counted_fill   (struct counted* c)         { c->halves [0] = 7;   c->halves [1] = 9;   c->kind = c; }
+static long counted_count  (const struct counted* c)   { return c->count; }
+static void either_fill    (union either* e)           { e->low = 3;   e->high = 4; }
+static int  either_high    (const union either* e)     { return e->high; }
+static void padded_fill    (struct padded* p)          { p->first = 'f';   p->wide = 70000;   p->narrow = 'n';   p->last = 'l'; }
+static int  padded_sum     (const struct padded* p)    { return p->wide + (p->narrow == 'm' ? 100 : 0) + (p->last == 'z' ? 1000 : 0); }
+static void split_fill     (struct split* s)           { s->parts.lo = 11;   s->parts.hi = 12;   s->mark = 'm'; }
+static int  split_whole    (const struct split* s)     { return s->whole; }
+static void wrapped_fill   (struct wrapped* w)         { w->s.i = 21;   w->s.k = 22;   w->mark = 'w'; }
+static int  wrapped_sum    (const struct wrapped* w)   { return w->s.i + w->s.k; }
+static void shaded_fill    (struct shaded* s)          { s->n = 5;   s->shade_of = BRIGHT; }
+static int  shaded_raw     (const struct shaded* s)    { return (int) s->shade_of; }
+static void ordered_fill   (struct ordered* o)         { o->inner.u.i = 31;   o->inner.s = 32;   o->after = 33; }
+static int  ordered_sum    (const struct ordered* o)   { return o->inner.u.i + o->inner.s + o->after; }
+static void several_fill   (struct several* s)         { s->n = 1;   s->d = 2.5;   s->named.e = 'e';   s->l = 4; }
+static long several_last   (const struct several* s)   { return s->l; }
+
+static int  size_of_nameless (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (struct counted);
+    case 2:  return (int) sizeof (union  either);
+    case 3:  return (int) sizeof (struct padded);
+    case 4:  return (int) sizeof (struct split);
+    case 5:  return (int) sizeof (struct wrapped);
+    case 6:  return (int) sizeof (struct shaded);
+    case 7:  return (int) sizeof (struct ordered);
+    default: return (int) sizeof (struct several);
+  }
+}
