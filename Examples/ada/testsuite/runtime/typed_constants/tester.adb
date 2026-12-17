@@ -403,6 +403,23 @@ begin
              and then a_braced_ratio = 2.5
              and then a_braced_mark  = High_mark,                                    "a constant which is written with braces and no equals sign has its value from the wrapper");
       check (Braced.depth = 4,                                                       "and so has a member of a class which is written so");
+
+      check (         wide_length (A_WIDE_TITLE) = 5
+             and then interfaces.C.to_Ada (swig.pointers.c_wchar_t_Pointers.Value (A_WIDE_TITLE)) = "title",
+                                                                                     "a wide string which a '#define' gives is a pointer to its characters, from the wrapper");
+      check (         wide_length (A_WIDE_MIXED) = 7
+             and then wide_at (A_WIDE_MIXED, 1) = 16#20AC#
+             and then wide_at (A_WIDE_MIXED, 3) = 9
+             and then wide_at (A_WIDE_MIXED, 4) = Character'Pos ('"')
+             and then wide_at (A_WIDE_MIXED, 6) = Character'Pos ('\'),               "one with a universal character name, a tab, a quote and a backslash");
+      check (         wide_length (A_WIDE_HERE) = 6
+             and then wide_at (A_WIDE_HERE, 4) = 16#20AC#
+             and then wide_at (A_WIDE_HERE, 5) = Character'Pos ('\'),                "one of the interface file alone, whose literal the wrapper writes");
+      check (         at_16 (A_TITLE_16, 3) = 16#20AC#
+             and then at_16 (A_TITLE_16, 7) = Character'Pos ('n')
+             and then at_16 (A_TITLE_16, 8) = 0
+             and then at_32 (A_TITLE_32, 6) = 16#1F600#
+             and then at_32 (A_TITLE_32, 9) = Character'Pos ('o'),                   "and a string of UTF-16 and one of UTF-32 which a directive gives");
    end characters_and_strings_which_were_left_out;
 
 

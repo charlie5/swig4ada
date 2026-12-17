@@ -696,6 +696,12 @@ A wide character (<tt>#define ACCENT L'\u00e9'</tt>) is given by its position,
 <tt>interfaces.c.wchar_t'Val (233)</tt>.
 So is a constant variable which is one (<tt>const wchar_t mark = L'b';</tt>), and a static
 member of a class with its value in the class.
+A wide string (<tt>#define TITLE L"title"</tt>) is a pointer to its characters which the
+wrapper defines: <tt>TITLE : aliased constant swig.pointers.wchar_t_Pointer;</tt>, which is
+given as it is to a function that takes a <tt>const wchar_t*</tt>, and whose characters
+<tt>swig.pointers.c_wchar_t_Pointers.Value (TITLE)</tt> reads. So is a string of UTF-16 or
+of UTF-32 which a directive gives its type (<tt>%constant char16_t* T = u"title";</tt>);
+a <tt>#define</tt> of such a string is taken by SWIG for a narrow one.
 A <tt>#define</tt> which casts to a wide character type is a constant of that type:
 <tt>#define MARK ((wchar_t) L'a')</tt> is <tt>interfaces.c.wchar_t'Val (97)</tt>, and
 <tt>#define EURO ((char16_t) u'\u20AC')</tt> is <tt>interfaces.c.char16_t'Val (8364)</tt>.

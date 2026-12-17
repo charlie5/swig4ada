@@ -49,3 +49,9 @@
 %constant double          A_REAL_OF_A_D   = 'd';
 %constant text_t          A_CONSTANT_TEXT = "directive";
 %constant text_t          AN_EMPTY_TEXT   = "";
+
+// Wide strings of which the wrapper knows no macro: one of the interface file alone, and two which a directive gives.
+
+#define A_WIDE_HERE L"here\u20ac\\"
+%constant char16_t*       A_TITLE_16      = u"six\u20acteen";
+%constant char32_t*       A_TITLE_32      = U"thirty\U0001F600two";

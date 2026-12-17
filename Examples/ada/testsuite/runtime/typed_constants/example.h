@@ -455,6 +455,19 @@ struct Braced
 };
 
 
+/* A wide string which a '#define' or a directive gives is a pointer to its characters, which the wrapper defines and
+   Ada imports. (Until 2026-12-18 the text between its quotes was written as its value, which names nothing: the spec
+   of a module with one did not compile.) */
+
+#define A_WIDE_TITLE   L"title"
+#define A_WIDE_MIXED   L"a\u20acb\t\"q\\"
+
+inline int   wide_length   (const wchar_t*  s)          { int n = 0;  while (s [n] != 0) ++n;  return n; }
+inline int   wide_at       (const wchar_t*  s, int i)   { return (int) s [i]; }
+inline int   at_16         (const char16_t* s, int i)   { return (int) s [i]; }
+inline int   at_32         (const char32_t* s, int i)   { return (int) s [i]; }
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type
