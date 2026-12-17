@@ -5861,17 +5861,59 @@ is
       function is_not_Made (the_Type : in SwigType_Pointer;   in_Scope  : in Symtab_Pointer;
                                                               as_a_Base : in Boolean) return Boolean
       --
-      --  Whether the type is a class of the interface, held by value, which cannot be made with no argument.
+      --  Whether the type is a class, held by value, which cannot be made with no argument.
+      --
+      --  A class of the standard library is as the standard has it, whether or not a library file declares it for the
+      --  tool: a 'std::array' is made as its elements are, a 'std::pair' and a 'std::tuple' as each of their
+      --  arguments is, a 'std::variant' as its first and a 'std::atomic' as its one, and a 'std::reference_wrapper'
+      --  and a guard of a lock have no default constructor. Any other is taken to be made. (Until 2026-12-18 a
+      --  'std::array' alone was asked of: a class with a member of 'std::reference_wrapper<int>', or of a pair of a
+      --  class which cannot be made, was given a constructor which the wrapper could not call, in upstream too.)
       --
       is
          Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+
+
+         function a_standard_Class_is_not_Made return Boolean
+         is
+            Template  : constant String := standard_Template (Stood.the_Type);
+            Arguments : doh_List;
+         begin
+            if Template in "reference_wrapper" | "lock_guard" | "scoped_lock"
+            then
+               return True;
+            end if;
+
+            if Template not in "pair" | "tuple" | "variant" | "atomic"
+            then
+               return False;
+            end if;
+
+            Arguments := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (Stood.the_Type))));
+
+            if        Arguments = null
+              or else DohLen (Arguments) = 0
+            then
+               return False;
+            end if;
+
+            return (for some i in 0 .. (if Template in "pair" | "tuple" then DohLen (Arguments) - 1 else 0)
+                    => is_not_Made (SwigType_Pointer (DohGetitem (Arguments, i)), Stood.Scope, as_a_Base => False));
+         end a_standard_Class_is_not_Made;
+
       begin
-         if         Stood.Node = null
-           and then Stood.the_Type /= null
+         if         Stood.the_Type /= null
            and then SwigType_issimple (Stood.the_Type) /= 0
-           and then standard_array_Element (Stood.the_Type) /= null
          then
-            return is_not_Made (standard_array_Element (Stood.the_Type), Stood.Scope, as_a_Base => False);
+            if standard_array_Element (Stood.the_Type) /= null
+            then
+               return is_not_Made (standard_array_Element (Stood.the_Type), Stood.Scope, as_a_Base => False);
+            end if;
+
+            if standard_Template (Stood.the_Type) /= ""
+            then
+               return a_standard_Class_is_not_Made;
+            end if;
          end if;
 
          return          Stood.Node /= null
