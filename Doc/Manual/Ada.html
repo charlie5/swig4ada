@@ -822,6 +822,10 @@ A type of the C library which a header names in the namespace <tt>std</tt>
 a function takes and returns it by value, as it does the type with no namespace, and a
 typedef of it is a subtype of that type
 (<tt>typedef std::size_t count_t;</tt> is <tt>subtype count_t is interfaces.C.size_t;</tt>).
+The byte of C++17, <tt>std::byte</tt>, is <tt>interfaces.C.unsigned_char</tt>: C++ declares it
+as an enumeration of no literal, whose values are those of that number, and Ada has the
+number. A member of it, an array of them and a pointer to one are those of an
+<tt>unsigned_char</tt>.
 A name which is written from the outermost scope (<tt>::std::size_t</tt>,
 <tt>::geometry::Size</tt>, <tt>::std::vector&lt;int&gt;</tt>, as the headers of some libraries
 write every name) is that of the type with no such mark, wherever it is written: in what a

@@ -2,6 +2,7 @@ with
      standard_numbers.Binding,
      standard_numbers.counter,
      standard_numbers.outer_record,
+     standard_numbers.byte_record,
 
      Tallies,
 
@@ -261,6 +262,36 @@ begin
                                                                     "which C++ reads");
       check (outer_record.Item'Size = 8 * size_of_outer_record,     "and the record is of the size of its structure");
    end named_from_the_outermost_Scope;
+
+   --  The byte of C++17 is an 'unsigned char'. (Until 2026-12-18 it was a type which is not known.)
+   --
+   the_Byte_of_cpp17 :
+   declare
+      use type C.unsigned_char,
+               swig.unsigned_char_Array;
+
+      the_Bytes  : aliased swig.unsigned_char_Array := [10, 20, 30, 40];
+      the_Low    : aliased C.unsigned_char        := 7;
+      the_High   : aliased C.unsigned_char        := 250;
+      the_Record : aliased byte_record.Item       := (first => 200,
+                                                      rest  => [1, 2, 3],
+                                                      count => 4,
+                                                      held  => the_High'unchecked_Access);
+   begin
+      check (byte_bumped (254) = 255,                               "a 'std::byte' is taken and returned by value, as an 'unsigned char'");
+      check (         byte_first (the_Record'unchecked_Access) = 200
+             and then byte_rest  (the_Record'unchecked_Access) = 6
+             and then byte_held  (the_Record'unchecked_Access) = 250,
+                                                                    "a member of one, an array of them and a pointer to one are where C++ has them");
+      check (byte_record.Item'Size = 8 * size_of_byte_record,       "and the record is of the size of its structure");
+      check (byte_sum (the_Bytes (0)'unchecked_Access, 4) = 100,    "a pointer to constant bytes is taken");
+
+      byte_fill (the_Bytes (0)'unchecked_Access, 4, 9);
+      check (the_Bytes = [9, 9, 9, 9],                              "and C++ writes through a pointer to bytes");
+      check (byte_widest (the_Low'unchecked_Access, the_High'unchecked_Access).all = 250,
+                                                                    "a reference to a constant byte is taken and returned");
+      check (octet_halved (200) = 100,                              "and a typedef of the byte is the number too");
+   end the_Byte_of_cpp17;
 
    finish;
 end Tester;

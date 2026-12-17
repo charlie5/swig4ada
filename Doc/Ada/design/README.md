@@ -16,7 +16,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `virtual-functions-2.md` — what follows it: a place which a name holds, and a private function of the second base.
 - `types-and-templates.md` — registration, `demand_c_Type_for`, typedefs, template instances, pointers to members, arrays, references.
 - `types-and-templates-2.md` — what follows it: an instance of a template which a typedef names, and which the interface does not make, makes under another spelling, or names as the typedef does.
-- `types-and-templates-3.md` — what follows that: a typedef which names a typedef of a class, of a namespace or which the model has not.
+- `types-and-templates-3.md` — what follows that: a typedef which names a typedef of a class, of a namespace or which the model has not; the byte of C++17.
 - `constants-and-variables.md` — C expressions and casts, constants, global and static variables, `%extend` and smart pointer members, default arguments, C++ symbols.
 - `constants-and-variables-2.md` — what follows it: a number as one token of the preprocessor.
 - `constants-and-variables-3.md` — what follows that: a macro which is defined again, and the constant of its last definition; the macros of the platform, which `-platform-macros` defines; and the value of a constant, which is that of its macro at the end of the input.

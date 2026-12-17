@@ -215,3 +215,23 @@ inline void             outer_fill    (outer_record& r)
 
 inline ::std::size_t    outer_linked         (const outer_record& r)   { return *r.link; }
 inline int              size_of_outer_record ()                        { return (int) sizeof (outer_record); }
+
+
+/* The byte of C++17 ('std::byte', an enumeration of no literal whose values are those of an 'unsigned char') is that
+   number in Ada: by value, as a member, in an array, through a pointer and a reference, and through a typedef.
+   (Until 2026-12-18 it was a type which is not known: a function which took or returned one was left out, and a
+   class with a member of one lost its layout.) */
+
+struct byte_record { std::byte first;  std::byte rest [3];  int count;  std::byte* held; };
+
+typedef std::byte octet_t;
+
+inline std::byte        byte_bumped          (std::byte b)             { return std::byte ((int) b + 1); }
+inline int              byte_first           (const byte_record& r)    { return (int) r.first; }
+inline int              byte_rest            (const byte_record& r)    { return (int) r.rest [0] + (int) r.rest [1] + (int) r.rest [2]; }
+inline int              byte_held            (const byte_record& r)    { return (int) *r.held; }
+inline int              byte_sum             (const std::byte* b, int n)   { int s = 0;  for (int i = 0; i < n; ++i) s += (int) b [i];  return s; }
+inline void             byte_fill            (std::byte* b, int n, std::byte with)   { for (int i = 0; i < n; ++i) b [i] = with; }
+inline const std::byte& byte_widest          (const std::byte& a, const std::byte& b)   { return a < b ? b : a; }
+inline octet_t          octet_halved         (octet_t o)               { return octet_t ((int) o / 2); }
+inline int              size_of_byte_record  ()                        { return (int) sizeof (byte_record); }
