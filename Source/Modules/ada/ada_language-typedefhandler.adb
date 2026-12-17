@@ -305,6 +305,15 @@ begin
                                                           then Self.swig_type_Map_of_c_type.Element (Plain)
                                                           else null);
 
+         --  The typedef of a class which this one names by its whole scope, as the core gives the name ('typedef
+         --  shade_t tint_t;' within 'curly::Hair', and 'typedef curly::Hair::shade_t far_t;' outside it, both of
+         --  which name 'curly::Hair::shade_t'), where the model has that typedef by its class alone (see where a
+         --  typedef of a class is noted, below).
+         --
+         by_its_Scope     : constant c_Type.view      := (if Self.typedefs_by_Scope.contains (Sought)
+                                                          then Self.typedefs_by_Scope.Element (Sought)
+                                                          else null);
+
          --  The type of the C library which the typedef names in the namespace 'std' ('typedef std::size_t count_t;',
          --  'typedef const std::int32_t* levels;'), which is the type itself, as 'demand_c_Type_for' has it (see
          --  'c_library_Type'). (Until 2026-12-11 it was not asked here: the typedef was a structure which is declared
@@ -471,6 +480,7 @@ begin
             --
             if        Declared       /= null
               or else known_as_Plain /= null
+              or else by_its_Scope   /= null
               or else Self.swig_type_Map_of_c_type.contains (Sought)
               or else Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (Sought)))     -- 'std::basic_string<(char)>'.
               or else Self.known_in_another_template_Form (Sought) /= null
@@ -484,6 +494,8 @@ begin
                                                            then  Declared
                                                            elsif known_as_Plain /= null
                                                            then  known_as_Plain
+                                                           elsif by_its_Scope /= null
+                                                           then  by_its_Scope
                                                            elsif Self.swig_type_Map_of_c_type.contains (Sought)
                                                            then  Self.swig_type_Map_of_c_type.Element (Sought)
                                                            elsif Self.swig_type_Map_of_c_type.contains (+as_a_standard_String (to_String (Sought)))
@@ -553,8 +565,38 @@ begin
                         name_as_Chosen (new_c_typeDef);
 
                         if Self.c_class_Stack.is_Empty
-                        then   Self.register (new_c_typeDef, the_doh_type_Name);
-                        else   Self.register (new_c_typeDef, doh_SwigType (to_Doh (to_String (Self.current_c_Class.Name & "::" & to_String (the_doh_type_Name)))));
+                        then
+                           Self.register (new_c_typeDef, the_doh_type_Name);
+                        else
+                           --  A typedef of a class is entered by the name of its class, and is noted by its whole
+                           --  scope too, which is how the core names it wherever a declaration names it:
+                           --  'curly::Hair::shade_t' for 'typedef colour shade_t;' of 'struct Hair' of the namespace
+                           --  'curly', which is 'Hair::shade_t' by its class. A typedef which names it finds it by
+                           --  that ('by_its_Scope', above). (Until 2026-12-18 nothing was noted: 'typedef shade_t
+                           --  tint_t;' within the class, or 'typedef curly::Hair::shade_t tint_t;' outside it, found
+                           --  no such type, and was a structure which is declared and not defined, with nothing
+                           --  said. A function which took one took an address, where C++ passes the number.)
+                           --
+                           --  It is not entered so among the types of the module: a member or a parameter which
+                           --  names it is of the type which it stands for, as before, and a ring of specs is known
+                           --  by those. (The first form of this entered it there, and the specs of five cases of the
+                           --  suite, pugixml and jsoncpp among them, no longer compiled, for rings through the
+                           --  typedefs of their iterators.)
+                           --
+                           declare
+                              by_its_Class : constant String := to_String (Self.current_c_Class.Name) & "::" & String'(+the_doh_type_Name);
+                              its_Scope    : constant String := +doh_Item (Swig_symbol_qualified (the_Node));
+                              its_Whole    : constant String := its_Scope & "::" & String'(+the_doh_type_Name);
+                           begin
+                              Self.register (new_c_typeDef, doh_SwigType (to_Doh (by_its_Class)));
+
+                              if         its_Scope /= ""
+                                and then its_Whole /= by_its_Class
+                                and then not Self.typedefs_by_Scope.contains (+its_Whole)
+                              then
+                                 Self.typedefs_by_Scope.insert (+its_Whole, new_c_typeDef);
+                              end if;
+                           end;
                         end if;
 
                         Self.prior_c_Declaration := new_c_typeDef.all'Access;

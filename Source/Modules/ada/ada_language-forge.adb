@@ -52,6 +52,7 @@ is
                                    Package_swig_std_strings => <>,
                                    class_typedef_Names      => <>,
                                    member_Names             => <>,
+                                   typedefs_by_Scope        => <>,
                                    named_by_Keyword         => null,
                                    hidden_Tags              => <>,
                                    declared_by_Keyword      => <>,

@@ -317,6 +317,13 @@ private
          --
          member_Names         : swig_type_Maps_of_c_type.Map;
 
+         --  The typedefs which are declared in a class, each by its whole scope, as the core names it wherever a
+         --  declaration names it ('curly::Hair::shade_t', which the model has as 'Hair::shade_t', by its class): a
+         --  typedef which names one finds it here (see the typedef handler). What else names one finds the type
+         --  which it stands for, as before.
+         --
+         typedefs_by_Scope    : swig_type_Maps_of_c_type.Map;
+
          --  The classes which a type of the interface names by its keyword ('struct node *next;'), each with the
          --  keyword, as the type pass of the core notes them on the top node: see 'keyword_of'.
          --
