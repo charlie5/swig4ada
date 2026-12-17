@@ -1789,6 +1789,148 @@ static void pop_imported(void) {
 }
 
 /* -----------------------------------------------------------------------------
+ * swig4ada: the constant of a macro has the value which the macro has at the end of the input.
+ *
+ * A '#define' of a value is handed on to the parser as a constant, where it stands, and upstream works its value
+ * out there, with the macros of that place. A program which includes the header has the macro replaced where it
+ * uses it, after the whole of the header, so a value which names a macro that is defined later, or again, was
+ * another than the program's, with nothing said: '#define BASE 1', '#define NEXT (BASE + 1)', '#undef BASE',
+ * '#define BASE 5' gave 'NEXT' the value 2, where a program has 6, and '#define ALL (FIRST | SECOND)' ahead of the
+ * definitions of 'FIRST' and 'SECOND' gave no constant at all.
+ *
+ * Each such definition therefore writes a mark in the place of its constant ('defer_the_constant'), on the line
+ * which the constant has, and the outermost parse puts the constant there once the whole of its input is read
+ * ('write_the_deferred_constants'). Where the macro stands as it was defined, its value is replaced again, and
+ * where that gives a constant of numbers alone which is another than its place gave, that is the constant. In
+ * every other case the constant is what its place gave, as upstream has it: a macro which is taken away or defined
+ * again later, and one whose value names a macro which is taken away later ('#define MASK (1 << SHIFT)', '#undef
+ * SHIFT'), which no program can use after the header.
+ * ----------------------------------------------------------------------------- */
+
+static List *deferred_constants = 0;   /* Of each: the macro as it was defined, and what its place gave. */
+static int deferred_first = 0;         /* The number of the first of those.                             */
+static int parse_depth = 0;
+
+static const char *deferred_mark = "__swig4ada_deferred_constant_";
+
+/* The line by which the value of a macro is handed on to the parser, less its end, or null where the value is no
+   constant; 'of_numbers' says whether it is one of numbers alone, and no expression of names. */
+
+static String *constant_of_a_macro(const_String_or_char_ptr name, String *replaced, String *comment, int *of_numbers) {
+  *of_numbers = 0;
+  if (!checkpp_id(replaced)) {
+    *of_numbers = 1;
+    if (Len(comment) == 0)
+      return NewStringf("%%constant %s = %s;", name, replaced);
+    return NewStringf("%%constant %s = %s; /*%s*/", name, replaced, comment);
+  }
+  if (Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") && is_an_expression_of_names(replaced, (String *) name)) {
+    /* swig4ada: a macro whose value is an expression of names ('#define CURLVERSION_NOW
+       CURLVERSION_TWELFTH', of libcurl) is handed on to the Ada module, as a constant of a type which
+       is no type: the module makes a constant of it where it knows what the names are, and nothing
+       otherwise. Upstream drops each such macro, with no warning. It is written for the Ada module
+       alone, which defines 'SWIGADA'. */
+    return NewStringf("%%constant swig_ada_named_define %s = %s;", name, replaced);
+  }
+  return 0;
+}
+
+static void defer_the_constant(String *ns, const_String_or_char_ptr name, String *replaced, String *line, String *comment, String *place) {
+  Hash *deferred = NewHash();
+  String *its_comment = Copy(comment);     /* Which the parse uses again. */
+  if (!deferred_constants)
+    deferred_constants = NewList();
+  Setattr(deferred, "name", name);
+  Setattr(deferred, "macro", Getattr(Getattr(cpp, kpp_symbols), name));     /* That which stands, where this definition is one with it. */
+  Setattr(deferred, "replaced", replaced);
+  Setattr(deferred, "comment", its_comment);
+  Setattr(deferred, "place", place);
+  Delete(its_comment);
+  if (line)
+    Setattr(deferred, "line", line);
+  Printf(ns, "%s%d__\n", deferred_mark, deferred_first + Len(deferred_constants));
+  Append(deferred_constants, deferred);
+  Delete(deferred);
+}
+
+static void write_the_deferred_constants(String *ns) {
+  List *lines;
+  String *written;
+  const char *from, *mark;
+  int i;
+  if (!deferred_constants || Len(deferred_constants) == 0)
+    return;
+
+  /* What each writes. */
+  lines = NewList();
+  for (i = 0; i < Len(deferred_constants); i++) {
+    Hash *deferred = Getitem(deferred_constants, i);
+    String *name = Getattr(deferred, "name");
+    Hash *macro = Getattr(Getattr(cpp, kpp_symbols), name);
+    String *line = 0;
+    if (macro && macro == Getattr(deferred, "macro")) {
+      String *value = Copy(Getattr(macro, kpp_value));
+      String *replaced;
+      copy_location(macro, value);
+      Swig_error_silent(1);
+      replaced = Preprocessor_replace(value, NULL);
+      Swig_error_silent(0);
+      if (!Equal(replaced, Getattr(deferred, "replaced"))) {
+        int of_numbers = 0;
+        String *anew = constant_of_a_macro(name, replaced, Getattr(deferred, "comment"), &of_numbers);
+        if (anew && of_numbers) {
+          line = anew;
+          if (!Getattr(deferred, "line") || Equal(Getattr(last_constants, name), Getattr(deferred, "place"))) {
+            Setattr(last_constants, name, Getattr(deferred, "place"));     /* It is the constant of the last definition of its macro. */
+            Setattr(last_values, name, replaced);
+          }
+        } else {
+          Delete(anew);
+        }
+      }
+      Delete(replaced);
+      Delete(value);
+    }
+    if (!line)
+      line = Getattr(deferred, "line") ? Copy(Getattr(deferred, "line")) : NewStringEmpty();
+    Append(lines, line);
+    Delete(line);
+  }
+
+  /* Each in the place of its mark, in one pass over the text; and again where a line which was put there holds a
+     mark itself (the value of a macro which calls a macro of SWIG that defines one). */
+  for (i = 0; i < 8; i++) {
+    int put = 0;
+    written = NewStringEmpty();
+    from = Char(ns);
+    while ((mark = strstr(from, deferred_mark)) != 0) {
+      char *end = 0;
+      long number = strtol(mark + strlen(deferred_mark), &end, 10);
+      Write(written, from, (int) (mark - from));
+      if (end && end[0] == '_' && end[1] == '_' && number >= deferred_first && number < deferred_first + Len(lines)) {
+        Append(written, Getitem(lines, (int) (number - deferred_first)));
+        from = end + 2;
+        put = 1;
+      } else {     /* Not one of these: as it stands. */
+        Write(written, mark, (int) strlen(deferred_mark));
+        from = mark + strlen(deferred_mark);
+      }
+    }
+    Append(written, from);
+    Clear(ns);
+    Append(ns, written);
+    Delete(written);
+    if (!put)
+      break;
+  }
+  Delete(lines);
+
+  deferred_first += Len(deferred_constants);
+  Delete(deferred_constants);
+  deferred_constants = 0;
+}
+
+/* -----------------------------------------------------------------------------
  * Preprocessor_parse()
  *
  * Parses the string s.  Returns a new string containing the preprocessed version.
@@ -1819,6 +1961,8 @@ String *Preprocessor_parse(String *s) {
 
   /* Blow away all carriage returns */
   Replace(s, "\015", "", DOH_REPLACE_ANY);
+
+  parse_depth++;     /* swig4ada */
 
   ns = NewStringEmpty(); /* Return result */
 
@@ -2039,27 +2183,22 @@ state1:
             v = Copy(Getattr(m, kpp_value));
             copy_location(m, v);
             if (Len(v)) {
+              /* swig4ada: the constant is written once the whole of the input is read, in the place of a mark
+                 (see 'defer_the_constant'), where upstream writes it here. */
+              int of_numbers = 0;
+              String *line, *place;
               Swig_error_silent(1);
               v1 = Preprocessor_replace(v, NULL);
               Swig_error_silent(0);
               /*              Printf(stdout,"checking '%s'\n", v1); */
-              if (!checkpp_id(v1)) {
-                if (Len(comment) == 0)
-                  Printf(ns, "%%constant %s = %s;\n", Getattr(m, kpp_name), v1);
-                else
-                  Printf(ns, "%%constant %s = %s; /*%s*/\n", Getattr(m, kpp_name), v1, comment);
-                cpp_lines--;
+              line = constant_of_a_macro(Getattr(m, kpp_name), v1, comment, &of_numbers);
+              place = place_of_a_constant(Getattr(m, kpp_name), Getfile(s), Getline(id));
+              defer_the_constant(ns, Getattr(m, kpp_name), v1, line, comment, place);
+              cpp_lines--;
+              if (line)
                 written = Copy(v1);
-              } else if (Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") && is_an_expression_of_names(v1, Getattr(m, kpp_name))) {
-                /* swig4ada: a macro whose value is an expression of names ('#define CURLVERSION_NOW
-                   CURLVERSION_TWELFTH', of libcurl) is handed on to the Ada module, as a constant of a type which
-                   is no type: the module makes a constant of it where it knows what the names are, and nothing
-                   otherwise. Upstream drops each such macro, with no warning. It is written for the Ada module
-                   alone, which defines 'SWIGADA'. */
-                Printf(ns, "%%constant swig_ada_named_define %s = %s;\n", Getattr(m, kpp_name), v1);
-                cpp_lines--;
-                written = Copy(v1);
-              }
+              Delete(place);
+              Delete(line);
               Delete(v1);
             }
             Delete(v);
@@ -2549,6 +2688,12 @@ state1:
 
   copy_location(s, chunk);
   add_chunk(ns, chunk, allow);
+
+  /* swig4ada: the constants of the macros, once the whole of the input is read. It is done while this parse is
+     still the outermost, as a value may call a macro of SWIG, which is parsed in its turn where it is replaced. */
+  if (parse_depth == 1)
+    write_the_deferred_constants(ns);
+  parse_depth--;
 
   /*  DelScope(scp); */
   Delete(decl);
