@@ -2126,7 +2126,7 @@ is
 
                warn (Value,   "The value of the enumeration literal '" & symName & "' is beyond every integer type of C, as it"
                             & " follows the greatest number of one. Its enumeration is bound as an integer type, and each literal"
-                            & " as a constant of it, which has its value from the wrapper where it is not known.");
+                            & " as a constant of it, which has its value from the wrapper where it cannot be worked out.");
 
 
             elsif      is_Known
@@ -2183,7 +2183,7 @@ is
 
                   warn (Value,   "Unable to evaluate the value '" & enum_value_Text & "' of the enumeration literal '" & symName
                                & "'. Its enumeration is bound as an integer type, and each literal as a constant of it, which"
-                               & " has its value from the wrapper where it is not known.");
+                               & " has its value from the wrapper where it cannot be worked out.");
             end;
          end if;
 
