@@ -12,4 +12,5 @@ example.h:1079: Warning 862: The base class 'Rigged' of class 'Decked' is ignore
 example.h:1094: Warning 862: The base class 'Rigged' of class 'Planked' is ignored, as multiple inheritance is not supported.
 example.h:1106: Warning 862: The base class 'Rigged' of class 'Ribbed' is ignored, as multiple inheritance is not supported.
 example.h:1184: Warning 862: The base class 'Wefted' of class 'Woven' is ignored, as multiple inheritance is not supported.
+example.h:1231: Warning 862: The base class 'Limb_b' of class 'Forked' is ignored, as multiple inheritance is not supported.
 example.i:1: Warning 862: The layout of class 'Fronted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

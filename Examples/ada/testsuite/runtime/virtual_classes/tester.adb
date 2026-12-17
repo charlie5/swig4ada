@@ -87,6 +87,10 @@ with
      virtual_classes.Woven,
      virtual_classes.Felted,
      virtual_classes.Spun,
+     virtual_classes.Sprout,
+     virtual_classes.Planted,
+     virtual_classes.Stalked,
+     virtual_classes.Bloomed,
 
      swig.Pointers,
 
@@ -1038,6 +1042,31 @@ begin
              and then Spun.Item'Class (the_Spun).spin                   = 6,
                                                              "and so it is below two ignored classes, of which the nearer overrides the function of the other");
    end Functions_which_override_one_of_an_ignored_Base;
+
+   Classes_below_a_virtual_Base :     -- Which the class of an object makes itself, whatever the classes between do.
+   declare
+      the_Sprout  : aliased Sprout .Item := Sprout .construct;     -- 'Sprout () : Seeded (3)', where 'Seeded' takes an argument.
+      the_Planted : aliased Planted.Item := Planted.construct;     -- 'Planted () : Seeded (5)', below 'Sprout'.
+      the_Stalked : aliased Stalked.Item := Stalked.construct;     -- 'Stalked () : Bulbed (4)', where 'Bulbed' has a default argument.
+      the_Bloomed : aliased Bloomed.Item := Bloomed.construct;     -- Which declares no constructor, below 'Stalked'.
+   begin
+      --  A class below one whose virtual base cannot be made with no argument has no default constructor, though
+      --  its own base has one: 'Shoot', 'Twig', 'Potted' and 'Forked' of the header have no 'construct'. (Until
+      --  2026-12-18 each was given one, which the wrapper could not call: the case did not compile.) One which
+      --  names the virtual base in a constructor of its own is made as that says, and one whose virtual base can be
+      --  made with no argument is made, and makes that base itself.
+      --
+      check (         sprout_grown (the_Sprout'unchecked_Access)   = 3
+             and then Sprout.as_Seeded (the_Sprout'Access).grown   = 3,
+                                                             "a class makes its virtual base with the argument which its constructor names");
+      check (         planted_grown (the_Planted'unchecked_Access) = 52
+             and then Planted.Item'Class (the_Planted).grown       = 52,
+                                                             "a class below it, which names the virtual base in its own constructor, makes it with that argument");
+      check (         stalked_depth (the_Stalked'unchecked_Access) = 4
+             and then bloomed_depth (the_Bloomed'unchecked_Access) = 76
+             and then Bloomed.Item'Class (the_Bloomed).depth       = 76,
+                                                             "a class below one whose virtual base is made with no argument has its constructor, and makes that base itself");
+   end Classes_below_a_virtual_Base;
 
    finish;
 end Tester;

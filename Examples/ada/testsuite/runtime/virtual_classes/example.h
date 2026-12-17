@@ -1211,3 +1211,30 @@ public:
   int            comb ()                      { return 5; }
   virtual int    spin ()                      { return 6; }
 };
+
+
+/* The class which an object is of makes each of its virtual bases itself, whatever the classes between do: a class
+   below one whose virtual base cannot be made with no argument has no default constructor, though its own base has
+   one. (Until 2026-12-18 the bases which a class names were asked, and no other: 'Shoot', 'Twig', 'Potted' and
+   'Forked' were each given a constructor which the wrapper could not call.) A class below, which names the virtual
+   base in a constructor of its own, is made as that says, and so is one whose virtual base can be made with no
+   argument: by the class itself, and not by the class between. */
+
+struct Seeded                   { Seeded (int v) : seed (v) {}   virtual ~Seeded () {}   virtual int grown () { return seed; }   int seed; };
+struct Sprout  : virtual Seeded { Sprout () : Seeded (3), sprout (1) {}   int sprout; };
+struct Shoot   : Sprout         { int shoot; };                    /* No default constructor: 'Seeded' takes an argument. */
+struct Twig    : Shoot          { int twig; };                     /* Nor has this, two classes below, */
+struct Potted                   { Shoot held; };                   /* nor a class which holds one. */
+struct Planted : Sprout         { Planted () : Seeded (5), planted (2) {}   int grown () { return seed * 10 + planted; }   int planted; };
+struct Limb_a  : virtual Seeded { Limb_a () : Seeded (1) {}   int a; };
+struct Limb_b  : virtual Seeded { Limb_b () : Seeded (2) {}   int b; };
+struct Forked  : Limb_a, Limb_b { int forked; };                   /* None, by either base. */
+
+struct Bulbed                   { Bulbed (int v = 7) : bulb (v) {}   virtual ~Bulbed () {}   virtual int depth () { return bulb; }   int bulb; };
+struct Stalked : virtual Bulbed { Stalked () : Bulbed (4), stalk (1) {}   int stalk; };
+struct Bloomed : Stalked        { int depth () { return bulb * 10 + bloom; }   int bloom = 6; };     /* 'Bulbed' is made by 'Bloomed', with no argument: 7, not 4. */
+
+inline int               sprout_grown      (Sprout* s)                    { return s->grown (); }
+inline int               planted_grown     (Planted* p)                   { return p->grown (); }
+inline int               stalked_depth     (Stalked* s)                   { return s->depth (); }
+inline int               bloomed_depth     (Bloomed* b)                   { return b->depth (); }

@@ -1464,6 +1464,12 @@ where each constructor of the member takes an argument, or its default construct
 deleted or is not public), nor for a class which is derived from such a class or holds one
 in turn: none of these has a <tt>construct</tt> either, and so it is with a class which
 leaves its constructor to the compiler (<tt>Holding () = default;</tt>).
+A virtual base is made by the class which the object is of, and not by the classes between,
+so a class has no <tt>construct</tt> either where a virtual base of one of its bases cannot
+be made with no argument
+(<tt>struct V { V (int); };  struct M : virtual V { M () : V (3) {} };  struct N : M {};</tt>:
+<tt>M</tt> has its <tt>construct</tt>, and <tt>N</tt> has none, unless it declares a
+constructor which names <tt>V</tt>).
 A member which the class gives a value (<tt>Needing n {5};</tt>) does not count, nor a
 pointer.
 A member of a class of the standard library counts as the standard has it: a
