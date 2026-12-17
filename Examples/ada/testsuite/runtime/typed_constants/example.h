@@ -405,6 +405,25 @@ inline const char*   the_fixed_text   ()   { return a_fixed_text; }
 inline const char*   the_spaced_text  ()   { return letters::a_spaced_text; }
 
 
+/* A constant string which is empty has its value too, the empty string, and so has a static constant member which
+   is a string. (Until 2026-12-18 the first was taken to have no value, and was left out, with a warning; the second
+   was imported by its symbol, which C++ gives such a member only where something uses it.) */
+
+const char* const   a_blank_text    = "";
+const text_t        a_blank_caption = "";
+
+struct Titled
+{
+  static constexpr const char*      title = "titled";
+  static constexpr const char*      blank = "";
+  static inline const char* const   fixed = "fixed";
+
+  int n;
+};
+
+inline int   length_of_text   (const char* s)   { int n = 0;  while (s [n] != 0) ++n;  return n; }
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type

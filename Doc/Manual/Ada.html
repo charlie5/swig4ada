@@ -779,7 +779,7 @@ A variable which has no symbol outside its own file cannot be imported: one whic
 <tt>static</tt> and, in C++, one which is constant and not <tt>extern</tt>.
 Where its value is worked out it is a constant of that value (a number, a
 <tt>bool</tt>, a <tt>char</tt>, a value of an enumeration, or the text of a constant pointer to a string literal,
-<tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, of a typedef of such a pointer too, or a pointer, to an object
+<tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, of a typedef of such a pointer too, and of a string which is empty, or a pointer, to an object
 or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>),
 and otherwise it is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
@@ -1412,6 +1412,9 @@ A static member which is constant and has its value in the class
 (<tt>static const int limit = 16;</tt>, and likewise one of a <tt>bool</tt>, a
 <tt>char</tt> or an enumeration, or one which is <tt>constexpr</tt>) is a constant with
 that value, as C++ need give it no symbol.
+So is one which is a pointer to a string literal
+(<tt>static constexpr const char* name = "ring";</tt> is
+<tt>name : aliased constant interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("ring");</tt>).
 A static member of a template instance which is declared and never defined
 (<tt>template&lt;class T&gt; struct foo { static int test; };</tt>) is bound as any other,
 and a program which does not use it is linked all the same.

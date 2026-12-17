@@ -7,6 +7,7 @@ with
      typed_constants.Reach_base,
      typed_constants.Reach_derived,
      typed_constants.Graded,
+     typed_constants.Titled,
      typed_constants.Signs,
 
      interfaces,
@@ -381,6 +382,15 @@ begin
       check (String'(Value (a_spaced_text)) = Value (the_spaced_text),               "and one of a namespace");
       check (String'(Value (A_CONSTANT_TEXT)) = "directive",                         "a '%constant' of the typedef is its text");
       check (String'(Value (AN_EMPTY_TEXT))   = "",                                  "and one which is empty is the empty string");
+
+      check (         String'(Value (a_blank_text)) = ""
+             and then length_of_text (a_blank_text) = 0,                            "a constant string which is empty is the empty string, which C++ reads");
+      check (         String'(Value (a_blank_caption)) = ""
+             and then length_of_text (a_blank_caption) = 0,                         "and so is one of a typedef");
+      check (         String'(Value (Titled.title)) = "titled"
+             and then length_of_text (Titled.title) = 6,                             "a static constant member which is a string is its text");
+      check (         String'(Value (Titled.fixed)) = "fixed"
+             and then String'(Value (Titled.blank)) = "",                            "one which is 'inline' too, and one which is empty");
    end characters_and_strings_which_were_left_out;
 
 
