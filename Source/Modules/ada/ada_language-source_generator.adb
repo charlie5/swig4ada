@@ -4392,7 +4392,20 @@ is
                                                               & to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))
                                                               & "_" & to_String (the_Member.member_Name);
                the_Class    : constant String              := to_String (the_Record.layout_Name);
-               the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_Name, pointer_to (the_Member.my_Type));
+
+               --  C is case sensitive, so a member may differ only in case from a type which is declared in the class
+               --  (a member 'mode' and an enumeration 'Mode'), or have the name of a type which the package of every
+               --  class declares ('Item', 'Pointer'), or that of the module, or of another package which the spec
+               --  names by, which its function would hide. The function is prefixed, as a member function is (see
+               --  the transformer). (Until 2026-12-18 it was not: the spec of the class did not compile.)
+               --
+               is_Taken     : constant Boolean
+                 :=        (for some Each of the_Package.Types
+                            => to_Lower (to_String (Each.Name)) = to_Lower (to_String (the_Name)))
+                   or else the_Package.hides_a_Package (to_String (the_Name));
+
+               the_ada_Name : constant unbounded_String    := (if is_Taken then "the_" & the_Name else the_Name);
+               the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_ada_Name, pointer_to (the_Member.my_Type));
             begin
                the_Accessor.c_Name        := the_Name;
                the_Accessor.link_Symbol   := +the_Symbol;
