@@ -15,3 +15,7 @@
 %ignore Paired::four;
 
 %include "example.h"
+
+%template (Slot_int)    Slot<int>;            // An instance of a template which is packed, named outside its packing.
+%template (Slot_double) Slot<double>;
+%template (Loose_int)   Loose_slot<int>;      // And one of a template which is not.

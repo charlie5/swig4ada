@@ -591,5 +591,179 @@ begin
       check (the_Places (4).First = 32 and Size = 64 and Alignment = 32,      "and the member after them is in its place");
    end typedefs_of_Numbers;
 
+   packed_classes :     -- Classes which '#pragma pack' packs, each laid out as GCC packs it.
+   declare
+      package Arrays renames ada_Type.composite.an_array;
+
+      the_Trio    : constant ada_Type.view := Arrays.new_Item (Module_p, +"trio",     -- typedef int trio [3];
+                                                               the_array_dimension_upper_Bounds => [1 => 2],
+                                                               element_Type                     => Int).all'Access;
+
+      the_Loose   : constant Records.view := new_Record ("Loose");        -- struct Loose  { char c;  int i; };, which is not packed.
+      the_Plain   : constant Records.view := new_Record ("Plain");        -- struct Plain  { double d;  char t; };, likewise.
+
+      the_Packed  : constant Records.view := new_Record ("Packed");       -- struct Packed { char kind;  double start;  int id; };
+      the_Header  : constant Records.view := new_Record ("Header");       -- struct Header { char kind;  int length; };
+      the_Holder  : constant Records.view := new_Record ("Holds");        -- struct Holds  { char c;  Loose loose;  Header head;  trio ids;  char last; };
+      the_Mixed   : constant Records.view := new_Record ("Mixed");        -- union  Mixed  { int i;  double d;  char c; };
+      the_Based   : constant Records.view := new_Record ("Based");        -- struct Based : Plain { char c; };
+      the_Zero    : constant Records.view := new_Record ("Zero");         -- struct Zero   { char c;  int : 0;  char d; };
+      the_Tabled  : constant Records.view := new_Record ("Tabled");       -- struct Tabled { virtual ~Tabled ();  char c;  double l; };
+      the_Child   : constant Records.view := new_Record ("Child");        -- struct Child : Tabled8 { char c; };, packed to one byte.
+      the_Two     : constant Records.view := new_Record ("Two");          -- struct Two    { char c;  int i;  double d;  short s;  char e; };, to two.
+      the_Bits    : constant Records.view := new_Record ("Bits8");        -- struct Bits8  { unsigned a : 3;  unsigned b : 7;  unsigned c : 30;  char d; };, to eight.
+      the_Eight   : constant Records.view := new_Record ("Eight");        -- struct Eight  { char c;  double d;  int i; };, to eight.
+      the_Tabled8 : constant Records.view := new_Record ("Tabled8");      -- struct Tabled8 { virtual ~Tabled8 ();  int width; };, to eight.
+      the_Open    : constant Records.view := new_Record ("Open");         -- struct Open   { char c;  int data []; };, to one.
+      the_Text    : constant Records.view := new_Record ("Text");         -- struct Text   { char c;  char text []; };, to one.
+
+      the_Places  : component_Places (1 .. 5);
+   begin
+      add (the_Loose, "c", Char);
+      add (the_Loose, "i", Int);
+
+      add (the_Plain, "d", Double);
+      add (the_Plain, "t", Char);
+
+      add (the_Packed, "kind",  Char);
+      add (the_Packed, "start", Double);
+      add (the_Packed, "id",    Int);
+      the_Packed.Packing_is (1);
+
+      check (laid_Out (the_Packed, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure which is packed to one byte is laid out");
+      check (    the_Places (2).First = 8 and the_Places (2).Size = 64
+             and the_Places (3).First = 72,                                   "each member follows the one before it, with nothing between");
+      check (Size = 104 and Alignment = 8,                                    "the structure is of the size of its members, and aligned as a byte is");
+      check (needs_Layout (the_Packed),                                       "and needs a clause, as GNAT aligns each member");
+      check (    Displacement (the_Packed, 1) = in_Place
+             and Displacement (the_Packed, 2) = Displaced
+             and Displacement (the_Packed, 3) = Displaced,                    "a number which is out of its alignment is displaced, and one of a byte is not");
+
+      add (the_Header, "kind",   Char);
+      add (the_Header, "length", Int);
+      the_Header.Packing_is (1);
+
+      add (the_Holder, "c",     Char);
+      add (the_Holder, "loose", the_Loose .all'Access);
+      add (the_Holder, "head",  the_Header.all'Access);
+      add (the_Holder, "ids",   the_Trio);
+      add (the_Holder, "last",  Char);
+      the_Holder.Packing_is (1);
+
+      check (laid_Out (the_Holder, the_Places, Size, Alignment, data_Size),   "a packed structure which holds structures and an array is laid out");
+      check (    the_Places (2).First = 8   and the_Places (2).Size = 64
+             and the_Places (3).First = 72  and the_Places (3).Size = 40
+             and the_Places (4).First = 112 and the_Places (4).Size = 96
+             and the_Places (5).First = 208 and Size = 216,                   "each of them where GCC has it");
+      check (Displacement (the_Holder, 2) = as_Storage,                       "a structure which is not packed, out of its alignment, is storage");
+      check (placed_Name (the_Holder, 2, the_Places) = "loose_storage",       "and is named so");
+      check (Displacement (the_Holder, 3) = in_Place,                         "one which is packed itself is in its place wherever it is");
+      check (placed_Name (the_Holder, 3, the_Places) = "head",                "and keeps its name");
+      check (Displacement (the_Holder, 4) = Displaced,                        "an array of numbers is displaced");
+
+      add (the_Mixed, "i", Int);
+      add (the_Mixed, "d", Double);
+      add (the_Mixed, "c", Char);
+      the_Mixed.is_Union;
+
+      check (not needs_Layout (the_Mixed),                                    "a union which is not packed needs no clause");
+      the_Mixed.Packing_is (1);
+      check (laid_Out (the_Mixed, the_Places (1 .. 3), Size, Alignment, data_Size),   "a packed union is laid out");
+      check (Size = 64 and Alignment = 8,                                     "it is aligned as a byte is");
+      check (needs_Layout (the_Mixed),                                        "and needs a clause, for its alignment");
+
+      add (the_Based, "Plain", the_Plain.all'Access, is_a_Base => True);
+      add (the_Based, "c",     Char);
+      the_Based.Packing_is (1);
+
+      check (laid_Out (the_Based, the_Places (1 .. 2), Size, Alignment, data_Size),   "a packed class with a base class is laid out");
+      check (the_Places (2).First = 128 and Size = 136 and Alignment = 8,     "the base takes its whole size, and the class is not aligned as the base is");
+      check (Displacement (the_Based, 1) = as_Storage,                        "the base is storage, as it is out of its alignment");
+
+      add (the_Zero, "c", Char);
+      add (the_Zero, "",  Int, Bits => 0);
+      add (the_Zero, "d", Char);
+      the_Zero.Components (2).is_anonymous_Bits := True;
+      the_Zero.Packing_is (1);
+
+      check (laid_Out (the_Zero, the_Places (1 .. 3), Size, Alignment, data_Size),   "a packed structure with a bit-field of no width is laid out");
+      check (the_Places (3).First = 32 and Size = 40 and Alignment = 8,       "the bit-field ends the unit of its type, whatever the packing");
+
+      add (the_Two, "c", Char);
+      add (the_Two, "i", Int);
+      add (the_Two, "d", Double);
+      add (the_Two, "s", Short);
+      add (the_Two, "e", Char);
+      the_Two.Packing_is (2);
+
+      check (laid_Out (the_Two, the_Places, Size, Alignment, data_Size),      "a structure which is packed to two bytes is laid out");
+      check (    the_Places (2).First = 16  and the_Places (3).First = 48
+             and the_Places (4).First = 112 and the_Places (5).First = 128,   "no member is aligned to more than two bytes");
+      check (Size = 144 and Alignment = 16,                                   "nor is the structure");
+      check (    Displacement (the_Two, 2) = Displaced
+             and Displacement (the_Two, 4) = in_Place,                        "a member of four bytes is displaced, and one of two is not");
+
+      add (the_Bits, "a", Unsigned, Bits => 3);
+      add (the_Bits, "b", Unsigned, Bits => 7);
+      add (the_Bits, "c", Unsigned, Bits => 30);
+      add (the_Bits, "d", Char);
+
+      check (laid_Out (the_Bits, the_Places (1 .. 4), Size, Alignment, data_Size),   "bit-fields which are not packed are laid out");
+      check (the_Places (3).First = 32 and Size = 96,                         "one which would cross its unit begins the next");
+      the_Bits.Packing_is (8);
+      check (laid_Out (the_Bits, the_Places (1 .. 4), Size, Alignment, data_Size),   "and so are they under a packing of eight bytes");
+      check (the_Places (3).First = 10 and the_Places (4).First = 40,         "where the same bit-field is at the next bit, across its unit");
+      check (Size = 64 and Alignment = 32,                                    "and the structure is smaller");
+
+      add (the_Eight, "c", Char);
+      add (the_Eight, "d", Double);
+      add (the_Eight, "i", Int);
+      the_Eight.Packing_is (8);
+
+      check (laid_Out (the_Eight, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure under a packing which displaces nothing is laid out");
+      check (the_Places (2).First = 64 and the_Places (3).First = 128 and Size = 192 and Alignment = 64,   "as it is with none");
+      check (not needs_Layout (the_Eight),                                    "and needs no clause");
+
+      add (the_Tabled, "c", Char);
+      add (the_Tabled, "l", Double);
+      the_Tabled.has_virtual_Members;
+      the_Tabled.Packing_is (1);
+
+      check (not laid_Out (the_Tabled, the_Places (1 .. 2), Size, Alignment, data_Size),   "a class with virtual functions which is packed to less than a pointer is not followed");
+      check (needs_Layout (the_Tabled) and is_Unsized (the_Tabled),           "and is no record which GNAT is left to lay out");
+
+      add (the_Tabled8, "width", Int);
+      the_Tabled8.has_virtual_Members;
+      the_Tabled8.Packing_is (8);
+
+      check (laid_Out (the_Tabled8, the_Places (1 .. 1), Size, Alignment, data_Size),   "one which is packed to eight bytes is laid out");
+      check (the_Places (1).First = 64 and Size = 128 and Alignment = 64,     "as it is with no packing");
+      check (not needs_Layout (the_Tabled8) and not is_Unsized (the_Tabled8), "and is left to GNAT");
+
+      the_Child.has_virtual_Members;
+      the_Child.add_Base (the_Tabled8.all'Access);
+      the_Child.Packing_is (1);
+
+      check (is_Unsized (the_Child),                                          "a packed class which is derived from one with virtual functions is not of the size of its record, with no member of its own");
+
+      add (the_Open, "c",    Char);
+      add (the_Open, "data", Arrays.new_Item (Module_p, +"int_array",
+                                              the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                              element_Type                     => Int).all'Access);
+      the_Open.Components (2).array_Bounds.append (-1);
+      the_Open.Packing_is (1);
+
+      check (needs_Layout (the_Open) and is_Unsized (the_Open),               "a packed structure which ends in an array of numbers of no length is not left to GNAT");
+
+      add (the_Text, "c",    Char);
+      add (the_Text, "text", Arrays.new_Item (C_p, +"char_array",
+                                              the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                              element_Type                     => Char).all'Access);
+      the_Text.Components (2).array_Bounds.append (-1);
+      the_Text.Packing_is (1);
+
+      check (not needs_Layout (the_Text) and not is_Unsized (the_Text),       "one which ends in such an array of bytes is, as nothing of it is displaced");
+   end packed_classes;
+
    finish;
 end layout_Test;

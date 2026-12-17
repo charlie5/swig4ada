@@ -619,3 +619,107 @@ inline int               size_of_constant (int which)
     default: return (int) sizeof (Titled);
   }
 }
+
+
+/* Classes which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on each
+   class the packing that holds at its closing brace, and the record is laid out as GCC packs the class: no member,
+   base class or pointer to a table is aligned to more than the packing. A class with a pointer to a table which is
+   packed to less than a pointer is not aligned as a tagged type is, and is made by C++ alone. (Until 2026-12-18 the
+   core handed no such pragma on, and the record of each class below was laid out as that of a class which is not
+   packed: the check of the wrapper refused it. Found by the swig4ada GUI, in the records of CUPTI's activities.) */
+
+struct Roomy  { long l;   char t; };                                     // A plain structure: of 16 bytes, aligned to 8.
+struct Ending { Ending () : l (0), t (0) {}   long l;   char t; };       // Its tail is used by a class which is derived from it.
+
+template <class T> struct Loose_slot { char c;   T value; };             // Not packed, wherever it is made an instance of.
+
+#pragma pack(push, 1)
+
+struct Squeezed                                                          // Of 13 bytes.
+{
+  char kind;   long start;   int id;
+
+  long sum     () const   { return kind + start + id; }
+  void advance (int by)   { start += by; }
+};
+
+struct On_plain : Roomy    { char c; };                                  // Of 17: its base is not aligned as its type is.
+struct On_tail  : Ending   { char c;   int i; };                         // Of 14: 'c' is in the tail of its base.
+struct Onward   : Squeezed { char after; };                              // Of 14: its base is packed itself.
+
+template <class T> struct Slot { char c;   T value; };                   // Packed, wherever it is made an instance of.
+
+struct Nesting                                                           // Classes within a packed class are packed too.
+{
+  char c;
+  struct Deep { char d;   long m; }   deep;
+  struct      { char e;   int  n; }   nameless;
+  long k;
+};
+
+struct Worded { char c;   std::string word;   int n; };                  // A member of a class which C++ constructs, out of its alignment.
+
+struct Tabled                                                            // Of 17 bytes, where a tagged type is aligned as a pointer is.
+{
+  virtual ~Tabled () {}
+  virtual int weight () const   { return c + (int) l; }
+
+  char c = 3;
+  long l = 4;
+};
+
+struct Has_tabled { char c = 'h';   Tabled held; };                      // Which holds one.
+
+#pragma pack(pop)
+
+
+#pragma pack(push, 8)
+
+struct Tabled_8                                                          // As it is with no packing.
+{
+  virtual ~Tabled_8 () {}
+  virtual int weight () const   { return c + (int) l; }
+
+  char c = 5;
+  long l = 6;
+};
+
+struct Under_8 { Loose_slot<int> held;   char after; };                  // An instance which is made here is not packed.
+
+#pragma pack(pop)
+
+
+inline Squeezed squeezed_made   (char kind, long start, int id)    { Squeezed s;   s.kind = kind;   s.start = start;   s.id = id;   return s; }
+inline long     squeezed_taken  (Squeezed s)                       { return s.sum (); }
+inline long     squeezed_read   (const Squeezed& s)                { return s.sum (); }
+inline void     on_plain_fill   (On_plain& o)                      { o.l = 1000;   o.t = 't';   o.c = 'c'; }
+inline long     on_plain_sum    (const On_plain& o)                { return o.l + o.t + o.c; }
+inline void     on_tail_fill    (On_tail& o)                       { o.l = 2000;   o.t = 't';   o.c = 'c';   o.i = 20; }
+inline long     on_tail_sum     (const On_tail& o)                 { return o.l + o.t + o.c + o.i; }
+inline void     onward_fill     (Onward& o)                        { o.kind = 'k';   o.start = 3000;   o.id = 30;   o.after = 'a'; }
+inline long     onward_sum      (const Onward& o)                  { return o.sum () + o.after; }
+inline void     nesting_fill    (Nesting& n)                       { n.c = 'c';   n.deep.d = 'd';   n.deep.m = 4000;   n.nameless.e = 'e';   n.nameless.n = 40;   n.k = 5000; }
+inline long     nesting_sum     (const Nesting& n)                 { return n.c + n.deep.d + n.deep.m + n.nameless.e + n.nameless.n + n.k; }
+inline int      worded_length   (const Worded& w)                  { return (int) w.word.size () + w.c + w.n; }
+inline int      tabled_weighed  (const Tabled& t)                  { return t.weight (); }
+inline int      held_weighed    (const Has_tabled& h)              { return h.c + h.held.weight (); }
+inline int      tabled_8_weighed (const Tabled_8& t)               { return t.weight (); }
+
+inline int      size_of_squeezed (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (Squeezed);
+    case  2: return (int) sizeof (On_plain);
+    case  3: return (int) sizeof (On_tail);
+    case  4: return (int) sizeof (Onward);
+    case  5: return (int) sizeof (Slot<int>);
+    case  6: return (int) sizeof (Slot<double>);
+    case  7: return (int) sizeof (Loose_slot<int>);
+    case  8: return (int) sizeof (Nesting);
+    case  9: return (int) sizeof (Worded);
+    case 10: return (int) sizeof (Tabled);
+    case 11: return (int) sizeof (Tabled_8);
+    default: return (int) sizeof (Under_8);
+  }
+}

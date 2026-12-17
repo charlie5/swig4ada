@@ -934,6 +934,35 @@ The members of such a union lie upon each other, and those of such a structure f
 each other, as the compiler has them.
 A member of it is of the type which its name stands for in the class that holds it: a
 typedef or an enumeration of that class, though another class has one of the same name.
+</p>
+
+<p>
+A structure or class which is packed by a pragma (<tt>#pragma pack (push, 1)</tt>, with
+each form which GCC reads: a number of 1, 2, 4, 8 or 16 bytes, <tt>push</tt> and
+<tt>pop</tt>, with a name or without) has the layout which the compiler gives it: the
+packing is that which holds at its closing brace, and the record has a representation
+clause, with its size and its alignment.
+A member which is so put out of the alignment of its type is written as GNAT allows it
+there.
+A number, a pointer or an enumeration is a component which is not aliased
+(<tt>start : Interfaces.Unsigned_64;</tt>), which is read and set as any other, and of which
+there is no <tt>'Access</tt>.
+An array of those is of a type of its own, declared ahead of the record
+(<tt>type ids_Array is array (Interfaces.C.size_t range 0 .. 3) of
+Interfaces.Unsigned_32;</tt>), whose elements are not aliased.
+A member which is a structure that is not itself packed, an array of such, or a base
+class, only reserves its storage, as <tt>&lt;member&gt;_storage</tt>, with a warning (861): GNAT
+has no such component at a place which its type is not aligned to.
+A member whose type is itself packed is a component of that type as ever.
+A class with virtual functions, or with a virtual base, which is packed to less than a
+pointer is one which C++ alone makes (see
+<a href="#Ada_layout">Layout</a>), as a tagged type is aligned as a pointer is; so is a
+packed structure which ends in an array of no length whose elements the packing puts out
+of their alignment.
+A packing which is said by an attribute (<tt>__attribute__ ((packed))</tt>) is not read.
+</p>
+
+<p>
 A structure which is declared and never defined is an opaque type, used through its
 pointer.
 So is one which is named by its keyword alone, as C takes that for its declaration: a

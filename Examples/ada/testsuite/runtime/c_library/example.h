@@ -502,3 +502,155 @@ static int        fmt_visit     (int (*visit) (const Fmt* each), const Fmt* form
 {
   int i, sum = 0;   for (i = 0; i < count; i++) sum += visit (formats + i);   return sum;
 }
+
+
+/* Structures which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on
+   each structure the packing that holds at its closing brace, and the record is laid out as GCC packs the structure:
+   no member is aligned to more than the packing. (Until 2026-12-18 the core handed no such pragma on, and the record
+   of 'packed_record' was of 24 bytes for a structure of 13, with 'start' at 8 where C has it at 1: the check of the
+   wrapper refused it. Found by the swig4ada GUI, in the records of CUPTI's activities.) */
+
+#include <stdlib.h>
+
+struct roomy { char c;   int i; };                     /* Not packed: of eight bytes, aligned to four. */
+
+typedef uint32_t fours_t [4];
+
+#pragma pack(push, 1)
+
+typedef struct { uint8_t kind;   uint64_t start;   uint32_t id; } packed_record;      /* Of 13 bytes. */
+
+struct frame_head { uint8_t kind;   uint32_t length; };                                /* Of 5. */
+
+struct frame
+{
+  char               tag;
+  struct frame_head  head;           /* Packed itself, and so in its place wherever it is. */
+  struct roomy       roomy;          /* Not packed, and out of its alignment here: storage. */
+  uint32_t           ids  [4];
+  double             grid [2][3];
+  fours_t            quad;
+  struct frame_head  heads [2];
+  char               name [5];
+  int*               count;
+  const char*        text;
+  tint_t             tint;
+  long double        real;
+  short              s;
+  unsigned           low  : 3;
+  unsigned           wide : 30;       /* Across the unit of its type, as a bit-field of a packed structure may be. */
+  char               last;
+};
+
+union  packed_either { char bytes [5];   int i;   double d; };               /* Of eight bytes, aligned as a byte is. */
+struct holds_either  { char c;   union packed_either e;   char last; };
+struct packed_zero   { char c;   int : 0;   char d; };                       /* The bit-field ends its unit, whatever the packing. */
+
+#pragma pack(pop)
+
+
+#pragma pack(push, 2)
+struct by_two { char c;   int i;   double d;   short s;   char e; };
+#pragma pack(pop)
+
+#pragma pack(4)                                                              /* With nothing pushed, */
+struct by_four { char c;   double d;   int i;   long l;   char e; };
+#pragma pack()                                                               /* and none again. */
+
+#pragma pack(push, 8)
+struct by_eight   { char c;   long double ld;   char e; };
+struct eight_bits { unsigned a : 3;   unsigned b : 7;   unsigned c : 30;   char d; };     /* Of eight bytes, and of twelve with no packing. */
+#pragma pack(pop)
+
+#pragma pack(push, outermost, 1)                                             /* Pushed by a name, */
+#pragma pack(push, 4)
+struct in_four { char c;   long l; };
+#pragma pack(pop, outermost)                                                 /* to which both are popped. */
+
+struct after_pop    { char c;   long l; };                                   /* Not packed. */
+struct holds_packed { char c;   packed_record held;   int after; };          /* Nor is this, which holds one that is. */
+
+#pragma pack(push, 1)
+struct packed_open { uint8_t count;   uint32_t data []; };                   /* Its array is displaced, and has no size: C makes it. */
+struct packed_text { uint8_t count;   char     text []; };                   /* Nothing of this one is. */
+
+struct packed_nest                                                           /* The structures within a packed one are packed too: */
+{                                                                            /* the core writes a copy of one with no name into    */
+  char                               c;                                      /* the wrapper, outside the packing, which is given   */
+  struct { char d;   uint64_t m; }   in;                                     /* the packing too.                                   */
+  union  { char e;   uint32_t n; };
+  uint64_t                           k;
+};
+#pragma pack(pop)
+
+
+static packed_record packed_made   (uint8_t kind, uint64_t start, uint32_t id)    { packed_record r;   r.kind = kind;   r.start = start;   r.id = id;   return r; }
+static uint64_t      packed_sum    (packed_record r)                              { return r.kind + r.start + r.id; }
+static uint64_t      packed_sum_of (const packed_record* r)                       { return r->kind + r->start + r->id; }
+static void          packed_fill   (packed_record* records, int count)            { int i;   for (i = 0; i < count; i++) records [i] = packed_made ((uint8_t) (i + 1), 1000000000000ULL * (i + 1), (uint32_t) (7 * (i + 1))); }
+static uint64_t      packed_total  (const packed_record* records, int count)      { int i;   uint64_t sum = 0;   for (i = 0; i < count; i++) sum += packed_sum (records [i]);   return sum; }
+
+static void frame_fill (struct frame* f)
+{
+  static int counted = 41;
+  int        i, j;
+
+  memset (f, 0, sizeof (struct frame));
+  f->tag = 't';   f->head.kind = 2;   f->head.length = 300000;   f->roomy.c = 'r';   f->roomy.i = 77;
+
+  for (i = 0; i < 4; i++)   { f->ids [i] = 100 + i;   f->quad [i] = 200 + i; }
+  for (i = 0; i < 2; i++)   for (j = 0; j < 3; j++)   f->grid [i][j] = i * 10 + j + 0.5;
+  for (i = 0; i < 2; i++)   { f->heads [i].kind = (uint8_t) (5 + i);   f->heads [i].length = 600000 + i; }
+
+  strcpy (f->name, "name");
+  f->count = &counted;         f->text = "text";   f->tint = DEEP;   f->real = 2.25L;   f->s = -12;
+  f->low  = 5;                 f->wide = 1000000000;                 f->last = 'z';
+}
+
+static double frame_sum (const struct frame* f)     /* Of what Ada writes. */
+{
+  return f->tag + f->head.length + f->ids [3] + f->grid [1][2] + f->quad [0] + f->heads [1].length + f->name [0]
+       + *f->count + (int) f->tint + (double) f->real + f->s + f->low + f->wide + f->last;
+}
+
+static int    frame_roomy  (const struct frame* f)               { return f->roomy.c + f->roomy.i; }
+
+static void   held_fill    (struct holds_either* h)              { h->c = 'c';   h->e.d = 6.5;   h->last = 'l'; }
+static int    held_int     (const struct holds_either* h)        { return h->e.i + h->last; }
+static void   zero_fill    (struct packed_zero* z)               { z->c = 'c';   z->d = 'd'; }
+static void   two_fill     (struct by_two* t)                    { t->c = 'c';   t->i = 2;   t->d = 2.5;   t->s = -2;   t->e = 'e'; }
+static double two_sum      (const struct by_two* t)              { return t->c + t->i + t->d + t->s + t->e; }
+static void   four_fill    (struct by_four* f)                   { f->c = 'c';   f->d = 4.5;   f->i = 4;   f->l = 4000000000L;   f->e = 'e'; }
+static void   eight_fill   (struct by_eight* e)                  { e->c = 'c';   e->ld = 8.5L;   e->e = 'e'; }
+static void   bits_fill    (struct eight_bits* b)                { b->a = 5;   b->b = 100;   b->c = 1000000000;   b->d = 'd'; }
+static int    bits_sum     (const struct eight_bits* b)          { return b->a + b->b + b->c + b->d; }
+static void   holder_set   (struct holds_packed* h)              { h->c = 'c';   h->held = packed_made (9, 9000000000ULL, 90);   h->after = 99; }
+
+static struct packed_open* open_made  (uint8_t count)                 { struct packed_open* o = (struct packed_open*) malloc (sizeof (struct packed_open) + count * sizeof (uint32_t));   int i;   o->count = count;   for (i = 0; i < count; i++) o->data [i] = 10 * (i + 1);   return o; }
+static uint32_t            open_sum   (const struct packed_open* o)   { uint32_t sum = 0;   int i;   for (i = 0; i < o->count; i++) sum += o->data [i];   return sum; }
+static void                open_freed (struct packed_open* o)         { free (o); }
+
+static int size_of_packed (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (packed_record);
+    case  2: return (int) sizeof (struct frame_head);
+    case  3: return (int) sizeof (struct frame);
+    case  4: return (int) sizeof (union  packed_either);
+    case  5: return (int) sizeof (struct holds_either);
+    case  6: return (int) sizeof (struct packed_zero);
+    case  7: return (int) sizeof (struct by_two);
+    case  8: return (int) sizeof (struct by_four);
+    case  9: return (int) sizeof (struct by_eight);
+    case 10: return (int) sizeof (struct eight_bits);
+    case 11: return (int) sizeof (struct in_four);
+    case 12: return (int) sizeof (struct after_pop);
+    case 13: return (int) sizeof (struct holds_packed);
+    case 14: return (int) sizeof (struct packed_text);
+    default: return (int) sizeof (struct packed_nest);
+  }
+}
+
+static void     nest_fill (struct packed_nest* n)         { n->c = 'c';   n->in.d = 'd';   n->in.m = 6000000000ULL;   n->n = 60;   n->k = 7000000000ULL; }
+static uint64_t nest_sum  (const struct packed_nest* n)   { return n->c + n->in.d + n->in.m + n->n + n->k; }

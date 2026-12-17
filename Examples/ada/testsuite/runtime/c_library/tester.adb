@@ -31,6 +31,22 @@ with
      c_library.reel_t,
      c_library.Tally,
      c_library.lettered,
+     c_library.packed_record,
+     c_library.frame,
+     c_library.holds_either,
+     c_library.packed_either,
+     c_library.packed_zero,
+     c_library.by_two,
+     c_library.by_four,
+     c_library.by_eight,
+     c_library.eight_bits,
+     c_library.in_four,
+     c_library.after_pop,
+     c_library.holds_packed,
+     c_library.packed_open,
+     c_library.packed_text,
+     c_library.packed_nest,
+     c_library.frame_head,
      c_library.Pointers,
 
      Callbacks,
@@ -699,6 +715,169 @@ begin
       check (fmt_visit (Callbacks.weigh_it'Access, the_Formats (0)'unchecked_Access, 3) = 2 * 21,
                                                                    "and C gives a function of Ada a pointer to each");
    end pointers_to_an_Enumeration_with_no_Tag;
+
+   packed_Structures :
+   declare
+      use type interfaces.Unsigned_8,
+               interfaces.Unsigned_32,
+               interfaces.Unsigned_64;
+
+      the_Made    : constant packed_record.Item := packed_made (3, 5_000_000_000, 70);
+      the_Own     : aliased  packed_record.Item := (kind => 1,   start => 2_000_000_000_000,   id => 30);
+      the_Records : aliased  packed_record.Item_Array (0 .. 2);
+      the_Frame   : aliased  frame.Item;
+      the_Holder  : aliased  holds_either.Item;
+      the_Zero    : aliased  packed_zero.Item;
+      the_Two     : aliased  by_two.Item;
+      the_Four    : aliased  by_four.Item;
+      the_Eight   : aliased  by_eight.Item;
+      the_Bits    : aliased  eight_bits.Item;
+      the_Held    : aliased  holds_packed.Item;
+      the_Open    : constant packed_open.Pointer := open_made (3);
+      the_Count   : aliased  interfaces.C.int    := 9;
+      the_Nest    : aliased  packed_nest.Item;
+   begin
+      --  'packed_record' is packed to one byte ('#pragma pack (push, 1)'): thirteen bytes, with 'start' one byte after
+      --  'kind'. (Until 2026-12-18 the core handed no such pragma on: its record was of 24 bytes, with 'start' at 8,
+      --  and the check of the wrapper refused it.)
+      --
+      check (    packed_record.Item'Object_Size / 8 = 13
+             and size_of_packed (1)                 = 13,          "a structure which is packed to one byte is of the size of its members");
+      check (the_Made.kind = 3 and the_Made.start = 5_000_000_000 and the_Made.id = 70,
+                                                                   "C returns one by value, and Ada reads each member where C has it");
+      check (packed_sum (the_Own) = 2_000_000_000_031,             "Ada makes one, which C takes by value");
+      check (packed_sum_of (the_Own'unchecked_Access) = 2_000_000_000_031,
+                                                                   "and by a pointer");
+
+      packed_fill (the_Records (0)'unchecked_Access, 3);
+      check (    the_Records (2).kind = 3 and the_Records (2).start = 3_000_000_000_000
+             and the_Records (1).id   = 14,                        "C fills an array of them, each thirteen bytes after the last");
+
+      the_Records (1).start := 5;
+      check (packed_total (the_Records (0)'unchecked_Access, 3) = 4_000_000_000_053,
+                                                                   "and reads what Ada writes into one of them");
+
+      --  A packed structure with a member of each kind. One which is out of the alignment of its type is not aliased,
+      --  and an array of numbers is of a type of its own, whose elements are not.
+      --
+      frame_fill (the_Frame'unchecked_Access);
+
+      check (frame.Item'Object_Size / 8 = Integer (size_of_packed (3)),
+                                                                   "a packed structure with members of each kind has the size of C");
+      check (    the_Frame.tag = 't'
+             and the_Frame.head.kind = 2 and the_Frame.head.length = 300_000,
+                                                                   "a member which is a packed structure is read by its type");
+      check (the_Frame.ids (3) = 103 and the_Frame.quad (0) = 200 and the_Frame.quad (3) = 203,
+                                                                   "an array of numbers, and one of a typedef of an array, are read where C has them");
+      check (the_Frame.grid (1, 2) = 12.5,                         "so is an array of two dimensions");
+      check (the_Frame.heads (1).kind = 6 and the_Frame.heads (1).length = 600_001,
+                                                                   "and an array of packed structures");
+      check (to_Ada (the_Frame.name) = "name",                     "an array of characters is in its place");
+      check (    the_Frame.count.all = 41
+             and String'(interfaces.C.Strings.Value (the_Frame.text)) = "text",
+                                                                   "a pointer and a string are followed");
+      check (    the_Frame.tint = DEEP and the_Frame.real = 2.25 and the_Frame.s = -12,
+                                                                   "an enumeration, a 'long double' and a 'short' are read");
+      check (    the_Frame.low = 5 and the_Frame.wide = 1_000_000_000
+             and the_Frame.last = 'z',                             "a bit-field which crosses the unit of its type is read, and the member after it");
+      check (    the_Frame.roomy_storage'Length = 8
+             and frame_roomy (the_Frame'unchecked_Access) = Character'Pos ('r') + 77,
+                                                                   "a structure which is not packed, out of its alignment, is storage of its size");
+
+      the_Frame.tag           := 'a';
+      the_Frame.head.length   := 1;
+      the_Frame.ids (3)       := 2;
+      the_Frame.grid (1, 2)   := 0.5;
+      the_Frame.quad (0)      := 3;
+      the_Frame.heads (1).length := 4;
+      the_Frame.name (0)      := 'b';
+      the_Frame.count         := the_Count'unchecked_Access;
+      the_Frame.tint          := PALE;
+      the_Frame.real          := 1.5;
+      the_Frame.s             := 6;
+      the_Frame.low           := 7;
+      the_Frame.wide          := 8;
+      the_Frame.last          := 'c';
+
+      check (frame_sum (the_Frame'unchecked_Access) = 336.0,       "C reads each member which Ada writes");
+
+      --  A packed union is aligned as a byte is, and a structure which holds it has nothing between its members.
+      --
+      held_fill (the_Holder'unchecked_Access);
+
+      check (    packed_either.Item'Object_Size / 8 = Integer (size_of_packed (4))
+             and holds_either .Item'Object_Size / 8 = Integer (size_of_packed (5)),
+                                                                   "a packed union, and a structure which holds one, have the size of C");
+      check (the_Holder.c = 'c' and the_Holder.e.d = 6.5 and the_Holder.last = 'l',
+                                                                   "the union is read where C has it, and the member after it");
+      the_Holder.e.i  := 1000;
+      the_Holder.last := 'm';
+      check (held_int (the_Holder'unchecked_Access) = 1000 + Character'Pos ('m'),
+                                                                   "and C reads what Ada writes");
+
+      zero_fill (the_Zero'unchecked_Access);
+      check (    packed_zero.Item'Object_Size / 8 = Integer (size_of_packed (6))
+             and the_Zero.c = 'c' and the_Zero.d = 'd',            "a bit-field of no width ends the unit of its type in a packed structure too");
+
+      --  Packings of two, four and eight bytes.
+      --
+      two_fill (the_Two'unchecked_Access);
+      check (    by_two.Item'Object_Size / 8 = Integer (size_of_packed (7))
+             and the_Two.c = 'c' and the_Two.i = 2 and the_Two.d = 2.5 and the_Two.s = -2 and the_Two.e = 'e',
+                                                                   "a structure which is packed to two bytes is read");
+      the_Two.i := 20;
+      the_Two.s := 5;
+      check (two_sum (the_Two'unchecked_Access) = 227.5,           "and written");
+
+      four_fill (the_Four'unchecked_Access);
+      check (    by_four.Item'Object_Size / 8 = Integer (size_of_packed (8))
+             and the_Four.c = 'c' and the_Four.d = 4.5 and the_Four.i = 4 and the_Four.l = 4_000_000_000 and the_Four.e = 'e',
+                                                                   "one which is packed to four, with nothing pushed");
+
+      eight_fill (the_Eight'unchecked_Access);
+      check (    by_eight.Item'Object_Size / 8 = Integer (size_of_packed (9))
+             and the_Eight.c = 'c' and the_Eight.ld = 8.5 and the_Eight.e = 'e',
+                                                                   "and one to eight, whose 'long double' is not aligned to sixteen");
+
+      bits_fill (the_Bits'unchecked_Access);
+      check (    eight_bits.Item'Object_Size / 8 = Integer (size_of_packed (10))
+             and the_Bits.a = 5 and the_Bits.b = 100 and the_Bits.c = 1_000_000_000 and the_Bits.d = 'd',
+                                                                   "bit-fields under a packing of eight bytes follow one another, across their units");
+      the_Bits.c := 7;
+      check (bits_sum (the_Bits'unchecked_Access) = 5 + 100 + 7 + Character'Pos ('d'),
+                                                                   "and C reads one which Ada writes");
+
+      check (    in_four  .Item'Object_Size / 8 = Integer (size_of_packed (11))
+             and after_pop.Item'Object_Size / 8 = Integer (size_of_packed (12)),
+                                                                   "a packing which is pushed by a name holds until that name is popped, and none after it");
+
+      holder_set (the_Held'unchecked_Access);
+      check (    holds_packed.Item'Object_Size / 8 = Integer (size_of_packed (13))
+             and the_Held.held.start = 9_000_000_000 and the_Held.held.id = 90 and the_Held.after = 99,
+                                                                   "a structure which is not packed holds a packed one, aligned as a byte is");
+
+      --  A packed structure which ends in an array of numbers of no length cannot be laid out, and is made by C alone;
+      --  one which ends in such an array of characters has nothing out of its alignment.
+      --
+      check (open_sum (the_Open) = 60 and packed_open.count (the_Open).all = 3,
+                                                                   "a packed structure which ends in an array of numbers of no length is made by C, and its member read by a function");
+      open_freed (the_Open);
+      check (packed_text.Item'Object_Size / 8 = Integer (size_of_packed (14)),
+                                                                   "and one which ends in such an array of characters has the size of C");
+      check (frame_head.Item'Object_Size / 8 = Integer (size_of_packed (2)),
+                                                                   "as has a packed structure of two members");
+
+      --  The structures within a packed one are packed too. The core writes a copy of one which has no name into the
+      --  wrapper, outside the packing, which is packed as the structure is.
+      --
+      nest_fill (the_Nest'unchecked_Access);
+      check (    packed_nest.Item'Object_Size / 8 = Integer (size_of_packed (15))
+             and the_Nest.a_in.m = 6_000_000_000 and the_Nest.anonymous_2.n = 60 and the_Nest.k = 7_000_000_000,
+                                                                   "a structure and a union with no name, within a packed structure, are packed too");
+      the_Nest.a_in.m := 6;
+      check (nest_sum (the_Nest'unchecked_Access) = Character'Pos ('c') + Character'Pos ('d') + 6 + 60 + 7_000_000_000,
+                                                                   "and C reads what Ada writes into one");
+   end packed_Structures;
 
    finish;
 end Tester;

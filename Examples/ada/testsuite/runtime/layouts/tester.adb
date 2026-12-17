@@ -33,6 +33,21 @@ with
      layouts.Reach,
      layouts.Spanning,
      layouts.Trailing,
+     layouts.Squeezed,
+     layouts.On_plain,
+     layouts.On_tail,
+     layouts.Onward,
+     layouts.Roomy,
+     layouts.Ending,
+     layouts.Slot_int,
+     layouts.Slot_double,
+     layouts.Loose_int,
+     layouts.Nesting,
+     layouts.Worded,
+     layouts.Tabled,
+     layouts.Has_tabled,
+     layouts.Tabled_8,
+     layouts.Under_8,
      layouts.Every,
      layouts.Lettered,
      layouts.Renamed,
@@ -685,6 +700,114 @@ begin
       prefixed_freed (the_Prefixed);
       interfaces.C.Strings.free (the_Text);
    end classes_whose_default_Constructor_a_constant_Member_deletes;
+
+   packed_Classes :
+   declare
+      the_Made     : constant Squeezed.Item := squeezed_made ('k', 5_000_000_000, 70);
+      the_Own      : aliased  Squeezed.Item := (kind => 'a',   start => 1000,   id => 3);
+      the_On_plain : aliased  On_plain.Item;
+      the_On_tail  : aliased  On_tail .Item := On_tail.construct;
+      the_Onward   : aliased  Onward  .Item;
+      the_Nesting  : aliased  Nesting .Item;
+      the_Worded   : aliased  Worded  .Item := Worded.construct;
+      the_Tabled   : constant Tabled    .Pointer := Tabled    .new_Item;
+      the_Holder   : constant Has_tabled.Pointer := Has_tabled.new_Item;
+      the_Tabled_8 : aliased  Tabled_8.Item;     -- Which its constructor of C++ initialises.
+   begin
+      --  'Squeezed' is packed to one byte ('#pragma pack (push, 1)'): thirteen bytes. (Until 2026-12-18 the core
+      --  handed no such pragma on, the record was of 24 bytes, and the check of the wrapper refused it.)
+      --
+      check (    Squeezed.Item'Object_Size / 8 = 13
+             and size_of_squeezed (1)          = 13,               "a class which is packed to one byte is of the size of its members");
+      check (the_Made.kind = 'k' and the_Made.start = 5_000_000_000 and the_Made.id = 70,
+                                                                   "C++ returns one by value, and Ada reads each member where C++ has it");
+      check (squeezed_taken (the_Own) = Character'Pos ('a') + 1003,
+                                                                   "Ada makes one, which C++ takes by value");
+      check (squeezed_read (the_Own'unchecked_Access) = Character'Pos ('a') + 1003,
+                                                                   "and by a reference");
+      Squeezed.advance (the_Own, 500);
+      check (the_Own.start = 1500 and Squeezed.sum (the_Own) = Character'Pos ('a') + 1503,
+                                                                   "its member functions read and write the object of Ada");
+
+      --  A packed class with a base class. A base which is not packed is out of its alignment, and is storage, which
+      --  'as_<base>' reaches; one which is packed itself is a component of its type.
+      --
+      on_plain_fill (the_On_plain'unchecked_Access);
+      check (    On_plain.Item'Object_Size / 8 = Integer (size_of_squeezed (2))
+             and the_On_plain.c = 'c',                             "a packed class which is derived from a plain structure has the size of C++, and its member after the whole of the base");
+      check (On_plain.as_Roomy (the_On_plain).l = 1000 and On_plain.as_Roomy (the_On_plain).t = 't',
+                                                                   "its base is reached, where C++ has it");
+      the_On_plain.c := 'd';
+      On_plain.as_Roomy (the_On_plain).l := 1;
+      check (on_plain_sum (the_On_plain'unchecked_Access) = 1 + Character'Pos ('t') + Character'Pos ('d'),
+                                                                   "and C++ reads what Ada writes of both");
+
+      on_tail_fill (the_On_tail'unchecked_Access);
+      check (    On_tail.Item'Object_Size / 8 = Integer (size_of_squeezed (3))
+             and the_On_tail.c = 'c' and the_On_tail.i = 20,       "one whose base has a tail has its members in that tail, with nothing between them");
+      the_On_tail.i := 21;
+      check (on_tail_sum (the_On_tail'unchecked_Access) = 2000 + Character'Pos ('t') + Character'Pos ('c') + 21,
+                                                                   "and C++ reads what Ada writes");
+
+      onward_fill (the_Onward'unchecked_Access);
+      check (    Onward.Item'Object_Size / 8 = Integer (size_of_squeezed (4))
+             and the_Onward.Squeezed.start = 3000 and the_Onward.Squeezed.id = 30 and the_Onward.after = 'a',
+                                                                   "a base which is packed itself is a component of its type");
+      the_Onward.Squeezed.start := 3;
+      check (onward_sum (the_Onward'unchecked_Access) = Character'Pos ('k') + 3 + 30 + Character'Pos ('a'),
+                                                                   "which Ada writes");
+
+      --  A template has the packing which holds where it is declared, wherever an instance of it is named.
+      --
+      check (    Slot_int   .Item'Object_Size / 8 = Integer (size_of_squeezed (5))
+             and Slot_double.Item'Object_Size / 8 = Integer (size_of_squeezed (6))
+             and Slot_int   .Item'Object_Size / 8 = 5,             "an instance of a packed template is packed, though it is named where nothing is");
+      check (    Loose_int.Item'Object_Size / 8 = Integer (size_of_squeezed (7))
+             and Under_8  .Item'Object_Size / 8 = Integer (size_of_squeezed (12)),
+                                                                   "and one of a template which is not packed is not, though a packed class holds it");
+
+      nesting_fill (the_Nesting'unchecked_Access);
+      check (    Nesting.Item'Object_Size / 8 = Integer (size_of_squeezed (8))
+             and the_Nesting.deep.m = 4000 and the_Nesting.nameless.n = 40 and the_Nesting.k = 5000,
+                                                                   "the classes within a packed class are packed too, one with a name and one with none");
+      the_Nesting.deep.m := 4;
+      check (nesting_sum (the_Nesting'unchecked_Access) = Character'Pos ('c') + Character'Pos ('d') + 4 + Character'Pos ('e') + 40 + 5000,
+                                                                   "and C++ reads what Ada writes into one");
+
+      --  A member of a class which C++ constructs, out of its alignment, is storage, and the class is constructed in
+      --  an object of Ada's all the same.
+      --
+      the_Worded.c := 'w';
+      the_Worded.n := 7;
+      check (    Worded.Item'Object_Size / 8 = Integer (size_of_squeezed (9))
+             and worded_length (the_Worded'unchecked_Access) = Character'Pos ('w') + 7,
+                                                                   "a packed class with a string is constructed by C++ in an object of Ada's, of its size");
+      Worded.destruct (the_Worded);
+
+      --  A class with virtual functions which is packed to one byte is of seventeen bytes, and is aligned as a byte
+      --  is: no tagged type is, so C++ alone makes it. One which is packed to eight is as it is with no packing.
+      --
+      check (size_of_squeezed (10) = 17,                           "a class with virtual functions which is packed to one byte is no multiple of a pointer");
+      check (    tabled_weighed (the_Tabled) = 3 + 4
+             and Tabled.weight (the_Tabled)  = 3 + 4,              "C++ makes one, and Ada calls its virtual function");
+      Tabled.l (the_Tabled).all := 40;
+      check (tabled_weighed (the_Tabled) = 3 + 40,                 "a member of it is written through a function of the wrapper, where C++ has it");
+      check (held_weighed (the_Holder) = Character'Pos ('h') + 3 + 4,
+                                                                   "a class which holds one is made by C++ too");
+      Tabled.l (Has_tabled.held (the_Holder)).all := 50;
+      check (held_weighed (the_Holder) = Character'Pos ('h') + 3 + 50,
+                                                                   "and the one which it holds is reached");
+      Has_tabled.delete (the_Holder);
+      Tabled    .delete (the_Tabled);
+
+      check (    Tabled_8.Item'Object_Size / 8 = Integer (size_of_squeezed (11))
+             and the_Tabled_8.c = interfaces.C.char'Val (5) and the_Tabled_8.l = 6,
+                                                                   "a class with virtual functions which is packed to eight bytes is a tagged type of its size, which Ada declares");
+      the_Tabled_8.l := 60;
+      check (    the_Tabled_8.weight = 5 + 60
+             and tabled_8_weighed (the_Tabled_8'unchecked_Access) = 5 + 60,
+                                                                   "whose virtual function Ada and C++ both call");
+   end packed_Classes;
 
    finish;
 end Tester;
