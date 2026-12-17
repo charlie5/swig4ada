@@ -617,6 +617,17 @@ the binding has none of that name.
 </p>
 
 <p>
+The value of such a constant is that which its macro has for a program which includes the
+header, where SWIG works it out at the place of the definition: a macro may name one which
+is defined after it (<tt>#define ALL (FIRST | SECOND)</tt>, ahead of the definitions of
+<tt>FIRST</tt> and <tt>SECOND</tt>, is the constant <tt>ALL</tt> of their values), and one
+which names a macro that is defined again later has the value which the later definition
+gives it.
+A macro whose value names one that is taken away after it (<tt>#undef</tt>) has the value
+which it had where it was defined.
+</p>
+
+<p>
 A constant which is declared with a type has its value converted to that type, as C
 converts it: an integer wraps at the width of the type (<tt>const int M = 0xFFFFFFFF;</tt>
 is -1, <tt>const unsigned long long ALL = -1;</tt> is 18446744073709551615, and

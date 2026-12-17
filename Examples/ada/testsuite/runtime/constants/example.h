@@ -700,3 +700,45 @@ inline int         now_scaled () { return AGAIN_SCALED; }
 inline int         now_thrice () { return AGAIN_THRICE; }
 inline int         now_same   () { return AGAIN_SAME; }
 inline int         now_named  () { return AGAIN_NAMED; }
+
+
+// A constant has the value which its macro has for a program which includes the header: that which the macros of
+// the end of the header give it, and not those of the place of its definition. (Until 2026-12-18 its value was
+// worked out where it stands, in upstream too: 'LATE_NEXT' was 2, with nothing said, and 'EVERY_FLAG', 'LATE_TEXT'
+// and 'LATE_AREA', each of which names a macro that is defined after it, were no constants at all.)
+
+#define LATE_BASE   1
+#define LATE_NEXT   (LATE_BASE + 1)       // It names a macro which is defined again below.
+#undef  LATE_BASE
+#define LATE_BASE   5
+
+#define EVERY_FLAG  (FLAG_READ | FLAG_WRITE)     // It names macros which are defined after it.
+#define FLAG_READ   1
+#define FLAG_WRITE  2
+
+#define LATE_TEXT   LATE_GREETING         // So with a string,
+#define LATE_GREETING "late"
+
+#define LATE_AREA   LATE_SQUARE (3)       // and with a macro which has a parameter.
+#define LATE_SQUARE(side) ((side) * (side))
+
+#define LATE_CHAIN  LATE_NEXT             // It names a macro which names one that is defined again.
+
+inline int         now_next   () { return LATE_NEXT; }
+inline int         now_flags  () { return EVERY_FLAG; }
+inline const char* now_late   () { return LATE_TEXT; }
+inline int         now_area   () { return LATE_AREA; }
+inline int         now_chain  () { return LATE_CHAIN; }
+
+// One whose value names a macro which is taken away after it is as its place gave it, as upstream has it: no program
+// can use it after the header.
+
+#define KEPT_SHIFT  4
+#define KEPT_MASK   (1 << KEPT_SHIFT)
+inline int         then_mask  () { return KEPT_MASK; }     // The compiler is asked while the macro stands.
+#undef  KEPT_SHIFT
+
+#define KEPT_CUBE(side) ((side) * (side) * (side))
+#define KEPT_VOLUME KEPT_CUBE (2)
+inline int         then_volume () { return KEPT_VOLUME; }
+#undef  KEPT_CUBE

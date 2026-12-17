@@ -702,5 +702,22 @@ begin
       check (again_later = 1,                                "and a conditional is worked out with the later definitions");
    end defined_Again;
 
+   --  A constant has the value which its macro has for a program which includes the header: that which the macros of
+   --  the end of the header give it. (Until 2026-12-18 it was worked out where its definition stands: 'LATE_NEXT'
+   --  was 2, and 'EVERY_FLAG', 'LATE_TEXT' and 'LATE_AREA' were no constants.)
+   --
+   named_before_defined :
+   begin
+      check (LATE_NEXT = 6 and now_next = 6,               "a constant which names a macro that is defined again has the value which a program has");
+      check (LATE_CHAIN = 6 and now_chain = 6,             "as has one which names that constant");
+      check (EVERY_FLAG = 3 and now_flags = 3,             "a constant which names macros that are defined after it is a constant");
+      check (    String'(interfaces.C.Strings.Value (LATE_TEXT)) = "late"
+             and String'(interfaces.C.Strings.Value (LATE_TEXT)) = interfaces.C.Strings.Value (now_late),
+                                                             "and one which names a string that is defined after it");
+      check (LATE_AREA = 9 and now_area = 9,               "and one which calls a macro that is defined after it");
+      check (KEPT_MASK = 16 and then_mask = 16,            "a constant which names a macro that is taken away after it is as its place gave it");
+      check (KEPT_VOLUME = 8 and then_volume = 8,          "and so is one which calls a macro that is taken away");
+   end named_before_defined;
+
    finish;
 end Tester;
