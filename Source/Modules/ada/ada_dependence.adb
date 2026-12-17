@@ -13,6 +13,7 @@ package body ada_Dependence
 is
    use type ada_Type.Package_view,
             ada_Type.composite.a_record.view,
+            ada_Subprogram.view,
             ada.Strings.unbounded.unbounded_String;
 
 
@@ -263,7 +264,67 @@ is
    function holds_a_Type_of (the_Package : in ada_Package.view;
                              Another     : in ada_Package.view) return Boolean
    is
+      package Functions renames ada_Type.elementary.an_access.to_subProgram;
+
       Seen : package_Sets.Set;
+
+      function holds (the_Package : in ada_Package.view) return Boolean;
+
+
+      function is_named_by (the_Type : in ada_Type.view;   Depth : in Positive) return Boolean
+      --
+      --  Whether a type names one of the other package: it is of that package, a structure which holds one of it, or a
+      --  pointer to a function whose profile names one. The package of a pointer to a function needs the whole of the
+      --  package of each type which its profile names, as that of a structure needs those of its members: 'typedef
+      --  void (*Outer) (Inner, int);' needs that of 'Inner', which is another pointer to a function. (Until 2026-12-18
+      --  a profile was not followed: a structure which held an 'Outer' was not known to need the package of 'Inner'.)
+      --
+      is
+         the_resolved_Type : constant ada_Type.view := (if    the_Type = null               then null
+                                                        elsif the_Type.resolved_Type /= null then the_Type.resolved_Type
+                                                        else  the_Type);
+      begin
+         if        the_resolved_Type = null
+           or else the_resolved_Type.all in ada_Type.elementary.an_access.to_type.item'Class
+         then
+            return False;     -- A pointer to a type needs no more than a limited view.
+         end if;
+
+         if        (         the_Type.declaration_Package /= null
+                    and then ada_Package.view (the_Type.declaration_Package) = Another)
+           or else (         the_resolved_Type.declaration_Package /= null
+                    and then ada_Package.view (the_resolved_Type.declaration_Package) = Another)
+         then
+            return True;
+         end if;
+
+         if         the_resolved_Type.all in ada_Type.composite.a_record.item'Class
+           and then the_resolved_Type.declaration_Package /= null
+           and then holds (ada_Package.view (the_resolved_Type.declaration_Package))
+         then
+            return True;
+         end if;
+
+         if         the_resolved_Type.all in Functions.item'Class
+           and then Depth < 8
+         then
+            declare
+               the_Profile : constant ada_Subprogram.view := Functions.view (the_resolved_Type).accessed_subProgram;
+            begin
+               if the_Profile /= null
+               then
+                  if        (for some Each of the_Profile.Parameters => is_named_by (Each.my_Type, Depth + 1))
+                    or else is_named_by (the_Profile.return_Type, Depth + 1)
+                  then
+                     return True;
+                  end if;
+               end if;
+            end;
+         end if;
+
+         return False;
+      end is_named_by;
+
 
       function holds (the_Package : in ada_Package.view) return Boolean
       is
@@ -279,28 +340,10 @@ is
 
          for Each of the_Package.cpp_class_Type.Components
          loop
-            declare
-               the_member_Type : constant ada_Type.view := (if Each.my_Type.resolved_Type /= null then Each.my_Type.resolved_Type
-                                                                                                  else Each.my_Type);
-            begin
-               if the_member_Type.all not in ada_Type.elementary.an_access.to_type.item'Class
-               then
-                  if        (         Each.my_Type.declaration_Package /= null
-                             and then ada_Package.view (Each.my_Type.declaration_Package) = Another)
-                    or else (         the_member_Type.declaration_Package /= null
-                             and then ada_Package.view (the_member_Type.declaration_Package) = Another)
-                  then
-                     return True;
-                  end if;
-
-                  if         the_member_Type.all in ada_Type.composite.a_record.item'Class
-                    and then the_member_Type.declaration_Package /= null
-                    and then holds (ada_Package.view (the_member_Type.declaration_Package))
-                  then
-                     return True;
-                  end if;
-               end if;
-            end;
+            if is_named_by (Each.my_Type, Depth => 1)
+            then
+               return True;
+            end if;
          end loop;
 
          return False;
