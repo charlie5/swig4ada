@@ -198,6 +198,12 @@ is
    function  what_it_stands_for         (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_named_Type;
    function  smart_Pointer              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_smart_Pointer;
 
+   type name_List is array (Positive range <>) of unbounded_String;
+
+   the_class_Keywords  : constant name_List := [+"struct ", +"class ", +"union "];                          -- Which C allows ahead of the name of a class.
+   the_base_Lists      : constant name_List := [+"baselist", +"protectedbaselist", +"privatebaselist"];     -- The attributes which name the bases of a class.
+   the_unheld_Storages : constant name_List := [+"static", +"typedef", +"friend"];                          -- Of a declaration which is no part of an object.
+
    type a_known_Storage is
       record
          Kind  : c_Variable.a_kept_Storage := c_Variable.Not_kept;
@@ -4541,14 +4547,6 @@ is
 
       return Found;
    end c_Type_behind;
-
-
-
-   type name_List is array (Positive range <>) of unbounded_String;
-
-   the_class_Keywords  : constant name_List := [+"struct ", +"class ", +"union "];                          -- Which C allows ahead of the name of a class.
-   the_base_Lists      : constant name_List := [+"baselist", +"protectedbaselist", +"privatebaselist"];     -- The attributes which name the bases of a class.
-   the_unheld_Storages : constant name_List := [+"static", +"typedef", +"friend"];                          -- Of a declaration which is no part of an object.
 
 
 

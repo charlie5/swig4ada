@@ -96,53 +96,86 @@ is
    function is_deleted_by_a_Member return Boolean
    --
    --  Whether C++ deletes the default constructor which the core gives a class with none of its own: it does where
-   --  the class has a member which is a reference, or a constant of a type which is no class, with no initial value
-   --  (jsoncpp's 'MemberProxy', with a 'Value&'). The core does not tell, and the wrapper of the constructor did not
-   --  compile.
+   --  the class has a member with no initial value which is a reference, or a constant of a type which is no class
+   --  (jsoncpp's 'MemberProxy', with a 'Value&'), or an array of such constants, of any length and of none ('const
+   --  char data [];', which ends 'upb_SizePrefixString' of upb). The core does not tell, and the wrapper of the
+   --  constructor did not compile.
+   --
+   --  What a member is, the core is asked of its whole type less its typedefs, as a member may be a constant, or an
+   --  array, by a typedef alone. (Until 2026-12-18 a constant was sought in the text of the type of a member with no
+   --  declarator. An array of constants was not seen, nor a constant by a typedef; and a typedef of a constant
+   --  which the class declares, and a constant with a value in braces, were each taken for such a member, so that
+   --  the class was given no constructor.)
    --
    is
+      use type C.int;
+
+
+      function holds_no_Value (the_Member : in Node_Pointer) return Boolean
+      --
+      --  Whether the node is a member variable of which each object of the class holds one, and which the class gives
+      --  no initial value ('= 5', or '{5}', which the parser keeps as code).
+      --
+      is
+      begin
+         return          Attribute (the_Member, "nodeType") = "cdecl"
+                and then Attribute (the_Member, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
+                and then Attribute (the_Member, "feature:extend") = ""
+                and then get_Attribute (the_Member, "type") /= null
+                and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Member, "storage"), to_String (Each)) = 0)
+                and then (        get_Attribute (the_Member, "decl") = null
+                          or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Member, "decl"))) = 0)
+                and then Attribute (the_Member, "value") = ""
+                and then Attribute (the_Member, "code")  = "";
+      end holds_no_Value;
+
+
+      function must_be_given_a_Value (the_Member : in Node_Pointer) return Boolean
+      --
+      --  Whether the member is a reference, or a constant of a type which is no class, or an array of such constants.
+      --
+      is
+         Whole       : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "type"))));
+         Resolved    :          SwigType_Pointer;
+         is_Constant :          Boolean          := False;
+         Unused      :          SwigType_Pointer with Unreferenced;
+      begin
+         if Attribute (the_Member, "decl") /= ""
+         then
+            SwigType_push (Whole, String_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "decl")))));
+         end if;
+
+         Resolved := SwigType_typedef_resolve_all (Whole);
+
+         loop     -- 'const' stands after the bounds of an array, and ahead of them where a typedef names the array.
+            if SwigType_isarray (Resolved) /= 0
+            then
+               Unused := SwigType_del_array (Resolved);
+
+            elsif SwigType_isqualifier (Resolved) /= 0
+            then
+               is_Constant := is_Constant or else SwigType_isconst (Resolved) /= 0;
+               Unused      := SwigType_del_qualifier (Resolved);
+            else
+               exit;
+            end if;
+         end loop;
+
+         return         SwigType_isreference        (Resolved) /= 0
+                or else SwigType_isrvalue_reference (Resolved) /= 0
+                or else (         is_Constant
+                         and then SwigType_type (Resolved) /= T_USER);     -- A class may give itself a value, and of one which is not shown nothing is known.
+      end must_be_given_a_Value;
+
+
       the_Child : Node_Pointer := first_Child (Self.getCurrentClass);
    begin
       while the_Child /= null
       loop
-         if         Attribute (the_Child, "nodeType") = "cdecl"
-           and then Attribute (the_Child, "storage") /= "static"
-           and then Attribute (the_Child, "value") = ""
-           and then (get_Attribute (the_Child, "decl") = null
-                     or else C."=" (SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))), 0))
+         if         holds_no_Value        (the_Child)
+           and then must_be_given_a_Value (the_Child)
          then
-            declare
-               the_Decl : constant String := Attribute (the_Child, "decl");
-               the_Type : constant String := Attribute (the_Child, "type");
-            begin
-               if        ada.Strings.fixed.Index (the_Decl, "r.") = 1
-                 or else ada.Strings.fixed.Index (the_Decl, "z.") = 1
-                 or else ada.Strings.fixed.Index (the_Decl, "q(const).") = 1     -- A constant pointer.
-               then
-                  return True;
-               end if;
-
-               if         the_Decl = ""
-                 and then ada.Strings.fixed.Index (the_Type, "q(const).") = 1
-               then
-                  declare
-                     Plain : constant String := the_Type (the_Type'First + 9 .. the_Type'Last);
-                     Found : constant c_Type.view := (if Self.swig_type_Map_of_c_type.contains (+Plain) then Self.swig_type_Map_of_c_type.Element (+Plain)
-                                                      else null);
-                     use type c_Type.view;
-                     use type c_Type.a_c_type_Kind;
-                  begin
-                     if        Found = null
-                       or else Found.c_type_Kind /= c_Type.c_Class
-                     then
-                        if C."/=" (SwigType_type (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (Plain)))), T_USER)     -- Such as a 'std::string'.
-                        then
-                           return True;
-                        end if;
-                     end if;
-                  end;
-               end if;
-            end;
+            return True;
          end if;
 
          the_Child := next_Sibling (the_Child);
