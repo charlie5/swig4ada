@@ -828,3 +828,25 @@ inline int at_alignment_of (int which)
     default: return (int) alignof (At_holder);
   }
 }
+
+
+// Members whose names differ by their case alone, which are one name of Ada: the later of two is prefixed, as is a
+// member of the name of a base class of its record. (Until 2026-12-18 each was declared by its name, and the spec did
+// not compile.)
+
+struct Cased_root                 { int r; };
+struct Cased_leaf : Cased_root    { int cased_root;   int Cased_Root;   int leaf;   int Leaf; };     // The base is a component of the record.
+struct Cased_made                 { Cased_made () : x (1), X (2) {}   int x;   int X; };
+
+#pragma pack (push, 1)
+struct Cased_tabled               { virtual ~Cased_tabled () {}   char c = 'c';   long reach = 3;   long Reach = 4; };     // C++ alone makes it: a function reaches each member.
+#pragma pack (pop)
+
+struct Cased_base                 { virtual ~Cased_base () {}   int val = 1; };
+struct Cased_derived : Cased_base { int Val = 2;   int other = 3;   int Other = 4; };                // A type extension, whose members are functions.
+
+inline void cased_leaf_fill   (Cased_leaf& l)            { l.r = 1;   l.cased_root = 2;   l.Cased_Root = 3;   l.leaf = 4;   l.Leaf = 5; }
+inline int  cased_leaf_sum    (const Cased_leaf& l)      { return l.r * 10000 + l.cased_root * 1000 + l.Cased_Root * 100 + l.leaf * 10 + l.Leaf; }
+inline int  cased_made_sum    (const Cased_made& m)      { return m.x * 10 + m.X; }
+inline long cased_tabled_sum  (const Cased_tabled& t)    { return t.reach * 10 + t.Reach; }
+inline int  cased_derived_sum (const Cased_derived& d)   { return d.val * 1000 + d.Val * 100 + d.other * 10 + d.Other; }

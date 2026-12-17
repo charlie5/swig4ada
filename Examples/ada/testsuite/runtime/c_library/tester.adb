@@ -63,6 +63,11 @@ with
      c_library.at_alignas,
      c_library.at_pragma,
      c_library.at_after,
+     c_library.cased_reply,
+     c_library.cased_either,
+     c_library.cased_bits,
+     c_library.cased_words,
+     c_library.cased_lists,
      c_library.Pointers,
 
      Callbacks,
@@ -1038,6 +1043,52 @@ begin
                                                                    "as is one with a member which '_Alignas' aligns");
       at_alignas.delete (the_Alignas);
    end attributed_Structures;
+
+   --  Members whose names differ by their case alone are one name of Ada: the later of two is prefixed, and given a
+   --  number where that name is taken too. (Until 2026-12-18 each was declared by its name, and the spec did not
+   --  compile: the replies of the X input extension have 'repType' and 'RepType'.)
+   --
+   cased_Members :
+   declare
+      the_Reply : aliased cased_reply .Item;
+      the_Real  : aliased cased_either.Item (cased_either.the_Word_variant);
+      the_Whole : aliased cased_either.Item (cased_either.word_variant);
+      the_Bits  : aliased cased_bits  .Item;
+      the_Words : aliased cased_words .Item;
+      the_Lists : aliased cased_lists .Item;
+   begin
+      cased_reply_fill (the_Reply'unchecked_Access);
+      check (the_Reply.repType = 1 and the_Reply.the_RepType = 2 and the_Reply.length = 3,
+                                                                   "two members whose names differ by their case alone are two components, the later with a prefix");
+      the_Reply.the_RepType := 7;
+      check (cased_reply_sum (the_Reply'unchecked_Access) = 173,   "and C reads what Ada writes to the later");
+
+      cased_either_fill (the_Real'unchecked_Access);
+      the_Whole.word := 77;
+      check (the_Real.the_Word = 1.5 and cased_either_word (the_Whole'unchecked_Access) = 77,
+                                                                   "so are the members of a union, and its variants");
+
+      cased_bits_fill (the_Bits'unchecked_Access);
+      check (the_Bits.flag = 1 and the_Bits.the_Flag = 5 and the_Bits.the_FLAG_2 = 9,
+                                                                   "three bit-fields of one name are three components, the third with a number");
+      the_Bits.the_Flag := 2;
+      check (cased_bits_sum (the_Bits'unchecked_Access) = 129,     "and C reads the one which Ada writes");
+
+      cased_words_fill (the_Words'unchecked_Access);
+      check (    the_Words.the_at = 1 and the_Words.the_At_2 = 2
+             and the_Words.abc = 3 and the_Words.the_Abc = 'd' and the_Words.the_ABC_2 = 5 and the_Words.the_Abc_3 = 6
+             and cased_words_sum (the_Words'unchecked_Access) = 123_356,
+                                                                   "a reserved word of Ada in two cases, and a member of the name which the prefix makes, are told apart too");
+
+      cased_lists_fill (the_Lists'unchecked_Access);
+      check (    the_Lists.list (2) = 1 and the_Lists.the_List (1) = 2
+             and the_Lists.part.a   = 3 and the_Lists.the_Part.b   = 4,
+                                                                   "as are arrays, and members which each declare a structure with no name");
+      the_Lists.the_List (1) := 20;
+      the_Lists.the_Part.b   := 40;
+      check (cased_lists_sum (the_Lists'unchecked_Access) = 1000 + 2000 + 30 + 40,
+                                                                   "which C reads as Ada writes them");
+   end cased_Members;
 
    finish;
 end Tester;

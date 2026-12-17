@@ -351,6 +351,11 @@ an enumeration are prefixed (<tt>the_System</tt>), and a class of the name of it
 the package <tt>c_&lt;name&gt;</tt>.
 A member of a structure and a parameter keep their names, and the types which follow them
 are named from <tt>Standard</tt>.
+Two members of one structure which differ by case alone are told apart as functions are,
+the later one prefixed and a third given a suffix too
+(<tt>unsigned char repType;  unsigned char RepType;</tt> are the components
+<tt>repType</tt> and <tt>the_RepType</tt>), as is a member which has the name of a base
+class that its record holds as a component.
 An underscore where Ada allows none, at the start or the end of a name or after another,
 is given an <tt>a</tt> beside it: <tt>_lead</tt> is <tt>a_lead</tt>, zlib's
 <tt>deflateInit_</tt> is <tt>deflateInit_a</tt>, and FLAC's <tt>FLAC__int32</tt> is

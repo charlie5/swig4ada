@@ -776,3 +776,26 @@ static int at_alignment_of (int which)
     default: return (int) _Alignof (struct at_holds);
   }
 }
+
+
+/* Members whose names differ by their case alone, which are one name of Ada: the later of two is prefixed. (Until
+   2026-12-18 each was declared by its name, and the spec did not compile: the replies of the X input extension have
+   'repType' and 'RepType'.) */
+
+typedef struct { unsigned char repType;   unsigned char RepType;   int length; } cased_reply;
+
+union  cased_either { int word;   float Word;   char WORD [4]; };
+struct cased_bits   { unsigned flag : 1;   unsigned Flag : 3;   unsigned FLAG : 4; };
+struct cased_words  { int at;   int At;   long abc;   char Abc;   short ABC;   int the_Abc; };     /* A reserved word of Ada among them, and a name which the prefix makes. */
+struct cased_lists  { int list [3];   int List [2];   struct { int a; } part;   struct { int b; } Part; };
+
+static void cased_reply_fill  (cased_reply *r)                { r->repType = 1;   r->RepType = 2;   r->length = 3; }
+static int  cased_reply_sum   (const cased_reply *r)          { return r->repType * 100 + r->RepType * 10 + r->length; }
+static void cased_either_fill (union cased_either *e)         { e->Word = 1.5f; }
+static int  cased_either_word (const union cased_either *e)   { return e->word; }
+static void cased_bits_fill   (struct cased_bits *b)          { b->flag = 1;   b->Flag = 5;   b->FLAG = 9; }
+static int  cased_bits_sum    (const struct cased_bits *b)    { return b->flag * 100 + b->Flag * 10 + b->FLAG; }
+static void cased_words_fill  (struct cased_words *w)         { w->at = 1;   w->At = 2;   w->abc = 3;   w->Abc = 'd';   w->ABC = 5;   w->the_Abc = 6; }
+static long cased_words_sum   (const struct cased_words *w)   { return w->at * 100000L + w->At * 10000L + w->abc * 1000L + (w->Abc - 'a') * 100L + w->ABC * 10L + w->the_Abc; }
+static void cased_lists_fill  (struct cased_lists *l)         { l->list [2] = 1;   l->List [1] = 2;   l->part.a = 3;   l->Part.b = 4; }
+static int  cased_lists_sum   (const struct cased_lists *l)   { return l->list [2] * 1000 + l->List [1] * 100 + l->part.a * 10 + l->Part.b; }

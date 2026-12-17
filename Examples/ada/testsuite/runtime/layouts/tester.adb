@@ -64,6 +64,10 @@ with
      layouts.At_slot_double,
      layouts.At_tabled,
      layouts.At_refers,
+     layouts.Cased_leaf,
+     layouts.Cased_made,
+     layouts.Cased_tabled,
+     layouts.Cased_derived,
      layouts.At_member,
      layouts.Every,
      layouts.Lettered,
@@ -948,6 +952,43 @@ begin
                                                                    "as is one with a member which 'alignas' aligns");
       At_member.delete (the_Member);
    end attributed_Classes;
+
+   --  Members whose names differ by their case alone are one name of Ada: the later of two is prefixed, as is a
+   --  member of the name of a base class of its record, which is a component too. (Until 2026-12-18 each was
+   --  declared by its name, and the spec did not compile.)
+   --
+   cased_Members :
+   declare
+      the_Leaf    : aliased  Cased_leaf   .Item;
+      the_Made    : aliased  Cased_made   .Item    := Cased_made.construct;
+      the_Tabled  : constant Cased_tabled .Pointer := Cased_tabled.new_Item;
+      the_Derived : aliased  Cased_derived.Item    := Cased_derived.construct;
+   begin
+      cased_leaf_fill (the_Leaf'unchecked_Access);
+      check (    the_Leaf.Cased_root.r = 1 and the_Leaf.the_cased_root = 2 and the_Leaf.the_Cased_Root_2 = 3
+             and the_Leaf.leaf         = 4 and the_Leaf.the_Leaf       = 5,
+                                                                   "members of the name of a base class, and two whose names differ by case alone, are told apart");
+      the_Leaf.the_Cased_Root_2 := 30;
+      the_Leaf.the_Leaf         := 6;
+      check (cased_leaf_sum (the_Leaf'unchecked_Access) = 10_000 + 2_000 + 3_000 + 40 + 6,
+                                                                   "and C++ reads what Ada writes to the later of each");
+
+      check (the_Made.x = 1 and the_Made.the_X = 2 and cased_made_sum (the_Made'unchecked_Access) = 12,
+                                                                   "so are those of a class which C++ constructs");
+
+      check (Cased_tabled.reach (the_Tabled).all = 3 and Cased_tabled.the_Reach (the_Tabled).all = 4,
+                                                                   "and of one which C++ alone makes, by the functions which reach them");
+      Cased_tabled.the_Reach (the_Tabled).all := 40;
+      check (cased_tabled_sum (the_Tabled) = 30 + 40,              "the later of which Ada writes through");
+      Cased_tabled.delete (the_Tabled);
+
+      check (    Cased_derived.Val (the_Derived'Access) = 2 and Cased_derived.other (the_Derived'Access) = 3
+             and Cased_derived.the_Other (the_Derived'Access) = 4,
+                                                                   "the members of a type extension are functions, which are told apart as they were");
+      Cased_derived.the_set_Other (the_Derived, 40);
+      check (cased_derived_sum (the_Derived'unchecked_Access) = 1_000 + 200 + 30 + 40,
+                                                                   "and are set apart");
+   end cased_Members;
 
    finish;
 end Tester;
