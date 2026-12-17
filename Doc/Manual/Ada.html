@@ -220,10 +220,10 @@ The general options of SWIG apply as usual, among them <tt>-I</tt>, <tt>-D</tt>,
 <tt>-outdir</tt>, <tt>-o</tt> and <tt>-w</tt>.
 The symbols <tt>SWIGADA</tt> and <tt>SWIGAda</tt> are defined when an interface file
 is read, for conditional compilation.
-SWIG's parser does not read GCC's attributes, which a library's headers may put in a macro
-of their own (<tt>__attribute__((visibility("default")))</tt>); an interface file makes them
-nothing for SWIG's reading with <tt>#define __attribute__(x)</tt>, which changes nothing of
-what the wrapper includes.
+GCC's attributes, which a library's headers may put in a macro of their own
+(<tt>__attribute__((visibility("default")))</tt>), are passed over (see
+<a href="#Ada_running_swig">Running SWIG</a>): an interface file need not define them to be
+nothing.
 SWIG does not follow an <tt>#include</tt>, so an interface file names each header of a
 library with <tt>%include</tt>, each after those whose types it uses.
 A header may hold nothing unless a macro is defined which the library defines where it
@@ -572,6 +572,18 @@ which C gives it:
 <tt>#define SUM ((short) 5 + (short) 5)</tt> is 10, an <tt>int</tt>, as C adds
 two <tt>short</tt>s as <tt>int</tt>s, and so is a named number.
 A character alone (<tt>#define SEP '/'</tt>) is a <tt>char</tt>, in C as in C++.
+</p>
+
+<p>
+A macro which is defined again is defined anew, as a compiler has it, and its constant is
+that of its last definition, which a program that includes the header has:
+<tt>#define LIMIT 10</tt>, <tt>#undef LIMIT</tt>, <tt>#define LIMIT 20</tt> is the constant
+<tt>LIMIT</tt> of 20.
+Where it is defined again with no <tt>#undef</tt> between, the later definition holds too,
+with a warning (207, <tt>Macro 'LIMIT' redefined</tt>), where SWIG has an error which ends
+the run.
+Where its last definition is of no constant (the macro is given parameters, or no value),
+the binding has none of that name.
 </p>
 
 <p>
@@ -2534,6 +2546,12 @@ bound.</td>
 </tr>
 
 </table>
+
+<p>
+The preprocessor of this build has one more, 207 (<tt>SWIGWARN_PP_MACRO_REDEFINED</tt>): a
+macro is defined again, otherwise than it was (see
+<a href="#Ada_variables">Variables and constants</a>).
+</p>
 
 </body>
 </html>

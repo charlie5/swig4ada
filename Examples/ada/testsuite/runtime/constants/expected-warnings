@@ -1,0 +1,2 @@
+example.h:663: Warning 207: Macro 'AGAIN_PLAIN' redefined,
+example.h:662: Warning 207: previous definition of 'AGAIN_PLAIN'.

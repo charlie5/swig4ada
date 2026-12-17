@@ -753,8 +753,9 @@ is
    --  'Also_Link' names the further libraries of one which is several ('BulletCollision,LinearMath'), by commas.
    --  'Cxx_Options' are further switches of the compiler for the wrapper, C++ or C, by commas ('-I/usr/include/bullet').
    --
-   --  The warnings which the Ada module gives (those numbered from 861) must be those of the file
-   --  'expected-warnings' of the case, each less the folder of its file. A case with no such file must give none.
+   --  The warnings which the Ada module gives (those numbered from 861), and the preprocessor's of a macro which is
+   --  defined again (207, an error of upstream's), must be those of the file 'expected-warnings' of the case, each
+   --  less the folder of its file. A case with no such file must give none.
    --  A warning of a header of the system (one which is named from the root) is compared less its line too, which
    --  is that of the version which is installed (until 2026-11-28 it was kept, and a later version of a library
    --  failed its case for nothing).
@@ -848,7 +849,7 @@ is
                   & "; } > generate.log 2>&1 || { cat generate.log; false; }"
                   & " && cat generate.log"
                   & " && echo 'Checking the warnings.'"
-                  & " && { grep 'Warning 86' generate.log || true; } | sed -E 's|^(/[^ :]*):[0-9]+:|\1:|; s|^[^ ]*/||' > warnings.txt"
+                  & " && { grep -E 'Warning (86|207)' generate.log || true; } | sed -E 's|^(/[^ :]*):[0-9]+:|\1:|; s|^[^ ]*/||' > warnings.txt"
                   & " && if [ -f " & Expected & " ]; then diff " & Expected & " warnings.txt;"
                   &    " elif [ -s warnings.txt ]; then echo 'These warnings are not expected:'; cat warnings.txt; false; fi"
                   & " && echo 'Building.'"

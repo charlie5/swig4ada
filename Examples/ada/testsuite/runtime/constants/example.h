@@ -649,3 +649,54 @@ enum Separated { separated_low = 1'0,   separated_tick = '0',   separated_high =
 inline long                 separated_scaled  (long by = 10'000, char mark = '1')               { return by + mark; }
 inline unsigned long long   separated_given   ()                                                { return separated_pi; }
 inline int                  separated_number  (Separated given)                                 { return (int) given; }
+
+
+// A macro which is defined again: its later definition holds, and the constant which is bound is that of its last.
+// (Until 2026-12-18 a macro which was defined again with no '#undef' was an error which ended the run, and the
+// constant of one which was undefined and defined again was that of its first definition, with warning 302.)
+
+#define AGAIN_LIMIT 10
+#undef  AGAIN_LIMIT
+#define AGAIN_LIMIT 20
+
+#define AGAIN_PLAIN 1                     // With no '#undef': a compiler warns, and so does the tool (207).
+#define AGAIN_PLAIN 2
+
+#define AGAIN_TEXT "first"
+#undef  AGAIN_TEXT
+#define AGAIN_TEXT "second"
+
+#define AGAIN_SCALE(x) ((x) * 2)          // A macro with parameters is expanded as its later definition.
+#undef  AGAIN_SCALE
+#define AGAIN_SCALE(x) ((x) * 3)
+#define AGAIN_SCALED AGAIN_SCALE (7)
+
+#define AGAIN_THRICE 1
+#undef  AGAIN_THRICE
+#define AGAIN_THRICE 2
+#undef  AGAIN_THRICE
+#define AGAIN_THRICE \
+        3
+
+#define AGAIN_SAME 5                      // The same again is no redefinition.
+#define AGAIN_SAME 5
+
+enum Again { again_first = 1,   again_second = 2 };
+
+#define AGAIN_NAMED again_first           // A value which is a name.
+#undef  AGAIN_NAMED
+#define AGAIN_NAMED again_second
+
+#if AGAIN_LIMIT == 20 && AGAIN_PLAIN == 2
+inline int again_later   () { return 1; }
+#else
+inline int again_earlier () { return 1; }
+#endif
+
+inline int         now_limit  () { return AGAIN_LIMIT; }
+inline int         now_plain  () { return AGAIN_PLAIN; }
+inline const char* now_text   () { return AGAIN_TEXT; }
+inline int         now_scaled () { return AGAIN_SCALED; }
+inline int         now_thrice () { return AGAIN_THRICE; }
+inline int         now_same   () { return AGAIN_SAME; }
+inline int         now_named  () { return AGAIN_NAMED; }

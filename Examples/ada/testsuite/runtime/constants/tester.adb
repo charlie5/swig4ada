@@ -683,5 +683,24 @@ begin
                                                              "and the default arguments of a function");
    end separated_Digits;
 
+   --  A macro which is defined again: its later definition holds, and its constant is that of its last definition.
+   --  (Until 2026-12-18 one which was defined again with no '#undef' was an error which ended the run, and the
+   --  constant of one which was undefined and defined again was that of its first definition.)
+   --
+   defined_Again :
+   begin
+      check (AGAIN_LIMIT = 20 and now_limit = 20,          "a macro which is undefined and defined again has the constant of its last definition");
+      check (AGAIN_PLAIN = 2  and now_plain = 2,           "as has one which is defined again with no '#undef', which is a warning");
+      check (    String'(interfaces.C.Strings.Value (AGAIN_TEXT)) = "second"
+             and String'(interfaces.C.Strings.Value (AGAIN_TEXT)) = interfaces.C.Strings.Value (now_text),
+                                                             "and one whose value is a string");
+      check (AGAIN_SCALED = 21 and now_scaled = 21,        "a macro with parameters is expanded as its later definition");
+      check (AGAIN_THRICE = 3  and now_thrice = 3,         "the third definition of three holds, which is on two lines");
+      check (AGAIN_SAME   = 5  and now_same   = 5,         "a macro which is defined the same again is one constant");
+      check (    AGAIN_NAMED = again_second
+             and Again'Enum_Rep (AGAIN_NAMED) = now_named, "one whose value is a name has the name of its last definition");
+      check (again_later = 1,                                "and a conditional is worked out with the later definitions");
+   end defined_Again;
+
    finish;
 end Tester;
