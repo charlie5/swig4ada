@@ -3045,7 +3045,30 @@ is
             then
                declare
                   unconstrained_array_swigType : constant unbounded_String := strip_array_Bounds (doh_Copy (doh_Item (swig_Type)));
+
+                  --  What the array holds, where that is a class which the tree declares: one which the model has not yet
+                  --  met is demanded ahead of the array, and is so made with its array type, which becomes that of the
+                  --  class when the class is met. A structure with no name which the member declares, in C, is such a
+                  --  class: the core names it and places it after the structure which holds the member ('struct P { struct
+                  --  { int a; char b; } pair [2]; int after; };'). (Until 2026-12-18 the array alone was demanded, and
+                  --  was made a type which is not known, that nothing then made an array: the member was left out, with
+                  --  warnings 861 and 862, and its structure was one which C alone makes.)
+                  --
+                  the_Element  : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (swig_Type)));
+                  the_Bounds   : constant SwigType_Pointer := SwigType_pop_arrays (the_Element) with Unreferenced;
+                  the_Declared : constant Node_Pointer
+                    := Swig_symbol_clookup (const_String (the_Element), Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
                begin
+                  if         the_Declared /= null
+                    and then Attribute (the_Declared, "nodeType") = "class"
+                  then
+                     declare
+                        its_Class : constant c_Type.view := Self.demand_c_Type_for (doh_swigType (the_Element)) with Unreferenced;
+                     begin
+                        null;
+                     end;
+                  end if;
+
                   new_Variable := new_c_Variable (variable_Name,
                                                   Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (unconstrained_array_swigType)))));
                end;
