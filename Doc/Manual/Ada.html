@@ -1190,6 +1190,12 @@ A pointer to a standard C type is in <tt>swig.Pointers</tt>
 What is <tt>const</tt>, <tt>volatile</tt> or both is of the type which it qualifies
 (<tt>const volatile int*</tt> is <tt>swig.Pointers.int_Pointer</tt>).
 An array member or variable is an Ada array with the bounds of the C array, indexed from 0.
+A pointer to an array is a pointer to the first of its elements, as the two addresses are
+one: a parameter which is an array of arrays (<tt>void set_identity (float m [4][4]);</tt>,
+which C takes as <tt>float (*m) [4]</tt>) is <tt>m : in swig.Pointers.float_Pointer</tt>,
+and is given <tt>the_Matrix (0, 0)'Access</tt> of an array of Ada of convention C with
+aliased elements. So is a reference to an array, what a function which gives a row
+returns, and a member which is such a pointer.
 </p>
 
 <p>
@@ -2574,11 +2580,11 @@ A typedef of an instance of no elements is no array: it is a type of which nothi
 </p>
 
 <p>
-Not bound, each with warning 861: a pointer to a function which takes or returns a
+Not bound, with warning 861: a pointer to a function which takes or returns a
 <tt>std::array</tt> by value, as written or by a typedef, as nothing stands between such a
-function and C++, which passes the object as it does a structure; and a pointer or a
-reference to an instance whose elements are instances in turn and which no typedef names,
-as a pointer to an array of C is not bound.
+function and C++, which passes the object as it does a structure. A pointer or a
+reference to an instance whose elements are instances in turn and which no typedef names
+is a pointer to the first of its elements, as a pointer to an array of C is.
 </p>
 
 <H2><a name="Ada_exceptions">41.7 Exceptions</a></H2>

@@ -148,8 +148,9 @@ inline double  longest (const std::array<double, 3>& of)                  { retu
                                                                                                     : (of [1] > of [2] ? of [1] : of [2]); }
 
 
-//  What is left out: an array of arrays, a pointer to which is not bound, as that of C is not; and a function which
-//  is given to C++ and takes one by value, which C++ does not pass as Ada would take it.
+//  An array of arrays: a pointer to it is a pointer to the first of its elements, as that of C is. (Until 2026-12-18
+//  neither was bound.) What is left out: a function which is given to C++ and takes one by value, which C++ does not
+//  pass as Ada would take it.
 
 inline double  cell   (const std::array<std::array<double, 3>, 2>& of)    { return of [1][2]; }
 

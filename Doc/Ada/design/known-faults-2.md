@@ -21,6 +21,7 @@ None is recorded. The four which were here until 2026-12-18 are fixed, and descr
 Each ends the run, in upstream too.
 
 - **A member which is a constant pointer to a member** (`struct Member { int Fixed::*const which; };`, with `-c++`) is a syntax error (`Syntax error in input(3)`), in upstream too. Found on 2026-12-18.
+- **A constant member function which returns a pointer to an array** (`struct A { int x [3][3];  int (*rows () const) [3]; };`) is a syntax error (`Syntax error in input(3)`): the parser does not take the qualifier within the brackets of the declarator. One which is not constant (`int (*rows ()) [3];`), and a function of no class, are read, and bound since 2026-12-18. Found that day.
 
 ## 4. What a user of a binding lacks
 

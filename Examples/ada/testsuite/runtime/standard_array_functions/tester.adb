@@ -254,5 +254,17 @@ begin
       check (apply (longest'Access,         3.0, 1.0, 2.0) = 3.0,   "and so is a function of the binding");
    end given_to_Cpp;
 
+   an_array_of_arrays :
+   declare
+      type Cells is array (interfaces.C.size_t range 0 .. 1, interfaces.C.size_t range 0 .. 2) of aliased interfaces.C.double
+        with Convention => C;
+
+      the_Cells : aliased Cells := [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]];
+   begin
+      --  (Until 2026-12-18 the function was left out, with a warning.)
+      --
+      check (cell (the_Cells (0, 0)'unchecked_Access) = 6.0,        "a reference to an array of arrays is a pointer to the first of its elements");
+   end an_array_of_arrays;
+
    finish;
 end Tester;

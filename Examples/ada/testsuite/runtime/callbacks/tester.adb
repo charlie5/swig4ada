@@ -12,6 +12,7 @@ with
      callbacks.Link,
      callbacks.Spender_pointer,
      callbacks.Grid,
+     swig.Pointers,
      callbacks.Hop,
      callbacks.Teller,
      callbacks.Adder,
@@ -175,6 +176,13 @@ begin
    a_constructor_which_takes_a_Function :
    declare
       the_Grid : aliased Grid.Item := Grid.construct (ada_Functions.twice'Access, 1);
+
+      type Cells is array (interfaces.C.size_t range 0 .. 2, interfaces.C.size_t range 0 .. 2) of aliased interfaces.C.c_float
+        with Convention => C;
+
+      the_Cells  : aliased  Cells                       := [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]];
+      the_First  : constant swig.Pointers.float_Pointer := the_Cells (0, 0)'unchecked_Access;
+      from_Cells : aliased  Grid.Item                   := Grid.construct (the_First);
    begin
       --  The parameter is a pointer to a function with no typedef, whose type is written around its name. (Until
       --  2026-11-29 the function of the wrapper for such a constructor had the name after the type, 'int (*)(int)
@@ -182,6 +190,11 @@ begin
       --  of Imath.)
       --
       check (Grid.corner (the_Grid) = 10.0,                       "a constructor is given a function of Ada, by a parameter which has no typedef");
+
+      --  (Until 2026-12-18 the constructor which takes an array of arrays was left out, with a warning.)
+      --
+      check (         Grid.corner (from_Cells) = 9.0
+             and then from_Cells.cells (1, 2)  = 6.0,             "and one is given an array of arrays, by a pointer to the first of its elements");
    end a_constructor_which_takes_a_Function;
 
    a_function_of_the_standard_Library :

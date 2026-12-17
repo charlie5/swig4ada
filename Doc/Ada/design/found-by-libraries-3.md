@@ -50,7 +50,7 @@ Imath 3.2 was bound on 2026-11-29 from eleven of its headers: class templates of
   - the macros by which Imath marks its classes for the linker are defined as nothing, in place of `ImathExport.h`, and `ImathTypeTraits.h` is left out, as the core cannot parse its metaprogramming;
   - each operator is given a name (`%rename (plus) operator+;`);
   - a function which is a member template with defaults (`v.length ()`, `template <typename S = T, IMATH_ENABLE_IF (...)>`) is named for its instance, after the instance (`%extend IMATH_INTERNAL_NAMESPACE::Vec3<float> { %template (length) length<float, 0>; }`). The core does not find a member template where the class is named through another name of its namespace (`Imath`, for `Imath_3_2`), nor where an argument of the template is left to its default: both are in `known-faults.md`.
-- Left, in `known-faults.md`: those two of the core, and a parameter which is a pointer to an array.
+- Left, in `known-faults.md`: those two of the core, and a parameter which is a pointer to an array (bound since 2026-12-18, `types-and-templates-3.md`).
 
 ## FLAC++
 

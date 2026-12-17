@@ -2,6 +2,7 @@ with
      arrays.Binding,
      arrays.Vec3,
      arrays.Grid,
+     arrays.Board,
 
      swig.Pointers,
      interfaces.C.Strings,
@@ -154,6 +155,46 @@ begin
       the_range := 4;
       check (read_range = 4,                                        "a variable whose name is a reserved word of Ada");
    end variables;
+
+
+   pointers_to_arrays :
+   declare
+      type Matrix is array (size_t range 0 .. 2, size_t range 0 .. 2)                    of aliased int with Convention => C;
+      type Rows   is array (size_t range 0 .. 1, size_t range 0 .. 2)                    of aliased int with Convention => C;
+      type Cube   is array (size_t range 0 .. 1, size_t range 0 .. 2, size_t range 0 .. 3) of aliased int with Convention => C;
+
+      the_Matrix : aliased Matrix := [[1, 2, 3], [4, 5, 6], [7, 8, 9]];
+      the_Rows   : aliased Rows   := [others => [others => 0]];
+      the_Cube   : aliased Cube   := [others => [others => [others => 0]]];
+      the_Grid   : aliased Grid.Item;
+      the_Board  : aliased Board.Item;
+      the_Row    : swig.Pointers.int_Pointer;
+   begin
+      --  (Until 2026-12-18 each of these functions was left out, with a warning, and the member reserved its storage.)
+      --
+      check (trace_of (the_Matrix (0, 0)'unchecked_Access) = 15,    "a parameter which is an array of arrays takes a pointer to its first element");
+
+      set_rows (the_Rows (0, 0)'unchecked_Access, 2, 5);
+      check (         the_Rows (0, 0) = 5  and then the_Rows (0, 2) = 7
+             and then the_Rows (1, 0) = 15 and then the_Rows (1, 2) = 17,
+                                                                    "a pointer to an array, which the function writes through");
+
+      the_Cube (1, 2, 3) := 123;
+      check (corner_of  (the_Cube   (0, 0, 0)'unchecked_Access) = 123, "an array of arrays of arrays");
+      check (sum_of_row (the_Matrix (1, 0)'unchecked_Access)    = 15,  "a reference to an array");
+
+      grid_fill (the_Grid'unchecked_Access, 10);
+      the_Row := row_of (the_Grid'unchecked_Access, 1);
+      check (         the_Row.all = 13
+             and then the_Row = the_Grid.cells (1, 0)'unchecked_Access,
+                                                                    "a function which returns a pointer to an array gives the first element of that row");
+
+      point_at (the_Board'unchecked_Access);
+      check (the_Board.view.all = 0,                                "a member which is a pointer to an array points to the first element");
+      the_Board.view.all := 77;
+      check (         the_Board.cells (0, 0) = 77
+             and then Board.second (the_Board).all = 100,           "and is written through, as is what a member function returns");
+   end pointers_to_arrays;
 
    finish;
 end Tester;

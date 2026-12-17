@@ -55,3 +55,24 @@ int          range       = 3;          /* A name which is a reserved word of Ada
 inline int    read_limit  ()                                { return limit; }
 inline int    read_range  ()                                { return range; }
 inline double read_weight (int i)                           { return weights [i]; }
+
+
+/* A pointer to an array is a pointer to the first of its elements: what a parameter which is an array of arrays is,
+   and what a function which gives a row returns. (Until 2026-12-18 each of these was left out, with a warning, and
+   the member reserved its storage alone.) */
+
+inline int    trace_of    (const int m [3][3])              { return m [0][0] + m [1][1] + m [2][2]; }
+inline void   set_rows    (int (*rows) [3], int count, int v)   { for (int i = 0; i < count; i++) for (int j = 0; j < 3; j++) rows [i][j] = v + 10 * i + j; }
+inline int    corner_of   (int t [2][3][4])                 { return t [1][2][3]; }
+inline int    sum_of_row  (const int (&row) [3])            { return row [0] + row [1] + row [2]; }
+inline int  (*row_of (Grid* g, int i)) [3]                  { return &g->cells [i]; }
+
+struct Board
+{
+  int   cells [2][3];
+  int (*view) [3];
+
+  int (*second ()) [3]   { return cells + 1; }
+};
+
+inline void   point_at    (Board* b)                        { for (int i = 0; i < 2; i++) for (int j = 0; j < 3; j++) b->cells [i][j] = 100 * i + j;  b->view = b->cells; }

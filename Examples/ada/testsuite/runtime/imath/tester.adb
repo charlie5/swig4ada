@@ -10,6 +10,7 @@ with
      imath.Frustumf,
 
      swig,
+     swig.Pointers,
      interfaces.C,
 
      Checks;
@@ -95,6 +96,13 @@ begin
    declare
       the_Matrix : aliased M44f.Item := M44f.construct;
       Moved      : aliased V3f .Item := V3f .construct;
+
+      type Rows is array (interfaces.C.size_t range 0 .. 3, interfaces.C.size_t range 0 .. 3) of aliased interfaces.C.c_float
+        with Convention => C;
+
+      the_Rows  : aliased  Rows                        := [[2.0, 0.0, 0.0, 0.0], [0.0, 3.0, 0.0, 0.0], [0.0, 0.0, 4.0, 0.0], [0.0, 0.0, 0.0, 5.0]];
+      the_First : constant swig.Pointers.float_Pointer := the_Rows (0, 0)'unchecked_Access;
+      from_Rows : aliased  M44f.Item                   := M44f.construct (the_First);
    begin
       check (the_Matrix.x (0, 0) = 1.0 and the_Matrix.x (0, 1) = 0.0 and the_Matrix.x (3, 3) = 1.0,
                                                                    "a matrix is constructed as the identity, in an array of two dimensions which Ada reads");
@@ -107,6 +115,11 @@ begin
       M44f.translation (the_Matrix, Result => Moved'unchecked_Access);
       check (Moved.x = 5.0 and Moved.y = 6.0 and Moved.z = 7.0,    "C++ reads the elements which Ada wrote, where it has them");
       check (M44f.trace (the_Matrix) = 4.0,                        "and the others are as they were");
+
+      --  'Matrix44 (const T a [4][4])'. (Until 2026-12-18 it was left out, with a warning: a pointer to an array.)
+      --
+      check (         M44f.trace (from_Rows) = 14.0
+             and then from_Rows.x (2, 2)     = 4.0,                "a matrix is constructed from an array of arrays, by a pointer to the first of its elements");
    end matrices;
 
    rotations :

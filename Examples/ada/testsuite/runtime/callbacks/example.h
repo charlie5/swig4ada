@@ -120,7 +120,8 @@ inline void spend (long room, int states)
 
 // A constructor with a parameter whose type is written around its name: a pointer to a function which is given no
 // typedef, and a pointer to an array ('const float cells [3][3]', which is 'float (*cells) [3]'). The second is
-// not bound, as Ada has no type for it, and its function of the wrapper is written all the same.
+// a pointer to the first of the elements. (Until 2026-12-18 it was not bound, as Ada has no type for it, and its
+// function of the wrapper was written all the same.)
 //
 struct Grid
 {
