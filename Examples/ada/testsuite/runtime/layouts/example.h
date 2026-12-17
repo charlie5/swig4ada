@@ -1190,6 +1190,64 @@ inline int std_alignment_of (int which)
 }
 
 
+// An enumeration which an attribute packs is of the smallest integer type which holds its literals. One with a scope,
+// or with an underlying type which is stated, is of that type whatever the attribute says. (Until 2026-12-18 the
+// attribute was not read of an enumeration, which was of the size of an 'int': the wrapper of a class which held one
+// did not compile, and one whose attribute stood within a class left that class to C++.)
+
+enum Pk_small { PK_LOW, PK_HIGH = 200 } __attribute__ ((packed));                               // Of one byte.
+enum [[gnu::packed]] Pk_standard { PK_FIRST = -2, PK_SECOND = 90 };                             // Of one, with a sign.
+enum class __attribute__ ((packed)) Pk_scoped { pk_dim, pk_bright = 7 };                        // Of four: an 'int' is its type.
+enum __attribute__ ((packed)) Pk_based : short { PK_SHORT_A, PK_SHORT_B = 5 };                  // Of two: its type is stated.
+namespace pk_space { enum Pk_spaced { PK_NEAR, PK_FAR = 300 } __attribute__ ((packed)); }       // Of two.
+
+struct Pk_holder
+{
+  enum Kind { PK_PLAIN, PK_FANCY = 3 } __attribute__ ((packed));                                // Of one byte, and of the class.
+
+  char                c;
+  Pk_small            s;
+  Pk_standard         t;
+  Pk_scoped           scoped;
+  Pk_based            based;
+  pk_space::Pk_spaced spaced;
+  Kind                kind;
+  char                last;
+};
+
+struct Pk_switch { enum { PK_OFF, PK_ON } __attribute__ ((packed)) state;   char after; };      // Of two bytes: its attribute is of the enumeration.
+
+inline void pk_holder_fill (Pk_holder& h)
+{
+  h.c = 'c';   h.s = PK_HIGH;   h.t = PK_FIRST;   h.scoped = Pk_scoped::pk_bright;   h.based = PK_SHORT_B;   h.spaced = pk_space::PK_FAR;
+  h.kind = Pk_holder::PK_FANCY;   h.last = 'l';
+}
+
+inline long pk_holder_sum (const Pk_holder& h)
+{
+  return h.c + (long) h.s + (long) h.t + (long) h.scoped + (long) h.based + (long) h.spaced + (long) h.kind + h.last;
+}
+
+inline Pk_holder::Kind pk_kind_next     (Pk_holder::Kind k)      { return k == Pk_holder::PK_PLAIN ? Pk_holder::PK_FANCY : Pk_holder::PK_PLAIN; }
+inline Pk_standard     pk_standard_next (Pk_standard t)          { return t == PK_FIRST ? PK_SECOND : PK_FIRST; }
+inline int             pk_switch_sum    (const Pk_switch& s)     { return (int) s.state * 100 + s.after; }
+
+inline int pk_size_of (int which)
+{
+  switch (which)
+  {
+    case  1: return (int) sizeof (Pk_small);
+    case  2: return (int) sizeof (Pk_standard);
+    case  3: return (int) sizeof (Pk_scoped);
+    case  4: return (int) sizeof (Pk_based);
+    case  5: return (int) sizeof (pk_space::Pk_spaced);
+    case  6: return (int) sizeof (Pk_holder::Kind);
+    case  7: return (int) sizeof (Pk_holder);
+    default: return (int) sizeof (Pk_switch);
+  }
+}
+
+
 // Members whose names differ by their case alone, which are one name of Ada: the later of two is prefixed, as is a
 // member of the name of a base class of its record. (Until 2026-12-18 each was declared by its name, and the spec did
 // not compile.)

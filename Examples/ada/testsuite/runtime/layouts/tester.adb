@@ -50,6 +50,8 @@ with
      layouts.Under_8,
      layouts.At_packed,
      layouts.Std_packed,
+     layouts.Pk_holder,
+     layouts.Pk_switch,
      layouts.Std_both,
      layouts.Std_using,
      layouts.Std_aligned,
@@ -1485,6 +1487,47 @@ begin
                                                                    "as is one with a member which such an attribute aligns");
       Std_member.delete (the_Member);
    end Classes_with_Attributes_in_the_Form_of_the_Standard;
+
+   --  An enumeration which an attribute packs is of the smallest integer type which holds its literals; one with a
+   --  scope, or whose underlying type is stated, is of that type. (Until 2026-12-18 the attribute was not read of an
+   --  enumeration, which was of the size of an 'int', and a class within which the attribute stood was left to C++,
+   --  as 'Pk_holder' and 'Pk_switch' were.)
+   --
+   packed_Enumerations :
+   declare
+      use type interfaces.C.long;
+      use type Pk_holder.Kind;
+
+      the_Holder : aliased Pk_holder.Item;
+      the_Switch : aliased Pk_switch.Item := (state => Pk_switch.PK_ON,   after => interfaces.C.char'Val (7));
+   begin
+      check (    Pk_small   'Object_Size / 8 = Integer (pk_size_of (1)) and pk_size_of (1) = 1
+             and Pk_standard'Object_Size / 8 = Integer (pk_size_of (2)) and pk_size_of (2) = 1
+             and Pk_spaced  'Object_Size / 8 = Integer (pk_size_of (5)) and pk_size_of (5) = 2
+             and Pk_holder.Kind'Object_Size / 8 = Integer (pk_size_of (6)) and pk_size_of (6) = 1,
+                                                                   "an enumeration which an attribute packs is of the size which C++ gives it, in a namespace and in a class too");
+      check (    Pk_scoped'Object_Size / 8 = Integer (pk_size_of (3)) and pk_size_of (3) = 4
+             and Pk_based 'Object_Size / 8 = Integer (pk_size_of (4)) and pk_size_of (4) = 2,
+                                                                   "one with a scope, and one whose underlying type is stated, are of that type");
+      check (    pk_kind_next (Pk_holder.PK_PLAIN) = Pk_holder.PK_FANCY and pk_kind_next (Pk_holder.PK_FANCY) = Pk_holder.PK_PLAIN
+             and pk_standard_next (PK_FIRST) = PK_SECOND                and pk_standard_next (PK_SECOND) = PK_FIRST,
+                                                                   "one is passed and returned, with a literal below nought");
+
+      pk_holder_fill (the_Holder'unchecked_Access);
+      check (    Pk_holder.Item'Object_Size / 8 = Integer (pk_size_of (7))
+             and the_Holder.s = PK_HIGH      and the_Holder.t = PK_FIRST     and the_Holder.scoped = pk_bright
+             and the_Holder.based = PK_SHORT_B and the_Holder.spaced = PK_FAR and the_Holder.kind = Pk_holder.PK_FANCY
+             and the_Holder.last = interfaces.C.char'Val (Character'Pos ('l')),
+                                                                   "a class holds each where C++ has it");
+      the_Holder.s    := PK_LOW;
+      the_Holder.t    := PK_SECOND;
+      the_Holder.kind := Pk_holder.PK_PLAIN;
+      check (pk_holder_sum (the_Holder'unchecked_Access) = Character'Pos ('c') + 0 + 90 + 7 + 5 + 300 + 0 + Character'Pos ('l'),
+                                                                   "and C++ reads what Ada wrote into it");
+      check (    Pk_switch.Item'Object_Size / 8 = Integer (pk_size_of (8)) and pk_size_of (8) = 2
+             and pk_switch_sum (the_Switch'unchecked_Access) = 100 + 7,
+                                                                   "one which a member of a class declares is packed, and the class is a record");
+   end packed_Enumerations;
 
    --  Members whose names differ by their case alone are one name of Ada: the later of two is prefixed, as is a
    --  member of the name of a base class of its record, which is a component too. (Until 2026-12-18 each was

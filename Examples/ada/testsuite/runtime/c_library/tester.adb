@@ -30,6 +30,9 @@ with
      c_library.Spanning_first,
      c_library.deep_within,
      c_library.deep_within_outer_inner,
+     c_library.tight_holder,
+     c_library.tight_switch,
+     c_library.tight_row,
      c_library.reel,
      c_library.reel_s,
      c_library.vault,
@@ -812,6 +815,55 @@ begin
       check (deep_within_sum (the_Deep'unchecked_Access) = 6 * 100 + 2 * 10 + 3 + 4,
                                                                    "and one within another");
    end an_Enumeration_within_a_Structure_with_no_Name;
+
+   --  An enumeration which an attribute packs is of the smallest integer type which holds its literals. (Until
+   --  2026-12-18 the attribute was not read of an enumeration, which was of the size of an 'int': the wrapper of a
+   --  structure which held one did not compile, and an array of them was read and written at the wrong places.)
+   --
+   packed_Enumerations :
+   declare
+      the_Cells  : aliased tight_small_array (0 .. 2) := [others => TIGHT_HIGH];
+      the_Signed : aliased tight_signed               := TIGHT_UNDER;
+      the_Holder : aliased tight_holder.Item;
+      the_Switch : aliased tight_switch.Item          := (state => tight_switch.SWITCH_ON,   after => char'Val (7));
+      the_Row    : aliased tight_row.Item             := (cells => [TIGHT_HIGH, TIGHT_LOW, TIGHT_HIGH, TIGHT_LOW, TIGHT_HIGH],
+                                                          a_end => char'Val (9));
+   begin
+      check (    tight_small 'Object_Size / 8 = Integer (tight_size_of (1)) and tight_size_of (1) = 1
+             and tight_signed'Object_Size / 8 = Integer (tight_size_of (2)) and tight_size_of (2) = 1
+             and Tight_mid   'Object_Size / 8 = Integer (tight_size_of (3)) and tight_size_of (3) = 2,
+                                                                   "an enumeration which an attribute packs is of the size which C gives it");
+      check (    tight_wide 'Object_Size / 8 = Integer (tight_size_of (4)) and tight_size_of (4) = 4
+             and Tight_after'Object_Size / 8 = Integer (tight_size_of (5)) and tight_size_of (5) = 4,
+                                                                   "one whose literals need an 'int', and one whose attribute follows its name, are of four bytes");
+      check (    tight_small_next  (TIGHT_LOW)  = TIGHT_HIGH  and tight_small_next  (TIGHT_HIGH)  = TIGHT_LOW
+             and tight_signed_next (TIGHT_OVER) = TIGHT_UNDER and tight_signed_next (TIGHT_UNDER) = TIGHT_OVER
+             and tight_mid_next    (TIGHT_NEAR) = TIGHT_FAR   and tight_mid_next    (TIGHT_FAR)   = TIGHT_NEAR,
+                                                                   "one is passed and returned, with a literal below nought and one beyond a byte with a sign");
+
+      tight_small_set (the_Cells (1)'unchecked_Access, TIGHT_LOW);
+      check (    the_Cells (0) = TIGHT_HIGH and the_Cells (1) = TIGHT_LOW and the_Cells (2) = TIGHT_HIGH
+             and tight_small_read  (the_Cells (2)'unchecked_Access) = 200
+             and tight_signed_read (the_Signed'unchecked_Access)    = -3,
+                                                                   "C writes one through a pointer and no more than one, and reads one");
+
+      tight_holder_fill (the_Holder'unchecked_Access);
+      check (    tight_holder.Item'Object_Size / 8 = Integer (tight_size_of (6))
+             and the_Holder.c = 'c'         and the_Holder.s = TIGHT_HIGH and the_Holder.d = 'd' and the_Holder.g = TIGHT_UNDER
+             and the_Holder.m = TIGHT_FAR   and the_Holder.w = TIGHT_MUCH and the_Holder.a = TIGHT_SO,
+                                                                   "a structure holds each where C has it");
+      the_Holder.s := TIGHT_LOW;
+      the_Holder.g := TIGHT_OVER;
+      the_Holder.m := TIGHT_NEAR;
+      check (tight_holder_sum (the_Holder'unchecked_Access) = Character'Pos ('c') + 0 + Character'Pos ('d') + 100 - 200 + 70_000 + 1,
+                                                                   "and C reads what Ada wrote into it");
+      check (    tight_switch.Item'Object_Size / 8 = Integer (tight_size_of (7)) and tight_size_of (7) = 2
+             and tight_switch_sum (the_Switch'unchecked_Access) = 100 + 7,
+                                                                   "one which a member of a structure declares is packed within it");
+      check (    tight_row.Item'Object_Size / 8 = Integer (tight_size_of (8)) and tight_size_of (8) = 6
+             and tight_row_sum (the_Row'unchecked_Access) = 3 * 200 + 9,
+                                                                   "and an array of them has each where C has it");
+   end packed_Enumerations;
 
    packed_Structures :
    declare

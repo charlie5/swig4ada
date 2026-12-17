@@ -905,6 +905,9 @@ One which names no underlying type is of the size which the compiler gives it fo
 literals: that of an <tt>int</tt>, or eight bytes where neither an <tt>int</tt> nor an
 <tt>unsigned</tt> holds them all (<tt>enum Reach { near = 1, far = 5000000000 };</tt> is
 <tt>for Reach'Size use 64;</tt>).
+One which an attribute packs (<tt>enum small { low, high = 200 } __attribute__
+((packed));</tt>, and <tt>enum __attribute__ ((packed)) small</tt>) is of the smallest
+integer type which holds its literals, as GCC has it: <tt>for small'Size use 8;</tt>.
 An enumeration of eight bytes is passed to a function, and returned by one, at that width.
 A literal has its value whatever its size: one of an enumeration of 64 bits with no sign may
 be beyond 63 bits (<tt>top = 1ull &lt;&lt; 63</tt>).
@@ -1091,8 +1094,7 @@ An attribute in the form of the standard is read as its form of GNU C is
 <tt>[[using gnu: packed, aligned (2)]]</tt>), where it follows the keyword of the class.
 A class with a member which <tt>[[no_unique_address]]</tt> marks is one which C++ alone
 makes.
-An attribute which packs an enumeration, and an alignment which a typedef states, are
-not read.
+An alignment which a typedef states is not read.
 </p>
 
 <p>

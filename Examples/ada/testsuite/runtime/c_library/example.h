@@ -542,6 +542,48 @@ static int        spanning_sum    (const Spanning* s)                         { 
 static int        deep_within_sum (const struct deep_within* d)               { return (int) d->outer.inner.depth * 100 + d->outer.inner.x * 10 + d->outer.y + d->z; }
 
 
+/* An enumeration which an attribute packs is of the smallest integer type that holds its literals: with a sign where
+   one is less than nought, and with none otherwise. (Until 2026-12-18 the attribute was not read of an enumeration,
+   which was bound as of the size of an 'int': a structure which held one failed its check of layout, and a function
+   which took a pointer to one read and wrote four bytes where C has one.) */
+
+enum tight_small { TIGHT_LOW, TIGHT_HIGH = 200 } __attribute__ ((packed));                  /* Of one byte, with no sign. */
+enum __attribute__ ((packed)) tight_signed { TIGHT_UNDER = -3, TIGHT_OVER = 100 };          /* Of one byte, with a sign. */
+typedef enum { TIGHT_NEAR = -200, TIGHT_FAR = 300 } __attribute__ ((packed)) Tight_mid;     /* Of two bytes. */
+enum tight_wide  { TIGHT_NONE, TIGHT_MUCH = 70000 } __attribute__ ((packed));               /* Of four: it is no smaller. */
+typedef enum { TIGHT_NOT, TIGHT_SO } Tight_after __attribute__ ((packed));                  /* Of four: GCC ignores it there. */
+
+struct tight_holder { char c;   enum tight_small s;   char d;   enum tight_signed g;   Tight_mid m;   enum tight_wide w;   Tight_after a; };
+struct tight_switch { enum { SWITCH_OFF, SWITCH_ON } __attribute__ ((packed)) state;   char after; };      /* Of two bytes. */
+struct tight_row    { enum tight_small cells [5];   char end; };                                           /* Of six. */
+
+static enum tight_small  tight_small_next  (enum tight_small s)                      { return s == TIGHT_LOW ? TIGHT_HIGH : TIGHT_LOW; }
+static enum tight_signed tight_signed_next (enum tight_signed g)                     { return g == TIGHT_UNDER ? TIGHT_OVER : TIGHT_UNDER; }
+static Tight_mid         tight_mid_next    (Tight_mid m)                             { return m == TIGHT_NEAR ? TIGHT_FAR : TIGHT_NEAR; }
+static void              tight_small_set   (enum tight_small* at, enum tight_small s)  { *at = s; }
+static int               tight_small_read  (const enum tight_small* at)              { return (int) *at; }
+static int               tight_signed_read (const enum tight_signed* at)             { return (int) *at; }
+static void              tight_holder_fill (struct tight_holder* h)                  { h->c = 'c';   h->s = TIGHT_HIGH;   h->d = 'd';   h->g = TIGHT_UNDER;   h->m = TIGHT_FAR;   h->w = TIGHT_MUCH;   h->a = TIGHT_SO; }
+static long              tight_holder_sum  (const struct tight_holder* h)            { return h->c + (long) h->s + h->d + (long) h->g + (long) h->m + (long) h->w + (long) h->a; }
+static int               tight_switch_sum  (const struct tight_switch* s)            { return (int) s->state * 100 + s->after; }
+static int               tight_row_sum     (const struct tight_row* r)               { int i;   int sum = r->end;   for (i = 0; i < 5; i++) sum += (int) r->cells [i];   return sum; }
+
+static int tight_size_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (enum tight_small);
+    case 2:  return (int) sizeof (enum tight_signed);
+    case 3:  return (int) sizeof (Tight_mid);
+    case 4:  return (int) sizeof (enum tight_wide);
+    case 5:  return (int) sizeof (Tight_after);
+    case 6:  return (int) sizeof (struct tight_holder);
+    case 7:  return (int) sizeof (struct tight_switch);
+    default: return (int) sizeof (struct tight_row);
+  }
+}
+
+
 /* Structures which are packed ('#pragma pack'). The preprocessor hands the pragma on to the parser, which notes on
    each structure the packing that holds at its closing brace, and the record is laid out as GCC packs the structure:
    no member is aligned to more than the packing. (Until 2026-12-18 the core handed no such pragma on, and the record
