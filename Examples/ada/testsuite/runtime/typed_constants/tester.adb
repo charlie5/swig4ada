@@ -428,6 +428,17 @@ begin
              and then at_32 (a_name_32, 1) = 16#1F600#,                              "a constant pointer to a wide string has its value from the wrapper");
       check (         wide_length (Worded.label) = 5
              and then wide_at (Worded.label, 0) = Character'Pos ('l'),               "and so has a member of a class which is one");
+
+      check (         String'(interfaces.C.Strings.Value (A_NAMED_TEXT)) = "a" & Character'Val (226) & Character'Val (130) & Character'Val (172) & "b"
+             and then length_of_text (A_NAMED_TEXT) = 5,                             "a universal character name in a narrow string is its bytes of UTF-8");
+      check (         String'(interfaces.C.Strings.Value (A_QUERY_TEXT)) = "what?"
+             and then length_of_text (A_BIG_TEXT) = 6
+             and then String'(interfaces.C.Strings.Value (A_SLASHED_TEXT)) = "a\u20acb",
+                                                                                     "an escaped question mark, a name of eight digits, and a backslash ahead of what is no name");
+      check (         String'(interfaces.C.Strings.Value (a_named_pointer)) = "d" & Character'Val (195) & Character'Val (169) & "f"
+             and then a_named_array'Length = 5
+             and then a_named_array (3) = interfaces.C.char'Val (63)
+             and then named_length = 4,                                              "a constant pointer, an array and a default argument with such a name");
    end characters_and_strings_which_were_left_out;
 
 

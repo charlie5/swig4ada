@@ -485,6 +485,21 @@ struct Worded
 };
 
 
+/* A universal character name in a narrow string is the bytes of UTF-8 which it stands for, and an escaped question
+   mark is a question mark. (Until 2026-12-18 the core's scanner left each as it is written, with its backslash, so
+   that the string of the binding held the text of the escape: six characters for a name of three bytes.) */
+
+#define A_NAMED_TEXT     "a\u20acb"
+#define A_QUERY_TEXT     "what\?"
+#define A_BIG_TEXT       "x\U0001F600y"
+#define A_SLASHED_TEXT   "a\\u20acb"          /* A backslash and six characters, which is no name. */
+
+const char* const   a_named_pointer    = "d\u00e9f";
+const char          a_named_array []   = "\u20ac\?";
+
+inline int   named_length   (const char* s = "d\u00e9f")   { return length_of_text (s); }
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type
