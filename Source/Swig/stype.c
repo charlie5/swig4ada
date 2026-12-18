@@ -779,7 +779,12 @@ SwigType *SwigType_ltype(const SwigType *s) {
     SwigType *tt = Copy(tc);
     td = 0;
     while ((td = SwigType_typedef_resolve(tt))) {
-      if (td && (SwigType_isconst(td) || SwigType_isarray(td) || SwigType_isreference(td) || SwigType_isrvalue_reference(td))) {
+      /* swig4ada: a type which is constant by a typedef that it names ('typedef const plain_t cplain_t;  typedef
+         cplain_t ccplain_t;', where 'ccplain_t' is resolved to 'cplain_t') is resolved further, to the type which
+         has the qualifier itself, which is then taken off. Upstream asks 'SwigType_isconst' alone, which looks
+         through a typedef, and stops at 'cplain_t': the local which a wrapper is to assign was declared constant,
+         and the wrapper did not compile, in every language. */
+      if (td && ((SwigType_isconst(td) && !SwigType_issimple(td)) || SwigType_isarray(td) || SwigType_isreference(td) || SwigType_isrvalue_reference(td))) {
         /* We need to use the typedef type */
         Delete(tt);
         break;

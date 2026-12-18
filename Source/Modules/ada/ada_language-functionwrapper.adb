@@ -239,8 +239,15 @@ begin
                                                            new_String ("jresult"));
             elsif not is_void_return
             then
+               --  A class which C returns by value is held in an object which the wrapper function then gives its
+               --  value: one of the type less its qualifier, where the function returns a constant one ('const plain_t
+               --  made (void);', or a typedef of a constant structure, 'typedef const struct field_rec { ... }
+               --  field_t;'), as the core declares its own 'result'. (Until 2026-12-18 it was declared with the type
+               --  as it is written, and the wrapper did not compile, 'assignment of read-only variable 'jresult''.)
+               --
                Wrapper_add_local_2 (the_function_Wrapper,  String_or_char_Pointer (-"jresult"),
-                                                           new_String (to_String (c_return_Type)),
+                                                           new_String (if returns_a_Class then +doh_Item (SwigType_lstr (SwigType_Pointer (swig_Type), null))
+                                                                                          else to_String (c_return_Type)),
                                                            new_String ("jresult"));                     -- Was formerly "jresult = 0".
             end if;
 
