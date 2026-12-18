@@ -76,3 +76,32 @@ struct Board
 };
 
 inline void   point_at    (Board* b)                        { for (int i = 0; i < 2; i++) for (int j = 0; j < 3; j++) b->cells [i][j] = 100 * i + j;  b->view = b->cells; }
+
+
+/* Variables which are arrays of more than one dimension. The first dimension may have no length, as where a header
+   declares an array which another file defines: such an array is of a type which states its bounds, of which the
+   first is every index. (Until 2026-12-18 it was written as the array type of its elements with a bound for each
+   dimension, which is of one dimension, and the spec did not compile. Found by 'GifAsciiTable8x8 [][8]' of giflib.)
+   The interface file defines them. */
+
+extern const unsigned char font_rows  [][8];
+extern double              cube       [][2][3];
+extern int                 lattice    [3][4];
+extern const char*         name_pairs [][2];
+
+inline double cube_at    (int i, int j, int k)   { return cube [i][j][k]; }
+inline int    lattice_at (int i, int j)          { return lattice [i][j]; }
+
+
+/* A flexible array member of two dimensions, which G++ takes as C has it: it has no elements, and the structure
+   ends where it begins. (Until 2026-12-18 it was written with a bound for each dimension too.) */
+
+struct Tail { int count;  int rows [][3]; };
+
+inline int    size_of_tail ()                                 { return (int) sizeof (Tail); }
+inline Tail*  tail_made    (int count)                        { Tail* t = (Tail*) ::operator new (sizeof (Tail) + count * sizeof (int [3]));
+                                                                t->count = count;
+                                                                for (int i = 0; i < count; i++) for (int j = 0; j < 3; j++) t->rows [i][j] = 10 * i + j;
+                                                                return t; }
+inline int    tail_at      (const Tail* t, int i, int j)      { return t->rows [i][j]; }
+inline void   tail_freed   (Tail* t)                          { ::operator delete (t); }

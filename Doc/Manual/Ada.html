@@ -1252,6 +1252,12 @@ A pointer to a standard C type is in <tt>swig.Pointers</tt>
 What is <tt>const</tt>, <tt>volatile</tt> or both is of the type which it qualifies
 (<tt>const volatile int*</tt> is <tt>swig.Pointers.int_Pointer</tt>).
 An array member or variable is an Ada array with the bounds of the C array, indexed from 0.
+One of more than one dimension is of a type of its own, which is indexed as C indexes it
+(<tt>int grid [3][4];</tt> is read as <tt>grid (2, 3)</tt>).
+A variable which is declared with no length (<tt>extern int sizes [];</tt>,
+<tt>extern const unsigned char font [][8];</tt>, which C allows of the first dimension
+alone) has every index for that dimension, and the program is to know how many elements
+there are; a member with none, the last of its structure, has no elements.
 A pointer to an array is a pointer to the first of its elements, as the two addresses are
 one: a parameter which is an array of arrays (<tt>void set_identity (float m [4][4]);</tt>,
 which C takes as <tt>float (*m) [4]</tt>) is <tt>m : in swig.Pointers.float_Pointer</tt>,

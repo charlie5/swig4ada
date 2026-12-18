@@ -3,6 +3,7 @@ with
      arrays.Vec3,
      arrays.Grid,
      arrays.Board,
+     arrays.Tail,
 
      swig.Pointers,
      interfaces.C.Strings,
@@ -195,6 +196,35 @@ begin
       check (         the_Board.cells (0, 0) = 77
              and then Board.second (the_Board).all = 100,           "and is written through, as is what a member function returns");
    end pointers_to_arrays;
+
+   --  A variable which is an array of more than one dimension is of a type which states its bounds, and is indexed as
+   --  C indexes it. The first dimension of one may have no length. (Until 2026-12-18 the spec of a module with such a
+   --  one did not compile.)
+   --
+   arrays_of_several_Dimensions :
+   declare
+      use interfaces.C.Strings;
+      use type arrays.Tail.Pointer;
+
+      the_Tail : constant arrays.Tail.Pointer := tail_made (4);
+   begin
+      check (font_rows (1, 2) = 12 and font_rows (2, 7) = 27,       "a constant array of two dimensions whose first has no length is read");
+      check (cube (1, 1, 2) = 12.0 and cube (0, 1, 0) = 4.0,        "and one of three");
+
+      cube (1, 0, 1) := 9.5;
+      check (cube_at (1, 0, 1) = 9.5 and cube_at (1, 0, 2) = 9.0,   "which is written, as C++ then reads it");
+
+      check (lattice (2, 3) = 23 and lattice_at (1, 2) = lattice (1, 2),
+                                                                    "an array of two dimensions whose lengths are both given is read");
+      check (String'(Value (name_pairs (1, 0))) = "two" and String'(Value (name_pairs (0, 1))) = "first",
+                                                                    "and an array of pointers to strings");
+
+      check (arrays.Tail.Item'Object_Size / 8 = Integer (size_of_tail),
+                                                                    "a structure which ends in an array of two dimensions with no first length has its size");
+      check (the_Tail /= null and then the_Tail.count = 4 and then tail_at (the_Tail, 3, 2) = 32,
+                                                                    "and its members ahead of the array");
+      tail_freed (the_Tail);
+   end arrays_of_several_Dimensions;
 
    finish;
 end Tester;
