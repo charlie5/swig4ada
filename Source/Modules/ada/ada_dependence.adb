@@ -770,4 +770,93 @@ is
       return Self.Made_of.constant_Reference (the_Package).contains (Another);
    end depends_on;
 
+
+
+   function names_a_Callback_of (Self : in out Item;   the_Package : in ada_Package.view;
+                                                       Another     : in ada_Package.view) return Boolean
+   is
+      function is_of_the_Other (the_Type : in ada_Type.view) return Boolean
+      --
+      --  True where a type is declared by the other package, or is a pointer to, a subtype of or an array of such a one.
+      --
+      is (         the_Type /= null
+          and then (        ada_Package.view (the_Type.declaration_Package) = Another
+                    or else (         the_Type.all in a_Pointer_class
+                             and then is_of_the_Other (a_Pointer_view (the_Type).accessed_Type))
+                    or else (         the_Type.all in a_subType_class
+                             and then is_of_the_Other (a_subType_view (the_Type).base_Type))
+                    or else (         the_Type.all in an_Array_class
+                             and then is_of_the_Other (an_Array_view (the_Type).element_Type))));
+
+
+      function names_one (Here : in ada_Package.view) return Boolean
+      is
+      begin
+         for each_Subprogram of Here.Subprograms
+         loop
+            if is_of_the_Other (each_Subprogram.return_Type)
+            then
+               return True;
+            end if;
+
+            for each_Parameter of each_Subprogram.Parameters
+            loop
+               if is_of_the_Other (each_Parameter.my_Type)
+               then
+                  return True;
+               end if;
+            end loop;
+         end loop;
+
+         for each_Variable of Here.Variables
+         loop
+            if is_of_the_Other (each_Variable.my_Type)
+            then
+               return True;
+            end if;
+         end loop;
+
+         if Here.cpp_class_Type /= null
+         then
+            for Each of Here.cpp_class_Type.Components
+            loop
+               if is_of_the_Other (Each.my_Type)
+               then
+                  return True;
+               end if;
+            end loop;
+         end if;
+
+         return False;
+      end names_one;
+
+   begin
+      if        the_Package = Another
+        or else Another.cpp_class_Type /= null
+        or else not (for some Each of Another.Types => Each.all in a_Callback_class)
+      then
+         return False;
+      end if;
+
+      if names_one (the_Package)
+      then
+         return True;
+      end if;
+
+      if leads_to (Self, From => the_Package, To => Another)     -- Works out what the package leads to. It leads to the
+      then                                                       -- packages of classes alone, of which the other is none.
+         return True;
+      end if;
+
+      for Each of Self.Reached.constant_Reference (the_Package)
+      loop
+         if names_one (Each)
+         then
+            return True;
+         end if;
+      end loop;
+
+      return False;
+   end names_a_Callback_of;
+
 end ada_Dependence;

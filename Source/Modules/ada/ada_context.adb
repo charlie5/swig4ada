@@ -202,8 +202,14 @@ is
 --                    log (+Boolean'Image (the_type_Info.my_Type.declaration_Package.depends_on (own_Package, depth => 0)));
 
                   if        not the_type_Info.is_accessed
-                    or else (    not the_type_Info.in_a_Ring
-                             and not the_Dependence.depends_on (ada_Package.view (the_type_Info.my_Type.declaration_Package), own_Package))
+                    or else (         not the_type_Info.in_a_Ring
+                             and then not the_Dependence.depends_on (ada_Package.view (the_type_Info.my_Type.declaration_Package), own_Package)
+
+                             --  Nor does the other need the whole of this package through its functions, or through the
+                             --  packages which it needs the whole of, where this one is that of a pointer to a function.
+                             --
+                             and then not the_Dependence.names_a_Callback_of (ada_Package.view (the_type_Info.my_Type.declaration_Package),
+                                                                              own_Package))
                     or else (for some Each of own_Package.Types =>                                   -- A subtype of the type is declared here
                                         Each.all in ada_type.a_subType.item'Class                   -- ('typedef Element* element_ptr_t;'),
                                and then subType_view (Each).base_Type = the_type_Info.my_Type)      -- which a limited view does not allow.

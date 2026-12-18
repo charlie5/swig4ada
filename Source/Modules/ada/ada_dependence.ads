@@ -103,6 +103,19 @@ is
    -- a rule when the graph was first kept, so that no spec changed. It gave every package which only points to
    -- such a one a limited view of it, and so an anonymous access type where the pointer type of the class serves.)
 
+   function names_a_Callback_of (Self : in out Item;   the_Package : in ada_Package.view;
+                                                       Another     : in ada_Package.view) return Boolean;
+   --
+   -- True where 'Another' is the package of a pointer to a function, and a subprogram, a variable or a member of
+   -- 'the_Package', or of a package which it needs the whole of in turn ('leads_to'), is of a type which 'Another'
+   -- declares: the specification of that package needs the whole of 'Another', as nothing less gives a pointer to a
+   -- function, and so 'the_Package' does. The context of the package of a pointer to a function asks this of each
+   -- class which its profile points to, and takes a limited view of one which so needs it. 'depends_on' does not
+   -- say it, as it follows what the types are made of, and a class is reached there by its members alone:
+   -- 'typedef int (*visit_t) (A *a);', where 'A' has a function which returns a 'B*', and 'B' one which returns a
+   -- 'visit_t'. (Until 2026-12-18 each of the three had the whole of the next, and none compiled. Found by
+   -- libconfuse, in C: the members of a structure whose layout is not known are reached by functions.)
+
 
 
 private
