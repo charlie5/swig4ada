@@ -1113,6 +1113,18 @@ is
 
 
 
+   function address_in_the_Wrapper (cpp_Name : in String) return String
+   --
+   --  The text of C++ by which the wrapper refers to a variable, so that the compiler gives its object the definition
+   --  of one which is made only where it is used ('inline', or a member of an instance of a template): the address of
+   --  the variable. It is not taken with '&' alone, which calls the operator of a class that declares one, and such an
+   --  operator may not be defined ('XYZ* operator& ();' of upstream's 'allowexcept', which declares it so that
+   --  nothing takes the address of an object).
+   --
+   is ("(void *) &reinterpret_cast <const volatile char &> (" & cpp_Name & ")");
+
+
+
    overriding
    function globalVariableHandler (Self : access Item;
                                    N    : in     Node_Pointer) return C.int
@@ -1471,6 +1483,38 @@ is
          elsif full_Name /= to_String (the_Name)
          then
             new_Variable.link_Symbol := +full_Name;
+         end if;
+
+         --  A variable of C++ which is declared with no 'extern' is its own definition, and where it is 'inline'
+         --  (C++17) the compiler gives an object that definition only if the object uses the variable, which nothing
+         --  of the wrapper does of itself. The core does not say that a variable is 'inline', as its scanner passes
+         --  the word over, so the wrapper refers to each variable which is so declared and which Ada imports by its
+         --  own symbol, as it does to a static member of an instance of a template ('staticMemberVariableHandler').
+         --  One which is not 'inline' is defined by the wrapper already, or by the library where the interface file
+         --  alone leaves the 'extern' out, and the reference makes no difference to it. (Until 2026-12-18 nothing
+         --  referred to it: 'inline int tally = 40;' was imported by a symbol which no object had, a program which
+         --  named the variable did not link, and nothing warned.)
+         --
+         if         Self.in_cpp_Mode
+           and then not has_a_Value
+           and then not has_it_from_the_Wrapper
+           and then not has_no_Symbol
+           and then ada.Strings.fixed.Index (Storage, "extern") = 0
+         then
+            declare
+               use type swig_Module.swig_Module_view;
+
+               --  As C++ writes it (see the constant above).
+               --
+               cpp_Name : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name"))));
+            begin
+               if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+               then
+                  print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void * const "
+                                                      & to_String (wrapper_Symbol (Self, "swig_ada_keep_" & full_Name))
+                                                      & " = " & address_in_the_Wrapper (cpp_Name) & ";" & NL & NL);
+               end if;
+            end;
          end if;
 
          Self.current_Module.C.new_c_Variables.append (new_Variable);     -- Of the module which declares it, which may be an imported one.
@@ -3499,6 +3543,7 @@ is
                                                                                  of_Type => null);
 
          is_constant_Array   : constant Boolean := is_an_Array_of_Constants (the_swig_Type, the_Node);     -- As it is written, with its qualifiers.
+         by_its_own_Symbol   :          Boolean := False;                                                  -- The member is imported by the symbol which C++ gives it.
          is_a_standard_Array :          Boolean := False;                                        -- A 'std::array', which is bound as its array.
       begin
          new_Variable.is_Static        := True;
@@ -3683,6 +3728,7 @@ is
 
             else
                new_Variable.link_Symbol := +the_Symbol;
+               by_its_own_Symbol        := True;
             end if;
 
             --  A static member of a template instance ('template<class T> int foo<T>::test = 0;') is made by C++ only where
@@ -3708,9 +3754,34 @@ is
                begin
                   print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void * const "
                                                       & to_String (wrapper_Symbol (Self, "swig_ada_keep_" & cpp_Class & "_" & Member))
-                                                      & " = (void *) &" & cpp_Class & "::" & Member & ";" & NL
+                                                      & " = " & address_in_the_Wrapper (cpp_Class & "::" & Member) & ";" & NL
                                                       & "#if defined (__GNUC__) && defined (__ELF__)"     & NL
                                                       & "__asm__ ("".weak " & the_Symbol & """);"          & NL
+                                                      & "#endif"                                          & NL & NL);
+               end;
+
+            --  A member which has its value in its class, and which is imported by its own symbol, is 'inline' since
+            --  C++17: one which is not constant must be declared so to have a value there ('static inline int count
+            --  = 2;'), and one which is 'constexpr' is so of itself ('static constexpr Vec corners [2] = {{1, 2}, {3,
+            --  4}};'). The compiler gives an object the definition of such a member only if the object uses it, so the
+            --  wrapper refers to it, as it does to a variable of no class ('globalVariableHandler'), where the wrapper
+            --  is compiled as C++17 or later: before that such a member has its definition outside its class, or
+            --  none. (Until 2026-12-18 nothing referred to it, and a program which named one did not link. A constant
+            --  member which is a number is not imported by its symbol, above.)
+            --
+            elsif      by_its_own_Symbol
+              and then (        value_Text /= ""
+                        or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0)
+              and then Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+            then
+               declare
+                  cpp_Class : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
+                  Member    : constant String := Attribute (the_Node, "name");
+               begin
+                  print_to (DOH_Pointer (Self.f_Ada),   "#if __cplusplus >= 201703L"                      & NL
+                                                      & "extern ""C"" void * const "
+                                                      & to_String (wrapper_Symbol (Self, "swig_ada_keep_" & cpp_Class & "_" & Member))
+                                                      & " = " & address_in_the_Wrapper (cpp_Class & "::" & Member) & ";" & NL
                                                       & "#endif"                                          & NL & NL);
                end;
             end if;
