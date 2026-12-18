@@ -768,6 +768,18 @@ int Preprocessor_expr(DOH *s, int *error) {
         stack[sp - 1].op = EXPR_ELSE;
         stack[sp].op = EXPR_TOP;
         break;
+      case SWIG_TOKEN_COMMA:
+        /* swig4ada: the comma operator, which binds less tightly than every other: what stands ahead of it, back to
+           a bracket or to the '?' of a conditional, is worked out and dropped, and what follows it is the value.
+           Upstream takes it for a syntax error, so that the conditional is false, with warning 202. GCC takes it,
+           and says nothing of it unless it is asked to be pedantic. */
+        if (!reduce_what_is_open())
+          goto reduce_error;
+        if (stack[sp].svalue)
+          Delete(stack[sp].svalue);
+        stack[sp].svalue = 0;
+        stack[sp].op = EXPR_TOP;
+        break;
       case SWIG_TOKEN_LTEQUALGT:
         goto spaceship_not_allowed;
       default:
