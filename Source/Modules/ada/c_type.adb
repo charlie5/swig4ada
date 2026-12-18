@@ -1369,6 +1369,22 @@ is
 
 
 
+   procedure enum_Size_is_not_Known (Self : access Item)
+   is
+   begin
+      Self.my.enum_Size_is_Known := False;
+   end enum_Size_is_not_Known;
+
+
+
+   function enum_Size_is_Known (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.enum_Size_is_Known;
+   end enum_Size_is_Known;
+
+
+
    procedure enum_Scope_is (Self : access Item;   Name : in unbounded_String)
    is
    begin

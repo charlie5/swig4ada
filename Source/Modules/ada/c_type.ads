@@ -300,6 +300,13 @@ is
    --  The size of an enumeration which names its underlying type ('enum Small : unsigned char'), or which names none
    --  and has a literal that neither an 'int' nor an 'unsigned' holds, or 0.
 
+   procedure enum_Size_is_not_Known       (Self : access Item);
+   function  enum_Size_is_Known           (Self : access Item) return Boolean;
+   --
+   --  Whether the size is as 'enum_Size' has it. It is not where the underlying type which the enumeration names is
+   --  not known, or an attribute packs it and the value of a literal of it is not worked out: it is then taken to be
+   --  of the size of an 'int', with a warning, and nothing is worked out from that size.
+
    procedure enum_is_Unsigned             (Self : access Item);
    function  enum_is_Unsigned             (Self : access Item) return Boolean;
    --
@@ -596,6 +603,7 @@ private
                Literals                   : enum_literal_vectors.Vector;
                transformed_literals_Names : unbounded_string_vectors.Vector;
                enum_Size                  : Natural := 0;
+               enum_Size_is_Known         : Boolean := True;
                enum_is_Unsigned           : Boolean := False;
                enum_Scope                 : unbounded_String;
 

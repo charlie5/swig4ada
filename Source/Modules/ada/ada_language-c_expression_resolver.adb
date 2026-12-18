@@ -1,7 +1,8 @@
 with
      swig_Core.Binding,
      swig_Core.Pointers,
-     DOHs.Pointers;
+     DOHs.Pointers,
+     System;
 
 
 package body ada_Language.c_expression_Resolver
@@ -104,16 +105,83 @@ is
    end standard_Type_of;
 
 
+   function Bytes_of (the_Type : in c_Type.view) return Natural
+   --
+   --  The size of a type of the module, as 'sizeof' gives it, where the model says it, or 0: of a number, of an
+   --  enumeration, of a pointer, of an array of those, and of a typedef of any of them. The size of a class is not
+   --  known as a constant is worked out, as its record is laid out later.
+   --
+   is
+      use c_Expressions;
+      use type c_Type.view;
+   begin
+      if the_Type = null
+      then
+         return 0;
+      end if;
+
+      case the_Type.c_type_Kind
+      is
+         when c_Type.Typedef =>
+            return Bytes_of (the_Type.base_Type);
+
+         when c_Type.standard_c_Type =>
+            declare
+               the_Standard : constant a_type_Meaning := standard_Type (to_String (the_Type.Name));
+            begin
+               return (if the_Standard.Kind = a_known_Type then Bytes (the_Standard.its_Type) else 0);
+            end;
+
+         when c_Type.Enum =>     -- Of the size of an 'int', but where it names another or is packed into less.
+            return (if    not the_Type.enum_Size_is_Known then 0
+                    elsif the_Type.enum_Size = 0          then Bytes (an_int)
+                    else                                       the_Type.enum_Size / system.storage_Unit);
+
+         when c_Type.type_Pointer
+            | c_Type.function_Pointer =>
+            return system.Address'Size / system.storage_Unit;
+
+         when c_Type.array_Type =>
+            declare
+               the_Size : Natural := Bytes_of (the_Type.element_Type);
+            begin
+               if        the_Type.is_Unconstrained
+                 or else the_Type.array_dimension_Count = 0
+               then
+                  return 0;
+               end if;
+
+               for Each of the_Type.array_Dimensions_upper_Bound
+               loop
+                  if Each < 0     -- A length which is not known.
+                  then
+                     return 0;
+                  end if;
+
+                  the_Size := the_Size * (Each + 1);
+               end loop;
+
+               return the_Size;
+            end;
+
+         when others =>
+            return 0;
+      end case;
+   end Bytes_of;
+
+
+
    function Value_of (Self : access Item;   the_Expression : in String) return c_Expressions.a_Value
    is
       use c_Expressions;
+      use type c_Type.view;
 
       Scope : constant String := current_Scope (Self);
 
-      function Type_of (type_Name : in String) return a_type_Meaning
+      function Type_named (type_Name : in String) return c_Type.view
       --
-      --  What a name is where it is that of a type of the module, which is sought as it is written, and then within
-      --  the scope and each scope which holds that one.
+      --  The type of the module which a name is, or null: it is sought as it is written, and then within the scope
+      --  and each scope which holds that one.
       --
       is
          Name   : constant String  := (if         type_Name'Length > 2
@@ -124,14 +192,14 @@ is
       begin
          if Self.swig_type_Map_of_c_type.contains (+Name)
          then
-            return standard_Type_of (Self.swig_type_Map_of_c_type.Element (+Name));
+            return Self.swig_type_Map_of_c_type.Element (+Name);
          end if;
 
          while Length (Within) > 0
          loop
             if Self.swig_type_Map_of_c_type.contains (Within & Name)
             then
-               return standard_Type_of (Self.swig_type_Map_of_c_type.Element (Within & Name));
+               return Self.swig_type_Map_of_c_type.Element (Within & Name);
             end if;
 
             declare     -- The scope which holds this one: 'a::b::' is within 'a::'.
@@ -142,8 +210,30 @@ is
             end;
          end loop;
 
-         return (Kind => not_a_Type, its_Type => an_int);
+         return null;
+      end Type_named;
+
+      function Type_of (type_Name : in String) return a_type_Meaning
+      --
+      --  What a name is where it is that of a type of the module.
+      --
+      is
+         the_Type : constant c_Type.view := Type_named (type_Name);
+      begin
+         return (if the_Type = null then (Kind => not_a_Type, its_Type => an_int)
+                                    else standard_Type_of (the_Type));
       end Type_of;
+
+      function Size_of_Type (type_Name : in String) return Natural
+      --
+      --  The size of a type of the module which is no standard type of numbers ('sizeof (colour)', of an enumeration;
+      --  'sizeof (ref_t)', of a typedef of a pointer), or 0 where the model does not say it. (Until 2026-12-18 the
+      --  evaluator was told of no such size, and a constant of one was not worked out.)
+      --
+      is
+      begin
+         return Bytes_of (Type_named (type_Name));
+      end Size_of_Type;
 
    begin
       --  A real number is of the type which its suffix says, which the scanner of the core leaves on it (a local
@@ -152,7 +242,8 @@ is
       --  + 1.0L;' was given the sum of two of them, which is not the sum of a 'double' and one.
       --
       return Value_of (the_Expression, Self.known_Values, Scope, Type_of'Access,
-                       is_Cpp => Self.in_cpp_Mode);
+                       is_Cpp       => Self.in_cpp_Mode,
+                       Size_of_Type => Size_of_Type'Access);
    end Value_of;
 
 

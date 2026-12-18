@@ -520,7 +520,8 @@ is
                       known_Values   : in value_Maps.Map;
                       Scope          : in String      := "";
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
-                      is_Cpp         : in Boolean     := True) return a_Value
+                      is_Cpp         : in Boolean     := True;
+                      Size_of_Type   : access function (type_Name : in String) return Natural := null) return a_Value
    is
       Text  : constant String  := the_Expression;
       Place :          Natural := Text'First;
@@ -1342,6 +1343,70 @@ is
             return to_Value (long_long_Integer (Bytes (the_Operand.its_Type)), an_unsigned_long);
          end Size_of_Operand;
 
+         function Size_as_the_User_knows (the_Type : in String) return Natural
+         --
+         --  The size of a type which is written by a name, with 'const' or 'volatile' ahead of it or not, and with
+         --  lengths after it or not ('octet [16]', 'const span'): that of the name, as C has it or as the user of the
+         --  evaluator does, times the lengths. 0 where it is not known, or the type is written otherwise (a pointer
+         --  is known by its star, below). (Until 2026-12-18 the size of a standard type and of an array of one were
+         --  known, and no more: 'sizeof (colour)', of an enumeration, 'sizeof (ref_t)', of a typedef of a pointer,
+         --  and 'sizeof (octet [16])' were not worked out.)
+         --
+         is
+            the_Text : unbounded_String := +ada.Strings.fixed.Trim (the_Type, Both);
+            Lengths  : Natural          := 1;
+
+            procedure take_off (the_Word : in String)
+            is
+            begin
+               if         Length (the_Text) > the_Word'Length
+                 and then Slice (the_Text, 1, the_Word'Length) = the_Word
+                 and then Element (the_Text, the_Word'Length + 1) = ' '
+               then
+                  the_Text := Trim (unbounded_Slice (the_Text, the_Word'Length + 1, Length (the_Text)), Both);
+               end if;
+            end take_off;
+
+         begin
+            while      Length (the_Text) > 0
+              and then Element (the_Text, Length (the_Text)) = ']'
+            loop
+               declare
+                  Start : constant Natural := Index (the_Text, "[", Going => Backward);
+               begin
+                  if        Start = 0
+                    or else Start = Length (the_Text) - 1     -- No length: '[]'.
+                  then
+                     return 0;
+                  end if;
+
+                  Lengths  := Lengths * Natural (Value (converted (Value_of (Slice (the_Text, Start + 1, Length (the_Text) - 1),
+                                                                             known_Values, Scope, Type_of, is_Cpp, Size_of_Type),
+                                                                   a_long).Whole));
+                  the_Text := Trim (unbounded_Slice (the_Text, 1, Start - 1), Both);
+               end;
+            end loop;
+
+            take_off ("const");
+            take_off ("volatile");
+            take_off ("const");
+
+            if        Length (the_Text) = 0
+              or else (for some Each of to_String (the_Text) => not (is_name_Character (Each) or else Each in ':' | ' '))
+            then
+               return 0;
+            end if;
+
+            declare
+               the_Name    : constant String         := to_String (the_Text);
+               the_Meaning : constant a_type_Meaning := Meaning_of (the_Name);
+            begin
+               return Lengths * (if    the_Meaning.Kind = a_known_Type then Bytes (the_Meaning.its_Type)
+                                 elsif Size_of_Type = null             then 0
+                                 else                                       Size_of_Type (the_Name));
+            end;
+         end Size_as_the_User_knows;
+
       begin
          if next_Character /= '('
          then
@@ -1369,6 +1434,13 @@ is
             then
                Place := Close + 1;
                return to_Value (long_long_Integer (Bytes (Meaning_of (the_Type).its_Type)), an_unsigned_long);
+
+            elsif      the_Type /= ""
+              and then not known_Values.contains ("sizeof_" & the_Key)     -- Which is taken ahead of what the user knows.
+              and then Size_as_the_User_knows (the_Type) /= 0
+            then   -- A type of the user's (an enumeration, a typedef of a pointer or of an array), or an array of one.
+               Place := Close + 1;
+               return to_Value (long_long_Integer (Size_as_the_User_knows (the_Type)), an_unsigned_long);
 
             elsif      the_Type /= ""
               and then (        known_Values.contains ("sizeof_" & the_Key)

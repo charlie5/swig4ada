@@ -1820,6 +1820,7 @@ is
          then
             if is_Packed
             then
+               new_c_Enum.enum_Size_is_not_Known;
                new_c_Enum.warn (Layout,   "The size of the enumeration '" & to_String (new_c_Enum.Name) & "' is not known, as an attribute"
                                         & " packs it and the value of a literal of it is not: it is taken to be of the size of an 'int'.");
             end if;
@@ -2093,6 +2094,7 @@ is
                      pass_as_a_wide_Number (Self, the_Node, has_a_Sign => is_Signed (its_Meaning.its_Type));
                   end if;
                else
+                  new_c_Enum.enum_Size_is_not_Known;
                   new_c_Enum.warn (Layout,   "The size of the enumeration '" & to_String (the_Name) & "' is not known, as its underlying type ('"
                                            & Attribute (the_Node, "enumbase") & "') is not: it is taken to be of the size of an 'int'.");
                end if;

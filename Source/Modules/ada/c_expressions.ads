@@ -147,7 +147,8 @@ is
                       known_Values   : in value_Maps.Map;
                       Scope          : in String      := "";
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
-                      is_Cpp         : in Boolean     := True) return a_Value;
+                      is_Cpp         : in Boolean     := True;
+                      Size_of_Type   : access function (type_Name : in String) return Natural := null) return a_Value;
    --
    -- The value of the expression, of the type which C gives it, or C++ where the two differ: a character is a 'char'
    -- in C++ and an 'int' in C, and a comparison gives a 'bool' in C++ and an 'int' in C. Their values are the same,
@@ -165,6 +166,11 @@ is
    -- brackets which is neither a known value nor a type is taken for such a type where an operand follows it which
    -- begins with no sign ('(mytype) 10'): ahead of a sign it is a value which is not known ('(X) - 1'). A name
    -- which is followed by brackets and is no type is the call of a function, which is not worked out.
+   --
+   -- 'sizeof' a type which is no standard type of numbers ('sizeof (colour)', of an enumeration; 'sizeof (ref_t)', of
+   -- a typedef of a pointer) is asked of 'Size_of_Type', which gives its size in bytes, or 0 where it does not know
+   -- it. The type may be written with 'const' or 'volatile' ahead of it, and with lengths after it ('sizeof (octet
+   -- [16])'). A size which an interface file states ('sizeof_point') is taken ahead of it.
 
    function sizeof_Value (expression_Type : in unbounded_String;
                           known_Values    : in value_Maps.Map;

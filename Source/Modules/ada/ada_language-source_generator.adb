@@ -3740,11 +3740,15 @@ is
 
                      when ada_Variable.a_Size =>
                         --  The size of a C type ('sizeof(int)') is given by the size of its Ada type, where the
-                        --  package can name that, and by its number otherwise.
+                        --  package can name that, and by its number otherwise. It is the size of an object of the
+                        --  type, as 'sizeof' is: that of the type itself is the least which holds its values, which
+                        --  is two bits for an enumeration of three literals. (Until 2026-12-18 it was the latter,
+                        --  'color'Size', which was right for the numbers and the pointers whose size was then worked
+                        --  out, and gave nought for an enumeration, once the size of one was.)
                         --
                         if names_its_sized_Type (the_Variable)
                         then
-                           append (spec_Source,  " := " & the_Variable.sized_Type.qualified_Name & "'Size / interfaces.C.char'Size");
+                           append (spec_Source,  " := " & the_Variable.sized_Type.qualified_Name & "'Object_Size / interfaces.C.char'Size");
                         else
                            append (spec_Source,  " := " & the_Variable.Value);
                         end if;
