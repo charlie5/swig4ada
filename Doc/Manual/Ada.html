@@ -1274,6 +1274,11 @@ bytes. A typedef of an array which states more than its element has
 (<tt>typedef float vec4 [4] __attribute__ ((aligned (16)));</tt>) is an array type which
 is aligned so (<tt>for vec4'Alignment use 16;</tt>), and an object of it which Ada
 declares is aligned as C expects.
+An alias of C++ states an alignment likewise (<tt>using loose = long __attribute__
+((aligned (1)));</tt>), and the alignment may be an expression, which the tool works out
+(<tt>aligned (sizeof (short))</tt>, or a constant).
+Where it is not worked out (<tt>aligned (__alignof__ (short))</tt>) a warning says so, and
+a class with a member of that type is one which C++ alone makes.
 A structure whose typedef name states an alignment (<tt>typedef struct { char c; int i; }
 T __attribute__ ((aligned (16)));</tt>) is one which C alone makes.
 </p>

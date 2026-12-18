@@ -54,6 +54,10 @@ with
      layouts.Std_packed,
      layouts.Pk_holder,
      layouts.Ta_scoped,
+     layouts.Ua_holds,
+     layouts.Ua_scoped,
+     layouts.Ua_derived,
+     layouts.Ua_unknown,
      layouts.Ta_made,
      layouts.Ta_either,
      layouts.Ta_packed,
@@ -1700,6 +1704,51 @@ begin
       check (mp_read_by (the_Target'unchecked_Access, mp_which) = 4,
                                                                    "and so is a result");
    end constant_Pointers_to_Members;
+
+   --  An alias states an alignment as a typedef does, after its type or after its name, and one which is no number
+   --  is worked out. (Until 2026-12-18 nothing was read of the attribute of an alias: each class here failed its
+   --  check of layout, so the wrapper did not compile, and a class within which the alias stood was left to C++.)
+   --
+   Aliases_which_state_an_Alignment :
+   declare
+      use type interfaces.C.long,
+               interfaces.C.short,
+               interfaces.C.double;
+
+      the_Holds   : aliased  Ua_holds  .Item;
+      the_Scoped  : aliased  Ua_scoped .Item := (c => interfaces.C.char'Val (1),   i => 5_000_000_000,   p => 7);
+      the_Derived : aliased  Ua_derived.Item;
+      the_Unknown : constant Ua_unknown.Pointer := Ua_unknown.new_Item;
+   begin
+      ua_holds_fill (the_Holds'unchecked_Access);
+      check (    Ua_holds.Item'Object_Size / 8 = Integer (ua_size_of (1)) and ua_size_of (1) = 48
+             and the_Holds.l = 5_000_000_000 and the_Holds.e = 6 and the_Holds.w = 2.5 and the_Holds.p = 7 and the_Holds.a = 8,
+                                                                   "a member of an alias which states an alignment is where C++ has it, as is one of an alias which states none");
+      the_Holds.l := 9;
+      the_Holds.e := 10;
+      the_Holds.w := 1.5;
+      check (ua_holds_sum (the_Holds'unchecked_Access) = interfaces.C.double (Character'Pos ('c') + Character'Pos ('d')) + 9.0 + 10.0 + 1.5 + 7.0 + 8.0,
+                                                                   "and C++ reads what Ada wrote into it");
+      check (    Ua_scoped.Item'Object_Size / 8 = Integer (ua_size_of (2)) and ua_size_of (2) = 24
+             and ua_scoped_sum (the_Scoped'unchecked_Access) = 1 + 5_000_000_000 + 7,
+                                                                   "an alias of its class is aligned as it states, and the class is a record");
+
+      the_Derived.Ua_base.n := 20;
+      the_Derived.c := interfaces.C.char'Val (3);
+      the_Derived.w := 400;
+      check (    Ua_derived.Item'Object_Size / 8 = Integer (ua_size_of (3)) and ua_size_of (3) = 16
+             and ua_derived_sum (the_Derived'unchecked_Access) = 20 + 3 + 400,
+                                                                   "a using declaration ahead of an alias is no alias, and takes no alignment");
+
+      --  'alignof (short)' is not worked out, so where the member is placed is not known: C++ makes the class.
+      --
+      ua_unknown_fill (the_Unknown);
+      check (    ua_size_of (4) = 10
+             and Ua_unknown.v (the_Unknown).all = 41
+             and ua_unknown_sum (the_Unknown) = Character'Pos ('c') + 41,
+                                                                   "a class with a member whose alignment is not worked out is made by C++, and its members are reached");
+      Ua_unknown.delete (the_Unknown);
+   end Aliases_which_state_an_Alignment;
 
    finish;
 end Tester;

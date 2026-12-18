@@ -1449,3 +1449,47 @@ static unsigned long  sz_compiled (int which)
 }
 
 static int            sz_less_twenty (void)   { return SIZE_LESS_TWENTY; }
+
+
+/* A typedef whose alignment is no number: it is worked out as the length of an array is, and the last which is
+   stated is the one. (Until 2026-12-18 a number alone was read, and each structure here failed its check of
+   layout, so the wrapper did not compile.) */
+enum { ax_two = 2 };
+#define AX_FOUR 4
+typedef long   Ax_sized  __attribute__ ((aligned (sizeof (short))));                     /* Of eight, aligned to two. */
+typedef long   Ax_named  __attribute__ ((aligned (ax_two)));                             /* By a literal of an enumeration. */
+typedef double Ax_halved __attribute__ ((aligned (AX_FOUR / 2)));                        /* By a macro. */
+typedef int    Ax_great  __attribute__ ((aligned (sizeof (long) * 4)));                  /* Of four, aligned to thirty-two. */
+typedef long   Ax_last   __attribute__ ((aligned (4), aligned (sizeof (short))));        /* The last is the one: two. */
+typedef long   Ax_later  __attribute__ ((aligned (8))) __attribute__ ((aligned (2)));    /* Two again, where the greater had been read. */
+typedef short  Ax_first  __attribute__ ((aligned (sizeof (long)))), Ax_second;           /* The first alone is aligned to eight. */
+typedef long   Ax_asked  __attribute__ ((aligned (__alignof__ (short))));                /* Which is not worked out. */
+
+struct ax_of_sized  { char c;   Ax_sized  v;   char d; };                                   /* Of 12. */
+struct ax_of_named  { char c;   Ax_named  v;   Ax_halved h; };                              /* Of 18. */
+struct ax_of_great  { char c;   Ax_great  v;   char d; };                                   /* Of 64, aligned to thirty-two. */
+struct ax_of_last   { char c;   Ax_last   v;   char d;   Ax_later w; };                     /* Of 20. */
+struct ax_of_pair   { char c;   Ax_first  a;   char d;   Ax_second b; };                    /* Of 16. */
+struct ax_of_asked  { char c;   Ax_asked  v; };                                             /* Of 10: C makes it. */
+
+static void   ax_sized_fill (struct ax_of_sized* a)          { a->c = 'c';   a->v = 5000000000L;   a->d = 'd'; }
+static long   ax_sized_sum  (const struct ax_of_sized* a)    { return a->c + a->v + a->d; }
+static double ax_named_sum  (const struct ax_of_named* a)    { return a->c + a->v + a->h; }
+static void   ax_great_fill (struct ax_of_great* a)          { a->c = 'c';   a->v = 70000;   a->d = 'd'; }
+static long   ax_last_sum   (const struct ax_of_last* a)     { return a->c + a->v + a->d + a->w; }
+static long   ax_pair_sum   (const struct ax_of_pair* a)     { return a->c + a->a + a->d + a->b; }
+static void   ax_asked_fill (struct ax_of_asked* a)          { a->c = 'c';   a->v = 41; }
+static long   ax_asked_sum  (const struct ax_of_asked* a)    { return a->c + a->v; }
+
+static int ax_size_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (struct ax_of_sized);
+    case 2:  return (int) sizeof (struct ax_of_named);
+    case 3:  return (int) sizeof (struct ax_of_great);
+    case 4:  return (int) sizeof (struct ax_of_last);
+    case 5:  return (int) sizeof (struct ax_of_pair);
+    default: return (int) sizeof (struct ax_of_asked);
+  }
+}

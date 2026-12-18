@@ -50,6 +50,12 @@ with
      c_library.cv_reg,
      c_library.Ring_ref,
      c_library.al_loose,
+     c_library.ax_of_sized,
+     c_library.ax_of_named,
+     c_library.ax_of_great,
+     c_library.ax_of_last,
+     c_library.ax_of_pair,
+     c_library.ax_of_asked,
      c_library.al_wide,
      c_library.al_too,
      c_library.al_row,
@@ -1882,6 +1888,52 @@ begin
       check (SIZE_LESS_TWENTY = -8 and SIZE_LESS_TWENTY = sz_less_twenty,  "and is of the type which C gives it: one which is cast to an 'int' may be below zero");
       check (SIZE_OF_TONE = 4 and SIZE_OF_TONE = sz_compiled (6),          "the size of an enumeration which is written with its keyword is worked out");
    end sizes_of_Structures_in_Macros;
+
+   --  The alignment which a typedef states may be no number ('aligned (sizeof (short))'): it is worked out, as the
+   --  length of an array is, and the last which is stated is the one. (Until 2026-12-18 a number alone was read: each
+   --  structure here failed its check of layout, so the wrapper did not compile.)
+   --
+   Typedefs_whose_Alignment_is_worked_out :
+   declare
+      the_Sized : aliased  ax_of_sized.Item;
+      the_Named : aliased  ax_of_named.Item := (c => char'Val (1),   v => 6_000_000_000,   h => 2.5);
+      the_Great : aliased  ax_of_great.Item;
+      the_Last  : aliased  ax_of_last .Item := (c => char'Val (1),   v => 7_000_000_000,   d => char'Val (2),   w => 30);
+      the_Pair  : aliased  ax_of_pair .Item := (c => char'Val (1),   a => 300,   d => char'Val (2),   b => -400);
+      the_Asked : constant ax_of_asked.Pointer := ax_of_asked.new_Item;
+   begin
+      ax_sized_fill (the_Sized'unchecked_Access);
+      check (    ax_of_sized.Item'Object_Size / 8 = Integer (ax_size_of (1)) and ax_size_of (1) = 12
+             and the_Sized.c = 'c' and the_Sized.v = 5_000_000_000 and the_Sized.d = 'd',
+                                                                   "a member of a typedef whose alignment is the size of a type is where C has it");
+      the_Sized.v := 6;
+      check (ax_sized_sum (the_Sized'unchecked_Access) = Character'Pos ('c') + 6 + Character'Pos ('d'),
+                                                                   "and C reads what Ada wrote into it");
+      check (    ax_of_named.Item'Object_Size / 8 = Integer (ax_size_of (2)) and ax_size_of (2) = 18
+             and ax_named_sum (the_Named'unchecked_Access) = 6_000_000_003.5,
+                                                                   "so is one whose alignment is a literal of an enumeration, and one of a macro");
+
+      ax_great_fill (the_Great'unchecked_Access);
+      check (    ax_of_great.Item'Object_Size / 8 = Integer (ax_size_of (3)) and ax_size_of (3) = 64
+             and ax_of_great.Item'Alignment       = 32
+             and the_Great.c = 'c' and the_Great.v = 70_000 and the_Great.d = 'd',
+                                                                   "one which is worked out to more than the type has aligns its structure too");
+      check (    ax_of_last.Item'Object_Size / 8 = Integer (ax_size_of (4)) and ax_size_of (4) = 20
+             and ax_last_sum (the_Last'unchecked_Access) = 1 + 7_000_000_000 + 2 + 30,
+                                                                   "the last alignment which a typedef states is the one, of two in one attribute and of two attributes");
+      check (    ax_of_pair.Item'Object_Size / 8 = Integer (ax_size_of (5)) and ax_size_of (5) = 16
+             and ax_pair_sum (the_Pair'unchecked_Access) = 1 + 300 + 2 - 400,
+                                                                   "one which follows the first name of two is of that name alone");
+
+      --  '__alignof__ (short)' is not worked out, so where the member is placed is not known: C makes the structure.
+      --
+      ax_asked_fill (the_Asked);
+      check (    ax_size_of (6) = 10
+             and ax_of_asked.v (the_Asked).all = 41
+             and ax_asked_sum (the_Asked) = Character'Pos ('c') + 41,
+                                                                   "a structure with a member whose alignment is not worked out is made by C, and its members are reached");
+      ax_of_asked.delete (the_Asked);
+   end Typedefs_whose_Alignment_is_worked_out;
 
    finish;
 end Tester;

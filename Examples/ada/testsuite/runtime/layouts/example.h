@@ -1402,3 +1402,47 @@ inline int                    mp_size_of_holder ()                              
 inline int                    mp_read           (const Mp_target& t, const Mp_holder& h)         { return t.*(h.free_one) + 10 * t.*(h.fixed_one) + 100 * (t.*(h.fixed_call)) () + 1000 * h.after + 10000 * *(t.*(h.fixed_link)); }
 inline int                    mp_read_by        (const Mp_target& t, int Mp_target::* const by)  { return t.*by; }
 inline int Mp_target::* const mp_which          ()                                               { return &Mp_target::second; }
+
+
+// An alias states an alignment as a typedef does, after its type or after its name, and one which is no number is
+// worked out. (Until 2026-12-18 nothing was read of the attribute of an alias: each class here failed its check of
+// layout, so the wrapper did not compile, and a class within which the alias stood was left to C++.)
+constexpr int ua_four = 4;
+using Ua_loose  = long __attribute__ ((aligned (1)));                                           // Of eight bytes, aligned as a byte is.
+using Ua_early  __attribute__ ((aligned (2))) = long;                                           // The attribute follows the name.
+using Ua_worked = double __attribute__ ((aligned (ua_four / 2)));                               // Worked out: two.
+using Ua_plain  = long;                                                                         // One which states none, after those which do.
+template <class T> using Ua_any = T __attribute__ ((aligned (1)));                              // Which G++ does not apply.
+using Ua_after  = long;                                                                         // Nor does it reach the alias which follows.
+using Ua_asked  = long __attribute__ ((aligned (alignof (short))));                             // Which is not worked out.
+
+struct Ua_holds   { char c;   Ua_loose l;   char d;   Ua_early e;   Ua_worked w;   Ua_plain p;   Ua_after a; };     // Of 48.
+struct Ua_scoped  { using Within = long __attribute__ ((aligned (2)));   using Whole = long;   char c;   Within i;   Whole p; };     // Of 24.
+struct Ua_base    { int n;   int twice () const { return 2 * n; } };
+struct Ua_derived : Ua_base                                                                     // Of 16: a using declaration is no alias.
+{
+  using Ua_base::twice;
+  using Wide = short __attribute__ ((aligned (8)));
+
+  char c;
+  Wide w;
+};
+struct Ua_unknown { char c;   Ua_asked v; };                                                    // Of 10: C++ makes it.
+
+inline void   ua_holds_fill   (Ua_holds& h)            { h.c = 'c';   h.l = 5000000000L;   h.d = 'd';   h.e = 6;   h.w = 2.5;   h.p = 7;   h.a = 8; }
+inline double ua_holds_sum    (const Ua_holds& h)      { return h.c + h.l + h.d + h.e + h.w + h.p + h.a; }
+inline long   ua_scoped_sum   (const Ua_scoped& s)     { return s.c + s.i + s.p; }
+inline long   ua_derived_sum  (const Ua_derived& d)    { return d.n + d.c + d.w; }
+inline void   ua_unknown_fill (Ua_unknown& u)          { u.c = 'c';   u.v = 41; }
+inline long   ua_unknown_sum  (const Ua_unknown& u)    { return u.c + u.v; }
+
+inline int ua_size_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (Ua_holds);
+    case 2:  return (int) sizeof (Ua_scoped);
+    case 3:  return (int) sizeof (Ua_derived);
+    default: return (int) sizeof (Ua_unknown);
+  }
+}
