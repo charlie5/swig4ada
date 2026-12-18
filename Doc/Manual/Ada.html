@@ -916,6 +916,9 @@ whether it has a sign; the interface file then declares the types itself (<tt>ty
 long off_t;</tt>) in the place of the file.
 A function which takes or returns one that is not declared is left out, with warning 861,
 which names the file that declares it.
+So is a typedef of one (<tt>typedef off_t offset_t;</tt>, where <tt>off_t</tt> is not
+declared) and whatever takes or returns that typedef: it is a number, of which the tool is
+not told the size, and no class.
 </p>
 
 <p>

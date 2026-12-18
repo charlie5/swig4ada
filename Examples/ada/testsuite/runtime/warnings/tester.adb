@@ -41,5 +41,12 @@ begin
    --
    check (sealed_first (sealed_at) = 1,      "a function which takes a pointer to a class that its keyword alone declares is bound, where one which takes the class itself is left out");
 
+   --  'place_t' is a typedef of 'off_t', which the interface file does not show the tool ('%include <sys_types.i>'
+   --  does). (Until 2026-12-18 the typedef was a class which is declared and not defined, an address, with nothing
+   --  said: 'place_after' was bound, and gave a number where Ada took an address. It is now left out, as
+   --  'place_ahead' is, with the warning which names the file.)
+   --
+   check (place_twice (20) = 40,             "a function is bound beside those which name a typedef of a type of the C library that a library file declares");
+
    finish;
 end Tester;

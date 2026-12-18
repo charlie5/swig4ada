@@ -41,6 +41,7 @@ The whole of TagLib was bound on 2026-12-06, as those of PoDoFo and qpdf had bee
 - Each form of a protected static function with default arguments imported the one function of the wrapper (`parseData`, `parseText` and four more, of `MP4::ItemFactory`), and a private static function imported whichever was made before it: the core now gives the first its symbol, and the second is left out (`classes-and-layout-2.md`). The second was in the bindings of seven other libraries, and in two cases of upstream's suite.
 - A ring of three packages which closes through an enumeration was not seen, and none of the three specs compiled (`EventTimingCodesFrame`, the list of its `SynchedEvent`, and that structure, which has an `EventType`; see `generated-output-2.md`).
 - Left out, with 354 warnings, nearly all of them the iterators of each instance of `List` and `Map`; `Matroska::Tag` has a second base which is private, and is bound without it. A typedef of one name in two namespaces is still numbered (`known-faults.md`).
+- The offsets of a file were addresses (2026-12-18): `using offset_t = off_t;`, and the interface file did not include `<sys_types.i>`, so the typedef was made a class which is declared and not defined, with nothing said. The 25 functions which return one were found by `./check_arguments`. The typedef of such a type is now a type which is not known, with the warning which names the file (`wrapper-and-library-2.md`), and the case includes the file.
 
 ## jsoncpp
 

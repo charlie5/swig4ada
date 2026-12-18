@@ -76,6 +76,22 @@ inline struct Sealed  sealed_made  ()                   { return *sealed_at (); 
 inline long           sealed_sum   (struct Sealed s)    { return s.a + s.b + s.c; }     // 861: nor is what it takes
 
 
+/* A typedef of an integer type of the C library which a file of SWIG's library declares, where the interface file
+   does not include that file: it is a number, and no class, so it is a type which is not known, as it is where a
+   function names it with no typedef, and what names the typedef is left out with it, with the warning which names
+   the file. (Until 2026-12-18 the typedef was a class which is declared and not defined, with nothing said, and so
+   was the type itself from then on: a function which returns one gave the number where Ada took an address. Found
+   by './check_arguments', in 25 functions of TagLib.) A function which uses them and names neither is bound. */
+
+#include <sys/types.h>
+
+typedef off_t place_t;
+
+inline place_t place_after (place_t at)   { return at + 1; }             // 861: the typedef is of a type which is not known ...
+inline off_t   place_ahead (off_t at)     { return at - 1; }             //      ... as the type itself is
+inline long    place_twice (long at)      { return (long) (place_after (at) + place_ahead (at)); }
+
+
 /* A declaration which brings into a namespace a name that the core knows no symbol of (the interface file has not
    the library file of the vector) is warned of once, by the core (315). (Until 2026-12-18 it was warned of at each
    lookup of the name: four times here.) One of a name of 'std' which the Ada module binds with no library file, as

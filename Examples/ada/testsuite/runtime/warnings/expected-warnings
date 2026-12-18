@@ -1,4 +1,4 @@
-example.h:89: Warning 315: Nothing known about 'std::vector'.
+example.h:105: Warning 315: Nothing known about 'std::vector'.
 example.h:11: Warning 863: Unable to evaluate the value 'twice(3)' of the enumeration literal 'One'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.h:13: Warning 861: Unable to bind the constant 'ODD', as its value ((1/0)) is not one which Ada can state.
 example.h:33: Warning 861: Unable to bind the constant 'WIDE_FACE', as its value (L'\\U0001F600') is not one which Ada can state.
@@ -10,7 +10,11 @@ example.h:60: Warning 861: The member 'scale' of class 'Gauged_held' is a pointe
 example.h:25: Warning 862: The member 'box' of class 'Keeper' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:23: Warning 862: The member 'box' of class 'Owner' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:15: Warning 861: Unable to bind the type 'Box<(int)>', which is not known.
+example.h:88: Warning 861: Unable to bind the type 'off_t', which is not known. '%include <sys_types.i>' declares it.
 example.h:57: Warning 861: Unable to bind the type 'Scale', which is not known.
+example.h:88: Warning 861: Unable to bind the type 'place_t', which is not known.
+example.h:91: Warning 861: Unable to bind the function 'place_ahead', as its result type 'off_t' is not known.
+example.h:90: Warning 861: Unable to bind the function 'place_after', as its result type 'place_t' is not known.
 example.h:76: Warning 861: Unable to bind the function 'sealed_sum', as the type 'Sealed' of its parameter 's' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:75: Warning 861: Unable to bind the function 'sealed_made', as its result type 'Sealed' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:57: Warning 861: Unable to bind the function 'scale_span', as the type 'Scale*' of its parameter 's' is not known.

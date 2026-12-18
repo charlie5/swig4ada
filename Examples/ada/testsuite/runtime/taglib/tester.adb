@@ -22,6 +22,7 @@ with
 
      swig.std_Strings,
      interfaces.C.Strings,
+     ada.Directories,
 
      Checks;
 
@@ -227,6 +228,23 @@ begin
       check (         taglib.File    .isValid     (the_File'Access) /= 0
              and then taglib.WAV_File.hasID3v2Tag (the_File'Access) /= 0
              and then taglib.WAV_File.hasInfoTag  (the_File'Access) /= 0,  "the file is opened as the class of its format, which is named after its namespace, and has the two tags which were saved");
+
+      --  The offsets of a file are numbers: 'using offset_t = off_t;', of a type of POSIX which the interface file
+      --  shows the tool by '%include <sys_types.i>'. (Until 2026-12-18 it did not, and the tool made a class which is
+      --  declared and not defined of the name, with nothing said: a function which returns an offset gave the number
+      --  where Ada took an address. Such a typedef is now a type which is not known, of which the warning names the
+      --  file.)
+      --
+      declare
+         Size : constant taglib.offset_t := taglib.File.length (the_File'Access);
+      begin
+         check (Size = taglib.offset_t (ada.Directories.Size (to_Ada (Wave))),
+                                                                           "the length of the file is a number, of its bytes");
+         taglib.File.seek (the_File, 12);
+         check (taglib.File.tell (the_File'Access) = 12,                   "the place which is sought is the place which is told");
+         taglib.File.seek (the_File, Size - 4);
+         check (taglib.File.tell (the_File'Access) = Size - 4,             "to the end of the file");
+      end;
 
       taglib.Info_Tag.title (taglib.WAV_File.InfoTag (the_File'Access).all, Title'unchecked_Access);
       check (+Title = "Silence",                                           "the one is of a class which is named 'Tag' in a namespace of its own");
