@@ -1168,3 +1168,55 @@ struct plot_state { struct plot_stack *stack;   hidden_part hidden; };
 struct plot_rec   { plot_state *state;   int points;   hidden_part hidden; };
 
 static int plot_added (plot_t *p, int by)   { return p->state->stack->hooks->added (p, by) + p->state->stack->depth; }
+
+
+/* A qualifier beside the definition of a structure, a union or an enumeration: ahead of its keyword, as a table
+   which is never written is declared, and after its closing brace. Upstream's grammar has a place for neither, so
+   each was a syntax error. What a definition with a tag declares so is of the constant type. One with no tag is
+   named by what the typedef declares, a name of a constant type, and C has no name for the type less its qualifier:
+   a function which takes or returns one by value is left out, as its wrapper function could declare no object of it
+   which it then gives a value ('grid_rows', 'step_twice'). (Until 2026-12-18 nothing of a header which has such a
+   definition was bound. Found by 'typedef SLCONST struct _pSLang_CStruct_Field_Type { ... }
+   SLang_CStruct_Field_Type;' of S-Lang, which has a comment between the tag and the brace too.) */
+
+typedef const struct field_rec   /* A comment between the tag and the brace. */
+{
+  int         offset;
+  const char *name;
+}
+field_t;
+
+static field_t*   field_at     (int index)       { static field_t the_fields [2] = { { 4, "first" }, { 8, "second" } };   return &the_fields [index]; }
+static int        field_offset (field_t *f)      { return f->offset; }
+
+const struct span_rec { int from;   int to; }   whole_span = { 3, 40 },   *the_span = &whole_span;
+
+typedef struct gauge_rec { int low;   int high; }   const gauge_t;
+
+static gauge_t*   gauge_of    (void)             { static gauge_t the_gauge = { 2, 9 };   return &the_gauge; }
+static int        gauge_width (gauge_t *g)       { return g->high - g->low; }
+
+typedef const struct { int rows;   int columns; }   grid_t;
+
+static int        grid_cells (grid_t *g)         { return g->rows * g->columns; }
+static int        grid_rows  (grid_t  g)         { return g.rows; }                /* Left out. */
+
+typedef const volatile struct port_rec { int status;   int mask; }   port_t;
+typedef volatile union word_rec { int whole;   unsigned char parts [4]; }   word_t;
+
+static int        port_ready (port_t *p)         { return p->status & p->mask; }
+static int        word_whole (word_t *w)         { return w->whole; }
+
+const enum glaze { glaze_pale = 3, glaze_deep = 7 }   the_glaze = glaze_deep;
+
+typedef const enum { step_up, step_down = 5 }   step_t;
+typedef const enum pace { pace_slow, pace_fast = 9 }   pace_t;
+
+static int        step_of    (step_t *s)         { return (int) *s; }
+static int        step_twice (step_t  s)         { return 2 * (int) s; }           /* Left out. */
+static int        pace_of    (pace_t  p)         { return (int) p; }
+static pace_t     pace_after (pace_t  p)         { return p == pace_slow ? pace_fast : pace_slow; }
+
+struct shelf { const struct slot { int place;   int length; } first;   int count; };
+
+static struct shelf*   shelf_of (void)      { static struct shelf the_shelf = { { 11, 6 }, 2 };   return &the_shelf; }

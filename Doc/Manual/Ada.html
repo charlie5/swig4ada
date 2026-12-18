@@ -1237,6 +1237,20 @@ member of its type takes the place which it takes in C++.
 </p>
 
 <p>
+A qualifier may stand beside the definition of a structure, a union or an enumeration: ahead
+of its keyword (<tt>typedef const struct field_rec { ... } field_t;</tt>, or a table which
+is never written, <tt>static const struct { ... } table [] = { ... };</tt>) or after its
+closing brace (<tt>typedef struct gauge_rec { ... } const gauge_t;</tt>).
+The record, or the enumeration, is as it is without the qualifier.
+Where such a definition has no tag (<tt>typedef const struct { int rows; } grid_t;</tt>), the
+name which its typedef gives it is of a constant type, and C has no name for the type less
+its qualifier: a function which takes or returns one by value is left out, with warning 861,
+as its wrapper function could declare no object of it which it then gives a value.
+A pointer to one is bound as any other, and so is a function which takes by value one that
+has a tag.
+</p>
+
+<p>
 A member variable which the interface file adds with <tt>%extend</tt> is no component of the
 record. It is read and set by functions which the interface file defines, by the names which
 SWIG gives them for every language (<tt>Person_name_get</tt> and <tt>Person_name_set</tt>), and

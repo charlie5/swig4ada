@@ -118,6 +118,13 @@ with
      c_library.nest_either,
      c_library.nest_bits,
      c_library.nest_mixed,
+     c_library.field_t,
+     c_library.span_rec,
+     c_library.gauge_t,
+     c_library.grid_t,
+     c_library.port_t,
+     c_library.word_t,
+     c_library.shelf,
      c_library.Pointers,
 
      Callbacks,
@@ -1623,6 +1630,56 @@ begin
       c_library.plot_state.delete (the_State);
       c_library.plot_t    .delete (the_Plot);
    end a_Ring_through_a_Structure_whose_Layout_is_not_known;
+
+   --  A qualifier beside the definition of a structure, a union or an enumeration: ahead of its keyword, and after
+   --  its closing brace. (Until 2026-12-18 each was a syntax error which ended the run, so that nothing of a header
+   --  which has one was bound. Found by S-Lang.)
+   --
+   a_Qualifier_beside_a_Definition :
+   declare
+      use type c_library.glaze,
+               c_library.pace_t,
+               c_library.span_rec.Pointer;
+
+      the_Field : constant c_library.field_t.Pointer := field_at (1);
+      the_Gauge : constant c_library.gauge_t.Pointer := gauge_of;
+      the_Shelf : constant c_library.shelf  .Pointer := shelf_of;
+
+      the_Grid  : aliased  c_library.grid_t.Item := (rows => 3, columns => 4);
+      the_Port  : aliased  c_library.port_t.Item := (status => 6, mask => 3);
+      the_Word  : aliased  c_library.word_t.Item (c_library.word_t.whole_variant);
+      the_Step  : aliased  c_library.step_t      := step_down;
+   begin
+      check (    field_offset (the_Field) = 8
+             and the_Field.offset = 8
+             and String' (interfaces.C.Strings.Value (the_Field.name)) = "second",
+                                                 "a structure which is defined constant, by a typedef, is bound, with a comment ahead of its brace");
+
+      check (    whole_span.from = 3 and whole_span.to = 40
+             and the_span = whole_span'Access and the_span.to = 40,
+                                                 "a variable, and a pointer, which the definition of a constant structure declares");
+
+      check (gauge_width (the_Gauge) = 7 and the_Gauge.high = 9,
+                                                 "a structure which is made constant after its closing brace");
+
+      check (    grid_cells (the_Grid'unchecked_Access) = 12
+             and c_library.grid_t.Item'Object_Size = 2 * interfaces.C.int'Size,
+                                                 "one with no tag, which the typedef names");
+
+      the_Word.whole := 77;
+      check (port_ready (the_Port'unchecked_Access) = 2 and word_whole (the_Word'unchecked_Access) = 77,
+                                                 "one which is constant and volatile, and a union which is volatile");
+
+      check (    the_glaze = glaze_deep and c_library.glaze'Enum_Rep (glaze_pale) = 3
+             and step_of (the_Step'unchecked_Access) = 5,
+                                                 "an enumeration which is defined constant, with a variable of it, and one which a typedef names");
+
+      check (pace_of (pace_fast) = 9 and pace_after (pace_slow) = pace_fast,
+                                                 "one with a tag is passed and returned by value, as C has a name for it less its qualifier");
+
+      check (the_Shelf.first.place = 11 and the_Shelf.first.length = 6 and the_Shelf.count = 2,
+                                                 "and a member whose constant structure is defined where it is declared has its place");
+   end a_Qualifier_beside_a_Definition;
 
    finish;
 end Tester;
