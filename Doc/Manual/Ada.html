@@ -1355,6 +1355,8 @@ Its values have no sign, as in C++, whether a <tt>char</tt> has one or not:
 there are 65,536, whatever the size of a <tt>wchar_t</tt> of C: a constant of either type
 beyond them (<tt>L'\x1F600'</tt>) is left out with warning 861, and the same character as a
 <tt>char32_t</tt> (<tt>U'\x1F600'</tt>) is bound.
+A <tt>char32_t</tt> is a wide wide character of Ada: one beyond the last of them
+(<tt>U'\xffffffff'</tt>) is left out so too.
 </p>
 
 <p>

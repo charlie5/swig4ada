@@ -50,7 +50,8 @@ Divisors  = [each for each in Numbers if each not in ("0", "0U")]
 #  characters is an 'int'; one with a prefix is of the type of its prefix, which is unsigned after 'u' and 'U'.
 #
 Characters = ["'A'", "'0'", "' '", "'\\n'", "'\\0'", "'\\377'", "'\\x80'", "'\\\\'", "'\\''", "'\"'", "'?'", "'ab'", "'abcd'",
-              "L'A'", "L'\\xffff'", "L'\\x7fffffff'", "u'A'", "u'\\xffff'", "U'A'", "U'\\x7fffffff'"]
+              "L'A'", "L'\\xffff'", "L'\\x7fffffff'", "u'A'", "u'\\xffff'", "U'A'", "U'\\x7fffffff'",
+              "U'\\xffffffff'", "L'\\x80000000'"]     # Each of the last two has its highest bit set.
 Shifts    = ["0", "1", "2", "3", "7", "31", "32", "33", "62", "63"]
 Beyond    = ["64", "65", "200", "-1", "-3", "-62", "-63", "-64", "-65", "18446744073709551615UL", "-9223372036854775807"]
 Of_two    = ["*", "+", "-", "<", ">", "<=", ">=", "==", "!=", "&", "^", "|", "&&", "||"]

@@ -956,3 +956,24 @@ inline int characters_as_the_compiler_has (int which)
   static const int the_values [] = { A_CHARACTER_IS_A_NUMBER, A_CHARACTER_HAS_A_SIGN, A_PREFIX_GIVES_THE_TYPE, A_WIDE_CHARACTER_HAS_A_SIGN };
   return the_values [which];
 }
+
+
+/* A hexadecimal escape of a wide character whose number has its highest bit set. (The scanner of the core worked the
+   number out in an 'int', and asked whether it is beyond a byte by a comparison which a negative number fails: it
+   kept the last byte alone, so that the conditional was false, which the compiler has as true, and the constant was
+   bound as the character of position 0, with no warning. Upstream SWIG does the same.) Ada has no character of
+   that position, of either type: the constant is left out, with a warning. */
+
+#if U'\xffffffff' == 4294967295 && U'\x80000000' >> 31 == 1 && (L'\x80000000' & 0xffffffff) == 0x80000000
+#  define AN_ESCAPE_OF_ALL_ITS_BITS     1
+#else
+#  define AN_ESCAPE_OF_ALL_ITS_BITS     0
+#endif
+
+#define A_WIDE_EDGE                     L'\x80000000'
+
+inline int escapes_as_the_compiler_has (int which)
+{
+  static const int the_values [] = { AN_ESCAPE_OF_ALL_ITS_BITS, (A_WIDE_EDGE & 0xffffffff) == 0x80000000 };
+  return the_values [which];
+}

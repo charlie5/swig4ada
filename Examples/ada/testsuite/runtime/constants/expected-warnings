@@ -1,2 +1,3 @@
 example.h:725: Warning 207: Macro 'AGAIN_PLAIN' redefined,
 example.h:724: Warning 207: previous definition of 'AGAIN_PLAIN'.
+example.h:973: Warning 861: Unable to bind the constant 'A_WIDE_EDGE', as its value (L'\\U80000000') is not one which Ada can state.

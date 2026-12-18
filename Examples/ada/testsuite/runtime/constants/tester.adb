@@ -836,5 +836,17 @@ begin
                                                                       "and a wide one has a sign where the compiler has it so");
    end characters_of_the_Preprocessor;
 
+   escapes_of_all_their_Bits :
+   begin
+      --  A hexadecimal escape of a wide character whose number has its highest bit set is kept whole. (Until
+      --  2026-12-18 the scanner of the core kept its last byte alone: the conditional was 0, which the compiler has
+      --  as 1, and 'A_WIDE_EDGE' was bound as the character of position 0. It is left out now, with a warning which
+      --  the case expects, as Ada has no character of that position.)
+      --
+      check (AN_ESCAPE_OF_ALL_ITS_BITS = 1 and AN_ESCAPE_OF_ALL_ITS_BITS = escapes_as_the_compiler_has (0),
+                                                                      "a hexadecimal escape whose highest bit is set is kept whole, as the compiler has it");
+      check (escapes_as_the_compiler_has (1) = 1,                     "and the compiler has the constant of one as that number");
+   end escapes_of_all_their_Bits;
+
    finish;
 end Tester;
