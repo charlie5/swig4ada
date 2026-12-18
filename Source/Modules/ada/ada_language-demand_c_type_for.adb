@@ -332,6 +332,15 @@ is
       then
          return Self.swig_type_Map_of_c_type.Element (+Resolved);
 
+      --  The name may stand for a type of the C library which is named in the namespace 'std', which is entered
+      --  by no name: 'size_t' of 'namespace lib { using std::size_t; }' is 'lib::size_t' to the core, which resolves
+      --  it to 'std::size_t', since 2026-12-18 (the core's type pass, which left the name as it is written until
+      --  then).
+      --
+      elsif c_library_Type (Self, Named => Resolved, written_in_a_Class => written_in_a_Class) /= null
+      then
+         return c_library_Type (Self, Named => Resolved, written_in_a_Class => written_in_a_Class);
+
       --  The name may stand for a type with a qualifier, which makes no difference to a value of it (a typedef
       --  of a template parameter, 'iterator_base<const iterator_value>::value_type').
       --

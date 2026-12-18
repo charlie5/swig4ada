@@ -336,7 +336,13 @@ begin
          --  and not defined, and so was 'std::size_t' from then on, so that a member of it had no size which is
          --  known, a constant of it no value, and a function which took one took an address.)
          --
-         of_the_C_Library : constant c_Type.view      := c_library_Type (Self, Named => to_String (Plain));
+         --  So is the type which the core resolves the name to: 'typedef size_t count_t;' within 'namespace lib { using
+         --  std::size_t; }' names 'lib::size_t', which is 'std::size_t' (since 2026-12-18, when the core's type pass
+         --  began to give such a name its scope; it left the name as it is written until then).
+         --
+         of_the_C_Library : constant c_Type.view      := (if c_library_Type (Self, Named => to_String (Plain)) /= null
+                                                          then c_library_Type (Self, Named => to_String (Plain))
+                                                          else c_library_Type (Self, Named => to_String (resolved_Plain)));
 
          Pad              :          SwigType_Pointer with Unreferenced;
          use type C.int;

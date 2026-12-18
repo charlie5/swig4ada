@@ -1318,6 +1318,12 @@ class TypePass : private Dispatcher {
         } else if (Strcmp(ntype, "template") == 0) {
           SwigType_typedef_using(Getattr(n, "uname"));
         }
+      } else if (stab && !GetFlag(n, "usingctor")) {
+        /* swig4ada: a name of which nothing is known is taken for a type, so that what is declared with it names it
+         * by the scope which the declaration brings it into ('lib::string' for 'string' of 'namespace lib { using
+         * std::string; }', where the interface file has not the library's file of the string). Upstream leaves the
+         * name as it is written, which names nothing outside that scope: the wrapper did not compile. */
+        SwigType_typedef_using(Getattr(n, "uname"));
       }
     }
     return SWIG_OK;

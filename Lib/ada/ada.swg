@@ -426,6 +426,13 @@
 %warnfilter (SWIGWARN_PARSE_USING_UNDEF)  intptr_t;
 %warnfilter (SWIGWARN_PARSE_USING_UNDEF)  uintptr_t;
 
+//   So it is for the three other names of 'std' which the Ada module binds with no library file: the string, the
+//   byte and the type of the null pointer, each of which has its typemaps in this file.
+
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  string;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  byte;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  nullptr_t;
+
 #endif
 
 
