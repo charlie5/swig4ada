@@ -783,8 +783,16 @@ READ_AND_WRITE : constant := 3;
 </pre></div>
 
 <p>
-A literal which such a macro names through its scope (<tt>Colour::Red</tt>) is not followed,
-and the macro is no constant.
+A literal which such a macro names through its scope is followed as one with no scope is:
+<tt>#define FAVOURITE Colour::Red</tt>, of an <tt>enum class</tt>, of an enumeration of a
+class (<tt>Shape::Square</tt>) or of a namespace (<tt>paint::gloss</tt>), is a constant of
+that enumeration, and an expression of such names (<tt>(Shape::sides + paint::layers)</tt>)
+is a number.
+One of a class is declared with the functions of the module, in its <tt>Binding</tt>
+package, as a constant of a type of a class is.
+A literal of an enumeration with no scope of its own which is named through the name of
+that enumeration (<tt>paint::sheen::gloss</tt>, where <tt>sheen</tt> is no <tt>enum
+class</tt>) is a number.
 </p>
 
 <p>

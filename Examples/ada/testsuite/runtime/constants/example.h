@@ -766,3 +766,64 @@ inline int         then_mask  () { return KEPT_MASK; }     // The compiler is as
 #define KEPT_VOLUME KEPT_CUBE (2)
 inline int         then_volume () { return KEPT_VOLUME; }
 #undef  KEPT_CUBE
+
+
+/* A '#define' which names a literal, or a constant, through its scope ('#define FAVOURITE Colour::Red'): a constant of
+   the enumeration of the literal, or a number, as one which names it with no scope is (above). (Until 2026-12-18 the
+   preprocessor of the core handed on a macro of names with no '::' alone, and nothing was said of the others.) */
+
+enum class Scoped_hue { Crimson, Olive, Navy };
+
+namespace scoped_paint
+{
+  enum sheen                { matt, gloss };
+  enum class Coat : short   { thin = 3, thick = 9 };
+
+  const int layers = 4;
+}
+
+struct Scoped_shape
+{
+  enum Kind         { Circle, Box };
+  enum class Edge   { blunt, sharp };
+  enum              { most = 12 };
+
+  static const int sides = 4;
+};
+
+#define SCOPED_FAVOURITE   Scoped_hue::Navy
+#define SCOPED_BRACKETED   (Scoped_hue::Olive)
+#define SCOPED_SHINE       scoped_paint::gloss
+#define SCOPED_COVER       scoped_paint::Coat::thick
+#define SCOPED_KIND        Scoped_shape::Box
+#define SCOPED_EDGE        Scoped_shape::Edge::sharp
+#define SCOPED_MOST        Scoped_shape::most
+#define SCOPED_SUM         (Scoped_shape::sides + scoped_paint::layers)
+#define SCOPED_NEXT        (Scoped_shape::Box + 1)
+#define SCOPED_THROUGH     scoped_paint::sheen::gloss      /* Through the name of its enumeration, which is no scope of its own: a number. */
+
+#define SCOPED_UNKNOWN     scoped_nowhere::nothing         /* A name which is not known: no constant. */
+#define SCOPED_TYPE        scoped_paint::sheen             /* A type: no constant. */
+
+inline int   scoped_hue_number    (Scoped_hue h)             { return (int) h; }
+inline int   scoped_sheen_number  (scoped_paint::sheen s)    { return (int) s; }
+inline int   scoped_coat_number   (scoped_paint::Coat c)     { return (int) c; }
+inline int   scoped_kind_number   (Scoped_shape::Kind k)     { return (int) k; }
+inline int   scoped_edge_number   (Scoped_shape::Edge e)     { return (int) e; }
+
+inline int   scoped_as_C_has (int which)
+{
+  switch (which)
+  {
+    case 0:  return (int) SCOPED_FAVOURITE;
+    case 1:  return (int) SCOPED_BRACKETED;
+    case 2:  return (int) SCOPED_SHINE;
+    case 3:  return (int) SCOPED_COVER;
+    case 4:  return (int) SCOPED_KIND;
+    case 5:  return (int) SCOPED_EDGE;
+    case 6:  return (int) SCOPED_MOST;
+    case 7:  return (int) SCOPED_SUM;
+    case 8:  return (int) SCOPED_NEXT;
+    default: return (int) SCOPED_THROUGH;
+  }
+}

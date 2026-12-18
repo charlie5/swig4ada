@@ -752,5 +752,31 @@ begin
       check (KEPT_VOLUME = 8 and then_volume = 8,          "and so is one which calls a macro that is taken away");
    end named_before_defined;
 
+   defines_of_Names_with_a_Scope :
+   begin
+      --  '#define SCOPED_FAVOURITE Scoped_hue::Navy'. (Until 2026-12-18 the preprocessor of the core handed on a
+      --  macro of names with no '::' alone: none of these ten was a constant, and nothing was said.)
+      --
+      check (         scoped_hue_number (SCOPED_FAVOURITE) = scoped_as_C_has (0)
+             and then scoped_hue_number (SCOPED_FAVOURITE) = 2,       "a macro which names a literal through its enumeration is a constant of that enumeration");
+      check (scoped_hue_number (SCOPED_BRACKETED) = scoped_as_C_has (1),
+                                                                      "and so is one which names it within brackets");
+      check (         scoped_sheen_number (SCOPED_SHINE) = scoped_as_C_has (2)
+             and then scoped_sheen_number (SCOPED_SHINE) = 1,         "one which names a literal through its namespace is of the enumeration of that namespace");
+      check (         scoped_coat_number (SCOPED_COVER) = scoped_as_C_has (3)
+             and then scoped_coat_number (SCOPED_COVER) = 9,          "and through its namespace and its enumeration");
+      check (         scoped_kind_number (SCOPED_KIND) = scoped_as_C_has (4)
+             and then scoped_kind_number (SCOPED_KIND) = 1,           "one which names a literal through its class is of the enumeration of that class");
+      check (scoped_edge_number (SCOPED_EDGE) = scoped_as_C_has (5),  "and through its class and its enumeration");
+      check (         SCOPED_MOST'Enum_Rep = 12
+             and then scoped_as_C_has (6) = 12,                       "a literal of an enumeration of a class which has no name is of that enumeration");
+      check (         SCOPED_SUM = 8
+             and then scoped_as_C_has (7) = 8,                        "an expression of constants which are named through their scopes is a number");
+      check (         SCOPED_NEXT = 2
+             and then scoped_as_C_has (8) = 2,                        "and so is one of a literal which is named so");
+      check (         SCOPED_THROUGH = 1
+             and then scoped_as_C_has (9) = 1,                        "and a literal which is named through an enumeration that is no scope");
+   end defines_of_Names_with_a_Scope;
+
    finish;
 end Tester;
