@@ -807,26 +807,40 @@
 
 %typecheck (SWIG_TYPECHECK_INT32)       int, 
                                         int32_t, 
-                                        long, 
-                                        const int &, 
-                                        const long &                  ""
+                                        const int &                   ""
 
 //%typecheck (SWIG_TYPECHECK_SIZE_T)      size_t, 
 //                                        const size_t &                ""
 
 %typecheck (SWIG_TYPECHECK_UINT32)      uint32_t,
                                         unsigned int, 
-                                        unsigned long, 
-                                        const unsigned int &, 
-                                        const unsigned long &         ""
+                                        const unsigned int &          ""
 
-%typecheck (SWIG_TYPECHECK_INT64)       int64_t,
-                                        long long, 
+%typecheck (SWIG_TYPECHECK_INT64)       long long, 
                                         const long long &             ""
 
-%typecheck (SWIG_TYPECHECK_UINT64)      uint64_t,
-                                        unsigned long long,
+%typecheck (SWIG_TYPECHECK_UINT64)      unsigned long long,
                                         const unsigned long long &    ""
+
+// A 'long' is another type of Ada than an 'int', and than a 'long long', whatever its size, and so is a sized
+// integer of 64 bits another than either ('swig.int64_t'): each has a precedence of its own, so that two forms of a
+// function which differ so are both bound. (Until 2026-12-18 a 'long' had the precedence of an 'int', and
+// 'int64_t' that of a 'long long': of 'f (int)' and 'f (long)' the later was left out, with warning 516.)
+
+%define SWIG_TYPECHECK_ADA_ULONG    41 %enddef
+%define SWIG_TYPECHECK_ADA_LONG     46 %enddef
+%define SWIG_TYPECHECK_ADA_UINT64   51 %enddef
+%define SWIG_TYPECHECK_ADA_INT64    56 %enddef
+
+%typecheck (SWIG_TYPECHECK_ADA_LONG)    long, 
+                                        const long &                  ""
+
+%typecheck (SWIG_TYPECHECK_ADA_ULONG)   unsigned long, 
+                                        const unsigned long &         ""
+
+%typecheck (SWIG_TYPECHECK_ADA_INT64)   int64_t                       ""
+
+%typecheck (SWIG_TYPECHECK_ADA_UINT64)  uint64_t                      ""
 
 %typecheck(SWIG_TYPECHECK_FLOAT)        float,
                                         const float &                 ""
