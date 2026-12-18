@@ -165,6 +165,8 @@ with
      layouts.Scion,
      layouts.Further,
      layouts.Holding_descended,
+     layouts.Mp_target,
+     layouts.Mp_holder,
      layouts.Pointers,
 
      System,
@@ -1676,6 +1678,28 @@ begin
       check (cased_derived_sum (the_Derived'unchecked_Access) = 1_000 + 200 + 30 + 40,
                                                                    "and are set apart");
    end cased_Members;
+
+   constant_Pointers_to_Members :
+   declare
+      the_Linked : aliased interfaces.C.int := 5;
+      the_Target : aliased Mp_target.Item   := (first => 3,   second => 4,   link => the_Linked'unchecked_Access);
+      the_Holder : aliased Mp_holder.Item   := Mp_holder.construct;
+   begin
+      --  A pointer to a member which is constant ('int Mp_target::* const fixed_one;'), with a name. (Until 2026-12-18
+      --  it was a syntax error, which ended the run.)
+      --
+      check (Mp_holder.Item'Object_Size / 8 = Integer (mp_size_of_holder),
+                                                                   "a class with members which are constant pointers to members has the size of C++");
+      check (the_Holder.lead = interfaces.C.char'('m') and the_Holder.after = 9,
+                                                                   "and the members about them are where C++ has them");
+      check (mp_read (the_Target'unchecked_Access, the_Holder'unchecked_Access) = 3 + 40 + 600 + 9_000 + 50_000,
+                                                                   "C++ reads through each of them");
+      check (    mp_read_by (the_Target'unchecked_Access, the_Holder.fixed_one) = 4
+             and mp_read_by (the_Target'unchecked_Access, the_Holder.free_one)  = 3,
+                                                                   "a parameter which is a constant pointer to a member is the pointer");
+      check (mp_read_by (the_Target'unchecked_Access, mp_which) = 4,
+                                                                   "and so is a result");
+   end constant_Pointers_to_Members;
 
    finish;
 end Tester;

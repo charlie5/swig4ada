@@ -1376,3 +1376,29 @@ inline int  cased_leaf_sum    (const Cased_leaf& l)      { return l.r * 10000 + 
 inline int  cased_made_sum    (const Cased_made& m)      { return m.x * 10 + m.X; }
 inline long cased_tabled_sum  (const Cased_tabled& t)    { return t.reach * 10 + t.Reach; }
 inline int  cased_derived_sum (const Cased_derived& d)   { return d.val * 1000 + d.Val * 100 + d.other * 10 + d.Other; }
+
+
+/* A pointer to a member which is constant ('int Mp_target::* const'), with a name: as a member, as a parameter and as
+   the result of a function. The class is laid out as with one which is not constant, and the parameter and the result
+   are the pointer. (Until 2026-12-18 each was a syntax error, which ended the run, in upstream too: the parser had
+   the qualifier where the declarator has no name, and within brackets, alone.) */
+
+struct Mp_target { int first;   int second;   int * link;   int twice () const   { return 2 * first; } };
+
+struct Mp_holder
+{
+  char                       lead;
+  int Mp_target::*           free_one;                    // One which is not constant, beside them.
+  int Mp_target::* const     fixed_one;
+  int * Mp_target::* const   fixed_link;                  // A constant pointer to a member which is a pointer.
+  int (Mp_target::* const    fixed_call) () const;        // A constant pointer to a member function, which was read.
+  int                        after;
+
+  Mp_holder () : lead ('m'), free_one (&Mp_target::first), fixed_one (&Mp_target::second), fixed_link (&Mp_target::link),
+                 fixed_call (&Mp_target::twice), after (9)   {}
+};
+
+inline int                    mp_size_of_holder ()                                               { return sizeof (Mp_holder); }
+inline int                    mp_read           (const Mp_target& t, const Mp_holder& h)         { return t.*(h.free_one) + 10 * t.*(h.fixed_one) + 100 * (t.*(h.fixed_call)) () + 1000 * h.after + 10000 * *(t.*(h.fixed_link)); }
+inline int                    mp_read_by        (const Mp_target& t, int Mp_target::* const by)  { return t.*by; }
+inline int Mp_target::* const mp_which          ()                                               { return &Mp_target::second; }
