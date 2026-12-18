@@ -961,8 +961,10 @@ library does:
 Each is a macro of SWIG, of which no constant is made, with the value which it has on a
 machine of 64 bits which runs Linux; the wrapper file asks the compiler of each, and does
 not compile where one is otherwise.
-A conditional is worked out as C works it out, with numbers which are signed or unsigned.
-One with <tt>?:</tt> or with a character is refused, with warning 202, and taken for false.
+A conditional is worked out as C works it out, with numbers which are signed or unsigned,
+and with the conditional operator
+(<tt>#if (defined __STDC_VERSION__ ? __STDC_VERSION__ : 0) &lt; 201112</tt>).
+One with a character is refused, with warning 202, and taken for false.
 </p>
 
 <H3><a name="Ada_enums">41.4.3 Enumerations</a></H3>

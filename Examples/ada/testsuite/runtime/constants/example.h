@@ -297,10 +297,48 @@ static int constexpr after_its_type = 7;
 #  define A_SHIFT_AFTER_A_LESS      0
 #endif
 
+/* A conditional with the conditional operator. Its condition is all that stands ahead of the '?', the third operand
+   of one may be another, its value is unsigned where either operand is, and the operand which is not chosen is not
+   worked out, so that a division by zero within it is no error. (The core refused each, with warning 202, and took
+   the '#if' for false: four conditionals of <features.h> and <sys/cdefs.h> of the C library, which every header of
+   it includes, were so. Upstream SWIG does the same.) */
+
+#if (defined NOT_DEFINED_ANYWHERE ? NOT_DEFINED_ANYWHERE : 0) < 201112 && (defined A_SHIFT_AFTER_A_LESS ? 3 : 0) == 3
+#  define A_CHOICE_BY_A_MACRO       1
+#else
+#  define A_CHOICE_BY_A_MACRO       0
+#endif
+
+#if 0 ? 0 : 0 ? 0 : 2 > 1
+#  define A_CHOICE_AFTER_A_CHOICE   1
+#else
+#  define A_CHOICE_AFTER_A_CHOICE   0
+#endif
+
+#if 1 + 1 ? 0 : 1
+#  define A_SUM_IS_NO_CONDITION     1
+#else
+#  define A_SUM_IS_NO_CONDITION     0
+#endif
+
+#if (1 ? -1 : 0U) > 0
+#  define A_CHOICE_IS_UNSIGNED      1
+#else
+#  define A_CHOICE_IS_UNSIGNED      0
+#endif
+
+#if (0 ? 1 / 0 : 5) == 5 && (1 ? 5 : 1 % 0) == 5
+#  define ONE_OPERAND_IS_WORKED_OUT 1
+#else
+#  define ONE_OPERAND_IS_WORKED_OUT 0
+#endif
+
 inline int as_the_compiler_has (int which)
 {
   static const int the_values [] = { AN_UNSIGNED_IS_BEYOND,   MINUS_ONE_IS_BELOW,        A_SHIFT_KEEPS_ITS_SIGN,   EVERY_BIT_IS_MANY,
-                                     AN_UNSIGNED_WRAPS,       A_QUOTIENT_HAS_ITS_SIGN,   MORE_THAN_AN_INT_HOLDS,   A_SHIFT_AFTER_A_LESS };
+                                     AN_UNSIGNED_WRAPS,       A_QUOTIENT_HAS_ITS_SIGN,   MORE_THAN_AN_INT_HOLDS,   A_SHIFT_AFTER_A_LESS,
+                                     A_CHOICE_BY_A_MACRO,     A_CHOICE_AFTER_A_CHOICE,   A_SUM_IS_NO_CONDITION,    A_CHOICE_IS_UNSIGNED,
+                                     ONE_OPERAND_IS_WORKED_OUT };
   return the_values [which];
 }
 

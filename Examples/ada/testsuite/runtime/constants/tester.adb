@@ -541,6 +541,21 @@ begin
                                                                       "a value which is beyond an 'int' holds");
       check (A_SHIFT_AFTER_A_LESS = 1 and A_SHIFT_AFTER_A_LESS = as_the_compiler_has (7),
                                                                       "and a shift to the right may follow a comparison");
+
+      --  Each of these is a conditional with the conditional operator. (Until 2026-12-18 the core refused each, with
+      --  warning 202, and took it for false: the first, the second, the fourth and the fifth were 0, which the
+      --  compiler has as 1. Found by <features.h> of the C library.)
+      --
+      check (A_CHOICE_BY_A_MACRO = 1 and A_CHOICE_BY_A_MACRO = as_the_compiler_has (8),
+                                                                      "a conditional with '?:' is worked out, as the compiler has it");
+      check (A_CHOICE_AFTER_A_CHOICE = 1 and A_CHOICE_AFTER_A_CHOICE = as_the_compiler_has (9),
+                                                                      "the third operand of one may be another");
+      check (A_SUM_IS_NO_CONDITION = 0 and A_SUM_IS_NO_CONDITION = as_the_compiler_has (10),
+                                                                      "its condition is all that stands ahead of the '?'");
+      check (A_CHOICE_IS_UNSIGNED = 1 and A_CHOICE_IS_UNSIGNED = as_the_compiler_has (11),
+                                                                      "its value is unsigned where either operand is");
+      check (ONE_OPERAND_IS_WORKED_OUT = 1 and ONE_OPERAND_IS_WORKED_OUT = as_the_compiler_has (12),
+                                                                      "and the operand which is not chosen is not worked out");
    end conditionals_of_the_Preprocessor;
 
    casts_to_named_Types :
