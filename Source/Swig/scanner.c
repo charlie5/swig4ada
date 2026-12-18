@@ -1626,6 +1626,45 @@ const char *Scanner_char_prefix(Scanner *s) {
 }
 
 /* -----------------------------------------------------------------------------
+ * Scanner_peek()
+ *
+ * swig4ada: the next character which is neither a blank nor of a comment, which is not
+ * read, nor anything else of the scanner changed. It is 0 at the end of the text which
+ * is being read, though more may follow in the text which that was pushed ahead of.
+ * ----------------------------------------------------------------------------- */
+
+int Scanner_peek(Scanner *s) {
+  long position;
+  int c;
+  if (!s->str)
+    return 0;
+  position = Tell(s->str);
+  for (;;) {
+    c = Getc(s->str);
+    if (c == ' ' || c == '\t' || c == '\n' || c == '\r')
+      continue;
+    if (c == '/') {
+      int next = Getc(s->str);
+      if (next == '/') {
+        do {
+          c = Getc(s->str);
+        } while (c != EOF && c != '\n');
+        continue;
+      }
+      if (next == '*') {
+        int last = 0;
+        while ((c = Getc(s->str)) != EOF && !(last == '*' && c == '/'))
+          last = c;
+        continue;
+      }
+    }
+    break;
+  }
+  Seek(s->str, position, SEEK_SET);
+  return c == EOF ? 0 : c;
+}
+
+/* -----------------------------------------------------------------------------
  * Scanner_skip_line()
  *
  * Skips to the end of a line

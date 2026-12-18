@@ -2219,6 +2219,14 @@ is
 
       take_its_Type_from_its_Literals;
 
+      --  One with no tag which is defined constant ('typedef const enum { ... } step_t;'), which the parser notes:
+      --  see 'is_defined_Constant' of the model.
+      --
+      if get_Attribute (the_Node, "ada:const") /= null
+      then
+         new_c_Enum.is_defined_Constant;
+      end if;
+
       --  new ...
       --
       Self.current_c_Enum      := null;

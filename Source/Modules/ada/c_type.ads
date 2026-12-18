@@ -459,6 +459,14 @@ is
    --  The packing which holds at the closing brace of a class ('#pragma pack (push, 1)'), in bytes, or 0 where
    --  there is none: no member, base or pointer to a table of the class is aligned to more than that.
 
+   procedure is_defined_Constant                 (Self : access Item);
+   function  is_defined_Constant                 (Self : access Item) return Boolean;
+   --
+   --  A class or an enumeration with no tag which is defined constant ('typedef const struct { int rows; } grid_t;',
+   --  which the parser notes): the name which the typedef gives it is of a constant type, and C has no name for the
+   --  type less its qualifier, so that a wrapper function can declare no object of it which it then gives a value. A
+   --  pointer to one is as any other.
+
    procedure is_Packed                           (Self : access Item);
    function  is_Packed                           (Self : access Item) return Boolean;
    --
@@ -564,6 +572,7 @@ private
          array_Form        :        c_Type.view;
          pointer_Form      :        c_Type.view;
          unshown_Template  :        an_unshown_Template := None;
+         is_defined_Constant :      Boolean    := False;
 
          case c_type_Kind is
             when array_Type =>

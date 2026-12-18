@@ -937,6 +937,116 @@ static int swig4ada_signedness(int is_unsigned) {
   return is_unsigned ? TYPE_UNSIGNED : TYPE_SIGNED;
 }
 
+/* swig4ada: 'const' or 'volatile', which has been read. Beside the definition of a class or an enumeration it is
+   a syntax error to upstream's grammar: ahead of the keyword ('typedef const struct _field { ... } field_t;'), or
+   after the closing brace ('typedef struct _g { ... } const g_t;'). There it is passed over, with the qualifiers
+   which follow it, and the parser is told ('cparse_qualifier' of 'parser.y'). It returns 1 where the word is passed
+   over.
+
+   That a definition follows is seen by reading ahead: more qualifiers, the keyword, a name, and then the brace,
+   which is looked at and not read ('Scanner_peek'), as the parser takes the text of the body from the place of the
+   brace. Where the word which follows is none of these it is given back as the token which it is. Otherwise what
+   was read, which is identifiers alone, is given back as text, to be read again. The text of the scanner is that
+   of what follows once this returns, so the caller must not read the word again.
+
+   It is read ahead only where a declaration may begin, or go on with its specifiers, by the token which the
+   parser was handed last ('swig4ada_last_token'): elsewhere the same words are no definition ('%typemap (in)
+   const struct X { ... }' and '%apply const struct X { ... }', whose brace opens code or a list, and 'auto f () ->
+   const struct X { ... }', whose brace opens a body), and there nothing differs. */
+static int swig4ada_last_token = 0;
+
+static int swig4ada_begins_a_name(int c) {
+  return isalpha(c) || c == '_';
+}
+
+static int swig4ada_qualifier(int is_const) {
+  String *seen;
+  String *held;
+  const char *word;
+  int tok;
+  int of_a_class = 0;
+  int found = 0;
+
+  if (cparse_qualifier(is_const, 0))
+    return 1;     /* It follows the closing brace of a definition. */
+
+  switch (swig4ada_last_token) {
+  case 0:
+  case SEMI:
+  case LBRACE:
+  case RBRACE:
+  case COLON:
+  case TYPEDEF:
+  case STATIC:
+  case EXTERN:
+  case CONSTEXPR:
+  case THREAD_LOCAL:
+  case HBLOCK:
+  case BEGINFILE:
+  case ENDOFFILE:
+    break;
+  default:
+    return 0;
+  }
+
+  tok = Scanner_token(scan);
+  word = tok == SWIG_TOKEN_ID ? Char(Scanner_text(scan)) : "";
+  if (strcmp(word, "const") != 0 && strcmp(word, "volatile") != 0 && strcmp(word, "struct") != 0
+      && strcmp(word, "union") != 0 && strcmp(word, "class") != 0 && strcmp(word, "enum") != 0) {
+    if (tok > 0)
+      Scanner_pushtoken(scan, tok, Scanner_text(scan));
+    return 0;
+  }
+
+  seen = NewStringEmpty();     /* All that was read. */
+  held = NewStringEmpty();     /* The keyword and the name, which are read again where a definition follows. */
+  for (;;) {
+    Printf(seen, "%s ", word);
+    if (strcmp(word, "const") == 0 || strcmp(word, "volatile") == 0) {
+      if (strcmp(word, "const") == 0)
+        is_const = 1;
+      if (!swig4ada_begins_a_name(Scanner_peek(scan)))
+        break;
+      tok = Scanner_token(scan);
+      word = Char(Scanner_text(scan));
+      if (tok == SWIG_TOKEN_ID)
+        continue;
+      Printf(seen, "%s ", word);     /* A literal with a prefix, which no declaration has here. */
+      break;
+    }
+    if (strcmp(word, "struct") == 0 || strcmp(word, "union") == 0 || strcmp(word, "class") == 0 || strcmp(word, "enum") == 0) {
+      int c = Scanner_peek(scan);
+      of_a_class = strcmp(word, "enum") != 0;
+      Printf(held, "%s ", word);
+      if (c == '{') {
+        found = 1;
+      } else if (swig4ada_begins_a_name(c)) {
+        tok = Scanner_token(scan);
+        Printf(seen, "%s ", Scanner_text(scan));
+        Printf(held, "%s ", Scanner_text(scan));
+        found = tok == SWIG_TOKEN_ID && Scanner_peek(scan) == '{';
+      }
+    }
+    break;
+  }
+
+  if (found) {
+    Delete(seen);
+    seen = held;
+  } else {
+    Delete(held);
+  }
+  Seek(seen, 0, SEEK_SET);
+  Setfile(seen, cparse_file);
+  Setline(seen, Scanner_line(scan));
+  Scanner_push(scan, seen);
+  Delete(seen);
+
+  if (found)
+    cparse_qualifier(is_const, of_a_class ? 1 : 2);
+  return found;
+}
+
 /* swig4ada: the keywords of GNU C and of C11 which upstream's scanner does not know, each of which was a syntax
    error that ended the run. It returns the token which the word stands for, -1 where the word, with what
    belongs to it, is passed over, and 0 where it is no such word. '__attribute__', 'alignas' and '_Pragma' are
@@ -1070,6 +1180,7 @@ static int yylex_of_upstream(void);
    'cparse_attribute' of 'parser.y'). */
 int yylex(void) {
   int token = yylex_of_upstream();
+  swig4ada_last_token = token;
   cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5 : 0);
   return token;
 }
@@ -1498,8 +1609,11 @@ num_common:
 
       if (strcmp(yytext, "extern") == 0)
         return (EXTERN);
-      if (strcmp(yytext, "const") == 0)
+      if (strcmp(yytext, "const") == 0) {
+        if (swig4ada_qualifier(1))     /* swig4ada: beside the definition of a class or an enumeration. */
+          return yylex();
         return (CONST_QUAL);
+      }
       if (strcmp(yytext, "static") == 0)
         return (STATIC);
       if (strcmp(yytext, "struct") == 0)
@@ -1517,8 +1631,11 @@ num_common:
 
       /* Ignored keywords */
 
-      if (strcmp(yytext, "volatile") == 0)
+      if (strcmp(yytext, "volatile") == 0) {
+        if (swig4ada_qualifier(0))     /* swig4ada: likewise. */
+          return yylex();
         return (VOLATILE);
+      }
       if (strcmp(yytext, "register") == 0)
         return (REGISTER);
       if (strcmp(yytext, "inline") == 0)

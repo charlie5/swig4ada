@@ -50,6 +50,7 @@ is
                                             defining_Module        => <>,
                                             array_Form             => null,
                                             unshown_Template       => None,
+                                            is_defined_Constant    => False,
                                             pointer_Form           => null,
                                             pointee_Type      => base_Type,
                                             resolved_Type     => null));
@@ -82,6 +83,7 @@ is
                                             defining_Module        => <>,
                                             array_Form             => null,
                                             unshown_Template       => None,
+                                            is_defined_Constant    => False,
                                             pointer_Form           => null,
                                             typedef_Alignment => 0,
                                             base_Type         => base_Type,
@@ -1950,6 +1952,22 @@ is
    begin
       return (if Self.my.c_type_Kind = c_Class then Self.my.Packing else 0);
    end Packing;
+
+
+
+   procedure is_defined_Constant (Self : access Item)
+   is
+   begin
+      Self.my.is_defined_Constant := True;
+   end is_defined_Constant;
+
+
+
+   function is_defined_Constant (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.is_defined_Constant;
+   end is_defined_Constant;
 
 
 

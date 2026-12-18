@@ -542,15 +542,57 @@ static void swig4ada_take_typedef_alignment(Node *first, String *storage) {
   swig4ada_forget_typedef_alignment();
 }
 
-/* Called where the node of an enumeration is made: it takes what an attribute said of it. */
+/* Called where the node of an enumeration is made: it takes what an attribute said of it, and that a qualifier
+   stood beside its definition ('swig4ada_enum_const', which is defined below, with 'cparse_qualifier'). */
+static int swig4ada_enum_const;
+
 static void swig4ada_take_enum_packing(Node *the_enum) {
   if (swig4ada_enum_packed && the_enum)
     SetFlag(the_enum, "ada:packed");
+  if (swig4ada_enum_const && the_enum)
+    SetFlag(the_enum, "ada:const");
   swig4ada_enum_packed = 0;
+  swig4ada_enum_const = 0;
+}
+
+/* swig4ada: a qualifier beside the definition of a class or an enumeration, which upstream's grammar has no place
+   for: ahead of the keyword ('typedef const struct _field { ... } field_t;', of S-Lang, and 'static const struct {
+   ... } table [] = { ... };'), or after the closing brace ('typedef struct _g { ... } const g_t;'). Each was a syntax
+   error, which ended the run, in every language. The scanner passes the word over ('swig4ada_qualifier' of
+   'cscanner.c') and tells of it here: 'ahead' is 1 where it has seen, by reading ahead, that the definition of a
+   class follows, and 2 for that of an enumeration; with 0 it asks whether the word follows the closing brace of a
+   definition, which is so where this returns 1.
+
+   What a definition with a tag declares so is of the constant type: the rule of the class, and of the enumeration,
+   puts 'const' on the type of its declarators. One with no tag is named by what a typedef declares, so that name is
+   of a constant type, and C has no name for the type less its qualifier: its node keeps the flag "ada:const", by
+   which a module knows that no object of the type can be declared and then assigned. The Ada module alone reads it. */
+static int swig4ada_const_ahead = 0;
+static int swig4ada_enum_const = 0;
+
+int cparse_qualifier(int is_const, int ahead) {
+  if (ahead) {
+    if (is_const && ahead == 1)
+      swig4ada_const_ahead = 1;
+    if (is_const && ahead == 2)
+      swig4ada_enum_const = 1;
+    return 1;
+  }
+  if (swig4ada_closed_class) {
+    if (is_const)
+      SetFlag(swig4ada_closed_class, "ada:const");
+    return 1;
+  }
+  if (swig4ada_closed_enum && is_const)
+    swig4ada_enum_const = 1;
+  return swig4ada_closed_enum;
 }
 
 /* Called where a class opens, once its node is made: it takes what stood after its keyword. */
 static void swig4ada_open_class(Node *the_class) {
+  if (swig4ada_const_ahead)
+    SetFlag(the_class, "ada:const");
+  swig4ada_const_ahead = 0;
   if (swig4ada_leading_packed)
     SetFlag(the_class, "ada:packed");
   if (swig4ada_leading_aligned)
@@ -5003,6 +5045,12 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		 if ($ename) {
 		   Setattr($$,"name",$ename);
 		   ty = NewStringf("enum %s", $ename);
+		   if (GetFlag($$, "ada:const")) {
+		     /* swig4ada: a qualifier stood beside the definition (see 'cparse_qualifier'). */
+		     Delete(ty);
+		     ty = NewStringf("q(const).enum %s", $ename);
+		     Delattr($$, "ada:const");
+		   }
 		 } else if ($declarator.id) {
 		   unnamed = make_unnamed();
 		   ty = NewStringf("enum %s", unnamed);
@@ -5354,6 +5402,13 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		     ty = NewString(Getattr($node, "name"));
 		   } else {
 		     ty = NewStringf("%s %s", $cpptype, Getattr($node, "name"));
+		   }
+		   if (GetFlag($$, "ada:const")) {
+		     /* swig4ada: a qualifier stood beside the definition (see 'cparse_qualifier'). */
+		     SwigType *constant = NewStringf("q(const).%s", ty);
+		     Delete(ty);
+		     ty = constant;
+		     Delattr($$, "ada:const");
 		   }
 		   while (p) {
 		     Setattr(p, "storage", $storage_class);

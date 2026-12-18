@@ -449,6 +449,15 @@ is
    is
    begin
       note_what_is_said_of_its_Layout (the_Node, new_c_Class);
+
+      --  One with no tag which is defined constant ('typedef const struct { ... } grid_t;'), which the parser notes
+      --  too: see 'is_defined_Constant' of the model. (Until 2026-12-18 a qualifier beside the definition of a class
+      --  was a syntax error.)
+      --
+      if Attribute (the_Node, "ada:const") /= ""
+      then
+         new_c_Class.is_defined_Constant;
+      end if;
    end note_its_Packing;
 
 

@@ -506,6 +506,46 @@ is
 
 
 
+      function defined_Constant_of (the_c_Function : in c_Function.view) return c_Type.view
+      --
+      --  A type which the function takes or returns by value, and which is a class or an enumeration with no tag that
+      --  is defined constant ('typedef const struct { int rows; } grid_t;'), or a typedef of one; or null. The
+      --  wrapper function declares an object of the type of each parameter and of the result, and then gives it its
+      --  value, which C refuses of a constant one, and C has no name for such a type less its qualifier. (One with a
+      --  tag has: 'struct field_rec', for 'typedef const struct field_rec { ... } field_t;'.)
+      --
+      is
+         use type c_Type.view,
+                  c_Type.a_c_type_Kind;
+
+         function is_one (the_Type : in c_Type.view) return Boolean
+         is
+            its_Base : constant c_Type.view := (if         the_Type /= null
+                                                  and then the_Type.c_type_Kind = c_Type.Typedef then the_Type.ultimate_base_Type
+                                                                                                 else the_Type);
+         begin
+            return its_Base /= null and then its_Base.is_defined_Constant;
+         end is_one;
+
+      begin
+         if is_one (the_c_Function.return_Type)
+         then
+            return the_c_Function.return_Type;
+         end if;
+
+         for Each of the_c_Function.Parameters
+         loop
+            if is_one (Each.my_Type)
+            then
+               return Each.my_Type;
+            end if;
+         end loop;
+
+         return null;
+      end defined_Constant_of;
+
+
+
       function why_not_Bindable (the_c_Function : in c_Function.view) return String
       --
       --  What a warning says of a function which cannot be bound.
@@ -516,6 +556,12 @@ is
       begin
          if the_Type = null
          then
+            if defined_Constant_of (the_c_Function) /= null
+            then
+               return   "its type '" & to_String (defined_Constant_of (the_c_Function).Name) & "' is defined constant and has no tag,"
+                      & " so the wrapper can declare no object of it which it then gives a value: it is passed by a pointer alone";
+            end if;
+
             return "one of its types is not known";
          end if;
 
@@ -533,17 +579,27 @@ is
 
 
 
-      function is_Bindable (the_c_Function : in c_Function.view) return Boolean
+      function is_Bindable (the_c_Function : in c_Function.view;   is_a_Type : in Boolean := False) return Boolean
       --
       --  A function can only be bound when its return type and the type of each of its parameters has an Ada type.
       --  (A type may have none when it could not be resolved, such as a typedef nested in a class template.)
       --
       --  Nor is one bound which takes or returns, as it is, an instance of a template that the interface does not make.
       --
+      --  Nor one which takes or returns by value a type with no tag that is defined constant, of which its wrapper
+      --  function can declare no object ('defined_Constant_of'). The type of a function ('is_a_Type') has no wrapper
+      --  function, and is bound.
+      --
       is
          use type c_Type.view;
       begin
          if unshown_Template_of (the_c_Function) /= null
+         then
+            return False;
+         end if;
+
+         if         not is_a_Type
+           and then defined_Constant_of (the_c_Function) /= null
          then
             return False;
          end if;
@@ -1026,7 +1082,7 @@ is
                         dlog (+"");
                         dlog ("adding function_Pointer '" & the_c_Type.Name & "'");
 
-                        if not is_Bindable (the_c_Type.accessed_Function.all'Access)
+                        if not is_Bindable (the_c_Type.accessed_Function.all'Access,   is_a_Type => True)
                         then   -- Such as a type which is declared after the first use of the function pointer, for which it waits.
                            if is_Final
                            then
@@ -1096,7 +1152,7 @@ is
                            --  void __gmp_randinit_default_t (gmp_randstate_t);', of 'gmpxx.h', where the interface file has
                            --  not 'gmp.h'.)
                            --
-                           if not is_Bindable (the_c_Type.typed_Function.all'Access)
+                           if not is_Bindable (the_c_Type.typed_Function.all'Access,   is_a_Type => True)
                            then
                               if is_Final
                               then
