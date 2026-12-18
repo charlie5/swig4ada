@@ -1160,7 +1160,10 @@ static int swig4ada_keyword(const char *word) {
   }
   if (strcmp(word, "_Atomic") == 0) {
     /* A qualifier, which is passed over, or a specifier, '_Atomic (long)', of which the type in its brackets
-       is read in its place. */
+       is read in its place. The parser is told of one which is of a declaration, and not of a parameter: GCC
+       aligns an atomic structure otherwise than the structure. */
+    if (swig4ada_last_token != LPAREN && swig4ada_last_token != COMMA)
+      cparse_atomic();
     if ((text = swig4ada_bracketed())) {
       Delitem(text, 0);
       Delitem(text, DOH_END);
@@ -1201,7 +1204,7 @@ int yylex(void) {
   /* 'register' is told of where it is of a declaration, and not of a parameter. 'using' is told of as 'typedef'
      is: an alias is a typedef, and an attribute of one states its alignment. */
   cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF || token == USING) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5
-		    : (token == REGISTER && before != LPAREN && before != COMMA) ? 6 : 0);
+		    : (token == REGISTER && before != LPAREN && before != COMMA) ? 6 : (token == LBRACE && before == RPAREN) ? 7 : 0);
   return token;
 }
 

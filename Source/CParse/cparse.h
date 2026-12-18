@@ -51,7 +51,8 @@ extern void cparse_pack(String *value);     /* swig4ada: notes a '#pragma pack',
 extern void cparse_asm_label(String *text);     /* swig4ada: notes the name which '__asm__ ("...")' gives the linker, for the name which it follows. */
 extern void cparse_pragma(String *text);    /* swig4ada: the same, of '_Pragma' and '__pragma'. */
 extern void cparse_attribute(String *text, int is_alignas);     /* swig4ada: notes '__attribute__ ((...))' and 'alignas (...)' (1), and one of '[[...]]' (2). */
-extern void cparse_token_seen(int is_class_key);                /* swig4ada: the scanner tells of each token (1 the keyword of a class, 2 'enum', 3 'typedef' or 'using', 4 ';', 5 ',', 6 a 'register' which begins a declaration). */
+extern void cparse_token_seen(int is_class_key);                /* swig4ada: the scanner tells of each token (1 the keyword of a class, 2 'enum', 3 'typedef' or 'using', 4 ';', 5 ',', 6 a 'register' which begins a declaration, 7 the brace of a function's body). */
+extern void cparse_atomic(void);                               /* swig4ada: the scanner tells of an '_Atomic' which is of a declaration, see 'parser.y'. */
 extern int cparse_qualifier(int is_const, int ahead);     /* swig4ada: the scanner tells of a qualifier beside the definition of a class or an enumeration, see 'parser.y'. */
 
 /* parser.y */

@@ -3310,6 +3310,21 @@ is
                Self.add_array_Bounds_to (new_Variable, doh_SwigType (swig_Type));
             end if;
 
+            --  A member which is an atomic structure ('_Atomic struct eight t;', which the parser notes on its node)
+            --  is aligned by GCC as the structure is not: the layout of its class is not followed (see
+            --  'layout_is_not_Followed' of 'c_Type'). An atomic number is as the number is. (Until 2026-12-18
+            --  nothing was noted of it, and the class failed its check of layout.)
+            --
+            if         get_Attribute (the_Node, "ada:atomic") /= null
+              and then not is_Pointer
+              and then new_Variable.my_Type.is_of_a_Class
+            then
+               new_Variable.is_Atomic := True;
+               warn (Layout,   "The member '" & Attribute (the_Node, "name") & "' of class '" & to_String (Self.current_c_Class.Name)
+                             & "' is an atomic structure ('_Atomic'), which C aligns otherwise than the structure, so the layout"
+                             & " of the class is not followed.");
+            end if;
+
             if Self.in_cpp_Mode
             then
                Self.current_c_Class.add_Component (new_Variable);
@@ -4399,6 +4414,10 @@ is
       then
          new_Variable.bit_Field := Integer (Value (integer_Value_of (Self, bit_Field)));
       end if;
+
+      new_Variable.is_Atomic :=          get_Attribute (the_Node, "ada:atomic") /= null     -- As the member handler notes it.
+                                and then SwigType_isPointer (the_swig_Type) = 0
+                                and then new_Variable.my_Type.is_of_a_Class;
 
       if Self.in_cpp_Mode     -- For the prune step, as the member handler notes it of a member which the core hands on.
       then

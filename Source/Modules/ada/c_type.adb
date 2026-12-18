@@ -2078,6 +2078,38 @@ is
 
 
 
+   function is_of_a_Class (Self : access Item) return Boolean
+   is
+      Each : c_Type.view := c_Type.view (Self);
+   begin
+      for Depth in 1 .. 64     -- A typedef, or an array: each leads to what it is made of.
+      loop
+         if Each = null
+         then
+            return False;
+
+         elsif Each.my.c_type_Kind = c_Class
+         then
+            return True;
+
+         elsif Each.my.c_type_Kind = Typedef
+         then
+            Each := Each.my.base_Type;
+
+         elsif Each.my.c_type_Kind = array_Type
+         then
+            Each := Each.my.element_Type;
+
+         else
+            return False;
+         end if;
+      end loop;
+
+      return False;
+   end is_of_a_Class;
+
+
+
    function size_is_not_Known (Self : access Item) return Boolean
    is
       Each : c_Type.view := c_Type.view (Self);
@@ -2126,13 +2158,17 @@ is
       --  A member of a type whose alignment a typedef states, and which is not worked out, or of an enumeration whose
       --  size is not known (an attribute packs it and a literal of it is not worked out, or the underlying type which
       --  it names is not known): where it is placed, or what follows it, is not known. (Until 2026-12-18 such an
-      --  enumeration was laid out as an 'int', and the structure failed its check of layout.)
+      --  enumeration was laid out as an 'int', and the structure failed its check of layout.) So it is with a member
+      --  which is an atomic structure ('_Atomic struct eight t;'), which GCC aligns as it does not align the
+      --  structure.
       --
       for i in 1 .. Self.my.component_Count
       loop
          if         Self.my.Components (i).my_Type /= null
            and then (        Self.my.Components (i).my_Type.alignment_is_not_Known
-                     or else Self.my.Components (i).my_Type.size_is_not_Known)
+                     or else Self.my.Components (i).my_Type.size_is_not_Known
+                     or else (         Self.my.Components (i).is_Atomic
+                              and then Self.my.Components (i).my_Type.is_of_a_Class))
          then
             return True;
          end if;

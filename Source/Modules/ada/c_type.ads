@@ -495,6 +495,10 @@ is
    --  such a typedef, a typedef of one or an array of one. A class with such a member is one whose layout is not
    --  followed.
 
+   function  is_of_a_Class                       (Self : access Item) return Boolean;
+   --
+   --  The type is a class, a typedef of one or an array of them.
+
    function  size_is_not_Known                   (Self : access Item) return Boolean;
    --
    --  The type is an enumeration whose size is not known ('enum_Size_is_Known'), a typedef of one or an array of

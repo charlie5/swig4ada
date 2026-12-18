@@ -217,6 +217,33 @@ is
    end note_the_Alignment_which_it_states;
 
 
+
+   procedure note_whether_it_is_Atomic
+   --
+   --  A typedef of an atomic structure ('typedef _Atomic struct eight atomic_eight;', which the parser notes on its
+   --  node) is aligned by GCC as the structure is not, where that is of 2, 4, 8 or 16 bytes. The size of a class is
+   --  not known here, so the alignment of the type is said to be not known, and a class with a member of it is one
+   --  whose layout is not followed. A typedef of an atomic number is as the number is. (Until 2026-12-18 nothing
+   --  was noted of it, and a structure with a member of such a type failed its check of layout.)
+   --
+   is
+      use type C.int;
+   begin
+      if         get_Attribute (the_Node, "ada:atomic") /= null
+        and then not was_Known
+        and then Self.swig_type_Map_of_c_type.contains (known_Name)
+        and then SwigType_ispointer (SwigType_Pointer (get_Attribute (the_Node, "type"))) = 0
+        and then SwigType_ispointer (SwigType_Pointer (get_Attribute (the_Node, "decl"))) = 0
+        and then Self.swig_type_Map_of_c_type.Element (known_Name).is_of_a_Class
+      then
+         Self.swig_type_Map_of_c_type.Element (known_Name).alignment_is_not_Known;
+
+         warn (Layout,   "The typedef '" & String'(+the_doh_type_Name) & "' is of an atomic structure ('_Atomic'), which C aligns"
+                       & " otherwise than the structure, so the layout of a class with a member of it is not followed.");
+      end if;
+   end note_whether_it_is_Atomic;
+
+
    procedure name_as_Chosen (the_Type : in c_Type.view)
    --
    --  Gives the type which this typedef makes the name which 'top' chose for it, where another type of the module
@@ -807,6 +834,7 @@ begin
    end if;
 
    note_the_Alignment_which_it_states;
+   note_whether_it_is_Atomic;
 
    unindent_Log;
    return SWIG_OK;

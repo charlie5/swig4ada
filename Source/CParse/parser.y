@@ -370,6 +370,19 @@ static int swig4ada_asm_name = 0;
 static int swig4ada_asm_ended = 0;
 static int swig4ada_register_seen = 0;
 
+/* swig4ada: '_Atomic', which the scanner passes over, changes how GCC aligns a structure: one of 2, 4, 8 or 16 bytes
+   is aligned as the number of that size is ('struct eight { char a [8]; };  struct h { char c;  _Atomic struct
+   eight t; };' is of 16 bytes, and of 9 with no '_Atomic'). The scanner tells of the word where it is of a
+   declaration ('cparse_atomic'; not of a parameter), and each name of that declaration is flagged "ada:atomic":
+   the Ada module does not follow the layout of a class with such a member which is a structure, or of a typedef
+   of one. 'swig4ada_atomic_seen' is 1 from the word, 2 once the semicolon of its declaration is read (one which
+   stands among the classes that were open at the word, 'swig4ada_atomic_depth', so that a member of a structure
+   with no name which the declaration defines does not take it), and 0 again at the token after that, or at the
+   brace which opens the body of a function. (Until 2026-12-18 nothing was noted of it, and a structure with such
+   a member failed its check of layout.) */
+static int swig4ada_atomic_seen = 0;
+static int swig4ada_atomic_depth = 0;
+
 static void swig4ada_forget_asm_labels(void) {
   int i;
   for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++) {
@@ -414,9 +427,13 @@ static void swig4ada_take_asm_labels(Node *first) {
       SetFlag(each, "ada:register");
     else if (swig4ada_asm_ended <= 1 && name < SWIG4ADA_TYPEDEF_NAMES && swig4ada_asm_own[name])
       Setattr(each, "ada:asm", swig4ada_asm_own[name]);
+    if (swig4ada_atomic_seen == 2)
+      SetFlag(each, "ada:atomic");
   }
   swig4ada_forget_asm_labels();
   swig4ada_register_seen = 0;
+  if (swig4ada_atomic_seen == 2)
+    swig4ada_atomic_seen = 0;
 }
 static Node *swig4ada_closed_class = 0;
 static int swig4ada_closed_enum = 0;
@@ -481,11 +498,23 @@ static int swig4ada_leading_aligned = 0;
 static int swig4ada_leading_unfollowed = 0;
 static List *swig4ada_open_bodies = 0;
 
+void cparse_atomic(void) {
+  swig4ada_atomic_seen = 1;
+  swig4ada_atomic_depth = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+}
+
 void cparse_token_seen(int is_class_key) {
-  /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef' or 'using', 4 is a semicolon, 5 a comma and 6 a 'register' which
-     begins a declaration. In 'enum class E' the keyword of a class is of the enumeration. */
+  /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef' or 'using', 4 is a semicolon, 5 a comma, 6 a 'register' which
+     begins a declaration and 7 the brace which opens the body of a function. In 'enum class E' the keyword of a
+     class is of the enumeration. */
   int of_an_enum = is_class_key == 2 || (is_class_key == 1 && swig4ada_after_enum_key);
   int open_classes = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+  if (is_class_key == 4) {
+    if (swig4ada_atomic_seen == 1 && open_classes == swig4ada_atomic_depth)
+      swig4ada_atomic_seen = 2;     /* See 'cparse_atomic'. */
+  } else if (swig4ada_atomic_seen == 2 || is_class_key == 7) {
+    swig4ada_atomic_seen = 0;
+  }
   if (is_class_key == 4) {
     if (swig4ada_asm_ended == 0)
       swig4ada_asm_ended = 1;     /* See 'cparse_asm_label'. */
@@ -6029,6 +6058,10 @@ cpp_opt_declarators :  SEMI { $$ = 0; }
                         Setattr($$,"decl",$declarator.type);
                         Setattr($$,"parms",$declarator.parms);
 			set_nextSibling($$, $c_decl_tail);
+			/* swig4ada: an atomic class which is defined where a member of a class declares it ('_Atomic struct
+			   { char a [8]; } t;'): the class which holds it is not followed (see 'cparse_atomic'). */
+			if (swig4ada_atomic_seen == 2 && swig4ada_open_bodies && Len(swig4ada_open_bodies))
+			  SetFlag(Getitem(swig4ada_open_bodies, Len(swig4ada_open_bodies) - 1), "ada:unfollowed");
 			swig4ada_take_asm_labels($$);     /* swig4ada */
                     }
                     ;
