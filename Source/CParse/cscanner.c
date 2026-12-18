@@ -1626,6 +1626,16 @@ num_common:
         return (SIZEOF);
 
       if (strcmp(yytext, "typedef") == 0) {
+        /* swig4ada: the typedef by which C declares 'wchar_t' ('typedef int wchar_t;', of the compiler's <stddef.h>)
+           is passed over. The name is a type of the language to this parser, in C too, so the declaration was one
+           of a type 'int wchar_t' and of no name: a syntax error, which ended the run, in every language. */
+        if (!cparse_cplusplus && Scanner_words_end_with(scan, "wchar_t")) {
+          int tok;
+          do {
+            tok = Scanner_token(scan);
+          } while (tok > 0 && tok != SWIG_TOKEN_SEMI);
+          return yylex();
+        }
         return (TYPEDEF);
       }
 

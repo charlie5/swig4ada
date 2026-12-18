@@ -22,6 +22,7 @@ extern int Scanner_token(Scanner *);
 extern String *Scanner_text(Scanner *);
 extern const char *Scanner_char_prefix(Scanner *);	/* swig4ada */
 extern int Scanner_peek(Scanner *);	/* swig4ada */
+extern int Scanner_words_end_with(Scanner *, const char *word);	/* swig4ada */
 extern void Scanner_skip_line(Scanner *);
 extern int Scanner_skip_balanced(Scanner *, int startchar, int endchar);
 extern String *Scanner_get_raw_text_balanced(Scanner *, int startchar, int endchar);

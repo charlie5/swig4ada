@@ -1665,6 +1665,58 @@ int Scanner_peek(Scanner *s) {
 }
 
 /* -----------------------------------------------------------------------------
+ * Scanner_words_end_with()
+ *
+ * swig4ada: whether what is yet to be read, up to the next ';', is words, blanks and
+ * comments alone, of which the last word is 'word'. Nothing is read, nor anything else
+ * of the scanner changed.
+ * ----------------------------------------------------------------------------- */
+
+int Scanner_words_end_with(Scanner *s, const char *word) {
+  long position;
+  char last[64];
+  int c, length = 0, in_a_word = 0, count = 0, found = 0;
+  if (!s->str)
+    return 0;
+  position = Tell(s->str);
+  last[0] = 0;
+  while (count++ < 1024) {
+    c = Getc(s->str);
+    if (c == ';') {
+      found = strcmp(last, word) == 0;
+      break;
+    }
+    if (c == '/') {
+      int next = Getc(s->str);
+      if (next == '/') {
+        do {
+          c = Getc(s->str);
+        } while (c != EOF && c != '\n');
+      } else if (next == '*') {
+        int before = 0;
+        while ((c = Getc(s->str)) != EOF && !(before == '*' && c == '/'))
+          before = c;
+      } else {
+        break;
+      }
+      in_a_word = 0;
+    } else if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+      in_a_word = 0;
+    } else if (c != EOF && (isalnum(c) || c == '_') && (in_a_word ? length : 0) < (int) sizeof(last) - 1) {
+      if (!in_a_word)
+        length = 0;
+      in_a_word = 1;
+      last[length++] = (char) c;
+      last[length] = 0;
+    } else {
+      break;		/* Anything else, a word which is too long, or the end of the text. */
+    }
+  }
+  Seek(s->str, position, SEEK_SET);
+  return found;
+}
+
+/* -----------------------------------------------------------------------------
  * Scanner_skip_line()
  *
  * Skips to the end of a line
