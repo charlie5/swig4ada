@@ -47,6 +47,8 @@ typedef struct {
    * true, each of which a header may test to choose a type.
    */
   int isunsigned;
+  /* swig4ada: op == EXPR_OP, of a '&&' or a '||': whether its second operand is one which C does not work out. */
+  int skips;
 } exprval;
 
 #define EXPR_TOP   1
@@ -70,8 +72,14 @@ static const char *errmsg = 0; /* Parsing error       */
 
 /* swig4ada: how many operands are being read which C does not work out: the second operand of a conditional whose
  * condition does not hold, and the third of one whose condition holds. A division by zero within one is no error,
- * as it is none to the compiler ('#if defined STEP ? COUNT / STEP : 0', where 'STEP' is not defined). */
+ * as it is none to the compiler ('#if defined STEP ? COUNT / STEP : 0', where 'STEP' is not defined). So it is with
+ * the second operand of a '&&' whose first is zero, and of a '||' whose first is not ('#if !defined STEP || COUNT /
+ * STEP > 2'): the operator is marked where it is put on the stack, above its first operand, which is worked out by
+ * then ('note_what_is_skipped'), and the operand is read until the operator is reduced. Upstream works both out,
+ * and refuses such a conditional with warning 202. */
 static int unevaluated = 0;
+
+static void note_what_is_skipped(void);
 
 /* Initialize the precedence table for various operators.  Low values have higher precedence */
 static void init_precedence(void) {
@@ -213,6 +221,8 @@ static int reduce_op(void) {
       sp -= 2;
       break;
     case SWIG_TOKEN_LAND:
+      if (stack[sp - 1].skips)
+        unevaluated--;		/* swig4ada: its second operand, which was not worked out, is read. */
       stack[sp - 2].value = a && b;
       stack[sp - 2].isunsigned = 0;
       sp -= 2;
@@ -223,6 +233,8 @@ static int reduce_op(void) {
       sp -= 2;
       break;
     case SWIG_TOKEN_LOR:
+      if (stack[sp - 1].skips)
+        unevaluated--;		/* swig4ada. */
       stack[sp - 2].value = a || b;
       stack[sp - 2].isunsigned = 0;
       sp -= 2;
@@ -383,6 +395,19 @@ static void reduce_conditional(void) {
 
 /* swig4ada: does each operator, and each conditional whose three operands are read, which is on the stack above
  * the bracket or the '?' that is open. Returns 0 on failure, 1 on success. */
+/* swig4ada: a binary operator has been put on the stack, at 'sp', above its first operand. Where it is a '&&' whose
+ * first operand is zero, or a '||' whose first is not, its second is one which C does not work out. */
+static void note_what_is_skipped(void) {
+  long op_token = stack[sp].value;
+  int first_is_a_number = (sp > 0) && (stack[sp - 1].op == EXPR_VALUE) && !stack[sp - 1].svalue;
+
+  stack[sp].skips =    first_is_a_number
+		    && (   (op_token == SWIG_TOKEN_LAND && stack[sp - 1].value == 0)
+			|| (op_token == SWIG_TOKEN_LOR  && stack[sp - 1].value != 0));
+  if (stack[sp].skips)
+    unevaluated++;
+}
+
 static int reduce_what_is_open(void) {
   while (sp > 0) {
     if (stack[sp - 1].op == EXPR_OP) {
@@ -574,6 +599,7 @@ int Preprocessor_expr(DOH *s, int *error) {
           sp++;
           stack[sp].op = EXPR_OP;
           stack[sp].value = token;
+          note_what_is_skipped();	/* swig4ada. */
           sp++;
           stack[sp].op = EXPR_TOP;
         } else {
@@ -600,6 +626,7 @@ int Preprocessor_expr(DOH *s, int *error) {
           sp++;
           stack[sp].op = EXPR_OP;
           stack[sp].value = token;
+          note_what_is_skipped();	/* swig4ada. */
           sp++;
           stack[sp].op = EXPR_TOP;
         }
