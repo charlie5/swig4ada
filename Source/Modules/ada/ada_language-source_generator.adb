@@ -703,6 +703,7 @@ is
                   type_Name     :        unbounded_String;
 
                   multi_dimensional : Boolean := False;
+                  laid_out_flat     : Boolean := False;     -- An array of several dimensions which is written as one of a single dimension.
                   flat_Length       : Natural := 0;
                   is_Displaced      : Boolean := False;     -- A packing of the class places the component where its type is not aligned.
 
@@ -940,7 +941,8 @@ is
 
                            multi_dimensional := True;
                         else
-                           flat_Length := 1;     -- Laid out as C has it, in an array of one dimension.
+                           laid_out_flat := True;
+                           flat_Length   := 1;     -- Laid out as C has it, in an array of one dimension.
 
                            for Bound of the_Component.array_Bounds
                            loop
@@ -997,6 +999,7 @@ is
                                          & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
 
                                  multi_dimensional := True;     -- Its bounds are those of its type.
+                                 laid_out_flat     := False;
                                  flat_Length       := 0;
                               end;
                            end if;
@@ -1028,11 +1031,20 @@ is
                      if multi_dimensional
                      then
                         multi_dimensional := False;
+                        laid_out_flat     := False;
 
-                     elsif flat_Length > 0
+                     elsif laid_out_flat
                      then
-                        append (the_Source, " (0 .." & Natural'Image (flat_Length - 1) & ")");
-                        flat_Length := 0;
+                        --  One of no elements is a flexible array member of several dimensions ('int rows [][3];', the last
+                        --  member of its structure), or has a dimension which could not be worked out: its range is written
+                        --  '1 .. 0', as that of such an array of one dimension is, below. (Until 2026-12-18 it was written
+                        --  with a bound for each dimension, 'swig.int_Array (1 .. 0,0 .. 2)', of a type which has one: the
+                        --  spec did not compile.)
+                        --
+                        append (the_Source, (if flat_Length = 0 then " (1 .. 0)"
+                                                                else " (0 .." & Natural'Image (flat_Length - 1) & ")"));
+                        laid_out_flat := False;
+                        flat_Length   := 0;
 
                      elsif not is_Empty (the_component.array_Bounds)
                      then
@@ -3584,6 +3596,22 @@ is
                       and then ada_Package.view (the_Element.resolved_Type.declaration_Package) = ada_Package.view (the_Package);
             end freezes_its_own_Type;
 
+
+            function has_its_Bounds_in_its_Type (the_Variable : in ada_Variable.view) return Boolean
+            --
+            --  True for an array of more than one dimension, which is of a type of its own that states its bounds
+            --  ('int grid [3][4];' is an 'array (interfaces.C.size_t range 0 .. 2, interfaces.C.size_t range 0 .. 3) of
+            --  aliased interfaces.c.int'): the array types of the binding are of one dimension. The first dimension
+            --  may have no length ('extern const unsigned char GifAsciiTable8x8 [][8];', of giflib), as C allows of
+            --  the first alone, and is then of every index. (Until 2026-12-18 such an array was written as the array
+            --  type of its elements with a bound for each dimension, 'swig.unsigned_char_Array (0 ..
+            --  interfaces.C.size_t'Last,0 .. 7)', which is of one dimension: the spec did not compile.)
+            --
+            is (         Natural (Length (the_Variable.array_Bounds)) > 1
+                and then the_Variable.my_Type.all in ada_Type.composite.an_array.item'Class
+                and then (for all Each in 1 .. Integer (Length (the_Variable.array_Bounds))
+                          => Element (the_Variable.array_Bounds, Each) >= (if Each = 1 then -1 else 0)));
+
          begin
             if         the_Variable.is_Constant
               and then the_Variable.Value /= ""
@@ -3649,16 +3677,18 @@ is
                end if;
 
 
-               if         Natural (Length (the_Variable.array_Bounds)) > 1
-                 and then the_Variable.my_Type.all in ada_Type.composite.an_array.item'Class
-                 and then (for all Bound of the_Variable.array_Bounds => Bound >= 0)
+               if has_its_Bounds_in_its_Type (the_Variable)
                then   -- An array of more than one dimension.
                   append (spec_Source, "array (");
 
                   for Each in 1 .. Integer (Length (the_Variable.array_Bounds))
                   loop
                      append (spec_Source,   (if Each > 1 then ", " else "")
-                                          & "interfaces.C.size_t range 0 .." & Natural'Image (Element (the_Variable.array_Bounds, Each)));
+                                          & "interfaces.C.size_t range 0 .. "
+                                          & (if Element (the_Variable.array_Bounds, Each) = -1
+                                             then "interfaces.C.size_t'Last"     -- The first, where C gives it no length.
+                                             else ada.Strings.fixed.Trim (Natural'Image (Element (the_Variable.array_Bounds, Each)),
+                                                                          ada.Strings.Left)));
                   end loop;
 
                   append (spec_Source,   ") of aliased "
@@ -3673,9 +3703,7 @@ is
                end if;
 
 
-               if         Natural (Length (the_Variable.array_Bounds)) > 1
-                 and then the_Variable.my_Type.all in ada_Type.composite.an_array.item'Class
-                 and then (for all Bound of the_Variable.array_Bounds => Bound >= 0)
+               if has_its_Bounds_in_its_Type (the_Variable)
                then
                   null;     -- Its bounds are in its type.
 
