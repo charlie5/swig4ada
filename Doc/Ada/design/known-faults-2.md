@@ -23,7 +23,6 @@ Each ends the run, in upstream too.
 - **A member which is a constant pointer to a member** (`struct Member { int Fixed::*const which; };`, with `-c++`) is a syntax error (`Syntax error in input(3)`), in upstream too. Found on 2026-12-18.
 - **A constant member function which returns a pointer to an array** (`struct A { int x [3][3];  int (*rows () const) [3]; };`) is a syntax error (`Syntax error in input(3)`): the parser does not take the qualifier within the brackets of the declarator. One which is not constant (`int (*rows ()) [3];`), and a function of no class, are read, and bound since 2026-12-18. Found that day.
 - **A trailing return type which names a class by its keyword, ahead of the body of its function** (`inline auto give () -> struct X { return the_x; }`, with `-c++`) is a syntax error (`Syntax error in input(1)`), in upstream too: `struct X {` is taken for the definition of a class. Without the keyword (`-> X {`) it is read. Found on 2026-12-18.
-- **A parameter of a function type whose name is in brackets** (`int cap_launcher_callback (cap_launch_t attr, int (callback_fn) (void *detail));`, of libcap) is taken for a function which takes a `callback_fn` and returns a function, in every language: the function is left out, with warning 861. (Until 2026-12-18 its wrapper function was written all the same, and did not compile, `'arg1' declared as function returning a function`: `wrapper-and-library-3.md`.) Without the brackets it is bound (`int callback (int, int)`), as a pointer to the function.
 
 ## 4. What a user of a binding lacks
 

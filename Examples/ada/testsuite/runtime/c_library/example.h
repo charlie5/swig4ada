@@ -1233,3 +1233,14 @@ typedef field_t   entry_t;
 static field_t                 field_made (int offset)     { struct field_rec made = { offset, "made" };       return made; }
 static entry_t                 entry_made (int offset)     { struct field_rec made = { offset, "entered" };    return made; }
 static const struct span_rec   span_made  (int from)       { struct span_rec  made = { from, from + 10 };      return made; }
+
+
+/* A parameter which is a function, with its name in brackets. The grammar reads the brackets with the name as a
+   function which takes a 'visit_fn', there being no telling a name from a type there, and the parameters which follow
+   then make a function which returns that function, which C has not: so the one identifier is the name. (Until
+   2026-12-18 the parameter was of that type, and the function was left out; and until earlier that day its wrapper
+   function was written all the same, and did not compile. Found by 'int cap_launcher_callback (cap_launch_t attr,
+   int (callback_fn) (void *detail));' of libcap.) */
+
+static int   visited (int start, int (visit_fn) (int value), int (*plain_fn) (int value))     { return start + visit_fn (4) + plain_fn (1); }
+static int   (bracketed) (int value)                                                           { return value + 1; }

@@ -1699,5 +1699,12 @@ begin
                                                  "and one which the function itself declares constant");
    end a_constant_Structure_by_Value;
 
+   --  A parameter which is a function, with its name in brackets ('int (visit_fn) (int value)'). (Until 2026-12-18
+   --  the parser took it for a function which takes a 'visit_fn' and returns a function, and what has one was left
+   --  out. Found by libcap.)
+   --
+   check (visited (100, Callbacks.thrice'Access, Callbacks.thrice'Access) = 115 and bracketed (1) = 2,
+                                                 "a parameter which is a function, with its name in brackets, is one which Ada gives a function");
+
    finish;
 end Tester;
