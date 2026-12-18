@@ -8341,6 +8341,13 @@ is
    --  the class holds what the tool sees cannot be copied. C++ then deletes it (of a class with a 'std::unique_ptr'),
    --  or cannot make it (of one with a container of them). It is left out, as its wrapper would not compile.
    --
+   --  The class is asked of as a base is, so that a constructor of it which is protected counts as one which can be
+   --  used: whether C++ can make the constructor is for what the class holds to say, and not for who may call it.
+   --  (Until 2026-12-18 it was asked of as it is passed by value: the copy constructor which an abstract class
+   --  declares protected and leaves to C++, 'Value (const Value&) = default;' of Exiv2, was left out as one of a
+   --  class which holds what cannot be copied, which it does not, and a class which is derived from it in Ada could
+   --  not copy its parent.)
+   --
    is
       the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Constructor, "parms"));
    begin
@@ -8349,7 +8356,7 @@ is
              and then next_Sibling (the_First) = null
              and then refers_to_its_Class (the_First, the_Class, by => "r.")
              and then ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") /= 1     -- No class of a library file.
-             and then class_Passing (the_Class) /= Unseen;
+             and then class_Passing (the_Class, as_a_Base => True) /= Unseen;
    end copies_what_cannot_be;
 
 
