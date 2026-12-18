@@ -14,6 +14,8 @@ with
      c_library.craft,
      c_library.fleet,
      c_library.guild_rec,
+     c_library.scope_t,
+     c_library.option_t,
      c_library.counted,
      c_library.either,
      c_library.padded,
@@ -1568,6 +1570,29 @@ begin
       check (part_types_count (the_Types (the_Types'First)'unchecked_Access, 3, part_type_array) = 2,
                                                                    "and the array type, which has another, is what a pointer to the enumeration points into");
    end a_Literal_with_the_Name_of_the_array_Type;
+
+   --  'scope_t' and 'option_t' are structures whose layout is not known, so each member is reached by a function. The
+   --  one which reaches 'options' gives a pointer to a pointer of an 'option_t', and the one which reaches 'parse' a
+   --  pointer to an 'option_parse', whose profile points to a 'scope_t': a ring of three packages, which the package
+   --  of 'option_parse' opens by a limited view of 'scope_t'. (Until 2026-12-18 each had the whole of the next, and
+   --  none of the three specs compiled.)
+   --
+   a_Ring_through_the_Functions_of_two_Structures :
+   declare
+      the_Scope  : c_library.scope_t .Pointer := c_library.scope_t .new_Item;
+      the_Option : c_library.option_t.Pointer := c_library.option_t.new_Item;
+   begin
+      c_library.scope_t .depth   (the_Scope) .all := 4;
+      c_library.scope_t .options (the_Scope) .all := the_Option;
+      c_library.option_t.weight  (the_Option).all := 7;
+      c_library.option_t.parse   (the_Option).all := callbacks.parse_it'Access;
+
+      check (scope_depth (the_Scope) = 11,       "the members of two structures of a ring of packages, whose layout is not known, are C's");
+      check (scope_parsed (the_Scope, 5) = 475,  "and a function of Ada whose profile points to both is called by C through a member of one");
+
+      c_library.option_t.delete (the_Option);
+      c_library.scope_t .delete (the_Scope);
+   end a_Ring_through_the_Functions_of_two_Structures;
 
    finish;
 end Tester;

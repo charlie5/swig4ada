@@ -3,6 +3,8 @@ with
      c_library.reader,
      c_library.craft,
      c_library.guild_rec,
+     c_library.scope_t,
+     c_library.option_t,
      c_library.ring_rec,
      c_library.Ring_ref,
      c_library.Pointers,
@@ -75,5 +77,15 @@ is
    --
    -- A function of the type 'Ring_count', whose first parameters point to a typedef of a pointer to that structure,
    -- and are addresses: it gives a hundred more than the sum of the tags of the structures which the first lists.
+
+
+   function parse_it (the_Scope  : access c_library.scope_t .Item;
+                      the_Option : access c_library.option_t.Item;
+                      Value      : in     int) return int
+     with Convention => C;
+   --
+   -- A function of the type 'option_parse', whose profile points to two structures of a ring of packages, each
+   -- through a limited view: it gives a hundred times the depth of the scope, ten times the weight of the option,
+   -- and the value.
 
 end Callbacks;

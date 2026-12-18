@@ -102,3 +102,38 @@ public:
   Twig_tip (int s) : sharpness (s) {}
   int scaled (const Twig& t) const   { return sharpness * t.tip (); }
 };
+
+
+/* A ring of packages which closes through the functions of two classes and a pointer to a function: 'Hive' has a
+   function which returns a 'Comb*', so needs the whole of its package; 'Comb' has one which returns a 'hive_visit', so
+   needs the whole of that one; and the profile of 'hive_visit' points to a 'Hive', of which its package so has a
+   limited view. (Until 2026-12-18 it had the whole of it: what a package depends on was followed through the members
+   of a class, and not through its functions, so each of the three had the whole of the next, and none compiled.
+   Found by libconfuse, in C, see 'runtime/c_library'.) */
+
+class Hive;
+class Comb;
+
+typedef int (*hive_visit) (Hive* hive, int by);
+
+class Hive {
+public:
+  int bees;
+  Hive () : bees (40) {}
+  Comb* comb ();
+};
+
+class Comb {
+public:
+  int cells;
+  Comb () : cells (6) {}
+  hive_visit visitor () const;
+};
+
+#ifndef SWIG
+static Comb the_comb;
+static int  bees_by (Hive* hive, int by)   { return hive->bees * by; }
+
+inline Comb*      Hive::comb ()            { return &the_comb; }
+inline hive_visit Comb::visitor () const   { return bees_by; }
+#endif

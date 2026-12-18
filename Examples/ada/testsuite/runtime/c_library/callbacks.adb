@@ -82,4 +82,16 @@ is
       return Sum;
    end ring_sum;
 
+
+
+   function parse_it (the_Scope  : access c_library.scope_t .Item;
+                      the_Option : access c_library.option_t.Item;
+                      Value      : in     int) return int
+   is
+   begin
+      return   100 * c_library.scope_t .depth  (c_library.scope_t .Pointer (the_Scope)) .all
+             +  10 * c_library.option_t.weight (c_library.option_t.Pointer (the_Option)).all
+             + Value;
+   end parse_it;
+
 end Callbacks;

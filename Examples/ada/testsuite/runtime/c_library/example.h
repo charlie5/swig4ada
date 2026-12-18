@@ -1121,3 +1121,28 @@ static int            part_types_count (const enum part_type *types, int n, enum
   for (i = 0; i < n; i++) if (types [i] == which) count++;
   return count;
 }
+
+
+/* A ring of packages which closes through the functions of two structures whose layout is not known, and a pointer to
+   a function. The members of such a structure are reached by functions: the one of 'scope_rec' which reaches 'options'
+   gives a pointer to a pointer of an 'option_rec', which a limited view does not show, and the one of 'option_rec'
+   which reaches 'parse' gives a pointer to an 'option_parse'. Each so needs the whole of the next, and the package of
+   'option_parse', whose profile points to a 'scope_rec', has a limited view of that one. (Until 2026-12-18 it had the
+   whole of it, as the functions of a package were not followed, and none of the three specs compiled: 'circular unit
+   dependency'. Found by libconfuse, whose 'cfg_t' and 'cfg_opt_t' each have a member which is a pointer to a function
+   that takes a 'va_list' or a 'FILE', neither of which the tool is shown.) */
+
+#ifndef SWIG
+typedef struct { double parts [3]; } hidden_part;     /* A type which the tool is not shown. */
+#endif
+
+typedef struct scope_rec  scope_t;
+typedef struct option_rec option_t;
+
+typedef int (*option_parse) (scope_t *scope, option_t *option, int value);
+
+struct scope_rec  { int depth;    option_t *options;    hidden_part hidden; };
+struct option_rec { int weight;   option_parse parse;   hidden_part hidden; };
+
+static int scope_parsed (scope_t *s, int value)   { return s->options->parse (s, s->options, value); }
+static int scope_depth  (const scope_t *s)        { return s->depth + s->options->weight; }

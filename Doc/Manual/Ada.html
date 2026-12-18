@@ -1367,6 +1367,13 @@ A member of such a structure which points to the typedef (<tt>Ref *list;</tt>) i
 So is a parameter or a result of such a profile which points to the typedef, or is a
 typedef of that pointer (<tt>typedef Ref *RefList;  typedef void (*Proc) (RefList, Ref *);</tt>
 is <tt>access procedure (arg_1 : in system.Address; arg_2 : in system.Address)</tt>).
+A profile which points to a class names it through a limited view likewise
+(<tt>arg_1 : access shapes.Hive.Item</tt>) where the package of that class needs the whole of
+the package of the pointer to the function, through its functions or those of a class which
+they lead to: <tt>typedef int (*visit_t) (Hive *);</tt>, where <tt>Hive</tt> has a function
+which returns a <tt>Comb *</tt>, and <tt>Comb</tt> one which returns a <tt>visit_t</tt>.
+So it is in C for two structures whose layout is not known, the members of which are
+reached by functions.
 </p>
 
 <div class="code"><pre>

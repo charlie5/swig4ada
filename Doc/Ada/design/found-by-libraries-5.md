@@ -1,4 +1,4 @@
-# Found by binding libraries (5): PoDoFo, snappy
+# Found by binding libraries (5): PoDoFo, snappy, and a sweep of the libraries of C
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-4.md`, which is full (PoDoFo was moved here from it on 2026-12-11). Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -58,3 +58,18 @@ Bound on 2026-12-18 (snappy 1.3.1), from its three headers of C++ and its header
 - What the case checks: a text is compressed and expanded in buffers of Ada, whose lengths are set through pointers (`RawCompress`, `RawUncompress`, `GetUncompressedLength`, `IsValidCompressedBuffer`); with options which are passed by value, a class of one member and two constructors whose levels are static functions; into a string of the library and out of it (`std::string*`); by the functions of C, which return an enumeration (`snappy_status`, each of whose three literals is returned); through a source and a sink of the library, classes with virtual functions of which Ada declares objects (`ByteArraySource`, `UncheckedByteArraySink`); and into a sink which Ada declares (`Tallying`, derived from the abstract `Sink`), to which C++ appends through its vtable, and whose other functions are those of C++. A macro whose value is worked out from three others has it (`SNAPPY_VERSION`).
 - The compiler agrees with the binding of each of its 62 functions (`./check_arguments`), of its six classes (`./check_calls`) and of the four which have virtual functions (`./check_vtables`).
 - `GetUncompressedLength (Source*, uint32_t*)` takes the length from the source which it reads: a source which is then expanded is another (the tester's own fault at first, and no fault of the binding).
+
+## A sweep of the libraries of C which are installed
+
+On 2026-12-18 a binding was generated to each of sixty-six libraries of C whose headers the machine has, with no tester: an interface file of the header alone (`%include <sys_types.i>`, `%include <stdint.i>`, the header in the `%{ %}` block and `%include`d), the wrapper compiled by GCC and the specs by GNAT. No interface file ignores or renames anything. It asks only that the tool ends, and that what it writes compiles; a run-time case of a library asks more.
+
+- Fifty-one compiled with nothing done (zstd, lz4, libsndfile, libarchive, libyaml, LMDB, bzip2, libmagic, libuuid, libjpeg, libtiff, libwebp, Opus, gdbm, FFTW, libusb, Ogg, Vorbis, cJSON, libudev, uchardet, liblzma, PortAudio, mpg123, libsamplerate, libssh2, ZeroMQ, libsodium, Argon2, libdeflate, libzip, Gumbo, Oniguruma, libidn2, libpsl, c-ares, popt, utf8proc, LAME, TwoLAME, SoXR, hidapi, libmodbus, METIS, libexif, libseccomp, keyutils, libpq, mpdecimal, libass and x264).
+- Four found a fault of the tool:
+  - giflib: a variable which is an array of several dimensions whose first has no length (`types-and-templates-3.md`).
+  - json-c: a literal of an enumeration which has the name of the array type of a type (`generated-output-2.md`).
+  - libconfuse: a ring of packages which closes through the functions of two structures and a pointer to a function (`generated-output-2.md`).
+  - MPFR, where the interface file has not `gmp.h`: the wrapper function of a function which takes by value a type that is not shown, and that is an array in truth, does not compile (`known-faults-2.md`, not fixed). With `gmp.h` shown the binding compiles.
+- The other eleven were no fault of the tool, and each is mended in the interface file or by an option:
+  - A macro which a header that is not shown defines: `JSON_INLINE` of jansson (`jansson_config.h`), `BROTLI_ENC_API` of Brotli (`brotli/port.h`), `LEVELDB_EXPORT` of LevelDB's `c.h` (`leveldb/export.h`), `DAV1D_API` of dav1d (`dav1d/common.h`), `UV_REQ_TYPE_PRIVATE` of libuv (`uv/unix.h`). Each is a syntax error, as the parser meets a name which it does not know ahead of a declaration.
+  - A macro of the platform which the tool does not define unless it is asked: `__x86_64__`, by which libnuma chooses the length of an array and libaio the order of its members. The check of layout of the wrapper said so for libnuma (`the Ada record of 'nodemask_t' has not the size of its class`), and libaio has an `#error`. With `-platform-macros` both compile.
+  - A macro of the C library which a header tests, and which the tool is not shown: `PTHREAD_BARRIER_SERIAL_THREAD` of `<pthread.h>`, by which libuv chooses between two declarations of `uv_barrier_t` (the check of layout said so: the record had not the size of its class); and the limits of `<limits.h>`, without which `luaconf.h` of Lua, `ffi.h` of libffi, `xxhash.h` and `lcms2.h` have an `#error` (`"int size not supported"`). `-platform-macros` defines those of the compiler (`__INT_MAX__`), and not those of the header (`INT_MAX`).

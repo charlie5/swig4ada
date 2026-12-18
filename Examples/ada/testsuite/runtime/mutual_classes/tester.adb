@@ -9,6 +9,9 @@ with
      mutual_classes.Frond_stem,
      mutual_classes.Twig,
      mutual_classes.Twig_tip,
+     mutual_classes.Hive,
+     mutual_classes.Comb,
+     mutual_classes.hive_visit,
 
      interfaces.C,
 
@@ -102,6 +105,23 @@ begin
              and then Twig_tip.scaled (the_Tip, the_Twig'unchecked_Access) = 15,
                                                                     "and so are a function and the class which follows it, where the function is the first of the two");
    end a_function_ahead_of_the_Class_which_it_is_named_as;
+
+   --  'Hive::comb' returns a 'Comb*', 'Comb::visitor' a 'hive_visit', and the profile of 'hive_visit' points to a
+   --  'Hive': a ring of three packages, which closes through two functions and a pointer to a function. The package
+   --  of 'hive_visit' opens it, by a limited view of 'Hive'. (Until 2026-12-18 each had the whole of the next, and
+   --  none of the three specs compiled.)
+   --
+   a_Ring_through_the_Functions_of_two_Classes :
+   declare
+      use type mutual_classes.hive_visit.Item;
+
+      the_Hive  : aliased  mutual_classes.Hive.Item       := mutual_classes.Hive.construct;
+      the_Comb  : constant mutual_classes.Comb.Pointer    := mutual_classes.Hive.comb (the_Hive);
+      the_Visit : constant mutual_classes.hive_visit.Item := mutual_classes.Comb.visitor (the_Comb.all);
+   begin
+      check (the_Comb.cells = 6 and the_Visit /= null,     "a ring of packages which closes through two functions and a pointer to a function is bound");
+      check (the_Visit (the_Hive'Access, 2) = 80,          "and the pointer to the function, whose profile points to the first class, is called");
+   end a_Ring_through_the_Functions_of_two_Classes;
 
    finish;
 end Tester;
