@@ -17,6 +17,11 @@ with
      hidden_names.depth,
      hidden_names.rate,
      hidden_names.Works,
+     hidden_names.token,
+     hidden_names.curtain_2,
+     hidden_names.hull,
+     hidden_names.Reed,
+     hidden_names.Loom,
      hidden_names.Piece,
      hidden_names.Pointers,
 
@@ -249,6 +254,55 @@ begin
       check (         Works.made (the_Works, 6).size  = 7
              and then Works.Piece_int (the_Works, 41) = 42,         "and with a structure and a member template of a class");
    end Templates_of_Functions_which_hide_a_Type;
+
+   --  An enumerator hides a structure of its name and its scope as a function does: both are bound, the structure as a
+   --  package of its own and the enumerator as a literal of its enumeration, and whichever of the two is declared
+   --  later is told apart from the other in Ada ('the_token', and 'curtain_2'). (Until 2026-12-18 the core gave the
+   --  later of the two no symbol, with warning 302: the enumeration lacked the literal, so that a value which C++
+   --  returned could be none of its type, or the structure was one which is declared and not defined.)
+   --
+   Enumerators_which_hide_a_Type :
+   declare
+      use type hidden_names.lexeme,
+               hidden_names.stage,
+               hidden_names.ember,
+               hidden_names.parts,
+               hidden_names.Loom.Frame;
+
+      the_Token   : aliased hidden_names.token    .Item := hidden_names.token.construct;
+      the_Curtain : aliased hidden_names.curtain_2.Item := (folds  => 0);
+      the_Hull    : aliased hidden_names.hull     .Item := (planks => 0);
+      the_Reed    : aliased hidden_names.Reed     .Item := (dents  => 0);
+      the_Loom    : aliased hidden_names.Loom     .Item := hidden_names.Loom.construct;
+   begin
+      check (         lexeme_of (the_Token'unchecked_Access) = hidden_names.the_token
+             and then as_number (hidden_names.the_token)     = 0
+             and then as_number (hidden_names.gap)           = 1,   "an enumerator which a structure of its name is declared ahead of is a literal of its enumeration, told apart from the package of the structure");
+
+      the_Token.length := 0;
+      check (         lexeme_of (the_Token'unchecked_Access)   = hidden_names.gap
+             and then token_of (hidden_names.the_token).length = 1
+             and then token_of (hidden_names.gap).length       = 0, "and the structure is given by a reference and returned by value, named with its keyword in the wrapper");
+
+      check (         stage_of (the_Curtain'unchecked_Access)            = hidden_names.curtain
+             and then hidden_names.stage'Enum_Rep (hidden_names.curtain) = 4,
+                                                                    "where the enumeration is declared ahead of the structure, the package of the structure is the one which is told apart");
+      the_Curtain.folds := 2;
+      check (stage_of (the_Curtain'unchecked_Access) = hidden_names.wings,
+                                                                    "and it is a structure of its members, which C++ reads");
+
+      check (         cooled (hidden_names.the_ember) = hidden_names.ash
+             and then cooled (hidden_names.ash)       = hidden_names.the_ember,
+                                                                    "an enumerator of the name of its own enumeration is a literal of it");
+
+      check (         fitted (the_Hull'unchecked_Access)                  = hidden_names.the_hull
+             and then hidden_names.parts'Enum_Rep (hidden_names.the_hull) = 2,
+                                                                    "so it is with a structure and an enumerator of a namespace");
+
+      check (         hidden_names.Loom.frame_of (the_Loom, the_Reed'unchecked_Access) = hidden_names.Loom.Reed
+             and then the_Loom.warps                                                   = 2,
+                                                                    "and with a structure and an enumerator of a class");
+   end Enumerators_which_hide_a_Type;
 
    finish;
 end Tester;

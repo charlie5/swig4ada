@@ -1591,3 +1591,30 @@ static void            ek_points_fill  (struct ek_points* p)                    
 static int             ek_points_value (const struct ek_points* p)                 { return p->c + *p->p + p->n; }
 static int             ek_steps_n      (const struct ek_steps* s)                  { return s->n; }
 static int             ek_more_size_of (int which)                                 { return which == 1 ? (int) sizeof (struct ek_points) : (int) sizeof (struct ek_steps); }
+
+
+/* An enumerator and a structure of one name are two declarations, as C keeps the names of tags apart ('struct
+   en_token' beside 'enum en_lexeme { en_token, en_gap };'): both are bound, the structure as a package of its own and
+   the enumerator as a literal of its enumeration, one of the two told apart from the other in Ada. (Until 2026-12-18
+   the core gave the later of the two no symbol, with warning 302: the enumeration lacked the literal, so that a value
+   which C returned could be none of its type, or the structure was one which is declared and not defined.) */
+struct en_token { int length; };                                                    /* The structure first, */
+enum   en_lexeme { en_token, en_gap };
+
+enum   en_stage { en_curtain = 4, en_wings };                                       /* the enumeration first, */
+struct en_curtain { int folds; };
+
+enum   en_ember { en_ember, en_ash };                                               /* an enumerator of the name of its own enumeration, */
+
+union  en_both { int i;   float f; };                                               /* and a union. */
+enum   en_picks { en_both = 3, en_neither };
+
+enum   en_more { en_more_first = en_token + 10, en_more_second = en_curtain * 2 };  /* Such an enumerator is a value still. */
+#define EN_COUNT (en_gap + 1)
+
+static enum en_lexeme  en_lexeme_of (const struct en_token* t)           { return t->length ? en_token : en_gap; }
+static struct en_token en_token_of  (enum en_lexeme l)                   { struct en_token t;   t.length = l == en_token ? 1 : 0;   return t; }
+static enum en_stage   en_stage_of  (const struct en_curtain* c)         { return c->folds ? en_wings : en_curtain; }
+static enum en_ember   en_cooled    (enum en_ember e)                    { return e == en_ember ? en_ash : en_ember; }
+static int             en_pick      (enum en_picks p)                    { union en_both b;   b.i = 41;   return p == en_both ? b.i : -1; }
+static int             en_number    (int which)                          { return which == 1 ? (int) en_more_first : which == 2 ? (int) en_more_second : EN_COUNT; }

@@ -224,3 +224,47 @@ struct Works                                                                    
 
   int bias = 1;
 };
+
+
+// An enumerator hides a structure of its name and its scope as a function or a variable does ('struct token' beside
+// 'enum lexeme { token, gap };'): both are bound, the structure as a package of its own and the enumerator as a literal
+// of its enumeration, one of the two told apart from the other in Ada. (Until 2026-12-18 the core gave the later of
+// the two no symbol, with warning 302: the enumeration lacked the literal, so that a value which C++ returned could
+// be none of its type, or the structure was one which is declared and not defined.)
+struct token { int length;   token () : length (3) {} };                                 // The structure first,
+
+enum lexeme { token, gap };
+
+inline lexeme       lexeme_of (const struct token& t)    { return t.length ? token : gap; }
+inline struct token token_of  (lexeme l)                 { struct token t;   t.length = l == token ? 1 : 0;   return t; }
+inline int          as_number (lexeme l)                 { return (int) l; }
+
+enum stage { curtain = 4, wings };                                                       // the enumeration first,
+
+struct curtain { int folds; };
+
+inline stage        stage_of (const struct curtain& c)   { return c.folds ? wings : curtain; }
+
+enum ember { ember, ash };                                                               // an enumerator of the name of its own enumeration,
+
+inline enum ember   cooled (enum ember e)                { return e == ember ? ash : ember; }
+
+namespace craft                                                                          // a structure of a namespace,
+{
+  struct hull { int planks; };
+
+  enum parts { hull = 2, mast };
+
+  inline parts fitted (const struct hull& h)             { return h.planks ? mast : hull; }
+}
+
+struct Loom                                                                              // and one of a class.
+{
+  struct Reed { int dents; };
+
+  enum Frame { Reed, Beam };
+
+  Frame frame_of (const struct Reed& r) const            { return r.dents ? Beam : Reed; }
+
+  int warps = 2;
+};

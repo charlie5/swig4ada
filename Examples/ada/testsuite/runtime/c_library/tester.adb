@@ -52,6 +52,8 @@ with
      c_library.al_loose,
      c_library.am_eight,
      c_library.am_holds,
+     c_library.en_token,
+     c_library.en_curtain_2,
      c_library.ek_points,
      c_library.ek_steps,
      c_library.am_typed,
@@ -2084,6 +2086,33 @@ begin
       check (    ek_steps.Item'Object_Size / 8 = Integer (ek_more_size_of (2)) and ek_more_size_of (2) = 24
              and ek_steps_n (the_Steps'unchecked_Access) = 9,        "so is one with pointers to functions which are passed such an enumeration");
    end Objects_of_an_Enumeration_of_no_known_Size;
+
+   --  An enumerator and a structure of one name are two declarations, as C keeps the names of tags apart: both are
+   --  bound, the structure as a package of its own and the enumerator as a literal of its enumeration, and whichever
+   --  of the two is declared later is told apart from the other in Ada ('the_en_token', and 'en_curtain_2'). (Until
+   --  2026-12-18 the core gave the later of the two no symbol, with warning 302: the enumeration lacked the literal,
+   --  so that a value which C returned could be none of its type, or the structure was one which is declared and
+   --  not defined.)
+   --
+   Enumerators_of_the_Name_of_a_Structure :
+   declare
+      the_Token   : aliased en_token    .Item := (length => 3);
+      the_Curtain : aliased en_curtain_2.Item := (folds  => 0);
+   begin
+      check (    en_lexeme_of (the_Token'unchecked_Access) = the_en_token
+             and en_token_of (the_en_token).length = 1
+             and en_token_of (en_gap).length       = 0,              "an enumerator which a structure of its name is declared ahead of is a literal of its enumeration, told apart from the package of the structure");
+      check (    en_stage_of (the_Curtain'unchecked_Access) = en_curtain
+             and en_stage'Enum_Rep (en_curtain)             = 4,     "where the enumeration is declared ahead of the structure, the package of the structure is the one which is told apart");
+      check (    en_cooled (the_en_ember) = en_ash
+             and en_cooled (en_ash)       = the_en_ember,            "an enumerator of the name of its own enumeration is a literal of it");
+      check (    en_pick (the_en_both) = 41
+             and en_pick (en_neither)  = -1,                         "so it is with a union and an enumerator of its name");
+      check (    en_more'Enum_Rep (en_more_first)  = 10 and en_number (1) = 10
+             and en_more'Enum_Rep (en_more_second) =  8 and en_number (2) =  8
+             and EN_COUNT                          =  2 and en_number (3) =  2,
+                                                                     "and such an enumerator is the value which it was in what names it");
+   end Enumerators_of_the_Name_of_a_Structure;
 
    finish;
 end Tester;

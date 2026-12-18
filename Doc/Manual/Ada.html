@@ -1711,9 +1711,12 @@ A program which has a use clause for both <tt>shapes</tt> and <tt>shapes.Binding
 sees neither the package nor the function by its name alone, as Ada then hides both:
 it names each from its package (<tt>shapes.stat.Item</tt>,
 <tt>shapes.Binding.stat (...)</tt>).
+An enumerator which has the name of a class (<tt>struct thing</tt> beside <tt>enum kinds
+{ thing, other };</tt>) is a literal of its enumeration, and the class a package: the later
+of the two is told apart from the other, the literal by a prefix (<tt>the_thing</tt>) and
+the package by a suffix (<tt>thing_2</tt>).
 (SWIG keeps the first of two such declarations and leaves the second out, with warning
-302, as each of its other languages has one name space; the Ada module binds both.
-An enumerator which has the name of a structure is still left out so.)
+302, as each of its other languages has one name space; the Ada module binds both.)
 </p>
 
 <p>
