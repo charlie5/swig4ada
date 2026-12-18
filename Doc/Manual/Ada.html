@@ -1310,6 +1310,9 @@ which C takes as <tt>float (*m) [4]</tt>) is <tt>m : in swig.Pointers.float_Poin
 and is given <tt>the_Matrix (0, 0)'Access</tt> of an array of Ada of convention C with
 aliased elements. So is a reference to an array, what a function which gives a row
 returns, and a member which is such a pointer.
+A member function which gives a row may be constant
+(<tt>const int (*last () const) [3];</tt>, whose qualifier stands within the brackets of
+its declarator).
 </p>
 
 <p>

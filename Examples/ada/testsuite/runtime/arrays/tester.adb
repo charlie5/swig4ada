@@ -3,6 +3,7 @@ with
      arrays.Vec3,
      arrays.Grid,
      arrays.Board,
+     arrays.Rowed,
      arrays.Tail,
 
      swig.Pointers,
@@ -225,6 +226,21 @@ begin
                                                                     "and its members ahead of the array");
       tail_freed (the_Tail);
    end arrays_of_several_Dimensions;
+
+   constant_Functions_within_the_Brackets_of_a_Declarator :
+   declare
+      the_Rowed : aliased Rowed.Item := Rowed.construct;
+   begin
+      --  A member function which is constant and returns a pointer to an array, or to a function, has its qualifier
+      --  within the brackets of its declarator ('const int (*last () const) [3]'). (Until 2026-12-18 it was a syntax
+      --  error, which ended the run.)
+      --
+      check (         Rowed.last (the_Rowed).all             = 10
+             and then rowed_at (Rowed.last (the_Rowed), 2)   = 12,  "a constant member function which returns a pointer to an array gives the first of its row");
+      check (         rowed_call (Rowed.chosen (the_Rowed, 1), 5) = 10
+             and then rowed_call (Rowed.chosen (the_Rowed, 0), 5) = 15,
+                                                                    "and one which returns a pointer to a function gives the function");
+   end constant_Functions_within_the_Brackets_of_a_Declarator;
 
    finish;
 end Tester;

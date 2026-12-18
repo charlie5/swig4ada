@@ -105,3 +105,24 @@ inline Tail*  tail_made    (int count)                        { Tail* t = (Tail*
                                                                 return t; }
 inline int    tail_at      (const Tail* t, int i, int j)      { return t->rows [i][j]; }
 inline void   tail_freed   (Tail* t)                          { ::operator delete (t); }
+
+
+/* A member function which is constant and returns a pointer to an array, or to a function: its qualifier stands
+   within the brackets of the declarator ('const int (*last () const) [3]'). (Until 2026-12-18 it was a syntax error,
+   which ended the run, in upstream too: the parser had a qualifier after the whole of a declarator alone.) */
+
+struct Rowed
+{
+  int cells [2][3];
+
+  Rowed ()   { for (int i = 0; i < 2; i++) for (int j = 0; j < 3; j++) cells [i][j] = 10 * i + j; }
+
+  const int (*last () const) [3]                { return cells + 1; }
+  int       (*chosen (int which) const) (int)   { return which ? &twice : &thrice; }
+
+  static int twice  (int v)   { return 2 * v; }
+  static int thrice (int v)   { return 3 * v; }
+};
+
+inline int rowed_at   (const int (*row) [3], int j)   { return (*row) [j]; }
+inline int rowed_call (int (*f) (int), int v)         { return f (v); }
