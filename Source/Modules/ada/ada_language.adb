@@ -1074,6 +1074,45 @@ is
 
 
 
+   function is_an_Array_of_Constants (the_swig_Type : in SwigType_Pointer;
+                                      the_Node      : in Node_Pointer) return Boolean
+   --
+   --  An array of constants is constant too ('const char name [8]', which swig writes 'a(8).q(const).char'): what is
+   --  left of its type once its dimensions are taken off is constant, as written or through a typedef. (Until
+   --  2026-11-28 the qualifier was sought anywhere in the text of the type, so an array of pointers to functions
+   --  which return a constant, 'const int (*fns [2]) (int)', whose elements are not constant, was taken for one.)
+   --
+   --  So is an array which 'constexpr' declares ('constexpr int steps [3] = {1, 2, 3};'), whose type has no qualifier:
+   --  the node tells it. (Until 2026-12-18 such an array was not taken for one, and was left out, with a warning.)
+   --
+   --  It is asked of a variable and of a static member of a class alike.
+   --
+   is
+      use type C.int;
+
+      Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (the_swig_Type)));
+      Unused :          SwigType_Pointer with Unreferenced;
+   begin
+      if SwigType_isArray (Pad) = 0
+      then
+         return False;
+      end if;
+
+      if ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0
+      then
+         return True;
+      end if;
+
+      while SwigType_isArray (Pad) /= 0
+      loop
+         Unused := SwigType_del_array (Pad);
+      end loop;
+
+      return SwigType_isConst (Pad) /= 0;
+   end is_an_Array_of_Constants;
+
+
+
    overriding
    function globalVariableHandler (Self : access Item;
                                    N    : in     Node_Pointer) return C.int
@@ -1094,31 +1133,7 @@ is
       type_Text     : constant String  := +DOH_Pointer (the_swig_Type);
       Storage       : constant String  :=  Attribute (the_Node, "storage");
 
-      function is_an_Array_of_Constants return Boolean
-      --
-      --  An array of constants is constant too ('const char name [8]', which swig writes 'a(8).q(const).char'): what is
-      --  left of its type once its dimensions are taken off is constant, as written or through a typedef. (Until
-      --  2026-11-28 the qualifier was sought anywhere in the text of the type, so an array of pointers to functions
-      --  which return a constant, 'const int (*fns [2]) (int)', whose elements are not constant, was taken for one.)
-      --
-      is
-         Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (the_swig_Type)));
-         Unused :          SwigType_Pointer with Unreferenced;
-      begin
-         if SwigType_isArray (Pad) = 0
-         then
-            return False;
-         end if;
-
-         while SwigType_isArray (Pad) /= 0
-         loop
-            Unused := SwigType_del_array (Pad);
-         end loop;
-
-         return SwigType_isConst (Pad) /= 0;
-      end is_an_Array_of_Constants;
-
-      is_constant_Array : constant Boolean := is_an_Array_of_Constants;
+      is_constant_Array : constant Boolean := is_an_Array_of_Constants (the_swig_Type, the_Node);
 
       has_no_Symbol : constant Boolean :=         ada.Strings.fixed.Index (Storage, "static") /= 0
                                           or else (         Self.in_cpp_Mode
@@ -3480,6 +3495,9 @@ is
 
          new_Variable  : constant c_Variable.view  := c_Variable.new_c_Variable (Name    => variable_Name,
                                                                                  of_Type => null);
+
+         is_constant_Array   : constant Boolean := is_an_Array_of_Constants (the_swig_Type, the_Node);     -- As it is written, with its qualifiers.
+         is_a_standard_Array :          Boolean := False;                                        -- A 'std::array', which is bound as its array.
       begin
          new_Variable.is_Static        := True;
          new_Variable.is_class_Pointer := SwigType_isPointer   (the_swig_Type) /= 0;
@@ -3498,7 +3516,8 @@ is
          begin
             if as_an_Array /= null
             then
-               the_swig_Type := as_an_Array;
+               the_swig_Type       := as_an_Array;
+               is_a_standard_Array := True;
             end if;
          end;
 
@@ -3562,6 +3581,36 @@ is
             new_Variable.Value           := +as_Ada_string_Text (Attribute (the_Node, "stringval"));
             new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
          end if;
+
+         --  A constant member which is an array, and has its value in its class ('static constexpr int steps [3] = {1,
+         --  2, 3};'), is given that value where each element is worked out, as an array which is declared in no class
+         --  is (see 'globalVariableHandler' and 'array_Aggregate'): one of C, a 'std::array', and one which a typedef
+         --  of an array declares. (Until 2026-12-18 it was imported by its symbol, which C++ gives such a member only
+         --  where something uses it, so that a binding which read one might not link; and one of no given length,
+         --  'static constexpr char name [] = "abc";', had no bounds.)
+         --
+         declare
+            use type c_Type.view,
+                     c_Type.a_c_type_Kind;
+
+            is_of_an_array_Typedef : constant Boolean :=          new_Variable.array_Bounds.is_Empty
+                                                         and then new_Variable.my_Type /= null
+                                                         and then new_Variable.my_Type.ultimate_base_Type.c_type_Kind = c_Type.array_Type;
+         begin
+            if         value_Text /= ""
+              and then (        is_constant_Array
+                        or else (is_Constant and then (is_a_standard_Array or else is_of_an_array_Typedef)))
+              and then (        not new_Variable.array_Bounds.is_Empty
+                        or else is_of_an_array_Typedef)
+            then
+               new_Variable.Value := +array_Aggregate (Self, the_Node, new_Variable);
+
+               if new_Variable.Value /= ""
+               then
+                  new_Variable.value_Kind := c_Variable.an_Aggregate;
+               end if;
+            end if;
+         end;
 
          if         new_Variable.Value = ""
            and then not new_Variable.is_empty_String
