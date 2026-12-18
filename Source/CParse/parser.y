@@ -7684,6 +7684,19 @@ direct_declarator : idcolon {
 		    }
 		    $$.type = $pointer;
                   }
+                  /* swig4ada: a member function which is qualified, and returns a pointer to an array or to a function,
+                     so that its qualifier stands within the brackets of the declarator ('int (*rows () const) [3];').
+                     Upstream has the qualifier after the whole of a declarator alone: this was a syntax error. The
+                     qualifier is put on the function, as it is after a declarator ('q(const).f().p.a(3).'). */
+                  | LPAREN pointer direct_declarator[in] type_qualifier RPAREN {
+		    $$ = $in;
+		    if ($$.type) {
+		      SwigType_push($$.type,$type_qualifier);
+		      SwigType_push($pointer,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = $pointer;
+                  }
                   | LPAREN AND direct_declarator[in] RPAREN {
                     $$ = $in;
 		    if (!$$.type) {
