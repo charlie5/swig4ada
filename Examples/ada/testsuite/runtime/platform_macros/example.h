@@ -200,3 +200,24 @@ inline unsigned long long  limit_ullong      ()   { return ULLONG_MAX; }
 inline long long           limit_int64_least ()   { return INT64_MIN; }
 inline unsigned long long  limit_size        ()   { return SIZE_MAX; }
 inline unsigned long long  limit_address     ()   { return UINTPTR_MAX; }
+
+
+/* Whether the implementation is a hosted one ('__STDC_HOSTED__', of the standard), by which the compiler's own
+   <stdint.h> chooses between that of the C library, which it names by '#include_next', and a file of its own. (Until
+   2026-12-18 the tool did not define the macro: with the compiler's folder in the search path, the <stdint.h> of the
+   library was not read, nor what that includes.) */
+
+#if __STDC_HOSTED__
+#define SYSTEM_IS_HOSTED    1
+#else
+#define SYSTEM_IS_HOSTED    0
+#endif
+
+#ifdef __STDC_HOSTED__
+#define HOSTED_IS_TOLD      1
+#else
+#define HOSTED_IS_TOLD      0
+#endif
+
+inline int compiled_system_is_hosted ()     { return SYSTEM_IS_HOSTED; }
+inline int compiled_hosted_is_told   ()     { return HOSTED_IS_TOLD; }

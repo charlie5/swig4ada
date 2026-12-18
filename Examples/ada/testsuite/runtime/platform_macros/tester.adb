@@ -121,5 +121,15 @@ begin
                                                                              "as are those of '<stdint.h>'");
    end the_Limits_of_the_two_Headers;
 
+   whether_the_Implementation_is_hosted :
+   begin
+      --  '__STDC_HOSTED__', of the standard, by which the compiler's own <stdint.h> chooses between that of the C
+      --  library and a file of its own. (Until 2026-12-18 the tool did not define it.)
+      --
+      check (         SYSTEM_IS_HOSTED = compiled_system_is_hosted
+             and then HOSTED_IS_TOLD   = compiled_hosted_is_told
+             and then HOSTED_IS_TOLD   = 1,                                  "whether the implementation is a hosted one is told as the compiler tells it");
+   end whether_the_Implementation_is_hosted;
+
    finish;
 end Tester;

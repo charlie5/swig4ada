@@ -254,8 +254,10 @@ by the names of <tt>&lt;limits.h&gt;</tt> and <tt>&lt;stdint.h&gt;</tt> too
 which the named types are (<tt>__SIZE_TYPE__</tt>, <tt>__INT64_TYPE__</tt>), whether a
 character has a sign, the model of the numbers (<tt>__LP64__</tt>), the order of the bytes
 (<tt>__BYTE_ORDER__</tt>, <tt>__ORDER_LITTLE_ENDIAN__</tt>), the processor
-(<tt>__x86_64__</tt>, <tt>__aarch64__</tt>) and the system (<tt>__linux__</tt>,
-<tt>__unix__</tt>, <tt>__APPLE__</tt>, <tt>_WIN32</tt>).
+(<tt>__x86_64__</tt>, <tt>__aarch64__</tt>), the system (<tt>__linux__</tt>,
+<tt>__unix__</tt>, <tt>__APPLE__</tt>, <tt>_WIN32</tt>), and whether the implementation is
+a hosted one (<tt>__STDC_HOSTED__</tt>, by which the compiler's own
+<tt>&lt;stdint.h&gt;</tt> reads that of the C library).
 The macros of the compiler itself are not defined (<tt>__GNUC__</tt>), as a header which
 is told that GCC compiles it takes to extensions which SWIG does not read; an interface
 file which needs one defines it.
