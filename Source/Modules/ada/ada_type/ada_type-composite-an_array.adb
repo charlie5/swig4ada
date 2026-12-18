@@ -29,6 +29,7 @@ is
    begin
       return the_Item : constant View := new Item' (declaration_Package          => declaration_Package,
                                                     Name                         => Name,
+                                                    array_Type                   => null,
                                                     element_Type                 => element_Type,
                                                     array_dimension_Count        => the_array_dimension_upper_Bounds'Length,
                                                     array_Dimensions_upper_Bound => <>,

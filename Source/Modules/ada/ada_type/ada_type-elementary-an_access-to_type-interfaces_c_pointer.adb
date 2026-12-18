@@ -11,6 +11,7 @@ is
    begin
       return new ada_Type.elementary.an_access.to_type.interfaces_c_pointer.item'(declaration_Package   => declaration_Package,
                                                                                   Name                  => Name,
+                                                                                  array_Type            => null,
                                                                                   accessed_Type         => accessed_Type,
                                                                                   associated_array_Type => <>);
    end new_Item;

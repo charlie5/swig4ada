@@ -21,6 +21,22 @@ is
 
 
 
+   procedure array_Type_is (Self : access Item'Class;   Now : in ada_Type.view)
+   is
+   begin
+      Self.array_Type := Now;
+   end array_Type_is;
+
+
+
+   function array_Type (Self : access Item'Class) return ada_Type.view
+   is
+   begin
+      return Self.array_Type;
+   end array_Type;
+
+
+
    function Name (Self : access Item) return unbounded_String
    is
    begin

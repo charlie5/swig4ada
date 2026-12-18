@@ -13,6 +13,7 @@ is
    begin
       return new ada_Type.elementary.an_access.to_subProgram.item'(declaration_Package => declaration_Package,
                                                                    Name                => Name,
+                                                                   array_Type          => null,
                                                                    accessed_subProgram => accessed_subProgram);
    end new_Item;
 

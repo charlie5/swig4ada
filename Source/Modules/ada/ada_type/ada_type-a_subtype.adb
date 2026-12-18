@@ -16,6 +16,7 @@ is
    begin
       return Item' (declaration_package => declaration_Package,
                     name                => Name,
+                    array_Type          => null,
                     base_type           => base_Type,
                     renames_its_Literals => False,
                     stated_Alignment     => 0);

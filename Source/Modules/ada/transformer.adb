@@ -271,6 +271,40 @@ is
 
 
 
+      function array_Name_of (the_element_Type : in ada_Type.view;   the_Package : in ada_Package.view) return unbounded_String
+      --
+      --  The name of the array type of a type: that of the type, with '_array'. An enumeration of the module may have a
+      --  literal of that name ('enum json_type { json_type_null, json_type_array, json_type_string };', of json-c,
+      --  whose own literal has it), which is declared in the package of its enumeration as the array type is: the
+      --  array type is then suffixed, as a later type of a name which is taken is. The literals are sought in the
+      --  model of C, as the enumeration which has one may be declared later than the type. (Until 2026-12-18 both had
+      --  the name, and the spec did not compile.)
+      --
+      is
+         use ada.Characters.handling;
+         use type c_Type.a_c_type_Kind;
+
+         Name : constant unbounded_String := the_element_Type.Name & "_array";
+      begin
+         for Each of From.new_c_Types
+         loop
+            if Each.c_type_Kind = c_Type.Enum
+            then
+               for each_Literal of Each.Literals
+               loop
+                  if to_Lower (to_String (to_ada_Identifier (each_Literal.Name))) = to_Lower (to_String (Name))
+                  then
+                     return unique_type_Name (the_Package, Name & "_2");
+                  end if;
+               end loop;
+            end if;
+         end loop;
+
+         return Name;
+      end array_Name_of;
+
+
+
       package name_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => String,
                                                                       Element_type    => String,
                                                                       Hash            => ada.Strings.Hash,
@@ -1575,12 +1609,14 @@ is
                                       :=        the_element_Type.declaration_Package.is_Core
                                          or not From.new_c_Declarations.Contains (c_Declarable.view (the_c_Type.element_Type));
 
+                                    its_Package : constant ada_Package.view
+                                      := (if in_the_top_Package then Result.Package_top
+                                                                else ada_Package.view (the_element_Type.declaration_Package));
+
                                     array_Name : constant unbounded_String
                                       := (if the_c_Type.Name = the_c_Type.element_Type.Name & "[]"
-                                          then the_element_Type.Name & "_array"
-                                          else unique_type_Name ((if in_the_top_Package then Result.Package_top
-                                                                                        else ada_Package.view (the_element_Type.declaration_Package)),
-                                                                 to_ada_Identifier (the_c_Type.bound_Name)));
+                                          then array_Name_of    (the_element_Type, its_Package)
+                                          else unique_type_Name (its_Package, to_ada_Identifier (the_c_Type.bound_Name)));
                                  begin
                                  if in_the_top_Package
                                  then
@@ -1593,6 +1629,14 @@ is
                                                                                            array_Name,
                                                                                            the_array_dimension_upper_Bounds => the_ada_array_Bounds,
                                                                                            element_type                     => the_element_Type);
+                                 end if;
+
+                                 --  The array type of a type is noted on that type, so that what names it has its name
+                                 --  from the model (the pointers to the type, which are instantiated with it).
+                                 --
+                                 if the_c_Type.Name = the_c_Type.element_Type.Name & "[]"
+                                 then
+                                    the_element_Type.array_Type_is (ada_Type.view (new_ada_Array));
                                  end if;
                                  end;
                               end if;

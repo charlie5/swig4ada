@@ -2133,6 +2133,21 @@ is
                   accessed_Type      : constant ada_Type.view   :=  ic_Pointer_view (Self.base_Type).accessed_Type;
                   accessed_type_Name : constant String          := +accessed_Type.qualified_Name;
                   resolved_Type      : constant ada_Type.view   :=  accessed_Type.resolved_Type;
+
+                  --  The array type of the accessed type is the one which the model notes for it, where it notes one:
+                  --  its name is that of the type with '_Array', but where a literal of an enumeration has that name
+                  --  ('enum json_type { ..., json_type_array, ... };', of json-c, whose array type is
+                  --  'json_type_array_2'). (Until 2026-12-18 the name was always made here, from that of the type, and
+                  --  the pointers of such a type named the literal.) Where the two are one name it is written as it
+                  --  always was, so that the specs of a binding which is made again do not differ by case.
+                  --
+                  usual_array_Name   : constant String          := accessed_type_Name & "_Array";
+                  element_array_Name : constant String
+                    := (if         accessed_Type.array_Type /= null
+                          and then    ada.Characters.handling.to_Lower (+accessed_Type.array_Type.qualified_Name)
+                                   /= ada.Characters.handling.to_Lower (usual_array_Name)
+                        then +accessed_Type.array_Type.qualified_Name
+                        else usual_array_Name);
                   default_Terminator :          unbounded_String;
                   is_Abstract        :          Boolean := False;
                   is_Limited         :          Boolean := False;
@@ -2195,7 +2210,7 @@ is
                      return
                          "   package " & instantiation_Name & " is new interfaces.c.Pointers (Index              => interfaces.c.size_t,"              & NL
                        & "                                                                    Element            => " & accessed_type_Name & ","       & NL
-                       & "                                                                    element_Array      => " & accessed_type_Name & "_Array," & NL
+                       & "                                                                    element_Array      => " & element_array_Name & ","       & NL
                        & "                                                                    default_Terminator => " & (+default_Terminator) & ");"   & NL
                        & NL
                        & "subtype " & (+Self.Name) & " is " & instantiation_Name & ".Pointer;";

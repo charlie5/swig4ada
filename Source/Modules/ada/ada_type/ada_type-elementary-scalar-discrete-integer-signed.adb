@@ -10,7 +10,8 @@ is
    is
    begin
       return new Item' (declaration_Package => declaration_Package,
-                        Name                => Name);
+                        Name                => Name,
+                        array_Type          => null);
    end new_Item;
 
 end ada_Type.elementary.scalar.discrete.integer.signed;

@@ -61,6 +61,12 @@ is
    procedure declaration_Package_is (Self : access Item;   Now : access ada_Package.item'Class);
    function  declaration_Package    (Self : access Item)  return Package_view;
 
+   procedure array_Type_is          (Self : access Item'Class;   Now : in ada_Type.view);
+   function  array_Type             (Self : access Item'Class)     return ada_Type.view;
+   --
+   --  The array type of this type which the module declares beside it, where the transformer has noted it: its name
+   --  is that of the type with '_array', but where that name is taken (below, and 'array_Name_of' of the transformer).
+
    function  is_ultimately_Unsigned (Self : access Item'Class) return Boolean;
    function  resolved_Type          (Self : access Item)       return ada_Type.view   is abstract;
 
@@ -83,6 +89,7 @@ private
       record
          declaration_Package : access ada_Package.item'Class;
          Name                :        unbounded_String;
+         array_Type          :        ada_Type.view;
       end record;
 
 end ada_Type;
