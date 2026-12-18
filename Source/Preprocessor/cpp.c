@@ -1579,9 +1579,12 @@ static String *packing_of_a_pragma(String *value) {
  * ----------------------------------------------------------------------------- */
 /* swig4ada: whether a word is one of a standard type of C, which may be the type of a cast within a constant. A
    'wchar_t' is one ('#define MARK ((wchar_t) L'a')'), which the parser has for a keyword: the character types of
-   Unicode it has for names, and a cast to one is handed on as an expression of names (below). */
+   Unicode it has for names, and a cast to one is handed on as an expression of names (below). So are the sized
+   integers of Microsoft's compilers ('#define WIDE_ONE ((__int64) 1)'), which the parser has for keywords too, and
+   which are no names to what follows, as each begins as a name of the compiler's own does. */
 static int is_cast_type_word(String *word) {
-  static const char *const words[] = { "float", "double", "char", "short", "int", "long", "unsigned", "signed", "bool", "_Bool", "wchar_t", 0 };
+  static const char *const words[] = { "float", "double", "char", "short", "int", "long", "unsigned", "signed", "bool", "_Bool", "wchar_t",
+                                       "__int8", "__int16", "__int32", "__int64", 0 };
   int i;
   for (i = 0; words[i]; i++)
     if (Equal(word, words[i]))

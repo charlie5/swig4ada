@@ -1524,6 +1524,21 @@ int SwigType_type(const SwigType *t) {
     return T_INT;
   if (strcmp(c, "auto") == 0)
     return T_AUTO;
+  /* swig4ada: a sized integer of Microsoft's compilers, which the scanner knows as a type, has the kind of the type
+     of C which it is, so that a value which casts to one has a type ('#define WIDE_ONE ((__int64) 1)', which was
+     of no type, and so no constant, with nothing said). */
+  {
+    const int is_unsigned = strncmp(c, "unsigned __int", 14) == 0;
+    const char *sized = is_unsigned ? c + 9 : strncmp(c, "signed __int", 12) == 0 ? c + 7 : c;
+    if (strcmp(sized, "__int8") == 0)
+      return is_unsigned ? T_UCHAR : T_SCHAR;
+    if (strcmp(sized, "__int16") == 0)
+      return is_unsigned ? T_USHORT : T_SHORT;
+    if (strcmp(sized, "__int32") == 0)
+      return is_unsigned ? T_UINT : T_INT;
+    if (strcmp(sized, "__int64") == 0)
+      return is_unsigned ? T_ULONGLONG : T_LONGLONG;
+  }
 
   if (strcmp(c, "v(...)") == 0)
     return T_VARARGS;
