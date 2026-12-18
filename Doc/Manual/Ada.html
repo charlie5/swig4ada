@@ -816,6 +816,10 @@ class which is one.
 Any other is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
 and is left out with a warning likewise, unless it is such a constant.
+A variable which is <tt>inline</tt> (<tt>inline int tally = 40;</tt>, of C++17) is bound as
+any other: the compiler defines one only in an object which uses it, so the wrapper
+refers to each variable of C++ which is declared with no <tt>extern</tt>, and holds its
+definition.
 An array of such constants, of one dimension, is a constant array where each of its
 elements is worked out, whether its elements are constant as written, through a
 <tt>typedef</tt>, or as the array is <tt>constexpr</tt>
@@ -1505,7 +1509,11 @@ A constant static member which is an array and has its value in the class
 as an array which no class holds is, of each kind which is described there:
 <tt>steps : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>.
 One whose value is not worked out (an array of pointers to strings, or of structures) is
-imported by its symbol, which C++ gives it where the library uses it.
+imported by its symbol, and so is a static member which is <tt>inline</tt> and has its value
+in the class (<tt>static inline int count = 2;</tt>).
+The wrapper refers to each, so that the compiler defines it there, where the wrapper is
+compiled as C++17 or later; in an earlier standard such a constant member has a symbol only
+where the library defines it outside its class.
 A static member of a template instance which is declared and never defined
 (<tt>template&lt;class T&gt; struct foo { static int test; };</tt>) is bound as any other,
 and a program which does not use it is linked all the same.

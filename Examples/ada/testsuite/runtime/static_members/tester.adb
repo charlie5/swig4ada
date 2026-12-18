@@ -13,6 +13,9 @@ with
      static_members.Counted_3,
      static_members.Tables,
      static_members.short_Rows,
+     static_members.Stock,
+     static_members.long_Bins,
+     static_members.Binding,
 
      interfaces.C.Strings,
      swig,
@@ -179,6 +182,45 @@ begin
       check (short_Rows.row (0) = 11 and then short_Rows.row (1) = 12,
                                                                    "and one of an instance of a template");
    end constant_Members_which_are_Arrays;
+
+
+   --  Variables which are 'inline', of C++17: the compiler gives an object the definition of one only where the
+   --  object uses it, and nothing of the header uses any but 'shared_tally' and 'Stock::kept', so each is there for
+   --  the wrapper's reference to it alone. (Until 2026-12-18 the wrapper made none, and this did not link.)
+   --
+   inline_Variables :
+   declare
+      use type interfaces.C.double,
+               interfaces.C.long;
+   begin
+      check (tally = 40,                                           "a variable which is 'inline' has the value which C++ gives it");
+      tally := 41;
+      check (tally = 41,                                           "and is written");
+      check (Binding.marker.x = 8 and then Binding.marker.y = 9,   "one of a structure");
+      check (ratio = 1.5,                                          "one of a namespace");
+
+      check (shared_tally = 7,                                     "one which a function of the header uses");
+      Binding.bump_shared;
+      check (shared_tally = 8,                                     "is the object which C++ writes");
+      shared_tally := 20;
+      check (Binding.read_shared = 20,                             "and reads");
+
+      check (Stock.count = 2,                                      "a static member which is 'inline'");
+      Stock.count := 3;
+      check (Stock.count = 3,                                      "is written");
+      check (Stock.corner.x = 3 and then Stock.corner.y = 4,       "one of a structure");
+      check (Stock.fixed.x  = 5 and then Stock.fixed.y  = 6,       "one which is constant");
+      check (         String'(Strings.Value (Stock.words (0))) = "first"
+             and then String'(Strings.Value (Stock.words (1))) = "second",
+                                                                   "a constant member which is an array of strings");
+      check (         Stock.corners (0).y = 2
+             and then Stock.corners (1).x = 3,                     "and one which is an array of structures");
+
+      check (Stock.kept = 9,                                       "a member which a function of its class uses");
+      Stock.bump_kept;
+      check (Stock.kept = 10 and then Stock.read_kept = 10,        "is the object which C++ writes and reads");
+      check (long_Bins.level = 21,                                 "and one of an instance of a template");
+   end inline_Variables;
 
    finish;
 end Tester;

@@ -202,3 +202,45 @@ struct Rows
 
   T held;
 };
+
+
+/* Variables which are 'inline', of C++17: each is defined where it is declared, and the compiler gives an object the
+   definition only where the object uses it. Nothing of this header uses any but 'shared_tally' and 'kept', so the
+   wrapper must refer to each for C++ to give its symbol. (Until 2026-12-18 nothing did, and a program which named
+   one did not link. A constant member which is an array of strings or of structures, whose value Ada is not given,
+   was so too.) */
+
+inline int        tally          = 40;
+inline Point      marker         = {8, 9};
+inline int        shared_tally   = 7;
+
+inline int        read_shared    ()     { return shared_tally; }
+inline void       bump_shared    ()     { shared_tally += 1; }
+
+namespace gauge
+{
+  inline double   ratio          = 1.5;
+}
+
+struct Stock
+{
+  static inline int                count          = 2;
+  static inline Point              corner         = {3, 4};
+  static inline const Point        fixed          = {5, 6};
+  static constexpr const char*     words   [2]    = {"first", "second"};
+  static constexpr Point           corners [2]    = {{1, 2}, {3, 4}};
+  static inline int                kept           = 9;
+
+  static int   read_kept ()        { return kept; }
+  static void  bump_kept ()        { kept += 1; }
+
+  int held;
+};
+
+template <class T>
+struct Bins
+{
+  static inline T level = 21;
+
+  T held;
+};
