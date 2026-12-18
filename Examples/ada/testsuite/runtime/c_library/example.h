@@ -1294,3 +1294,21 @@ static int within_braces (int which)
   static const int the_values [] = { FPC_NAN, FPC_INFINITE, FPC_ZERO, FPC_KINDS, SHADE_USUAL, SHADE_MOST };
   return the_values [which];
 }
+
+
+/* The typedef by which C declares 'wchar_t', as the compiler's <stddef.h> has it. The name is a type of the language
+   to the parser, in C too, so the declaration is passed over, and what is declared with the name after it is of the
+   wide character as it was. (Until 2026-12-18 the typedef was a syntax error, which ended the run: <stdlib.h> and
+   <wchar.h> of the C library, with the headers which they include.) */
+
+#ifndef __WCHAR_TYPE__
+#define __WCHAR_TYPE__ int
+#endif
+
+typedef __WCHAR_TYPE__ wchar_t;
+typedef   __WCHAR_TYPE__   /* Again, as C allows, with a comment within it. */
+  wchar_t ;
+typedef wchar_t        wide_unit;
+
+static wchar_t   wide_after  (wchar_t   unit)     { return unit + 1; }
+static wide_unit wide_before (wide_unit unit)     { return unit - 1; }

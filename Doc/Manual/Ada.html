@@ -181,6 +181,9 @@ read for the layout of a structure (see
 that an atomic member is bound as the type which it is of.
 A number may have its digits separated, as C++14 and C23 allow
 (<tt>1'000'000</tt>, <tt>0x243f'6a88'85a3'08d3ULL</tt>).
+The typedef by which C declares <tt>wchar_t</tt> (<tt>typedef int wchar_t;</tt>, of the
+compiler's <tt>&lt;stddef.h&gt;</tt>) is passed over: the name is the wide character, as it
+is in C++.
 </p>
 
 <H3><a name="Ada_commandline">41.2.2 Command line options</a></H3>

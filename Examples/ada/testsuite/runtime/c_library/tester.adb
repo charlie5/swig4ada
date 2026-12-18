@@ -1730,5 +1730,13 @@ begin
           and SHADE_MOST  = within_braces (5),
                                                  "and so is one which names an enumerator that is declared after it");
 
+   --  The typedef by which C declares 'wchar_t' ('typedef int wchar_t;', of the compiler's <stddef.h>) is passed
+   --  over, and the wide character is the type which it was. (Until 2026-12-18 it was a syntax error, which ended
+   --  the run.)
+   --
+   check (    wide_after  (wchar_t'Val (65)) = wchar_t'Val (66)
+          and wide_before (wchar_t'Val (66)) = wchar_t'Val (65),
+                                                 "the typedef by which C declares 'wchar_t' is read, and the type is the wide character");
+
    finish;
 end Tester;
