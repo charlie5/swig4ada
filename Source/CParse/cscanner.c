@@ -1160,10 +1160,10 @@ static int swig4ada_keyword(const char *word) {
   }
   if (strcmp(word, "_Atomic") == 0) {
     /* A qualifier, which is passed over, or a specifier, '_Atomic (long)', of which the type in its brackets
-       is read in its place. The parser is told of one which is of a declaration, and not of a parameter: GCC
-       aligns an atomic structure otherwise than the structure. */
-    if (swig4ada_last_token != LPAREN && swig4ada_last_token != COMMA)
-      cparse_atomic();
+       is read in its place. The parser is told of it, and whether it is of a declaration and not of a parameter:
+       GCC aligns an atomic structure otherwise than the structure, and a pointer to an atomic type is no pointer
+       to the type. */
+    cparse_atomic(swig4ada_last_token != LPAREN && swig4ada_last_token != COMMA);
     if ((text = swig4ada_bracketed())) {
       Delitem(text, 0);
       Delitem(text, DOH_END);

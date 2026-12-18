@@ -379,9 +379,18 @@ static int swig4ada_register_seen = 0;
    stands among the classes that were open at the word, 'swig4ada_atomic_depth', so that a member of a structure
    with no name which the declaration defines does not take it), and 0 again at the token after that, or at the
    brace which opens the body of a function. (Until 2026-12-18 nothing was noted of it, and a structure with such
-   a member failed its check of layout.) */
+   a member failed its check of layout.)
+
+   A parameter is flagged "ada:atomic" too, where the word stands in its declaration, or ahead of it in the
+   declaration which it is of ('swig4ada_parm_atomic', from the word to the semicolon or the body): a pointer to
+   an atomic type is another type to C than the pointer which the wrapper holds ('int count (const _Atomic int*
+   p);' takes no 'int const *'), and the call of the function hands such an argument on as a 'void *' (see
+   'Swig_cfunction_call' of 'cwrap.c'). A parameter which is a pointer to a function that takes one is so too,
+   which is why the flag is not dropped at the first parameter. (Until 2026-12-18 the wrapper of such a function
+   did not compile under GCC 14 and later.) */
 static int swig4ada_atomic_seen = 0;
 static int swig4ada_atomic_depth = 0;
+static int swig4ada_parm_atomic = 0;
 
 static void swig4ada_forget_asm_labels(void) {
   int i;
@@ -498,9 +507,12 @@ static int swig4ada_leading_aligned = 0;
 static int swig4ada_leading_unfollowed = 0;
 static List *swig4ada_open_bodies = 0;
 
-void cparse_atomic(void) {
-  swig4ada_atomic_seen = 1;
-  swig4ada_atomic_depth = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+void cparse_atomic(int of_a_declaration) {
+  swig4ada_parm_atomic = 1;
+  if (of_a_declaration) {
+    swig4ada_atomic_seen = 1;
+    swig4ada_atomic_depth = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+  }
 }
 
 void cparse_token_seen(int is_class_key) {
@@ -515,6 +527,8 @@ void cparse_token_seen(int is_class_key) {
   } else if (swig4ada_atomic_seen == 2 || is_class_key == 7) {
     swig4ada_atomic_seen = 0;
   }
+  if (is_class_key == 4 || is_class_key == 7)
+    swig4ada_parm_atomic = 0;
   if (is_class_key == 4) {
     if (swig4ada_asm_ended == 0)
       swig4ada_asm_ended = 1;     /* See 'cparse_asm_label'. */
@@ -7267,6 +7281,8 @@ parm_no_dox	: rawtype parameter_declarator {
 		   $$ = NewParmWithoutFileLineInfo($rawtype,$parameter_declarator.id);
 		   Setfile($$,cparse_file);
 		   Setline($$,cparse_line);
+		   if (swig4ada_parm_atomic)	/* swig4ada: see 'cparse_atomic'. */
+		     SetFlag($$, "ada:atomic");
 		   if ($parameter_declarator.defarg)
 		     Setattr($$, "value", $parameter_declarator.defarg);
 		   if ($parameter_declarator.stringdefarg)

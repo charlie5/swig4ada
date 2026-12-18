@@ -396,6 +396,14 @@ String *Swig_cfunction_call(const_String_or_char_ptr name, ParmList *parms) {
       SwigType *rpt = SwigType_typedef_resolve_all(pt);
       String *pname = Swig_cparm_name(p, i);
       String *rcaststr = SwigType_rcaststr(rpt, pname);
+      /* swig4ada: a parameter of C whose declaration has '_Atomic' ("ada:atomic", which the parser notes, see
+         'cparse_atomic' of 'parser.y') may be a pointer to an atomic type, or to a function which takes one. The
+         scanner passes the word over, so the cast above names another type than the function takes ('int const
+         *' for 'const _Atomic int *'), which GCC 14 and later refuse. A 'void *' is converted to either. */
+      if (!cparse_cplusplus && GetFlag(p, "ada:atomic") && (SwigType_ispointer(rpt) || SwigType_isarray(rpt))) {
+        Delete(rcaststr);
+        rcaststr = NewStringf("(void *)%s", pname);
+      }
       if (comma)
         Append(func, ",");
       if (cparse_cplusplus && SwigType_type(rpt) == T_USER)
