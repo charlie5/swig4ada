@@ -1,5 +1,7 @@
 with
      warnings.Binding,
+     warnings.later_seed,
+     warnings.later_fn_pointer,
      warnings.Meter,
      warnings.Gauged,
      interfaces.C,
@@ -47,6 +49,19 @@ begin
    --  'place_ahead' is, with the warning which names the file.)
    --
    check (place_twice (20) = 40,             "a function is bound beside those which name a typedef of a type of the C library that a library file declares");
+
+   --  'seeded_fn' is a function type with a parameter of a type which is not known: it is left out, with the pointer
+   --  to it and 'seeded_by', which takes one. 'later_fn' names a structure which is declared after it, and is bound.
+   --  (Until 2026-12-18 the first ended the run.)
+   --
+   a_function_Type_beside_one_which_is_left_out :
+   declare
+      the_Seed     : aliased  warnings.later_seed.Item       := (seed => 6);
+      the_Function : constant warnings.later_fn_pointer.Item := later_default;
+   begin
+      check (later_by (the_Function, the_Seed'unchecked_Access, 3) = 19,
+                                             "a function type is bound beside one which is left out for a type that is not known");
+   end a_function_Type_beside_one_which_is_left_out;
 
    finish;
 end Tester;

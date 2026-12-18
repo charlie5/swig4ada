@@ -24,7 +24,7 @@ Nothing else is known. (A literal of an enumeration was, to an expression which 
 
 ## 2. Ends the run
 
-None is known. (With the core's `-debug-tmused` twenty cases of the suite ended on an assertion of the core, for a parameter list with no file, until 2026-11-29, in `wrapper-and-library.md`. A typemap of the kind `adatype_new` ended the run however it was written, until the same day, in the same file. The three which the review found, a director of a function with a parameter which is an rvalue reference, a real `#define` which overflows and a shift by a great count, were repaired on 2026-11-27; `sizeof` of a type whose size is not known, in the value of a literal of an enumeration, which was found on 2026-11-28, was repaired that day, in `constants-and-variables.md`.)
+None is known. (With the core's `-debug-tmused` twenty cases of the suite ended on an assertion of the core, for a parameter list with no file, until 2026-11-29, in `wrapper-and-library.md`. A typemap of the kind `adatype_new` ended the run however it was written, until the same day, in the same file. The three which the review found, a director of a function with a parameter which is an rvalue reference, a real `#define` which overflows and a shift by a great count, were repaired on 2026-11-27; `sizeof` of a type whose size is not known, in the value of a literal of an enumeration, which was found on 2026-11-28, was repaired that day, in `constants-and-variables.md`. A typedef of a function type with a parameter of a type which is not known ended it until 2026-12-18, in `types-and-templates-3.md`.)
 
 ## 3. Specs or wrappers which do not compile
 

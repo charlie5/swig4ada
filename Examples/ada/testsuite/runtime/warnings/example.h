@@ -109,3 +109,30 @@ namespace texts
   typedef const vector<int>*   numbers_at;
   typedef string               text;
 }
+
+
+/* A typedef of a function type which has a parameter of a type that is not known is left out, with a warning, and so
+   is what points to it and the function which takes such a pointer. One which waits for a type that is declared after
+   it is bound. (Until 2026-12-18 the first ended the run, 'key not in map': it was not asked whether each of its types
+   has an Ada type, as it is asked of a pointer to a function. Found by 'typedef void __gmp_randinit_default_t
+   (gmp_randstate_t);' of 'gmpxx.h', where the interface file has not 'gmp.h'.) */
+
+#ifndef SWIG
+struct unshown_state { int seed; };                                         // A type which the tool is not shown.
+
+struct later_seed;
+inline int later_plain (later_seed* seed, int by);
+#endif
+
+typedef int seeded_fn (unshown_state, int);                                 // 861: the function type, and the pointer to it ...
+typedef int later_fn  (struct later_seed* seed, int by);                    // Bound: 'later_seed' follows.
+
+struct later_seed { int seed; };
+
+inline int       seeded_by     (seeded_fn* f, int by)                    { unshown_state s = { 5 };   return f (s, by); }     // ... and 861: left out.
+inline later_fn* later_default ()                                        { return later_plain; }
+inline int       later_by      (later_fn* f, later_seed* seed, int by)   { return f (seed, by) + 1; }
+
+#ifndef SWIG
+inline int later_plain (later_seed* seed, int by)   { return seed->seed * by; }
+#endif

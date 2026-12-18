@@ -1338,6 +1338,9 @@ level, with <tt>pragma Convention (C, ...)</tt>.
 A typedef or an alias of a function type itself
 (<tt>typedef int Visitor (Shape* s);</tt>, <tt>using Visitor = int (Shape* s);</tt>),
 to which a function takes a pointer (<tt>Visitor* v</tt>), gives the same access type.
+A function type which takes or returns a type that is not known is left out, with warning
+861, as a pointer to such a function is, and with it what points to it and each function
+which takes or returns such a pointer.
 A pointer to a function which has no typedef is named after its type
 (<tt>shapes.p_f_p_Shape_ret_int</tt>), and may itself be given a pointer to a function, or
 return one.
