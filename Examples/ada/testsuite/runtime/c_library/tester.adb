@@ -130,6 +130,7 @@ with
      c_library.reaction,
      c_library.swapped,
      c_library.carrier,
+     c_library.sized_reals,
      c_library.Pointers,
 
      Callbacks,
@@ -1777,6 +1778,47 @@ begin
              and reaction_of (the_Reaction'unchecked_Access, 4) = 3 + 5,
                                                  "a pointer to a function, in a union, whose name is a macro");
    end members_named_as_macros;
+
+   --  The real numbers which C names by their size ('_Float32', '_Float64', '_Float32x' and '_Float64x'), each of
+   --  which is the number of C that it is laid out and passed as. (Until 2026-12-18 they were types which are not
+   --  known, and what named one was left out.)
+   --
+   real_numbers_named_by_their_size :
+   declare
+      use type swig.float_Array;
+
+      the_Reals : aliased sized_reals.Item;
+      the_Wide  : aliased long_double := 9.0;
+   begin
+      check (    sized_narrowed (0.5)  = 0.5
+             and sized_widened  (1.25) = 1.25,   "a real number which C names by its size is taken and returned by value");
+
+      check (sized_scale = 2.0,                  "a variable of one is read");
+      check (sized_scaled (1.5, by => 3.0) = 9.0,
+                                                 "and so is a typedef of one");
+
+      sized_halve (the_Wide'unchecked_Access);
+      check (the_Wide = 4.5,                     "a pointer to one is that of the number which it is laid out as");
+
+      sized_fill (the_Reals'unchecked_Access);
+      check (    sized_reals.Item'Size = 8 * sized_size
+             and the_Reals.sr_lead   = 'l'
+             and the_Reals.sr_narrow = 0.5
+             and the_Reals.sr_next   = 'n'
+             and the_Reals.sr_broad  = 1.5
+             and the_Reals.sr_third  = 't'
+             and the_Reals.sr_widest = 2.5
+             and the_Reals.sr_wider  = 3.5
+             and the_Reals.sr_row    = [4.0, 5.0],
+                                                 "a structure with a member of each is laid out as C has it");
+
+      the_Reals.sr_widest  := 10.0;
+      the_Reals.sr_row (1) := 20.0;
+      check (sized_sum (the_Reals'unchecked_Access) = 0.5 + 1.5 + 10.0 + 3.5 + 4.0 + 20.0,
+                                                 "and C reads what Ada wrote to it");
+
+      check (SIZED_QUARTER = sized_fourth,       "a macro which casts to one has its value");
+   end real_numbers_named_by_their_size;
 
    finish;
 end Tester;

@@ -6,6 +6,8 @@ with
      standard_numbers.null_arg,
      standard_numbers.null_record,
      standard_numbers.Packet,
+     standard_numbers.Gauge,
+     standard_numbers.Dial,
 
      Tallies,
 
@@ -355,6 +357,65 @@ begin
              and then to_Ada (Packet.name (the_Packet).all) = "pkt",
                                                                     "a class with a member of each is laid out as C++ has it");
    end names_which_a_using_Declaration_brings_in;
+
+
+   --  The real numbers which C names by their size ('_Float32', '_Float64', '_Float32x' and '_Float64x'), each of
+   --  which is the number of C that it is laid out and passed as. (Until 2026-12-18 they were types which are not
+   --  known, and what named one was left out.)
+   --
+   real_numbers_which_are_named_by_their_Size:
+   declare
+      use type C.c_float,
+               C.double,
+               C.long_double,
+               C.char,
+               swig.double_Array;
+
+      the_Values : aliased swig.double_Array := [1.5, 2.5, 3.0];
+      the_Real   : aliased C.c_float         := 5.0;
+      the_Gauge  : aliased Gauge.Item;
+      the_Dial   : aliased Dial.Item         := Dial.construct (start => 1.5);
+   begin
+      check (         half_of_32  (3.0) = 1.5
+             and then half_of_64  (5.0) = 2.5
+             and then half_of_32x (7.0) = 3.5
+             and then half_of_64x (9.0) = 4.5,                      "a real number which C names by its size is taken and returned by value");
+      check (broadened (0.25) = 0.25,                               "and so is a typedef and an alias of one");
+      check (sum_of_reals (the_Values (0)'unchecked_Access, 3) = 7.0,
+                                                                    "a pointer to one is that of the number which it is laid out as");
+
+      halve_a_real (the_Real'unchecked_Access);
+      check (         the_Real = 2.5
+             and then one_more_real (the_Values (1)'unchecked_Access) = 3.5,
+                                                                    "and so is a reference");
+
+      fill_gauge (the_Gauge'unchecked_Access);
+      check (         Gauge.Item'Size = 8 * size_of_gauge
+             and then the_Gauge.tag    = 'g'
+             and then the_Gauge.level  = 1.5
+             and then the_Gauge.mark   = 'm'
+             and then the_Gauge.extent = 2.5
+             and then the_Gauge.note   = 'n'
+             and then the_Gauge.reach  = 3.5
+             and then the_Gauge.span   = 4.5
+             and then the_Gauge.row    = [1.0, 2.0, 3.0],           "a structure with a member of each is laid out as C++ has it");
+
+      the_Gauge.reach   := 10.0;
+      the_Gauge.row (2) := 30.0;
+      check (sum_of_gauge (the_Gauge'unchecked_Access) = 1.5 + 2.5 + 10.0 + 4.5 + 1.0 + 2.0 + 30.0,
+                                                                    "and C++ reads what Ada wrote to it");
+
+      check (         the_Dial.level = 1.5
+             and then the_Dial.raised (the_Values (1)'unchecked_Access) = 4.0
+             and then the_Dial.eased (by => 2.0) = 3.5
+             and then the_Dial.eased  = 2.0
+             and then Dial.twice_as_far (21.0) = 42.0,              "a constructor, a virtual function, a default argument and a static function take them");
+
+      check (         Dial.half = 0.5
+             and then a_tenth   = tenth_as_compiled,                "a constant of one has its value");
+      check (         A_HALF  = half_as_compiled
+             and then A_THIRD = third_as_compiled,                  "and so has a macro which casts to one");
+   end real_numbers_which_are_named_by_their_Size;
 
    finish;
 end Tester;

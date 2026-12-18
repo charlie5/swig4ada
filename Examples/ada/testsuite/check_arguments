@@ -93,10 +93,23 @@ template <class T> struct swig_ada_arg_constructed <T, true>
                            || (!std::is_copy_constructible <T>::value && !std::is_move_constructible <T>::value);
 };
 
+//  The real numbers which C names by their size are numbers too ('_Float32'), each a type of its own to G++ since
+//  its version 13, which the traits of the library know from C++23 alone, and the extended ones not at all.
+
+template <class T> struct swig_ada_arg_sized_real               { static const bool value = false; };
+
+#if defined (__GNUC__) && __GNUC__ >= 13
+template <>        struct swig_ada_arg_sized_real <_Float32>    { static const bool value = true; };
+template <>        struct swig_ada_arg_sized_real <_Float64>    { static const bool value = true; };
+template <>        struct swig_ada_arg_sized_real <_Float32x>   { static const bool value = true; };
+template <>        struct swig_ada_arg_sized_real <_Float64x>   { static const bool value = true; };
+#endif
+
 template <class T, bool = std::is_class <T>::value || std::is_union <T>::value> struct swig_ada_arg_kind
 {
   static const int value =   std::is_void <T>::value                                                                              ? 5
-                           : (std::is_arithmetic <T>::value || std::is_enum <T>::value)                                           ? 1
+                           : (   std::is_arithmetic <T>::value || std::is_enum <T>::value
+                              || swig_ada_arg_sized_real <typename std::remove_cv <T>::type>::value)                              ? 1
                            : (std::is_pointer <T>::value || std::is_reference <T>::value || std::is_null_pointer <T>::value)      ? 2
                            :                                                                                                        0;
 };

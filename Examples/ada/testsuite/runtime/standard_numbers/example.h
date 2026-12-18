@@ -291,3 +291,56 @@ namespace brought
   inline int    size_of_packet ()            { return (int) sizeof (Packet); }
   inline void   label_packet   (Packet* p)   { p->label = "pkt";   p->stamp = 99;   p->hops = 3; }
 }
+
+
+/* The real numbers which C names by their size, and which have the form of a real number that Ada has ('_Float32',
+   '_Float64', '_Float32x' and '_Float64x', of C23, each a type of its own to G++): each is the number of C which it
+   is laid out and passed as, 'float', 'double', 'double' and 'long double'. So are a typedef, a pointer, a
+   reference, an array and a member of each, and a constant of one, and a macro which casts to one, has its value.
+   (Until 2026-12-18 they were types which are not known: what named one was left out, with a warning, and a class
+   with a member of one was made by C++ alone.) */
+
+namespace sized_reals
+{
+  typedef _Float32    single_t;
+  using   broad_t   = _Float64;
+
+  inline _Float32     half_of_32      (_Float32  x)                     { return x / 2; }
+  inline _Float64     half_of_64      (_Float64  x)                     { return x / 2; }
+  inline _Float32x    half_of_32x     (_Float32x x)                     { return x / 2; }
+  inline _Float64x    half_of_64x     (_Float64x x)                     { return x / 2; }
+  inline broad_t      broadened       (single_t  x)                     { return x; }
+  inline _Float64     sum_of_reals    (const _Float64* values, int n)   { _Float64 sum = 0;   for (int i = 0; i < n; i++) sum += values [i];   return sum; }
+  inline void         halve_a_real    (_Float32& value)                 { value /= 2; }
+  inline _Float64     one_more_real   (const _Float64& x)               { return x + 1; }
+
+  struct Gauge { char tag;   _Float32 level;   char mark;   _Float64 extent;   char note;   _Float64x reach;   _Float32x span;   _Float64 row [3]; };
+
+  inline int      size_of_gauge   ()                 { return (int) sizeof (Gauge); }
+  inline void     fill_gauge      (Gauge* g)         { g->tag = 'g';   g->level = 1.5f;   g->mark = 'm';   g->extent = 2.5;   g->note = 'n';   g->reach = 3.5L;   g->span = 4.5;   g->row [0] = 1;   g->row [1] = 2;   g->row [2] = 3; }
+  inline double   sum_of_gauge    (const Gauge* g)   { return g->level + g->extent + (double) g->reach + g->span + g->row [0] + g->row [1] + g->row [2]; }
+
+  struct Dial
+  {
+    Dial (_Float32 start) : level (start) {}
+    virtual ~Dial () {}
+
+    virtual _Float64    raised         (const _Float64& by) const   { return level + by; }
+    _Float32x           eased          (_Float32 by = 0.5f) const   { return level + by; }
+    static  _Float64x   twice_as_far   (_Float64x distance)         { return distance * 2; }
+
+    static constexpr _Float64   half = 0.5;
+
+    _Float32   level;
+  };
+
+  constexpr _Float64   a_tenth = 0.1;
+
+  inline _Float64   tenth_as_compiled ()   { return a_tenth; }
+}
+
+#define A_HALF    ((_Float64) 0.5)
+#define A_THIRD   ((_Float32x) 1 / 3)
+
+inline double   half_as_compiled  ()   { return A_HALF; }
+inline double   third_as_compiled ()   { return A_THIRD; }

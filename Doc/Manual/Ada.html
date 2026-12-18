@@ -109,7 +109,8 @@ Ada cannot override so (see <a href="#Ada_directors">Directors</a>).
 binding, with a warning. So is one of a type which the compiler has of itself, and
 which no header declares (<tt>__int128</tt>, <tt>unsigned __int128</tt>,
 <tt>_Float128</tt>, <tt>double _Complex</tt>, <tt>__builtin_va_list</tt>), and one of a
-typedef of such a type.
+typedef of such a type. (<tt>_Float32</tt>, <tt>_Float64</tt>, <tt>_Float32x</tt> and
+<tt>_Float64x</tt> are bound, as the numbers of C which they are laid out as.)
 <li>A pointer to a class member is laid out as the Itanium C++ ABI has it (GCC and Clang,
 on each machine but Windows). It can be given back to C++, not called through in Ada.
 <li>An object which C++ has made cannot be converted to a derived type in Ada, nor tested
@@ -960,6 +961,20 @@ A header which another compiler reads has each as a macro (<tt>#define __int64 l
 long</tt>), which SWIG is not to be shown (<tt>#ifndef SWIG</tt>).
 A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int64) 1)</tt>) is a
 constant of the type of C which the cast is to, as one which casts to a type of C is.
+</p>
+
+<p>
+The real numbers which C names by their size (C23, and GNU C), where Ada has a number of
+their form, are the numbers of C which they are laid out and passed as: <tt>_Float32</tt>
+is <tt>Interfaces.C.C_float</tt>, <tt>_Float64</tt> and <tt>_Float32x</tt> are
+<tt>Interfaces.C.double</tt>, and <tt>_Float64x</tt> is <tt>Interfaces.C.long_double</tt>.
+A function takes and returns one by value, a member of one has its place, a typedef of one
+is a subtype of the number, and a <tt>#define</tt> whose value casts to one
+(<tt>#define HALF ((_Float64) 0.5)</tt>) is a constant.
+The others (<tt>_Float16</tt>, <tt>_Float128</tt>, the decimal and the complex numbers)
+are types which are not known, and a literal with the suffix of such a type
+(<tt>1.5f32</tt>) is no number to SWIG: a <tt>#define</tt> of one is left out, with
+warning 305.
 </p>
 
 <p>

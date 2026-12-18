@@ -1349,3 +1349,28 @@ static int  reaction_of   (struct reaction *r, int v)  { return r->handler_of.ra
 #define lead_part    follow_part
 #define inner_a      inner_b
 #define part_of      rest_of
+
+
+/* The real numbers which C names by their size, and which have the form of a real number that Ada has ('_Float32',
+   '_Float64', '_Float32x' and '_Float64x', of C23, by which <math.h> declares a function of each of its own): each is
+   the number of C which it is laid out and passed as, 'float', 'double', 'double' and 'long double'. (Until
+   2026-12-18 they were types which are not known: what named one was left out, with a warning, and a structure with
+   a member of one was made by C alone.) */
+
+typedef _Float64 sized_real_t;
+
+struct sized_reals { char sr_lead;   _Float32 sr_narrow;   char sr_next;   _Float64 sr_broad;   char sr_third;   _Float64x sr_widest;   _Float32x sr_wider;   _Float32 sr_row [2]; };
+
+_Float64 sized_scale = 2.0;
+
+static _Float32       sized_narrowed (_Float64 x)                    { return (_Float32) x; }
+static _Float64x      sized_widened  (_Float32x x)                   { return x; }
+static sized_real_t   sized_scaled   (sized_real_t x, _Float32 by)   { return x * by * sized_scale; }
+static void           sized_halve    (_Float64x* x)                  { *x /= 2; }
+static int            sized_size     (void)                          { return (int) sizeof (struct sized_reals); }
+static void           sized_fill     (struct sized_reals* s)         { s->sr_lead = 'l';   s->sr_narrow = 0.5f;   s->sr_next = 'n';   s->sr_broad = 1.5;   s->sr_third = 't';   s->sr_widest = 2.5L;   s->sr_wider = 3.5;   s->sr_row [0] = 4;   s->sr_row [1] = 5; }
+static _Float64       sized_sum      (const struct sized_reals* s)   { return s->sr_narrow + s->sr_broad + (_Float64) s->sr_widest + s->sr_wider + s->sr_row [0] + s->sr_row [1]; }
+
+#define SIZED_QUARTER   ((_Float32) 0.25)
+
+static _Float32       sized_fourth   (void)                          { return SIZED_QUARTER; }

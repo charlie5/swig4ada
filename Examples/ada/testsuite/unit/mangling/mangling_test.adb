@@ -42,6 +42,11 @@ is
       (+"Source<(bool)>",                               +"D1Ev", +"_ZN6SourceIbED1Ev"),
       (+"Source<(double)>",                             +"D1Ev", +"_ZN6SourceIdED1Ev"),
       (+"Source<(long double)>",                        +"D1Ev", +"_ZN6SourceIeED1Ev"),
+      (+"Source<(_Float32)>",                           +"D1Ev", +"_ZN6SourceIDF32_ED1Ev"),      -- The real numbers which C names by their size, each a type of its own to C++.
+      (+"Source<(_Float64)>::made",                     +"E",    +"_ZN6SourceIDF64_E4madeE"),
+      (+"Source<(_Float32x)>",                          +"D1Ev", +"_ZN6SourceIDF32xED1Ev"),
+      (+"Source<(_Float64x)>::made",                    +"E",    +"_ZN6SourceIDF64xE4madeE"),
+      (+"Source<(p.q(const)._Float64)>",                +"D1Ev", +"_ZN6SourceIPKDF64_ED1Ev"),
       (+"Source<(wchar_t)>",                            +"D1Ev", +"_ZN6SourceIwED1Ev"),
       (+"Source<(Shape)>",                              +"D1Ev", +"_ZN6SourceI5ShapeED1Ev"),
       (+"Source<(Shape)>::made",                        +"E",    +"_ZN6SourceI5ShapeE4madeE"),
