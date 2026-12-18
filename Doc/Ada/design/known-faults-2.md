@@ -19,9 +19,7 @@ None is recorded. The four which were here until 2026-12-18 are fixed, and descr
 
 ## 3. What the core's parser and preprocessor refuse
 
-Each ends the run, in upstream too.
-
-- **A trailing return type which names a class by its keyword, ahead of the body of its function** (`inline auto give () -> struct X { return the_x; }`, with `-c++`) is a syntax error (`Syntax error in input(1)`), in upstream too: `struct X {` is taken for the definition of a class. Without the keyword (`-> X {`) it is read. Found on 2026-12-18.
+None is recorded. Those which were here until 2026-12-18 are read now, and described in `types-and-templates-3.md` and `wrapper-and-library-3.md`; the last was a return type which follows an arrow, which was refused in most of its forms, and not only where it names a class by its keyword ahead of a body, as was recorded.
 
 ## 4. What a user of a binding lacks
 

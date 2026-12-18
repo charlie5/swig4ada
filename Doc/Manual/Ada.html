@@ -2200,6 +2200,12 @@ not bind.
 
 
 <p>
+A function whose return type follows an arrow
+(<tt>auto data () const -&gt; const char*;</tt>) is bound as one whose type stands ahead of
+it, whatever the type is.
+</p>
+
+<p>
 Overloaded functions keep their one name in Ada, which overloads too.
 Forms which differ in the length of an integer (<tt>int</tt>, <tt>long</tt>,
 <tt>long long</tt>, and a sized integer such as <tt>int64_t</tt>) are each bound, as each

@@ -4,6 +4,8 @@ with
      arrays.Grid,
      arrays.Board,
      arrays.Rowed,
+     arrays.Trailing,
+     arrays.Trailed_item,
      arrays.Tail,
 
      swig.Pointers,
@@ -241,6 +243,32 @@ begin
              and then rowed_call (Rowed.chosen (the_Rowed, 0), 5) = 15,
                                                                     "and one which returns a pointer to a function gives the function");
    end constant_Functions_within_the_Brackets_of_a_Declarator;
+
+   return_Types_which_follow_an_Arrow :
+   declare
+      the_Trailing : aliased Trailing.Item;     -- Which its constructor of C++ makes.
+      the_Item     : aliased Trailed_item.Item   := trailing_item (7);
+   begin
+      --  A function whose return type follows an arrow ('auto first () -> int*') is bound as one whose type stands
+      --  ahead of it. (Until 2026-12-18 the parser of the core took few types there, and a pointer, a qualifier or
+      --  the keyword of a class was a syntax error, which ended the run.)
+      --
+      check (         Trailing.first          (the_Trailing'Access).all = 1
+             and then Trailing.first_constant (the_Trailing'Access).all = 1,
+                                                                    "a return type which follows an arrow may be a pointer, and a pointer to a constant");
+      check (String'(Strings.Value (Trailing.title (the_Trailing'Access))) = "trailing",
+                                                                    "a pointer to characters");
+      check (         Trailing.whole (the_Trailing'Access).all        = 1
+             and then Trailing.same  (the_Trailing'Access).cells (2)  = 3,
+                                                                    "a reference to an array, and to a constant class");
+      check (         trailing_call (Trailing.chosen (the_Trailing'Access, 1), 5) = 10
+             and then trailing_call (Trailing.chosen (the_Trailing'Access, 0), 5) = 15,
+                                                                    "a pointer to a function");
+      check (the_Trailing.last.all = 3,                             "a pointer which 'final' follows");
+      check (         the_Item.v                             = 7
+             and then trailing_same (the_Item'unchecked_Access).v = 7
+             and then trailing_count                         = 3,   "a class which is named with its keyword, a pointer to a class, and a constant number");
+   end return_Types_which_follow_an_Arrow;
 
    finish;
 end Tester;

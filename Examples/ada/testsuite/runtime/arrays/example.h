@@ -126,3 +126,35 @@ struct Rowed
 
 inline int rowed_at   (const int (*row) [3], int j)   { return (*row) [j]; }
 inline int rowed_call (int (*f) (int), int v)         { return f (v); }
+
+
+/* A function whose return type follows an arrow ('auto first () -> int*'). The type may be a pointer, a pointer to a
+   constant, a reference, a class which is named with its keyword, a pointer to a function or a reference to an
+   array, and 'final' may follow it. (Until 2026-12-18 the parser of the core took a name, a reference to one, a type
+   of the language or an enumeration there alone, and every other was a syntax error, which ended the run, in
+   upstream too.) */
+
+struct Trailed_item { int v; };
+
+struct Trailing
+{
+  int cells [3];
+
+  Trailing () : cells { 1, 2, 3 } {}
+
+  auto first ()                               -> int*                 { return cells; }
+  auto first_constant () const                -> const int*           { return cells; }
+  auto title () const                         -> const char*          { return "trailing"; }
+  auto whole ()                               -> int (&) [3]          { return cells; }
+  auto same () const                          -> Trailing const&      { return *this; }
+  auto chosen (int which) const               -> int (*) (int)        { return which ? &twice : &thrice; }
+  virtual auto last () const noexcept         -> const int* final     { return cells + 2; }
+
+  static int twice  (int v)   { return 2 * v; }
+  static int thrice (int v)   { return 3 * v; }
+};
+
+inline auto trailing_item (int v)                  -> struct Trailed_item   { Trailed_item the_item = { v };  return the_item; }
+inline auto trailing_same (Trailed_item* the_item) -> Trailed_item*         { return the_item; }
+inline auto trailing_count ()                      -> const int             { return 3; }
+inline auto trailing_call (int (*f) (int), int v)  -> int                   { return f (v); }
