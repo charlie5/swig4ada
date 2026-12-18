@@ -1555,5 +1555,19 @@ begin
       check (nest_mixed_sum (the_Mixed'unchecked_Access) = 2_645,  "which C reads as Ada writes it");
    end members_which_a_named_nested_Structure_declares;
 
+   --  'enum part_type' has the literal 'part_type_array', the name which the array type of the enumeration would have:
+   --  the literal keeps it, and the array type is 'part_type_array_2', which the pointers to the enumeration are
+   --  instantiated with. (Until 2026-12-18 both had the name, and the spec did not compile.)
+   --
+   a_Literal_with_the_Name_of_the_array_Type :
+   declare
+      the_Types : aliased c_library.part_type_array_2 := [part_type_array, part_type_text, part_type_array];
+   begin
+      check (part_type_after (part_type_none) = part_type_array and part_type_after (part_type_array) = part_type_text,
+                                                                   "a literal which has the name of the array type of its enumeration keeps it");
+      check (part_types_count (the_Types (the_Types'First)'unchecked_Access, 3, part_type_array) = 2,
+                                                                   "and the array type, which has another, is what a pointer to the enumeration points into");
+   end a_Literal_with_the_Name_of_the_array_Type;
+
    finish;
 end Tester;

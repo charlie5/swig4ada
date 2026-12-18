@@ -1105,3 +1105,19 @@ static void nest_bits_fill   (struct nest_bits *b)           { b->a = 5;   b->wi
 static int  nest_bits_sum    (const struct nest_bits *b)     { return b->a * 1000 + (b->within.q - 'a') * 100 + b->b * 10 + b->last; }
 static void nest_mixed_fill  (struct nest_mixed *m)          { m->c = 1;   m->i = 2;   m->named.n = 3;   m->unnamed.u = 4;   m->last = 5; }
 static int  nest_mixed_sum   (const struct nest_mixed *m)    { return m->i * 1000 + m->named.n * 100 + m->unnamed.u * 10 + m->last; }
+
+
+/* An enumeration with a literal which has the name of the array type that the module declares beside the enumeration
+   ('<name>_array'): the literal keeps its name, which a program of C knows it by, and the array type is suffixed.
+   (Until 2026-12-18 both had the name, and the spec did not compile. Found by 'enum json_type', of json-c, whose
+   literals are 'json_type_null', 'json_type_array' and five more.) */
+
+enum part_type { part_type_none, part_type_array, part_type_text };
+
+static enum part_type part_type_after  (enum part_type t)   { return t == part_type_text ? part_type_none : (enum part_type) (t + 1); }
+static int            part_types_count (const enum part_type *types, int n, enum part_type which)
+{
+  int i, count = 0;
+  for (i = 0; i < n; i++) if (types [i] == which) count++;
+  return count;
+}

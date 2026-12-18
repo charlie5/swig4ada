@@ -405,6 +405,9 @@ has a virtual function of its name.
 Two literals of one enumeration which differ by case alone (<tt>J</tt> and <tt>j</tt>) are
 told apart as functions are, the later one prefixed (<tt>the_j</tt>), and so is a literal
 which has the name of the package of a class that is declared ahead of its enumeration.
+A literal which has the name that the array type of a type would have keeps it, and the
+array type is given a suffix: <tt>enum json_type { json_type_null, json_type_array };</tt>
+has the literal <tt>json_type_array</tt> and the array type <tt>json_type_array_2</tt>.
 A member function which has the name of a type of its class, but for its case, is prefixed
 too (<tt>int mode ();</tt> beside <tt>enum Mode</tt> is <tt>the_mode</tt>), whether it is
 virtual or not, and a function which overrides it in a derived class has that name.
