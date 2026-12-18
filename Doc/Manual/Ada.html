@@ -184,6 +184,11 @@ A number may have its digits separated, as C++14 and C23 allow
 The typedef by which C declares <tt>wchar_t</tt> (<tt>typedef int wchar_t;</tt>, of the
 compiler's <tt>&lt;stddef.h&gt;</tt>) is passed over: the name is the wide character, as it
 is in C++.
+<tt>#include_next</tt>, by which a header names the next of its name in the search path
+(the compiler's own <tt>&lt;stdint.h&gt;</tt> and <tt>&lt;limits.h&gt;</tt> so name those of the C
+library), is followed where an <tt>#include</tt> is (<tt>-includeall</tt>,
+<tt>-importall</tt>): the file is sought in the directories which follow the one in which
+the header that has the directive was found.
 </p>
 
 <H3><a name="Ada_commandline">41.2.2 Command line options</a></H3>

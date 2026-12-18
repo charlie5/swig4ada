@@ -2494,6 +2494,12 @@ begin
       run ("standard_numbers");             -- The numbers of the C library which C++ names in 'std', and those of the size of an address, each taken and returned by value.
       run ("platform_macros",               -- A header which lays out its types by the macros of the platform, which the tool defines where it is asked to.
            Options => "-platform-macros -D__FLOAT_WORD_ORDER__=77");
+      run ("include_next",                  -- Headers of one name in three folders, each of which includes the next of its name ('#include_next', of GNU C).
+           use_CPP     => False,
+           Options     => "-includeall -I../../runtime/include_next/first -I../../runtime/include_next/second -I../../runtime/include_next/third",
+           Cxx_Options =>    "-I" & ada.Directories.current_Directory & "/runtime/include_next/first"
+                          & ",-I" & ada.Directories.current_Directory & "/runtime/include_next/second"
+                          & ",-I" & ada.Directories.current_Directory & "/runtime/include_next/third");
       run ("enumeration_libraries",         -- Constant references to enumerations, of modules which include the other libraries of enumerations.
            Imported => "safe");
       run ("sized_integers",                -- The sized integers of Microsoft's compilers ('__int64'), with 'windows.i' and without it.
