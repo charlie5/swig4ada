@@ -106,6 +106,24 @@ begin
       check (kind_of (Low, Low) = 4,                                   "as is another");
    end forms_which_Ada_cannot_tell_apart;
 
+   --  'width_of' has a form for each length of an integer, and 'sized_as' one for a sized integer of 64 bits beside
+   --  that of a 'long long'. Each is another type of Ada, and each form is bound. (Until 2026-12-18 the form of a
+   --  'long' was left out beside that of an 'int', as were three more of these ten.)
+   --
+   forms_which_differ_in_the_Length_of_an_Integer :
+   begin
+      check (         width_of (interfaces.C.int'(0))  = 1
+             and then width_of (interfaces.C.long'(0)) = 2
+             and then width_of (swig.long_long'(0))    = 3,            "a function has a form for an 'int', a 'long' and a 'long long'");
+      check (         width_of (interfaces.C.unsigned'(0))      = 4
+             and then width_of (interfaces.C.unsigned_long'(0)) = 5
+             and then width_of (swig.unsigned_long_long'(0))    = 6,   "and for each of them with no sign");
+      check (         sized_as (interfaces.Integer_64'(0))  = 7
+             and then sized_as (swig.long_long'(0))         = 8
+             and then sized_as (interfaces.Unsigned_64'(0)) = 9
+             and then sized_as (swig.unsigned_long_long'(0)) = 10,     "a sized integer of 64 bits has a form beside that of a 'long long'");
+   end forms_which_differ_in_the_Length_of_an_Integer;
+
    Strings.free (Text);
    finish;
 end Tester;

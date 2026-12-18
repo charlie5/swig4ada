@@ -2140,6 +2140,10 @@ not bind.
 
 <p>
 Overloaded functions keep their one name in Ada, which overloads too.
+Forms which differ in the length of an integer (<tt>int</tt>, <tt>long</tt>,
+<tt>long long</tt>, and a sized integer such as <tt>int64_t</tt>) are each bound, as each
+is another type of Ada; a call with a literal then says which it means
+(<tt>width_of (interfaces.C.long'(0))</tt>).
 Of two functions which Ada cannot tell apart (which differ only in a <tt>const</tt>, say),
 SWIG warns as it does for other languages, and the later one is left out.
 Two which C++ tells apart by a <tt>bool</tt> and an <tt>unsigned char</tt> are one profile

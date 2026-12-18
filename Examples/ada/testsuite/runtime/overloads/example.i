@@ -2,6 +2,8 @@
 
 %module overloads
 
+%include <stdint.i>
+
 %{
 #include "example.h"
 %}

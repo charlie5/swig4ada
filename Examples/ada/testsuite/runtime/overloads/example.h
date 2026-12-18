@@ -77,3 +77,23 @@ inline int kind_of (const bool x, const bool y)                     { return 1; 
 inline int kind_of (const unsigned char x, const unsigned char y)   { return 2; }     // 861: left out.
 inline int kind_of (const char x, const char y)                     { return 3; }
 inline int kind_of (const signed char x, const signed char y)       { return 4; }
+
+
+/* Forms of a function which differ in the length of an integer are each bound: a 'long' is another type of Ada than an
+   'int' and than a 'long long', and a sized integer of 64 bits another than either. (Until 2026-12-18 a 'long' had
+   the precedence of an 'int' among the type checks of the library, and 'int64_t' that of a 'long long': the later
+   form of two was left out, with warning 516, though Ada tells them apart.) */
+
+#include <cstdint>
+
+inline int width_of (int)                   { return 1; }
+inline int width_of (long)                  { return 2; }
+inline int width_of (long long)             { return 3; }
+inline int width_of (unsigned)              { return 4; }
+inline int width_of (unsigned long)         { return 5; }
+inline int width_of (unsigned long long)    { return 6; }
+
+inline int sized_as (int64_t)               { return 7; }
+inline int sized_as (long long)             { return 8; }
+inline int sized_as (uint64_t)              { return 9; }
+inline int sized_as (unsigned long long)    { return 10; }
