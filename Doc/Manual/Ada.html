@@ -915,6 +915,22 @@ which names the file that declares it.
 </p>
 
 <p>
+The sized integers of Microsoft's compilers, which SWIG takes for types of their own, are
+the types of C of their sizes: <tt>__int8</tt> is <tt>Interfaces.C.signed_char</tt>,
+<tt>__int16</tt> is <tt>Interfaces.C.short</tt>, <tt>__int32</tt> is
+<tt>Interfaces.C.int</tt> and <tt>__int64</tt> is <tt>swig.long_long</tt>, and each with
+<tt>unsigned</tt> before it is the type which has no sign.
+A function takes and returns one by value, a member of one has its place, and a typedef of
+one is a subtype of the number, with or without <tt>%include &lt;windows.i&gt;</tt>, whose
+typedefs of them are subtypes too (<tt>subtype LONG64 is swig.long_long;</tt>,
+<tt>subtype DWORD64 is swig.unsigned_long_long;</tt>).
+A header which another compiler reads has each as a macro (<tt>#define __int64 long
+long</tt>), which SWIG is not to be shown (<tt>#ifndef SWIG</tt>).
+A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int64) 1)</tt>) is not made
+a constant.
+</p>
+
+<p>
 A header may choose its types by the limits of the integer types, in a conditional of the
 preprocessor (<tt>#if UINT_MAX &gt; 4294967294U</tt>). SWIG reads no header of the compiler,
 and knows none of those limits unless the interface file gives them, which a file of the

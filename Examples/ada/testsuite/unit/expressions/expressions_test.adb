@@ -224,7 +224,22 @@ is
       (+"1'000'000",                                     an_int,                +"1000000"),
       (+"0b1111'0000",                                   an_int,                +"240"),
       (+"0x1p10",                                        a_double,              +"1024"),
-      (+"1.5e+3",                                        a_double,              +"1500")
+      (+"1.5e+3",                                        a_double,              +"1500"),
+
+      --  The sized integers of Microsoft's compilers, each the type of C of its size (as G++ has them where a header
+      --  defines each as that type).
+      --
+      (+"(__int64) 1 << 40",                             a_long_long,           +"1099511627776"),
+      (+"(unsigned __int64) 1 << 63",                    an_unsigned_long_long, +"9223372036854775808"),
+      (+"(signed __int64) -1 / 2",                       a_long_long,           +"0"),
+      (+"(unsigned __int8) 300",                         an_unsigned_char,      +"44"),
+      (+"(signed __int8) 200",                           a_signed_char,         +"-56"),
+      (+"(__int16) 70000",                               a_short,               +"4464"),
+      (+"(unsigned __int16) -1",                         an_unsigned_short,     +"65535"),
+      (+"(unsigned __int32) -1",                         an_unsigned_int,       +"4294967295"),
+      (+"static_cast<__int32> (5000000000)",             an_int,                +"705032704"),
+      (+"sizeof (__int64) + sizeof (unsigned __int16)",  an_unsigned_long,      +"10"),
+      (+"sizeof (__int8) + sizeof (__int32)",            an_unsigned_long,      +"5")
         ];
 
    No_Values : value_Maps.Map;

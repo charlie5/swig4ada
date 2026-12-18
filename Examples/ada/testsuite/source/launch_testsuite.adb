@@ -2496,6 +2496,8 @@ begin
            Options => "-platform-macros -D__FLOAT_WORD_ORDER__=77");
       run ("enumeration_libraries",         -- Constant references to enumerations, of modules which include the other libraries of enumerations.
            Imported => "safe");
+      run ("sized_integers",                -- The sized integers of Microsoft's compilers ('__int64'), with 'windows.i' and without it.
+           Imported => "win");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
