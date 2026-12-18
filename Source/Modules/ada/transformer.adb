@@ -2707,7 +2707,19 @@ is
                   end if;
 
                   tell_apart_by_more_than_Case (the_ada_subProgram, in_Package => Result.Package_binding);
-                  Result.Package_binding.add (the_ada_subProgram);
+
+                  --  Two forms of a function which C++ tells apart may be one profile in Ada ('int mod (bool, bool);'
+                  --  and 'int mod (unsigned char, unsigned char);', of CImg, as 'swig.bool' is a subtype of the unsigned
+                  --  character of C): the later is left out, as that of a class is. (Until 2026-12-18 it was asked of
+                  --  the functions of a class alone, and the spec of the binding did not compile.)
+                  --
+                  if is_already_Declared (Result.Package_binding, the_ada_subProgram)
+                  then
+                     c_Declarable.warn (the_c_Function, not_Bound, "Unable to bind the function '" & the_c_Function.Name
+                                                                 & "', as Ada cannot tell it from another of its name.");
+                  else
+                     Result.Package_binding.add (the_ada_subProgram);
+                  end if;
                end;
             else
                c_Declarable.warn (Element (Cursor), not_Bound, "Unable to bind the function '" & Element (Cursor).Name & "', as " & why_not_Bindable (Element (Cursor)) & ".");
