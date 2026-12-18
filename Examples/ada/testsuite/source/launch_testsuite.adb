@@ -2798,6 +2798,19 @@ begin
          pass_over ("podofo", absent => "PoDoFo");
       end if;
 
+      --  Snappy, where it is installed, from its three headers of C++ and its header of C: buffers of Ada, a string
+      --  of the library, an enumeration which the functions of C return, and a sink which Ada declares, to which C++
+      --  appends through its vtable.
+      --
+      if ada.Directories.exists ("/usr/include/snappy.h")
+      then
+         run ("snappy",
+              Options => "-I/usr/include",
+              Library => "snappy");
+      else
+         pass_over ("snappy", absent => "snappy");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");

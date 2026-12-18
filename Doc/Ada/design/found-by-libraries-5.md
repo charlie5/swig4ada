@@ -1,4 +1,4 @@
-# Found by binding libraries (5): PoDoFo
+# Found by binding libraries (5): PoDoFo, snappy
 
 Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`): what follows `found-by-libraries-4.md`, which is full (PoDoFo was moved here from it on 2026-12-11). Each library is bound from its own headers as a run-time case of the suite, and is run where it is installed; below is what each found, which is now the rule.
 
@@ -49,3 +49,12 @@ The system moved to PoDoFo 1.1.3 on 2026-12-08, and the case, which names each h
   - the typedef by which the library names the numbers of a colour, `using PdfColorRaw = std::array<double, 6>;`, was a class of which nothing is known, until the same day: what `GetRawColor`, `GetAlternateColor` and the colours of the graphics state return by a reference to it could not be read, and the member of it was an array which no typedef named. It is that array as a type of Ada now (`types-and-templates-2.md`): `type PdfColorRaw is array (0 .. 5) of aliased double`, which the members are of (`m_RawColor`, `NonStrokingColor`, `StrokingColor`) and the functions return a pointer to, and the tester reads what `GetRawColor` returns as one (1 check);
 - The library as it is installed ends the program where it is given what has not the first line of a document: an assertion of its own fails (`m_PdfVersion != PdfVersion::Unknown`, in `PdfParser.cpp`). The tester gives it that line and nothing more of one, which leaves an exception recorded (`InvalidEOFToken`).
 - `./check_calls` passes over four classes of the case, which `expected-coverage` names: two unions with no name, and the two structures with no name which members of a third union declare (`known-faults.md`). That third union was passed over too until it had its layout, later on 2026-12-11.
+
+## snappy
+
+Bound on 2026-12-18 (snappy 1.3.1), from its three headers of C++ and its header of C (`snappy-stubs-public.h`, `snappy.h`, `snappy-sinksource.h`, `snappy-c.h`), with `<std_string.i>` and `<stdint.i>`: the run-time case `runtime/snappy`, where the library is installed (24 checks). A small library, which was bound to see whether a library that no fault had been mended for would find one.
+
+- It found none. The interface file is the four headers and nothing else: no declaration is ignored or renamed, and the Ada module gives no warning (the core gives three of an `operator =` which is deleted, 503).
+- What the case checks: a text is compressed and expanded in buffers of Ada, whose lengths are set through pointers (`RawCompress`, `RawUncompress`, `GetUncompressedLength`, `IsValidCompressedBuffer`); with options which are passed by value, a class of one member and two constructors whose levels are static functions; into a string of the library and out of it (`std::string*`); by the functions of C, which return an enumeration (`snappy_status`, each of whose three literals is returned); through a source and a sink of the library, classes with virtual functions of which Ada declares objects (`ByteArraySource`, `UncheckedByteArraySink`); and into a sink which Ada declares (`Tallying`, derived from the abstract `Sink`), to which C++ appends through its vtable, and whose other functions are those of C++. A macro whose value is worked out from three others has it (`SNAPPY_VERSION`).
+- The compiler agrees with the binding of each of its 62 functions (`./check_arguments`), of its six classes (`./check_calls`) and of the four which have virtual functions (`./check_vtables`).
+- `GetUncompressedLength (Source*, uint32_t*)` takes the length from the source which it reads: a source which is then expanded is another (the tester's own fault at first, and no fault of the binding).
