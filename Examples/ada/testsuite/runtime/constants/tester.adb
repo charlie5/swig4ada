@@ -820,5 +820,21 @@ begin
                                                                       "and one beyond the bits leaves nothing of the value but its sign");
    end shifts_beyond_the_Bits;
 
+   characters_of_the_Preprocessor :
+   begin
+      --  A conditional with a character constant. (Until 2026-12-18 the core refused each, with warning 202, and took
+      --  it for false: each of these was 0, which the compiler has as 1 here.) Whether a 'char' and a 'wchar_t' have
+      --  a sign is of the machine, so the second and the fourth are held against the compiler alone.
+      --
+      check (A_CHARACTER_IS_A_NUMBER = 1 and A_CHARACTER_IS_A_NUMBER = characters_as_the_compiler_has (0),
+                                                                      "a character of a conditional is its number, as the compiler has it");
+      check (A_CHARACTER_HAS_A_SIGN = characters_as_the_compiler_has (1),
+                                                                      "one whose byte is beyond 127 is negative where the compiler has it so");
+      check (A_PREFIX_GIVES_THE_TYPE = 1 and A_PREFIX_GIVES_THE_TYPE = characters_as_the_compiler_has (2),
+                                                                      "one with a prefix is the number of its character, and is unsigned after 'u' and 'U'");
+      check (A_WIDE_CHARACTER_HAS_A_SIGN = characters_as_the_compiler_has (3),
+                                                                      "and a wide one has a sign where the compiler has it so");
+   end characters_of_the_Preprocessor;
+
    finish;
 end Tester;

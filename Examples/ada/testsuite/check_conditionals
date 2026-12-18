@@ -10,16 +10,18 @@
 #  The evaluator is upstream's, with local changes: it does each operator ahead of those which bind less tightly,
 #  takes a 'long long', works with numbers which are signed or unsigned, takes two '>' after a value for a shift,
 #  and takes a conditional ('?:'), whose operand that is not chosen it does not work out. Nor does it work out the
-#  second operand of a '&&' whose first is zero, or of a '||' whose first is not.
+#  second operand of a '&&' whose first is zero, or of a '||' whose first is not. And it takes a character constant,
+#  with the value which C gives it.
 #  (Until 2026-12-05 some 160 of each 3,000 conditionals were otherwise than the compiler has them, with no warning,
 #  and a few were refused: 'Doc/Ada/design/constants-and-variables-2.md'. Until 2026-12-18 a conditional with '?:'
-#  was refused, and so was one whose '&&' or '||' guards a division by zero: neither was made here.)
+#  was refused, and so was one whose '&&' or '||' guards a division by zero, and one with a character: none was made
+#  here.)
 #
 #  A division by zero which is worked out is not made, as C leaves it undefined. A shift by a count which is not
 #  within the bits of the value is made, though C leaves that undefined too: the evaluator does it as GCC's
 #  preprocessor does, which takes a negative count for a shift the other way. (Until 2026-12-18 it did not, and such
 #  a shift, which an expression with no brackets may hold with any seed, was otherwise than the compiler has it.)
-#  Nor is what the evaluator refuses, with a warning, made: a character and a comma.
+#  Nor is what the evaluator refuses, with a warning, made: a comma.
 #
 #  Usage:  ./check_conditionals [<seeds> [<conditionals of each seed>]]        (4 seeds, of 1500 each).
 #
@@ -43,6 +45,12 @@ Numbers = ["0", "1", "2", "3", "7", "10", "63", "255", "65535", "2147483647", "2
            "18446744073709551615UL", "1U", "0U", "5UL", "3LL", "9ULL", "4294967295U", "2147483648U", "0x80000000", "077",
            "0b101", "1L", "0xFFFFFFFFU"]
 Divisors  = [each for each in Numbers if each not in ("0", "0U")]
+
+#  Character constants. A plain one is a 'char', which is negative where its byte is beyond 127, and one of several
+#  characters is an 'int'; one with a prefix is of the type of its prefix, which is unsigned after 'u' and 'U'.
+#
+Characters = ["'A'", "'0'", "' '", "'\\n'", "'\\0'", "'\\377'", "'\\x80'", "'\\\\'", "'\\''", "'\"'", "'?'", "'ab'", "'abcd'",
+              "L'A'", "L'\\xffff'", "L'\\x7fffffff'", "u'A'", "u'\\xffff'", "U'A'", "U'\\x7fffffff'"]
 Shifts    = ["0", "1", "2", "3", "7", "31", "32", "33", "62", "63"]
 Beyond    = ["64", "65", "200", "-1", "-3", "-62", "-63", "-64", "-65", "18446744073709551615UL", "-9223372036854775807"]
 Of_two    = ["*", "+", "-", "<", ">", "<=", ">=", "==", "!=", "&", "^", "|", "&&", "||"]
@@ -62,7 +70,7 @@ def bracketed (the_Expression):
 
 def an_Expression (Depth):
     if Depth == 0 or random.random () < 0.25:
-        return random.choice (Numbers)
+        return random.choice (Characters) if random.random () < 0.15 else random.choice (Numbers)
 
     Kind = random.random ()
 

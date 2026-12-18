@@ -986,7 +986,10 @@ An operand which C does not work out is not worked out, so a division by zero wh
 (<tt>#if !defined STEP || COUNT / STEP &gt; 2</tt>).
 A shift by a count which is not within the bits of the value, which C leaves undefined, is
 done as the preprocessor of GCC does it: a negative count is a shift the other way.
-One with a character is refused, with warning 202, and taken for false.
+A character constant has the value which the compiler gives it
+(<tt>#if 'A' == 65</tt>): a plain one is a <tt>char</tt>, and one with a prefix is of the
+type of its prefix.
+One with a comma is refused, with warning 202, and taken for false.
 </p>
 
 <H3><a name="Ada_enums">41.4.3 Enumerations</a></H3>

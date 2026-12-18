@@ -919,3 +919,40 @@ inline int shifts_as_the_compiler_has (int which)
   static const int the_values [] = { A_SHIFT_THE_OTHER_WAY, A_SHIFT_BEYOND_THE_BITS };
   return the_values [which];
 }
+
+
+/* A conditional with a character constant, by which a header asks what the characters of the machine are. A plain
+   one is a 'char', which is negative where its byte is beyond 127 and a 'char' has a sign; one with a prefix is the
+   number of its character, in the type of its prefix, which is unsigned after 'u' and 'U'. (The core refused each,
+   with warning 202, and took the '#if' for false: each of these was 0, which the compiler has as 1 where a 'char'
+   and a 'wchar_t' have a sign. Upstream SWIG does the same.) */
+
+#if 'A' == 65 && 'a' - 'A' == 32 && '\n' == 10 && '\0' == 0 && '\'' == 39 && '\\' == 92 && '"' == 34 && '\x41' == 'A'
+#  define A_CHARACTER_IS_A_NUMBER       1
+#else
+#  define A_CHARACTER_IS_A_NUMBER       0
+#endif
+
+#if '\377' < 0
+#  define A_CHARACTER_HAS_A_SIGN        1
+#else
+#  define A_CHARACTER_HAS_A_SIGN        0
+#endif
+
+#if L'A' == 65 && L'\xffff' == 0xffff && u'\xffff' == 65535 && U'\x10ffff' == 0x10ffff && !(-1 < u'A') && !(-1 < U'A')
+#  define A_PREFIX_GIVES_THE_TYPE       1
+#else
+#  define A_PREFIX_GIVES_THE_TYPE       0
+#endif
+
+#if -1 < L'A'
+#  define A_WIDE_CHARACTER_HAS_A_SIGN   1
+#else
+#  define A_WIDE_CHARACTER_HAS_A_SIGN   0
+#endif
+
+inline int characters_as_the_compiler_has (int which)
+{
+  static const int the_values [] = { A_CHARACTER_IS_A_NUMBER, A_CHARACTER_HAS_A_SIGN, A_PREFIX_GIVES_THE_TYPE, A_WIDE_CHARACTER_HAS_A_SIGN };
+  return the_values [which];
+}
