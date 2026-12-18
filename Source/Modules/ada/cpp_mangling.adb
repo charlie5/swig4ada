@@ -212,6 +212,10 @@ is
          elsif the_Type = "float"               then   return "f";
          elsif the_Type = "double"              then   return "d";
          elsif the_Type = "long double"         then   return "e";
+         elsif the_Type = "_Float32"            then   return "DF32_";     -- A type of its own to C++, though it is laid out as 'float' is.
+         elsif the_Type = "_Float64"            then   return "DF64_";
+         elsif the_Type = "_Float32x"           then   return "DF32x";
+         elsif the_Type = "_Float64x"           then   return "DF64x";
          elsif the_Type = "wchar_t"             then   return "w";
          elsif the_Type = "char16_t"            then   return "Ds";
          elsif the_Type = "char32_t"            then   return "Di";

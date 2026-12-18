@@ -9825,6 +9825,13 @@ is
    --  class that is declared and not defined, an address, where the wrapper takes and gives the number. Found by
    --  './check_arguments' of the suite, in 'li_windows'.)
    --
+   --  And so are the real numbers which C names by their size, and which have the form of a real number that Ada
+   --  has ('_Float32', '_Float64', '_Float32x' and '_Float64x', of C23, by which <math.h> declares a function of
+   --  each of its own): each is a type of the compiler which no declaration enters, and is laid out and passed as
+   --  'float', 'double', 'double' and 'long double' are. The library gives each the typemaps of that type, and the
+   --  wrapper checks the size of a structure which holds one, as of any other. (Until 2026-12-18 they were types
+   --  which are not known: what named one was left out, and a structure with a member of one lost its layout.)
+   --
    --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
    --
    is
@@ -9833,9 +9840,10 @@ is
           and then (        written_in_a_Class
                     or else not Self.member_Names.contains (+Name)));
 
-      function sized_Integer (Named : in String) return String
+      function sized_Number (Named : in String) return String
       --
-      --  The type of C which a sized integer of Microsoft's compilers is; "" for any other name.
+      --  The type of C which a sized integer of Microsoft's compilers is, or which a real number that C names by its
+      --  size is laid out and passed as; "" for any other name.
       --
       is (if    Named = "__int8"            or Named = "signed __int8"    then "signed char"
           elsif Named = "unsigned __int8"                                 then "unsigned char"
@@ -9845,6 +9853,9 @@ is
           elsif Named = "unsigned __int32"                                then "unsigned int"
           elsif Named = "__int64"           or Named = "signed __int64"   then "long long"
           elsif Named = "unsigned __int64"                                then "unsigned long long"
+          elsif Named = "_Float32"                                        then "float"
+          elsif Named = "_Float64"          or Named = "_Float32x"        then "double"
+          elsif Named = "_Float64x"                                       then "long double"
           else  "");
 
       First : constant Natural := ada.Strings.fixed.Index (Named, "std::");
@@ -9852,10 +9863,10 @@ is
       Base  : constant Natural := (if Dot = 0 then Named'First else Dot + 1);     -- Where the name begins, after what is done to it ('p.', 'r.q(const).').
    begin
       if         Base in Named'Range
-        and then sized_Integer (Named (Base .. Named'Last)) /= ""
-        and then is_Known (Named (Named'First .. Base - 1) & sized_Integer (Named (Base .. Named'Last)))
+        and then sized_Number (Named (Base .. Named'Last)) /= ""
+        and then is_Known (Named (Named'First .. Base - 1) & sized_Number (Named (Base .. Named'Last)))
       then
-         return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. Base - 1) & sized_Integer (Named (Base .. Named'Last))));
+         return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. Base - 1) & sized_Number (Named (Base .. Named'Last))));
       end if;
 
       if         First /= 0
@@ -9928,10 +9939,11 @@ is
 
    function is_of_the_Compiler (Name : in String) return Boolean
    --
-   --  Whether the name is that of a type which the compiler has of itself, and which no header declares: its list of
-   --  arguments, its integers of 128 bits, the real and the decimal numbers which C names by their size, and the
-   --  complex numbers. Ada has no type for the first, and the module binds none of the others ('known-faults-2.md'):
-   --  each is a type which is not known, where a function names it.
+   --  Whether the name is that of a type which the compiler has of itself, which no header declares, and which the
+   --  module does not bind: its list of arguments, its integers of 128 bits, the real numbers which C names by
+   --  their size and which have not the form of one that Ada has, the decimal numbers, and the complex numbers
+   --  ('known-faults-2.md'). Each is a type which is not known, where a function names it. (A real number of 32 or
+   --  of 64 bits, and the extended one of each, is the number of C which it is laid out as: 'c_library_Type'.)
    --
    --  It is asked by the typedef handler, which makes no class of such a name ('typedef __builtin_va_list
    --  __gnuc_va_list;', of the compiler's <stdarg.h>, and 'typedef __uint128_t uint128;'). (Until 2026-12-18 a typedef
@@ -9941,8 +9953,7 @@ is
    --
    is (Name in   "__builtin_va_list"
                | "__int128"   | "unsigned __int128" | "__int128_t" | "__uint128_t"
-               | "_Float16"   | "_Float32"   | "_Float64"  | "_Float128"
-               | "_Float32x"  | "_Float64x"  | "_Float128x"
+               | "_Float16"   | "_Float128"  | "_Float128x"
                | "__float128" | "__float80"  | "__ibm128"  | "__fp16"    | "__bf16"
                | "_Decimal32" | "_Decimal64" | "_Decimal128"
                | "_Complex"   | "float _Complex" | "double _Complex" | "long double _Complex");

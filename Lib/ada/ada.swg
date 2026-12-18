@@ -929,6 +929,20 @@
 %apply  const unsigned long long &    { const unsigned __int64 &  };
 
 
+// - the real numbers which C names by their size, and which have the form of a real number that Ada has ('_Float32',
+//   '_Float64', '_Float32x' and '_Float64x', of C23), are the numbers of C which they are laid out and passed as, to
+//   the Ada module ('c_library_Type'). Each is given the typemaps of that number, so that the function of the wrapper
+//   takes the number by value, as Ada gives it. (Until 2026-12-18 the module did not know these types, and what named
+//   one was left out.)
+
+%apply  float                         {       _Float32            };
+%apply  const float &                 { const _Float32 &          };
+%apply  double                        {       _Float64,                 _Float32x   };
+%apply  const double &                { const _Float64 &,         const _Float32x & };
+%apply  long double                   {       _Float64x           };
+%apply  const long double &           { const _Float64x &         };
+
+
 
 // Ada specific directives
 

@@ -122,7 +122,9 @@ is
       First       : Natural := Name'First;
    begin
       if    Name in "bool" | "_Bool"                                              then   return Known (a_bool);
-      elsif Name = "float"                                                        then   return Known (a_float);
+      elsif Name in "float" | "_Float32"                                          then   return Known (a_float);
+      elsif Name in "_Float64" | "_Float32x"                                      then   return Known (a_double);     -- As the module has each ('c_library_Type').
+      elsif Name = "_Float64x"                                                    then   return Known (a_long_double);
       elsif Name in "wchar_t" | "int32_t" | "std::int32_t"                        then   return Known (an_int);
       elsif Name in "char8_t" | "uint8_t" | "std::uint8_t"                        then   return Known (an_unsigned_char);
       elsif Name in "int8_t"  | "std::int8_t"                                     then   return Known (a_signed_char);

@@ -260,10 +260,12 @@ is
                   --
                   --  The type which the name is, or null. A character of UTF-8 is a type which is made known where
                   --  it is asked for ('utf_8_Type'), so it is asked for: '#define MARK ((char8_t) u8'a')' may be
-                  --  the first of the module to name it.
+                  --  the first of the module to name it. A real number which C names by its size is entered by no
+                  --  declaration, and is the number of C which 'c_library_Type' gives ('#define HALF ((_Float64) 0.5)').
                   --
                   is (if    Self.swig_type_Map_of_c_type.contains (the_Name)             then Self.swig_type_Map_of_c_type.Element (the_Name)
                       elsif utf_8_Type (Self, Named => to_String (the_Name)) /= null     then Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (the_Name))))
+                      elsif c_library_Type (Self, Named => to_String (the_Name)) /= null then c_library_Type (Self, Named => to_String (the_Name))
                       else                                                                    null);
                begin
                   if         the_Value (First) not in '0' .. '9'
