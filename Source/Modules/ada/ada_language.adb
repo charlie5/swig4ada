@@ -323,15 +323,24 @@ is
       function Name_of  (Index : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_platform_macro";
       function Value_of (Index : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_platform_macro_value";
 
-      Index  : C.int := 0;
-      Unused : Hash_Pointer with Unreferenced;
+      Index     : C.int := 0;
+      the_Macro : Hash_Pointer;
+      Unused    : C.int with Unreferenced;
    begin
       while Name_of (Index) /= null_Ptr
       loop
          if         Value_of (Index) /= null_Ptr                                               -- The compiler defines it,
            and then Preprocessor_defined (const_String (-Value (Name_of (Index)))) = 0         -- and the command line does not.
          then
-            Unused := Preprocessor_define (const_String (-(Value (Name_of (Index)) & " " & Value (Value_of (Index)))),  0);
+            the_Macro := Preprocessor_define (const_String (-(Value (Name_of (Index)) & " " & Value (Value_of (Index)))),  0);
+
+            --  The macro is marked as one of the tool's own, which the preprocessor asks where a header defines it
+            --  again: the header's definition takes its place, and is no macro defined again which the user is to
+            --  be told of. The limits have the names of <limits.h> and of <stdint.h>, and the C library's define
+            --  theirs in other words ('(__INT64_C(9223372036854775807))'). (Until 2026-12-18 each gave warning
+            --  207: 58 lines for a header which includes the two.)
+            --
+            Unused := DohSetattr (DOH_Pointer (the_Macro),   DOH_Pointer (to_Doh ("ada:platform")),   DOH_Pointer (to_Doh ("1")));
          end if;
 
          Index := Index + 1;

@@ -596,10 +596,12 @@ Hash *Preprocessor_define(const_String_or_char_ptr _str, int swigmacro) {
   if ((m1 = Getattr(symbols, macroname)) && defined_alike(m1, macro)) {
     /* The earlier definition stands, as upstream has it. */
   } else {
-    if (m1) {
+    if (m1 && !GetFlag(m1, "ada:platform")) {
       /* swig4ada: a macro which is defined again, otherwise than it was, is defined anew, with a warning, as a
          compiler has it ('#define LIMIT 10', '#define LIMIT 20': the later holds). Upstream takes it for an error,
-         in the same words, which ends the run, and keeps the earlier. */
+         in the same words, which ends the run, and keeps the earlier. One which the Ada module defined of itself,
+         for the platform ("ada:platform"), gives way to a header's own with no warning: the C library's <stdint.h>
+         and <limits.h> define their limits in other words than the compiler's. */
       Swig_warning(WARN_PP_MACRO_REDEFINED, Getfile(macroname), Getline(macroname), "Macro '%s' redefined,\n", macroname);
       Swig_warning(WARN_PP_MACRO_REDEFINED, Getfile(m1), Getline(m1), "previous definition of '%s'.\n", macroname);
     }
