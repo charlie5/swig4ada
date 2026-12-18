@@ -860,6 +860,7 @@ is
    procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
    function  c_library_Type             (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Below, ahead of 'demand_c_Type_for'.)
    function  utf_8_Type                 (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Beside it.)
+   function  library_File_of            (Name : in String) return String;     -- (Beside them.)
 
    overriding
    function top (Self : access Item;
@@ -9869,6 +9870,39 @@ is
 
       return null;
    end c_library_Type;
+
+
+
+   function library_File_of (Name : in String) return String
+   --
+   --  The file of SWIG's library which declares the name, where it is that of an integer type of the C library which
+   --  the module does not know of itself: those of POSIX ('Lib/ada/sys_types.i'), and those of <stdint.h> which are of
+   --  no fixed width (upstream's 'stdint.i'); "" for any other name. The module knows the types of a fixed width,
+   --  'size_t', 'ptrdiff_t' and the two of the size of an address of itself, and no other.
+   --
+   --  It is asked by what warns of a type which is not known, which names the file ('prune_unknown_C_Types';
+   --  2026-12-05: 'off_t' of FLAC's 'metadata.h' was warned of as any type which the interface does not show, and
+   --  nothing said how it is shown), and by the typedef handler, which makes no class of such a name.
+   --
+   is
+      function begins_with (Prefix : in String) return Boolean
+      is (         Name'Length > Prefix'Length
+          and then Name (Name'First .. Name'First + Prefix'Length - 1) = Prefix);
+   begin
+      if Name in   "off_t" | "ssize_t" | "pid_t" | "uid_t" | "gid_t"   | "mode_t"
+                 | "dev_t" | "ino_t"   | "blkcnt_t" | "clock_t" | "time_t" | "clockid_t"
+      then
+         return "sys_types.i";
+
+      elsif     Name in "intmax_t" | "uintmax_t"
+        or else begins_with ("int_fast")  or else begins_with ("uint_fast")
+        or else begins_with ("int_least") or else begins_with ("uint_least")
+      then
+         return "stdint.i";
+      end if;
+
+      return "";
+   end library_File_of;
 
 
 

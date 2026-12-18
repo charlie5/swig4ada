@@ -6,6 +6,7 @@
 %include <std_string.i>
 %include <std_wstring.i>
 %include <std_pair.i>
+%include <sys_types.i>     // 'off_t', which the offsets of a file are of ('using offset_t = off_t;').
 
 %{
 #include <taglib/taglib.h>

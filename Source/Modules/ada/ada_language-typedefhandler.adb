@@ -682,6 +682,18 @@ begin
                      if Self.swig_type_Map_of_c_type.Contains (+class_Name)
                      then
                         new_c_Class := Self.swig_type_Map_of_c_type.Element (+class_Name);
+
+                     --  An integer type of the C library which a file of SWIG's library declares, where the interface
+                     --  does not include that file ('using offset_t = off_t;', of TagLib): it is a number, and no
+                     --  class, so it is a type which is not known, as it is where a function names it with no
+                     --  typedef, and what names the typedef is left out with it, with the warning which names the
+                     --  file. (Until 2026-12-18 it was a class which is declared and not defined, an address, with
+                     --  nothing said, and so was the type itself from then on: a function which returns one gave the
+                     --  number where Ada took an address, 25 of TagLib, which './check_arguments' of the suite found.)
+                     --
+                     elsif library_File_of (to_String (the_swig_Type)) /= ""
+                     then
+                        new_c_Class := Self.demand_c_Type_for (doh_swigType (the_doh_swigType));
                      else
                         new_c_Class := c_Type.new_opaque_Struct (Namespace => Self.current_c_nameSpace,
                                                                  Name      => +class_Name);

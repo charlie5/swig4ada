@@ -25,32 +25,3 @@ li_cpointer_cpp.ada_new_doublep_doublep
 #  A case whose wrapper does not compile, so that the compiler cannot be asked.
 #
 dynamic_cast
-
-#  Of the run-time case of TagLib: a result of 'TagLib::offset_t', a typedef of a type of the system which the tool
-#  is not shown ('off_t'), and so an address in Ada, as above.
-#
-taglib/example.Ada_Atom_offset
-taglib/example.Ada_Atom_length
-taglib/example.Ada_ByteVectorStream_tell
-taglib/example.Ada_ByteVectorStream_length
-taglib/example.Ada_Element_size
-taglib/example.Ada_Element_offset
-taglib/example.Ada_Element_sizeRenderedOrWritten
-taglib/example.Ada_File_tell
-taglib/example.Ada_File_length
-taglib/example.Ada_File_find__SWIG_0
-taglib/example.Ada_File_find__SWIG_1
-taglib/example.Ada_File_find__SWIG_2
-taglib/example.Ada_File_rfind__SWIG_0
-taglib/example.Ada_File_rfind__SWIG_1
-taglib/example.Ada_File_rfind__SWIG_2
-taglib/example.Ada_FileStream_tell
-taglib/example.Ada_FileStream_length
-taglib/example.Ada_MPEG_File_firstFrameOffset
-taglib/example.Ada_MPEG_File_nextFrameOffset
-taglib/example.Ada_MPEG_File_previousFrameOffset
-taglib/example.Ada_MPEG_File_lastFrameOffset
-taglib/example.Ada_Ogg_FLAC_File_streamLength
-taglib/example.Ada_Page_fileOffset
-taglib/example.Ada_RIFF_File_chunkOffset
-taglib/example.Ada_RIFF_File_chunkDataSize64
