@@ -118,6 +118,7 @@ is
       is_Char     : Boolean := False;
       is_Double   : Boolean := False;
       has_a_Sign  : Boolean := False;
+      Sized       : Natural := 0;     -- The bits of a sized integer of Microsoft's compilers ('__int64'), which the core has as a type of its own.
       First       : Natural := Name'First;
    begin
       if    Name in "bool" | "_Bool"                                              then   return Known (a_bool);
@@ -156,6 +157,10 @@ is
             elsif Word = "char"     then   is_Char     := True;
             elsif Word = "double"   then   is_Double   := True;
             elsif Word = "int"      then   null;
+            elsif Word = "__int8"   then   Sized       := 8;
+            elsif Word = "__int16"  then   Sized       := 16;
+            elsif Word = "__int32"  then   Sized       := 32;
+            elsif Word = "__int64"  then   Sized       := 64;
             else
                return (Kind => not_a_Type, its_Type => an_int);
             end if;
@@ -163,6 +168,15 @@ is
             First := Last + 2;
          end;
       end loop;
+
+      --  A sized integer is the type of C of its size, as the module and the library have it ('c_library_Type',
+      --  'ada.swg'): '__int8' is a 'signed char', and '__int64' a 'long long'.
+      --
+      if    Sized = 8                 then   return Known (if is_Unsigned then an_unsigned_char      else a_signed_char);
+      elsif Sized = 16                then   return Known (if is_Unsigned then an_unsigned_short     else a_short);
+      elsif Sized = 32                then   return Known (if is_Unsigned then an_unsigned_int       else an_int);
+      elsif Sized = 64                then   return Known (if is_Unsigned then an_unsigned_long_long else a_long_long);
+      end if;
 
       if    is_Double                 then   return Known (if Longs > 0 then a_long_double else a_double);
       elsif is_Char and is_Unsigned   then   return Known (an_unsigned_char);

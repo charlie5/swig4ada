@@ -885,6 +885,37 @@
 
 
 
+// - the sized integers of Microsoft's compilers ('__int8', '__int16', '__int32' and '__int64', and each with
+//   'unsigned' or 'signed' before it), which the core's scanner has as types of their own, are the types of C of
+//   those sizes to the Ada module ('c_library_Type'), which passes each by value, and a constant reference to one as
+//   a pointer. Each is given the typemaps of its type here, as 'windows.i' gives them, so that the function of the
+//   wrapper takes the number whether or not that file is included, and for the forms with 'signed' too, which that
+//   file leaves out. (Until 2026-12-18 the module did not know these types: one of 64 bits was a class which is
+//   declared and not defined, an address, where 'windows.i' has the wrapper take and give the number, and what
+//   named another was left out.) They follow every typemap of a number, so that each is taken.
+
+%apply  signed char                   {       __int8,                 signed __int8     };
+%apply  const signed char &           { const __int8 &,         const signed __int8 &   };
+%apply  unsigned char                 {       unsigned __int8     };
+%apply  const unsigned char &         { const unsigned __int8 &   };
+
+%apply  short                         {       __int16,                signed __int16    };
+%apply  const short &                 { const __int16 &,        const signed __int16 &  };
+%apply  unsigned short                {       unsigned __int16    };
+%apply  const unsigned short &        { const unsigned __int16 &  };
+
+%apply  int                           {       __int32,                signed __int32    };
+%apply  const int &                   { const __int32 &,        const signed __int32 &  };
+%apply  unsigned int                  {       unsigned __int32    };
+%apply  const unsigned int &          { const unsigned __int32 &  };
+
+%apply  long long                     {       __int64,                signed __int64    };
+%apply  const long long &             { const __int64 &,        const signed __int64 &  };
+%apply  unsigned long long            {       unsigned __int64    };
+%apply  const unsigned long long &    { const unsigned __int64 &  };
+
+
+
 // Ada specific directives
 
 #define %adaconst       (flag)               %feature ("ada:const",      "flag")

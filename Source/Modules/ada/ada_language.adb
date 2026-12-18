@@ -9724,6 +9724,15 @@ is
    --  address Ada gives. (Until 2026-12-18 it was a type which is not known, and what took one was left out: the
    --  constructor 'Arg (std::nullptr_t)' of RE2.)
    --
+   --  And so are the sized integers of Microsoft's compilers ('__int8', '__int16', '__int32' and '__int64', and each
+   --  with 'unsigned' or 'signed' before it), which are no names: the core's scanner has each as a type of its own,
+   --  which no declaration enters, and which is the type of C of that size ('__int64' is 'long long' to those
+   --  compilers, and a macro of it to the others). The library gives each the typemaps of that type ('ada.swg', and
+   --  'windows.i', which every language has). (Until 2026-12-18 the module did not know them: what named one of 8, 16
+   --  or 32 bits was left out, and one of 64 bits, which 'windows.i' declares typedefs of with their pointers, was a
+   --  class that is declared and not defined, an address, where the wrapper takes and gives the number. Found by
+   --  './check_arguments' of the suite, in 'li_windows'.)
+   --
    --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
    --
    is
@@ -9732,8 +9741,31 @@ is
           and then (        written_in_a_Class
                     or else not Self.member_Names.contains (+Name)));
 
+      function sized_Integer (Named : in String) return String
+      --
+      --  The type of C which a sized integer of Microsoft's compilers is; "" for any other name.
+      --
+      is (if    Named = "__int8"            or Named = "signed __int8"    then "signed char"
+          elsif Named = "unsigned __int8"                                 then "unsigned char"
+          elsif Named = "__int16"           or Named = "signed __int16"   then "short"
+          elsif Named = "unsigned __int16"                                then "unsigned short"
+          elsif Named = "__int32"           or Named = "signed __int32"   then "int"
+          elsif Named = "unsigned __int32"                                then "unsigned int"
+          elsif Named = "__int64"           or Named = "signed __int64"   then "long long"
+          elsif Named = "unsigned __int64"                                then "unsigned long long"
+          else  "");
+
       First : constant Natural := ada.Strings.fixed.Index (Named, "std::");
+      Dot   : constant Natural := ada.Strings.fixed.Index (Named, ".", Going => ada.Strings.Backward);
+      Base  : constant Natural := (if Dot = 0 then Named'First else Dot + 1);     -- Where the name begins, after what is done to it ('p.', 'r.q(const).').
    begin
+      if         Base in Named'Range
+        and then sized_Integer (Named (Base .. Named'Last)) /= ""
+        and then is_Known (Named (Named'First .. Base - 1) & sized_Integer (Named (Base .. Named'Last)))
+      then
+         return Self.swig_type_Map_of_c_type.Element (+(Named (Named'First .. Base - 1) & sized_Integer (Named (Base .. Named'Last))));
+      end if;
+
       if         First /= 0
         and then (        First = Named'First
                   or else Named (First - 1) = '.')

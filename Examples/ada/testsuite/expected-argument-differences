@@ -7,14 +7,6 @@
 #  but that of '%pointer_class', which is as it is meant: a line goes as its fault is mended, and none is to be added
 #  for a difference which is newly found, unless that is recorded there too.
 
-#  A 64 bit number of Windows ('__int64'): 'windows.i' has the wrapper take and give a 'long long', and the model
-#  does not know the type, which is then an address.
-#
-li_windows.Ada_int64_val
-li_windows.Ada_uint64_val
-li_windows.Ada_int64_td
-li_windows.Ada_uint64_td
-
 #  A result, by value, of a class which the tool is not shown (it is declared and not defined, or is defined in the
 #  code which the interface file inserts): the wrapper returns the class, and the spec takes an address, as the
 #  type is an address in Ada. How such a function is to be bound is not decided.
