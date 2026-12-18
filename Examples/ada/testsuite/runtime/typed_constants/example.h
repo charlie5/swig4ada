@@ -696,3 +696,15 @@ INTEGER_OF (SIZED_OF_GREAT)      INTEGER_OF (SIZED_OF_TINT)       INTEGER_OF (SI
 INTEGER_OF (SIZED_OF_GRID)       INTEGER_OF (SIZED_OF_HANDLER)    INTEGER_OF (SIZED_OF_TEXT)       INTEGER_OF (SIZED_OF_OCTETS)
 INTEGER_OF (SIZED_OF_TWO_DIM)    INTEGER_OF (SIZED_OF_CONSTANT)   INTEGER_OF (SIZED_OF_VOLATILE)   INTEGER_OF (SIZED_OF_HEADING)
 INTEGER_OF (SIZED_OF_SPAN_REF)   INTEGER_OF (SIZED_OF_REFS)       INTEGER_OF (SIZED_OF_SEVERAL)
+
+
+/* A real literal of a 'long double' which has an exponent and no point, and what names one. Each is a real number to
+   Ada, where a literal with no point is an integer there. (A '#define' of one which is beyond the type, which C takes
+   for infinity, is left out with a warning, as one beyond a 'double' is: the interface file has it. Until 2026-12-18
+   it was given as it is written, '1e10000', and the spec did not compile. Found by 'HUGE_VALL' of <math.h>.) */
+
+#define A_LONG_GREAT         1e4000L
+#define A_LONG_SLIGHT        1e-4000L
+#define TWICE_A_LONG_GREAT   (A_LONG_GREAT * 2)
+
+LONG_REAL_OF (A_LONG_GREAT)   LONG_REAL_OF (A_LONG_SLIGHT)   LONG_REAL_OF (TWICE_A_LONG_GREAT)

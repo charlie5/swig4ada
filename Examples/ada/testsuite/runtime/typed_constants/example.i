@@ -32,6 +32,11 @@
 #define BEYOND_A_DOUBLE (1e308 * 10)
 %constant int shifted_too_far = 1 << 100000000;
 
+// And a literal which is beyond a 'long double', as 'HUGE_VALL' of <math.h> is. (Until 2026-12-18 it was written as it
+// is, '1e10000', which is an integer to Ada, and the spec did not compile.)
+
+#define BEYOND_A_LONG_DOUBLE 1e10000L
+
 %template (Pool8) Pool<8>;     // Whose literals depend on its parameter.
 
 // The size of a pointer to a class, whose type of Ada is declared in a package which that of the module cannot name:

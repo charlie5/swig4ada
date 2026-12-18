@@ -188,6 +188,15 @@ begin
       check (a_float_tenth  = long_real_of_a_float_tenth,                        "a 'float' which is made a 'long double' is that 'float'");
       check (MIXED_DEFINE   = long_real_of_MIXED_DEFINE,                         "a '#define' of a 'double' and a 'long double' is the sum of C");
       check (LONG_DEFINE    = long_real_of_LONG_DEFINE and LONG_DEFINE = a_long_tenth,   "and one of a 'long double' is that number");
+
+      --  A literal of a 'long double' with an exponent and no point, beyond what a 'double' holds. (One which is
+      --  beyond the 'long double' itself, 'BEYOND_A_LONG_DOUBLE' of the interface file, is left out with a warning:
+      --  until 2026-12-18 it was written as it is, and this spec did not compile.)
+      --
+      check (A_LONG_GREAT = long_real_of_A_LONG_GREAT and A_LONG_SLIGHT = long_real_of_A_LONG_SLIGHT,
+                                                                                 "a 'long double' with an exponent and no point is that number");
+      check (TWICE_A_LONG_GREAT = long_real_of_TWICE_A_LONG_GREAT and TWICE_A_LONG_GREAT > A_LONG_GREAT,
+                                                                                 "and what names one is worked out as C has it");
    end a_long_double_with_a_double_in_it;
 
    the_type_which_C_gives_a_define :

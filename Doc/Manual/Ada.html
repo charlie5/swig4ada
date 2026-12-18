@@ -760,8 +760,8 @@ constants of the module; otherwise (an expression which calls a function, say) i
 out with a warning.
 So is a constant whose value C does not define: a division by zero, a shift by the width
 of its type or more (<tt>1 &lt;&lt; 100</tt>), and a real number which is beyond the range
-of its type (<tt>#define HUGE_VAL 1.0e10000</tt>, which C takes for infinity, or
-<tt>(1e308 * 10)</tt>).
+of its type (<tt>#define HUGE_VAL 1.0e10000</tt>, which C takes for infinity,
+<tt>1e10000L</tt> of a <tt>long double</tt>, or <tt>(1e308 * 10)</tt>).
 A <tt>#define</tt> which casts a number to a type of numbers is a constant of that type, with
 the value which the cast gives (<tt>#define XML_TRUE ((XML_Bool) 1)</tt> is <tt>XML_TRUE :
 constant XML_Bool := 1;</tt>, and <tt>((size_t) (-1))</tt> is the greatest <tt>size_t</tt>).
