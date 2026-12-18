@@ -1062,6 +1062,10 @@ literals: that of an <tt>int</tt>, or eight bytes where neither an <tt>int</tt> 
 One which an attribute packs (<tt>enum small { low, high = 200 } __attribute__
 ((packed));</tt>, and <tt>enum __attribute__ ((packed)) small</tt>) is of the smallest
 integer type which holds its literals, as GCC has it: <tt>for small'Size use 8;</tt>.
+Where the size of an enumeration is not known (its underlying type is not known, or an
+attribute packs it and the value of a literal of it is not worked out) a warning says so,
+and a class with a member of it is one which C++ alone makes, with no function to reach
+that member.
 An enumeration of eight bytes is passed to a function, and returned by one, at that width.
 A literal has its value whatever its size: one of an enumeration of 64 bits with no sign may
 be beyond 63 bits (<tt>top = 1ull &lt;&lt; 63</tt>).

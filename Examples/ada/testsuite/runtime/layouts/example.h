@@ -1446,3 +1446,22 @@ inline int ua_size_of (int which)
     default: return (int) sizeof (Ua_unknown);
   }
 }
+
+
+// An enumeration whose underlying type is not known is of a size which is not known: a class which holds one is
+// made by C++. (Until 2026-12-18 it was laid out as an 'int' is, and its class failed its check of layout, so the
+// wrapper did not compile.)
+#ifndef SWIG
+typedef unsigned char eu_unseen_t;                                                              // Which the interface does not show.
+#endif
+enum class Eu_hidden : eu_unseen_t { first, second };                                           // Of one byte.
+enum class Eu_shown  : unsigned char { first, second };                                         // Of one byte too, as Ada knows.
+
+struct Eu_holds { char c;   Eu_hidden e;   short s;   int n; };                                  // Of 8, and of 16 were the enumeration an 'int'.
+struct Eu_knows { char c;   Eu_shown  e;   short s;   int n; };                                  // Of 8: a record.
+
+inline void eu_holds_fill (Eu_holds& h)            { h.c = 'c';   h.e = Eu_hidden::second;   h.s = 300;   h.n = 70000; }
+inline bool eu_is_second  (const Eu_holds& h)      { return h.e == Eu_hidden::second; }
+inline long eu_holds_sum  (const Eu_holds& h)      { return h.c + (int) h.e + h.s + h.n; }
+inline long eu_knows_sum  (const Eu_knows& k)      { return k.c + (int) k.e + k.s + k.n; }
+inline int  eu_size_of    (int which)              { return which == 1 ? (int) sizeof (Eu_holds) : (int) sizeof (Eu_knows); }

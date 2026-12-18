@@ -1493,3 +1493,23 @@ static int ax_size_of (int which)
     default: return (int) sizeof (struct ax_of_asked);
   }
 }
+
+
+/* An enumeration which an attribute packs, with a literal whose value is not worked out, is of a size which is not
+   known: a structure which holds one is made by C. (Until 2026-12-18 it was laid out as an 'int' is, and its
+   structure failed its check of layout, so the wrapper did not compile.) */
+enum ek_opened { ek_first = sizeof (struct sz_spot), ek_second } __attribute__ ((packed));     /* Of one byte: 12 and 13. */
+typedef enum ek_opened ek_opened_t;
+
+struct ek_holds { char c;   enum ek_opened e;   short s;   int n; };          /* Of 8, and of 16 were the enumeration an 'int'. */
+struct ek_typed { char c;   ek_opened_t    e;   short s; };                   /* Of 4. */
+struct ek_outer { struct ek_holds h;   int m; };                              /* Of 12: it holds one which C makes. */
+
+static void           ek_holds_fill (struct ek_holds* h)          { h->c = 'c';   h->e = ek_second;   h->s = 300;   h->n = 70000; }
+static enum ek_opened ek_held       (const struct ek_holds* h)    { return h->e; }
+static long           ek_holds_sum  (const struct ek_holds* h)    { return h->c + h->e + h->s + h->n; }
+static void           ek_typed_fill (struct ek_typed* t)          { t->c = 'c';   t->e = ek_first;   t->s = 31; }
+static long           ek_typed_sum  (const struct ek_typed* t)    { return t->c + t->e + t->s; }
+static void           ek_outer_fill (struct ek_outer* o)          { ek_holds_fill (&o->h);   o->m = 9; }
+static long           ek_outer_sum  (const struct ek_outer* o)    { return ek_holds_sum (&o->h) + o->m; }
+static int            ek_size_of    (int which)                   { return which == 1 ? (int) sizeof (struct ek_holds) : which == 2 ? (int) sizeof (struct ek_typed) : (int) sizeof (struct ek_outer); }

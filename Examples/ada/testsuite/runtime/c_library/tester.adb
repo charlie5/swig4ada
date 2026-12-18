@@ -50,6 +50,9 @@ with
      c_library.cv_reg,
      c_library.Ring_ref,
      c_library.al_loose,
+     c_library.ek_holds,
+     c_library.ek_typed,
+     c_library.ek_outer,
      c_library.ax_of_sized,
      c_library.ax_of_named,
      c_library.ax_of_great,
@@ -1934,6 +1937,45 @@ begin
                                                                    "a structure with a member whose alignment is not worked out is made by C, and its members are reached");
       ax_of_asked.delete (the_Asked);
    end Typedefs_whose_Alignment_is_worked_out;
+
+   --  An enumeration which an attribute packs, with a literal whose value is not worked out, is of a size which is
+   --  not known, so where a member of it is, and what follows it, is not known either: C makes a structure which
+   --  holds one. (Until 2026-12-18 it was laid out as an 'int' is: each structure here failed its check of layout,
+   --  so the wrapper did not compile.)
+   --
+   Structures_which_hold_an_Enumeration_of_no_known_Size :
+   declare
+      the_Holds : constant ek_holds.Pointer := ek_holds.new_Item;
+      the_Typed : constant ek_typed.Pointer := ek_typed.new_Item;
+      the_Outer : constant ek_outer.Pointer := ek_outer.new_Item;
+   begin
+      ek_holds_fill (the_Holds);
+      check (    ek_size_of (1) = 8
+             and ek_holds.s (the_Holds).all = 300
+             and ek_holds.n (the_Holds).all = 70_000,
+                                                                   "a structure with a member of an enumeration whose size is not known is made by C, and its other members are reached");
+      check (ek_held (the_Holds) = ek_second and ek_second = 13,
+                                                                   "the enumeration is read by a function which returns it, at the value which the wrapper gives its literal");
+      ek_holds.n (the_Holds).all := 5;
+      check (ek_holds_sum (the_Holds) = Character'Pos ('c') + 13 + 300 + 5,
+                                                                   "and C reads what Ada wrote into a member of the structure");
+
+      ek_typed_fill (the_Typed);
+      check (    ek_size_of (2) = 4
+             and ek_typed.s (the_Typed).all = 31
+             and ek_typed_sum (the_Typed) = Character'Pos ('c') + 12 + 31,
+                                                                   "so is one whose member is of a typedef of the enumeration");
+
+      ek_outer_fill (the_Outer);
+      check (    ek_size_of (3) = 12
+             and ek_outer.m (the_Outer).all = 9
+             and ek_holds.n (ek_outer.h (the_Outer)).all = 70_000
+             and ek_outer_sum (the_Outer) = Character'Pos ('c') + 13 + 300 + 70_000 + 9,
+                                                                   "and one which holds such a structure");
+      ek_holds.delete (the_Holds);
+      ek_typed.delete (the_Typed);
+      ek_outer.delete (the_Outer);
+   end Structures_which_hold_an_Enumeration_of_no_known_Size;
 
    finish;
 end Tester;

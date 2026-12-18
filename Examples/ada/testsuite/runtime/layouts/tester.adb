@@ -54,6 +54,8 @@ with
      layouts.Std_packed,
      layouts.Pk_holder,
      layouts.Ta_scoped,
+     layouts.Eu_holds,
+     layouts.Eu_knows,
      layouts.Ua_holds,
      layouts.Ua_scoped,
      layouts.Ua_derived,
@@ -1749,6 +1751,34 @@ begin
                                                                    "a class with a member whose alignment is not worked out is made by C++, and its members are reached");
       Ua_unknown.delete (the_Unknown);
    end Aliases_which_state_an_Alignment;
+
+   --  An enumeration whose underlying type is not known is of a size which is not known, so where a member of it is,
+   --  and what follows it, is not known either: C++ makes a class which holds one. (Until 2026-12-18 it was laid out
+   --  as an 'int' is: the class failed its check of layout, so the wrapper did not compile.)
+   --
+   Classes_which_hold_an_Enumeration_of_no_known_Size :
+   declare
+      use type interfaces.C.long,
+               interfaces.C.short,
+               interfaces.C.int;
+
+      the_Holds : constant Eu_holds.Pointer := Eu_holds.new_Item;
+      the_Knows : aliased  Eu_knows.Item    := (c => interfaces.C.char'Val (1),   e => Eu_shown'Val (1),   s => 20,   n => 300);
+   begin
+      eu_holds_fill (the_Holds);
+      check (    eu_size_of (1) = 8
+             and Eu_holds.s (the_Holds).all = 300
+             and Eu_holds.n (the_Holds).all = 70_000
+             and eu_is_second (the_Holds) /= 0,
+                                                                   "a class with a member of an enumeration whose underlying type is not known is made by C++, and its other members are reached");
+      Eu_holds.n (the_Holds).all := 5;
+      check (eu_holds_sum (the_Holds) = Character'Pos ('c') + 1 + 300 + 5,
+                                                                   "and C++ reads what Ada wrote into a member of it");
+      check (    Eu_knows.Item'Object_Size / 8 = Integer (eu_size_of (2)) and eu_size_of (2) = 8
+             and eu_knows_sum (the_Knows'unchecked_Access) = 1 + 1 + 20 + 300,
+                                                                   "one with a member of an enumeration whose underlying type is known is a record still");
+      Eu_holds.delete (the_Holds);
+   end Classes_which_hold_an_Enumeration_of_no_known_Size;
 
    finish;
 end Tester;
