@@ -504,6 +504,14 @@ is
    --  The type is an enumeration whose size is not known ('enum_Size_is_Known'), a typedef of one or an array of
    --  them: an object of it is not of the size which the type of Ada has, so Ada may neither place it nor reach it.
 
+   function  reaches_no_known_Size               (Self : access Item) return Boolean;
+   --
+   --  The type is a pointer or a reference to a type whose size is not known ('size_is_not_Known'), at any depth, a
+   --  typedef or an array of such a pointer, or a pointer to a function which takes or returns such a pointer or, by
+   --  value, a type whose size is not known: through it Ada would reach, or be passed with no function of the wrapper
+   --  between, an object of another size than its type of Ada has. What is of such a type is left out by the prune
+   --  step.
+
    procedure layout_is_not_Followed              (Self : access Item);
    function  layout_is_not_Followed              (Self : access Item) return Boolean;
    --

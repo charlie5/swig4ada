@@ -2142,6 +2142,70 @@ is
 
 
 
+   function reaches_no_known_Size (Self : access Item) return Boolean
+   is
+      function reaches (the_Type : in c_Type.view;   Depth : in Natural) return Boolean
+      is
+         Each       : c_Type.view := the_Type;
+         is_Pointed : Boolean     := False;
+      begin
+         for Step in 1 .. 64     -- A typedef, an array or a pointer: each leads to what it is made of.
+         loop
+            if Each = null
+            then
+               return False;
+            end if;
+
+            case Each.my.c_type_Kind
+            is
+               when Typedef =>
+                  Each := Each.my.base_Type;
+
+               when array_Type =>
+                  Each := Each.my.element_Type;
+
+               when type_Pointer =>
+                  Each       := Each.my.accessed_Type;
+                  is_Pointed := True;
+
+               when Enum =>
+                  return is_Pointed and then not Each.my.enum_Size_is_Known;
+
+               when function_Pointer
+                  | typedef_Function =>
+                  declare
+                     the_Function : constant Function_view := (if Each.my.c_type_Kind = function_Pointer then Function_view (Each.my.accessed_Function)
+                                                                                                         else Function_view (Each.my.typed_Function));
+
+                     function is_passed_Wrongly (the_Passed : in c_Type.view) return Boolean
+                     is (         the_Passed /= null
+                         and then (        the_Passed.size_is_not_Known
+                                   or else reaches (the_Passed, Depth - 1)));
+                  begin
+                     if        the_Function = null
+                       or else Depth        = 0
+                     then
+                        return False;
+                     end if;
+
+                     return        is_passed_Wrongly (the_Function.return_Type)
+                           or else (for some Parameter of the_Function.Parameters => is_passed_Wrongly (Parameter.my_Type));
+                  end;
+
+               when others =>
+                  return False;
+            end case;
+         end loop;
+
+         return False;
+      end reaches;
+
+   begin
+      return reaches (c_Type.view (Self), Depth => 8);
+   end reaches_no_known_Size;
+
+
+
    function layout_is_not_Followed (Self : access Item) return Boolean
    is
    begin

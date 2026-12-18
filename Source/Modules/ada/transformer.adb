@@ -546,6 +546,35 @@ is
 
 
 
+      function reaching_Type_of (the_c_Function : in c_Function.view) return c_Type.view
+      --
+      --  A type which the function takes or returns, and through which Ada would reach an enumeration whose size is
+      --  not known ('reaches_no_known_Size' of 'c_Type': a pointer or a reference to one, or a pointer to a function
+      --  which is passed one); or null. The prune step leaves such a type out, and what is of it.
+      --
+      is
+         use type c_Type.view;
+      begin
+         if         the_c_Function.return_Type /= null
+           and then the_c_Function.return_Type.reaches_no_known_Size
+         then
+            return the_c_Function.return_Type;
+         end if;
+
+         for Each of the_c_Function.Parameters
+         loop
+            if         Each.my_Type /= null
+              and then Each.my_Type.reaches_no_known_Size
+            then
+               return Each.my_Type;
+            end if;
+         end loop;
+
+         return null;
+      end reaching_Type_of;
+
+
+
       function why_not_Bindable (the_c_Function : in c_Function.view) return String
       --
       --  What a warning says of a function which cannot be bound.
@@ -560,6 +589,11 @@ is
             then
                return   "its type '" & to_String (defined_Constant_of (the_c_Function).Name) & "' is defined constant and has no tag,"
                       & " so the wrapper can declare no object of it which it then gives a value: it is passed by a pointer alone";
+            end if;
+
+            if reaching_Type_of (the_c_Function) /= null
+            then
+               return "its type '" & to_String (reaching_Type_of (the_c_Function).Name) & "' leads to an enumeration whose size is not known";
             end if;
 
             return "one of its types is not known";

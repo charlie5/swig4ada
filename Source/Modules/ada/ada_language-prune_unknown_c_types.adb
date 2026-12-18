@@ -101,7 +101,13 @@ is
       procedure note_if_not_Known (Each : in c_Type.view)
       is
       begin
-         if         Each.c_type_Kind = Unknown
+         --  A pointer to an enumeration whose size is not known is taken with the types which are not known: Ada would
+         --  reach through it an object of another size than its type of Ada has, so what is of it is left out as what
+         --  is of a type which is not known is. (Until 2026-12-18 it was bound, and what Ada read through it was an
+         --  'int', where C has what the enumeration is: a byte, of one which an attribute packs.)
+         --
+         if         (        Each.c_type_Kind = Unknown
+                     or else Each.reaches_no_known_Size)
            and then not not_fully_known_Types.contains (Each)
          then
             Count := Count + 1;
@@ -176,6 +182,16 @@ is
 
 
 
+   function is_not_Known (the_Type : in c_Type.view) return String
+   --
+   --  What a warning says of a type for which a declaration is left out: that it is not known, or that Ada would
+   --  reach through it an enumeration whose size is not known ('reaches_no_known_Size' of 'c_Type').
+   --
+   is (if the_Type.reaches_no_known_Size then "leads to an enumeration whose size is not known"
+                                         else "is not known");
+
+
+
    procedure keep_the_Storage (of_Class : in c_Type.view;
                                Index    : in Positive;
                                Words    : in Positive;
@@ -197,7 +213,10 @@ is
       if the_Member.member_Name /= ""     -- A public member, which a program may have used.
       then
          warn_of (of_Class, not_Bound,   "The member '" & the_Member.Name & "' of class '" & of_Class.Name
-                                                 & "' is " & What & " a type which is not known, so it only reserves its storage.");
+                                                 & "' is " & (if the_Member.my_Type.reaches_no_known_Size
+                                                              then "a pointer which leads to an enumeration whose size is not known"
+                                                              else What & " a type which is not known")
+                                                 & ", so it only reserves its storage.");
       end if;
 
       if not the_Member.is_ignored_Member
@@ -309,8 +328,10 @@ is
             then
                if          (for all Letter of to_String (Each.Name) => Letter not in '*' | '[' | '&')      -- Not a pointer to, or an array of, such a type,
                  and then not smart_Pointer (SwigType_Pointer (to_Doh (to_String (Each.Name)))).is_One     -- which would say the same again, nor a smart
-               then                                                                                        -- pointer, of which a member is kept as storage.
-                  c_Declarable.warn (Each, not_Bound,   "Unable to bind the type '" & to_String (Each.Name) & "', which is not known."
+                 and then not (         Each.c_type_Kind = function_Pointer                                -- pointer, of which a member is kept as storage,
+                               and then (for some Letter of to_String (Each.Name) => Letter = '('))        -- nor a pointer to a function which no typedef
+               then                                                                                        -- names, of which what takes it tells.
+                  c_Declarable.warn (Each, not_Bound,   "Unable to bind the type '" & to_String (Each.Name) & "', which " & is_not_Known (Each) & "."
                                                       & what_declares (to_String (Each.Name)));
                else
                   dlog ("Unable to bind unknown C type: " & Each.Name);
@@ -334,7 +355,16 @@ is
          begin
             if not_fully_known_Types.contains (variable_Type)
             then
-               c_Declarable.warn (Variable, not_Bound, "Unable to bind the variable '" & to_String (Variable.Name) & "', as its type '" & to_String (variable_Type.Name) & "' is not known.");
+               c_Declarable.warn (Variable, not_Bound, "Unable to bind the variable '" & to_String (Variable.Name) & "', as its type '" & to_String (variable_Type.Name) & "' " & is_not_Known (variable_Type) & ".");
+               the_Module.C.new_c_Variables.delete (i);
+
+            elsif variable_Type.size_is_not_Known
+            then
+               --  An object of the program which is an enumeration whose size is not known, or an array of them: the
+               --  type of Ada is of the size of an 'int', and the object is of the size which the compiler gives it.
+               --  (Until 2026-12-18 it was imported, and Ada read and wrote four bytes of it.)
+               --
+               c_Declarable.warn (Variable, not_Bound, "Unable to bind the variable '" & to_String (Variable.Name) & "', as it is of an enumeration whose size is not known.");
                the_Module.C.new_c_Variables.delete (i);
             end if;
          end;
@@ -354,7 +384,7 @@ is
             if not_fully_known_Types.contains (return_Type)
             then
                c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as its result type '"
-                                                           & to_String (return_Type.Name) & "' is not known.");
+                                                           & to_String (return_Type.Name) & "' " & is_not_Known (return_Type) & ".");
                the_Module.C.new_c_Functions.delete (i);
 
             elsif is_declared_by_a_Keyword_alone (return_Type)
@@ -368,7 +398,7 @@ is
                   if not_fully_known_Types.contains (Each.my_Type)
                   then
                      c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as the type '"
-                                                                 & to_String (Each.my_Type.Name) & "' of its parameter '" & to_String (Each.Name) & "' is not known.");
+                                                                 & to_String (Each.my_Type.Name) & "' of its parameter '" & to_String (Each.Name) & "' " & is_not_Known (Each.my_Type) & ".");
                      the_Module.C.new_c_Functions.delete (i);
                      exit;     -- The function is gone: a second such parameter would take the function which is now in its place.
 
@@ -490,7 +520,7 @@ begin
                                                       then "The ignored member '" & Each.Components (i).Name & "' of class '" & Each.Name
                                                          & "' has a type which is not known, so its storage is left out."
                                                       else "The member '" & Each.Components (i).Name & "' of class '" & Each.Name
-                                                         & "' has a type which is not known, so it is left out.")
+                                                         & "' has a type which " & is_not_Known (Each.Components (i).my_Type) & ", so it is left out.")
                                                    & " The layout of the record does not match that of the class."
                                                    & Each.kind_is_a_Guess);
                   Each.lose_Layout;

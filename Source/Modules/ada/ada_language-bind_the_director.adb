@@ -546,6 +546,20 @@ is
 
       strip_Namespaces (Name);
 
+      --  A function which returns or takes, by value, an enumeration whose size is not known is called through its
+      --  function of the wrapper, which converts the value ('is_called_through_its_Wrapper'). An override of Ada
+      --  would be called by C++ with the value as the compiler has it, and Ada takes it for an 'int'.
+      --
+      if        (         the_Model.return_Type /= null
+                 and then the_Model.return_Type.size_is_not_Known)
+        or else (for some Each of the_Model.Parameters =>          Each.my_Type /= null
+                                                          and then Each.my_Type.size_is_not_Known)
+      then
+         c_Declarable.warn (the_Model, not_Bound,   "Unable to let Ada override the function '" & to_String (Name) & "' of class '"
+                                                  & to_String (the_c_Class.Name) & "', as it returns or takes an enumeration whose size is not known.");
+         return;
+      end if;
+
       if by_Result
         and then not has_a_default_Constructor (without_leading_Qualifiers (Result))
       then

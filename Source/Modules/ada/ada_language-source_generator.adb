@@ -4542,14 +4542,10 @@ is
                end if;
             end if;
 
-            if pointer_to (the_Member.my_Type) = null
-            then
-               return;
-            end if;
-
             --  A member of an enumeration whose size is not known (an attribute packs it and a literal of it is not
             --  worked out, or the underlying type which it names is not known): its type of Ada is of the size of an
-            --  'int', so what a pointer to the member read, and wrote, would not be the member alone.
+            --  'int', so what a pointer to the member read, and wrote, would not be the member alone. (It is asked ahead
+            --  of the pointer to its type, which the prune step leaves out since 2026-12-18.)
             --
             if the_Member.is_of_no_known_Size
             then
@@ -4559,6 +4555,11 @@ is
                                    & "' is of an enumeration whose size is not known, so no function reaches it.");
                end if;
 
+               return;
+            end if;
+
+            if pointer_to (the_Member.my_Type) = null
+            then
                return;
             end if;
 

@@ -9293,6 +9293,32 @@ is
          return True;
       end if;
 
+      --  Nor one which returns, by value, an enumeration whose size is not known ('size_is_not_Known' of 'c_Type'):
+      --  C++ gives as much of it as the compiler has it of, where Ada reads an 'int'. The function of the wrapper
+      --  converts the value. So it is with one which takes such an enumeration (below). (Until 2026-12-18 each was a
+      --  primitive, which a dispatching call reached with the value as Ada has it.)
+      --
+      if get_Attribute (the_Node, "type") /= null
+      then
+         declare
+            use type c_Type.view;
+
+            the_Type : constant String           := without_leading_Qualifiers (Attribute (the_Node, "type"));
+            Pad      : constant SwigType_Pointer := SwigType_Pointer (to_Doh (the_Type));
+            Found    : constant c_Type.view      := (if         SwigType_isPointer          (Pad) = 0
+                                                       and then SwigType_isReference        (Pad) = 0
+                                                       and then SwigType_isrvalue_reference (Pad) = 0
+                                                       and then SwigType_isArray            (Pad) = 0 then c_Type_behind (Self, the_Type)
+                                                                                                      else null);
+         begin
+            if         Found /= null
+              and then Found.size_is_not_Known
+            then
+               return True;
+            end if;
+         end;
+      end if;
+
       --  Nor can Ada call through the vtable a function of a class with a base class which SWIG was never shown
       --  ('class xpath_exception : public std::exception'): the places which the virtual functions of that base
       --  take are not known, so neither is the place of this one.
@@ -9334,6 +9360,11 @@ is
                      the_Class : constant Node_Pointer     := class_Node_of (Pad, its_Scope);
                   begin
                      if         Found /= null
+                       and then Found.size_is_not_Known
+                     then
+                        return True;     -- An enumeration whose size is not known, which the function of the wrapper converts.
+
+                     elsif      Found /= null
                        and then Found.c_type_Kind = c_Type.c_Class
                      then
                         if not Found.is_constructed_by_Cpp
