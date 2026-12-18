@@ -984,6 +984,8 @@ and with the conditional operator
 An operand which C does not work out is not worked out, so a division by zero which a
 <tt>&amp;&amp;</tt> or a <tt>||</tt> guards is no error
 (<tt>#if !defined STEP || COUNT / STEP &gt; 2</tt>).
+A shift by a count which is not within the bits of the value, which C leaves undefined, is
+done as the preprocessor of GCC does it: a negative count is a shift the other way.
 One with a character is refused, with warning 202, and taken for false.
 </p>
 

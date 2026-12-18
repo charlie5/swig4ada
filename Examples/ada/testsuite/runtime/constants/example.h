@@ -895,3 +895,27 @@ inline int guards_as_the_compiler_has (int which)
   static const int the_values [] = { A_GUARD_BY_OR, A_GUARD_BY_AND, A_GUARD_AMONG_OTHERS };
   return the_values [which];
 }
+
+
+/* A shift by a count which is not within the bits of the value. C leaves it undefined, and the preprocessor of GCC
+   takes a negative count for a shift the other way, and leaves nothing of a value which is shifted beyond its bits,
+   but the sign of a signed one which is shifted to the right. (The core took a negative count for one beyond the
+   bits, so that nothing was left: each of these was 0, which the compiler has as 1.) */
+
+#if (8 >> -1) == 16 && (8 << -2) == 2
+#  define A_SHIFT_THE_OTHER_WAY     1
+#else
+#  define A_SHIFT_THE_OTHER_WAY     0
+#endif
+
+#if (1U << 64) == 0 && (-8 >> 200) == -1 && (-8 << -70) == -1
+#  define A_SHIFT_BEYOND_THE_BITS   1
+#else
+#  define A_SHIFT_BEYOND_THE_BITS   0
+#endif
+
+inline int shifts_as_the_compiler_has (int which)
+{
+  static const int the_values [] = { A_SHIFT_THE_OTHER_WAY, A_SHIFT_BEYOND_THE_BITS };
+  return the_values [which];
+}

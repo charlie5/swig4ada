@@ -808,5 +808,17 @@ begin
                                                                       "among other operators, and after a conditional");
    end guards_of_the_Preprocessor;
 
+   shifts_beyond_the_Bits :
+   begin
+      --  A shift by a count which is not within the bits of the value is done as the preprocessor of GCC does it: a
+      --  negative count is a shift the other way. (Until 2026-12-18 the core took such a count for one beyond the
+      --  bits, and each of these was 0, which the compiler has as 1.)
+      --
+      check (A_SHIFT_THE_OTHER_WAY = 1 and A_SHIFT_THE_OTHER_WAY = shifts_as_the_compiler_has (0),
+                                                                      "a shift by a negative count is a shift the other way, as the compiler has it");
+      check (A_SHIFT_BEYOND_THE_BITS = 1 and A_SHIFT_BEYOND_THE_BITS = shifts_as_the_compiler_has (1),
+                                                                      "and one beyond the bits leaves nothing of the value but its sign");
+   end shifts_beyond_the_Bits;
+
    finish;
 end Tester;
