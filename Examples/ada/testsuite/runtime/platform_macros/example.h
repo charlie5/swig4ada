@@ -153,3 +153,50 @@ inline own_int64  widened  (own_uint16 n)    { return own_int64 (n) << 40; }
    '-D__FLOAT_WORD_ORDER__=77', which the compiler is not given). */
 
 #define TOLD_AS_GIVEN       __FLOAT_WORD_ORDER__
+
+
+/* The limits of the types by the names which '<limits.h>' and '<stdint.h>' give them. A header includes one of the
+   two and then asks, and the tool, which reads neither, had none. As 'ffi.h' of libffi has it, a type is chosen by a
+   limit, and it is an error where none is known; as CImg has it, a type is chosen by the greatest address. (Until
+   2026-12-18 the option defined the limits by the names of the compiler alone, '__INT_MAX__': the first was the
+   '#error', which ended the run, and the second would have been the type of 16 bits.) */
+
+#include <cstdint>
+
+#if   INT_MAX == 32767
+typedef long   Word;
+#elif INT_MAX == 2147483647
+typedef int    Word;
+#else
+#error "int size not supported"
+#endif
+
+#if UINTPTR_MAX > 0xffffffff
+typedef unsigned long long  Span;
+#else
+typedef unsigned short      Span;
+#endif
+
+struct Bounded   { char tag;   Word word;   Span span;   char after; };
+
+inline int        size_of_bounded ()                     { return sizeof (Bounded); }
+inline long long  bounded_sum     (const Bounded* l)     { return (long long) l->word + (long long) l->span + l->after; }
+
+#define TOLD_LIMIT_BITS          CHAR_BIT
+#define TOLD_LIMIT_INT           INT_MAX
+#define TOLD_LIMIT_INT_LEAST     INT_MIN
+#define TOLD_LIMIT_UINT          UINT_MAX
+#define TOLD_LIMIT_LONG_LEAST    LONG_MIN
+#define TOLD_LIMIT_ULLONG        ULLONG_MAX
+#define TOLD_LIMIT_INT64_LEAST   INT64_MIN
+#define TOLD_LIMIT_SIZE          SIZE_MAX
+#define TOLD_LIMIT_ADDRESS       UINTPTR_MAX
+
+inline int                 limit_int         ()   { return INT_MAX; }
+inline int                 limit_int_least   ()   { return INT_MIN; }
+inline unsigned            limit_uint        ()   { return UINT_MAX; }
+inline long                limit_long_least  ()   { return LONG_MIN; }
+inline unsigned long long  limit_ullong      ()   { return ULLONG_MAX; }
+inline long long           limit_int64_least ()   { return INT64_MIN; }
+inline unsigned long long  limit_size        ()   { return SIZE_MAX; }
+inline unsigned long long  limit_address     ()   { return UINTPTR_MAX; }

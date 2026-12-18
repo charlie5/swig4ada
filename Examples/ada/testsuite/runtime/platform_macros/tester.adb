@@ -3,7 +3,9 @@ with
      platform_macros.Carded,
      platform_macros.Modelled,
      platform_macros.Halved,
+     platform_macros.Bounded,
 
+     swig,
      interfaces.C,
 
      Checks;
@@ -91,6 +93,33 @@ begin
       check (COMPILER_IS_TOLD = 0,                                           "the macros of the compiler itself are not defined");
       check (TOLD_AS_GIVEN = 77,                                             "a macro which the command line defines is left as it was given");
    end what_is_not_defined;
+
+   --  The limits by the names of '<limits.h>' and '<stdint.h>'. (Until 2026-12-18 the tool had none of them: the
+   --  header of this case was an '#error' which ended the run.)
+   --
+   the_Limits_of_the_two_Headers :
+   declare
+      use type swig.long_long,
+               swig.unsigned_long_long;
+
+      the_Bounded : aliased Bounded.Item := (tag => 'l', word => 2_000_000_000, span => 5_000_000_000, after => nul);
+   begin
+      check (Bounded.Item'Object_Size / 8 = Integer (size_of_bounded),       "a structure whose types 'INT_MAX' and 'UINTPTR_MAX' choose has the size of C++");
+
+      the_Bounded.after := char'Val (7);
+
+      check (bounded_sum (the_Bounded'unchecked_Access) = 7_000_000_007,     "and C++ reads its members where Ada wrote them");
+      check (         TOLD_LIMIT_BITS      = bits_of_char
+             and then TOLD_LIMIT_INT       = limit_int
+             and then TOLD_LIMIT_INT_LEAST = limit_int_least
+             and then TOLD_LIMIT_UINT      = limit_uint,                     "the limits of '<limits.h>' are those of the compiler");
+      check (         TOLD_LIMIT_LONG_LEAST = limit_long_least
+             and then TOLD_LIMIT_ULLONG     = limit_ullong,                  "and so are those of the longer integers");
+      check (         swig.long_long (TOLD_LIMIT_INT64_LEAST)            = limit_int64_least
+             and then swig.unsigned_long_long (TOLD_LIMIT_SIZE)          = limit_size
+             and then swig.unsigned_long_long (TOLD_LIMIT_ADDRESS)       = limit_address,
+                                                                             "as are those of '<stdint.h>'");
+   end the_Limits_of_the_two_Headers;
 
    finish;
 end Tester;

@@ -217,8 +217,9 @@ out is checked.</td>
 <td>-platform-macros</td>
 <td>Define the macros by which GCC tells the data of the platform
 (<tt>__SIZEOF_LONG__</tt>, <tt>__LP64__</tt>, <tt>__BYTE_ORDER__</tt>,
-<tt>__x86_64__</tt>, <tt>__linux__</tt>), each as the compiler which built SWIG has it. By
-default none is defined.</td>
+<tt>__x86_64__</tt>, <tt>__linux__</tt>), and the limits of <tt>&lt;limits.h&gt;</tt> and
+<tt>&lt;stdint.h&gt;</tt> (<tt>INT_MAX</tt>), each as the compiler which built SWIG has it.
+By default none is defined.</td>
 </tr>
 
 </table>
@@ -237,7 +238,9 @@ __LP64__</tt>, <tt>#ifdef __x86_64__</tt>) is read otherwise than the compiler c
 it, and a record of it then fails its check of layout in the wrapper file.
 With <tt>-platform-macros</tt> the module defines those of GCC, for the platform on which
 SWIG was built: the sizes, the widths and the limits of the types
-(<tt>__SIZEOF_POINTER__</tt>, <tt>__INT_WIDTH__</tt>, <tt>__LONG_MAX__</tt>), the types
+(<tt>__SIZEOF_POINTER__</tt>, <tt>__INT_WIDTH__</tt>, <tt>__LONG_MAX__</tt>), those limits
+by the names of <tt>&lt;limits.h&gt;</tt> and <tt>&lt;stdint.h&gt;</tt> too
+(<tt>INT_MAX</tt>, <tt>UINTPTR_MAX</tt>), which SWIG does not read, the types
 which the named types are (<tt>__SIZE_TYPE__</tt>, <tt>__INT64_TYPE__</tt>), whether a
 character has a sign, the model of the numbers (<tt>__LP64__</tt>), the order of the bytes
 (<tt>__BYTE_ORDER__</tt>, <tt>__ORDER_LITTLE_ENDIAN__</tt>), the processor
