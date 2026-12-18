@@ -11,17 +11,16 @@
 #  takes a 'long long', works with numbers which are signed or unsigned, takes two '>' after a value for a shift,
 #  and takes a conditional ('?:'), whose operand that is not chosen it does not work out. Nor does it work out the
 #  second operand of a '&&' whose first is zero, or of a '||' whose first is not. And it takes a character constant,
-#  with the value which C gives it.
+#  with the value which C gives it, and the comma operator.
 #  (Until 2026-12-05 some 160 of each 3,000 conditionals were otherwise than the compiler has them, with no warning,
 #  and a few were refused: 'Doc/Ada/design/constants-and-variables-2.md'. Until 2026-12-18 a conditional with '?:'
-#  was refused, and so was one whose '&&' or '||' guards a division by zero, and one with a character: none was made
-#  here.)
+#  was refused, and so was one whose '&&' or '||' guards a division by zero, one with a character and one with a
+#  comma: none was made here.)
 #
 #  A division by zero which is worked out is not made, as C leaves it undefined. A shift by a count which is not
 #  within the bits of the value is made, though C leaves that undefined too: the evaluator does it as GCC's
 #  preprocessor does, which takes a negative count for a shift the other way. (Until 2026-12-18 it did not, and such
 #  a shift, which an expression with no brackets may hold with any seed, was otherwise than the compiler has it.)
-#  Nor is what the evaluator refuses, with a warning, made: a comma.
 #
 #  Usage:  ./check_conditionals [<seeds> [<conditionals of each seed>]]        (4 seeds, of 1500 each).
 #
@@ -100,6 +99,12 @@ def an_Expression (Depth):
 
     if Kind < 0.80:     # Nor is the second operand of a '&&' or a '||' which the first decides.
         return bracketed (random.choice (Guarded) % (bracketed (an_Expression (Depth - 1)), bracketed (an_Expression (Depth - 1))))
+
+    if Kind < 0.83:     # The comma operator, with no brackets: it binds less tightly than every other.
+        return an_Expression (Depth - 1) + ", " + an_Expression (Depth - 1)
+
+    if Kind < 0.86:
+        return bracketed (an_Expression (Depth - 1) + ", " + an_Expression (Depth - 1))
 
     return bracketed (an_Expression (Depth - 1)) + " " + random.choice (Of_two) + " " + bracketed (an_Expression (Depth - 1))
 

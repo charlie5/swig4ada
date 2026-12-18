@@ -848,5 +848,16 @@ begin
       check (escapes_as_the_compiler_has (1) = 1,                     "and the compiler has the constant of one as that number");
    end escapes_of_all_their_Bits;
 
+   commas_of_the_Preprocessor :
+   begin
+      --  A conditional with the comma operator has the value of what follows the comma. (Until 2026-12-18 the core
+      --  refused each, with warning 202, and took it for false: the first was 0, which the compiler has as 1.)
+      --
+      check (A_COMMA_GIVES_WHAT_FOLLOWS = 1 and A_COMMA_GIVES_WHAT_FOLLOWS = commas_as_the_compiler_has (0),
+                                                                      "a comma of a conditional gives what follows it, as the compiler has it");
+      check (A_COMMA_WITH_NO_BRACKETS = 0 and A_COMMA_WITH_NO_BRACKETS = commas_as_the_compiler_has (1),
+                                                                      "and so does one with no brackets");
+   end commas_of_the_Preprocessor;
+
    finish;
 end Tester;

@@ -989,7 +989,10 @@ done as the preprocessor of GCC does it: a negative count is a shift the other w
 A character constant has the value which the compiler gives it
 (<tt>#if 'A' == 65</tt>): a plain one is a <tt>char</tt>, and one with a prefix is of the
 type of its prefix.
-One with a comma is refused, with warning 202, and taken for false.
+The comma operator is taken, and gives what follows it.
+One which uses an operator of the compiler's own preprocessor
+(<tt>__has_include</tt>, <tt>__has_attribute</tt>) with no <tt>#ifdef</tt> of it first is
+refused, with warning 202, and taken for false.
 </p>
 
 <H3><a name="Ada_enums">41.4.3 Enumerations</a></H3>

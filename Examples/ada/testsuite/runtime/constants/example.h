@@ -977,3 +977,26 @@ inline int escapes_as_the_compiler_has (int which)
   static const int the_values [] = { AN_ESCAPE_OF_ALL_ITS_BITS, (A_WIDE_EDGE & 0xffffffff) == 0x80000000 };
   return the_values [which];
 }
+
+
+/* A conditional with the comma operator, which binds less tightly than every other: its value is that of what follows
+   the comma, signed or unsigned as that is. (The core refused each, with warning 202, and took the '#if' for false:
+   this was 0, which the compiler has as 1. Upstream SWIG does the same.) */
+
+#if (0, 1) && (2, 3) == 3 && (1 ? 2, 5 : 0) == 5 && ((1U, -1) < 0) && (1 || (1, 1 / 0))
+#  define A_COMMA_GIVES_WHAT_FOLLOWS    1
+#else
+#  define A_COMMA_GIVES_WHAT_FOLLOWS    0
+#endif
+
+#if 1, 0
+#  define A_COMMA_WITH_NO_BRACKETS      1
+#else
+#  define A_COMMA_WITH_NO_BRACKETS      0
+#endif
+
+inline int commas_as_the_compiler_has (int which)
+{
+  static const int the_values [] = { A_COMMA_GIVES_WHAT_FOLLOWS, A_COMMA_WITH_NO_BRACKETS };
+  return the_values [which];
+}
