@@ -1513,3 +1513,38 @@ static long           ek_typed_sum  (const struct ek_typed* t)    { return t->c 
 static void           ek_outer_fill (struct ek_outer* o)          { ek_holds_fill (&o->h);   o->m = 9; }
 static long           ek_outer_sum  (const struct ek_outer* o)    { return ek_holds_sum (&o->h) + o->m; }
 static int            ek_size_of    (int which)                   { return which == 1 ? (int) sizeof (struct ek_holds) : which == 2 ? (int) sizeof (struct ek_typed) : (int) sizeof (struct ek_outer); }
+
+
+/* An atomic structure of 2, 4, 8 or 16 bytes is aligned by GCC as the number of that size is, and not as the
+   structure: C makes a structure which holds one. An atomic number is as the number is. (Until 2026-12-18 nothing
+   was noted of '_Atomic', and each of the first three structures here failed its check of layout, so the wrapper
+   did not compile.) */
+struct am_eight { char a [8]; };
+typedef _Atomic struct am_eight Am_eight_t;
+typedef _Atomic long            Am_long_t;
+
+struct am_holds   { char c;   _Atomic struct am_eight t;   int n; };                 /* Of 24, and of 16 with no '_Atomic'. */
+struct am_typed   { char c;   Am_eight_t t;   int n; };                              /* Of 24 too. */
+struct am_inner   { char c;   _Atomic struct { char a [8]; } t;   int n; };          /* Of 24: the structure has no name. */
+struct am_numbers { char c;   _Atomic long n;   _Atomic (int) i;   Am_long_t l;   _Atomic struct am_eight* p; };     /* Of 40: a record. */
+struct am_plain   { char c;   struct am_eight t;   int n; };                         /* Of 16: a record. */
+
+static void am_holds_fill (struct am_holds* h)             { struct am_eight v;   memset (v.a, 'h', sizeof v.a);   h->c = 'c';   h->t = v;   h->n = 70000; }
+static long am_holds_sum  (const struct am_holds* h)       { struct am_eight v = ((struct am_holds*) h)->t;   return h->c + v.a [0] + v.a [7] + h->n; }
+static void am_typed_fill (struct am_typed* h)             { struct am_eight v;   memset (v.a, 't', sizeof v.a);   h->c = 'c';   h->t = v;   h->n = 31; }
+static long am_typed_sum  (const struct am_typed* h)       { struct am_eight v = ((struct am_typed*) h)->t;   return h->c + v.a [0] + v.a [7] + h->n; }
+static void am_inner_fill (struct am_inner* h)             { h->c = 'c';   h->n = 9; }
+static long am_numbers_sum (const struct am_numbers* h)    { return h->c + h->n + h->i + h->l; }
+static long am_plain_sum  (const struct am_plain* h)       { return h->c + h->t.a [0] + h->t.a [7] + h->n; }
+
+static int am_size_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (struct am_holds);
+    case 2:  return (int) sizeof (struct am_typed);
+    case 3:  return (int) sizeof (struct am_inner);
+    case 4:  return (int) sizeof (struct am_numbers);
+    default: return (int) sizeof (struct am_plain);
+  }
+}

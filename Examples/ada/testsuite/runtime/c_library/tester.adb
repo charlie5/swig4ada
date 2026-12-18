@@ -50,6 +50,11 @@ with
      c_library.cv_reg,
      c_library.Ring_ref,
      c_library.al_loose,
+     c_library.am_holds,
+     c_library.am_typed,
+     c_library.am_inner,
+     c_library.am_numbers,
+     c_library.am_plain,
      c_library.ek_holds,
      c_library.ek_typed,
      c_library.ek_outer,
@@ -1976,6 +1981,49 @@ begin
       ek_typed.delete (the_Typed);
       ek_outer.delete (the_Outer);
    end Structures_which_hold_an_Enumeration_of_no_known_Size;
+
+   --  An atomic structure of 2, 4, 8 or 16 bytes is aligned by GCC as the number of that size is, and not as the
+   --  structure is: C makes a structure which holds one. An atomic number is as the number is. (Until 2026-12-18
+   --  nothing was noted of '_Atomic': each of the first three structures here failed its check of layout, so the
+   --  wrapper did not compile.)
+   --
+   Structures_which_hold_an_atomic_Structure :
+   declare
+      the_Holds   : constant am_holds.Pointer := am_holds.new_Item;
+      the_Typed   : constant am_typed.Pointer := am_typed.new_Item;
+      the_Inner   : constant am_inner.Pointer := am_inner.new_Item;
+      the_Numbers : aliased  am_numbers.Item  := (c => char'Val (1),   n => 5_000_000_000,   i => 20,   l => 300,   p => null);
+      the_Plain   : aliased  am_plain  .Item  := (c => char'Val (1),   t => (a => [others => char'Val (2)]),   n => 40);
+   begin
+      am_holds_fill (the_Holds);
+      check (    am_size_of (1) = 24
+             and am_holds.n (the_Holds).all = 70_000
+             and am_holds.t (the_Holds).a (0) = 'h' and am_holds.t (the_Holds).a (7) = 'h',
+                                                                   "a structure with a member which is an atomic structure is made by C, and its members are reached");
+      am_holds.n (the_Holds).all := 5;
+      check (am_holds_sum (the_Holds) = Character'Pos ('c') + 2 * Character'Pos ('h') + 5,
+                                                                   "and C reads what Ada wrote into a member of it");
+
+      am_typed_fill (the_Typed);
+      check (    am_size_of (2) = 24
+             and am_typed.n (the_Typed).all = 31
+             and am_typed_sum (the_Typed) = Character'Pos ('c') + 2 * Character'Pos ('t') + 31,
+                                                                   "so is one with a member of a typedef of an atomic structure");
+
+      am_inner_fill (the_Inner);
+      check (    am_size_of (3) = 24
+             and am_inner.n (the_Inner).all = 9,
+                                                                   "and one whose atomic structure has no name");
+      check (    am_numbers.Item'Object_Size / 8 = Integer (am_size_of (4)) and am_size_of (4) = 40
+             and am_numbers_sum (the_Numbers'unchecked_Access) = 1 + 5_000_000_000 + 20 + 300,
+                                                                   "a structure with atomic numbers, and with a pointer to an atomic structure, is a record still");
+      check (    am_plain.Item'Object_Size / 8 = Integer (am_size_of (5)) and am_size_of (5) = 16
+             and am_plain_sum (the_Plain'unchecked_Access) = 1 + 2 + 2 + 40,
+                                                                   "as is one which holds the structure with no '_Atomic'");
+      am_holds.delete (the_Holds);
+      am_typed.delete (the_Typed);
+      am_inner.delete (the_Inner);
+   end Structures_which_hold_an_atomic_Structure;
 
    finish;
 end Tester;

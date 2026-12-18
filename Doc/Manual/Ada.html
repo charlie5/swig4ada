@@ -181,6 +181,9 @@ read for the layout of a structure (see
 <a href="#Ada_structures">Structures and unions</a>) and the label for the symbol of a
 variable (see <a href="#Ada_variables">Variables and constants</a>); and <tt>_Atomic</tt> is passed over, so
 that an atomic member is bound as the type which it is of.
+A member which is an atomic structure (<tt>_Atomic struct eight t;</tt>), or of a typedef
+of one, is aligned by the compiler as the structure is not: a warning says so, and the
+structure which holds it is one which C alone makes.
 A number may have its digits separated, as C++14 and C23 allow
 (<tt>1'000'000</tt>, <tt>0x243f'6a88'85a3'08d3ULL</tt>).
 The typedef by which C declares <tt>wchar_t</tt> (<tt>typedef int wchar_t;</tt>, of the
