@@ -691,7 +691,11 @@ begin
                      --  nothing said, and so was the type itself from then on: a function which returns one gave the
                      --  number where Ada took an address, 25 of TagLib, which './check_arguments' of the suite found.)
                      --
-                     elsif library_File_of (to_String (the_swig_Type)) /= ""
+                     --  So is a type which the compiler has of itself ('typedef __builtin_va_list __gnuc_va_list;',
+                     --  'typedef __uint128_t uint128;'): see 'is_of_the_Compiler'.
+                     --
+                     elsif     library_File_of (to_String (the_swig_Type)) /= ""
+                       or else is_of_the_Compiler (without_leading_Qualifiers (to_String (the_swig_Type)))
                      then
                         new_c_Class := Self.demand_c_Type_for (doh_swigType (the_doh_swigType));
                      else

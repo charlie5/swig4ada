@@ -861,6 +861,7 @@ is
    function  c_library_Type             (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Below, ahead of 'demand_c_Type_for'.)
    function  utf_8_Type                 (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Beside it.)
    function  library_File_of            (Name : in String) return String;     -- (Beside them.)
+   function  is_of_the_Compiler         (Name : in String) return Boolean;    -- (Beside them.)
 
    overriding
    function top (Self : access Item;
@@ -9911,6 +9912,29 @@ is
 
       return "";
    end library_File_of;
+
+
+
+   function is_of_the_Compiler (Name : in String) return Boolean
+   --
+   --  Whether the name is that of a type which the compiler has of itself, and which no header declares: its list of
+   --  arguments, its integers of 128 bits, the real and the decimal numbers which C names by their size, and the
+   --  complex numbers. Ada has no type for the first, and the module binds none of the others ('known-faults-2.md'):
+   --  each is a type which is not known, where a function names it.
+   --
+   --  It is asked by the typedef handler, which makes no class of such a name ('typedef __builtin_va_list
+   --  __gnuc_va_list;', of the compiler's <stdarg.h>, and 'typedef __uint128_t uint128;'). (Until 2026-12-18 a typedef
+   --  of one was a class which is declared and not defined, an address, with nothing said: a function which takes or
+   --  returns the typedef was bound with an address where C passes a number, and the wrapper function of one which
+   --  takes a list of arguments, which is an array on some machines, did not compile.)
+   --
+   is (Name in   "__builtin_va_list"
+               | "__int128"   | "unsigned __int128" | "__int128_t" | "__uint128_t"
+               | "_Float16"   | "_Float32"   | "_Float64"  | "_Float128"
+               | "_Float32x"  | "_Float64x"  | "_Float128x"
+               | "__float128" | "__float80"  | "__ibm128"  | "__fp16"    | "__bf16"
+               | "_Decimal32" | "_Decimal64" | "_Decimal128"
+               | "_Complex"   | "float _Complex" | "double _Complex" | "long double _Complex");
 
 
 
