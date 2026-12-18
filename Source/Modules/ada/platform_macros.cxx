@@ -10,8 +10,14 @@
    it was asked to do ('__OPTIMIZE__', '__SSE2__', '__PIC__'), nor a name which a program may use ('linux', 'unix',
    'i386'): a header which is told that GCC compiles it takes to extensions which the parser does not read.
 
+   The limits of the types are among them by the names which the two headers of the compiler give them as well
+   ('INT_MAX' of '<limits.h>', 'UINTPTR_MAX' of '<stdint.h>'): a header includes one of the two and then asks ('#if
+   INT_MAX == 2147483647', and an '#error' otherwise, of libffi), and the tool, which reads neither, had none.
+
    A macro is named once, below. One which the compiler does not define has itself as its text, by which it is told. */
 
+#include <limits.h>
+#include <stdint.h>
 #include <string.h>
 
 #define AS_TEXT_OF(the_Text)   #the_Text
@@ -112,6 +118,81 @@ static const a_Macro the_Macros [] =
   THE (__UINT_FAST16_MAX__)
   THE (__UINT_FAST32_MAX__)
   THE (__UINT_FAST64_MAX__)
+
+  /* Their limits, by the names of '<limits.h>' ... */
+
+  THE (CHAR_BIT)
+  THE (SCHAR_MIN)
+  THE (SCHAR_MAX)
+  THE (UCHAR_MAX)
+  THE (CHAR_MIN)
+  THE (CHAR_MAX)
+  THE (SHRT_MIN)
+  THE (SHRT_MAX)
+  THE (USHRT_MAX)
+  THE (INT_MIN)
+  THE (INT_MAX)
+  THE (UINT_MAX)
+  THE (LONG_MIN)
+  THE (LONG_MAX)
+  THE (ULONG_MAX)
+  THE (LLONG_MIN)
+  THE (LLONG_MAX)
+  THE (ULLONG_MAX)
+
+  /* ... and of '<stdint.h>'. */
+
+  THE (INT8_MIN)
+  THE (INT8_MAX)
+  THE (UINT8_MAX)
+  THE (INT16_MIN)
+  THE (INT16_MAX)
+  THE (UINT16_MAX)
+  THE (INT32_MIN)
+  THE (INT32_MAX)
+  THE (UINT32_MAX)
+  THE (INT64_MIN)
+  THE (INT64_MAX)
+  THE (UINT64_MAX)
+  THE (INT_LEAST8_MIN)
+  THE (INT_LEAST8_MAX)
+  THE (UINT_LEAST8_MAX)
+  THE (INT_LEAST16_MIN)
+  THE (INT_LEAST16_MAX)
+  THE (UINT_LEAST16_MAX)
+  THE (INT_LEAST32_MIN)
+  THE (INT_LEAST32_MAX)
+  THE (UINT_LEAST32_MAX)
+  THE (INT_LEAST64_MIN)
+  THE (INT_LEAST64_MAX)
+  THE (UINT_LEAST64_MAX)
+  THE (INT_FAST8_MIN)
+  THE (INT_FAST8_MAX)
+  THE (UINT_FAST8_MAX)
+  THE (INT_FAST16_MIN)
+  THE (INT_FAST16_MAX)
+  THE (UINT_FAST16_MAX)
+  THE (INT_FAST32_MIN)
+  THE (INT_FAST32_MAX)
+  THE (UINT_FAST32_MAX)
+  THE (INT_FAST64_MIN)
+  THE (INT_FAST64_MAX)
+  THE (UINT_FAST64_MAX)
+  THE (INTPTR_MIN)
+  THE (INTPTR_MAX)
+  THE (UINTPTR_MAX)
+  THE (INTMAX_MIN)
+  THE (INTMAX_MAX)
+  THE (UINTMAX_MAX)
+  THE (PTRDIFF_MIN)
+  THE (PTRDIFF_MAX)
+  THE (SIZE_MAX)
+  THE (SIG_ATOMIC_MIN)
+  THE (SIG_ATOMIC_MAX)
+  THE (WCHAR_MIN)
+  THE (WCHAR_MAX)
+  THE (WINT_MIN)
+  THE (WINT_MAX)
 
   /* The types which its named types are. */
 
