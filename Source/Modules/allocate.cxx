@@ -1111,7 +1111,8 @@ public:
         }
       }
       if (!ns) {
-        if (is_public(n)) {
+        if (is_public(n) && !GetFlag(n, "swig4ada:using_undef_said")) {	// swig4ada: unless a lookup of the name has said so already ('symbol.c')
+          SetFlag(n, "swig4ada:using_undef_said");
           Swig_warning(WARN_PARSE_USING_UNDEF, Getfile(n), Getline(n), "Nothing known about '%s'.\n", SwigType_namestr(Getattr(n, "uname")));
         }
       } else if (Equal(nodeType(ns), "constructor") && !GetFlag(n, "usingctor")) {

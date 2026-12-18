@@ -1512,7 +1512,8 @@ Node *Swig_symbol_clookup_check(const_String_or_char_ptr name, Symtab *n, Node *
       String *uname = Getattr(s, "uname");
       Symtab *un = Getattr(s, "sym:symtab");
       Node *ss = (!Equal(name, uname) || (un != n)) ? Swig_symbol_clookup_check(uname, un, checkfunc) : 0; /* avoid infinity loop */
-      if (!ss && !checkfunc) {
+      if (!ss && !checkfunc && !GetFlag(s, "swig4ada:using_undef_said")) {	/* swig4ada: said once of a declaration, and not at each lookup of its name */
+        SetFlag(s, "swig4ada:using_undef_said");
         SWIG_WARN_NODE_BEGIN(s);
         Swig_warning(WARN_PARSE_USING_UNDEF, Getfile(s), Getline(s), "Nothing known about '%s'.\n", SwigType_namestr(uname));
         SWIG_WARN_NODE_END(s);
@@ -1582,7 +1583,8 @@ Node *Swig_symbol_clookup_local_check(const_String_or_char_ptr name, Symtab *n, 
       String *uname = Getattr(s, "uname");
       Symtab *un = Getattr(s, "sym:symtab");
       Node *ss = Swig_symbol_clookup_local_check(uname, un, checkfunc);
-      if (!ss && !checkfunc) {
+      if (!ss && !checkfunc && !GetFlag(s, "swig4ada:using_undef_said")) {	/* swig4ada: said once of a declaration, and not at each lookup of its name */
+        SetFlag(s, "swig4ada:using_undef_said");
         SWIG_WARN_NODE_BEGIN(s);
         Swig_warning(WARN_PARSE_USING_UNDEF, Getfile(s), Getline(s), "Nothing known about '%s'.\n", SwigType_namestr(uname));
         SWIG_WARN_NODE_END(s);

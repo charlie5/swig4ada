@@ -403,6 +403,29 @@
 %apply  intptr_t    { std::intptr_t  };
 %apply  uintptr_t   { std::uintptr_t };
 
+
+// - a declaration which brings such a name into a namespace ('namespace lib { using std::size_t; }') names what the
+//   core knows no symbol for, of which it warns (315, "Nothing known about 'std::size_t'."), though the Ada module
+//   binds the type, by the lines above. The warning is turned off for a declaration of each of these names. (Until
+//   2026-12-18 it was given, and at each lookup of the name: seven times for the one declaration of a small header.)
+//   A name which is added to the lines above is added here too.
+
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  size_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  ptrdiff_t;
+
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  int8_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  int16_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  int32_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  int64_t;
+
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  uint8_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  uint16_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  uint32_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  uint64_t;
+
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  intptr_t;
+%warnfilter (SWIGWARN_PARSE_USING_UNDEF)  uintptr_t;
+
 #endif
 
 
