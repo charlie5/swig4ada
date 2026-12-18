@@ -20,6 +20,9 @@
 #include "swig.h"
 #include "preprocessor.h"
 #include <limits.h>		/* swig4ada: for the greatest signed number, below. */
+#include <stddef.h>		/* swig4ada: for 'wchar_t', and the two below for 'value_of_a_character'. */
+#include <string.h>
+#include <ctype.h>
 
 static Scanner *scan = 0;
 
@@ -435,6 +438,77 @@ static int reduce_what_is_open(void) {
  * Evaluates an arithmetic expression.  Returns the result and sets an error code.
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: the value which C gives a character constant in a conditional ('#if 'A' == 65', by which a header asks
+ * what the characters of the machine are). Upstream refuses it, with warning 202, so that the '#if' is false.
+ *
+ * The scanner hands on what stands between the quotes, with each escape made the byte which it stands for, and a
+ * character beyond the plain ones as its bytes of UTF-8, or as a universal character name which it has left as it
+ * is written ('\U0001F600').
+ *
+ * A plain constant of one character is a 'char': negative where its byte is beyond 127 and a 'char' has a sign, and
+ * unsigned where it has none, as GCC has it. One of several characters is an 'int' of its last four bytes. One with
+ * a prefix is the number of its character, the last where it has several: a 'wchar_t' after 'L', and unsigned after
+ * 'u', 'U' and 'u8', of 16, 32 and 8 bits. The 'char' and the 'wchar_t' are those of the compiler which built the
+ * tool.
+ */
+static long value_of_a_character(String *text, const char *prefix, int *isunsigned) {
+  const unsigned char *bytes = (const unsigned char *) Char(text);
+  int length = Len(text);
+  unsigned long number = 0;
+  int i = 0;
+
+  if (!prefix || !*prefix) {
+    if (length == 1) {
+      *isunsigned = ((char) -1 > 0);
+      return (long) (char) bytes[0];
+    }
+    for (i = (length > 4) ? length - 4 : 0; i < length; i++)
+      number = (number << 8) | bytes[i];
+    *isunsigned = 0;
+    return (long) (int) (unsigned int) number;
+  }
+
+  while (i < length) {
+    int count = (bytes[i] >= 0xF0) ? 4 : (bytes[i] >= 0xE0) ? 3 : (bytes[i] >= 0xC0) ? 2 : 1;
+    int digits = (bytes[i] == '\\' && i + 1 < length) ? ((bytes[i + 1] == 'U') ? 8 : (bytes[i + 1] == 'u') ? 4 : 0) : 0;
+    int whole = (count > 1) && (bytes[i] < 0xF8) && (i + count <= length);
+    int named = (digits > 0) && (i + 2 + digits <= length);
+    int k;
+
+    for (k = 1; whole && k < count; k++)
+      whole = (bytes[i + k] & 0xC0) == 0x80;
+    for (k = 0; named && k < digits; k++)
+      named = isxdigit(bytes[i + 2 + k]) != 0;
+
+    if (whole) {			/* The bytes of UTF-8 of one character. */
+      number = bytes[i] & (0xFFu >> (count + 1));
+      for (k = 1; k < count; k++)
+	number = (number << 6) | (bytes[i + k] & 0x3Fu);
+      i += count;
+    } else if (named) {			/* A universal character name. */
+      char the_digits[9];
+      memcpy(the_digits, bytes + i + 2, (size_t) digits);
+      the_digits[digits] = 0;
+      number = strtoul(the_digits, 0, 16);
+      i += 2 + digits;
+    } else {				/* A byte, as an escape of a number gives. */
+      number = bytes[i];
+      i++;
+    }
+  }
+
+  if (strcmp(prefix, "L") == 0) {
+    *isunsigned = ((wchar_t) -1 > 0);
+    return (long) (wchar_t) number;
+  }
+  *isunsigned = 1;
+  if (strcmp(prefix, "u") == 0)
+    return (long) (number & 0xFFFFul);
+  if (strcmp(prefix, "u8") == 0)
+    return (long) (number & 0xFFul);
+  return (long) (number & 0xFFFFFFFFul);
+}
+
 int Preprocessor_expr(DOH *s, int *error) {
   int token = 0;
   int op = 0;
@@ -513,6 +587,12 @@ int Preprocessor_expr(DOH *s, int *error) {
         sp++;
         stack[sp].op = EXPR_TOP;
       } else if (token == SWIG_TOKEN_ENDLINE) {
+      } else if ((token == SWIG_TOKEN_CHAR) || (token == SWIG_TOKEN_WCHAR)) {
+        /* swig4ada: a character constant ('value_of_a_character'), which upstream takes for a syntax error. */
+        stack[sp].value = value_of_a_character(Scanner_text(scan), (token == SWIG_TOKEN_WCHAR) ? Scanner_char_prefix(scan) : 0,
+					       &stack[sp].isunsigned);
+        stack[sp].svalue = 0;
+        stack[sp].op = EXPR_VALUE;
       } else if (token == SWIG_TOKEN_STRING) {
         stack[sp].svalue = NewString(Scanner_text(scan));
         stack[sp].isunsigned = 0;	/* swig4ada. */
