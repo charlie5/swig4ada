@@ -128,6 +128,15 @@ begin
       check (plus                     = 5_000_000_007,                                      "default arguments of '__int64' and of 'unsigned __int8'");
       check (plus (-1)                = 6,                                                  "the first given");
       check (plus (-1, 200)           = 199,                                                "and both");
+
+      --  A macro whose value casts to one. (Until 2026-12-18 each was left out, with nothing said.)
+      --
+      check (WIDE_MASK   = 15 * 2 ** 60,                                                    "a macro whose value casts to an 'unsigned __int64' is a constant of it");
+      check (WIDE_ONE    = 1 and WIDE_BELOW = -5_000_000_000,                               "one to an '__int64', with 'signed' and without");
+      check (SMALL_BELOW = -3 and SHORT_TOP = 65_535,                                       "to a 'signed __int8' and to an 'unsigned __int16'");
+      check (MID_CUT     = 705_032_704,                                                     "and a cast to an '__int32' cuts its value");
+      check (macros_are (WIDE_MASK, WIDE_ONE, WIDE_BELOW, SMALL_BELOW, SHORT_TOP, MID_CUT) /= 0,
+                                                                                            "C++ has each as Ada has it, and of the type which Ada has it of");
    end of_Constants;
 
 

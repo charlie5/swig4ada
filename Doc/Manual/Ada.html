@@ -933,8 +933,8 @@ typedefs of them are subtypes too (<tt>subtype LONG64 is swig.long_long;</tt>,
 <tt>subtype DWORD64 is swig.unsigned_long_long;</tt>).
 A header which another compiler reads has each as a macro (<tt>#define __int64 long
 long</tt>), which SWIG is not to be shown (<tt>#ifndef SWIG</tt>).
-A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int64) 1)</tt>) is not made
-a constant.
+A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int64) 1)</tt>) is a
+constant of the type of C which the cast is to, as one which casts to a type of C is.
 </p>
 
 <p>

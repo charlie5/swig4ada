@@ -75,6 +75,23 @@ enum { size_of_wide = sizeof (__int64), size_of_small = sizeof (unsigned __int8)
 inline __int64            plus           (__int64 a = 5000000000, unsigned __int8 by = 7)     { return a + by; }
 
 
+// Macros whose values cast to a sized integer: each is a constant of the type of C which its cast is to. (Until
+// 2026-12-18 each was left out, with nothing said: the preprocessor did not hand such a macro on, as the names begin as
+// those of the compiler's own do, and the parser had no kind of type for a cast to one.)
+
+#define WIDE_MASK         ((unsigned __int64) 0xF << 60)
+#define WIDE_ONE          ((__int64) 1)
+#define WIDE_BELOW        ((signed __int64) -5000000000)
+#define SMALL_BELOW       ((signed __int8) -3)
+#define SHORT_TOP         ((unsigned __int16) 65535)
+#define MID_CUT           ((__int32) 5000000000)
+
+inline bool               macros_are     (unsigned __int64 mask, __int64 one, signed __int64 below, signed __int8 small, unsigned __int16 top, __int32 cut)
+{
+  return mask == WIDE_MASK && one == WIDE_ONE && below == WIDE_BELOW && small == SMALL_BELOW && top == SHORT_TOP && cut == MID_CUT;
+}
+
+
 // A variable, and a class with a virtual function.
 
 extern __int64            tally;                                             // Which the interface file defines.
