@@ -2,6 +2,7 @@ with
      swig_Core.Binding,
      swig_Core.Pointers,
      DOHs.Pointers,
+     ada.Strings.fixed,
      System;
 
 
@@ -171,12 +172,107 @@ is
 
 
 
-   function Value_of (Self : access Item;   the_Expression : in String) return c_Expressions.a_Value
+   function evaluated (Self : access Item;   the_Expression : in     String;
+                                             stand_In       : in     Boolean;
+                                             stood_In       :    out Boolean) return c_Expressions.a_Value
+   --
+   --  The value of the expression, as 'Value_of' gives it. With 'stand_In', the size of a class which the model does
+   --  not say is taken to be 1, and 'stood_In' says that one was: what is returned is then not the value, but it is
+   --  of the type which C gives the expression, as that does not depend on a size.
+   --
    is
       use c_Expressions;
       use type c_Type.view;
 
       Scope : constant String := current_Scope (Self);
+
+      function less_its_Keyword (type_Name : in String) return String
+      --
+      --  The name of a type less the keyword which it is written with ('struct point', 'enum shade'): a type is
+      --  entered by its name alone.
+      --
+      is
+         Space : constant Natural := ada.Strings.fixed.Index (type_Name, " ");
+      begin
+         if         Space /= 0
+           and then type_Name (type_Name'First .. Space - 1) in "struct" | "union" | "class" | "enum"
+         then
+            return ada.Strings.fixed.Trim (type_Name (Space + 1 .. type_Name'Last), ada.Strings.Both);
+         end if;
+
+         return type_Name;
+      end less_its_Keyword;
+
+      function the_Compiler_sizes (type_Name : in String) return Boolean
+      --
+      --  True where the name is that of a class which is defined, of an enumeration, or of a typedef or an array of
+      --  one, and is one which stands for that type outside any scope, where the wrapper writes it: the compiler
+      --  then knows its size there. The model knows a type by its name alone too ('Deep', of 'deep::Deep'), which
+      --  a macro that is written within the namespace may name, and the wrapper cannot: so the core's table of
+      --  symbols is asked for the name from the outermost scope, as the compiler would seek it.
+      --
+      is
+         use type swig_Core.Pointers.Node_Pointer;
+         Name : constant String := (if         type_Name'Length > 2
+                                      and then type_Name (type_Name'First .. type_Name'First + 1) = "::"
+                                    then type_Name (type_Name'First + 2 .. type_Name'Last)
+                                    else type_Name);
+
+         function is_Sized (the_Type : in c_Type.view) return Boolean
+         is
+         begin
+            if the_Type = null
+            then
+               return False;
+            end if;
+
+            case the_Type.c_type_Kind
+            is
+               when c_Type.Typedef =>
+                  return is_Sized (the_Type.base_Type);
+
+               when c_Type.array_Type =>
+                  return          not the_Type.is_Unconstrained
+                         and then the_Type.array_dimension_Count > 0
+                         and then is_Sized (the_Type.element_Type);
+
+               when c_Type.c_Class
+                  | c_Type.Enum =>
+                  return True;
+
+               when others =>     -- One which is declared and not defined has no size.
+                  return False;
+            end case;
+         end is_Sized;
+
+      begin
+         if not Self.swig_type_Map_of_c_type.contains (+Name)
+         then
+            return False;
+         end if;
+
+         if not is_Sized (Self.swig_type_Map_of_c_type.Element (+Name))
+         then
+            return False;
+         end if;
+
+         declare
+            Found : constant Node_Pointer := Swig_symbol_clookup (const_String (-Name), Swig_symbol_global_scope);
+         begin
+            if Found = null
+            then
+               return False;
+            end if;
+
+            declare
+               its_Kind : constant String := +node_Type (Found);
+            begin
+               return        its_Kind in "class" | "enum" | "using"
+                      or else (         its_Kind = "cdecl"
+                               and then Attribute (Found, "storage") = "typedef");
+            end;
+         end;
+      end the_Compiler_sizes;
 
       function Type_named (type_Name : in String) return c_Type.view
       --
@@ -230,9 +326,22 @@ is
       --  'sizeof (ref_t)', of a typedef of a pointer), or 0 where the model does not say it. (Until 2026-12-18 the
       --  evaluator was told of no such size, and a constant of one was not worked out.)
       --
+      --  A type which is written with its keyword ('sizeof (enum shade)') is sought by its name. (Until 2026-12-18
+      --  it was sought with the keyword, and was not found.)
+      --
       is
+         Named    : constant String  := less_its_Keyword (type_Name);
+         the_Size : constant Natural := Bytes_of (Type_named (Named));
       begin
-         return Bytes_of (Type_named (type_Name));
+         if         the_Size = 0
+           and then stand_In
+           and then the_Compiler_sizes (Named)
+         then
+            stood_In := True;
+            return 1;
+         end if;
+
+         return the_Size;
       end Size_of_Type;
 
    begin
@@ -241,10 +350,39 @@ is
       --  value was one, so every real number of such a value was read as a 'long double': 'const long double m = 0.1
       --  + 1.0L;' was given the sum of two of them, which is not the sum of a 'double' and one.
       --
+      stood_In := False;
+
       return Value_of (the_Expression, Self.known_Values, Scope, Type_of'Access,
                        is_Cpp       => Self.in_cpp_Mode,
                        Size_of_Type => Size_of_Type'Access);
+   end evaluated;
+
+
+
+   function Value_of (Self : access Item;   the_Expression : in String) return c_Expressions.a_Value
+   is
+      Unused : Boolean;
+   begin
+      return evaluated (Self, the_Expression, stand_In => False, stood_In => Unused);
    end Value_of;
+
+
+
+   function Type_less_its_Sizes (Self : access Item;   the_Expression : in String) return c_Expressions.a_type_Meaning
+   is
+      use c_Expressions;
+
+      stood_In  : Boolean;
+      the_Value : a_Value;
+   begin
+      the_Value := evaluated (Self, the_Expression, stand_In => True, stood_In => stood_In);
+
+      return (if stood_In then (Kind => a_known_Type, its_Type => the_Value.its_Type)
+                          else (Kind => not_a_Type,   its_Type => an_int));
+   exception
+      when Constraint_Error =>     -- It is not worked out for another reason.
+         return (Kind => not_a_Type, its_Type => an_int);
+   end Type_less_its_Sizes;
 
 
    function Value_of (Self : access Item;   the_Expression : in String;

@@ -46,30 +46,40 @@ is
 
 
 
+   function c_Name_of (the_Standard : in c_Expressions.a_standard_Type) return String
+   --
+   --  The standard type as C names it.
+   --
+   is
+      use c_Expressions;
+   begin
+      return (case the_Standard
+              is
+                 when a_bool                => "bool",
+                 when a_char                => "char",
+                 when a_signed_char         => "signed char",
+                 when an_unsigned_char      => "unsigned char",
+                 when a_short               => "short",
+                 when an_unsigned_short     => "unsigned short",
+                 when an_int                => "int",
+                 when an_unsigned_int       => "unsigned int",
+                 when a_long                => "long",
+                 when an_unsigned_long      => "unsigned long",
+                 when a_long_long           => "long long",
+                 when an_unsigned_long_long => "unsigned long long",
+                 when a_float               => "float",
+                 when a_double              => "double",
+                 when a_long_double         => "long double");
+   end c_Name_of;
+
+
+
    function model_Type_of (the_Standard : in c_Expressions.a_standard_Type) return c_Type.view
    --
    --  The type of the C model which the standard type is, or null.
    --
    is
-      use c_Expressions;
-
-      the_Name : constant String := (case the_Standard
-                                     is
-                                        when a_bool                => "bool",
-                                        when a_char                => "char",
-                                        when a_signed_char         => "signed char",
-                                        when an_unsigned_char      => "unsigned char",
-                                        when a_short               => "short",
-                                        when an_unsigned_short     => "unsigned short",
-                                        when an_int                => "int",
-                                        when an_unsigned_int       => "unsigned int",
-                                        when a_long                => "long",
-                                        when an_unsigned_long      => "unsigned long",
-                                        when a_long_long           => "long long",
-                                        when an_unsigned_long_long => "unsigned long long",
-                                        when a_float               => "float",
-                                        when a_double              => "double",
-                                        when a_long_double         => "long double");
+      the_Name : constant String := c_Name_of (the_Standard);
    begin
       return (if Self.swig_type_Map_of_c_type.contains (+the_Name) then Self.swig_type_Map_of_c_type.Element (+the_Name)
                                                                    else null);
@@ -705,6 +715,91 @@ is
 
 
 
+   function is_given_by_the_Wrapper return Boolean
+   --
+   --  True where the value is not worked out for the size of a class alone ('#define SIZE_OF_POINT sizeof (struct
+   --  point)', '(sizeof (point_t) + 4)'): the model does not say that size as a constant is made, as the record of
+   --  the class is laid out later, and the compiler knows it. The wrapper then defines a constant of that value, as
+   --  an object of C linkage, and Ada imports it, as it does a wide string (below). (Until 2026-12-18 such a constant
+   --  was left out, with a warning.)
+   --
+   --  The constant is of the type which C gives the expression, which the evaluator works out with each such size
+   --  stood in for, as that type does not depend on a size ('Type_less_its_Sizes'). One which is declared with a
+   --  type of numbers is of that type. The wrapper is given the standard type by its name, so that its object is of
+   --  the type which the spec declares, whatever else the expression were.
+   --
+   --  The wrapper names the macro where it knows it, and otherwise writes the value, as the core holds it.
+   --
+   is
+      use c_Expressions;
+      use type swig_Module.swig_Module_view;
+
+      the_Text       : constant String         := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+      the_Meaning    : constant a_type_Meaning := Type_less_its_Sizes (Self, the_Text);
+      the_Declared   : constant a_type_Meaning := standard_Type_of (the_Type);
+      in_the_Wrapper :          a_standard_Type;
+   begin
+      if the_Meaning.Kind /= a_known_Type
+      then
+         return False;
+      end if;
+
+      if get_Attribute (the_Node, "typefromvalue") /= null
+      then   -- Of the type which C gives its value.
+         declare
+            its_Type : constant c_Type.view := model_Type_of (the_Meaning.its_Type);
+         begin
+            if its_Type = null
+            then
+               return False;
+            end if;
+
+            the_Type       := its_Type;
+            new_c_Constant := c_variable.new_c_Variable (Name    => the_Name,
+                                                         of_Type => the_Type);
+            in_the_Wrapper := the_Meaning.its_Type;
+         end;
+
+      elsif the_Declared.Kind = a_known_Type
+      then
+         in_the_Wrapper := the_Declared.its_Type;
+
+      else
+         return False;
+      end if;
+
+      declare
+         the_Symbol : constant unbounded_String := wrapper_Symbol (Self, "ada_constant_" & to_String (the_Name));
+         the_Macro  : constant String           := Attribute (the_Node, "name");
+         is_a_Name  : constant Boolean          :=          the_Macro /= ""
+                                                   and then (for all Each of the_Macro => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
+         Opening    : constant String           :=   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
+                                                   & "const " & c_Name_of (in_the_Wrapper) & " " & to_String (the_Symbol) & " = ";
+         Closing    : constant String           := (if Self.in_cpp_Mode then "; }" else ";");
+      begin
+         if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+         then
+            if is_a_Name
+            then
+               print_to (DOH_Pointer (Self.f_Ada),   "#ifdef " & the_Macro             & NL
+                                                   & Opening & the_Macro & Closing     & NL
+                                                   & "#else"                           & NL
+                                                   & Opening & the_Text  & Closing     & NL
+                                                   & "#endif"                          & NL & NL);
+            else
+               print_to (DOH_Pointer (Self.f_Ada),   Opening & the_Text & Closing      & NL & NL);
+            end if;
+         end if;
+
+         new_c_Constant.link_Symbol  := the_Symbol;
+         new_c_Constant.from_Wrapper := True;
+      end;
+
+      return True;
+   end is_given_by_the_Wrapper;
+
+
+
    function as_written_in_Ada (value_Text : in unbounded_String;   the_Value : in gmp.discrete.Integer) return unbounded_String
    --
    --  The text of an integer value which has been worked out: in the base in which the constant is written, where it
@@ -1233,6 +1328,12 @@ begin
            and then is_worked_Out (value_Text)
          then
             null;     -- The value is as Ada writes it.
+
+         elsif      is_Numeric
+           and then not the_Type.is_a_Character
+           and then is_given_by_the_Wrapper
+         then
+            value_Text := null_unbounded_String;     -- It has no value which Ada states: the constant is imported.
 
          elsif is_Numeric
          then   -- The value is given as it is written, where that can be made an expression of Ada.

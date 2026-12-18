@@ -31,6 +31,13 @@ is
    -- The value of the expression, of the type which C gives it. A name is sought from the scope of the declaration
    -- which is now being bound. 'Constraint_Error' is raised where it is not worked out.
 
+   function Type_less_its_Sizes (Self : access Item;   the_Expression : in String) return c_Expressions.a_type_Meaning;
+   --
+   -- The type which C gives an expression which is not worked out for the size of a class alone ('sizeof (struct
+   -- point) + 4'), or no type. The model does not say that size as a constant is made, and the type of an
+   -- expression does not depend on it. The class is one which the compiler knows by the name which the expression
+   -- has for it, outside any scope, so that the wrapper can give the value.
+
    function Value_of (Self : access Item;   the_Expression : in String;
                                             of_Type        : in c_Type.view) return c_Expressions.a_Value;
    --
