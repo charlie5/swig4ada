@@ -34,6 +34,7 @@ with
      ada.Containers.hashed_Maps,
      ada.Containers.hashed_Sets,
      ada.Containers.indefinite_Vectors,
+     ada.Containers.Vectors,
      ada.Strings.unbounded.Hash,
 
      System;
@@ -241,6 +242,27 @@ private
    subtype String_Vector  is String_Vectors.Vector;
 
 
+   -------------------------
+   --- The wrapper functions
+   --
+   --  Each function which is written into the wrapper file for a function or a constructor of the library is noted,
+   --  with its place in its section, so that one which no spec comes to import can be taken out again (see
+   --  'leave_out_the_unused_wrapper_Functions' of 'top').
+   --
+   type a_wrapper_Section is (of_the_Wrappers,      -- 'f_Wrappers': the wrapper function of a function.
+                              of_Ada);              -- 'f_Ada': the construction function of a constructor.
+
+   type a_wrapper_Function is
+      record
+         Symbol  : unbounded_String;      -- Its name ('Ada_Foo_bar', 'ada_new_Foo').
+         Section : a_wrapper_Section;
+         First   : Natural;               -- Where it begins in the section, counted from nought,
+         Last    : Natural;               -- and where what follows it begins.
+      end record;
+
+   package wrapper_function_Vectors is new ada.Containers.Vectors (Positive, a_wrapper_Function);
+
+
    -----------------
    --- abstract_Shim
    --
@@ -402,6 +424,8 @@ private
          f_Wrappers : swig_Core.Pointers.File_Pointer;
          f_Init     : swig_Core.Pointers.File_Pointer;
          f_Ada      : swig_Core.Pointers.File_Pointer;           -- Contains Ada specific C++ declarations and code.
+
+         wrapper_Functions : wrapper_function_Vectors.Vector;       -- Those of 'f_Wrappers' and of 'f_Ada', in the order in which they are written.
 
          virtuals_placed_upto : Node_Pointer;                       -- The member of the current class up to which its hidden virtual functions have been given a place.
          destructor_is_Bound  : Boolean := False;                   -- The destructor of the current class has been handled, or given its places.

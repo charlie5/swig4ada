@@ -881,7 +881,23 @@ begin
          if    not Self.native_function_Flag
            and not Self.doing_constructorDeclaration
          then
-            Wrapper_print (the_function_Wrapper, Self.f_Wrappers);      -- Dump the function out.
+            --  Its place in the section is noted, by which it is taken out again where no spec comes to import it
+            --  (see 'leave_out_the_unused_wrapper_Functions' of 'top'). What is written of an imported module is
+            --  thrown away as it is.
+            --
+            declare
+               First : constant Natural := Natural (DohLen (DOH_Pointer (Self.f_Wrappers)));
+            begin
+               Wrapper_print (the_function_Wrapper, Self.f_Wrappers);      -- Dump the function out.
+
+               if not Self.only_the_Model
+               then
+                  Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => +wrapper_Name,
+                                                                      Section => of_the_Wrappers,
+                                                                      First   => First,
+                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Wrappers)))));
+               end if;
+            end;
          end if;
 
          add_to_the_Model;

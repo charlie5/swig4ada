@@ -1,4 +1,6 @@
 with
+     ada_Module,
+
      ada.Containers.indefinite_hashed_Maps,
      ada.Containers.Vectors,
      ada.Environment_Variables,
@@ -15,6 +17,94 @@ function top (Self : access Item;
 is
    the_Node     :          Node_Pointer renames N;
    module_Name  : constant unbounded_String := +Attribute (the_Node, "name");
+
+
+   procedure leave_out_the_unused_wrapper_Functions
+   --
+   --  Takes out of the wrapper file each wrapper function, and each construction function of a constructor, which no
+   --  subprogram of the Ada model names: such a function is written as the walk meets its declaration, which is
+   --  ahead of the model, and so of knowing whether the function is bound. One which is left out (a type of it is not known, or Ada cannot tell it from another)
+   --  had its wrapper function all the same, which nothing called, and which need not compile: a type which the tool
+   --  is not shown is written as the header writes it, and that names nothing where it is of the namespace of the
+   --  library ('SAMPLETYPE *arg2', of SoundTouch, for 'soundtouch::SAMPLETYPE'), and it is taken for a class which
+   --  is passed by value where it is an array in truth ('gmp_randstate_t', of MPFR). Until 2026-12-18 such a wrapper
+   --  did not compile.
+   --
+   --  A subprogram of the model imports the wrapper function by its link symbol, or by its name after 'Ada_' (see
+   --  'pragma_import_Source'). Each is taken for imported, whether its subprogram is written or not, so no function
+   --  which a spec imports is taken out. The functions are taken out from the last, so that the places of the
+   --  earlier ones hold.
+   --
+   is
+      use type C.int;
+
+      Imported : namespace_Sets.Set;
+
+      procedure note (the_Package : in ada_Package.view)
+      is
+         use type ada_Package.view;
+      begin
+         if the_Package = null
+         then
+            return;
+         end if;
+
+         for Each of the_Package.Subprograms
+         loop
+            Imported.include (Each.link_Symbol);
+            Imported.include (Each.constructor_Symbol);
+            Imported.include ("Ada_" & Each.Name);
+         end loop;
+      end note;
+
+      procedure note (the_Module : in ada_Module.item)
+      is
+      begin
+         note (the_Module.Package_top);
+         note (the_Module.Package_binding);
+         note (the_Module.Package_pointers);
+         note (the_Module.Package_pointer_pointers);
+
+         for Each of the_Module.new_Packages
+         loop
+            note (Each);
+         end loop;
+      end note;
+
+      Count : Natural := 0;
+   begin
+      note (Self.Module_top.Ada);
+
+      for Each of Self.new_Modules
+      loop
+         note (Each.Ada);
+      end loop;
+
+      for Each of reverse Self.wrapper_Functions
+      loop
+         declare
+            the_Section : constant DOH_Pointer := (case Each.Section
+                                                   is
+                                                      when of_the_Wrappers => DOH_Pointer (Self.f_Wrappers),
+                                                      when of_Ada          => DOH_Pointer (Self.f_Ada));
+         begin
+            if         not Imported.contains (Each.Symbol)
+              and then Each.Last > Each.First
+              and then C.int (Each.Last) <= DohLen (the_Section)
+            then
+               if DohDelslice (the_Section, C.int (Each.First), C.int (Each.Last)) = 0
+               then
+                  Count := Count + 1;
+                  dlog ("The wrapper function '" & Each.Symbol & "' is left out: no spec imports it.");
+               end if;
+            end if;
+         end;
+      end loop;
+
+      dlog ("Wrapper functions which are left out:" & Count'Image);
+      Self.wrapper_Functions.clear;
+   end leave_out_the_unused_wrapper_Functions;
+
 
 
    procedure name_the_Types_of_one_Name
@@ -1213,6 +1303,7 @@ begin
    log (+"");
    log (+"Creating source for the main module.");
    ada_Language.source_Generator.generate (Self);
+   leave_out_the_unused_wrapper_Functions;
 
    --  'std::string' is a type of the support package 'swig.std_Strings', which imports functions of the wrapper. They
    --  are a fragment of the library ('ada.swg'), which 'std_string.i' asks for. A spec may need the package where

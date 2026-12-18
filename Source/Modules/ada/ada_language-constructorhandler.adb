@@ -432,7 +432,22 @@ begin
                          and then extend_Function = ""                             -- C++ can call, so the function of the wrapper is.
                          and then not is_template_Instance))
          then
-            print_to (DOH_Pointer (Self.f_Ada), construct_Call & NL);
+            --  Its place is noted, as that of a wrapper function is: where the constructor is left out (a type of it is
+            --  not known), nothing calls the function, which need not compile then.
+            --
+            declare
+               First : constant Natural := Natural (DohLen (DOH_Pointer (Self.f_Ada)));
+            begin
+               print_to (DOH_Pointer (Self.f_Ada), construct_Call & NL);
+
+               if not Self.only_the_Model
+               then
+                  Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => constructor_Symbol,
+                                                                      Section => of_Ada,
+                                                                      First   => First,
+                                                                      Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada)))));
+               end if;
+            end;
          end if;
       end keep_the_Function;
 

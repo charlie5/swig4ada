@@ -114,6 +114,7 @@ is
                                    f_wrappers               => null,
                                    f_init                   => null,
                                    f_Ada                    => null,
+                                   wrapper_Functions        => <>,
 
                                    current_linkage_Symbol   => null_unbounded_String,
                                    current_lStr             => null_unbounded_String);
