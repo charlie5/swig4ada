@@ -127,8 +127,14 @@ static void copy_location(const DOH *s1, DOH *s2) {
   Setline(s2, Getline((DOH *)s1));
 }
 
+/* swig4ada: the file which has an '#include_next' that is being read, and null otherwise: the file which the directive
+   names is then sought in the directories which follow the one of that file (see Swig_include_next()). */
+
+extern String *Swig_include_next(const_String_or_char_ptr name, const_String_or_char_ptr current);
+static String *include_next_of = 0;
+
 static String *cpp_include(const_String_or_char_ptr fn, int sysfile) {
-  String *s = sysfile ? Swig_include_sys(fn) : Swig_include(fn);
+  String *s = include_next_of ? Swig_include_next(fn, include_next_of) : sysfile ? Swig_include_sys(fn) : Swig_include(fn);	/* swig4ada */
   if (s && single_include) {
     String *file = Getfile(s);
     if (Getattr(included_files, file)) {
@@ -196,6 +202,7 @@ static String *kpp_error = 0;
 static String *kpp_warning = 0;
 static String *kpp_line = 0;
 static String *kpp_include = 0;
+static String *kpp_include_next = 0;	/* swig4ada */
 static String *kpp_pragma = 0;
 static String *kpp_level = 0;
 
@@ -235,6 +242,7 @@ void Preprocessor_init(void) {
   kpp_level = NewString("level");
   kpp_line = NewString("line");
   kpp_include = NewString("include");
+  kpp_include_next = NewString("include_next");	/* swig4ada */
   kpp_varargs = NewString("varargs");
 
   kpp_dinclude = NewString("%include");
@@ -281,6 +289,7 @@ void Preprocessor_delete(void) {
   Delete(kpp_level);
   Delete(kpp_line);
   Delete(kpp_include);
+  Delete(kpp_include_next);
   Delete(kpp_varargs);
 
   Delete(kpp_dinclude);
@@ -2407,7 +2416,7 @@ state1:
           }
         }
       } else if (Equal(id, kpp_line)) {
-      } else if (Equal(id, kpp_include)) {
+      } else if (Equal(id, kpp_include) || Equal(id, kpp_include_next)) {	/* swig4ada: '#include_next', of GNU C, which upstream does not know. */
         if (((include_all) || (import_all)) && (allow)) {
           String *s1, *s2, *fn;
           String *dirname;
@@ -2418,7 +2427,9 @@ state1:
           }
           Seek(value, 0, SEEK_SET);
           fn = get_filename(value, &sysfile);
+          include_next_of = Equal(id, kpp_include_next) ? Getfile(s) : 0;	/* swig4ada */
           s1 = cpp_include(fn, sysfile);
+          include_next_of = 0;
           if (s1) {
             if (include_all)
               Printf(ns, "%%includefile \"%s\" %%beginfile\n", Swig_filename_escape(Swig_last_file()));

@@ -267,6 +267,56 @@ String *Swig_include(const_String_or_char_ptr name) {
   return Swig_include_any(name, 0);
 }
 
+/* swig4ada: the file which '#include_next' names, of GNU C: the next of that name in the search path, after the
+   directory in which the file that has the directive was found ('# include_next <stdint.h>' of the compiler's own
+   <stdint.h> is that of the C library). The directory is the first of the path which the name of that file begins
+   with, as a file is opened by a directory of the path and the name which was asked for. Where it begins with none,
+   the whole path is searched, as GCC does. Null where there is no such file. It is declared where it is called, in
+   the preprocessor, and in no header, as the tool's own binding is made from those. */
+
+String *Swig_include_next(const_String_or_char_ptr name, const_String_or_char_ptr current) {
+  List *spath = Swig_search_path_any(1);
+  String *filename = NewStringEmpty();
+  String *str = 0;
+  String *file = 0;
+  FILE *f = 0;
+  int ilen = Len(spath);
+  int first = 0;
+  int i;
+  char bom[3];
+
+  for (i = 0; current && i < ilen; i++) {
+    String *dir = Getitem(spath, i);
+    if (Len(dir) && Strncmp(current, dir, Len(dir)) == 0) {
+      first = i + 1;
+      break;
+    }
+  }
+  for (i = first; i < ilen && !f; i++) {
+    Clear(filename);
+    Printf(filename, "%s%s", Getitem(spath, i), name);
+    if (!Equal(filename, current))
+      f = fopen(Char(filename), "r");
+  }
+  Delete(spath);
+  if (!f) {
+    Delete(filename);
+    return 0;
+  }
+  Delete(lastpath);
+  lastpath = filename;
+  if (!((int) fread(bom, 1, 3, f) == 3 && bom[0] == (char) 0xEF && bom[1] == (char) 0xBB && bom[2] == (char) 0xBF))
+    fseek(f, 0, SEEK_SET);	/* A byte order mark is passed over, as Swig_open_file() does. */
+  str = Swig_read_file(f);
+  fclose(f);
+  Seek(str, 0, SEEK_SET);
+  file = Copy(lastpath);
+  Setfile(str, file);
+  Delete(file);
+  Setline(str, 1);
+  return str;
+}
+
 String *Swig_include_sys(const_String_or_char_ptr name) {
   return Swig_include_any(name, 1);
 }
