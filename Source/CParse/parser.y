@@ -2843,7 +2843,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type <id>       access_specifier;
 %type <node>     base_specifier;
 %type <intvalue> variadic_opt;
-%type <type>     type rawtype type_right anon_bitfield_type decltype decltypeexpr cpp_alternate_rettype;
+%type <type>     type rawtype type_right anon_bitfield_type decltype decltypeexpr cpp_alternate_rettype cpp_trailing_rettype cpp_trailing_declarator;
 %type <bases>    base_list inherit raw_inherit;
 %type <dtype>    definetype def_args etype default_delete deleted_definition explicit_default;
 %type <dtype>    expr exprnum exprsimple exprcompound valexpr exprmem;
@@ -4544,12 +4544,12 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
             *   Numeric auto fn(int x) -> int { return x; }
             * The trailing return type is what SWIG wraps; the concept-id is captured as a
             * 'concept-id' atom on the 'constraint' attribute for downstream inspection. */
-           | storage_class idcolon AUTO declarator cpp_const ARROW cpp_alternate_rettype virt_specifier_seq_opt initializer c_decl_tail {
+           | storage_class idcolon AUTO declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
               Node *atom;
               $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
-	      Setattr($$,"type",$cpp_alternate_rettype);
+	      Setattr($$,"type",$cpp_trailing_rettype);
 	      Setattr($$,"storage",$storage_class);
 	      Setattr($$,"name",$declarator.id);
 	      Setattr($$,"decl",$declarator.type);
@@ -4570,7 +4570,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      } else {
 		Node *n = $c_decl_tail;
 		while (n) {
-		  String *type = Copy($cpp_alternate_rettype);
+		  String *type = Copy($cpp_trailing_rettype);
 		  Setattr(n,"type",type);
 		  Setattr(n,"storage",$storage_class);
 		  n = nextSibling(n);
@@ -4608,11 +4608,11 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
            }
            /* Alternate function syntax introduced in C++11:
               auto funcName(int x, int y) -> int; */
-           | storage_class AUTO declarator cpp_const ARROW cpp_alternate_rettype virt_specifier_seq_opt initializer c_decl_tail {
+           | storage_class AUTO declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
               $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
-	      Setattr($$,"type",$cpp_alternate_rettype);
+	      Setattr($$,"type",$cpp_trailing_rettype);
 	      Setattr($$,"storage",$storage_class);
 	      Setattr($$,"name",$declarator.id);
 	      Setattr($$,"decl",$declarator.type);
@@ -4630,7 +4630,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      } else {
 		Node *n = $c_decl_tail;
 		while (n) {
-		  String *type = Copy($cpp_alternate_rettype);
+		  String *type = Copy($cpp_trailing_rettype);
 		  Setattr(n,"type",type);
 		  Setattr(n,"storage",$storage_class);
 		  n = nextSibling(n);
@@ -4938,6 +4938,54 @@ initializer   : def_args
 		$$.bitfield = $expr.val;
 	      }
               ;
+
+/* swig4ada: the type which follows the arrow of a function ('auto data () const -> const char*;'). It is a type with
+   what a declarator with no name adds to one: pointers, a reference, and within brackets whatever such a declarator
+   may be. Upstream has the few forms of 'cpp_alternate_rettype' alone (a name, a reference to one, a type of the
+   language, an enumeration), and every other was a syntax error, which ended the run: a pointer above all, a
+   qualifier, and the keyword of a class.
+
+   It is not 'abstract_declarator', which may begin with a name, for a pointer to a member ('C::*'): 'final' and
+   'override', which may follow the type, are names to the grammar, and would be taken for the start of one. A
+   pointer to a member is read within brackets. */
+cpp_trailing_rettype : type {
+		$$ = $type;
+	      }
+	      | type cpp_trailing_declarator {
+		$$ = $type;
+		SwigType_push($$, $cpp_trailing_declarator);
+		Delete($cpp_trailing_declarator);
+	      }
+	      ;
+
+cpp_trailing_declarator : pointer {
+		$$ = $pointer;
+	      }
+	      | pointer AND {
+		$$ = $pointer;
+		SwigType_add_reference($$);
+	      }
+	      | pointer LAND {
+		$$ = $pointer;
+		SwigType_add_rvalue_reference($$);
+	      }
+	      | AND {
+		$$ = NewStringEmpty();
+		SwigType_add_reference($$);
+	      }
+	      | LAND {
+		$$ = NewStringEmpty();
+		SwigType_add_rvalue_reference($$);
+	      }
+	      | direct_abstract_declarator {
+		$$ = $direct_abstract_declarator.type;
+	      }
+	      | pointer direct_abstract_declarator {
+		$$ = $pointer;
+		SwigType_push($$, $direct_abstract_declarator.type);
+		Delete($direct_abstract_declarator.type);
+	      }
+	      ;
 
 cpp_alternate_rettype : primitive_type
               | TYPE_BOOL
