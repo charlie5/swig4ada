@@ -1,0 +1,15 @@
+of_cxx/example.Ada_number_as_address: the spec passes argument 1 as a number, and the wrapper does not take it so
+of_cxx/example.Ada_number_as_reference: the spec passes argument 1 as a number, and the wrapper does not take it so
+of_cxx/example.Ada_number_as_string: the spec passes argument 1 as a number, and the wrapper does not take it so
+of_cxx/example.Ada_address_as_number: the spec passes argument 1 as an address, and the wrapper does not take it so
+of_cxx/example.Ada_address_as_plain: the spec passes argument 1 as an address, and the wrapper does not take it so
+of_cxx/example.Ada_result_a_number: the spec takes an address for the result, and the wrapper does not give it so
+of_cxx/example.Ada_result_an_address: the spec takes a number for the result, and the wrapper does not give it so
+of_cxx/example.Ada_result_none: the spec takes a class for the result, and the wrapper does not give it so
+of_cxx/example.Ada_one_more: the spec passes 1 argument, and the wrapper takes another number
+of_cxx/example.ada_new_wrong_no_place: a constructor is given the place of the object, and the wrapper neither takes it first nor returns a class which C++ constructs
+of_cxx/example.ada_new_wrong_no_place: the spec passes 1 argument to the constructor, and the wrapper takes another number
+of_cxx/example.ada_new_wrong_plain: a constructor is given the place of the object, and the wrapper neither takes it first nor returns a class which C++ constructs
+of_cxx/example.ada_new_wrong_pointer: a constructor is given the place of the object, and the wrapper neither takes it first nor returns a class which C++ constructs
+of_cxx/example.ada_new_wrong_argument: the spec passes argument 1 as an address, and the wrapper does not take it so
+of_cxx/example.ada_new_wrong_count: the spec passes 1 argument to the constructor, and the wrapper takes another number

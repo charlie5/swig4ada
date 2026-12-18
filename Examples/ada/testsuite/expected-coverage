@@ -6,6 +6,10 @@
 #
 #  A check fails where it finds otherwise. Where that is as it should be (a case is added, a class is now named),
 #  the line is changed to what the check prints; where a class is newly passed over, look first for why.
+#
+#  './check_arguments' is held here too, by what it passes over alone ('arguments', and 'arguments-<folder>' for another
+#  binding): a spec which has no cross-references, an import which the cross-references do not show, a function which
+#  the wrapper of its case does not declare, and one of which the compiler cannot be asked. It passes over none.
 
 
 vtables 794

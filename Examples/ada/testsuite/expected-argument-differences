@@ -1,0 +1,95 @@
+#  The functions of which './check_arguments' finds that the wrapper takes an argument, or gives its result,
+#  otherwise than the spec which imports it passes or takes it. A name is '<case>.<function>', and of another
+#  binding than the cases which are generated '<folder>/<wrapper>.<function>'. A line which begins as this one
+#  does is not read.
+#
+#  The check fails where it finds otherwise. Each of these is a fault which is known ('Doc/Ada/design/known-faults.md'),
+#  but that of '%pointer_class', which is as it is meant: a line goes as its fault is mended, and none is to be added
+#  for a difference which is newly found, unless that is recorded there too.
+
+#  A constant reference to an enumeration: the wrapper takes and gives the value, and the spec passes and takes a
+#  pointer.
+#
+enum_thorough_simple.Ada_speedTest5
+enum_thorough_simple.Ada_scientistsTest8
+enum_thorough_simple.Ada_hairTestC
+enum_thorough_simple.Ada_hairTestAC
+enum_thorough_simple.Ada_hairTestBC
+enum_thorough_simple.Ada_hairTestCC
+enum_thorough_simple.Ada_SpeedClass_speedTest7
+enum_thorough_simple.Ada_SpeedClass_speedTest8
+enum_thorough_simple.Ada_TemplateClassInt_scientistsTestJ
+enum_thorough_typesafe.Ada_speedTest5
+enum_thorough_typesafe.Ada_scientistsTest8
+enum_thorough_typesafe.Ada_hairTestC
+enum_thorough_typesafe.Ada_hairTestAC
+enum_thorough_typesafe.Ada_hairTestBC
+enum_thorough_typesafe.Ada_hairTestCC
+enum_thorough_typesafe.Ada_SpeedClass_speedTest7
+enum_thorough_typesafe.Ada_SpeedClass_speedTest8
+enum_thorough_typesafe.Ada_TemplateClassInt_scientistsTestJ
+enum_thorough_typeunsafe.Ada_speedTest5
+enum_thorough_typeunsafe.Ada_scientistsTest8
+enum_thorough_typeunsafe.Ada_hairTestC
+enum_thorough_typeunsafe.Ada_hairTestAC
+enum_thorough_typeunsafe.Ada_hairTestBC
+enum_thorough_typeunsafe.Ada_hairTestCC
+enum_thorough_typeunsafe.Ada_SpeedClass_speedTest7
+enum_thorough_typeunsafe.Ada_SpeedClass_speedTest8
+enum_thorough_typeunsafe.Ada_TemplateClassInt_scientistsTestJ
+
+#  A 64 bit number of Windows ('__int64'): 'windows.i' has the wrapper take and give a 'long long', and the model
+#  does not know the type, which is then an address.
+#
+li_windows.Ada_int64_val
+li_windows.Ada_uint64_val
+li_windows.Ada_int64_td
+li_windows.Ada_uint64_td
+
+#  A result, by value, of a class which the tool is not shown (it is declared and not defined, or is defined in the
+#  code which the interface file inserts): the wrapper returns the class, and the spec takes an address, as the
+#  type is an address in Ada. How such a function is to be bound is not decided.
+#
+cpp_typedef.Ada_Foo_bar
+cpp_typedef.Ada_Foo_sbar
+template_specialization.Ada_factory
+valuewrapper_opaque.Ada_getB
+valuewrapper_opaque.Ada_Quux_method
+
+#  A class of '%pointer_class', which C++ has as the number that it points to: its constructor returns that number,
+#  and the spec takes a record of the one number, which is returned as the number is.
+#
+li_cpointer_cpp.ada_new_doublep_doublep
+
+#  A case whose wrapper does not compile, so that the compiler cannot be asked.
+#
+dynamic_cast
+
+#  Of the run-time case of TagLib: a result of 'TagLib::offset_t', a typedef of a type of the system which the tool
+#  is not shown ('off_t'), and so an address in Ada, as above.
+#
+taglib/example.Ada_Atom_offset
+taglib/example.Ada_Atom_length
+taglib/example.Ada_ByteVectorStream_tell
+taglib/example.Ada_ByteVectorStream_length
+taglib/example.Ada_Element_size
+taglib/example.Ada_Element_offset
+taglib/example.Ada_Element_sizeRenderedOrWritten
+taglib/example.Ada_File_tell
+taglib/example.Ada_File_length
+taglib/example.Ada_File_find__SWIG_0
+taglib/example.Ada_File_find__SWIG_1
+taglib/example.Ada_File_find__SWIG_2
+taglib/example.Ada_File_rfind__SWIG_0
+taglib/example.Ada_File_rfind__SWIG_1
+taglib/example.Ada_File_rfind__SWIG_2
+taglib/example.Ada_FileStream_tell
+taglib/example.Ada_FileStream_length
+taglib/example.Ada_MPEG_File_firstFrameOffset
+taglib/example.Ada_MPEG_File_nextFrameOffset
+taglib/example.Ada_MPEG_File_previousFrameOffset
+taglib/example.Ada_MPEG_File_lastFrameOffset
+taglib/example.Ada_Ogg_FLAC_File_streamLength
+taglib/example.Ada_Page_fileOffset
+taglib/example.Ada_RIFF_File_chunkOffset
+taglib/example.Ada_RIFF_File_chunkDataSize64

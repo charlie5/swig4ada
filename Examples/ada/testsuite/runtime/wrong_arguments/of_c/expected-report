@@ -1,0 +1,11 @@
+of_c/example.Ada_number_as_address: the spec passes argument 1 as a number, and the wrapper does not take it so
+of_c/example.Ada_address_as_number: the spec passes argument 1 as an address, and the wrapper does not take it so
+of_c/example.Ada_record_by_value: the spec passes argument 1 as a number, and the wrapper does not take it so
+of_c/example.Ada_result_a_number: the spec takes an address for the result, and the wrapper does not give it so
+of_c/example.Ada_result_an_address: the spec takes a number for the result, and the wrapper does not give it so
+of_c/example.Ada_result_none: the spec takes a number for the result, and the wrapper does not give it so
+of_c/example.Ada_result_given: the spec takes nothing for the result, and the wrapper does not give it so
+of_c/example.Ada_result_a_record: the spec takes an address for the result, and the wrapper does not give it so
+of_c/example.Ada_one_more: the spec passes 1 argument, and the wrapper takes another number
+of_c/example.Ada_one_fewer: the spec passes 2 arguments, and the wrapper takes another number
+of_c/example.Ada_aspect_differs: the spec passes argument 1 as a number, and the wrapper does not take it so

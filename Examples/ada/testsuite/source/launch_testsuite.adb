@@ -430,14 +430,15 @@ is
                generate_Options : unbounded_String;
 
             when a_runtime_Case =>
-               binds_CPP     : Boolean;
-               check_Classes : Boolean;
-               Imported      : unbounded_String;
-               Options       : unbounded_String;
-               Input         : unbounded_String;
-               Library       : unbounded_String;
-               Also_Link     : unbounded_String;
-               Cxx_Options   : unbounded_String;
+               binds_CPP       : Boolean;
+               check_Classes   : Boolean;
+               check_Arguments : Boolean;
+               Imported        : unbounded_String;
+               Options         : unbounded_String;
+               Input           : unbounded_String;
+               Library         : unbounded_String;
+               Also_Link       : unbounded_String;
+               Cxx_Options     : unbounded_String;
 
             when a_Step =>
                Command : unbounded_String;
@@ -854,18 +855,23 @@ is
    --  classes are checked there.
    --  (Until 2026-11-28 the classes of the run-time cases and of the libraries were checked by hand, when at all.)
    --
+   --  The functions of its wrapper, of a case which binds C or C++, are checked likewise ('./check_arguments'): each
+   --  must take its arguments, and give its result, as the spec which imports it passes and takes them. Those of a
+   --  case of upstream's suite are checked there too.
+   --
    is
    begin
-      Pending.append (a_Job'(Kind          => a_runtime_Case,
-                             Name          => +the_Case,
-                             binds_CPP     => use_CPP,
-                             check_Classes => check_Classes and use_CPP,
-                             Imported      => +Imported,
-                             Options       => +Options,
-                             Input         => +Input,
-                             Library       => +Library,
-                             Also_Link     => +Also_Link,
-                             Cxx_Options   => +Cxx_Options));
+      Pending.append (a_Job'(Kind            => a_runtime_Case,
+                             Name            => +the_Case,
+                             binds_CPP       => use_CPP,
+                             check_Classes   => check_Classes and use_CPP,
+                             check_Arguments => check_Classes,
+                             Imported        => +Imported,
+                             Options         => +Options,
+                             Input           => +Input,
+                             Library         => +Library,
+                             Also_Link       => +Also_Link,
+                             Cxx_Options     => +Cxx_Options));
    end run;
 
 
@@ -952,7 +958,10 @@ is
                   & (if not the_Job.check_Classes then ""
                      else   " && echo 'Checking the classes against the compiler.'"
                           & " && ../../check_vtables . -I../../runtime/" & the_Case & " " & as_Words (Cxx_Options)
-                          & " && ../../check_calls   . -I../../runtime/" & the_Case & " " & as_Words (Cxx_Options)),
+                          & " && ../../check_calls   . -I../../runtime/" & the_Case & " " & as_Words (Cxx_Options))
+                  & (if not the_Job.check_Arguments then ""
+                     else   " && echo 'Checking the functions of the wrapper against the compilers.'"
+                          & " && ../../check_arguments . -I../../runtime/" & the_Case & " " & as_Words (Cxx_Options)),
                   Log)
       then
          keep (Log, as_Log => "generated/" & the_Case & "-runtime.log");
@@ -1319,6 +1328,32 @@ is
                 & " && grep ""swig4ada: the Ada record 'swig.std_Strings.std_String'"" compile.log"
                 & " && g++ -fsyntax-only -D_GLIBCXX_USE_CXX11_ABI=0 -DSWIG_ADA_NO_LAYOUT_CHECKS string_wrap.cxx");
    end check_the_layout_Assertions;
+
+
+
+   procedure check_that_Arguments_can_differ
+   --
+   --  Every case shows that './check_arguments' finds the functions of a wrapper to be as the specs have them. This
+   --  shows that it can find otherwise: 'runtime/wrong_arguments' has a wrapper of C and one of C++, each written by
+   --  hand beside a spec which has some of its functions otherwise (a number for an address, another result, one
+   --  argument more, a constructor which is not given the place of its object), and the check must report those,
+   --  each with what differs, and no other ('expected-report').
+   --
+   is
+      Source : constant String := "runtime/wrong_arguments/";
+
+      function found (Folder : in String) return String
+      is
+      begin
+         return   "if ./check_arguments " & Source & Folder & " > unit-build/arguments-" & Folder & ".log 2>&1;"
+                &    " then echo 'A wrapper which differs from its spec is found to be as the spec has it.'; false; fi"
+                & " && diff " & Source & Folder & "/expected-report unit-build/arguments-" & Folder & "/report.txt";
+      end found;
+
+   begin
+      run_Step ("that a function which differs from its spec is found",
+                found ("of_c") & " && " & found ("of_cxx"));
+   end check_that_Arguments_can_differ;
 
 
 
@@ -2917,6 +2952,7 @@ begin
       run_Unit ("dependence");      -- Which package needs which, and the order in which a context is written.
 
       check_the_layout_Assertions;
+      check_that_Arguments_can_differ;
       check_the_Bootstrap;
 
       --  What the tool writes of a module depends on what it knows of the modules which that one imports: the layout of
@@ -2962,6 +2998,22 @@ begin
                 & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse",
                 After => "that the tool regenerates its own bindings");
 
+      --  And whether each function of the wrappers of those bindings takes its arguments, and gives its result, as the
+      --  spec which imports it passes and takes them (see './check_arguments'): the tool calls the core through them.
+      --  A binding which uses another is given the folder of that one, for its specs.
+      --
+      run_Step ("that each function of the tool's own bindings takes its arguments as its spec passes them",
+                  "./check_arguments unit-build/bootstrap/doh"
+                & " -I../../../Source/Include -I../../../Source/Swig  -I../../../Source/Modules"
+                & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse"
+                & " && ./check_arguments unit-build/bootstrap/swig_core -Iunit-build/bootstrap/doh"
+                & " -I../../../Source/Include -I../../../Source/Swig  -I../../../Source/Modules"
+                & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse"
+                & " && ./check_arguments unit-build/bootstrap/swigmod -Iunit-build/bootstrap/doh -Iunit-build/bootstrap/swig_core"
+                & " -I../../../Source/Include -I../../../Source/Swig  -I../../../Source/Modules"
+                & " -I../../../Source/Preprocessor -I../../../Source/DOH -I../../../Source/CParse",
+                After => "that the tool regenerates its own bindings");
+
       if do_C and do_Cxx     -- The symbols are those of the wrappers of the cases.
       then
          check_the_imported_Symbols;
@@ -2986,6 +3038,15 @@ begin
          --  is not, a program may declare an object of it, whose pure function ends the program.
          --
          run_Step ("that each class is of the kind which C++ takes it for", "./check_calls");
+
+         --  A function of a wrapper is declared twice, by the wrapper, with the types which the typemaps of the library
+         --  give its parameters, and by the spec which imports it, with the types which the model has of them. Where
+         --  the two differ, nothing fails to compile or to link: a number which Ada passes is read as an address.
+         --  './check_arguments' has each compiler say its side (GNAT in the cross-references of the spec, the other
+         --  by assertions which are compiled after the wrapper), and compares: each argument and the result, of each
+         --  function which a spec imports. (Until 2026-12-18 a tester alone found such a difference, three times.)
+         --
+         run_Step ("that each function of a wrapper takes its arguments as its spec passes them", "./check_arguments");
       end if;
    end if;
 

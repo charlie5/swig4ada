@@ -1,0 +1,801 @@
+#!/usr/bin/env python3
+#
+#  Checks, for each function of a wrapper which a spec imports, that the wrapper takes each argument, and gives
+#  its result, as the spec passes and takes it: a number as a number, and an address as an address.
+#
+#  A function of a wrapper ('Ada_...', and those which the tool makes of its own, 'ada_...') is declared twice,
+#  and nothing holds the two together: the wrapper defines it, with the types which the typemaps of the library
+#  give its parameters, and a spec imports it, with the types which the model has of them. Where the two differ,
+#  nothing fails to compile or to link: a number which Ada passes is read as an address, or the low half of an
+#  address as a number. (A type which the model had as a number and the library gave no typemaps was taken as a
+#  class is, by an address: 'wchar_t' on 2026-11-28, the characters of UTF-16 and of UTF-32, and 'std::size_t'
+#  with 'intptr_t' on 2026-12-11. Each was found by a tester alone.)
+#
+#  Each compiler says its side. What a parameter of the spec is, GNAT says in the cross-references of the spec
+#  (its '.ali', which the launcher has of each spec that it compiles, and which is made here where there is none):
+#  the mode of each parameter, whether its type is one of integers, of real numbers, an enumeration, an access
+#  type or a record, what a subtype is a subtype of, and the name by which a pragma imports the subprogram. What a
+#  parameter of the wrapper is, the compiler of the wrapper says, by assertions which are compiled after it: of
+#  C++ by the type of the function ('decltype'), and of C by the prototypes which the compiler writes of the
+#  functions that the wrapper defines ('-aux-info').
+#
+#  The spec passes a number where the parameter is of mode 'in' and of a type of numbers (an integer, a real number,
+#  a character or an enumeration), and an address otherwise: an access value, a 'System.Address' or a type which is
+#  a subtype of it or derived from it, a parameter of mode 'out' or 'in out', an access parameter, and a record or
+#  an array, which Ada passes to C by its address. The wrapper must take a number for the first, and for the second
+#  a pointer, a reference, or a class which C++ constructs (a 'std::string' by value, which C++ passes through a
+#  hidden pointer). A result is a number, an address, a class or none, and the wrapper must give the same. A
+#  constructor ('pragma CPP_Constructor') is a function of the wrapper which gives nothing, and takes the object
+#  ahead of the arguments.
+#
+#  Usage:  ./check_arguments [<folder> [<option of the compiler> ...]]        ('generated').
+#
+#  Writes what it finds to 'unit-build/arguments/report.txt'. The functions which differ must be the lines of the
+#  file 'expected-argument-differences' (their first words: '<case>.<function>'); exits with a failure status if
+#  they are not.
+#
+#  A folder other than 'generated' is that of another binding (a run-time case, a library), whose wrapper is
+#  compiled with the options which are given, and whose cross-references are sought in the folder and in its 'obj'.
+#  Its report is 'unit-build/arguments-<folder>/report.txt', and a function of it is known by its folder too:
+#  '<folder>/<wrapper>.<function>' ('taglib/example.Ada_Atom_offset').
+#
+#  What is passed over is said in the report, and must be what 'expected-coverage' records of the check (the
+#  name of its report folder, and after it, indented, each name which is passed over; nothing, where there is
+#  none): a spec which has no cross-references (it does not compile), an import of the text of a spec which the
+#  cross-references do not show, a subprogram of which they do not say what a parameter is, a function which the
+#  wrapper of its case does not declare, and one of which the compiler cannot be asked. So an import which the
+#  check does not read is seen. A case of which the compiler cannot be asked at all (its wrapper does not compile)
+#  is a difference by the name of the case.
+#
+#  A subprogram which is imported by another name than one of the wrapper's (a virtual function, by its symbol of
+#  C++) is called as C++ has it, and is not looked at here.
+#
+
+import bisect, multiprocessing, os, re, subprocess, sys, threading
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+
+Here      = os.path.dirname(os.path.abspath(__file__))
+Generated = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.path.join(Here, "generated")
+is_Suite  = len(sys.argv) <= 1
+Build     = os.path.join(Here, "unit-build", "arguments" if is_Suite else "arguments-" + os.path.basename(Generated))
+Suite     = os.path.abspath(os.path.join(Here, "..", "..", "test-suite"))
+Root      = os.path.abspath(os.path.join(Here, "..", "..", ".."))
+Made      = os.path.join(Build, "ali")     # The cross-references which are made here.
+
+#  An option which names a folder names it from where the check is begun, and the compilers are begun elsewhere.
+#
+Options   = [("-I" + os.path.abspath(Each[2:]) if Each.startswith("-I") and len(Each) > 2 else Each) for Each in sys.argv[2:]]
+Included  = [Each[2:] for Each in Options if Each.startswith("-I")]
+
+os.makedirs(Made, exist_ok=True)
+
+Adalib = subprocess.run(["gcc", "-print-file-name=adalib"], stdout=subprocess.PIPE, text=True).stdout.strip()
+
+
+#  What the compiler is asked of a type of C++: 1 for a number (an arithmetic type or an enumeration), 2 for an
+#  address (a pointer or a reference), 3 for a class which is passed as a C structure is, 4 for one which C++
+#  constructs (it is passed and returned through a hidden pointer: './check_calls' has the same rule), 5 for
+#  'void', and 0 for any other.
+#
+Traits = r'''
+#include <type_traits>
+
+template <class T, bool = std::is_destructible <T>::value> struct swig_ada_arg_constructed
+{
+  static const int value = 1;     // One which cannot be destructed is not passed by value at all.
+};
+
+template <class T> struct swig_ada_arg_constructed <T, true>
+{
+  static const int value =    !std::is_trivially_destructible <T>::value
+                           || ( std::is_copy_constructible <T>::value && !std::is_trivially_copy_constructible <T>::value)
+                           || ( std::is_move_constructible <T>::value && !std::is_trivially_move_constructible <T>::value)
+                           || (!std::is_copy_constructible <T>::value && !std::is_move_constructible <T>::value);
+};
+
+template <class T, bool = std::is_class <T>::value || std::is_union <T>::value> struct swig_ada_arg_kind
+{
+  static const int value =   std::is_void <T>::value                                                                              ? 5
+                           : (std::is_arithmetic <T>::value || std::is_enum <T>::value)                                           ? 1
+                           : (std::is_pointer <T>::value || std::is_reference <T>::value || std::is_null_pointer <T>::value)      ? 2
+                           :                                                                                                        0;
+};
+
+template <class T> struct swig_ada_arg_kind <T, true>
+{
+  static const int value = 3 + swig_ada_arg_constructed <T>::value;
+};
+
+template <unsigned long N, class... A> struct swig_ada_arg_nth
+{
+  static const int value = -1;     // The function has no such parameter.
+};
+
+template <class First, class... Rest> struct swig_ada_arg_nth <0, First, Rest...>
+{
+  static const int value = swig_ada_arg_kind <First>::value;
+};
+
+template <unsigned long N, class First, class... Rest> struct swig_ada_arg_nth <N, First, Rest...> : swig_ada_arg_nth <N - 1, Rest...> {};
+
+template <class R, class... A> struct swig_ada_function_of
+{
+  static const int count  = sizeof... (A);
+  static const int result = swig_ada_arg_kind <R>::value;
+
+  template <unsigned long N> struct parm : swig_ada_arg_nth <N, A...> {};
+};
+
+template <class F> struct swig_ada_function;
+
+template <class R, class... A> struct swig_ada_function <R (*) (A...)> : swig_ada_function_of <R, A...> {};
+
+#if __cplusplus >= 201703L
+template <class R, class... A> struct swig_ada_function <R (*) (A...) noexcept> : swig_ada_function_of <R, A...> {};
+#endif
+'''
+
+#  And of an expression of C: the class which the compiler gives its type, as one of the same numbers.
+#
+Classes = r'''
+#define SWIG_ADA_ARG_OF_CLASS(Class)   (  (Class) == 0                                                                   ? 5 \
+                                        : ((Class) == 1 || (Class) == 2 || (Class) == 3 || (Class) == 4 || (Class) == 8) ? 1 \
+                                        : (Class) == 5                                                                   ? 2 \
+                                        : ((Class) == 12 || (Class) == 13)                                               ? 3 \
+                                        :                                                                                  0)
+#define SWIG_ADA_ARG_KIND(Expression)  SWIG_ADA_ARG_OF_CLASS (__builtin_classify_type (Expression))
+#define SWIG_ADA_ARG_GIVEN(Expression) SWIG_ADA_ARG_OF_CLASS (__builtin_classify_type (__typeof__ (Expression)))     /* Of what may be 'void'. */
+'''
+
+Kinds  = {"none": 5, "number": 1, "address": 2, "class": 3}
+Saying = {"none": "nothing", "number": "a number", "address": "an address", "class": "a class"}
+
+
+#  The cross-references of a unit say of each entity which it declares or uses, on a line of its own, where it is
+#  declared, what it is (a letter: 'i' for an object of integers, 'P' for an access type) and what its type is, and
+#  after that where it is used. Of a subprogram which a pragma imports:
+#
+#     31V13*handle{7|65P9} 31>21 44b<c,Ada_handle>22
+#     31m21 handle{8|19M12}
+#
+#  a function at line 31 whose result is of the access type of line 65 of the seventh file, with a parameter of
+#  mode 'in' at column 21, which a pragma of line 44 imports by the name 'Ada_handle'; and the parameter, an object
+#  of the modular type of line 19 of the eighth file, 'swig.void_ptr', whose own line says that it is a subtype of
+#  'System.Address'. A file is known by its number, which is its place among the lines of the dependencies ('D').
+#
+Entity_line = re.compile(r'^(\d+)([A-Za-z+*])(\d+)[*+ ]("[^"]*"|[^\s{<(\[=]+)(\S*)(.*)$')
+Typed_by    = re.compile(r"[{<](?:(\d+)\|)?(\d+)([A-Za-z+*])(\d+)")
+Used_at     = re.compile(r"^(?:(\d+)\|)?(\d+)([A-Za-z><=^])(?:<([^,>]*),([^>]*)>)?(\d+)")
+
+class Cross_references:
+    """What the compiler says of the entities of a unit."""
+
+    def __init__(self, Path, Source):
+        self.Files    = {}       # The name of the file of each number.
+        self.Entities = {}       # (file, line, column) -> (the letter of what it is, its name, the place of its type or None)
+        self.Subs     = []       # The subprograms which the unit declares.
+        self.Others   = []       # What else it declares.
+        self.Links    = set()    # The names by which a pragma imports an entity of the unit.
+        self.Own      = None     # The number of the file of the unit itself.
+
+        Number, File, Entity, Own = 0, None, None, []
+
+        for Line in open(Path, errors="replace").read().split("\n"):
+            if Line.startswith("D "):
+                Number                  += 1
+                self.Files[str(Number)]  = Line.split()[1]
+
+                if Line.split()[1] == Source:
+                    self.Own = str(Number)
+
+            elif Line.startswith("X "):
+                File, Entity = Line.split()[1], None
+
+            elif File is None or not Line:
+                continue
+
+            elif Line[0] == ".":     # More of the references of the entity above.
+                if Entity is not None:
+                    Entity["references"] += " " + Line[1:]
+
+            else:
+                Each   = Entity_line.match(Line)
+                Entity = None
+
+                if not Each:
+                    continue
+
+                Line_of, Letter, Column, Name, Typed, References = Each.groups()
+                Type = Typed_by.search(Typed)
+
+                self.Entities[(File, Line_of, Column)] = (Letter, Name, (Type.group(1) or File, Type.group(2), Type.group(4)) if Type else None)
+
+                if File == self.Own:
+                    Entity = dict(line=Line_of, column=Column, letter=Letter, name=Name, typed=Typed, references=References)
+                    Own.append(Entity)
+
+        for Each in Own:     # Where each is used: its parameters, the pragma which imports it, and any other place.
+            Each["parms"], Each["places"], Each["link"] = [], set(), None
+            File = self.Own
+
+            for Word in Each["references"].split():
+                Used = Used_at.match(Word)
+
+                if not Used:
+                    continue
+
+                File = Used.group(1) or File
+
+                if File != self.Own:
+                    continue
+
+                if Used.group(3) in "><=^":
+                    Each["parms"].append((Used.group(3), Used.group(2), Used.group(6)))
+                elif Used.group(3) == "b" and Used.group(5) is not None:
+                    Each["link"] = Used.group(5)
+                    self.Links.add(Used.group(5))
+                else:
+                    Each["places"].add((int(Used.group(2)), int(Used.group(6))))
+
+            (self.Subs if Each["letter"] in "UV" else self.Others).append(Each)
+
+
+Known = {}                    # The cross-references of each source file which was asked for.
+Locks = {}
+Guard = threading.Lock()
+
+def cross_references_of(Source):
+    """Those of the unit of the source file of the name; None where there are none and none can be made."""
+    with Guard:
+        Lock = Locks.setdefault(Source, threading.Lock())
+
+    with Lock:
+        if Source in Known:
+            return Known[Source]
+
+        Name    = Source[:-4] + ".ali"
+        Sources = [os.path.join(Folder, Source) for Folder in [Generated, Root] + Included if os.path.exists(os.path.join(Folder, Source))]
+        Found   = None
+
+        for Folder in [Generated, os.path.join(Generated, "obj"), Made, Adalib]:
+            Path = os.path.join(Folder, Name)
+
+            if os.path.exists(Path) and (not Sources or os.path.getmtime(Path) >= os.path.getmtime(Sources[0])):
+                Found = Path
+                break
+
+        if Found is None and Sources:     # None which is as new as its source: it is made here.
+            subprocess.run(["gcc", "-c", "-gnatc", "-gnat2022", "-I" + Generated, "-I" + Root] + ["-I" + Each for Each in Included] + [Sources[0]],
+                           cwd=Made, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+            if os.path.exists(os.path.join(Made, Name)) and os.path.getmtime(os.path.join(Made, Name)) >= os.path.getmtime(Sources[0]):
+                Found = os.path.join(Made, Name)
+
+        Known[Source] = Cross_references(Found, Source) if Found else None
+
+        return Known[Source]
+
+
+def is_an_Address(Unit, Type):
+    """Whether the type at the place is 'System.Address', or a subtype of it or a type which is derived from it;
+       None where the cross-references do not lead to the end of it."""
+    Seen = set()
+
+    while True:
+        if (id(Unit), Type) in Seen:
+            return None
+
+        Seen.add((id(Unit), Type))
+        Entity = Unit.Entities.get(Type)
+
+        if Entity is None:     # The unit names the type and says no more of it: the unit which declares it does.
+            Source = Unit.Files.get(Type[0])
+            Other  = cross_references_of(Source) if Source else None
+
+            if Other is None or Other is Unit or Other.Own is None or (Other.Own, Type[1], Type[2]) not in Other.Entities:
+                return None
+
+            Unit, Type = Other, (Other.Own, Type[1], Type[2])
+            continue
+
+        if Entity[0] not in "IM":
+            return False
+
+        if Entity[1] == "Address" and Unit.Files.get(Type[0]) == "system.ads":
+            return True
+
+        if Entity[2] is None:     # A type of its own, or of one which the language has.
+            return False
+
+        Type = Entity[2]
+
+
+def passed(Unit, Letter, Type):
+    """What an object of the letter, or a result of a type of it, is passed as: 'number', 'address' or 'class'; None
+       where the cross-references do not say."""
+    Letter = Letter.lower()
+
+    if Letter in "efbdo":
+        return "number"
+
+    if Letter in "im":
+        if Type is None:
+            return "number"
+
+        Address = is_an_Address(Unit, Type)
+
+        return None if Address is None else "address" if Address else "number"
+
+    if Letter == "p":
+        return "address"
+
+    if Letter in "rasjch":
+        return "class"
+
+    return None
+
+
+#  An import is read from the cross-references where a pragma makes it. A constructor, and a subprogram which an
+#  aspect imports, are read from the text of the spec, which says where the subprogram is (the cross-references
+#  show the pragma of the first alone of the constructors of a class, which have the one name, and no aspect); and
+#  each name which the text imports must be one which was read, or that of an object.
+#
+Pragma_import = re.compile(r'\bpragma\s+Import\s*\(\s*\w+\s*,\s*([^,;\s]+)\s*,\s*"(\w+)"\s*\)',  re.I)
+Constructor   = re.compile(r'\bpragma\s+CPP_Constructor\s*\(\s*(\w+)\s*,\s*"(\w+)"\s*\)',          re.I)
+Aspect_import = re.compile(r'\bExternal_Name\s*=>\s*"(\w+)"',                                      re.I)
+Subprogram    = re.compile(r'\b(?:procedure|function)\s+',                                         re.I)
+
+Numbers_of_the_language = set("boolean character wide_character wide_wide_character integer natural positive short_short_integer short_integer"
+                              " long_integer long_long_integer long_long_long_integer short_float float long_float long_long_float duration".split())
+
+#  A type which a package sees through a limited view is one of which its cross-references say nothing: a parameter
+#  of it is an object of no kind, and a function which returns it has no type. The text of the spec then says which
+#  type is named, and the cross-references of the unit which declares that type say what it is.
+#
+Parameter_type = re.compile(r"\w+\s*:\s*(?:in\s+)?([\w.]+)")
+Result_type    = re.compile(r"\breturn\s+((?:not\s+null\s+)?access\b)?\s*(?:constant\s+)?([\w.]+)", re.I)
+
+def passed_by_Name(Name):
+    """What an object of the type of the name is passed as, as 'passed' has it; None where it is not known."""
+    Parts = Name.lower().split(".")
+
+    if len(Parts) == 1:
+        return "number" if Parts[0] in Numbers_of_the_language else None
+
+    Unit = cross_references_of("-".join(Parts[:-1]) + ".ads")     # The type is declared in the package which the name has ahead of it.
+
+    if Unit is None or Unit.Own is None:
+        return None
+
+    Kinds = {passed(Unit, Entity[0], Entity[2]) for Place, Entity in Unit.Entities.items()
+             if Place[0] == Unit.Own and Entity[1].lower() == Parts[-1] and Entity[0].isupper()}
+
+    return Kinds.pop() if len(Kinds) == 1 else None
+
+
+def declared_Subprogram(Plain, Offset):
+    """The offset of the name of the subprogram whose declaration holds the offset; None where it is in none."""
+    Depth, Start = 0, Offset
+
+    while Start > 0:     # Back to the end of the declaration before.
+        Start -= 1
+
+        if Plain[Start] == ")":
+            Depth += 1
+        elif Plain[Start] == "(":
+            Depth -= 1
+        elif Plain[Start] == ";" and Depth <= 0:
+            Start += 1
+            break
+
+    for Each in Subprogram.finditer(Plain, Start, Offset):     # Its first, as a parameter may be a subprogram too.
+        if Plain.count("(", Start, Each.start()) == Plain.count(")", Start, Each.start()):
+            return Each.end()
+
+    return None
+
+
+def imports_of(Spec):
+    """The subprograms by which the spec imports a function of a wrapper, each with the name of the function,
+       whether it is a constructor, what its result is and what each of its parameters is passed as; and the names
+       which are passed over, each with the reason. None where the spec has no cross-references."""
+    Unit = cross_references_of(os.path.basename(Spec))
+
+    if Unit is None or Unit.Own is None:
+        return None
+
+    Text  = open(Spec, errors="replace").read()
+    Plain = re.sub(r"--[^\n]*|\"[^\"\n]*\"|'.'", lambda Each: " " * len(Each.group(0)), Text)     # Less its comments and its literals.
+    Found = []     # (the subprogram, the name of the function, whether it is a constructor)
+    Read  = set(Unit.Links)
+    Lost  = []
+    Built = set()     # The subprograms which a pragma makes a constructor.
+
+    Starts   = [0] + [Each.end() for Each in re.finditer("\n", Text)]     # Where each line of the text begins.
+    Named    = {}                                                         # The subprograms of each name, in their order.
+    Declared = {(int(Sub["line"]), int(Sub["column"])): Sub for Sub in Unit.Subs}
+    Used     = set().union(*[Other["places"] for Other in Unit.Others])   # Where what is no subprogram is used.
+
+    for Sub in Unit.Subs:
+        Named.setdefault(Sub["name"].lower(), []).append(Sub)
+
+    def place_of(Offset):
+        """The line and the column of an offset into the text."""
+        Line = bisect.bisect_right(Starts, Offset)
+
+        return Line, Offset - Starts[Line - 1] + 1
+
+    for Each in Unit.Subs:
+        if Each["link"] is not None:
+            Found.append((Each, Each["link"], False))
+
+    for Each in Constructor.finditer(Text):
+        if Plain[Each.start()] == " ":
+            continue
+
+        Place = place_of(Each.start(1))     # The pragma is of the nearest declaration of the name ahead of it.
+        Subs  = sorted(((int(Sub["line"]), int(Sub["column"])) for Sub in Named.get(Each.group(1).lower(), [])
+                        if (int(Sub["line"]), int(Sub["column"])) < Place))
+
+        if Subs and Subs[-1] not in Built:
+            Built.add(Subs[-1])
+            Found.append((Declared[Subs[-1]], Each.group(2), True))
+            Read.add(Each.group(2))
+
+    for Each in Aspect_import.finditer(Text):
+        if Plain[Each.start()] == " ":
+            continue
+
+        Name = declared_Subprogram(Plain, Each.start())
+
+        if Name is None:     # Of an object.
+            Read.add(Each.group(1))
+
+        elif place_of(Name) in Declared:
+            Found.append((Declared[place_of(Name)], Each.group(1), False))
+            Read.add(Each.group(1))
+
+    for Each in Pragma_import.finditer(Text):     # A pragma which imports an object is a use of it, and no more.
+        if Plain[Each.start()] != " " and place_of(Each.start(1)) in Used:
+            Read.add(Each.group(2))
+
+    for Each in list(Pragma_import.finditer(Text)) + list(Aspect_import.finditer(Text)) + list(Constructor.finditer(Text)):
+        Name = Each.group(Each.lastindex)
+
+        if Plain[Each.start()] != " " and Name[:4] in ("Ada_", "ada_") and Name not in Read:
+            Read.add(Name)
+            Lost.append((Name, "the cross-references do not show what imports it"))
+
+    Imports = []
+
+    def result_by_Text(Sub):
+        """What the function returns, by the type which its declaration names."""
+        Start = Starts[int(Sub["line"]) - 1] + int(Sub["column"]) - 1
+        Depth = 0
+
+        for End in range(Start, len(Plain)):     # To the end of the declaration.
+            Depth += (Plain[End] == "(") - (Plain[End] == ")")
+
+            if Plain[End] == ";" and Depth == 0:
+                break
+
+        Named = [Each for Each in Result_type.finditer(Plain, Start, End) if Plain.count("(", Start, Each.start()) == Plain.count(")", Start, Each.start())]
+
+        return None if not Named else "address" if Named[-1].group(1) else passed_by_Name(Named[-1].group(2))
+
+    for Sub, Link, is_Constructor in Found:
+        if Link[:4] not in ("Ada_", "ada_"):
+            continue
+
+        Type   = Typed_by.match(Sub["typed"])
+        Result = ("none"    if Sub["letter"] == "U" else
+                  passed(Unit, Type.group(3), (Type.group(1) or Unit.Own, Type.group(2), Type.group(4))) if Type else
+                  "number"  if Sub["typed"].lower().strip("{}") in Numbers_of_the_language else     # Of a type which the language has.
+                  result_by_Text(Sub))                                                              # Of an access type with no name, or of a limited view.
+        Parms  = []
+
+        for Mode, Line, Column in Sub["parms"]:
+            Entity = Unit.Entities.get((Unit.Own, Line, Column))
+
+            if Mode != ">":
+                Parms.append("address")
+            elif Entity is None:
+                Parms.append(None)
+            else:
+                Kind = passed(Unit, Entity[0], Entity[2])
+
+                if Kind is None:     # Of a type of a limited view.
+                    Named = Parameter_type.match(Plain, Starts[int(Line) - 1] + int(Column) - 1)
+                    Kind  = passed_by_Name(Named.group(1)) if Named else None
+
+                Parms.append("address" if Kind == "class" else Kind)     # A record or an array is passed to C by its address.
+
+        if (Result is None and not is_Constructor) or None in Parms:
+            Lost.append((Link, "the cross-references do not say what a parameter of it is"))
+        else:
+            Imports.append((Link, is_Constructor, Result, Parms))
+
+    return Imports, Lost
+
+
+def specs_of(Case, Wrappers):
+    """The specs of the case: all of the folder, where it has the one wrapper or is not of the suite."""
+    return [os.path.join(Generated, Each) for Each in sorted(os.listdir(Generated))
+            if Each.endswith(".ads") and (len(Wrappers) == 1 or not is_Suite or Each == Case.lower() + ".ads" or Each.startswith(Case.lower() + "-"))]
+
+
+def prototypes_of(Wrapper, Case):
+    """The functions which a wrapper of C defines, as the compiler writes them: by the name of each, the names of
+       its parameters and their declarations. None where the wrapper does not compile."""
+    File   = os.path.join(Build, Case + ".prototypes")
+    Result = subprocess.run(["gcc", "-std=gnu17", "-fsyntax-only", "-w", "-I" + Suite, "-I" + Generated] + Options + ["-aux-info", File, Wrapper],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    if Result.returncode != 0 or not os.path.exists(File):
+        return None
+
+    Found = {}
+
+    for Line in open(File, errors="replace").read().split("\n"):     #  /* file:378:NF */ extern int *Ada_malloc_int (int a_arg1); /* (a_arg1) int a_arg1; */
+        Each = re.match(r"^/\* .*:\d+:\wF \*/ (.*); /\* \(([^)]*)\)(.*)\*/\s*$", Line)
+        Name = re.search(r"\b([Aa]da_\w+) \(", Each.group(1)) if Each else None
+
+        if Name:
+            Found[Name.group(1)] = ([Parm.strip() for Parm in Each.group(2).split(",") if Parm.strip()], Each.group(3).strip())
+
+    return Found
+
+
+def check(Wrapper):
+    """Compiles the assertions of one wrapper. Gives its case, the functions which were asked of, those of which
+       the compiler says otherwise than the spec (each with what differs), whether the compiler could answer at
+       all, and what was passed over, each with the reason."""
+    is_Cpp = Wrapper.endswith(".cxx")
+    Module = re.sub(r"_wrap\.(c|cxx)$", "", os.path.basename(Wrapper))
+    Case   = Module if is_Suite else os.path.basename(Generated) + "/" + Module     # The name by which what is found is said.
+    Words  = set(re.findall(r"\b[Aa]da_\w+", open(Wrapper, errors="replace").read()))
+    Alone  = len(Wrappers) == 1 or is_Suite     # Whether each import of its specs is of this wrapper.
+    Passed = []
+    Asked  = []
+    Lines  = [f'#include "{Wrapper}"', Traits if is_Cpp else Classes]
+    Asks   = {}        # The function which each line of the source asks of.
+    Said   = []        # Of each assertion: the function, and what differs where it fails.
+    Protos = None if is_Cpp else prototypes_of(Wrapper, Module)
+    Count  = [("\n".join(Lines)).count("\n") + 1]     # The lines of the source so far.
+
+    if not is_Cpp and Protos is None:
+        return Case, [], [], False, []
+
+    def line(Text, Name):
+        Lines.append(Text)
+        Count[0]       += 1
+        Asks[Count[0]]  = Name
+
+    def ask(Condition, Name, What):
+        line(f'{"static_assert" if is_Cpp else "_Static_assert"} ({Condition}, "SWIG_ADA_ARGUMENT {len(Said)}");', Name)
+        Said.append((Name, What))
+
+    for Spec in specs_of(Module, Wrappers):
+        Read = imports_of(Spec)
+
+        if Read is None:
+            if Alone or Wrapper == Wrappers[0]:
+                Passed.append((("" if is_Suite else os.path.basename(Generated) + "/") + os.path.basename(Spec), "it has no cross-references"))
+
+            continue
+
+        Imports, Lost = Read
+
+        for Link, Reason in Lost:
+            if Alone or Link in Words:
+                Passed.append((f"{Case}.{Link}", Reason))
+
+        for Link, is_Constructor, Result, Parms in Imports:
+            Name = f"{Case}.{Link}"
+
+            if Link not in Words or (not is_Cpp and Link not in Protos):
+                if Alone:
+                    Passed.append((Name, "the wrapper of its case has no function of that name"))
+
+                continue
+
+            Asked.append(Name)
+
+            Number = f"the spec passes {len(Parms)} argument{'' if len(Parms) == 1 else 's'}" + (" to the constructor" if is_Constructor else "")
+            Giving = f"the spec takes {Saying[Result or 'none']} for the result, and the wrapper does not give it so"
+            Making = "a constructor is given the place of the object, and the wrapper neither takes it first nor returns a class which C++ constructs"
+
+            def takes(Index, Parm):
+                return f"the spec passes argument {Index + 1} as {Saying[Parm]}, and the wrapper does not take it so"
+
+            if is_Cpp:
+                Function = f"swig_ada_function <decltype (&{Link})>"
+
+                Kind     = f"{Function}::result"
+
+                #  A constructor is called with the place of the object ahead of its arguments. Its function takes that
+                #  as its first parameter and gives nothing, or returns a class which C++ constructs, which is given
+                #  the place of its result in the same way.
+                #
+                Ahead    = f"({Kind} == 5 ? 1 : 0)" if is_Constructor else "0"
+
+                if is_Constructor:
+                    ask(f"({Kind} == 5 && {Function}::parm <0>::value == 2) || {Kind} == 4", Name, Making)
+
+                ask(f"{Function}::count == {len(Parms)} + {Ahead}", Name, f"{Number}, and the wrapper takes another number")
+
+                for Index, Parm in enumerate(Parms):
+                    Kind_of = f"{Function}::parm <{Index} + {Ahead}>::value"
+
+                    ask(f"{Kind_of} == -1 || " + (f"{Kind_of} == 1" if Parm == "number" else f"{Kind_of} == 2 || {Kind_of} == 4"),
+                        Name, takes (Index, Parm))
+
+                if not is_Constructor:
+                    ask(f"{Kind} == 3 || {Kind} == 4" if Result == "class" else f"{Kind} == {Kinds[Result]}", Name, Giving)
+
+            else:
+                Names, Declared = Protos[Link]
+                Ahead           = 1 if is_Constructor else 0     # C has no class which is constructed: the object is taken first.
+
+                if len(Names) != len(Parms) + Ahead:
+                    ask("0", Name, f"{Number}, and the wrapper takes another number")
+                    continue
+
+                Holder = f"swig_ada_parms_{len(Said)}"
+
+                if Names:     # A structure of the parameters, each as the compiler writes it, of which the class of each is asked.
+                    line(f"struct {Holder} {{ {Declared} }};", Name)
+
+                Given = [f"((struct {Holder} *) 0)->{Each}" for Each in Names]
+
+                if is_Constructor:
+                    ask(f"SWIG_ADA_ARG_KIND ({Given[0]}) == 2", Name, Making)
+
+                for Index, Parm in enumerate(Parms):
+                    ask(f"SWIG_ADA_ARG_KIND ({Given[Index + Ahead]}) == {Kinds[Parm]}", Name, takes (Index, Parm))
+
+                ask(f"SWIG_ADA_ARG_GIVEN ({Link} ({', '.join(Given)})) == {Kinds['none' if is_Constructor else Result]}", Name, Giving)
+
+    if not Asked:
+        return Case, [], [], True, Passed
+
+    Source = os.path.join(Build, Module + (".cxx" if is_Cpp else ".c"))
+    open(Source, "w").write("\n".join(Lines) + "\n")
+
+    Result = subprocess.run((["g++", "-fsyntax-only", "-fno-access-control"] if is_Cpp else ["gcc", "-std=gnu17", "-fsyntax-only"])
+                            + ["-w", "-fmax-errors=0", "-I" + Suite, "-I" + Generated] + Options + [Source],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace",
+                            env=dict(os.environ, LC_ALL="C"))
+
+    #  An assertion which fails is a difference. Any other error in a line which asks of a function is of a function,
+    #  or of a type, which the compiler cannot be asked of so, and that function alone is not checked; anywhere else,
+    #  the wrapper does not compile, and nothing of the case is.
+    #
+    Failed, Unasked, Others = set(), {}, []
+
+    for Line in Result.stderr.split("\n"):
+        Which = re.search(r"SWIG_ADA_ARGUMENT (\d+)", Line)
+
+        if Which and "static assertion failed" in Line:
+            Failed.add(int(Which.group(1)))
+
+        elif " error: " in Line and "static assertion failed" not in Line:
+            Place = re.match(re.escape(Source) + r":(\d+):", Line)
+
+            if Place and int(Place.group(1)) in Asks:
+                Unasked.setdefault(Asks[int(Place.group(1))],
+                                   "the wrapper of its case has no function of that name" if "was not declared" in Line or "undeclared" in Line
+                                   else "the compiler cannot be asked of a type of it")
+            else:
+                Others.append(Line)
+
+    for Name, Reason in sorted(Unasked.items()):
+        Passed.append((Name, Reason))
+
+    Wrong = []
+
+    for Each in sorted(Failed):
+        if Said[Each][0] not in Unasked and Said[Each] not in Wrong:
+            Wrong.append(Said[Each])
+
+    return Case, [Each for Each in Asked if Each not in Unasked], Wrong, not Others, Passed
+
+
+Wrappers = sorted(os.path.join(Generated, Each) for Each in os.listdir(Generated) if re.search(r"_wrap\.(c|cxx)$", Each))
+
+#  The cross-references which are made here are made first, several at once: those of the support packages, which
+#  no folder has, and those of the specs which the build of a binding did not compile. The cases are then read each
+#  by a process of its own, as the reading is of this program and not of a compiler; each has what was made.
+#
+with ThreadPoolExecutor(max_workers=os.cpu_count()) as Pool:
+    list(Pool.map(cross_references_of,   [Each for Each in sorted(os.listdir(Root)) if Each.startswith("swig") and Each.endswith(".ads")]
+                                       + ([] if is_Suite else [Each for Each in sorted(os.listdir(Generated)) if Each.endswith(".ads")])))
+
+with ProcessPoolExecutor(max_workers=os.cpu_count(), mp_context=multiprocessing.get_context("fork")) as Pool:
+    Results = list(Pool.map(check, Wrappers, chunksize=4))
+
+Differences, Report, Unanswered, Passed_over = [], [], [], []
+Said                                         = {}        # What the report says of a difference, by its name.
+Reasons                                      = {}        # Why a name is passed over.
+All_asked                                    = set()
+
+for Case, Asked, Wrong, Answered, Passed in Results:
+    if not Answered:
+        Unanswered.append(Case)
+        Differences.append(Case)     # A difference, by the name of the case: its functions are not checked.
+        Report.append(f"{Case}: the compiler could not be asked")
+        Said[Case] = Report[-1]
+        continue
+
+    All_asked.update(Asked)
+
+    for Name, What in Wrong:
+        if Name not in Differences:
+            Differences.append(Name)
+            Said[Name] = f"{Name}: {What}"
+
+        Report.append(f"{Name}: {What}")
+
+    for Name, Reason in Passed:
+        if Name not in Reasons:
+            Passed_over.append(Name)
+            Reasons[Name] = Reason
+
+Passed_over = [Each for Each in Passed_over if Each not in All_asked]     # One which another wrapper of the folder was asked of is not.
+
+for Each in Passed_over:
+    Report.append(f"{Each}: is passed over, as {Reasons[Each]}")
+
+open(os.path.join(Build, "report.txt"), "w").write("\n".join(Report) + "\n")
+
+
+def recorded_Coverage(Name):
+    """The names which the check of the name is recorded to pass over, in 'expected-coverage'."""
+    File = os.path.join(Here, "expected-coverage")
+    Passed, Ours = [], False
+
+    for Line in (open(File).read().split("\n") if os.path.exists(File) else []):
+        if not Line.strip() or Line.startswith("#"):
+            continue
+
+        if Line[0] != " ":
+            Ours = Line.split()[0] == Name
+        elif Ours:
+            Passed.append(Line.strip())
+
+    return Passed
+
+
+def expected(File):
+    """The names of a file of the differences which are expected, less those of another binding: one of the suite
+       is '<case>.<function>', and one of another binding has the folder of that binding first, and a stroke."""
+    File  = os.path.join(Here, File)
+    Names = [Each.split()[0].rstrip(":") for Each in open(File).read().split("\n")
+             if Each.strip() and not Each.startswith("#")] if os.path.exists(File) else []
+
+    return [Each for Each in Names if (Each.partition("/")[0] == os.path.basename(Generated)) if "/" in Each] if not is_Suite else \
+           [Each for Each in Names if "/" not in Each]
+
+
+Expected = expected("expected-argument-differences")
+Recorded = recorded_Coverage(os.path.basename(Build))
+
+New    = [Each for Each in Differences if Each not in Expected]
+Gone   = [Each for Each in Expected    if Each not in Differences]
+Newly  = sorted(set(Passed_over) - set(Recorded))
+Longer = sorted(set(Recorded) - set(Passed_over))
+
+print(f"Functions which are checked: {len(All_asked)}, of which differ: {len(Differences) - len(Unanswered)}."
+      f" Cases which the compiler could not be asked of: {len(Unanswered)}. Passed over: {len(Passed_over)}.")
+
+if New or Gone or Newly or Longer:
+    for Each in New:
+        print(f"   differs, and is not expected to: {Said[Each]}")
+    for Each in Gone:
+        print(f"   no longer differs: {Each}")
+    for Each in Newly:
+        print(f"   is passed over, and is not recorded to be: {Each}, as {Reasons[Each]}")
+    for Each in Longer:
+        print(f"   is no longer passed over: {Each}")
+    print(f"(see '{os.path.relpath(os.path.join(Build, 'report.txt'), Here)}'" + (", and 'expected-coverage')" if Newly or Longer else ")"))
+    sys.exit(1)
