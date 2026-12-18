@@ -184,6 +184,8 @@ that an atomic member is bound as the type which it is of.
 A member which is an atomic structure (<tt>_Atomic struct eight t;</tt>), or of a typedef
 of one, is aligned by the compiler as the structure is not: a warning says so, and the
 structure which holds it is one which C alone makes.
+A function which takes a pointer to an atomic type (<tt>int count (const _Atomic int*
+p);</tt>) takes the pointer to the type in Ada, <tt>swig.pointers.int_Pointer</tt>.
 A number may have its digits separated, as C++14 and C23 allow
 (<tt>1'000'000</tt>, <tt>0x243f'6a88'85a3'08d3ULL</tt>).
 The typedef by which C declares <tt>wchar_t</tt> (<tt>typedef int wchar_t;</tt>, of the

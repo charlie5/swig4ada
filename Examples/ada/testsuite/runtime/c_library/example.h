@@ -1548,3 +1548,15 @@ static int am_size_of (int which)
     default: return (int) sizeof (struct am_plain);
   }
 }
+
+
+/* A pointer to a type which is written with '_Atomic' is another type to C than the pointer which the wrapper
+   holds: the wrapper hands such an argument on as a 'void *'. (Until 2026-12-18 it handed on a pointer to the type
+   with no '_Atomic', which GCC 14 and later refuse, and the wrapper did not compile.) */
+static int          am_read    (const _Atomic int* p)                               { return (int) *p; }
+static void         am_add     (_Atomic (long)* total, long more)                   { *total += more; }
+static int          am_first   (_Atomic struct am_eight* p, const char* unused)     { struct am_eight v = *p;   (void) unused;   return v.a [0]; }
+static long         am_row_sum (_Atomic long values [3], int count)                 { long sum = 0;   int i;   for (i = 0; i < count; i++) sum += values [i];   return sum; }
+static int          am_double  (_Atomic int* p)                                     { return 2 * *p; }
+static int          am_apply   (int (*step) (_Atomic int* p), _Atomic int* start)   { return step (start); }
+static _Atomic int* am_place   (int* unused)                                        { static _Atomic int counter = 40;   (void) unused;   return &counter; }

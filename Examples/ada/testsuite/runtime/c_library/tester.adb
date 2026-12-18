@@ -50,6 +50,7 @@ with
      c_library.cv_reg,
      c_library.Ring_ref,
      c_library.al_loose,
+     c_library.am_eight,
      c_library.am_holds,
      c_library.am_typed,
      c_library.am_inner,
@@ -2024,6 +2025,36 @@ begin
       am_typed.delete (the_Typed);
       am_inner.delete (the_Inner);
    end Structures_which_hold_an_atomic_Structure;
+
+   --  A pointer to a type which is written with '_Atomic' is another type to C than the pointer which the wrapper
+   --  holds, so the wrapper hands such an argument on as a 'void *'. (Until 2026-12-18 it handed on a pointer to the
+   --  type with no '_Atomic', which GCC 14 and later refuse: the wrapper did not compile.)
+   --
+   Pointers_to_atomic_Types :
+   declare
+      the_Count : aliased interfaces.C.int  := 31;
+      the_Total : aliased interfaces.C.long := 5_000_000_000;
+      the_Eight : aliased am_eight.Item     := (a => [others => 'e']) with Alignment => 8;
+      the_Row   : aliased swig.long_Array   := [7_000_000_000, 20, 300];
+      the_Text  :         interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("unused");
+      the_Place :         swig.pointers.int_Pointer;
+   begin
+      check (am_read (the_Count'unchecked_Access) = 31,              "a function which takes a pointer to a constant atomic number reads what Ada points it at");
+
+      am_add (the_Total'unchecked_Access, 7);
+      check (the_Total = 5_000_000_007,                               "and one which takes a pointer to an atomic number in the form of a specifier writes it");
+      check (am_first (the_Eight'unchecked_Access, the_Text) = Character'Pos ('e'),
+                                                                      "so does one which takes a pointer to an atomic structure, beside a parameter of another type");
+      check (am_row_sum (the_Row (the_Row'First)'unchecked_Access, 3) = 7_000_000_320,
+                                                                      "and one which takes an array of atomic numbers");
+      check (am_apply (am_double'Access, the_Count'unchecked_Access) = 62,
+                                                                      "a pointer to a function which takes a pointer to an atomic number is handed on too");
+
+      the_Place := am_place (the_Count'unchecked_Access);
+      check (the_Place.all = 40 and am_read (the_Place) = 40,         "and a function which returns such a pointer is called with its argument");
+
+      interfaces.C.Strings.free (the_Text);
+   end Pointers_to_atomic_Types;
 
    finish;
 end Tester;
