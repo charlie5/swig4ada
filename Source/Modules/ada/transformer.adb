@@ -603,7 +603,7 @@ is
       begin
          loop
          Waiting := 0;
-         Bound   := c_type_Map_of_ada_type.Length;
+         Bound   := c_type_Map_of_ada_type.Length + c_type_Map_of_ada_subprogram.Length;
          Cursor  := From.new_c_Types.First;
 
          while has_Element (Cursor)
@@ -942,6 +942,18 @@ is
                         then
                            null;   -- Pointer to a class is already created when the class is created, to allow for Self-referential class members (see below).
 
+                        elsif      the_c_Type.accessed_Type.c_type_Kind = c_type.typedef_Function
+                          and then not c_type_Map_of_ada_subprogram.contains (the_c_Type.accessed_Type)
+                        then
+                           --  A pointer to a function type which is not bound, or not yet (see 'typedef_Function', below).
+                           --
+                           if is_Final
+                           then
+                              c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the pointer type '" & the_c_Type.Name & "', as the type it points to is not known.");
+                           else
+                              Waiting := Waiting + 1;
+                           end if;
+
                         elsif the_c_Type.accessed_Type.c_type_Kind = c_type.typedef_Function
                         then
                            declare
@@ -1077,15 +1089,32 @@ is
                      when c_type.typedef_Function =>
                         if not c_type_Map_of_ada_subprogram.contains (the_c_Type)     -- Not done in a pass before this one.
                         then
-                        declare
-                           the_ada_subProgram : constant ada_subProgram.view := Self.to_ada_subProgram (the_c_type.typed_Function.all'Access);
-                        begin
-                           the_ada_subProgram.Parameters := Self.to_ada_Parameters (the_c_type.typed_Function.Parameters);
+                           --  A function type is bound where each of its types has an Ada type, as a pointer to a function
+                           --  is (above): it waits for one which is declared after it, and is left out, with a warning, where
+                           --  one has none. (Until 2026-12-18 that was not asked, and a typedef of a function type which has
+                           --  a parameter or a result of a type that is not known ended the run, 'key not in map': 'typedef
+                           --  void __gmp_randinit_default_t (gmp_randstate_t);', of 'gmpxx.h', where the interface file has
+                           --  not 'gmp.h'.)
+                           --
+                           if not is_Bindable (the_c_Type.typed_Function.all'Access)
+                           then
+                              if is_Final
+                              then
+                                 c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the function type '" & the_c_Type.Name & "', as one of its types has no Ada type.");
+                              else
+                                 Waiting := Waiting + 1;
+                              end if;
+                           else
+                              declare
+                                 the_ada_subProgram : constant ada_subProgram.view := Self.to_ada_subProgram (the_c_type.typed_Function.all'Access);
+                              begin
+                                 the_ada_subProgram.Parameters := Self.to_ada_Parameters (the_c_type.typed_Function.Parameters);
 
-                           c_type_Map_of_ada_subprogram        .insert  (the_c_Type, the_ada_subProgram);
-                           new_ada_subPrograms                 .append  (the_ada_subProgram);
-                           the_ada_subprogram_Map_of_c_function.include (the_ada_subProgram, the_c_type.typed_Function.all'Access);
-                        end;
+                                 c_type_Map_of_ada_subprogram        .insert  (the_c_Type, the_ada_subProgram);
+                                 new_ada_subPrograms                 .append  (the_ada_subProgram);
+                                 the_ada_subprogram_Map_of_c_function.include (the_ada_subProgram, the_c_type.typed_Function.all'Access);
+                              end;
+                           end if;
                         end if;
 
 
@@ -1670,7 +1699,7 @@ is
          end loop;
 
          exit when is_Final or else Waiting = 0;
-         is_Final := c_type_Map_of_ada_type.Length = Bound;     -- No more was done: what waits now is left.
+         is_Final := c_type_Map_of_ada_type.Length + c_type_Map_of_ada_subprogram.Length = Bound;     -- No more was done: what waits now is left.
          end loop;
       end add_ada_Type_for_each_c_Type;
 
