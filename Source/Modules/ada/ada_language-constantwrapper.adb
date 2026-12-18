@@ -21,6 +21,8 @@ is
    the_Type       : c_Type.view;
    new_c_Constant : c_Variable.view;
 
+   is_typed_by_its_Prefix : Boolean := False;     -- A string of UTF-16 or of UTF-32 which nothing else gives its type (see below).
+
    --  A '#define' whose value is an expression of names ('#define NOW THIRD', '#define BOTH (FIRST | SECOND)') is
    --  handed on by the core's preprocessor as a constant of this type, which is no type: the preprocessor cannot know
    --  what the names are, and upstream drops each such macro. It is a constant where the names are known here (see
@@ -1086,6 +1088,21 @@ begin
       end;
    end if;
 
+   --  The core takes a string of UTF-16 or of UTF-32 for a narrow one, as its scanner drops the prefix. One which is
+   --  given no other type (a '#define') is of the type which its prefix says, which the parser notes on the node
+   --  ("ada:prefix"): 'u"title"' is a pointer to 'char16_t', and 'U"title"' one to 'char32_t', a wide string which the
+   --  wrapper defines (below). (Until 2026-12-18 nothing was noted, and such a constant was a string of 'char' of the
+   --  same text, where C has a 'const char16_t*'.)
+   --
+   if         the_Type.is_a_String
+     and then get_Attribute (the_Node, "typefromvalue") /= null
+     and then Attribute (the_Node, "ada:prefix") in "u" | "U"
+   then
+      the_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (if Attribute (the_Node, "ada:prefix") = "u" then "p.q(const).char16_t"
+                                                                                                               else "p.q(const).char32_t")));
+      is_typed_by_its_Prefix := True;
+   end if;
+
    new_c_Constant      := c_variable.new_c_Variable (Name    => the_Name,
                                                      of_Type => the_Type);
    dlog ("the_Type.Name => '" & the_Type.Name & "'");
@@ -1145,8 +1162,15 @@ begin
             the_Macro   : constant String           := Attribute (the_Node, "name");
             is_a_Name   : constant Boolean          :=          the_Macro /= ""
                                                        and then (for all Each of the_Macro => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
+            --  In C the names of the characters of UTF-16 and of UTF-32 are those of a header ('<uchar.h>'), which a
+            --  header that has such a string in a macro need not include: where the string alone says the type, the
+            --  wrapper takes it from a string of that prefix.
+            --
+            in_the_Wrapper : constant String        := (if         is_typed_by_its_Prefix
+                                                          and then not Self.in_cpp_Mode then "__typeof__ (*" & the_Prefix & """"")"
+                                                                                        else the_Element);
             Opening     : constant String           :=   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
-                                                       & "const " & the_Element & "* const " & to_String (the_Symbol) & " = ";
+                                                       & "const " & in_the_Wrapper & "* const " & to_String (the_Symbol) & " = ";
             Closing     : constant String           := (if Self.in_cpp_Mode then "; }" else ";");
             the_Literal : constant String           := the_Prefix & '"' & as_C_literal_Text (Attribute (the_Node, "stringval")) & '"';
          begin

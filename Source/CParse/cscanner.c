@@ -611,6 +611,16 @@ static int yylook(void) {
 
     case SWIG_TOKEN_STRING:
       yylval.str = NewString(Scanner_text(scan));
+      {
+        /* swig4ada: a string of UTF-16 or of UTF-32 is given its prefix ('u' or 'U'), which the parser notes on
+           a constant whose type is taken from its value. Upstream drops it, and such a string is a narrow one. */
+        const char *prefix = Scanner_string_prefix(scan);
+        if (strcmp(prefix, "u") == 0 || strcmp(prefix, "U") == 0) {
+          String *kept = NewString(prefix);
+          Setmeta(yylval.str, "prefix", kept);
+          Delete(kept);
+        }
+      }
       return STRING;
 
     case SWIG_TOKEN_WSTRING:

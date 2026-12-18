@@ -21,6 +21,7 @@ extern void Scanner_pushtoken(Scanner *, int, const_String_or_char_ptr value);
 extern int Scanner_token(Scanner *);
 extern String *Scanner_text(Scanner *);
 extern const char *Scanner_char_prefix(Scanner *);	/* swig4ada */
+extern const char *Scanner_string_prefix(Scanner *);	/* swig4ada */
 extern int Scanner_peek(Scanner *);	/* swig4ada */
 extern int Scanner_words_end_with(Scanner *, const char *word);	/* swig4ada */
 extern void Scanner_skip_line(Scanner *);

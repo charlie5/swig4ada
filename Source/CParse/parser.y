@@ -3221,6 +3221,9 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		   Setattr($$, "type", type);
 		   Setattr($$, "value", $definetype.val);
 		   if ($definetype.stringval) Setattr($$, "stringval", $definetype.stringval);
+		   /* swig4ada: a string of UTF-16 or of UTF-32 says so by its prefix ('u' or 'U'), which the scanner
+		      puts on the token: the type which the core makes of the value is that of a narrow string. */
+		   if ($definetype.stringval && Getmeta($definetype.stringval, "prefix")) Setattr($$, "ada:prefix", Getmeta($definetype.stringval, "prefix"));
 		   if ($definetype.numval) Setattr($$, "numval", $definetype.numval);
 		   Setattr($$, "storage", "%constant");
 		   SetFlag($$, "feature:immutable");
@@ -9688,6 +9691,8 @@ idcolontailnt   : DCOLON identifier idcolontailnt[in] {
 /* Concatenated strings */
 string	       : string[in] STRING { 
 		   $$ = $in;
+		   /* swig4ada: the whole is of the prefix which a part of it has ('"a" u"b"'). */
+		   if (!Getmeta($$, "prefix") && Getmeta($STRING, "prefix")) Setmeta($$, "prefix", Getmeta($STRING, "prefix"));
 		   Append($$, $STRING);
 		   Delete($STRING);
 	       }

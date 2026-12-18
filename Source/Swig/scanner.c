@@ -36,6 +36,7 @@ struct Scanner {
   int freeze_line; /* Suspend line number updates */
   List *brackets;  /* Current level of < > brackets on each level */
   char char_prefix[4]; /* swig4ada: the prefix of the last character literal which had one ('L', 'u', 'U' or 'u8') */
+  char string_prefix[4]; /* swig4ada: the prefix of the string literal which the last token is, where it has one ('u', 'U' or 'u8') */
 };
 
 typedef struct Locator {
@@ -70,6 +71,7 @@ Scanner *NewScanner(void) {
   s->freeze_line = 0;
   s->brackets = NewList();
   s->char_prefix[0] = 0;
+  s->string_prefix[0] = 0;
   brackets_push(s);
   return s;
 }
@@ -607,6 +609,24 @@ static void get_escape(Scanner *s) {
 }
 
 /* -----------------------------------------------------------------------------
+ * keep_string_prefix()
+ *
+ * swig4ada: the text which has been read is the prefix of a string literal ('u', 'U' or 'u8'), with as many
+ * characters after it as 'less' says (the 'R' of a raw string). It is kept for Scanner_string_prefix(): upstream
+ * drops it, so that a string of UTF-16 or of UTF-32 could not be told from a narrow one.
+ * ----------------------------------------------------------------------------- */
+
+static void keep_string_prefix(Scanner *s, int less) {
+  int length = Len(s->text) - less;
+  if (length < 0)
+    length = 0;
+  if (length > 3)
+    length = 3;
+  strncpy(s->string_prefix, Char(s->text), (size_t) length);
+  s->string_prefix[length] = 0;
+}
+
+/* -----------------------------------------------------------------------------
  * look()
  *
  * Return the raw value of the next token.
@@ -618,6 +638,7 @@ static int look(Scanner *s) {
   String *str_delimiter = 0;
 
   Clear(s->text);
+  s->string_prefix[0] = 0;	/* swig4ada */
   s->start_line = s->line;
   Setfile(s->text, Getfile(s->str));
 
@@ -1026,6 +1047,7 @@ static int look(Scanner *s) {
         state = 76;
       } else if (c == '\"') { /* Definitely u, U or L string */
         retract(s, 1);
+        keep_string_prefix(s, 0);	/* swig4ada */
         state = 1000;
       } else if (c == '\'') { /* Definitely u, U or L char */
         retract(s, 1);
@@ -1056,6 +1078,7 @@ static int look(Scanner *s) {
         state = 76;
       } else if (c == '\"') {
         retract(s, 1); /* Definitely u8 string */
+        keep_string_prefix(s, 0);	/* swig4ada */
         state = 1000;
       } else if (c == '\'') {
         retract(s, 1); /* Definitely u8 char */
@@ -1076,6 +1099,7 @@ static int look(Scanner *s) {
         state = 76;
       } else if (c == '\"') {
         retract(s, 1); /* Definitely custom delimiter u, U or L string */
+        keep_string_prefix(s, 1);	/* swig4ada: less the 'R'. */
         str_delimiter = NewStringEmpty();
         state = 1000;
       } else {
@@ -1624,6 +1648,16 @@ String *Scanner_text(Scanner *s) {
 
 const char *Scanner_char_prefix(Scanner *s) {
   return s->char_prefix;
+}
+
+/* -----------------------------------------------------------------------------
+ * Scanner_string_prefix()
+ *
+ * swig4ada: the prefix of the string literal which the last token is ("u", "U" or "u8"), or "" where it has none.
+ * ----------------------------------------------------------------------------- */
+
+const char *Scanner_string_prefix(Scanner *s) {
+  return s->string_prefix;
 }
 
 /* -----------------------------------------------------------------------------
