@@ -14,7 +14,9 @@ Each is laid out otherwise than C has it, which the checks of layout of the wrap
 
 ## 2. Specs which do not compile
 
-None is recorded. The four which were here until 2026-12-18 are fixed, and described in `generated-output-2.md`: a member whose function took a name of the package of its class, the result of a pointer to a function which points to a class that C++ constructs, and two rings of specs through the profile of a pointer to a function.
+- **A `#define` which is a real literal beyond the greatest `long double` is written as it is** (`#define HUGE_VALL 1e10000L`, of `<math.h>`): `HUGE_VALL : aliased constant interfaces.c.long_double := 1e10000;`, which is no real literal of Ada, and is beyond the type. One beyond a `double` or a `float` is left out, with warning 861. Found on 2026-12-18 by the headers of the C library.
+
+Nothing else is recorded. The four which were here until 2026-12-18 are fixed, and described in `generated-output-2.md`: a member whose function took a name of the package of its class, the result of a pointer to a function which points to a class that C++ constructs, and two rings of specs through the profile of a pointer to a function.
 
 ## 3. What the core's parser and preprocessor refuse
 

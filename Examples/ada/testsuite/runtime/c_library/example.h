@@ -1260,3 +1260,37 @@ static int     sum_own     (int count, own_list list)   { return sum_list (count
 static int     sum_by_own  (int count, ...)             { own_list list;   int sum;   va_start (list, count);   sum = sum_own (count, list);   va_end (list);   return sum; }
 static broad_t broad_twice (broad_t value)              { return value + value; }
 static int     broad_low   (int value)                  { return (int) broad_twice (value); }
+
+
+/* A '#define' which stands within the braces of an enumeration. The C library declares the kinds of a real number
+   so, each with a macro of its own name, which the preprocessor hands on as a constant where it stands: between the
+   '=' and the value of its enumerator. One which has the name of an enumerator is that enumerator, and makes no
+   constant of its own; any other is a constant, as it is where it stands outside the braces. (Until 2026-12-18 one
+   which stands ahead of a value was a syntax error, which ended the run: <math.h> and <fenv.h> of the C library. One
+   which stands between two enumerators was read, in upstream too, and made no constant, with nothing said.) */
+
+enum
+  {
+    FPC_NAN =
+# define FPC_NAN 0
+      FPC_NAN,
+    FPC_INFINITE =
+# define FPC_INFINITE 1
+      FPC_INFINITE,
+# define FPC_KINDS 3
+    FPC_ZERO =
+# define FPC_ZERO 2
+      FPC_ZERO
+  };
+
+enum shade_kind { SHADE_LIGHT,
+#define SHADE_USUAL SHADE_DARK
+                  SHADE_DARK = 4
+#define SHADE_MOST 4
+                };
+
+static int within_braces (int which)
+{
+  static const int the_values [] = { FPC_NAN, FPC_INFINITE, FPC_ZERO, FPC_KINDS, SHADE_USUAL, SHADE_MOST };
+  return the_values [which];
+}

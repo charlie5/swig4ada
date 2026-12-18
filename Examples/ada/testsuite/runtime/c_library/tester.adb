@@ -1713,5 +1713,22 @@ begin
    check (sum_by_own (0) = 0 and broad_low (21) = 42,
                                                  "what stands beside a function of a typedef of a type of the compiler is bound, where that function is left out");
 
+   --  A '#define' which stands within the braces of an enumeration: 'FPC_NAN' and its like each have a macro of
+   --  their own name between the '=' and the value, as the kinds of a real number have in <math.h>, and 'FPC_KINDS',
+   --  'SHADE_USUAL' and 'SHADE_MOST' are macros of other names there. Each is held against the function, which gives
+   --  what the compiler has. (Until 2026-12-18 the first form ended the run, and the others made no constant.)
+   --
+   check (    interfaces.C.int (FPC_NAN'Enum_Rep)      = within_braces (0)
+          and interfaces.C.int (FPC_INFINITE'Enum_Rep) = within_braces (1)
+          and interfaces.C.int (FPC_ZERO'Enum_Rep)     = within_braces (2)
+          and within_braces (2) = 2,
+                                                 "an enumerator whose value follows a '#define' of its own name has that value");
+   check (FPC_KINDS = within_braces (3) and FPC_KINDS = 3,
+                                                 "a '#define' of another name within the braces of an enumeration is a constant");
+   check (    interfaces.C.int (shade_kind'Enum_Rep (SHADE_USUAL)) = within_braces (4)
+          and SHADE_USUAL = SHADE_DARK
+          and SHADE_MOST  = within_braces (5),
+                                                 "and so is one which names an enumerator that is declared after it");
+
    finish;
 end Tester;

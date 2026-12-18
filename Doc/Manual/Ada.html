@@ -640,6 +640,10 @@ which names a macro that is defined again later has the value which the later de
 gives it.
 A macro whose value names one that is taken away after it (<tt>#undef</tt>) has the value
 which it had where it was defined.
+A macro which is defined within the braces of an enumeration is a constant as any other is,
+unless it has the name of an enumerator of that enumeration, which then stands for it: the
+C library declares so the kinds of a real number (<tt>FP_NAN</tt> of
+<tt>&lt;math.h&gt;</tt>, each with a macro of its own name ahead of its value).
 </p>
 
 <p>
