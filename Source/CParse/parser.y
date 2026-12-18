@@ -555,6 +555,35 @@ static void swig4ada_take_enum_packing(Node *the_enum) {
   swig4ada_enum_const = 0;
 }
 
+/* swig4ada: a parameter which is a function, with its name in brackets ('int (callback_fn) (void *detail)', of
+   libcap). The grammar reads the brackets with the name as a function which takes a 'callback_fn', there being no
+   telling a name from a type there, and the parameters which follow then make a function which returns that
+   function, which neither C nor C++ has: so the one identifier is the name of the declarator. Upstream leaves it,
+   and the parameter was of a type which no wrapper can declare ('declared as function returning a function'), in
+   every language. This is asked of a declarator with no name which parameters follow: it returns the name where
+   the declarator is a function of one parameter which is one identifier and no more, and null otherwise. */
+static char *swig4ada_name_in_brackets(char *id, SwigType *type, ParmList *parms) {
+  SwigType *taken;
+  SwigType *alone;
+  char *c;
+  int same;
+
+  if (id || !type || !parms || nextSibling(parms) || Getattr(parms, "name") || Getattr(parms, "value"))
+    return 0;
+  taken = Getattr(parms, "type");
+  if (!taken || SwigType_type(taken) != T_USER)
+    return 0;     /* 'int (int) (void *)': a type of the language is no name. */
+  for (c = Char(taken); *c; c++) {
+    if (!isalnum((unsigned char) *c) && *c != '_')
+      return 0;     /* More than a name: 'struct X', 'ns::X', 'X<int>', a pointer. */
+  }
+  alone = NewStringEmpty();
+  SwigType_add_function(alone, parms);
+  same = Equal(alone, type);
+  Delete(alone);
+  return same ? Swig_copy_string(Char(taken)) : 0;
+}
+
 /* swig4ada: a qualifier beside the definition of a class or an enumeration, which upstream's grammar has no place
    for: ahead of the keyword ('typedef const struct _field { ... } field_t;', of S-Lang, and 'static const struct {
    ... } table [] = { ... };'), or after the closing brace ('typedef struct _g { ... } const g_t;'). Each was a syntax
@@ -7822,6 +7851,18 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET {
                   | direct_abstract_declarator[in] LPAREN parms RPAREN {
 		    SwigType *t;
                     $$ = $in;
+		    {
+		      /* swig4ada: 'int (callback_fn) (void *detail)' is a parameter 'callback_fn', and not a function
+			 which takes a 'callback_fn' and returns a function. */
+		      char *name = swig4ada_name_in_brackets($$.id, $$.type, $$.parms);
+		      if (name) {
+			$$.id = name;
+			Delete($$.type);
+			$$.type = 0;
+			$$.parms = 0;
+			$$.have_parms = 0;
+		      }
+		    }
 		    t = NewStringEmpty();
                     SwigType_add_function(t,$parms);
 		    if (!$$.type) {
