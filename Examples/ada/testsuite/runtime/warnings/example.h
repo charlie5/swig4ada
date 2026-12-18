@@ -77,15 +77,19 @@ inline long           sealed_sum   (struct Sealed s)    { return s.a + s.b + s.c
 
 
 /* A declaration which brings into a namespace a name that the core knows no symbol of (the interface file has not
-   the library file of the string) is warned of once, by the core (315). (Until 2026-12-18 it was warned of at each
-   lookup of the name: four times here.) */
+   the library file of the vector) is warned of once, by the core (315). (Until 2026-12-18 it was warned of at each
+   lookup of the name: four times here.) One of a name of 'std' which the Ada module binds with no library file, as
+   the string is, draws none. */
 
 #include <string>
+#include <vector>
 
 namespace texts
 {
-  using std::string;                                       // 315: once.
+  using std::vector;                                       // 315: once.
+  using std::string;                                       // No warning.
 
-  typedef string          text;
-  typedef const string*   text_at;
+  typedef vector<int>          numbers;
+  typedef const vector<int>*   numbers_at;
+  typedef string               text;
 }

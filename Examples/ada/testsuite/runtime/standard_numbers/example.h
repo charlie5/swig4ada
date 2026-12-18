@@ -248,3 +248,46 @@ inline int              null_taken           (std::nullptr_t p)        { return 
 inline std::nullptr_t   null_given           ()                        { return nullptr; }
 inline int              null_count           (const null_record& r)    { return r.count; }
 inline int              size_of_null_record  ()                        { return (int) sizeof (null_record); }
+
+
+/* A name which a 'using' declaration brings into a namespace is the type which it names in 'std', also where the
+   core knows no symbol of it (this case has no library file of the string): a number, the byte, the type of the null
+   pointer and the string, and a typedef, a pointer and a member of each. (Until 2026-12-18 the core left such a name
+   as it is written, 'string', which names nothing outside its namespace: the wrapper did not compile, and what was
+   declared with the string, the byte or the null pointer was left out, with a warning.) */
+
+#include <string>
+
+namespace brought
+{
+  using std::byte;
+  using std::nullptr_t;
+  using std::string;
+  using std::uint8_t;
+  using std::int64_t;
+
+  typedef uint8_t   octet;
+  typedef string    text;
+
+  inline byte       low_bits     (byte b)               { return b & byte (0x0f); }
+  inline int        of_null      (nullptr_t)            { return 7; }
+  inline string     greeting     ()                     { return "hello"; }
+  inline int        length_of    (const string& s)      { return (int) s.size (); }
+  inline octet      next_octet   (octet o)              { return (octet) (o + 1); }
+  inline uint8_t*   skipped      (uint8_t* p, int by)   { return p + by; }
+  inline int64_t    twice_over   (int64_t n)            { return 2 * n; }
+
+  struct Packet
+  {
+    byte      flags;
+    uint8_t   kind;
+    octet     hops;
+    int64_t   stamp;
+    text      label;
+
+    const string&   name () const   { return label; }
+  };
+
+  inline int    size_of_packet ()            { return (int) sizeof (Packet); }
+  inline void   label_packet   (Packet* p)   { p->label = "pkt";   p->stamp = 99;   p->hops = 3; }
+}

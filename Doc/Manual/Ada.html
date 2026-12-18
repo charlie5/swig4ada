@@ -843,11 +843,15 @@ A type of the C library which a header names in the namespace <tt>std</tt>
 a function takes and returns it by value, as it does the type with no namespace, and a
 typedef of it is a subtype of that type
 (<tt>typedef std::size_t count_t;</tt> is <tt>subtype count_t is interfaces.C.size_t;</tt>).
-A declaration which brings such a name into a namespace
-(<tt>namespace lib { using std::size_t; }</tt>) draws no warning.
-One which names what the interface file does not declare (<tt>using std::string;</tt>, where
-<tt>std_string.i</tt> is not included) draws SWIG's warning 315,
-<tt>Nothing known about 'std::string'.</tt>, once.
+A name which a declaration brings into a namespace
+(<tt>namespace lib { using std::size_t;  using std::string; }</tt>) is the type which it
+names in <tt>std</tt>, in whatever is declared with it there: a function, a member, a
+typedef. Such a declaration of a type which the Ada module binds with no library file (a
+number of the C library, <tt>std::string</tt>, <tt>std::byte</tt>,
+<tt>std::nullptr_t</tt>) draws no warning.
+One which names what the interface file does not declare (<tt>using std::vector;</tt>, where
+<tt>std_vector.i</tt> is not included) draws SWIG's warning 315,
+<tt>Nothing known about 'std::vector'.</tt>, once.
 The byte of C++17, <tt>std::byte</tt>, is <tt>interfaces.C.unsigned_char</tt>: C++ declares it
 as an enumeration of no literal, whose values are those of that number, and Ada has the
 number. A member of it, an array of them and a pointer to one are those of an

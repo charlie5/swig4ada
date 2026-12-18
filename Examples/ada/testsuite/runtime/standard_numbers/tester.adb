@@ -5,10 +5,12 @@ with
      standard_numbers.byte_record,
      standard_numbers.null_arg,
      standard_numbers.null_record,
+     standard_numbers.Packet,
 
      Tallies,
 
      swig.Pointers,
+     swig.std_Strings,
      interfaces.C,
      system,
 
@@ -314,6 +316,45 @@ begin
       check (         null_record.Item'Size = 8 * size_of_null_record
              and then null_count (the_Record'unchecked_Access) = 5, "and a record with a member of one is of the size of its structure");
    end the_Type_of_the_null_Pointer;
+
+   --  A name which a 'using' declaration brings into a namespace is the type which it names in 'std'. (Until
+   --  2026-12-18 the wrapper of this did not compile, and what was declared with the string, the byte or the type of
+   --  the null pointer was left out, with a warning.)
+   --
+   names_which_a_using_Declaration_brings_in :
+   declare
+      use swig.std_Strings;
+      use type interfaces.Unsigned_8,
+               interfaces.Integer_64,
+               interfaces.C.unsigned_char,
+               swig.Pointers.uint8_t_Pointer;
+
+      the_Greeting : aliased std_String;
+      the_Bytes    : aliased swig.uint8_t_Array := [1, 2, 3];
+      the_Packet   : aliased Packet.Item;
+   begin
+      check (low_bits (16#a5#) = 16#05#,                            "a byte which a namespace has by a using declaration is taken and returned by value");
+      check (of_null (system.null_Address) = 7,                     "and so is the type of the null pointer");
+
+      greeting (Result => the_Greeting'unchecked_Access);
+      check (         to_Ada (the_Greeting) = "hello"
+             and then length_of (the_Greeting'unchecked_Access) = 5,
+                                                                    "a string which a namespace has so is returned and taken");
+      destruct (the_Greeting);
+
+      check (         next_octet (41) = 42
+             and then twice_over (21) = 42,                         "a typedef of a number which is brought in, and a number of 64 bits");
+      check (skipped (the_Bytes (0)'unchecked_Access, 2) = the_Bytes (2)'unchecked_Access,
+                                                                    "and a pointer to one");
+
+      label_packet (the_Packet'unchecked_Access);
+      check (         Packet.Item'Size = 8 * size_of_packet
+             and then the_Packet.stamp = 99
+             and then the_Packet.hops  = 3
+             and then to_Ada (the_Packet.label) = "pkt"
+             and then to_Ada (Packet.name (the_Packet).all) = "pkt",
+                                                                    "a class with a member of each is laid out as C++ has it");
+   end names_which_a_using_Declaration_brings_in;
 
    finish;
 end Tester;

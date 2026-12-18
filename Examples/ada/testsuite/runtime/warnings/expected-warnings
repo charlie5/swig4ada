@@ -1,4 +1,4 @@
-example.h:87: Warning 315: Nothing known about 'std::string'.
+example.h:89: Warning 315: Nothing known about 'std::vector'.
 example.h:11: Warning 863: Unable to evaluate the value 'twice(3)' of the enumeration literal 'One'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.h:13: Warning 861: Unable to bind the constant 'ODD', as its value ((1/0)) is not one which Ada can state.
 example.h:33: Warning 861: Unable to bind the constant 'WIDE_FACE', as its value (L'\\U0001F600') is not one which Ada can state.
