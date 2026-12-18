@@ -135,7 +135,7 @@ with
 
      Callbacks,
 
-     swig,
+     swig.Pointers,
      interfaces.C.Strings,
      System,
 
@@ -1819,6 +1819,30 @@ begin
 
       check (SIZED_QUARTER = sized_fourth,       "a macro which casts to one has its value");
    end real_numbers_named_by_their_size;
+
+   --  A '#define' which is a string of UTF-16 or of UTF-32 is a pointer to its characters, of the type which its
+   --  prefix says, though the header names neither type. (Until 2026-12-18 each was a narrow string of the same text.)
+   --
+   strings_of_wide_characters_in_macros :
+   declare
+      use swig.Pointers;
+      use type char16_array,
+               char32_array;
+
+      the_16 : constant char16_array := c_char16_t_Pointers.Value (SR_TITLE_16);
+      the_32 : constant char32_array := c_char32_t_Pointers.Value (SR_TITLE_32);
+   begin
+      check (    the_16'Length = 6
+             and the_16 (the_16'First)     = char16_t'Val (Character'Pos ('t'))
+             and the_16 (the_16'First + 4) = char16_t'Val (Character'Pos ('e'))
+             and the_16 (the_16'Last)      = char16_t'Val (0),
+                                                 "a macro which is a string of UTF-16 is a pointer to its characters");
+      check (    the_32'Length = 6
+             and the_32 (the_32'First + 1) = char32_t'Val (16#1F600#)
+             and the_32 (the_32'First + 4) = char32_t'Val (Character'Pos ('o'))
+             and the_32 (the_32'Last)      = char32_t'Val (0),
+                                                 "and one of UTF-32, joined of two strings, too");
+   end strings_of_wide_characters_in_macros;
 
    finish;
 end Tester;

@@ -616,5 +616,36 @@ begin
              and then Whole (SIZED_OF_SEVERAL) = 16,                                 "and the sizes of an array of an enumeration and of its typedef are added");
    end sizes_of_types_which_are_no_numbers;
 
+
+   --  A '#define' which is a string of UTF-16 or of UTF-32 is a pointer to its characters, of the type which its
+   --  prefix says. (Until 2026-12-18 each was a narrow string of the same text.)
+   --
+   strings_of_UTF_16_and_of_UTF_32_in_macros:
+   begin
+      check (         length_16 (A_MACRO_16) = 5
+             and then at_16 (A_MACRO_16, 0) = Character'Pos ('t')
+             and then at_16 (A_MACRO_16, 4) = Character'Pos ('e'),                   "a macro which is a string of UTF-16 is a pointer to its characters");
+      check (         length_32 (A_MACRO_32) = 5
+             and then at_32 (A_MACRO_32, 0) = Character'Pos ('t')
+             and then at_32 (A_MACRO_32, 4) = Character'Pos ('e'),                   "and one of UTF-32 too");
+      check (String'(interfaces.C.Strings.Value (A_MACRO_8)) = "title",              "one of UTF-8 is a narrow string");
+      check (         length_16 (A_JOINED_16) = 6
+             and then at_16 (A_JOINED_16, 0) = Character'Pos ('o')
+             and then at_16 (A_JOINED_16, 5) = Character'Pos ('o')
+             and then length_32 (A_JOINED_32) = 6
+             and then at_32 (A_JOINED_32, 3) = Character'Pos ('t'),                  "one which is joined of strings is of the prefix which one of them has");
+      check (         length_16 (A_RAW_16) = 3
+             and then at_16 (A_RAW_16, 1) = Character'Pos ('\')
+             and then at_16 (A_RAW_16, 2) = Character'Pos ('n'),                     "a raw one keeps its backslash");
+      check (         length_16 (A_BLEND_16) = 7
+             and then at_16 (A_BLEND_16, 1) = 16#20AC#
+             and then at_16 (A_BLEND_16, 3) = 9
+             and then at_16 (A_BLEND_16, 4) = Character'Pos ('"')
+             and then at_16 (A_BLEND_16, 6) = Character'Pos ('\')
+             and then length_32 (A_BLEND_32) = 2
+             and then at_32 (A_BLEND_32, 1) = 16#1F600#,                             "one with a universal character name, a tab, a quote and a backslash, and one in brackets");
+      check (length_16 (AN_EMPTY_16) = 0,                                            "and one of no character");
+   end strings_of_UTF_16_and_of_UTF_32_in_macros;
+
    finish;
 end Tester;

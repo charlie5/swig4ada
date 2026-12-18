@@ -726,8 +726,11 @@ A wide string (<tt>#define TITLE L"title"</tt>) is a pointer to its characters w
 wrapper defines: <tt>TITLE : aliased constant swig.pointers.wchar_t_Pointer;</tt>, which is
 given as it is to a function that takes a <tt>const wchar_t*</tt>, and whose characters
 <tt>swig.pointers.c_wchar_t_Pointers.Value (TITLE)</tt> reads. So is a string of UTF-16 or
-of UTF-32 which a directive gives its type (<tt>%constant char16_t* T = u"title";</tt>);
-a <tt>#define</tt> of such a string is taken by SWIG for a narrow one.
+of UTF-32, of the type which its prefix says (<tt>#define TITLE16 u"title"</tt> is
+<tt>TITLE16 : aliased constant swig.pointers.char16_t_Pointer;</tt>, and <tt>U"title"</tt>
+a <tt>swig.pointers.char32_t_Pointer</tt>), and one which a directive gives its type
+(<tt>%constant char16_t* T = u"title";</tt>).
+A string of UTF-8 (<tt>u8"title"</tt>) is a narrow string.
 A universal character name within a narrow string (<tt>#define EURO "\u20ac"</tt>) is
 the bytes of UTF-8 which it stands for, as GCC makes it, so that string is of three
 characters and its nul.

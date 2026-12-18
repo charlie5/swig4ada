@@ -1374,3 +1374,11 @@ static _Float64       sized_sum      (const struct sized_reals* s)   { return s-
 #define SIZED_QUARTER   ((_Float32) 0.25)
 
 static _Float32       sized_fourth   (void)                          { return SIZED_QUARTER; }
+
+
+/* A '#define' which is a string of UTF-16 or of UTF-32 is a pointer to its characters, of the type which its prefix
+   says. In C the names of those types are of a header, '<uchar.h>', which this one does not include: the wrapper
+   takes the type from a string of the prefix. (Until 2026-12-18 each was a narrow string of the same text.) */
+
+#define SR_TITLE_16   u"title"
+#define SR_TITLE_32   U"t\U0001F600" "two"

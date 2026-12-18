@@ -708,3 +708,23 @@ INTEGER_OF (SIZED_OF_SPAN_REF)   INTEGER_OF (SIZED_OF_REFS)       INTEGER_OF (SI
 #define TWICE_A_LONG_GREAT   (A_LONG_GREAT * 2)
 
 LONG_REAL_OF (A_LONG_GREAT)   LONG_REAL_OF (A_LONG_SLIGHT)   LONG_REAL_OF (TWICE_A_LONG_GREAT)
+
+
+/* A '#define' which is a string of UTF-16 or of UTF-32 is a pointer to its characters, of the type which its prefix
+   says, as a wide string is: the wrapper defines it and Ada imports it. So is one which is joined of several strings,
+   of which one has the prefix, and a raw one. A string of UTF-8 is a narrow one. (Until 2026-12-18 the core's
+   scanner dropped the prefix, as upstream's does, and each was a narrow string of the same text, where C++ has a
+   'const char16_t*' or a 'const char32_t*'.) */
+
+#define A_MACRO_16     u"title"
+#define A_MACRO_32     U"title"
+#define A_MACRO_8      u8"title"
+#define A_JOINED_16    "one" u"two"
+#define A_JOINED_32    U"one" "two"
+#define A_RAW_16       uR"(a\n)"
+#define A_BLEND_16     u"a€b\t\"q\\"
+#define A_BLEND_32     (U"t\U0001F600")
+#define AN_EMPTY_16    u""
+
+inline int   length_16   (const char16_t* s)   { int n = 0;  while (s [n] != 0) ++n;  return n; }
+inline int   length_32   (const char32_t* s)   { int n = 0;  while (s [n] != 0) ++n;  return n; }
