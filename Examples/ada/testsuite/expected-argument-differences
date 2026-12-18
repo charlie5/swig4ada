@@ -7,37 +7,6 @@
 #  but that of '%pointer_class', which is as it is meant: a line goes as its fault is mended, and none is to be added
 #  for a difference which is newly found, unless that is recorded there too.
 
-#  A constant reference to an enumeration: the wrapper takes and gives the value, and the spec passes and takes a
-#  pointer.
-#
-enum_thorough_simple.Ada_speedTest5
-enum_thorough_simple.Ada_scientistsTest8
-enum_thorough_simple.Ada_hairTestC
-enum_thorough_simple.Ada_hairTestAC
-enum_thorough_simple.Ada_hairTestBC
-enum_thorough_simple.Ada_hairTestCC
-enum_thorough_simple.Ada_SpeedClass_speedTest7
-enum_thorough_simple.Ada_SpeedClass_speedTest8
-enum_thorough_simple.Ada_TemplateClassInt_scientistsTestJ
-enum_thorough_typesafe.Ada_speedTest5
-enum_thorough_typesafe.Ada_scientistsTest8
-enum_thorough_typesafe.Ada_hairTestC
-enum_thorough_typesafe.Ada_hairTestAC
-enum_thorough_typesafe.Ada_hairTestBC
-enum_thorough_typesafe.Ada_hairTestCC
-enum_thorough_typesafe.Ada_SpeedClass_speedTest7
-enum_thorough_typesafe.Ada_SpeedClass_speedTest8
-enum_thorough_typesafe.Ada_TemplateClassInt_scientistsTestJ
-enum_thorough_typeunsafe.Ada_speedTest5
-enum_thorough_typeunsafe.Ada_scientistsTest8
-enum_thorough_typeunsafe.Ada_hairTestC
-enum_thorough_typeunsafe.Ada_hairTestAC
-enum_thorough_typeunsafe.Ada_hairTestBC
-enum_thorough_typeunsafe.Ada_hairTestCC
-enum_thorough_typeunsafe.Ada_SpeedClass_speedTest7
-enum_thorough_typeunsafe.Ada_SpeedClass_speedTest8
-enum_thorough_typeunsafe.Ada_TemplateClassInt_scientistsTestJ
-
 #  A 64 bit number of Windows ('__int64'): 'windows.i' has the wrapper take and give a 'long long', and the model
 #  does not know the type, which is then an address.
 #

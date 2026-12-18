@@ -9,22 +9,12 @@
  * ----------------------------------------------------------------------------- */
 
 // const enum SWIGTYPE & typemaps
-%typemap(ctype) const enum SWIGTYPE & "int"
-
-%typemap(in) const enum SWIGTYPE & ($*1_ltype temp)
-%{
-   temp = ($*1_ltype)$input; 
-   $1 = &temp; 
-%}
-
-%typemap(out) const enum SWIGTYPE & %{ $result = *$1; %}
-
-%typecheck(SWIG_TYPECHECK_INT32) const enum SWIGTYPE & ""
-
-%typemap(throws) const enum SWIGTYPE & %{
-  (void)$1;
-  SWIG_AdaThrowException(SWIG_AdaException, "C++ $1_type exception thrown");
-%}
+//
+//  A constant reference to an enumeration has the typemaps of 'enums.swg', which every module has: the model has such
+//  a reference as a pointer to the enumeration, whichever of these files a module includes, and the wrapper must take
+//  and give that pointer. (Until 2026-12-18 this file had the wrapper take and give the value, as the file of C# which
+//  it was made from does: a spec passed a pointer, of which the wrapper read the low half as the value, and Ada took
+//  the value which was returned for an address. Found by './check_arguments' of the suite.)
 
 
 
