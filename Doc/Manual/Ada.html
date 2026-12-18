@@ -800,8 +800,9 @@ Any other is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
 and is left out with a warning likewise, unless it is such a constant.
 An array of such constants, of one dimension, is a constant array where each of its
-elements is worked out, whether its elements are constant as written or through a
-<tt>typedef</tt>: <tt>const int Sizes[] = {1, 2, 3};</tt> is
+elements is worked out, whether its elements are constant as written, through a
+<tt>typedef</tt>, or as the array is <tt>constexpr</tt>
+(<tt>constexpr int Steps[3] = {1, 2, 3};</tt>): <tt>const int Sizes[] = {1, 2, 3};</tt> is
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
 taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its
 characters and the nul which ends the string.
@@ -1445,6 +1446,12 @@ One whose value is not worked out
 (<tt>static constexpr long most = std::numeric_limits&lt;long&gt;::max ();</tt>) is a
 variable which has that value from the wrapper, as C++ may give the member no symbol: it
 is read as any variable is, and is not static in Ada.
+A constant static member which is an array and has its value in the class
+(<tt>static constexpr int steps [3] = {1, 2, 3};</tt>) is a constant array of that value,
+as an array which no class holds is, of each kind which is described there:
+<tt>steps : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>.
+One whose value is not worked out (an array of pointers to strings, or of structures) is
+imported by its symbol, which C++ gives it where the library uses it.
 A static member of a template instance which is declared and never defined
 (<tt>template&lt;class T&gt; struct foo { static int test; };</tt>) is bound as any other,
 and a program which does not use it is linked all the same.

@@ -1,5 +1,6 @@
 /* Static member variables of classes. */
 
+#include <array>
 #include <limits>
 
 struct Point { int x;  int y; };
@@ -170,4 +171,34 @@ struct Counted
   static const int parts = sizeof... (Parts);
 
   int held;
+};
+
+
+/* A constant member which is an array, and has its value in its class, is given that value, as an array which is
+   declared in no class is. Nothing of this header uses one, so C++ gives none a symbol. (Until 2026-12-18 each was
+   imported by its own symbol, and a program which read one did not link; and one of no given length had no bounds.) */
+
+typedef int trio [3];
+
+struct Tables
+{
+  static constexpr int                  steps  [3]      = {1, 2, 3};
+  static constexpr double               scales []       = {0.5, 1.5};
+  static constexpr char                 name   []       = "abc";
+  static constexpr int                  grid   [2][2]   = {{1, 2}, {3, 4}};
+  static constexpr Grade                grades [2]      = {fine, coarse};
+  static constexpr trio                 three           = {4, 5, 6};
+  static constexpr std::array<int, 2>   pair            = {8, 9};
+  static inline const int               kept   [2]      = {7, 8};
+  static constexpr unsigned char        bytes  [4]      = {sizeof (short), 1 << 4};     /* The rest are zero. */
+
+  int held;
+};
+
+template <class T>
+struct Rows
+{
+  static constexpr T row [2] = {11, 12};
+
+  T held;
 };

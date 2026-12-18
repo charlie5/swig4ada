@@ -38,6 +38,7 @@ Each ends the run, in upstream too.
 - **A variable which `__asm__` gives a label is imported by its own name** (`extern int v __asm__ ("v_real");`): the label is passed over, so the binding does not link. A function is called through the wrapper, which the compiler gives the label.
 - **`_Atomic` is passed over**, so a member which is an atomic structure is laid out as the structure is, where GCC aligns one of 2, 4, 8 or 16 bytes as the number of that size is (`struct eight { char a [8]; };  struct h { char c; _Atomic struct eight t; };` is of 16 bytes, and of 9 with no `_Atomic`): the structure which holds it fails its check of layout. An atomic number is as the number is, on x86-64.
 - **A type of 128 bits is not bound** (`__int128`, `unsigned __int128`, `_Float128`): what is declared with one is left out, with warning 861.
+- **A constant member which is an array whose value is not worked out is imported by a symbol which C++ may not give** (`struct Edge { static constexpr const char* words [2] = {"a", "b"};  static constexpr Vec corners [2] = {{1, 2}, {3, 4}}; };`): an array of pointers to strings, of structures, or one with an element which is a call of a function. C++ gives such a member a symbol only where something uses it, so a program which reads one may not link. One whose value is worked out has it in the spec since 2026-12-18, and a member which is no array has it from the wrapper, which cannot copy an array so. Found on 2026-12-18.
 
 ## 5. What the front end reads
 

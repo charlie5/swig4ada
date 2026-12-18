@@ -509,6 +509,20 @@ const char16_t   an_array_16    []    = u"s\U0001F600";     /* Whose last charac
 const char32_t   an_array_32    []    = U"t\U0001F600";
 
 
+/* An array which 'constexpr' declares is constant, though its type has no qualifier, and is given its value as one
+   which 'const' declares is. (Until 2026-12-18 it was left out, with a warning.) */
+
+constexpr int      fixed_steps  [3]      = {1, 2, 3};
+constexpr double   fixed_scales []       = {0.5, 1.5};
+constexpr char     fixed_name   []       = "abc";
+constexpr int      fixed_grid   [2][2]   = {{1, 2}, {3, 4}};
+
+inline int      fixed_step_at    (int i)          { return fixed_steps  [i]; }
+inline double   fixed_scale_at   (int i)          { return fixed_scales [i]; }
+inline int      fixed_grid_at    (int i, int j)   { return fixed_grid   [i][j]; }
+inline int      fixed_name_size  ()               { return (int) sizeof (fixed_name); }
+
+
 /* A literal of an enumeration is, to an expression which names it, of the type which C++ gives it. Where its
    enumeration names its underlying type it is of that type, within the braces and after them. Where it names none,
    it is within the braces of the type of its value (or of that of the literal before it), and after them of the type

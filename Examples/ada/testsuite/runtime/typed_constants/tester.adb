@@ -453,6 +453,23 @@ begin
    end characters_and_strings_which_were_left_out;
 
 
+   arrays_which_constexpr_declares :
+   begin
+      --  (Until 2026-12-18 each was left out, with a warning: its type has no qualifier.)
+      --
+      check (         fixed_steps'Length = 3
+             and then (for all i in fixed_steps'Range => fixed_steps (i) = fixed_step_at (int (i))),
+                                                                                     "an array which 'constexpr' declares has the value which C++ reads");
+      check (         fixed_scales'Length = 2
+             and then (for all i in fixed_scales'Range => fixed_scales (i) = fixed_scale_at (int (i))),
+                                                                                     "one of no given length has as many elements as its value");
+      check (         fixed_name'Length = size_t (fixed_name_size)
+             and then to_Ada (fixed_name) = "abc",                                   "one of characters has its string and its nul");
+      check ((for all i in size_t range 0 .. 1 => (for all j in size_t range 0 .. 1 => fixed_grid (i, j) = fixed_grid_at (int (i), int (j)))),
+                                                                                     "and one of two dimensions has its rows");
+   end arrays_which_constexpr_declares;
+
+
    literals_of_the_type_which_C_gives_them :
    begin
       --  Within the braces of an enumeration which names its underlying type, a literal is of that type.

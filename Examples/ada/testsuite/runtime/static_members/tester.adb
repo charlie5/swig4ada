@@ -11,6 +11,8 @@ with
      static_members.Parser,
      static_members.Quota,
      static_members.Counted_3,
+     static_members.Tables,
+     static_members.short_Rows,
 
      interfaces.C.Strings,
      swig,
@@ -145,6 +147,38 @@ begin
              and then Quota.grade  = fine,                         "one which is a truth value, a character and a literal of an enumeration");
       check (Counted_3.parts = 3,                                  "and one of an instance of a template, which is the number of its arguments");
    end constant_Members_whose_Value_is_not_worked_out;
+
+   --  A constant member which is an array has its value in the spec. (Until 2026-12-18 it was imported by its own
+   --  symbol, which C++ gives it only where something uses it: this tester did not link.)
+   --
+   constant_Members_which_are_Arrays :
+   declare
+      use type interfaces.C.double,
+               interfaces.C.char,
+               interfaces.C.short,
+               interfaces.C.unsigned_char,
+               Grade;
+   begin
+      check (         Tables.steps'Length = 3
+             and then Tables.steps (0) = 1 and then Tables.steps (2) = 3,
+                                                                   "a constant member which is an array has the value which its class gives it");
+      check (         Tables.scales'Length = 2
+             and then Tables.scales (1) = 1.5,                     "one of no given length has as many elements as its value");
+      check (         Tables.name'Length = 4
+             and then Tables.name (0) = 'a' and then Tables.name (3) = interfaces.C.nul,
+                                                                   "one of characters has its string and its nul");
+      check (         Tables.grid (0, 1) = 2
+             and then Tables.grid (1, 0) = 3,                      "one of two dimensions has its rows");
+      check (         Tables.grades (0) = fine
+             and then Tables.grades (1) = coarse,                  "one of an enumeration has its literals");
+      check (         Tables.three (2) = 6
+             and then Tables.pair  (1) = 9,                        "one which a typedef of an array declares, and a 'std::array'");
+      check (         Tables.kept (0) = 7
+             and then Tables.bytes (0) = 2 and then Tables.bytes (1) = 16 and then Tables.bytes (3) = 0,
+                                                                   "one which 'const' declares, and one with expressions and fewer elements than it holds");
+      check (short_Rows.row (0) = 11 and then short_Rows.row (1) = 12,
+                                                                   "and one of an instance of a template");
+   end constant_Members_which_are_Arrays;
 
    finish;
 end Tester;
