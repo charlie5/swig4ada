@@ -289,6 +289,24 @@ is
 
 
 
+   function with_its_Name_kept (the_Member : in ada_Variable.item'Class;   the_Code : in String) return String
+   --
+   --  Code of the wrapper file which names the member, with the macro of the member's name put aside for it where
+   --  there is one: the wrapper includes the header whole, so a member 'si_pid' of a structure which '#define si_pid
+   --  _sifields._kill.si_pid' follows (the C library's <signal.h>) would be read there as the value of the macro.
+   --  (Until 2026-12-18 it was: a check of layout of such a member did not compile, or, where the macro names
+   --  another member of the same structure, asked the place of that one.) The pragmas are those of GCC, Clang and
+   --  Microsoft's compilers.
+   --
+   is (if the_Member.is_named_as_a_Macro
+       then   "#pragma push_macro (""" & to_String (the_Member.member_Name) & """)" & NL
+            & "#undef " & to_String (the_Member.member_Name)                         & NL
+            & the_Code
+            & "#pragma pop_macro (""" & to_String (the_Member.member_Name) & """)"  & NL
+       else the_Code);
+
+
+
    function virtual_base_Storage (the_Type        : in ada_Type.view;
                                   in_an_Extension : in Boolean) return String
    --
@@ -4556,10 +4574,12 @@ is
 
                if is_Said
                then
-                  append (the_Allocators,   "extern void * " & the_Symbol & " (" & the_Class & " * object)"                   & NL
-                                          & "{"                                                                              & NL
-                                          & "  return (void *) &object->" & to_String (the_Member.member_Name) & ";"          & NL
-                                          & "}"                                                                              & NL
+                  append (the_Allocators,   with_its_Name_kept
+                                              (the_Member.all,
+                                                 "extern void * " & the_Symbol & " (" & the_Class & " * object)"             & NL
+                                               & "{"                                                                          & NL
+                                               & "  return (void *) &object->" & to_String (the_Member.member_Name) & ";"     & NL
+                                               & "}"                                                                          & NL)
                                           & NL);
                end if;
             end;
@@ -4892,10 +4912,12 @@ is
                        and then not the_Component.is_base_Class
                        and then not the_Component.is_of_the_Implementation     -- Whose name may differ where the wrapper is compiled.
                      then
-                        append (the_Checks,   "SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (" & the_Type & ", " & to_String (the_Component.member_Name) & ") =="
-                                            & Natural'Image (the_Places (Each).First / 8)
-                                            & ", ""swig4ada: the member '" & to_String (the_Component.member_Name) & "' of the Ada record of '" & the_Name
-                                            & "' is not where its class has it."")" & NL);
+                        append (the_Checks,   with_its_Name_kept
+                                                (the_Component.all,
+                                                   "SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (" & the_Type & ", " & to_String (the_Component.member_Name) & ") =="
+                                                 & Natural'Image (the_Places (Each).First / 8)
+                                                 & ", ""swig4ada: the member '" & to_String (the_Component.member_Name) & "' of the Ada record of '" & the_Name
+                                                 & "' is not where its class has it."")" & NL));
                      end if;
                   end;
                end loop;

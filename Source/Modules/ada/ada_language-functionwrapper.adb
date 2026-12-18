@@ -892,10 +892,32 @@ begin
             --  (see 'leave_out_the_unused_wrapper_Functions' of 'top'). What is written of an imported module is
             --  thrown away as it is.
             --
+            --  The function which gets or sets a member variable names the member, as the core writes it ('(arg1)->lead').
+            --  Where that name is a macro by the end of the input ('#define lead follow', after the class), the wrapper
+            --  file, which includes the header whole, would have the value of the macro there, so the macro is put
+            --  aside for the function, as it is for a check of layout (see 'with_its_Name_kept' of the generator).
+            --  (Until 2026-12-18 it was not: the function did not compile, or got and set another member.)
+            --
             declare
-               First : constant Natural := Natural (DohLen (DOH_Pointer (Self.f_Wrappers)));
+               First               : constant Natural := Natural (DohLen (DOH_Pointer (Self.f_Wrappers)));
+               the_Member          : constant String  := (if        Attribute (the_Node, "memberget") /= ""
+                                                            or else Attribute (the_Node, "memberset") /= "" then Attribute (the_Node, "name")
+                                                                                                            else "");
+               is_named_as_a_Macro : constant Boolean :=          the_Member /= ""
+                                                         and then Preprocessor_defined (const_String (-the_Member)) /= 0;
             begin
+               if is_named_as_a_Macro
+               then
+                  print_to (DOH_Pointer (Self.f_Wrappers),   "#pragma push_macro (""" & the_Member & """)" & NL
+                                                           & "#undef " & the_Member                        & NL);
+               end if;
+
                Wrapper_print (the_function_Wrapper, Self.f_Wrappers);      -- Dump the function out.
+
+               if is_named_as_a_Macro
+               then
+                  print_to (DOH_Pointer (Self.f_Wrappers),   "#pragma pop_macro (""" & the_Member & """)" & NL);
+               end if;
 
                if not Self.only_the_Model
                then

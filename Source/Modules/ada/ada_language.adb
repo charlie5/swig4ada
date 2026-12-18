@@ -10238,6 +10238,7 @@ is
    function to_ada_Variable (Self : access Item;   the_c_Variable : in c_Variable.view) return ada_Variable.view
    is
       use ada.Exceptions;
+      use type C.int;
 
       the_ada_variable : ada_Variable.view;
    begin
@@ -10254,6 +10255,15 @@ is
       --
       the_ada_Variable.bit_Field         := the_c_Variable.bit_Field;
       the_ada_Variable.member_Name       := the_c_Variable.member_Name;
+
+      --  A member whose name is that of a macro by the end of the input ('#define si_pid _sifields._kill.si_pid',
+      --  after the structure which has the member 'si_pid', of the C library's <signal.h>): the wrapper file, which
+      --  includes the header whole, would have the value of the macro wherever it names the member. The table of
+      --  the preprocessor is whole by now, and the generator puts the macro aside where it writes the name.
+      --
+      the_ada_Variable.is_named_as_a_Macro :=          the_c_Variable.member_Name /= ""
+                                              and then Preprocessor_defined (const_String (-to_String (the_c_Variable.member_Name))) /= 0;
+
       the_ada_Variable.is_anonymous_Bits := the_c_Variable.is_anonymous_Bits;
       the_ada_Variable.is_anonymous_Part := the_c_Variable.is_anonymous_Part;
       the_ada_Variable.is_empty_String   := the_c_Variable.is_empty_String;

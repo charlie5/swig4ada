@@ -309,6 +309,22 @@ static bool declares_an_enumeration(Node *n) {
   return false;
 }
 
+/* swig4ada: whether a member of a class of C, or of a class within it, has a name which is that of a macro by the end
+   of the input ('#define si_pid _sifields._kill.si_pid', after the structure which declares the member 'si_pid', of
+   the C library's <signal.h>). The wrapper includes the header whole, so the declaration of such a class cannot be
+   written a second time either, as create_insert() writes it: each such name would be read as the value of its
+   macro ('int _sifields._kill.si_pid;'), in upstream too. */
+
+static bool has_a_member_named_as_a_macro(Node *n) {
+  for (Node *c = firstChild(n); c; c = nextSibling(c)) {
+    if (Equal(nodeType(c), "cdecl") && Getattr(c, "name") && Preprocessor_defined(Getattr(c, "name")))
+      return true;
+    if (Equal(nodeType(c), "class") && has_a_member_named_as_a_macro(c))
+      return true;
+  }
+  return false;
+}
+
 /* swig4ada: the insert which names such a class as the type of the member that declares it, where create_insert()
    writes its declaration again: 'typedef __typeof__ (((struct Z *) 0)->s) Z_s;'. It is the type itself, and nothing
    is declared a second time. The member is the first of the declarators; where that is a pointer to the class, or an
@@ -348,7 +364,11 @@ static Node *create_insert_by_the_member(Node *n, Node *outer, List *declarators
     Delete(member);
     member = inner;
   }
-  code = NewStringf("typedef __typeof__ (%s) %s;\n", member, Getattr(n, "tdname"));
+  if (Preprocessor_defined(Getattr(first, "name")))	/* The member is named as a macro by then: that is put aside. */
+    code = NewStringf("#pragma push_macro (\"%s\")\n#undef %s\ntypedef __typeof__ (%s) %s;\n#pragma pop_macro (\"%s\")\n",
+		      Getattr(first, "name"), Getattr(first, "name"), member, Getattr(n, "tdname"), Getattr(first, "name"));
+  else
+    code = NewStringf("typedef __typeof__ (%s) %s;\n", member, Getattr(n, "tdname"));
   newnode = NewHash();
   set_nodeType(newnode, "insert");
   Setfile(newnode, Getfile(n));
@@ -433,7 +453,7 @@ void Swig_nested_name_unnamed_c_structs(Node *n) {
         add_symbols_c(c);
 
         Node *ins = 0;
-        if (declares_an_enumeration(c))	/* swig4ada: its declaration cannot be written again. */
+        if (declares_an_enumeration(c) || has_a_member_named_as_a_macro(c))	/* swig4ada: its declaration cannot be written again. */
           ins = create_insert_by_the_member(c, outer, declList);
         if (!ins)
           ins = create_insert(c);
