@@ -1312,3 +1312,40 @@ typedef wchar_t        wide_unit;
 
 static wchar_t   wide_after  (wchar_t   unit)     { return unit + 1; }
 static wide_unit wide_before (wide_unit unit)     { return unit - 1; }
+
+
+/* Structures whose member names are macros by the end of the header, as those of 'siginfo_t' and of 'struct sigaction'
+   of the C library are ('#define si_pid _sifields._kill.si_pid'). The wrapper includes the header whole, so wherever
+   it names such a member the macro is put aside: in the name which it gives a structure of no name that a member
+   declares, and in the checks of layout. (Until 2026-12-18 the wrapper did not compile, or, where the macro names
+   another member of the same structure, checked the place of that one.) The functions stand ahead of the macros. */
+
+typedef struct {
+  int notice_no;
+  union {
+    int pad [4];
+    struct { int nt_pid;     int nt_uid; }       _sent;
+    struct { int nt_timer;   int nt_overrun; }   _timed;
+  } _parts;
+} notice_t;
+
+struct reaction { union { int (*ra_handler) (int);   long (*ra_action) (int, void *); } handler_of;   int ra_flags; };
+
+struct swapped  { int lead_part;   long follow_part;   char tail_part; };
+
+struct carrier  { struct { int inner_a;   long inner_b; } part_of;   struct { char other_a; } rest_of;   int last_of; };
+
+static void notice_fill   (notice_t *n)                { n->notice_no = 1;   n->_parts._sent.nt_pid = 2;   n->_parts._sent.nt_uid = 3; }
+static int  notice_sum    (notice_t *n)                { return n->notice_no + 10 * n->_parts._sent.nt_pid + 100 * n->_parts._sent.nt_uid; }
+static int  swapped_sum   (struct swapped *s)          { return s->lead_part + 10 * (int) s->follow_part + 100 * s->tail_part; }
+static int  carrier_sum   (struct carrier *c)          { return c->part_of.inner_a + 10 * (int) c->part_of.inner_b + 100 * c->rest_of.other_a + 1000 * c->last_of; }
+static int  reaction_less (int value)                  { return value - 1; }
+static void reaction_set  (struct reaction *r)         { r->handler_of.ra_handler = reaction_less;   r->ra_flags = 5; }
+static int  reaction_of   (struct reaction *r, int v)  { return r->handler_of.ra_handler (v) + r->ra_flags; }
+
+#define nt_pid       _parts._sent.nt_pid
+#define nt_uid       _parts._sent.nt_uid
+#define ra_handler   handler_of.ra_handler
+#define lead_part    follow_part
+#define inner_a      inner_b
+#define part_of      rest_of

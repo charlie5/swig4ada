@@ -24,6 +24,7 @@ with
      inherited.Loaded,
      inherited.Operations,
      inherited.Trees,
+     inherited.Marked,
 
      Grades,
 
@@ -248,6 +249,22 @@ begin
                                                                     "and C++ calls each through the second base");
       Trees.destruct_0 (the_Trees);
    end Places_of_the_second_Base_which_Ada_cannot_tell_apart;
+
+   A_member_whose_name_is_a_macro :
+   declare
+      the_Marked : aliased Marked.Item := Marked.construct;
+   begin
+      --  '#define mark_lead mark_follow' stands after the class. The functions of the wrapper which get and set the
+      --  member 'mark_lead' name it, and the macro is put aside for them. (Until 2026-12-18 they got and set
+      --  'mark_follow'.)
+      --
+      check (         Marked.mark_lead   (the_Marked'Access) = 2
+             and then Marked.mark_follow (the_Marked'Access) = 3,   "a member whose name is a macro by the end of the header is got as itself");
+
+      Marked.set_mark_lead (the_Marked, 7);
+      check (Marked.sum (the_Marked'Access) = 1 + 70 + 300,         "and set as itself");
+      Marked.destruct_0 (the_Marked);
+   end A_member_whose_name_is_a_macro;
 
    finish;
 end Tester;

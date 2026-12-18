@@ -126,6 +126,10 @@ with
      c_library.port_t,
      c_library.word_t,
      c_library.shelf,
+     c_library.notice_t,
+     c_library.reaction,
+     c_library.swapped,
+     c_library.carrier,
      c_library.Pointers,
 
      Callbacks,
@@ -1737,6 +1741,42 @@ begin
    check (    wide_after  (wchar_t'Val (65)) = wchar_t'Val (66)
           and wide_before (wchar_t'Val (66)) = wchar_t'Val (65),
                                                  "the typedef by which C declares 'wchar_t' is read, and the type is the wide character");
+
+   --  Structures whose member names are macros by the end of the header, as those of 'siginfo_t' and of 'struct
+   --  sigaction' of the C library are. The wrapper includes the header whole, and puts the macro aside wherever it
+   --  names such a member. (Until 2026-12-18 it did not compile: the name which it gives a nested structure of no name,
+   --  and each check of layout, had the value of the macro.)
+   --
+   members_named_as_macros :
+   declare
+      the_Notice   : aliased notice_t.Item;
+      the_Reaction : aliased reaction.Item;
+      the_Swapped  : aliased swapped.Item := (lead_part => 1,   follow_part => 2,   tail_part => interfaces.C.char'Val (3));
+      the_Carrier  : aliased carrier.Item := (part_of => (inner_a => 1,   inner_b => 2),
+                                              rest_of => (other_a => interfaces.C.char'Val (3)),
+                                              last_of => 4);
+   begin
+      notice_fill (the_Notice'unchecked_Access);
+
+      check (    the_Notice.notice_no             = 1
+             and the_Notice.a_parts.a_sent.nt_pid = 2
+             and the_Notice.a_parts.a_sent.nt_uid = 3,
+                                                 "a member whose name is a macro by the end of the header is read where C wrote it");
+
+      the_Notice.a_parts.a_sent.nt_pid := 7;
+      check (notice_sum (the_Notice'unchecked_Access) = 1 + 70 + 300,
+                                                 "and C reads what Ada wrote to it");
+
+      check (swapped_sum (the_Swapped'unchecked_Access) = 1 + 20 + 300,
+                                                 "one whose macro names another member of its structure is in its own place");
+      check (carrier_sum (the_Carrier'unchecked_Access) = 1 + 20 + 300 + 4000,
+                                                 "and so is a structure of no name which a member of such a name declares");
+
+      reaction_set (the_Reaction'unchecked_Access);
+      check (    the_Reaction.ra_flags = 5
+             and reaction_of (the_Reaction'unchecked_Access, 4) = 3 + 5,
+                                                 "a pointer to a function, in a union, whose name is a macro");
+   end members_named_as_macros;
 
    finish;
 end Tester;

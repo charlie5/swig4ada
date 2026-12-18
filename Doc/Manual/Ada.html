@@ -1128,6 +1128,11 @@ An enumeration which such a structure declares, in C, is a type of its package
 (<tt>struct held { struct { enum { low, high } level; int count; } part; };</tt> has
 <tt>held_part.high</tt>); the wrapper of such a structure names its type by
 <tt>__typeof__</tt>, which GCC and Clang have.
+A member whose name is a macro by the end of the header
+(<tt>#define si_pid _sifields._kill.si_pid</tt>, which follows the structure of
+<tt>siginfo_t</tt> in the C library) is the member which the structure declares: the
+wrapper, which includes the header whole, puts the macro aside wherever it names the
+member (<tt>#pragma push_macro</tt>, which GCC, Clang and Microsoft's compilers have).
 One with a name (<tt>struct outer { char c; struct within { int j; } held; int k; };</tt>)
 is a package of its own in C, by that name, as C declares it outside the structure which
 holds it, and the member which it declares is a component of the record, at its place.

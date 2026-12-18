@@ -339,3 +339,25 @@ public:
 private:
   Glyph held;
 };
+
+
+/* A member of a derived class whose name is a macro by the end of the header. The functions of the wrapper which get
+   and set it name the member, and the wrapper includes the header whole, so the macro is put aside for them. (Until
+   2026-12-18 it was not: the functions got and set the member which the macro names.) */
+
+class Marked_base
+{
+public:
+  virtual ~Marked_base () = default;
+  int base_mark = 1;
+};
+
+class Marked : public Marked_base
+{
+public:
+  int  mark_lead   = 2;
+  long mark_follow = 3;
+  long sum () const   { return base_mark + 10 * mark_lead + 100 * mark_follow; }     // Ahead of the macro.
+};
+
+#define mark_lead   mark_follow
