@@ -3,6 +3,9 @@ with
      class_values.Buffer,
      class_values.Token,
      class_values.Ticket,
+     class_values.Pair,
+     class_values.ConstPair,
+     class_values.FixedPair,
 
      swig.std_Strings,
      interfaces.C,
@@ -87,6 +90,21 @@ begin
       Ticket.delete (the_Ticket);
       check (tickets_freed = 1,                      "and is freed by that operator");
    end objects_which_Cpp_made;
+
+   --  A function which returns a constant structure by value. (Until 2026-12-18 the core took the qualifier off one
+   --  typedef alone, where it declares the object which is given the result: that of a typedef of a typedef of a
+   --  constant structure was constant, and the wrapper did not compile.)
+   --
+   a_constant_Structure_by_Value :
+   declare
+      the_Pair  : constant Pair     .Item := const_pair (3);
+      the_Named : constant ConstPair.Item := named_pair (3);
+      the_Fixed : constant FixedPair.Item := fixed_pair (3);
+   begin
+      check (the_Pair .first = 3 and the_Pair .second = 4,   "a function which returns a constant structure by value is called");
+      check (the_Named.first = 3 and the_Named.second = 5,   "one whose result is a typedef of a constant structure");
+      check (the_Fixed.first = 3 and the_Fixed.second = 6,   "and one whose result is a typedef of such a typedef");
+   end a_constant_Structure_by_Value;
 
    finish;
 end Tester;

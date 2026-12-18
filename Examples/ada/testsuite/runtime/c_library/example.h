@@ -1220,3 +1220,16 @@ static pace_t     pace_after (pace_t  p)         { return p == pace_slow ? pace_
 struct shelf { const struct slot { int place;   int length; } first;   int count; };
 
 static struct shelf*   shelf_of (void)      { static struct shelf the_shelf = { { 11, 6 }, 2 };   return &the_shelf; }
+
+
+/* A function which returns a constant structure by value: by its own qualifier, by a typedef of a constant structure,
+   and by a typedef of such a typedef. The wrapper function holds what it hands back in an object which it then gives
+   its value, so that object is of the type less its qualifier. (Until 2026-12-18 it was declared with the type as it
+   is written, and the wrapper did not compile, 'assignment of read-only variable 'jresult''; and the core took the
+   qualifier off one typedef alone, so that its own 'result' of an 'entry_t' was constant too.) */
+
+typedef field_t   entry_t;
+
+static field_t                 field_made (int offset)     { struct field_rec made = { offset, "made" };       return made; }
+static entry_t                 entry_made (int offset)     { struct field_rec made = { offset, "entered" };    return made; }
+static const struct span_rec   span_made  (int from)       { struct span_rec  made = { from, from + 10 };      return made; }

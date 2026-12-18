@@ -53,3 +53,17 @@ public:
 inline Ticket* new_ticket  (int n)      { return new Ticket (n); }
 inline int     tickets_freed ()         { return Ticket::freed; }
 
+
+
+// A function which returns a constant structure by value: by its own qualifier, and by a typedef of a typedef of a
+// constant one. (Until 2026-12-18 the core took the qualifier off one typedef alone, where it declares the object
+// which is given the result: that of a 'FixedPair' was constant, and the wrapper did not compile, in every language.)
+
+struct Pair { int first;   int second; };
+
+typedef const Pair   ConstPair;
+typedef ConstPair    FixedPair;
+
+inline const Pair   const_pair (int n)     { Pair p = { n, n + 1 };   return p; }
+inline ConstPair    named_pair (int n)     { Pair p = { n, n + 2 };   return p; }
+inline FixedPair    fixed_pair (int n)     { Pair p = { n, n + 3 };   return p; }

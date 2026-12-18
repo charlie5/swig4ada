@@ -119,6 +119,7 @@ with
      c_library.nest_bits,
      c_library.nest_mixed,
      c_library.field_t,
+     c_library.entry_t,
      c_library.span_rec,
      c_library.gauge_t,
      c_library.grid_t,
@@ -1680,6 +1681,23 @@ begin
       check (the_Shelf.first.place = 11 and the_Shelf.first.length = 6 and the_Shelf.count = 2,
                                                  "and a member whose constant structure is defined where it is declared has its place");
    end a_Qualifier_beside_a_Definition;
+
+   --  A function which returns a constant structure by value. (Until 2026-12-18 the object which its wrapper function
+   --  hands back was declared constant, and then given its value: the wrapper did not compile.)
+   --
+   a_constant_Structure_by_Value :
+   declare
+      the_Field : constant c_library.field_t .Item := field_made (21);
+      the_Entry : constant c_library.entry_t .Item := entry_made (22);
+      the_Span  : constant c_library.span_rec.Item := span_made  (5);
+   begin
+      check (the_Field.offset = 21 and String' (interfaces.C.Strings.Value (the_Field.name)) = "made",
+                                                 "a structure which a typedef defines constant is returned by value");
+      check (the_Entry.offset = 22 and String' (interfaces.C.Strings.Value (the_Entry.name)) = "entered",
+                                                 "one by a typedef of that typedef");
+      check (the_Span.from = 5 and the_Span.to = 15,
+                                                 "and one which the function itself declares constant");
+   end a_constant_Structure_by_Value;
 
    finish;
 end Tester;
