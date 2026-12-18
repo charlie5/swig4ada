@@ -347,6 +347,13 @@ static const a_Macro the_Macros [] =
   THE (__WINNT__)
   THE (__WINNT)
 
+  /* Whether its implementation is a hosted one, as the standard has it: one which has the whole of the C library.
+     The compiler's own <stdint.h> reads that of the library where it is ('#include_next'), and a file of its own
+     where it is not, by which what the library's includes is not read ('__flexarr' of <sys/cdefs.h>, which
+     <sys/inotify.h> has by its <stdint.h> alone). */
+
+  THE (__STDC_HOSTED__)
+
   { 0, 0 }
 };
 
