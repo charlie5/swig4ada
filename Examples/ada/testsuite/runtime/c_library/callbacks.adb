@@ -94,4 +94,12 @@ is
              + Value;
    end parse_it;
 
+
+
+   function plot_it (the_Plot : access c_library.plot_t.Item;   By : in int) return int
+   is
+   begin
+      return By * c_library.plot_t.points (c_library.plot_t.Pointer (the_Plot)).all;
+   end plot_it;
+
 end Callbacks;

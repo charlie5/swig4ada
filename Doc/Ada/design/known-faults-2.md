@@ -23,6 +23,8 @@ Each ends the run, in upstream too.
 
 - **A member which is a constant pointer to a member** (`struct Member { int Fixed::*const which; };`, with `-c++`) is a syntax error (`Syntax error in input(3)`), in upstream too. Found on 2026-12-18.
 - **A constant member function which returns a pointer to an array** (`struct A { int x [3][3];  int (*rows () const) [3]; };`) is a syntax error (`Syntax error in input(3)`): the parser does not take the qualifier within the brackets of the declarator. One which is not constant (`int (*rows ()) [3];`), and a function of no class, are read, and bound since 2026-12-18. Found that day.
+- **A typedef of a constant structure which has a body** (`typedef const struct _field { const char *name; unsigned offset; } field_t;`, of S-Lang's `slang.h`) is a syntax error (`Syntax error in input(1)`), in every language: the rule of a class takes `typedef` ahead of `struct`, and no qualifier between them. With no body it is read (`typedef const struct _field field_t;`).
+- **A parameter of a function type whose name is in brackets** (`int cap_launcher_callback (cap_launch_t attr, int (callback_fn) (void *detail));`, of libcap) is taken for a function which takes a `callback_fn` and returns a function, in every language: the function is left out, with warning 861, and its wrapper function does not compile (`'arg1' declared as function returning a function`). Without the brackets it is bound (`int callback (int, int)`), as a pointer to the function.
 
 ## 4. What a user of a binding lacks
 

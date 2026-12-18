@@ -8,6 +8,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 
 - `generated-output.md` — the family of specs, packages, naming, overloads, limited views, imported modules, warnings, pointer and guard packages, and the comparison with `g++ -fdump-ada-spec`.
 - `generated-output-2.md` — what follows it: a declaration which has the name of its module, or of a package of Ada, literals and members whose names differ by case alone, a ring of packages which closes through a type that is no class, one which closes through a typedef of a pointer, in the profile of a pointer to a function, and a type and a function or a variable of one name, which are both bound.
+- `generated-output-3.md` — what follows that: a ring of packages which closes through a class whose layout is not known.
 - `classes-and-layout.md` — classes which C++ constructs, constructors and destructors, base classes, the layout engine and its checks, bit-fields, hidden and nested members.
 - `classes-and-layout-2.md` — what follows it: a class with a constant member which has no value, and so no default constructor, an anonymous structure or union of C, a class whose layout is not known, which C++ alone makes, a class whose base declares its constructors protected, classes of one name in several namespaces, static functions which are protected or private, the size of an enumeration, and how one of eight bytes is passed.
 - `classes-and-layout-3.md` — what follows that: a class which is packed (`#pragma pack`), how its packing reaches the model, the rules of GCC which the engine follows, and how a member which is out of the alignment of its type is written; the layout which an attribute states (`__attribute__ ((packed))`, `aligned`, `alignas`); the keywords of GNU C and of C11, and the digit separators, which the parser did not know; a class which holds an object of a class that cannot be made with no argument, or is derived from one, and so has no default constructor, and a friend, which may make what others cannot; a union which C++ constructs, and a destructor which C++ deletes; and the members which no function reached (one which is storage alone, and those of an anonymous union or structure of a class which C++ alone makes).
@@ -26,7 +27,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `found-by-libraries-2.md` — yaml-cpp, tinyxml2.
 - `found-by-libraries-3.md` — Bullet, Assimp, RE2, Imath, FLAC++, SQLite.
 - `found-by-libraries-4.md` — libcurl, zlib, libpng, expat, libxml2, Exiv2, Poppler, hunspell, qpdf.
-- `found-by-libraries-5.md` — PoDoFo, snappy, and a sweep of sixty-six libraries of C which generates and compiles a binding to each.
+- `found-by-libraries-5.md` — PoDoFo, snappy, and a sweep of a hundred and fifty libraries of C which generates and compiles a binding to each.
 - `known-faults.md` — faults which a review found on 2026-11-27 and which are not yet fixed, with the input which shows each, and the improvements of design which it proposed.
 - `known-faults-2.md` — what follows it: the faults which the front end, swig4ada-gui, reported on 2026-12-17 from drafting the headers of `/usr/include`, and what it reads of the tool's messages and names.
 - `testsuite-history.md` — what the cases of upstream's suite found, batch by batch, and the baseline's counts.

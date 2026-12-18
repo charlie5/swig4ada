@@ -81,7 +81,7 @@ The lookup maps tying the two models together (`name_Map_of_c_type`, `c_type_Map
 | For | Read |
 |---|---|
 | How a construct is bound, and why | `Doc/Ada/design/README.md` (the index), then the file of the topic; `grep -rn <name> Doc/Ada/design` |
-| The shape of the specs of a module | `Doc/Ada/design/generated-output.md`, `-2.md` |
+| The shape of the specs of a module | `Doc/Ada/design/generated-output.md`, `-2.md`, `-3.md` |
 | Classes, layout, constructors | `Doc/Ada/design/classes-and-layout.md`, `-2.md`, `-3.md`, `-4.md` |
 | Virtual functions, virtual bases, directors | `Doc/Ada/design/virtual-functions.md`, `-2.md` |
 | Types, typedefs, templates | `Doc/Ada/design/types-and-templates.md`, `-2.md`, `-3.md` |

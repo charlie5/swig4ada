@@ -16,6 +16,10 @@ with
      c_library.guild_rec,
      c_library.scope_t,
      c_library.option_t,
+     c_library.plot_t,
+     c_library.plot_state,
+     c_library.plot_stack,
+     c_library.plot_hooks,
      c_library.counted,
      c_library.either,
      c_library.padded,
@@ -1593,6 +1597,32 @@ begin
       c_library.option_t.delete (the_Option);
       c_library.scope_t .delete (the_Scope);
    end a_Ring_through_the_Functions_of_two_Structures;
+
+   --  The profile of 'plot_hook' points to a 'plot_t', which leads back to it through a 'plot_state' whose layout is
+   --  not known, a 'plot_stack' and the 'plot_hooks': the package of 'plot_hook' has a limited view of 'plot_t'.
+   --  (Until 2026-12-18 what a structure of no known layout is made of was not followed, and no spec of the ring
+   --  compiled.)
+   --
+   a_Ring_through_a_Structure_whose_Layout_is_not_known :
+   declare
+      the_Plot  :         c_library.plot_t    .Pointer := c_library.plot_t    .new_Item;
+      the_State :         c_library.plot_state.Pointer := c_library.plot_state.new_Item;
+      the_Hooks : aliased c_library.plot_hooks.Item;
+      the_Stack : aliased c_library.plot_stack.Item;
+   begin
+      the_Hooks.added := callbacks.plot_it'Access;
+      the_Stack.hooks := the_Hooks'unchecked_Access;
+      the_Stack.depth := 2;
+
+      c_library.plot_state.stack  (the_State).all := the_Stack'unchecked_Access;
+      c_library.plot_t    .state  (the_Plot) .all := the_State;
+      c_library.plot_t    .points (the_Plot) .all := 9;
+
+      check (plot_added (the_Plot, 3) = 29,      "a ring of packages which closes through a structure whose layout is not known is bound, and C calls through it");
+
+      c_library.plot_state.delete (the_State);
+      c_library.plot_t    .delete (the_Plot);
+   end a_Ring_through_a_Structure_whose_Layout_is_not_known;
 
    finish;
 end Tester;

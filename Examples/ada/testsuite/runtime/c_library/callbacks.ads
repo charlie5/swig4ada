@@ -5,6 +5,7 @@ with
      c_library.guild_rec,
      c_library.scope_t,
      c_library.option_t,
+     c_library.plot_t,
      c_library.ring_rec,
      c_library.Ring_ref,
      c_library.Pointers,
@@ -87,5 +88,12 @@ is
    -- A function of the type 'option_parse', whose profile points to two structures of a ring of packages, each
    -- through a limited view: it gives a hundred times the depth of the scope, ten times the weight of the option,
    -- and the value.
+
+
+   function plot_it (the_Plot : access c_library.plot_t.Item;   By : in int) return int
+     with Convention => C;
+   --
+   -- A function of the type 'plot_hook', whose profile points to a structure of a longer ring of packages: it gives
+   -- the points of the plot, 'By' times.
 
 end Callbacks;

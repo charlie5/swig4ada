@@ -683,5 +683,69 @@ begin
       end;
    end the_context_of_a_package;
 
+
+   a_ring_through_a_pointer_to_a_function :     -- Which the functions of the classes close, and no member.
+   declare
+      A     : constant a_Class := new_Class ("A");
+      B     : constant a_Class := new_Class ("B");
+      Apart : constant a_Class := new_Class ("Apart");
+
+      Visit_p   : constant ada_Package.view    := ada_Package.new_ada_Package ("visit_t", Parent => Module_p);
+      the_Visit : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"", Int);
+      Visit     : constant ada_Type.view       := Callbacks.new_Item (Visit_p, +"Item", the_Visit).all'Access;
+   begin
+      the_Dependence.clear;
+
+      the_Visit.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", A.Pointer));     -- 'typedef int (*visit_t) (A *a);'
+      Visit_p.add (Visit);
+
+      gives (A, B.Pointer);     -- 'B* b ();'
+      gives (B, Visit);         -- 'visit_t get ();'
+
+      check (not the_Dependence.depends_on (A.Unit, Visit_p),                 "a class is not made of what a function of a class which it points to gives");
+      check (    the_Dependence.names_a_Callback_of (A.Unit, Visit_p),        "but it needs a pointer to a function which a class that it needs the whole of gives");
+      check (    the_Dependence.names_a_Callback_of (B.Unit, Visit_p),        "as does the class which gives it");
+      check (not the_Dependence.names_a_Callback_of (Apart.Unit, Visit_p),    "and a class which leads to neither does not");
+      check (not the_Dependence.names_a_Callback_of (A.Unit, B.Unit),         "nor is it said of the package of a class");
+      check (not the_Dependence.names_a_Callback_of (Visit_p, Visit_p),       "or of the package itself");
+   end a_ring_through_a_pointer_to_a_function;
+
+
+   a_class_whose_layout_is_not_known :     -- It has no component: its members are reached by functions of its package.
+   declare
+      Plot  : constant a_Class := new_Class ("Plot");
+      State : constant a_Class := new_Class ("State");
+      Stack : constant a_Class := new_Class ("Stack");
+      Other : constant a_Class := new_Class ("Other");
+
+      Hook_p   : constant ada_Package.view    := ada_Package.new_ada_Package ("plot_hook", Parent => Module_p);
+      the_Hook : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"", Int);
+      Hook     : constant ada_Type.view       := Callbacks.new_Item (Hook_p, +"Item", the_Hook).all'Access;
+
+      to_Stack : constant ada_Type.view       := Pointers.new_Item (State.Unit, +"stack_Pointer", accessed_Type => Stack.Pointer).all'Access;
+      Reach    : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"stack", to_Stack);
+      Given    : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"given", Other.Pointer);
+   begin
+      the_Dependence.clear;
+
+      the_Hook.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", Plot.Pointer));
+      Hook_p.add (Hook);
+
+      holds (Plot,  State.Pointer);     -- 'plot_state *state;'
+      holds (Stack, Hook);              -- 'plot_hook added;'
+
+      State.Item.make_Opaque;           -- 'struct plot_stack *stack;' is reached by a function, which gives a pointer to it.
+      Reach.reaches_a_Member := True;
+      Reach.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", State.Pointer));
+      State.Unit.add (Reach);
+
+      Given.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", State.Pointer));     -- A function which reaches no member.
+      State.Unit.add (Given);
+
+      check (    the_Dependence.depends_on (Plot.Unit, Hook_p),               "a class is made of what the members of a class of no known layout point to");
+      check (    depends_on (Plot, Stack),                                    "and of each type on the way");
+      check (not depends_on (Plot, Other),                                    "and not of what another function of that class gives");
+   end a_class_whose_layout_is_not_known;
+
    finish;
 end dependence_Test;

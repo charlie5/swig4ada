@@ -1146,3 +1146,25 @@ struct option_rec { int weight;   option_parse parse;   hidden_part hidden; };
 
 static int scope_parsed (scope_t *s, int value)   { return s->options->parse (s, s->options, value); }
 static int scope_depth  (const scope_t *s)        { return s->depth + s->options->weight; }
+
+
+/* A longer ring, which closes through a structure whose layout is not known and which names neither end of it. The
+   profile of 'plot_hook' points to a 'plot_t', whose function which reaches 'state' gives a pointer to a pointer of a
+   'plot_state'; that one, whose layout is not known either, points to a 'plot_stack', which points to the
+   'plot_hooks', two members of which are 'plot_hook's. A structure whose layout is not known has no component, so
+   what it is made of was not followed beyond it, and the package of 'plot_hook' had the whole of that of 'plot_t':
+   it is made of what the functions which reach its members point to, as another is of its components. (Until
+   2026-12-18 none of the specs of the ring compiled. Found by the 'Agraph_t', 'Agclos_t', 'Agcbstack_t',
+   'Agcbdisc_t' and 'agobjfn_t' of Graphviz.) */
+
+typedef struct plot_rec   plot_t;
+typedef struct plot_state plot_state;
+
+typedef int (*plot_hook) (plot_t *plot, int by);
+
+struct plot_hooks { plot_hook added;   plot_hook removed; };
+struct plot_stack { struct plot_hooks *hooks;   int depth; };
+struct plot_state { struct plot_stack *stack;   hidden_part hidden; };
+struct plot_rec   { plot_state *state;   int points;   hidden_part hidden; };
+
+static int plot_added (plot_t *p, int by)   { return p->state->stack->hooks->added (p, by) + p->state->stack->depth; }
