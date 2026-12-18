@@ -34,6 +34,11 @@
 
 %template (Pool8) Pool<8>;     // Whose literals depend on its parameter.
 
+// The size of a pointer to a class, whose type of Ada is declared in a package which that of the module cannot name:
+// the constant is given the number. (Until 2026-12-18 it named the type, and the spec did not compile.)
+
+%constant unsigned long SIZED_STATED = sizeof (sized_pair*);
+
 // Constants of a typedef of a character type which a directive makes.
 
 %constant letter_t        A_CONSTANT_LETTER = 'k';

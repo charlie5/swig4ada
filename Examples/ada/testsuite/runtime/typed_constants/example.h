@@ -606,3 +606,45 @@ inline long long            integer_of_near_sum   ()   { return near_flags::near
 inline long long            integer_of_far_sum    ()   { return far_flags::far_sum; }
 inline unsigned long long   integer_of_flags_wide ()   { return flags_wide; }
 inline unsigned long long   integer_of_long_wide  ()   { return long_wide; }
+
+
+/* A macro whose value holds the size of a type ('#define MAXCONDLEN_1 (MAXCONDLEN - sizeof(char*))', of hunspell) is
+   a constant, as it is in C. (Until 2026-12-18 the preprocessor of the core handed none on, as upstream does not, and
+   nothing was said of it.) The size of a class is not known as a constant is worked out: a macro of it is left out,
+   with a warning. */
+
+struct sized_hidden;
+struct sized_pair   { int first;  char second; };
+
+typedef double          sized_real;
+typedef unsigned char   sized_octet;
+
+#define SIZED_LENGTH         20
+#define SIZED_LESS_POINTER   (SIZED_LENGTH - sizeof(char*))
+#define SIZED_TWO_POINTERS   (2 * sizeof (void *))
+#define SIZED_BITS_OF_LONG   (sizeof (long) * 8)
+#define SIZED_SUM            (sizeof (int) + sizeof (short) + sizeof (sized_octet))
+#define SIZED_AS_AN_INT      ((int) sizeof (int))                 /* A cast ahead of the size. */
+#define SIZED_BELOW_ZERO     ((int) sizeof (int) - 100)           /* An 'int', so it is below zero. */
+#define SIZED_ABOVE_ZERO     (sizeof (int) - 100)                 /* Unsigned, so it wraps. */
+#define SIZED_IS_WIDE        (sizeof (long) == 8)
+#define SIZED_CHOSEN         (sizeof (long) > 4 ? 64 : 32)
+#define SIZED_TYPEDEF        sizeof (sized_real)                  /* The size of the type of Ada. */
+#define SIZED_FOUR           sizeof (int [4])
+#define SIZED_DECLARED       sizeof (sized_hidden*)               /* A type which the package of the module cannot name: the number. */
+#define SIZED_PAIR_POINTER   sizeof (sized_pair*)
+#define SIZED_STRUCT_POINTER sizeof (struct sized_pair *)
+#define SIZED_TRUTH          sizeof (bool)
+#define SIZED_LONG_DOUBLE    sizeof (long double)
+#define SIZED_WIDE_LETTER    sizeof (wchar_t)
+#define SIZED_HALF_AGAIN     (sizeof (int) * 1.5)                 /* A 'double'. */
+#define SIZED_PAIR           sizeof (sized_pair)                  /* Left out, with a warning. */
+
+INTEGER_OF (SIZED_LESS_POINTER)   INTEGER_OF (SIZED_TWO_POINTERS)     INTEGER_OF (SIZED_BITS_OF_LONG)   INTEGER_OF (SIZED_SUM)
+INTEGER_OF (SIZED_AS_AN_INT)      INTEGER_OF (SIZED_BELOW_ZERO)       INTEGER_OF (SIZED_IS_WIDE)        INTEGER_OF (SIZED_CHOSEN)
+INTEGER_OF (SIZED_TYPEDEF)        INTEGER_OF (SIZED_FOUR)             INTEGER_OF (SIZED_DECLARED)       INTEGER_OF (SIZED_PAIR_POINTER)
+INTEGER_OF (SIZED_STRUCT_POINTER) INTEGER_OF (SIZED_TRUTH)            INTEGER_OF (SIZED_LONG_DOUBLE)    INTEGER_OF (SIZED_WIDE_LETTER)
+
+inline unsigned long   unsigned_of_SIZED_ABOVE_ZERO ()   { return SIZED_ABOVE_ZERO; }
+inline double          real_of_SIZED_HALF_AGAIN     ()   { return SIZED_HALF_AGAIN; }
+inline int             size_of_the_pointer_stated   ()   { return (int) sizeof (sized_pair*); }

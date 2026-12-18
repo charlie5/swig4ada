@@ -753,6 +753,12 @@ of its type (<tt>#define HUGE_VAL 1.0e10000</tt>, which C takes for infinity, or
 A <tt>#define</tt> which casts a number to a type of numbers is a constant of that type, with
 the value which the cast gives (<tt>#define XML_TRUE ((XML_Bool) 1)</tt> is <tt>XML_TRUE :
 constant XML_Bool := 1;</tt>, and <tt>((size_t) (-1))</tt> is the greatest <tt>size_t</tt>).
+A <tt>#define</tt> whose value holds the size of a type is a constant too (<tt>#define
+MAXCONDLEN_1 (MAXCONDLEN - sizeof(char*))</tt> is <tt>MAXCONDLEN_1 : aliased constant
+interfaces.c.unsigned_long := 12;</tt>), with the size as the machine which generates the
+binding has it: of a type of numbers, of a typedef of one, of a pointer, and of an array of
+numbers. The size of a class, of an enumeration and of a typedef of a pointer or of an
+array is not worked out, and such a macro is left out with a warning.
 A <tt>#define</tt> which names something other than a value, such as a type
 (<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>, or a cast of a number
 to a typedef of a pointer), is no constant.

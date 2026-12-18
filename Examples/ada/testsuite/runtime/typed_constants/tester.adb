@@ -537,5 +537,39 @@ begin
                                                                                      "and one which a class has from its base is that of the base");
    end literals_of_the_type_which_C_gives_them;
 
+   macros_which_hold_the_size_of_a_type :
+   declare
+      use type interfaces.C.unsigned_long,
+               interfaces.C.double;
+   begin
+      --  '#define MAXCONDLEN_1 (MAXCONDLEN - sizeof(char*))', of hunspell. (Until 2026-12-18 the preprocessor of the
+      --  core handed no such macro on, and nothing was said of it.)
+      --
+      check (         Whole (SIZED_LESS_POINTER) = integer_of_SIZED_LESS_POINTER
+             and then SIZED_LESS_POINTER         = 12,                               "a macro whose value holds the size of a pointer is a constant");
+      check (Whole (SIZED_TWO_POINTERS) = integer_of_SIZED_TWO_POINTERS,             "as is one of the size of a pointer to nothing");
+      check (Whole (SIZED_BITS_OF_LONG) = integer_of_SIZED_BITS_OF_LONG,             "and of a type of two words");
+      check (         Whole (SIZED_SUM) = integer_of_SIZED_SUM
+             and then SIZED_SUM         = 7,                                         "and of the sizes of several, one of them a typedef");
+      check (         SIZED_AS_AN_INT   = integer_of_SIZED_AS_AN_INT
+             and then SIZED_AS_AN_INT   = 4,                                         "a size which is cast to an 'int' is one");
+      check (         SIZED_BELOW_ZERO  = integer_of_SIZED_BELOW_ZERO
+             and then SIZED_BELOW_ZERO  = -96,                                       "so that less than it is below zero");
+      check (SIZED_ABOVE_ZERO = unsigned_of_SIZED_ABOVE_ZERO,                        "where a size which is not cast has no sign, and wraps");
+      check (Whole (SIZED_IS_WIDE) = integer_of_SIZED_IS_WIDE,                       "a size is compared");
+      check (SIZED_CHOSEN          = integer_of_SIZED_CHOSEN,                        "and chosen by");
+      check (Whole (SIZED_TYPEDEF) = integer_of_SIZED_TYPEDEF,                       "the size of a typedef is that of its type of Ada");
+      check (Whole (SIZED_FOUR)    = integer_of_SIZED_FOUR,                          "and that of an array is the size of its elements");
+      check (Whole (SIZED_DECLARED) = integer_of_SIZED_DECLARED,                     "the size of a pointer to a class which is declared alone is a number");
+      check (         Whole (SIZED_PAIR_POINTER)   = integer_of_SIZED_PAIR_POINTER
+             and then Whole (SIZED_STRUCT_POINTER) = integer_of_SIZED_STRUCT_POINTER,
+                                                                                     "as is that of a pointer to a class which is defined");
+      check (Whole (SIZED_TRUTH)       = integer_of_SIZED_TRUTH,                     "the size of a truth value is that of its type of Ada");
+      check (Whole (SIZED_LONG_DOUBLE) = integer_of_SIZED_LONG_DOUBLE,               "as is that of the longest real type");
+      check (Whole (SIZED_WIDE_LETTER) = integer_of_SIZED_WIDE_LETTER,               "and of a wide character");
+      check (SIZED_HALF_AGAIN = real_of_SIZED_HALF_AGAIN,                            "a size which is multiplied by a real number is a 'double'");
+      check (Whole (SIZED_STATED) = Whole (size_of_the_pointer_stated),              "a constant which a directive gives the size of a pointer to a class is a number");
+   end macros_which_hold_the_size_of_a_type;
+
    finish;
 end Tester;
