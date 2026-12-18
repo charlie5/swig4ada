@@ -571,5 +571,41 @@ begin
       check (Whole (SIZED_STATED) = Whole (size_of_the_pointer_stated),              "a constant which a directive gives the size of a pointer to a class is a number");
    end macros_which_hold_the_size_of_a_type;
 
+   sizes_of_types_which_are_no_numbers :
+   begin
+      --  (Until 2026-12-18 each of these was left out, with a warning: the evaluator knew the sizes of the numbers, of
+      --  the pointers which are written with a star and of the arrays of numbers alone. The size of the type of Ada
+      --  was then written as that of the type, which is two bits for an enumeration of three literals, and nought
+      --  bytes: it is that of an object of the type.)
+      --
+      check (         Whole (SIZED_OF_HUE) = integer_of_SIZED_OF_HUE
+             and then Whole (SIZED_OF_HUE) = 4,                                      "the size of an enumeration is that of an 'int'");
+      check (         Whole (SIZED_OF_TINY) = integer_of_SIZED_OF_TINY
+             and then Whole (SIZED_OF_TINY) = 1,                                     "but where it names a type of another size");
+      check (Whole (SIZED_OF_FAR)     = integer_of_SIZED_OF_FAR,                     "which may be greater");
+      check (         Whole (SIZED_OF_TIGHT) = integer_of_SIZED_OF_TIGHT
+             and then Whole (SIZED_OF_TIGHT) = 1,                                    "or an attribute packs it");
+      check (Whole (SIZED_OF_GREAT)   = integer_of_SIZED_OF_GREAT,                   "or a literal of it is beyond an 'int'");
+      check (Whole (SIZED_OF_TINT)    = integer_of_SIZED_OF_TINT,                    "the size of a typedef of an enumeration is that of the enumeration");
+      check (Whole (SIZED_OF_REF)     = integer_of_SIZED_OF_REF,                     "the size of a typedef of a pointer is that of a pointer");
+      check (         Whole (SIZED_OF_QUAD) = integer_of_SIZED_OF_QUAD
+             and then Whole (SIZED_OF_QUAD) = 16,                                    "the size of a typedef of an array is that of its elements");
+      check (         Whole (SIZED_OF_GRID) = integer_of_SIZED_OF_GRID
+             and then Whole (SIZED_OF_GRID) = 48,                                    "as is that of an array of such arrays");
+      check (Whole (SIZED_OF_HANDLER) = integer_of_SIZED_OF_HANDLER,                 "the size of a pointer to a function is that of a pointer");
+      check (Whole (SIZED_OF_TEXT)    = integer_of_SIZED_OF_TEXT,                    "as is that of a typedef of a string");
+      check (         Whole (SIZED_OF_OCTETS) = integer_of_SIZED_OF_OCTETS
+             and then Whole (SIZED_OF_OCTETS) = 16,                                  "the size of an array of a typedef is that of its elements");
+      check (Whole (SIZED_OF_TWO_DIM)  = integer_of_SIZED_OF_TWO_DIM,                "of two dimensions too");
+      check (Whole (SIZED_OF_CONSTANT) = integer_of_SIZED_OF_CONSTANT,               "the size of a type which is written as constant is that of the type");
+      check (Whole (SIZED_OF_VOLATILE) = integer_of_SIZED_OF_VOLATILE,               "as is that of one which is written as volatile");
+      check (Whole (SIZED_OF_HEADING)  = integer_of_SIZED_OF_HEADING,                "the size of an enumeration of a namespace is known");
+      check (Whole (SIZED_OF_SPAN_REF) = integer_of_SIZED_OF_SPAN_REF,               "as is that of a typedef of a pointer of a namespace");
+      check (         Whole (SIZED_OF_REFS) = integer_of_SIZED_OF_REFS
+             and then Whole (SIZED_OF_REFS) = 40,                                    "the size of an array of a typedef of a pointer is that of its pointers");
+      check (         Whole (SIZED_OF_SEVERAL) = integer_of_SIZED_OF_SEVERAL
+             and then Whole (SIZED_OF_SEVERAL) = 16,                                 "and the sizes of an array of an enumeration and of its typedef are added");
+   end sizes_of_types_which_are_no_numbers;
+
    finish;
 end Tester;

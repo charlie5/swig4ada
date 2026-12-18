@@ -756,9 +756,12 @@ constant XML_Bool := 1;</tt>, and <tt>((size_t) (-1))</tt> is the greatest <tt>s
 A <tt>#define</tt> whose value holds the size of a type is a constant too (<tt>#define
 MAXCONDLEN_1 (MAXCONDLEN - sizeof(char*))</tt> is <tt>MAXCONDLEN_1 : aliased constant
 interfaces.c.unsigned_long := 12;</tt>), with the size as the machine which generates the
-binding has it: of a type of numbers, of a typedef of one, of a pointer, and of an array of
-numbers. The size of a class, of an enumeration and of a typedef of a pointer or of an
-array is not worked out, and such a macro is left out with a warning.
+binding has it: of a type of numbers, of an enumeration, of a pointer, of an array of
+those, and of a typedef of any of them.
+A constant which is the size of one type and no more (<tt>#define WORD sizeof (long)</tt>) is
+written by the size of an object of its type of Ada, <tt>interfaces.c.long'Object_Size /
+interfaces.C.char'Size</tt>.
+The size of a class is not worked out, and such a macro is left out with a warning.
 A <tt>#define</tt> which names something other than a value, such as a type
 (<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>, or a cast of a number
 to a typedef of a pointer), is no constant.

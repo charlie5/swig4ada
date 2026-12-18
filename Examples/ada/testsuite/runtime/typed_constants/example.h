@@ -648,3 +648,51 @@ INTEGER_OF (SIZED_STRUCT_POINTER) INTEGER_OF (SIZED_TRUTH)            INTEGER_OF
 inline unsigned long   unsigned_of_SIZED_ABOVE_ZERO ()   { return SIZED_ABOVE_ZERO; }
 inline double          real_of_SIZED_HALF_AGAIN     ()   { return SIZED_HALF_AGAIN; }
 inline int             size_of_the_pointer_stated   ()   { return (int) sizeof (sized_pair*); }
+
+
+/* The size of a type which is no number: of an enumeration, of a typedef of a pointer, of an array or of a pointer to
+   a function, of an array of a typedef, and of a type which is written with a qualifier. (Until 2026-12-18 the
+   evaluator knew the sizes of the numbers, of the pointers which are written with a star and of the arrays of numbers
+   alone: a macro of any of these was left out, with a warning.) */
+
+enum       sized_hue                { hue_red, hue_green, hue_blue };
+enum       sized_tiny : unsigned char { tiny_one, tiny_two };
+enum class sized_far  : long long   { far_one, far_two };
+enum       sized_tight              { tight_one, tight_two } __attribute__ ((packed));
+enum       sized_great              { great_one = 5000000000, great_two };
+
+typedef sized_pair*      sized_ref;
+typedef int              sized_quad [4];
+typedef sized_quad       sized_grid [3];
+typedef sized_hue        sized_tint;
+typedef void           (*sized_handler) (int);
+typedef const char*      sized_text;
+
+namespace sized_geo { enum heading { north, south };  typedef long span;  typedef span* span_ref; }
+
+#define SIZED_OF_HUE       sizeof (sized_hue)
+#define SIZED_OF_TINY      sizeof (sized_tiny)
+#define SIZED_OF_FAR       sizeof (sized_far)
+#define SIZED_OF_TIGHT     sizeof (sized_tight)
+#define SIZED_OF_GREAT     sizeof (sized_great)
+#define SIZED_OF_TINT      sizeof (sized_tint)
+#define SIZED_OF_REF       sizeof (sized_ref)
+#define SIZED_OF_QUAD      sizeof (sized_quad)
+#define SIZED_OF_GRID      sizeof (sized_grid)
+#define SIZED_OF_HANDLER   sizeof (sized_handler)
+#define SIZED_OF_TEXT      sizeof (sized_text)
+#define SIZED_OF_OCTETS    sizeof (sized_octet [16])
+#define SIZED_OF_TWO_DIM   sizeof (sized_octet [2][3])
+#define SIZED_OF_CONSTANT  sizeof (const sized_geo::span)
+#define SIZED_OF_VOLATILE  sizeof (volatile int)
+#define SIZED_OF_HEADING   sizeof (sized_geo::heading)
+#define SIZED_OF_SPAN_REF  sizeof (sized_geo::span_ref)
+#define SIZED_OF_REFS      sizeof (sized_ref [5])
+#define SIZED_OF_SEVERAL   (sizeof (sized_hue [3]) + sizeof (sized_tint))
+#define SIZED_OF_PAIRS     sizeof (sized_pair [2])              /* Left out, with a warning: an array of a class. */
+
+INTEGER_OF (SIZED_OF_HUE)        INTEGER_OF (SIZED_OF_TINY)       INTEGER_OF (SIZED_OF_FAR)        INTEGER_OF (SIZED_OF_TIGHT)
+INTEGER_OF (SIZED_OF_GREAT)      INTEGER_OF (SIZED_OF_TINT)       INTEGER_OF (SIZED_OF_REF)        INTEGER_OF (SIZED_OF_QUAD)
+INTEGER_OF (SIZED_OF_GRID)       INTEGER_OF (SIZED_OF_HANDLER)    INTEGER_OF (SIZED_OF_TEXT)       INTEGER_OF (SIZED_OF_OCTETS)
+INTEGER_OF (SIZED_OF_TWO_DIM)    INTEGER_OF (SIZED_OF_CONSTANT)   INTEGER_OF (SIZED_OF_VOLATILE)   INTEGER_OF (SIZED_OF_HEADING)
+INTEGER_OF (SIZED_OF_SPAN_REF)   INTEGER_OF (SIZED_OF_REFS)       INTEGER_OF (SIZED_OF_SEVERAL)
