@@ -1706,5 +1706,12 @@ begin
    check (visited (100, Callbacks.thrice'Access, Callbacks.thrice'Access) = 115 and bracketed (1) = 2,
                                                  "a parameter which is a function, with its name in brackets, is one which Ada gives a function");
 
+   --  A typedef of a type which the compiler has of itself ('typedef __builtin_va_list own_list;', 'typedef __int128
+   --  broad_t;') is not known, as the type is, and 'sum_own' and 'broad_twice' are left out. (Until 2026-12-18 it was
+   --  an address: the wrapper did not compile for the first, and the second was given an address for its number.)
+   --
+   check (sum_by_own (0) = 0 and broad_low (21) = 42,
+                                                 "what stands beside a function of a typedef of a type of the compiler is bound, where that function is left out");
+
    finish;
 end Tester;

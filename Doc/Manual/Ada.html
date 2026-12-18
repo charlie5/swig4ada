@@ -106,8 +106,10 @@ cannot be overridden again in Ada.
 functions is derived from directly in Ada. A director is made only for a function which
 Ada cannot override so (see <a href="#Ada_directors">Directors</a>).
 <li>A declaration which uses a type that SWIG has not been shown is left out of the
-binding, with a warning. So is one of a type of 128 bits (<tt>__int128</tt>,
-<tt>unsigned __int128</tt>, <tt>_Float128</tt>).
+binding, with a warning. So is one of a type which the compiler has of itself, and
+which no header declares (<tt>__int128</tt>, <tt>unsigned __int128</tt>,
+<tt>_Float128</tt>, <tt>double _Complex</tt>, <tt>__builtin_va_list</tt>), and one of a
+typedef of such a type.
 <li>A pointer to a class member is laid out as the Itanium C++ ABI has it (GCC and Clang,
 on each machine but Windows). It can be given back to C++, not called through in Ada.
 <li>An object which C++ has made cannot be converted to a derived type in Ada, nor tested

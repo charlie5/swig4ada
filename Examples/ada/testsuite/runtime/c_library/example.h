@@ -1244,3 +1244,19 @@ static const struct span_rec   span_made  (int from)       { struct span_rec  ma
 
 static int   visited (int start, int (visit_fn) (int value), int (*plain_fn) (int value))     { return start + visit_fn (4) + plain_fn (1); }
 static int   (bracketed) (int value)                                                           { return value + 1; }
+
+
+/* A typedef of a type which the compiler has of itself (its list of arguments, as its <stdarg.h> names it, and its
+   integer of 128 bits) is a type which is not known, as the type itself is: what takes or returns one is left out,
+   with a warning, and the wrapper compiles. (Until 2026-12-18 such a typedef was a structure which is declared and
+   not defined, an address, with nothing said: the wrapper function of 'sum_own' assigned a list, which is an array,
+   and did not compile, and 'broad_twice' was given an address where C passes its number. Found by <stdio.h> of the
+   C library, with the headers which it includes.) */
+
+typedef __builtin_va_list own_list;
+typedef __int128          broad_t;
+
+static int     sum_own     (int count, own_list list)   { return sum_list (count, list); }
+static int     sum_by_own  (int count, ...)             { own_list list;   int sum;   va_start (list, count);   sum = sum_own (count, list);   va_end (list);   return sum; }
+static broad_t broad_twice (broad_t value)              { return value + value; }
+static int     broad_low   (int value)                  { return (int) broad_twice (value); }
