@@ -111,16 +111,23 @@ static void init_precedence(void) {
 #define UNARY_OP(token) (((token) == SWIG_TOKEN_NOT) || ((token) == SWIG_TOKEN_LNOT) || ((token) == OP_UMINUS) || ((token) == OP_UPLUS))
 
 /* swig4ada: a shift, of a value which is signed or unsigned. C leaves one undefined where its count is not within
- * the bits of the value: nothing of the value is then left, but the sign of a signed one which is shifted to the
- * right. A signed value is shifted to the right with its sign, as GCC does it. */
-static long shifted(long value, long count, int isunsigned, int left) {
-  if (count < 0 || count >= (long) (sizeof(long) * CHAR_BIT))
+ * the bits of the value, and GCC's preprocessor, which is followed, does this: a count which is negative is a shift
+ * the other way, and of one which is beyond the bits nothing of the value is left, but the sign of a signed one
+ * which is shifted to the right. A signed value is shifted to the right with its sign, as GCC does it. */
+static long shifted(long value, long count, int isunsigned, int left, int count_isunsigned) {
+  unsigned long places = (unsigned long) count;
+
+  if (!count_isunsigned && count < 0) {
+    left = !left;
+    places = 0UL - places;
+  }
+  if (places >= sizeof(long) * CHAR_BIT)
     return (!left && !isunsigned && value < 0) ? -1 : 0;
   if (left)
-    return (long) ((unsigned long) value << count);
+    return (long) ((unsigned long) value << places);
   if (isunsigned)
-    return (long) ((unsigned long) value >> count);
-  return value >> count;
+    return (long) ((unsigned long) value >> places);
+  return value >> places;
 }
 
 /* Reduce a single operator on the stack */
@@ -314,12 +321,12 @@ static int reduce_op(void) {
       }
       break;
     case SWIG_TOKEN_LSHIFT:
-      stack[sp - 2].value = shifted(a, b, ua, 1);	/* Which is of the type of what is shifted. */
+      stack[sp - 2].value = shifted(a, b, ua, 1, ub);	/* Which is of the type of what is shifted. */
       stack[sp - 2].isunsigned = ua;
       sp -= 2;
       break;
     case SWIG_TOKEN_RSHIFT:
-      stack[sp - 2].value = shifted(a, b, ua, 0);
+      stack[sp - 2].value = shifted(a, b, ua, 0, ub);
       stack[sp - 2].isunsigned = ua;
       sp -= 2;
       break;
