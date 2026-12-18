@@ -1,4 +1,5 @@
 with
+     ada.Calendar,
      ada.Command_Line,
      ada.Containers.indefinite_Vectors,
      ada.Containers.Vectors,
@@ -24,7 +25,9 @@ procedure launch_testsuite
 --
 --  The specs are compiled once every case has been generated, as a case which imports another
 --  module needs the specs of that module. A failure leaves a log in the 'generated' folder,
---  named '<case>-generator.log', '-pretty_print.log', '-wrapper.log' or '-compile.log'.
+--  named '<case>-generator.log', '-pretty_print.log', '-wrapper.log' or '-compile.log'. Such a log is that of the
+--  last time its step was done: it is taken away as the step is done again, and a whole run leaves none which it
+--  did not keep itself.
 --
 --  It then runs the run-time cases of the 'runtime' folder. Each has a C++ header, an interface file
 --  and an Ada tester, which is built with the address sanitizer and run. A failure leaves a log
@@ -138,6 +141,77 @@ is
                                       & " | sha256sum | cut -d' ' -f1";
 
 
+   procedure forget (the_Log : in String)
+   --
+   --  Takes away the log which an earlier run kept of a step that failed, as the step is done again: the log of a
+   --  step is then that of the last time it was done, and there is none where it passed. (Until 2026-12-18 such a
+   --  log stayed after its case passed, and looked like a failure of the run at hand: 159 of them, of up to four
+   --  weeks before, were in the folder.)
+   --
+   is
+   begin
+      if ada.Directories.exists (the_Log)
+      then
+         ada.Directories.delete_File (the_Log);
+      end if;
+   end forget;
+
+
+
+   run_Began : constant ada.Calendar.Time := ada.Calendar.Clock;
+
+
+   procedure forget_the_Logs_of_earlier_Runs
+   --
+   --  Takes away the logs of failures which this run did not keep: after a whole run, which does every step, such a
+   --  log is that of a case which the launcher runs no more, as the log of a step which is done is taken away as the
+   --  step begins ('forget').
+   --
+   is
+      use ada.Directories;
+      use type ada.Calendar.Time;
+
+      package name_Vectors is new ada.Containers.indefinite_Vectors (Positive, String);
+
+      procedure forget_those_of (Kind : in String)
+      is
+         the_Search : search_Type;
+         the_Entry  : directory_entry_Type;
+         the_Stale  : name_Vectors.Vector;
+      begin
+         start_Search (the_Search, "generated", "*-" & Kind & ".log", [ordinary_File => True, others => False]);
+
+         while more_Entries (the_Search)
+         loop
+            get_next_Entry (the_Search, the_Entry);
+
+            if modification_Time (the_Entry) < run_Began
+            then
+               the_Stale.append (full_Name (the_Entry));
+            end if;
+         end loop;
+
+         end_Search (the_Search);
+
+         for Each of the_Stale
+         loop
+            delete_File (Each);
+         end loop;
+      end forget_those_of;
+
+   begin
+      forget_those_of ("generator");
+      forget_those_of ("pretty_print");
+      forget_those_of ("wrapper");
+      forget_those_of ("compile");
+      forget_those_of ("runtime");
+      forget_those_of ("example");
+      forget_those_of ("unit");
+      forget_those_of ("check");
+   end forget_the_Logs_of_earlier_Runs;
+
+
+
    procedure note_the_Run (Failures : in Natural;   is_Whole : in Boolean)
    --
    --  Notes how a run ended, and with which tool, so that its specs and wrappers may be accepted as the baseline.
@@ -216,6 +290,13 @@ is
    is
       Step_Log : constant String := "generated/baseline-step.log";
    begin
+      --  The report of the differences which may break a program is written where something differs: that of an
+      --  earlier run is taken away, so that the one which is there is of this run. (Until 2026-12-18 it stayed
+      --  where nothing differed, beside the list of the changes, which was empty.)
+      --
+      forget ("generated/baseline-report.log");
+      forget ("generated/baseline-report.txt");
+
       if not run ("cd generated && sha256sum *.ads *_wrap.c *_wrap.cxx > specs.sha", Step_Log)
       then
          raise Program_Error with "Unable to take the checksums of the generated specs.";
@@ -609,6 +690,9 @@ is
       Step_Log  : constant String := "generated/work/" & Stem & ".step.log";      -- Beside the folder of the case, which
       Specs_Log : constant String := "generated/work/" & Stem & ".specs.log";     -- holds what the case writes alone.
    begin
+      forget ("generated/" & swig_Module & "-generator.log");
+      forget ("generated/" & swig_Module & "-wrapper.log");
+
       if not run ("cd generated && rm -rf " & Work & " && mkdir " & Work, Step_Log)
       then
          raise Program_Error with "Unable to write into the 'generated' folder.";
@@ -701,6 +785,8 @@ is
       Stem        : constant String := swig_Module (swig_Module'First .. swig_Module'Last - 2);
       Step_Log    : constant String := "generated/work/" & Stem & ".tidy.log";
    begin
+      forget ("generated/" & swig_Module & "-pretty_print.log");
+
       if Specs = ""
       then
          return;
@@ -838,6 +924,8 @@ is
       end as_Switches;
 
    begin
+      forget ("generated/" & the_Case & "-runtime.log");
+
       if not run (  "mkdir -p " & Build
                   & " && cd " & Build
                   & " && rm -rf obj tester *.ads *_wrap.cxx *_wrap.c *_wrap.classes"
@@ -927,6 +1015,8 @@ is
       the_Example : constant String := to_String (the_Job.Name);
       Log         : constant String := "runtime-build/" & the_Example & "-example.log";
    begin
+      forget ("generated/" & the_Example & "-example.log");
+
       if not run ("cd ../" & the_Example & " && ./builder", Log)
       then
          keep (Log, as_Log => "generated/" & the_Example & "-example.log");
@@ -957,6 +1047,8 @@ is
       the_Unit : constant String := to_String (the_Job.Name);
       Log      : constant String := "unit-build/" & the_Unit & ".log";
    begin
+      forget ("generated/" & the_Unit & "-unit.log");
+
       if not run (  "gprbuild -q -p -P unit/" & the_Unit & "/" & the_Unit & "_test.gpr"
                   & " && unit-build/" & the_Unit & "/" & the_Unit & "_test",
                   Log)
@@ -990,6 +1082,8 @@ is
       Name : constant String := to_String (the_Job.Name);
       Log  : constant String := "unit-build/" & Name & ".log";
    begin
+      forget ("generated/" & Name & "-check.log");
+
       if not run (to_String (the_Job.Command), Log)
       then
          keep (Log, as_Log => "generated/" & Name & "-check.log");
@@ -1309,6 +1403,8 @@ is
          Name     : constant String := to_String (Names (Index));
          Step_Log : constant String := "generated/" & Name & "-compile-step.log";
       begin
+         forget ("generated/" & Name & "-compile.log");
+
          if Specs (Index) /= ""
          then
             if not run ("cd generated && gcc -c -gnatc -gnat2022 -I" & Root & " " & to_String (Specs (Index)), Step_Log)
@@ -2989,6 +3085,11 @@ begin
 
    note_the_Run (Failures => generator_Failures + syntax_Failures + wrapper_Failures + compile_Failures + runtime_Failures + unit_Failures + example_Failures,
                  is_Whole => do_C and do_Cxx and do_Newer and do_Older and do_Units and do_Examples and check_Baseline);
+
+   if do_C and do_Cxx and do_Newer and do_Older and do_Units and do_Examples and check_Baseline     -- A whole run.
+   then
+      forget_the_Logs_of_earlier_Runs;
+   end if;
 
    if generator_Failures + syntax_Failures + wrapper_Failures + compile_Failures + runtime_Failures + unit_Failures + example_Failures + baseline_Changes = 0
    then

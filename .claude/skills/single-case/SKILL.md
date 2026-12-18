@@ -15,7 +15,7 @@ Work in `Examples/ada/testsuite`.
    ```
 
 3. `gprbuild -q -P testsuite.gpr && SWIG_LIB=/eden/forge/applet/tool/swig/swig4ada/Lib ./launch_testsuite`
-4. A failure leaves `generated/<case>-runtime.log` (or `-generator.log`, `-wrapper.log`, `-compile.log`). The built tester is `runtime-build/<case>/tester`; run it to count its checks.
+4. A failure leaves `generated/<case>-runtime.log` (or `-generator.log`, `-wrapper.log`, `-compile.log`); a case which passes leaves none, as the log of an earlier failure is taken away when the case is run again. The built tester is `runtime-build/<case>/tester`; run it to count its checks.
 5. Restore the launcher (`git checkout source/launch_testsuite.adb`, or the copy) and rebuild it. A partial run is noted in `generated/last-run`, and `accept` refuses after one.
 
 To try the generator alone on an input of the tree, always give it somewhere else to write:
