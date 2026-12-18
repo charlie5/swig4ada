@@ -2275,6 +2275,10 @@ destructor is neither copied nor moved, unless it declares its move constructor.
 Such a class is one which C++ constructs.
 A copy constructor which a class leaves to C++ (<tt>= default</tt>) is left out, with a
 warning, where the class holds what cannot be copied: C++ deletes it, or cannot make it.
+Whether it is public says nothing of that: an abstract class which declares it protected
+(<tt>Value (const Value&amp;) = default;</tt>) has a <tt>construct</tt> which takes a
+pointer to the object to copy, by which a type of Ada that is derived from the class
+copies its parent, <tt>(Value.construct (the_Other'Access) with ...)</tt>.
 Where what the class holds is a type which the interface does not show, and which is not
 of the standard library, the tool does not know it: the wrapper then does not compile,
 and says why (a static assertion). <tt>%ignore</tt> the function.

@@ -1271,3 +1271,25 @@ inline int               sprout_grown      (Sprout* s)                    { retu
 inline int               planted_grown     (Planted* p)                   { return p->grown (); }
 inline int               stalked_depth     (Stalked* s)                   { return s->depth (); }
 inline int               bloomed_depth     (Bloomed* b)                   { return b->depth (); }
+
+
+/* An abstract class which declares its copy constructor protected and leaves it to C++, as a base which is not to
+   be copied by itself does ('Value (const Value&) = default;', of Exiv2): a class which is derived from it, in C++
+   or in Ada, copies its parent by it. (Until 2026-12-18 the constructor was left out, with a warning that the class
+   holds what cannot be copied, which it does not.) */
+
+class Reading
+{
+public:
+  Reading (int level) : level (level) {}
+  virtual ~Reading () {}
+
+  virtual int scaled () = 0;
+
+  int level;
+
+protected:
+  Reading (const Reading&) = default;
+};
+
+inline int   scaled_of (Reading* r)   { return r->scaled (); }

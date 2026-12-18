@@ -1,6 +1,7 @@
 with
      virtual_classes.Binding,
      virtual_classes.Shape,
+     virtual_classes.Reading,
      virtual_classes.Circle,
      virtual_classes.Circle.Guards,
      virtual_classes.Square,
@@ -100,6 +101,7 @@ with
 
      Triangles,
      Hexagons,
+     Readings,
      Sieves,
      Seals,
      Phrases,
@@ -1093,6 +1095,29 @@ begin
              and then Bloomed.Item'Class (the_Bloomed).depth       = 76,
                                                              "a class below one whose virtual base is made with no argument has its constructor, and makes that base itself");
    end Classes_below_a_virtual_Base;
+
+   A_Copy_of_an_abstract_Parent :
+   declare
+      the_First : aliased Readings.Item := (Reading.construct (5) with Factor => 3);
+      the_Copy  : aliased Readings.Item := (Reading.construct (Reading.Item (the_First)'unchecked_Access) with Factor => 4);
+   begin
+      --  'Reading (const Reading&) = default;', which the class declares protected. (Until 2026-12-18 it was left
+      --  out, with a warning that the class holds what cannot be copied, which it does not: a type of Ada could
+      --  not copy its parent.)
+      --
+      check (         the_First.level = 5
+             and then scaled_of (the_First'unchecked_Access) = 15,
+                                                             "the abstract parent of a type of Ada is made by a constructor which takes an argument");
+      check (the_Copy.level = 5,                             "and by the copy constructor which its class declares protected and leaves to C++");
+
+      the_First.level := 6;
+      check (         scaled_of (the_Copy'unchecked_Access)  = 20
+             and then scaled_of (the_First'unchecked_Access) = 18,
+                                                             "the copy is an object of its own, to whose function of Ada C++ dispatches");
+
+      Reading.destruct_0 (Reading.Item (the_First));
+      Reading.destruct_0 (Reading.Item (the_Copy));
+   end A_Copy_of_an_abstract_Parent;
 
    finish;
 end Tester;
