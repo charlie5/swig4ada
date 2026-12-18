@@ -981,6 +981,9 @@ not compile where one is otherwise.
 A conditional is worked out as C works it out, with numbers which are signed or unsigned,
 and with the conditional operator
 (<tt>#if (defined __STDC_VERSION__ ? __STDC_VERSION__ : 0) &lt; 201112</tt>).
+An operand which C does not work out is not worked out, so a division by zero which a
+<tt>&amp;&amp;</tt> or a <tt>||</tt> guards is no error
+(<tt>#if !defined STEP || COUNT / STEP &gt; 2</tt>).
 One with a character is refused, with warning 202, and taken for false.
 </p>
 

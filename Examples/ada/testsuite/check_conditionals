@@ -9,10 +9,11 @@
 #
 #  The evaluator is upstream's, with local changes: it does each operator ahead of those which bind less tightly,
 #  takes a 'long long', works with numbers which are signed or unsigned, takes two '>' after a value for a shift,
-#  and takes a conditional ('?:'), whose operand that is not chosen it does not work out.
+#  and takes a conditional ('?:'), whose operand that is not chosen it does not work out. Nor does it work out the
+#  second operand of a '&&' whose first is zero, or of a '||' whose first is not.
 #  (Until 2026-12-05 some 160 of each 3,000 conditionals were otherwise than the compiler has them, with no warning,
 #  and a few were refused: 'Doc/Ada/design/constants-and-variables-2.md'. Until 2026-12-18 a conditional with '?:'
-#  was refused, and so not made here.)
+#  was refused, and so was one whose '&&' or '||' guards a division by zero: neither was made here.)
 #
 #  What C leaves undefined is not made: a division by zero which is worked out, and a shift by a count which is not
 #  within the bits of the value. Nor is what the evaluator refuses, with a warning: a character and a comma.
@@ -42,6 +43,13 @@ Divisors  = [each for each in Numbers if each not in ("0", "0U")]
 Shifts    = ["0", "1", "2", "3", "7", "31", "32", "33", "62", "63"]
 Of_two    = ["*", "+", "-", "<", ">", "<=", ">=", "==", "!=", "&", "^", "|", "&&", "||"]
 Of_one    = ["-", "~", "!", "+"]
+
+#  Each has a division by zero which C does not work out: the first operand of its '&&' is zero whatever the
+#  expressions are, and that of its '||' is not.
+#
+Guarded   = ["(%s | 1) || %s / 0",              "%s * 0 && %s %% 0",              "0 && %s / 0 || %s",
+             "1 || %s && %s %% 0",              "0 && (%s / 0 || %s)",            "!(%s | 1) && %s / 0 + 1",
+             "1 || %s / 0 ? %s : 5",            "(%s | 1) || 1 / 0 || %s / 0",    "%s * 0 && 1 %% 0 && %s / 0"]
 
 
 def bracketed (the_Expression):
@@ -75,6 +83,9 @@ def an_Expression (Depth):
     if Kind < 0.77:     # The operand which is not chosen is not worked out: a division by zero within it is no error.
         return bracketed (random.choice (["1 ? %s : %s / 0", "0 ? %s %% 0 : %s", "0 ? %s / 0 : %s", "1 ? %s : %s %% 0"])
                           % (bracketed (an_Expression (Depth - 1)), bracketed (an_Expression (Depth - 1))))
+
+    if Kind < 0.80:     # Nor is the second operand of a '&&' or a '||' which the first decides.
+        return bracketed (random.choice (Guarded) % (bracketed (an_Expression (Depth - 1)), bracketed (an_Expression (Depth - 1))))
 
     return bracketed (an_Expression (Depth - 1)) + " " + random.choice (Of_two) + " " + bracketed (an_Expression (Depth - 1))
 

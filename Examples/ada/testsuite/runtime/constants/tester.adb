@@ -793,5 +793,20 @@ begin
              and then scoped_as_C_has (9) = 1,                        "and a literal which is named through an enumeration that is no scope");
    end defines_of_Names_with_a_Scope;
 
+   guards_of_the_Preprocessor :
+   begin
+      --  The second operand of a '&&' whose first is zero, and of a '||' whose first is not, is not worked out: a
+      --  division by zero within it is no error. (Until 2026-12-18 the core worked both operands out, refused each
+      --  of these with warning 202, and took it for false: the first and the third were 0, which the compiler has
+      --  as 1.)
+      --
+      check (A_GUARD_BY_OR = 1 and A_GUARD_BY_OR = guards_as_the_compiler_has (0),
+                                                                      "a '||' whose first operand holds guards a division by zero");
+      check (A_GUARD_BY_AND = 0 and A_GUARD_BY_AND = guards_as_the_compiler_has (1),
+                                                                      "and so does a '&&' whose first does not");
+      check (A_GUARD_AMONG_OTHERS = 1 and A_GUARD_AMONG_OTHERS = guards_as_the_compiler_has (2),
+                                                                      "among other operators, and after a conditional");
+   end guards_of_the_Preprocessor;
+
    finish;
 end Tester;

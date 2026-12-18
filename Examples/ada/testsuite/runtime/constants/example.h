@@ -865,3 +865,33 @@ inline int   scoped_as_C_has (int which)
     default: return (int) SCOPED_THROUGH;
   }
 }
+
+
+/* A '&&' whose first operand is zero, and a '||' whose first is not, has a second operand which is not worked out,
+   so that a division by zero within it is no error. (The core worked both operands out, refused each of these with
+   warning 202, and took the '#if' for false: the first and the third were 0, which the compiler has as 1. Upstream
+   SWIG does the same.) */
+
+#if !defined NOT_DEFINED_ANYWHERE || 10 / NOT_DEFINED_ANYWHERE > 2
+#  define A_GUARD_BY_OR             1
+#else
+#  define A_GUARD_BY_OR             0
+#endif
+
+#if defined NOT_DEFINED_ANYWHERE && 10 % NOT_DEFINED_ANYWHERE > 2
+#  define A_GUARD_BY_AND            1
+#else
+#  define A_GUARD_BY_AND            0
+#endif
+
+#if (0 && 1 / 0 || 3 > 2) && (1 || 0 && 1 / 0) && (0 ? 1 / 0 : 1 || 1 / 0)
+#  define A_GUARD_AMONG_OTHERS      1
+#else
+#  define A_GUARD_AMONG_OTHERS      0
+#endif
+
+inline int guards_as_the_compiler_has (int which)
+{
+  static const int the_values [] = { A_GUARD_BY_OR, A_GUARD_BY_AND, A_GUARD_AMONG_OTHERS };
+  return the_values [which];
+}
