@@ -2433,6 +2433,31 @@ is
 
 
 
+      function names_its_sized_Type (the_Variable : in ada_Variable.view) return Boolean
+      --
+      --  Whether a constant which is the size of a type is written by the size of its type of Ada: where that type is
+      --  declared in a package of the standard (which the spec then names in its context), in this package, or in
+      --  one which holds this one. Otherwise it is written by its number: a pointer to a class is declared in a
+      --  package which is a child of the module's, and that of the module cannot name it.
+      --
+      --  (Until 2026-12-18 the type was named wherever it is declared, and no package was added to the context for
+      --  it: '%constant unsigned long size = sizeof (Shape*);' gave a spec which did not compile, as did '#define
+      --  STAR_PROBLEM sizeof (char*)' once such a macro was a constant, 'interfaces.c.strings' being named by nothing
+      --  else.)
+      --
+      is
+         use type ada_Variable.a_value_Kind;
+      begin
+         return          the_Variable.value_Kind = ada_Variable.a_Size
+                and then the_Variable.sized_Type /= null
+                and then the_Variable.sized_Type.declaration_Package /= null
+                and then (        the_Variable.sized_Type.declaration_Package.is_Core
+                          or else the_Variable.sized_Type.declaration_Package = the_Package
+                          or else the_Package.has_Ancestor (the_Variable.sized_Type.declaration_Package));
+      end names_its_sized_Type;
+
+
+
       function is_a_Subprogram_of_the_Package (Name : in String) return Boolean
       is
       begin
@@ -2776,6 +2801,11 @@ is
                the_Variable : constant ada_Variable.view := Element (all_Variables,  Each);
             begin
                the_Context.add (the_Variable.my_Type);
+
+               if names_its_sized_Type (the_Variable)
+               then
+                  the_Context.add (the_Variable.sized_Type);
+               end if;
 
                if the_Variable.my_Type.resolved_Type.qualified_Name = "interfaces.c.char_Array"
                then
@@ -3709,9 +3739,10 @@ is
                         append (spec_Source,  (if the_Variable.Value = "false" then " := 0" else " := 1"));
 
                      when ada_Variable.a_Size =>
-                        --  The size of a C type ('sizeof(int)') is given by the size of its Ada type.
+                        --  The size of a C type ('sizeof(int)') is given by the size of its Ada type, where the
+                        --  package can name that, and by its number otherwise.
                         --
-                        if the_Variable.sized_Type /= null
+                        if names_its_sized_Type (the_Variable)
                         then
                            append (spec_Source,  " := " & the_Variable.sized_Type.qualified_Name & "'Size / interfaces.C.char'Size");
                         else

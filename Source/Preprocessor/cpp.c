@@ -1602,6 +1602,32 @@ static int begins_an_operand(int c) {
       || (c == SWIG_TOKEN_NOT) || (c == SWIG_TOKEN_LNOT) || is_a_value_token(c);
 }
 
+/* swig4ada: where the tokens from 'at' are the size of a type ('sizeof (char*)', 'sizeof (struct point)', 'sizeof
+   (unsigned long)', 'sizeof (std::size_t)', 'sizeof (int [4])'), the place of the bracket which ends it, and
+   otherwise 0. The operand is one name or several, with '::' between them or not, then stars, then dimensions which
+   are numbers: what the parser reads as a type, whatever else C would take there (an expression, which is left as
+   it was, as the parser might refuse it, and a syntax error ends the run). */
+static int ends_a_size_of_type(int *tokens, String **texts, int count, int at) {
+  int j = at;
+  if (!(j + 3 < count && tokens[j] == SWIG_TOKEN_ID && Equal(texts[j], "sizeof") && tokens[j + 1] == SWIG_TOKEN_LPAREN))
+    return 0;
+  j += 2;
+  if (!(j < count && tokens[j] == SWIG_TOKEN_ID && !Equal(texts[j], "sizeof")))
+    return 0;
+  while (j < count && (tokens[j] == SWIG_TOKEN_ID || tokens[j] == SWIG_TOKEN_DCOLON)) {
+    if (tokens[j] == SWIG_TOKEN_ID && Equal(texts[j], "sizeof"))
+      return 0;
+    if (tokens[j] == SWIG_TOKEN_DCOLON && !(j + 1 < count && tokens[j + 1] == SWIG_TOKEN_ID))
+      return 0;
+    j++;
+  }
+  while (j < count && tokens[j] == SWIG_TOKEN_STAR)
+    j++;
+  while (j + 2 < count && tokens[j] == SWIG_TOKEN_LBRACKET && tokens[j + 1] == SWIG_TOKEN_INT && tokens[j + 2] == SWIG_TOKEN_RBRACKET)
+    j += 3;
+  return (j < count && tokens[j] == SWIG_TOKEN_RPAREN) ? j : 0;
+}
+
 static int checkpp_id(DOH *s) {
   int c;
   int hastok = 0;
@@ -1615,6 +1641,7 @@ static int checkpp_id(DOH *s) {
   int count = 0;
   int i;
   int result = 0;
+  int for_ada = Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") != 0;
 
   Seek(s, 0, SEEK_SET);
 
@@ -1642,10 +1669,19 @@ static int checkpp_id(DOH *s) {
       int j = i + 1;
       while (j < count && tokens[j] == SWIG_TOKEN_ID && is_cast_type_word(texts[j]))
         j++;
-      if (j > i + 1 && j + 1 < count && tokens[j] == SWIG_TOKEN_RPAREN && begins_an_operand(tokens[j + 1]))
+      if (j > i + 1 && j + 1 < count && tokens[j] == SWIG_TOKEN_RPAREN
+          && (begins_an_operand(tokens[j + 1]) || (for_ada && ends_a_size_of_type(tokens, texts, count, j + 1))))
         i = j;          /* The cast, which is passed over. */
     } else if (tokens[i] == SWIG_TOKEN_ID) {
-      result = 1;
+      /* swig4ada: the size of a type is no unresolved identifier ('#define MAXCONDLEN_1 (MAXCONDLEN - sizeof(char*))',
+         of hunspell): the macro is a constant, as it is in C, which the Ada module works out where it knows the size,
+         and leaves out, with a warning, where it does not. Upstream drops each such macro, with no warning. It is so
+         for the Ada module alone, which defines 'SWIGADA'. */
+      int end = for_ada ? ends_a_size_of_type(tokens, texts, count, i) : 0;
+      if (end)
+        i = end;
+      else
+        result = 1;
     }
   }
 

@@ -633,8 +633,8 @@ is
    is
       is_Negative : constant Boolean := the_Value < gmp.discrete.to_Integer (0);
    begin
-      --  A truth value and the size of a type are given in terms of Ada by the source generator, so the text is kept,
-      --  and the constant says which it is.
+      --  A truth value and the size of a type are given in terms of Ada by the source generator, and the constant says
+      --  which it is: the text of a truth value is kept, and the size is given its number.
       --
       if        value_Text = "true"
         or else value_Text = "false"
@@ -646,9 +646,12 @@ is
         and then Index (value_Text, ")")       = Length (value_Text)
         and then Self.name_Map_of_c_type.contains (unbounded_Slice (value_Text, 8, Length (value_Text) - 1))
       then
+         --  The value is the number, which is written where the type cannot be named from the package of the constant.
+         --  (Until 2026-12-18 it was the text, 'sizeof(int)', which was to be written where the type has no type of Ada.)
+         --
          the_Kind       := c_Variable.a_Size;
          the_sized_Type := Self.name_Map_of_c_type.Element (unbounded_Slice (value_Text, 8, Length (value_Text) - 1));
-         return value_Text;
+         return +Image (the_Value);
       end if;
 
       the_Kind := c_Variable.a_Number;
