@@ -92,6 +92,20 @@ begin
       check (Lexicon.size (the_Lexicon) = 5 and Lexicon_size (4) = 40, "and one which is declared ahead of the class");
    end a_function_which_is_named_as_that_of_a_Class;
 
+   --  'kind_of' has four forms in C++, of which Ada cannot tell that of 'unsigned char' from that of 'bool': the
+   --  later of the two is left out, and each other answers for itself. (Until 2026-12-18 the spec did not compile.)
+   --
+   forms_which_Ada_cannot_tell_apart :
+   declare
+      Yes : constant swig.bool                := swig.bool'Val (1);
+      Low : constant interfaces.C.signed_char := -1;
+   begin
+      check (kind_of (Yes, Yes) = 1,                                   "the first of two forms which Ada cannot tell apart is bound");
+      check (kind_of (interfaces.C.char'('a'), interfaces.C.char'('b')) = 3,
+                                                                       "and a form which Ada tells from it is bound beside it");
+      check (kind_of (Low, Low) = 4,                                   "as is another");
+   end forms_which_Ada_cannot_tell_apart;
+
    Strings.free (Text);
    finish;
 end Tester;

@@ -2139,6 +2139,9 @@ not bind.
 Overloaded functions keep their one name in Ada, which overloads too.
 Of two functions which Ada cannot tell apart (which differ only in a <tt>const</tt>, say),
 SWIG warns as it does for other languages, and the later one is left out.
+Two which C++ tells apart by a <tt>bool</tt> and an <tt>unsigned char</tt> are one profile
+in Ada, where a <tt>bool</tt> is a subtype of the unsigned character of C: the later is
+left out with warning 861, whether they are functions of a class or of none.
 Default arguments give one function for each number of arguments.
 Of a virtual function with a default argument, the function of all its arguments is the
 one which dispatches and may be overridden; the others call it.

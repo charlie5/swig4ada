@@ -1,0 +1,1 @@
+example.h:77: Warning 861: Unable to bind the function 'kind_of', as Ada cannot tell it from another of its name.

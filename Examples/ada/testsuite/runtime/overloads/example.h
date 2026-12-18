@@ -66,3 +66,14 @@ class Lexicon {
 public:
   int size () const   { return 5; }
 };
+
+
+/* Two forms of a function of no class which C++ tells apart and Ada cannot: a 'bool' is a subtype of the unsigned
+   character of C in Ada. The later is left out, with a warning, as that of a class is, and the others are bound.
+   (Until 2026-12-18 each was bound, and the spec of the binding did not compile. Found by 'int mod (bool, bool);' and
+   'int mod (unsigned char, unsigned char);' of CImg.) */
+
+inline int kind_of (const bool x, const bool y)                     { return 1; }
+inline int kind_of (const unsigned char x, const unsigned char y)   { return 2; }     // 861: left out.
+inline int kind_of (const char x, const char y)                     { return 3; }
+inline int kind_of (const signed char x, const signed char y)       { return 4; }
