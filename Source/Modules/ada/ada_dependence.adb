@@ -634,6 +634,27 @@ is
             loop
                follow (each_Base);
             end loop;
+
+            --  A record whose layout is not known has no component: each member of its class is reached by a function
+            --  of its package, which gives a pointer to it. The record is made of what those point to, as one whose
+            --  layout is known is made of its components. (Until 2026-12-18 they were not followed, so a ring of
+            --  packages which closed through such a class was not seen: the 'Agraph_t' of Graphviz is reached by the
+            --  profile of 'agobjfn_t', and leads back to it through 'Agclos_t', whose layout is not known, by its
+            --  pointer to an 'Agcbstack_t', which points to a structure of three structures of such functions. None
+            --  of the six specs compiled.)
+            --
+            if         the_Record.is_Opaque
+              and then the_Record.declaration_Package /= null
+              and then the_Record.declaration_Package.cpp_class_Type = the_Record
+            then
+               for each_Subprogram of the_Record.declaration_Package.Subprograms
+               loop
+                  if each_Subprogram.reaches_a_Member
+                  then
+                     follow (each_Subprogram.return_Type);
+                  end if;
+               end loop;
+            end if;
          end;
 
       elsif the_Type.all in a_Pointer_class

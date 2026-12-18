@@ -42,6 +42,7 @@ is
          access_Mode        : ada_Subprogram.access_Mode := Unknown;
          link_Symbol        : unbounded_String;
          is_in_Wrapper      : Boolean := False;     -- The link symbol is that of a function which the module adds to the wrapper file.
+         reaches_a_Member   : Boolean := False;     -- It gives a pointer to a member of a class whose layout is not known (see 'reach_the_Members').
 
          director_Symbol      : unbounded_String;   -- That which the director of the class imports for this one (see 'c_Function').
          director_is_Abstract : Boolean := False;

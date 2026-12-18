@@ -4547,7 +4547,8 @@ is
             begin
                the_Accessor.c_Name        := the_Name;
                the_Accessor.link_Symbol   := +the_Symbol;
-               the_Accessor.is_in_Wrapper := True;
+               the_Accessor.is_in_Wrapper    := True;
+               the_Accessor.reaches_a_Member := True;
                the_Accessor.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
 
                the_Package.add (the_Accessor);
