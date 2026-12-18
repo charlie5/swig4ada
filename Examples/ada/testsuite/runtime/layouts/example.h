@@ -1465,3 +1465,47 @@ inline bool eu_is_second  (const Eu_holds& h)      { return h.e == Eu_hidden::se
 inline long eu_holds_sum  (const Eu_holds& h)      { return h.c + (int) h.e + h.s + h.n; }
 inline long eu_knows_sum  (const Eu_knows& k)      { return k.c + (int) k.e + k.s + k.n; }
 inline int  eu_size_of    (int which)              { return which == 1 ? (int) sizeof (Eu_holds) : (int) sizeof (Eu_knows); }
+
+
+// An object of an enumeration whose size is not known is one which Ada does not reach: the type of Ada is of the size
+// of an 'int', and this enumeration is of one byte. A variable of it, and what takes or returns a pointer or a
+// reference to one, are left out, each with a warning, and a member which is a pointer to one only reserves its
+// storage. A virtual function which returns or takes one by value is called through its function of the wrapper,
+// which converts the value: it is no primitive of its type, and a place holder has its place. (Until 2026-12-18 each
+// was bound, Ada read and wrote four bytes of the object, and a dispatching call passed the value as Ada has it.)
+struct Eu_keeps
+{
+   static inline Eu_hidden shared = Eu_hidden::second;
+
+   char       c;
+   Eu_hidden* where;
+   int        n;
+
+   Eu_keeps ()             : c ('k'), where (&shared), n (40) {}
+   Eu_keeps (Eu_hidden* p) : c ('k'), where (p),       n (41) {}
+
+   void      point_at (Eu_hidden& r)      { where = &r; }
+   Eu_hidden held     () const            { return *where; }
+   int       number   (Eu_hidden v) const { return (int) v + n; }
+};
+
+struct Eu_shape
+{
+   virtual ~Eu_shape () {}
+
+   virtual Eu_hidden kind  () const             { return Eu_hidden::first; }
+   virtual int       weigh (Eu_hidden v) const  { return 10 + (int) v; }
+   virtual int       reach (const Eu_hidden* p) { return (int) *p; }
+   virtual int       sides () const             { return 0; }
+};
+
+struct Eu_round : Eu_shape
+{
+   Eu_hidden kind  () const override            { return Eu_hidden::second; }
+   int       weigh (Eu_hidden v) const override { return 20 + (int) v; }
+   int       sides () const override            { return 1; }
+};
+
+inline Eu_shape* eu_new_round  ()                  { return new Eu_round; }
+inline int       eu_kind_of    (const Eu_shape& s) { return (int) s.kind (); }
+inline int       eu_keeps_size ()                  { return (int) sizeof (Eu_keeps); }

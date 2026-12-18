@@ -1071,6 +1071,13 @@ Where the size of an enumeration is not known (its underlying type is not known,
 attribute packs it and the value of a literal of it is not worked out) a warning says so,
 and a class with a member of it is one which C++ alone makes, with no function to reach
 that member.
+No object of such an enumeration is reached by Ada, whose type for it is of the size of an
+<tt>int</tt>: a variable of it, an array of them, and a function which takes or returns a
+pointer or a reference to one, are left out, each with warning 861, and a member which is
+a pointer to one only reserves its storage.
+A function takes and returns a value of it through the wrapper, which converts it, and so
+does a virtual function, which is then no primitive of its type and cannot be overridden
+in Ada.
 An enumeration of eight bytes is passed to a function, and returned by one, at that width.
 A literal has its value whatever its size: one of an enumeration of 64 bits with no sign may
 be beyond 63 bits (<tt>top = 1ull &lt;&lt; 63</tt>).

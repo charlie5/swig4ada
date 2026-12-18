@@ -55,6 +55,8 @@ with
      layouts.Pk_holder,
      layouts.Ta_scoped,
      layouts.Eu_holds,
+     layouts.Eu_keeps,
+     layouts.Eu_shape,
      layouts.Eu_knows,
      layouts.Ua_holds,
      layouts.Ua_scoped,
@@ -1779,6 +1781,40 @@ begin
                                                                    "one with a member of an enumeration whose underlying type is known is a record still");
       Eu_holds.delete (the_Holds);
    end Classes_which_hold_an_Enumeration_of_no_known_Size;
+
+   --  An object of an enumeration whose size is not known is one which Ada does not reach: the type of Ada is of the
+   --  size of an 'int', and the enumeration of the size which the compiler gives it (a byte, here). A variable of it,
+   --  and what takes or returns a pointer or a reference to one, are left out, each with a warning which the case
+   --  expects, and a member which is a pointer to one only reserves its storage. A virtual function which returns or
+   --  takes one by value is called through its function of the wrapper, which converts the value. (Until 2026-12-18
+   --  each was bound, and a dispatching call passed the value as Ada has it.)
+   --
+   Objects_of_an_Enumeration_of_no_known_Size :
+   declare
+      use type interfaces.C.int;
+
+      the_Keeps : aliased  Eu_keeps.Item    := Eu_keeps.construct;
+      the_Shape : aliased  Eu_shape.Item;
+      the_Round : constant Eu_shape.Pointer := eu_new_round;
+   begin
+      check (    Eu_keeps.Item'Object_Size / 8 = Integer (eu_keeps_size) and eu_keeps_size = 24
+             and the_Keeps.n = 40,                                 "a class with a pointer to an enumeration whose size is not known is a record of the size which C++ gives it");
+      the_Keeps.n := 7;
+      check (    Eu_keeps.held (the_Keeps) = second
+             and Eu_keeps.number (the_Keeps, second) = 8,          "its functions which return and take the enumeration by value are called through the wrapper");
+
+      check (    Eu_shape.kind  (the_Shape'unchecked_Access) = first
+             and Eu_shape.weigh (the_Shape'unchecked_Access, second) = 11,
+                                                                   "a virtual function which returns or takes one by value is called through its function of the wrapper");
+      check (    Eu_shape.kind  (the_Round) = second
+             and Eu_shape.weigh (the_Round, second) = 21
+             and eu_kind_of (the_Round) = 1,                       "which makes the virtual call, so that an object of a derived class answers as its class has it");
+      check (    Eu_shape.sides (the_Shape'unchecked_Access) = 0
+             and Eu_shape.sides (the_Round) = 1,                   "and a virtual function which follows them is in its place of the vtable still");
+
+      Eu_shape.destruct_0 (the_Shape);
+      Eu_shape.delete     (the_Round);
+   end Objects_of_an_Enumeration_of_no_known_Size;
 
    finish;
 end Tester;

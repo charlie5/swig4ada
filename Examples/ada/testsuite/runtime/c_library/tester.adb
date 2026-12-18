@@ -52,6 +52,8 @@ with
      c_library.al_loose,
      c_library.am_eight,
      c_library.am_holds,
+     c_library.ek_points,
+     c_library.ek_steps,
      c_library.am_typed,
      c_library.am_inner,
      c_library.am_numbers,
@@ -2055,6 +2057,33 @@ begin
 
       interfaces.C.Strings.free (the_Text);
    end Pointers_to_atomic_Types;
+
+   --  An object of an enumeration whose size is not known is one which Ada does not reach: the type of Ada is of the
+   --  size of an 'int', and the enumeration of the size which the compiler gives it (a byte, here). A variable of it,
+   --  an array of them and what takes or returns a pointer to one are left out, each with a warning which the case
+   --  expects, and a member which is a pointer to one only reserves its storage. (Until 2026-12-18 each was bound,
+   --  and Ada read and wrote four bytes of it.)
+   --
+   Objects_of_an_Enumeration_of_no_known_Size :
+   declare
+      the_Points : aliased ek_points.Item;
+      the_Steps  : aliased ek_steps .Item;
+   begin
+      ek_now_is (ek_first);
+      check (ek_now = ek_first and ek_first = 12,                    "a value of an enumeration whose size is not known is taken and returned through the wrapper, which converts it");
+      ek_now_is (ek_second);
+      check (ek_now = ek_second,                                     "whichever of its values it is");
+
+      ek_points_fill (the_Points'unchecked_Access);
+      check (    ek_points.Item'Object_Size / 8 = Integer (ek_more_size_of (1)) and ek_more_size_of (1) = 24
+             and the_Points.n = 77,                                  "a structure with a pointer to one is a record of the size which C gives it, whose pointer only reserves its storage");
+      the_Points.n := 5;
+      check (ek_points_value (the_Points'unchecked_Access) = Character'Pos ('p') + 13 + 5,
+                                                                     "and C reads what Ada wrote into the member which follows the pointer");
+      the_Steps.n := 9;
+      check (    ek_steps.Item'Object_Size / 8 = Integer (ek_more_size_of (2)) and ek_more_size_of (2) = 24
+             and ek_steps_n (the_Steps'unchecked_Access) = 9,        "so is one with pointers to functions which are passed such an enumeration");
+   end Objects_of_an_Enumeration_of_no_known_Size;
 
    finish;
 end Tester;

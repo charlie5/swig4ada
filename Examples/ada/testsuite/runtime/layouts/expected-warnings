@@ -14,6 +14,7 @@ example.h:212: Warning 861: The member 'chain' of class 'Shelf' is a container o
 example.h:212: Warning 861: The member 'waiting' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'flags' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'items' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
+example.h:1477: Warning 861: The member 'where' of class 'Eu_keeps' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
 example.h:689: Warning 862: The member 't' of class 'Holding_taking' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:951: Warning 862: The member 'keyed' of class 'Key_alone' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:294: Warning 862: The member 'lock' of class 'Locked' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
@@ -48,7 +49,11 @@ example.h:223: Warning 861: Unable to bind the type 'std::unordered_set<(int)>',
 example.h:216: Warning 861: Unable to bind the type 'std::vector<(bool)>', which is not known.
 example.h:271: Warning 861: Unable to bind the type 'std::vector<(int)>', which is not known.
 example.h:214: Warning 861: Unable to bind the type 'std::vector<(p.Unshown)>', which is not known.
+example.h:1478: Warning 861: Unable to bind the variable 'shared', as it is of an enumeration whose size is not known.
 example.h:274: Warning 861: Unable to bind the function 'construct' of class 'Referring', as one of its types is not known.
+example.h:1485: Warning 861: Unable to bind the function 'construct' of class 'Eu_keeps', as its type 'Eu_hidden*' leads to an enumeration whose size is not known.
+example.h:1487: Warning 861: Unable to bind the function 'point_at' of class 'Eu_keeps', as its type 'Eu_hidden*' leads to an enumeration whose size is not known.
+example.h:1498: Warning 861: Unable to bind the virtual function 'reach' of class 'Eu_shape', as its type 'Eu_hidden*' leads to an enumeration whose size is not known. 'unbound_virtual_3' holds its place.
 example.i:1: Warning 862: The layout of class 'Sorted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Locked' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Keeping' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

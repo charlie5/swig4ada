@@ -1560,3 +1560,34 @@ static long         am_row_sum (_Atomic long values [3], int count)             
 static int          am_double  (_Atomic int* p)                                     { return 2 * *p; }
 static int          am_apply   (int (*step) (_Atomic int* p), _Atomic int* start)   { return step (start); }
 static _Atomic int* am_place   (int* unused)                                        { static _Atomic int counter = 40;   (void) unused;   return &counter; }
+
+
+/* An object of an enumeration whose size is not known is one which Ada does not reach: the type of Ada is of the size
+   of an 'int', and this enumeration is of one byte. A variable of it, an array of them and what takes or returns a
+   pointer to one are left out, each with a warning, and a member which is a pointer to one only reserves its storage.
+   A value which a function takes or returns is converted by the wrapper, as it was. (Until 2026-12-18 each was
+   bound, and Ada read and wrote four bytes of it.) */
+enum ek_opened  ek_current   = ek_second;
+ek_opened_t     ek_typed_now = ek_first;
+enum ek_opened  ek_row [3]   = { ek_first, ek_second, ek_first };
+enum ek_opened* ek_place     = &ek_current;
+
+typedef enum ek_opened* ek_pointer_t;
+typedef void          (*ek_step_t) (enum ek_opened* where);
+
+struct ek_points { char c;   enum ek_opened* p;   int n; };                                /* Of 24: a record, whose pointer is storage. */
+struct ek_steps  { void (*step) (enum ek_opened* where);   enum ek_opened (*give) (void);   int n; };     /* Of 24 likewise. */
+
+static void            ek_set          (enum ek_opened* where, enum ek_opened v)   { *where = v; }
+static enum ek_opened* ek_give_place   (void)                                      { return &ek_current; }
+static int             ek_row_sum      (const enum ek_opened values [], int count) { int sum = 0;   int i;   for (i = 0; i < count; i++) sum += values [i];   return sum; }
+static void            ek_by_typed     (ek_pointer_t where)                        { *where = ek_first; }
+static void            ek_walk         (ek_step_t step)                            { step (&ek_current); }
+static int             ek_ask          (enum ek_opened (*give) (void))             { return give (); }
+
+static enum ek_opened  ek_now          (void)                                      { return ek_current; }
+static void            ek_now_is       (enum ek_opened v)                          { ek_current = v; }
+static void            ek_points_fill  (struct ek_points* p)                       { p->c = 'p';   p->p = &ek_current;   p->n = 77; }
+static int             ek_points_value (const struct ek_points* p)                 { return p->c + *p->p + p->n; }
+static int             ek_steps_n      (const struct ek_steps* s)                  { return s->n; }
+static int             ek_more_size_of (int which)                                 { return which == 1 ? (int) sizeof (struct ek_points) : (int) sizeof (struct ek_steps); }

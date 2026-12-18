@@ -10,17 +10,32 @@ example.h:1523: Warning 862: The typedef 'Am_eight_t' is of an atomic structure 
 example.h:1526: Warning 862: The member 't' of class 'am_holds' is an atomic structure ('_Atomic'), which C aligns otherwise than the structure, so the layout of the class is not followed.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
+example.h:1578: Warning 861: The member 'p' of class 'ek_points' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
+example.h:1579: Warning 861: The member 'give' of class 'ek_steps' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
+example.h:1579: Warning 861: The member 'step' of class 'ek_steps' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
 example.h:1145: Warning 862: The member 'hidden' of class 'option_t' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:1167: Warning 862: The member 'hidden' of class 'plot_state' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:1168: Warning 862: The member 'hidden' of class 'plot_t' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:1144: Warning 862: The member 'hidden' of class 'scope_t' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:1256: Warning 861: Unable to bind the type '__builtin_va_list', which is not known.
 example.h:1257: Warning 861: Unable to bind the type '__int128', which is not known.
+example.h:1575: Warning 861: Unable to bind the type 'ek_pointer_t', which leads to an enumeration whose size is not known.
+example.h:1576: Warning 861: Unable to bind the type 'ek_step_t', which leads to an enumeration whose size is not known.
 example.h:1144: Warning 861: Unable to bind the type 'hidden_part', which is not known.
 example.h:905: Warning 861: Unable to bind the type 'unsigned __int128', which is not known.
 example.h:164: Warning 861: Unable to bind the type 'va_list', which is not known.
 example.h:1257: Warning 861: Unable to bind the type 'broad_t', which is not known.
 example.h:1256: Warning 861: Unable to bind the type 'own_list', which is not known.
+example.h:1573: Warning 861: Unable to bind the variable 'ek_place', as its type 'ek_opened*' leads to an enumeration whose size is not known.
+example.h:1572: Warning 861: Unable to bind the variable 'ek_row', as it is of an enumeration whose size is not known.
+example.h:1571: Warning 861: Unable to bind the variable 'ek_typed_now', as it is of an enumeration whose size is not known.
+example.h:1570: Warning 861: Unable to bind the variable 'ek_current', as it is of an enumeration whose size is not known.
+example.h:1586: Warning 861: Unable to bind the function 'ek_ask', as the type 'p.f(void).ek_opened' of its parameter 'give' leads to an enumeration whose size is not known.
+example.h:1585: Warning 861: Unable to bind the function 'ek_walk', as the type 'ek_step_t' of its parameter 'step' leads to an enumeration whose size is not known.
+example.h:1584: Warning 861: Unable to bind the function 'ek_by_typed', as the type 'ek_pointer_t' of its parameter 'where' leads to an enumeration whose size is not known.
+example.h:1583: Warning 861: Unable to bind the function 'ek_row_sum', as the type 'ek_opened*' of its parameter 'values' leads to an enumeration whose size is not known.
+example.h:1582: Warning 861: Unable to bind the function 'ek_give_place', as its result type 'ek_opened*' leads to an enumeration whose size is not known.
+example.h:1581: Warning 861: Unable to bind the function 'ek_set', as the type 'ek_opened*' of its parameter 'where' leads to an enumeration whose size is not known.
 example.h:1261: Warning 861: Unable to bind the function 'broad_twice', as its result type 'broad_t' is not known.
 example.h:1259: Warning 861: Unable to bind the function 'sum_own', as the type 'own_list' of its parameter 'list' is not known.
 example.h:905: Warning 861: Unable to bind the function 'kw_huge', as its result type 'unsigned __int128' is not known.
