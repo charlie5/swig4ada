@@ -3,6 +3,7 @@ with
      warnings.later_seed,
      warnings.later_fn_pointer,
      warnings.Meter,
+     warnings.Sampler,
      warnings.Gauged,
      interfaces.C,
      Checks;
@@ -62,6 +63,19 @@ begin
       check (later_by (the_Function, the_Seed'unchecked_Access, 3) = 19,
                                              "a function type is bound beside one which is left out for a type that is not known");
    end a_function_Type_beside_one_which_is_left_out;
+
+   --  'sampled', 'seeded', a constructor of 'Sampler' and its 'put' take a type which the tool is not shown: each is
+   --  left out, and so is its function of the wrapper file, which could not name the type. What is bound beside them
+   --  is called here. (Until 2026-12-18 the wrapper file of this case did not compile.)
+   --
+   beside_Functions_which_have_no_wrapper_Function :
+   declare
+      the_Sampler : constant Standard.warnings.Sampler.Item := Standard.warnings.Sampler.construct;
+   begin
+      check (unsampled (3) = 4,              "a function is bound beside two which are left out, with their wrapper functions");
+      check (Standard.warnings.Sampler.count (the_Sampler) = 2,
+                                             "and a constructor beside one which is left out, with its construction function");
+   end beside_Functions_which_have_no_wrapper_Function;
 
    finish;
 end Tester;

@@ -136,3 +136,33 @@ inline int       later_by      (later_fn* f, later_seed* seed, int by)   { retur
 #ifndef SWIG
 inline int later_plain (later_seed* seed, int by)   { return seed->seed * by; }
 #endif
+
+
+/* A function which is left out has no wrapper function, nor has a constructor which is left out a construction
+   function: each was written as the walk met its declaration, and nothing called it. (Until 2026-12-18 it stayed in
+   the wrapper file, which then did not compile where it could not name its types: a type of the namespace of the
+   library which the tool is not shown is written as the header writes it, 'sample_t', which names nothing outside
+   that namespace, and a type which is an array in truth was taken for a class which is passed by value. Found by
+   SoundTouch, MediaInfo, ZenLib and Tesseract, and by MPFR.) */
+
+namespace sound
+{
+#ifndef SWIG
+  typedef float sample_t;                                                   // A type of the namespace which the tool is not shown ...
+  typedef struct { int seed; } state_t [1];                                 // ... and one which is an array.
+#endif
+
+  inline int sampled   (const sample_t* samples, int count)   { return samples ? count : 0; }     // 861: left out, with its wrapper function.
+  inline int seeded    (state_t state, int by)                { return state [0].seed * by; }     // 861: likewise.
+  inline int unsampled (int count)                            { return count + 1; }
+
+  class Sampler {
+  public:
+    Sampler ()                : held (2) {}
+    Sampler (sample_t first)  : held ((int) first) {}                       // 861: left out, with its construction function.
+    int put   (const sample_t* samples, int count)            { held += count;  return samples ? held : 0; }     // 861.
+    int count () const                                        { return held; }
+  private:
+    int held;
+  };
+}

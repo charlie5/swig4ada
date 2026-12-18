@@ -23,6 +23,7 @@ grep -rn '<function or construct>' Doc/Ada/design
 - `constants-and-variables-3.md` — what follows that: a macro which is defined again, and the constant of its last definition; the macros of the platform, which `-platform-macros` defines; and the value of a constant, which is that of its macro at the end of the input.
 - `wrapper-and-library.md` — the `_wrap` file, exceptions, `std::string`, the `Lib/ada` files, typemaps.
 - `wrapper-and-library-2.md` — what follows it: the integer types of POSIX, which a file of the library declares, a list of arguments, the strings of UTF-16, the shared pointer, a function of the program in a `std::function`, and the type of an enumeration which has no tag.
+- `wrapper-and-library-3.md` — what follows it: a function which is left out has no function in the wrapper file.
 - `found-by-libraries-1.md` — LevelDB, pugixml, TagLib, jsoncpp.
 - `found-by-libraries-2.md` — yaml-cpp, tinyxml2.
 - `found-by-libraries-3.md` — Bullet, Assimp, RE2, Imath, FLAC++, SQLite.

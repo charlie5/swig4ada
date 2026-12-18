@@ -11,9 +11,13 @@ example.h:25: Warning 862: The member 'box' of class 'Keeper' has a type which i
 example.h:23: Warning 862: The member 'box' of class 'Owner' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:15: Warning 861: Unable to bind the type 'Box<(int)>', which is not known.
 example.h:88: Warning 861: Unable to bind the type 'off_t', which is not known. '%include <sys_types.i>' declares it.
+example.h:155: Warning 861: Unable to bind the type 'sample_t', which is not known.
+example.h:156: Warning 861: Unable to bind the type 'state_t', which is not known.
 example.h:127: Warning 861: Unable to bind the type 'unshown_state', which is not known.
 example.h:57: Warning 861: Unable to bind the type 'Scale', which is not known.
 example.h:88: Warning 861: Unable to bind the type 'place_t', which is not known.
+example.h:156: Warning 861: Unable to bind the function 'seeded', as the type 'state_t' of its parameter 'state' is not known.
+example.h:155: Warning 861: Unable to bind the function 'sampled', as the type 'sample_t*' of its parameter 'samples' is not known.
 example.h:91: Warning 861: Unable to bind the function 'place_ahead', as its result type 'off_t' is not known.
 example.h:90: Warning 861: Unable to bind the function 'place_after', as its result type 'place_t' is not known.
 example.h:76: Warning 861: Unable to bind the function 'sealed_sum', as the type 'Sealed' of its parameter 's' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
@@ -27,6 +31,8 @@ example.h:127: Warning 861: Unable to bind the array type 'seeded_fn*[]', as its
 example.h:127: Warning 861: Unable to bind the pointer type 'seeded_fn**', as the type it points to is not known.
 example.h:25: Warning 861: Unable to bind the function 'set_box' of class 'Keeper', as one of its types is not known.
 example.h:25: Warning 861: Unable to bind the function 'box' of class 'Keeper', as one of its types is not known.
+example.h:162: Warning 861: Unable to bind the function 'construct' of class 'Sampler', as one of its types is not known.
+example.h:163: Warning 861: Unable to bind the function 'put' of class 'Sampler', as one of its types is not known.
 example.h:132: Warning 861: Unable to bind the function 'seeded_by', as one of its types is not known.
 example.i:1: Warning 862: The layout of class 'Boxed' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Holder' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

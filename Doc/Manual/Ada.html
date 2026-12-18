@@ -2875,6 +2875,13 @@ bound.</td>
 </table>
 
 <p>
+What is left out of the binding is left out of the wrapper file too: a function which
+cannot be bound has no wrapper function, so the wrapper file compiles though a declaration
+names a type which the interface file does not show. To bind such a function, show SWIG
+the header which declares the type (<tt>%include</tt>), as the warning asks.
+</p>
+
+<p>
 The preprocessor of this build has one more, 207 (<tt>SWIGWARN_PP_MACRO_REDEFINED</tt>): a
 macro is defined again, otherwise than it was (see
 <a href="#Ada_variables">Variables and constants</a>).
