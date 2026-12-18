@@ -2494,6 +2494,8 @@ begin
       run ("standard_numbers");             -- The numbers of the C library which C++ names in 'std', and those of the size of an address, each taken and returned by value.
       run ("platform_macros",               -- A header which lays out its types by the macros of the platform, which the tool defines where it is asked to.
            Options => "-platform-macros -D__FLOAT_WORD_ORDER__=77");
+      run ("enumeration_libraries",         -- Constant references to enumerations, of modules which include the other libraries of enumerations.
+           Imported => "safe");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

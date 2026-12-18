@@ -995,6 +995,18 @@ int fixed_t;</tt>), with a pointer and an array type of its own.
 </p>
 
 <p>
+A function which takes an enumeration by a constant reference (<tt>const Colour &amp;same
+(const Colour &amp;c);</tt>) takes a pointer to it, as it does for a number, and the reference
+which such a function returns is a pointer too: <tt>same</tt> returns the address of the
+object which it was given.
+An interface file which includes one of the other libraries of enumerations
+(<tt>%include &lt;enumsimple.swg&gt;</tt>, <tt>enumtypesafe.swg</tt> or
+<tt>enumtypeunsafe.swg</tt>, which give another language another form of enumeration) is
+bound as one which includes none: an enumeration is an Ada enumeration type whichever is
+included, and is passed and returned as above.
+</p>
+
+<p>
 The values of an Ada enumeration type are stated in its specification, so SWIG must work
 each out. Where it cannot (a value which is the result of a function, which depends on
 the parameter of a template, or which names what the interface file does not show), the
