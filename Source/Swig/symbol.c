@@ -788,7 +788,8 @@ static void note_a_hidden_tag(Node *n, Node *c);
 static int is_what_hides_a_tag(Node *n) {
   String *kind = nodeType(n);
   return (Equal(kind, "cdecl") && !Equal(Getattr(n, "storage"), "typedef"))
-      || (Equal(kind, "template") && Equal(Getattr(n, "templatetype"), "cdecl"));
+      || (Equal(kind, "template") && Equal(Getattr(n, "templatetype"), "cdecl"))
+      || Equal(kind, "enumitem");	/* An enumerator ('struct thing' beside 'enum kinds { thing, other };'), since 2026-12-18. */
 }
 
 static int hides_a_tag(Node *n, Node *c) {
