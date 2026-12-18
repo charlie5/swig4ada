@@ -2,23 +2,23 @@ value.hpp: Warning 861: Unable to bind the copy constructor of class 'Exiv2::Val
 metadatum.hpp: Warning 861: Unable to bind the copy constructor of class 'Exiv2::Key', which is left to C++ and cannot be made, as the class holds what cannot be copied.
 metadatum.hpp: Warning 861: Unable to bind the copy constructor of class 'Exiv2::Metadatum', which is left to C++ and cannot be made, as the class holds what cannot be copied.
 value.hpp: Warning 861: The member 'value_' of class 'DataValue' is a container of the standard library of a type which is not known, so it only reserves its storage.
-error.hpp: Warning 862: The member 'os_' of class 'LogMsg' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 value.hpp: Warning 862: The member 'value_' of class 'LangAltValue' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+error.hpp: Warning 862: The member 'os_' of class 'LogMsg' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 types.hpp: Warning 861: Unable to bind the type 'Exiv2::DataBuf::const_iterator', which is not known.
-value.hpp: Warning 861: Unable to bind the type 'Exiv2::LangAltValue::ValueType', which is not known.
-xmp_exiv2.hpp: Warning 861: Unable to bind the type 'Exiv2::XmpData::iterator', which is not known.
-value.hpp: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
-exif.hpp: Warning 861: Unable to bind the type 'Exiv2::ExifData::iterator', which is not known.
-version.hpp: Warning 861: Unable to bind the type 'std::vector<(std::regex,std::allocator<(std::regex)>)>', which is not known.
-types.hpp: Warning 861: Unable to bind the type 'tm', which is not known.
+types.hpp: Warning 861: Unable to bind the type 'Exiv2::DataBuf::iterator', which is not known.
 value.hpp: Warning 861: Unable to bind the type 'Exiv2::DataValue::ValueType', which is not known.
+exif.hpp: Warning 861: Unable to bind the type 'Exiv2::ExifData::iterator', which is not known.
+iptc.hpp: Warning 861: Unable to bind the type 'Exiv2::IptcData::iterator', which is not known.
+value.hpp: Warning 861: Unable to bind the type 'Exiv2::LangAltValue::ValueType', which is not known.
+types.hpp: Warning 861: Unable to bind the type 'Exiv2::Slice<(p.Exiv2::byte)>', which is not known.
+xmp_exiv2.hpp: Warning 861: Unable to bind the type 'Exiv2::XmpData::iterator', which is not known.
+image.hpp: Warning 861: Unable to bind the type 'std::map<(int,std::string)>', which is not known.
 properties.hpp: Warning 861: Unable to bind the type 'std::mutex', which is not known.
 types.hpp: Warning 861: Unable to bind the type 'std::ostream', which is not known.
-types.hpp: Warning 861: Unable to bind the type 'Exiv2::Slice<(p.Exiv2::byte)>', which is not known.
-iptc.hpp: Warning 861: Unable to bind the type 'Exiv2::IptcData::iterator', which is not known.
 error.hpp: Warning 861: Unable to bind the type 'std::ostringstream', which is not known.
-image.hpp: Warning 861: Unable to bind the type 'std::map<(int,std::string)>', which is not known.
-types.hpp: Warning 861: Unable to bind the type 'Exiv2::DataBuf::iterator', which is not known.
+version.hpp: Warning 861: Unable to bind the type 'std::vector<(std::regex,std::allocator<(std::regex)>)>', which is not known.
+value.hpp: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
+types.hpp: Warning 861: Unable to bind the type 'tm', which is not known.
 properties.hpp: Warning 861: Unable to bind the variable 'mutex_', as its type 'std::mutex' is not known.
 version.hpp: Warning 861: Unable to bind the function 'dumpLibraryInfo', as the type 'std::ostream*' of its parameter 'os' is not known.
 types.hpp: Warning 861: Unable to bind the function 'exifTime', as the type 'tm*' of its parameter 'tm' is not known.

@@ -1,63 +1,63 @@
 InputSource.hh: Warning 863: Unable to evaluate the array dimension 'InputSource::buf_size' of 'buffer', whose length is taken to be unknown.
 QPDFObjGen.hh: Warning 862: The base class 'std::set<(QPDFObjGen)>' of class 'set' is not known, and is ignored. The layout of the record does not match that of the class.
-QPDFNameTreeObjectHelper.hh: Warning 862: The member 'ivalue' of class 'QPDFNameTreeObjectHelper_iterator' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-QPDFNumberTreeObjectHelper.hh: Warning 862: The member 'ivalue' of class 'QPDFNumberTreeObjectHelper_iterator' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+QUtil.hh: Warning 861: The member 'f' of class 'FileCloser' is a pointer to a type which is not known, so it only reserves its storage.
 QPDFObjectHandle.hh: Warning 862: The member 'ivalue' of class 'QPDFDictItems_iterator' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 QPDFObjectHandle.hh: Warning 862: The ignored member 'iter_storage' of class 'QPDFDictItems_iterator_Members' has a type which is not known, so its storage is left out. The layout of the record does not match that of the class.
-QUtil.hh: Warning 861: The member 'f' of class 'FileCloser' is a pointer to a type which is not known, so it only reserves its storage.
-QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(p.Pipeline).void)>', which is not known.
-QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(int,a().q(const).p.q(const).char).int)>', which is not known.
-Pl_DCT.hh: Warning 861: Unable to bind the type 'std::function<(f(p.jpeg_compress_struct).void)>', which is not known.
-QPDFNumberTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNumberTreeObjectHelper::iterator::value_type', which is not known.
-QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(int,a().p.char).int)>', which is not known.
-QUtil.hh: Warning 861: Unable to bind the type 'std::istream', which is not known.
-QPDF.hh: Warning 861: Unable to bind the type 'std::function<(f(r.QPDFObjectHandle).int)>', which is not known.
-QPDF.hh: Warning 861: Unable to bind the type 'std::map<(int,int,std::less<(int)>,std::allocator<(std::pair<(q(const).int,int)>)>)>', which is not known.
-QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNameTreeObjectHelper::iterator::reference', which is not known.
-JSON.hh: Warning 861: Unable to bind the type 'std::function<(f(JSON).void)>', which is not known.
-QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNameTreeObjectHelper::iterator::value_type', which is not known.
-QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNameTreeObjectHelper::iterator::pointer', which is not known.
-QPDFNumberTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNumberTreeObjectHelper::idx_map', which is not known.
-QUtil.hh: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
-QPDF.hh: Warning 861: Unable to bind the type 'QPDF::EncryptionData', which is not known.
-QPDFNumberTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNumberTreeObjectHelper::iterator::pointer', which is not known.
-JSON.hh: Warning 861: Unable to bind the type 'std::map<(std::string,JSON,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,JSON)>)>)>', which is not known.
-QPDFPageObjectHelper.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFAnnotationObjectHelper,std::allocator<(QPDFAnnotationObjectHelper)>)>', which is not known.
-QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'std::set<(std::string,std::less<(std::string)>,std::allocator<(std::string)>)>::iterator', which is not known.
-Pl_DCT.hh: Warning 861: Unable to bind the type 'jpeg_compress_struct', which is not known.
+QPDFNameTreeObjectHelper.hh: Warning 862: The member 'ivalue' of class 'QPDFNameTreeObjectHelper_iterator' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+QPDFNumberTreeObjectHelper.hh: Warning 862: The member 'ivalue' of class 'QPDFNumberTreeObjectHelper_iterator' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 FileInputSource.hh: Warning 861: Unable to bind the type 'FILE', which is not known.
-Buffer.hh: Warning 861: Unable to bind the type 'std::string_view', which is not known.
-QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'QPDFObjectHandle::QPDFDictItems::iterator::pointer', which is not known.
-QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'std::map<(std::string,std::map<(std::string,std::string,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::string)>)>)>,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::map<(std::string,std::string,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::string)>)>)>)>)>)>', which is not known.
-QPDFPageObjectHelper.hh: Warning 861: Unable to bind the type 'std::function<(f(r.QPDFObjectHandle,r.QPDFObjectHandle,r.q(const).std::string).void)>', which is not known.
-QPDFOutlineObjectHelper.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFOutlineObjectHelper,std::allocator<(QPDFOutlineObjectHelper)>)>', which is not known.
-QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'std::function<(f(p.Pipeline,bool,bool).bool)>', which is not known.
-QUtil.hh: Warning 861: Unable to bind the type 'std::vector<(int,std::allocator<(int)>)>', which is not known.
-QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'QPDFObjectHandle::QPDFDictItems::iterator::value_type', which is not known.
+Pl_DCT.hh: Warning 861: Unable to bind the type 'JDIMENSION', which is not known.
+Pl_DCT.hh: Warning 861: Unable to bind the type 'J_COLOR_SPACE', which is not known.
+QPDF.hh: Warning 861: Unable to bind the type 'QPDF::EncryptionData', which is not known.
+QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNameTreeObjectHelper::iterator::pointer', which is not known.
+QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNameTreeObjectHelper::iterator::reference', which is not known.
+QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNameTreeObjectHelper::iterator::value_type', which is not known.
+QPDFNumberTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNumberTreeObjectHelper::idx_map', which is not known.
+QPDFNumberTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNumberTreeObjectHelper::iterator::pointer', which is not known.
 QPDFNumberTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNumberTreeObjectHelper::iterator::reference', which is not known.
-QUtil.hh: Warning 861: Unable to bind the type 'time_t', which is not known. '%include <sys_types.i>' declares it.
+QPDFNumberTreeObjectHelper.hh: Warning 861: Unable to bind the type 'QPDFNumberTreeObjectHelper::iterator::value_type', which is not known.
+QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'QPDFObjectHandle::QPDFDictItems::iterator::pointer', which is not known.
+QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'QPDFObjectHandle::QPDFDictItems::iterator::reference', which is not known.
+QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'QPDFObjectHandle::QPDFDictItems::iterator::value_type', which is not known.
+Pl_DCT.hh: Warning 861: Unable to bind the type 'jpeg_compress_struct', which is not known.
 QPDF.hh: Warning 861: Unable to bind the type 'std::function<(f().std::shared_ptr<(QPDFStreamFilter)>)>', which is not known.
 qpdf-c.h: Warning 861: Unable to bind the type 'std::function<(f().void)>', which is not known.
-JSON.hh: Warning 861: Unable to bind the type 'std::function<(f(r.q(const).std::string,JSON).void)>', which is not known.
-QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(r.char).bool)>', which is not known.
-QPDF.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFExc,std::allocator<(QPDFExc)>)>', which is not known.
+JSON.hh: Warning 861: Unable to bind the type 'std::function<(f(JSON).void)>', which is not known.
 QPDFPageObjectHelper.hh: Warning 861: Unable to bind the type 'std::function<(f(QPDFObjectHandle).bool)>', which is not known.
-Pl_DCT.hh: Warning 861: Unable to bind the type 'JDIMENSION', which is not known.
-QPDFWriter.hh: Warning 861: Unable to bind the type 'std::map<(QPDFObjGen,QPDFXRefEntry,std::less<(QPDFObjGen)>,std::allocator<(std::pair<(q(const).QPDFObjGen,QPDFXRefEntry)>)>)>', which is not known.
-QPDFCryptoProvider.hh: Warning 861: Unable to bind the type 'std::map<(std::string,QPDFCryptoProvider::provider_fn,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,QPDFCryptoProvider::provider_fn)>)>)>', which is not known.
-QPDFJob.hh: Warning 861: Unable to bind the type 'std::function<(f(r.Pipeline,r.q(const).std::string).void)>', which is not known.
-QPDFAcroFormDocumentHelper.hh: Warning 861: Unable to bind the type 'std::set<(QPDFObjGen,std::less<(QPDFObjGen)>,std::allocator<(QPDFObjGen)>)>', which is not known.
-QPDF.hh: Warning 861: Unable to bind the type 'std::ostream', which is not known.
-JSON.hh: Warning 861: Unable to bind the type 'std::vector<(JSON,std::allocator<(JSON)>)>', which is not known.
-QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'QPDFObjectHandle::QPDFDictItems::iterator::reference', which is not known.
-Pl_DCT.hh: Warning 861: Unable to bind the type 'J_COLOR_SPACE', which is not known.
-QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'std::function<(f(r.q(const).QPDFObjectHandle).bool)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(int,a().p.char).int)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(int,a().q(const).p.q(const).char).int)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(p.Pipeline).void)>', which is not known.
+QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'std::function<(f(p.Pipeline,bool,bool).bool)>', which is not known.
+Pl_DCT.hh: Warning 861: Unable to bind the type 'std::function<(f(p.jpeg_compress_struct).void)>', which is not known.
 Pl_Flate.hh: Warning 861: Unable to bind the type 'std::function<(f(p.q(const).char,int).void)>', which is not known.
+QPDFJob.hh: Warning 861: Unable to bind the type 'std::function<(f(r.Pipeline,r.q(const).std::string).void)>', which is not known.
+QPDF.hh: Warning 861: Unable to bind the type 'std::function<(f(r.QPDFObjectHandle).int)>', which is not known.
+QPDFPageObjectHelper.hh: Warning 861: Unable to bind the type 'std::function<(f(r.QPDFObjectHandle,r.QPDFObjectHandle,r.q(const).std::string).void)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'std::function<(f(r.char).bool)>', which is not known.
+QPDFNameTreeObjectHelper.hh: Warning 861: Unable to bind the type 'std::function<(f(r.q(const).QPDFObjectHandle).bool)>', which is not known.
+JSON.hh: Warning 861: Unable to bind the type 'std::function<(f(r.q(const).std::string,JSON).void)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'std::istream', which is not known.
 QUtil.hh: Warning 861: Unable to bind the type 'std::list<(std::string)>', which is not known.
-QPDFAcroFormDocumentHelper.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFFormFieldObjectHelper,std::allocator<(QPDFFormFieldObjectHelper)>)>', which is not known.
+QPDFWriter.hh: Warning 861: Unable to bind the type 'std::map<(QPDFObjGen,QPDFXRefEntry,std::less<(QPDFObjGen)>,std::allocator<(std::pair<(q(const).QPDFObjGen,QPDFXRefEntry)>)>)>', which is not known.
+QPDF.hh: Warning 861: Unable to bind the type 'std::map<(int,int,std::less<(int)>,std::allocator<(std::pair<(q(const).int,int)>)>)>', which is not known.
+JSON.hh: Warning 861: Unable to bind the type 'std::map<(std::string,JSON,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,JSON)>)>)>', which is not known.
+QPDFCryptoProvider.hh: Warning 861: Unable to bind the type 'std::map<(std::string,QPDFCryptoProvider::provider_fn,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,QPDFCryptoProvider::provider_fn)>)>)>', which is not known.
 QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'std::map<(std::string,QPDFObjectHandle,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,QPDFObjectHandle)>)>)>', which is not known.
-QPDFFileSpecObjectHelper.hh: Warning 861: Unable to bind the type 'std::map<(std::string,std::string,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::string)>)>)>', which is not known.
+QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'std::map<(std::string,std::map<(std::string,std::string,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::string)>)>)>,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::map<(std::string,std::string,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::string)>)>)>)>)>)>', which is not known.
 QPDFEmbeddedFileDocumentHelper.hh: Warning 861: Unable to bind the type 'std::map<(std::string,std::shared_ptr<(QPDFFileSpecObjectHelper)>,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::shared_ptr<(QPDFFileSpecObjectHelper)>)>)>)>', which is not known.
+QPDFFileSpecObjectHelper.hh: Warning 861: Unable to bind the type 'std::map<(std::string,std::string,std::less<(std::string)>,std::allocator<(std::pair<(q(const).std::string,std::string)>)>)>', which is not known.
+QPDF.hh: Warning 861: Unable to bind the type 'std::ostream', which is not known.
+QPDFAcroFormDocumentHelper.hh: Warning 861: Unable to bind the type 'std::set<(QPDFObjGen,std::less<(QPDFObjGen)>,std::allocator<(QPDFObjGen)>)>', which is not known.
+QPDFObjectHandle.hh: Warning 861: Unable to bind the type 'std::set<(std::string,std::less<(std::string)>,std::allocator<(std::string)>)>::iterator', which is not known.
+Buffer.hh: Warning 861: Unable to bind the type 'std::string_view', which is not known.
+JSON.hh: Warning 861: Unable to bind the type 'std::vector<(JSON,std::allocator<(JSON)>)>', which is not known.
+QPDFPageObjectHelper.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFAnnotationObjectHelper,std::allocator<(QPDFAnnotationObjectHelper)>)>', which is not known.
+QPDF.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFExc,std::allocator<(QPDFExc)>)>', which is not known.
+QPDFAcroFormDocumentHelper.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFFormFieldObjectHelper,std::allocator<(QPDFFormFieldObjectHelper)>)>', which is not known.
+QPDFOutlineObjectHelper.hh: Warning 861: Unable to bind the type 'std::vector<(QPDFOutlineObjectHelper,std::allocator<(QPDFOutlineObjectHelper)>)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'std::vector<(int,std::allocator<(int)>)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
+QUtil.hh: Warning 861: Unable to bind the type 'time_t', which is not known. '%include <sys_types.i>' declares it.
 JSON.hh: Warning 861: Unable to bind the type 'Members', which is not known.
 qpdf-c.h: Warning 861: Unable to bind the function 'qpdf_c_wrap', as the type 'std::function<(f().void)>' of its parameter 'fn' is not known.
 qpdf-c.h: Warning 861: Unable to bind the function 'qpdf_c_get_qpdf', as the type 'std::shared_ptr<(QPDF)>*' of its parameter 'Result' is not known.

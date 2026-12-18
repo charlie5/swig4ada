@@ -3,8 +3,8 @@ example.h:82: Warning 863: Unable to evaluate the value 'INT_MAX' of the enumera
 example.h:904: Warning 861: Unable to bind the variable 'kw_per_thread', of which each thread has its own ('thread_local'): it has no one address which Ada can import.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
-example.h:164: Warning 861: Unable to bind the type 'va_list', which is not known.
 example.h:905: Warning 861: Unable to bind the type 'unsigned __int128', which is not known.
+example.h:164: Warning 861: Unable to bind the type 'va_list', which is not known.
 example.h:905: Warning 861: Unable to bind the function 'kw_huge', as its result type 'unsigned __int128' is not known.
 example.h:294: Warning 861: Unable to bind the function 'vault_copy', as its result type 'vault_s' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:164: Warning 861: Unable to bind the function 'sum_list', as the type 'va_list' of its parameter 'list' is not known.
