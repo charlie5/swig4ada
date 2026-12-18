@@ -1618,3 +1618,79 @@ static enum en_stage   en_stage_of  (const struct en_curtain* c)         { retur
 static enum en_ember   en_cooled    (enum en_ember e)                    { return e == en_ember ? en_ash : en_ember; }
 static int             en_pick      (enum en_picks p)                    { union en_both b;   b.i = 41;   return p == en_both ? b.i : -1; }
 static int             en_number    (int which)                          { return which == 1 ? (int) en_more_first : which == 2 ? (int) en_more_second : EN_COUNT; }
+
+
+/* A structure which ends in an array of no length ('double data [];', and 'data [0]') is checked against the compiler
+   as any other is: the array takes no room, and is placed as its element is aligned. (Until 2026-12-18 the tool did
+   not lay such a structure out, as its model did not tell the array from one whose length is not worked out: the
+   record was left to GNAT, and the wrapper held no check of it.) Where the record is given its places (a bit-field,
+   a packing), the array is given its own too, as GNAT does not place a member of no size where C has it. */
+struct fa_open   { int count;   double data []; };
+struct fa_zero   { int count;   double data [0]; };
+struct fa_text   { short length;   char text []; };
+struct fa_grid   { char c;   short rows [][4]; };
+struct fa_mid    { int n;   char pad [0];   long x; };                              /* One which is not the last member, as GCC allows. */
+struct fa_bits   { unsigned a : 3;   unsigned b : 7;   int values []; };
+#pragma pack (push, 1)
+struct fa_packet { unsigned char kind;   unsigned int length;   unsigned char payload []; };
+#pragma pack (pop)
+#pragma pack (push, 2)
+struct fa_two    { char c;   int n;   short values []; };
+#pragma pack (pop)
+
+static size_t fa_place (int which)
+{
+  switch (which)
+    {
+    case 1:  return offsetof (struct fa_open,   data);
+    case 2:  return offsetof (struct fa_zero,   data);
+    case 3:  return offsetof (struct fa_text,   text);
+    case 4:  return offsetof (struct fa_grid,   rows);
+    case 5:  return offsetof (struct fa_mid,    pad);
+    case 6:  return offsetof (struct fa_mid,    x);
+    case 7:  return offsetof (struct fa_bits,   values);
+    case 8:  return offsetof (struct fa_packet, payload);
+    default: return offsetof (struct fa_two,    values);
+    }
+}
+
+static size_t fa_size (int which)
+{
+  switch (which)
+    {
+    case 1:  return sizeof (struct fa_open);
+    case 2:  return sizeof (struct fa_zero);
+    case 3:  return sizeof (struct fa_text);
+    case 4:  return sizeof (struct fa_grid);
+    case 5:  return sizeof (struct fa_mid);
+    case 7:  return sizeof (struct fa_bits);
+    case 8:  return sizeof (struct fa_packet);
+    default: return sizeof (struct fa_two);
+    }
+}
+
+static struct fa_open*   fa_open_made    (int count)             { struct fa_open* o = (struct fa_open*) malloc (sizeof (struct fa_open) + count * sizeof (double));   int i;   o->count = count;   for (i = 0; i < count; i++) o->data [i] = 1.5 * (i + 1);   return o; }
+static struct fa_bits*   fa_bits_made    (int count)             { struct fa_bits* b = (struct fa_bits*) malloc (sizeof (struct fa_bits) + count * sizeof (int));   int i;   b->a = 5;   b->b = 100;   for (i = 0; i < count; i++) b->values [i] = 100 * (i + 1);   return b; }
+static struct fa_packet* fa_packet_made  (unsigned int length)   { struct fa_packet* p = (struct fa_packet*) malloc (sizeof (struct fa_packet) + length);   unsigned int i;   p->kind = 'k';   p->length = length;   for (i = 0; i < length; i++) p->payload [i] = (unsigned char) (i + 1);   return p; }
+static struct fa_two*    fa_two_made     (int n)                 { struct fa_two* t = (struct fa_two*) malloc (sizeof (struct fa_two) + n * sizeof (short));   int i;   t->c = 't';   t->n = n;   for (i = 0; i < n; i++) t->values [i] = (short) -(i + 1);   return t; }
+static void              fa_open_freed   (struct fa_open* o)     { free (o); }
+static void              fa_bits_freed   (struct fa_bits* b)     { free (b); }
+static void              fa_packet_freed (struct fa_packet* p)   { free (p); }
+static void              fa_two_freed    (struct fa_two* t)      { free (t); }
+
+
+/* An array of which a dimension is not worked out by the tool is of no known size, so the structure which holds one
+   is made by C alone, and Ada reaches its other members by functions. (Until 2026-12-18 such a member was an array
+   of no elements, in a record which was left to GNAT and which nothing checked: an object which Ada declared was
+   smaller than the structure, and a member after the array was not where C has it.) */
+struct fa_head   { int a;   int b; };
+#define FA_PAD (64 - sizeof (struct fa_head))
+struct fa_padded { int count;   char pad [FA_PAD];   int after; };
+typedef char fa_pad_t [FA_PAD];
+struct fa_typed  { int count;   fa_pad_t pad;   int after; };
+
+static void   fa_padded_fill (struct fa_padded* p)         { p->count = 3;   p->pad [FA_PAD - 1] = 'p';   p->after = 9; }
+static int    fa_padded_sum  (const struct fa_padded* p)   { return p->count + p->pad [FA_PAD - 1] + p->after; }
+static void   fa_typed_fill  (struct fa_typed* t)          { t->count = 4;   t->pad [FA_PAD - 1] = 't';   t->after = 11; }
+static int    fa_typed_sum   (const struct fa_typed* t)    { return t->count + t->pad [FA_PAD - 1] + t->after; }
+static size_t fa_more_size   (int which)                   { return which == 1 ? sizeof (struct fa_padded) : sizeof (struct fa_typed); }

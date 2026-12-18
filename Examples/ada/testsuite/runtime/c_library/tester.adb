@@ -151,6 +151,16 @@ with
      c_library.carrier,
      c_library.sized_reals,
      c_library.Pointers,
+     c_library.fa_open,
+     c_library.fa_zero,
+     c_library.fa_text,
+     c_library.fa_grid,
+     c_library.fa_mid,
+     c_library.fa_bits,
+     c_library.fa_packet,
+     c_library.fa_two,
+     c_library.fa_padded,
+     c_library.fa_typed,
 
      Callbacks,
 
@@ -2113,6 +2123,86 @@ begin
              and EN_COUNT                          =  2 and en_number (3) =  2,
                                                                      "and such an enumerator is the value which it was in what names it");
    end Enumerators_of_the_Name_of_a_Structure;
+
+
+   --  A structure which ends in an array of no length is laid out, and checked against the compiler by the wrapper:
+   --  its array takes no room, and is where C has it, in a record which is given its places too.
+   --
+   Arrays_of_no_Length :
+   declare
+      the_Open   : constant fa_open  .Pointer := fa_open_made   (3);
+      the_Bits   : constant fa_bits  .Pointer := fa_bits_made   (2);
+      the_Packet : constant fa_packet.Pointer := fa_packet_made (4);
+      the_Two    : constant fa_two   .Pointer := fa_two_made    (2);
+
+      the_Zero   : fa_zero.Item;
+      the_Text   : fa_text.Item;
+      the_Grid   : fa_grid.Item;
+      the_Mid    : fa_mid .Item;
+
+      the_Data    : swig.double_Array        (1 .. 3) with Import, Address => the_Open  .data   'Address;
+      the_Values  : swig.int_Array           (1 .. 2) with Import, Address => the_Bits  .values 'Address;
+      the_Payload : swig.unsigned_char_Array (1 .. 4) with Import, Address => the_Packet.payload'Address;
+      the_Shorts  : swig.short_Array         (1 .. 2) with Import, Address => the_Two   .values 'Address;
+   begin
+      check (    fa_place (1) = the_Open.data'Position   and fa_size (1) = fa_open.Item'Object_Size / 8
+             and fa_place (2) = the_Zero.data'Position   and fa_size (2) = fa_zero.Item'Object_Size / 8
+             and fa_place (3) = the_Text.text'Position   and fa_size (3) = fa_text.Item'Object_Size / 8
+             and fa_place (4) = the_Grid.rows'Position   and fa_size (4) = fa_grid.Item'Object_Size / 8,
+                                                                     "a structure which ends in an array of no length has that array where C has it, and is of the size of its structure");
+      check (    fa_place (5) = the_Mid.pad'Position
+             and fa_place (6) = the_Mid.x  'Position     and fa_size (5) = fa_mid.Item'Object_Size / 8,
+                                                                     "so has one whose array of no length is not its last member");
+      check (    the_Open.count = 3
+             and the_Data (1)   = 1.5
+             and the_Data (3)   = 4.5,                               "the elements which C has after such a structure are read at the place of its array");
+      check (    fa_place (7) = the_Bits.values'Position and fa_size (7) = fa_bits.Item'Object_Size / 8
+             and the_Bits.a = 5 and the_Bits.b = 100
+             and the_Values (1) = 100
+             and the_Values (2) = 200,                               "one with bit-fields, whose record is given its places, has its array where C has it");
+      check (    fa_place (8) = the_Packet.payload'Position and fa_size (8) = fa_packet.Item'Object_Size / 8
+             and the_Packet.kind    = Character'Pos ('k')
+             and the_Packet.length  = 4
+             and the_Payload (1)    = 1
+             and the_Payload (4)    = 4,                             "so has a packed one whose array is of bytes");
+      check (    fa_place (9) = the_Two.values'Position  and fa_size (9) = fa_two.Item'Object_Size / 8
+             and the_Two.c = 't' and the_Two.n = 2
+             and the_Shorts (1) = -1
+             and the_Shorts (2) = -2,                                "and one which is packed to two bytes, whose array is of numbers of two bytes");
+
+      fa_open_freed   (the_Open);
+      fa_bits_freed   (the_Bits);
+      fa_packet_freed (the_Packet);
+      fa_two_freed    (the_Two);
+   end Arrays_of_no_Length;
+
+
+   --  A structure with an array of which a dimension is not worked out is made by C alone: its size is not known.
+   --
+   Arrays_whose_Length_is_not_worked_out :
+   declare
+      the_Padded : constant fa_padded.Pointer := fa_padded.new_Item;
+      the_Typed  : constant fa_typed .Pointer := fa_typed .new_Item;
+   begin
+      fa_padded_fill (the_Padded);
+      fa_typed_fill  (the_Typed);
+
+      check (    fa_padded.count (the_Padded).all = 3
+             and fa_padded.after (the_Padded).all = 9
+             and fa_more_size (1)                 = 64,              "a structure with an array whose length is not worked out is made by C, and its other members are reached by functions, each where C has it");
+
+      fa_padded.after (the_Padded).all := 20;
+
+      check (fa_padded_sum (the_Padded) = 3 + Character'Pos ('p') + 20,
+                                                                     "what Ada writes of a member which follows such an array, C reads");
+      check (    fa_typed.count (the_Typed).all = 4
+             and fa_typed.after (the_Typed).all = 11
+             and fa_typed_sum (the_Typed)       = 4 + Character'Pos ('t') + 11
+             and fa_more_size (2)               = 64,                "so it is with one whose array is of a typedef of such a length");
+
+      fa_padded.delete (the_Padded);
+      fa_typed .delete (the_Typed);
+   end Arrays_whose_Length_is_not_worked_out;
 
    finish;
 end Tester;

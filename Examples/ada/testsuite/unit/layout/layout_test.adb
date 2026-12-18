@@ -480,8 +480,8 @@ begin
       the_Record : constant Records.view  := new_Record ("Shaped");
       the_Places :          component_Places (1 .. 4);
 
-      the_Vague  : constant Records.view  := new_Record ("Vague");     -- struct Vague { open o; };, of a typedef of no given length.
-      no_Places  :          component_Places (1 .. 1);
+      the_Vague  : constant Records.view  := new_Record ("Vague");     -- struct Vague { int n;  open o; };, of a typedef of no given length.
+      no_Places  :          component_Places (1 .. 2);
    begin
       add (the_Record, "c",    Char);
       add (the_Record, "t",    the_Triple);
@@ -494,8 +494,12 @@ begin
       check (the_Places (4).First = 352,                                      "and what follows them is in its place");
       check (Size = 384 and Alignment = 64,                                   "the structure has the size and alignment of C");
 
+      add (the_Vague, "n", Int);
       add (the_Vague, "o", the_Open);
-      check (not laid_Out (the_Vague, no_Places, Size, Alignment, data_Size), "a member of an array type of no given length has no size which is known");
+      check (    laid_Out (the_Vague, no_Places, Size, Alignment, data_Size)   -- Until 2026-12-18 its size was not known.
+             and no_Places (2).First = 64 and no_Places (2).Size = 0
+             and Size = 64 and Alignment = 64
+             and is_of_no_Length (the_Vague, 2),                              "a member of an array type of no given length takes no room, and is aligned as an element of it");
    end an_array_type_with_bounds_of_its_own;
 
    integers_of_the_size_of_an_Address :     -- struct { uintptr_t low : 4;  intptr_t mid : 5;  uintptr_t high : 40;  int after; }
@@ -616,6 +620,8 @@ begin
       the_Tabled8 : constant Records.view := new_Record ("Tabled8");      -- struct Tabled8 { virtual ~Tabled8 ();  int width; };, to eight.
       the_Open    : constant Records.view := new_Record ("Open");         -- struct Open   { char c;  int data []; };, to one.
       the_Text    : constant Records.view := new_Record ("Text");         -- struct Text   { char c;  char text []; };, to one.
+      the_Ends    : constant Records.view := new_Record ("Ends");         -- struct Ends   { int count;  double data []; };, which is not packed.
+      the_Even    : constant Records.view := new_Record ("Even");         -- struct Even   { char c;  int n;  int data []; };, to four.
 
       the_Places  : component_Places (1 .. 5);
    begin
@@ -763,6 +769,43 @@ begin
       the_Text.Packing_is (1);
 
       check (not needs_Layout (the_Text) and not is_Unsized (the_Text),       "one which ends in such an array of bytes is, as nothing of it is displaced");
+
+      --  An array of no length takes no room, and is placed as its element is aligned. (Until 2026-12-18 no structure
+      --  which ends in one was laid out, so the wrapper held no check of it.)
+      --
+      check (    laid_Out (the_Text, the_Places (1 .. 2), Size, Alignment, data_Size)
+             and the_Places (2).First = 8 and the_Places (2).Size = 0
+             and Size = 8 and Alignment = 8
+             and is_of_no_Length (the_Text, 2) and not is_of_no_Length (the_Text, 1),
+                                                                              "and it is laid out, its array taking no room after its last member");
+      check (    laid_Out (the_Open, the_Places (1 .. 2), Size, Alignment, data_Size)
+             and the_Places (2).First = 8 and the_Places (2).Size = 0
+             and Displacement (the_Open, 2) /= in_Place,                      "the array of numbers is known to be out of its alignment, where GNAT takes no clause of it");
+
+      add (the_Ends, "count", Int);
+      add (the_Ends, "data",  Arrays.new_Item (Module_p, +"double_array",
+                                               the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                               element_Type                     => Double).all'Access);
+      the_Ends.Components (2).array_Bounds.append (-1);
+
+      check (    laid_Out (the_Ends, the_Places (1 .. 2), Size, Alignment, data_Size)
+             and the_Places (2).First = 64 and the_Places (2).Size = 0
+             and Size = 64 and Alignment = 64,                                "a structure which is not packed and ends in such an array is aligned as the element of that is, and the array follows its padding");
+      check (not needs_Layout (the_Ends) and not is_Unsized (the_Ends),       "and is left to GNAT, which places it so");
+
+      add (the_Even, "c",    Char);
+      add (the_Even, "n",    Int);
+      add (the_Even, "data", Arrays.new_Item (Module_p, +"int_array",
+                                              the_array_dimension_upper_Bounds => [1 => Arrays.unConstrained],
+                                              element_Type                     => Int).all'Access);
+      the_Even.Components (3).array_Bounds.append (-1);
+      the_Even.Packing_is (4);
+
+      check (    laid_Out (the_Even, the_Places (1 .. 3), Size, Alignment, data_Size)
+             and the_Places (2).First = 32
+             and the_Places (3).First = 64 and the_Places (3).Size = 0
+             and Size = 64 and Alignment = 32
+             and not is_Unsized (the_Even),                                   "one whose packing leaves such an array in its alignment is of the size of its structure");
    end packed_classes;
 
    attributed_classes :     -- Classes whose layout an attribute states ('__attribute__ ((packed))', 'aligned (n)'), with the places of G++.

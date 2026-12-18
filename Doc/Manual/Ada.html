@@ -1300,6 +1300,20 @@ T __attribute__ ((aligned (16)));</tt>) is one which C alone makes.
 </p>
 
 <p>
+A structure which ends in an array of no length (<tt>struct Open { int count; double data
+[]; };</tt>, and <tt>data [0]</tt>) is a record whose last component is an array of no
+elements (<tt>data : aliased swig.double_Array (1 .. 0);</tt>): it takes no room, it is
+where C has the array, and the wrapper checks its place as it does that of any other
+member. The elements which C has after the structure are read at its address
+(<tt>the_Data : swig.double_Array (1 .. 3) with Import, Address =&gt;
+the_Open.data'Address;</tt>).
+An array whose length the tool does not work out (<tt>char pad [64 - sizeof (struct
+head)];</tt>, of which warning 863 tells) is of no known size, so a class with a member
+which is one, or which is of a typedef of one, is one which C++ alone makes, with a
+warning (862); the member itself is reached by no function.
+</p>
+
+<p>
 A structure which is declared and never defined is an opaque type, used through its
 pointer.
 So is one which is named by its keyword alone, as C takes that for its declaration: a
