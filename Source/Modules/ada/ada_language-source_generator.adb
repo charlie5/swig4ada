@@ -4547,6 +4547,21 @@ is
                return;
             end if;
 
+            --  A member of an enumeration whose size is not known (an attribute packs it and a literal of it is not
+            --  worked out, or the underlying type which it names is not known): its type of Ada is of the size of an
+            --  'int', so what a pointer to the member read, and wrote, would not be the member alone.
+            --
+            if the_Member.is_of_no_known_Size
+            then
+               if is_Said
+               then
+                  warn (not_Bound,   "The member '" & to_String (the_Name) & "' of class '" & class_Name (the_Record)
+                                   & "' is of an enumeration whose size is not known, so no function reaches it.");
+               end if;
+
+               return;
+            end if;
+
             declare
                the_Symbol   : constant String              :=   "ada_member_"
                                                               & to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))

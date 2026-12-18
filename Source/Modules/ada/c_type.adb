@@ -2078,6 +2078,38 @@ is
 
 
 
+   function size_is_not_Known (Self : access Item) return Boolean
+   is
+      Each : c_Type.view := c_Type.view (Self);
+   begin
+      for Depth in 1 .. 64     -- A typedef, or an array: each leads to what it is made of.
+      loop
+         if Each = null
+         then
+            return False;
+
+         elsif Each.my.c_type_Kind = Enum
+         then
+            return not Each.my.enum_Size_is_Known;
+
+         elsif Each.my.c_type_Kind = Typedef
+         then
+            Each := Each.my.base_Type;
+
+         elsif Each.my.c_type_Kind = array_Type
+         then
+            Each := Each.my.element_Type;
+
+         else
+            return False;
+         end if;
+      end loop;
+
+      return False;
+   end size_is_not_Known;
+
+
+
    function layout_is_not_Followed (Self : access Item) return Boolean
    is
    begin
@@ -2091,13 +2123,16 @@ is
          return True;
       end if;
 
-      --  A member of a type whose alignment a typedef states, and which is not worked out: where it is placed, and
-      --  so what follows it, is not known.
+      --  A member of a type whose alignment a typedef states, and which is not worked out, or of an enumeration whose
+      --  size is not known (an attribute packs it and a literal of it is not worked out, or the underlying type which
+      --  it names is not known): where it is placed, or what follows it, is not known. (Until 2026-12-18 such an
+      --  enumeration was laid out as an 'int', and the structure failed its check of layout.)
       --
       for i in 1 .. Self.my.component_Count
       loop
          if         Self.my.Components (i).my_Type /= null
-           and then Self.my.Components (i).my_Type.alignment_is_not_Known
+           and then (        Self.my.Components (i).my_Type.alignment_is_not_Known
+                     or else Self.my.Components (i).my_Type.size_is_not_Known)
          then
             return True;
          end if;

@@ -10335,6 +10335,9 @@ is
       the_ada_Variable.from_Wrapper      := the_c_Variable.from_Wrapper;
       the_ada_Variable.is_Labelled       := the_c_Variable.is_Labelled;
 
+      the_ada_Variable.is_of_no_known_Size :=          c_Type."/=" (the_c_Variable.my_Type, null)
+                                              and then the_c_Variable.my_Type.size_is_not_Known;
+
       the_ada_Variable.link_Symbol := (if the_c_Variable.link_Symbol /= "" then the_c_Variable.link_Symbol
                                                                            else the_c_Variable.Name);
 

@@ -305,7 +305,8 @@ is
    --
    --  Whether the size is as 'enum_Size' has it. It is not where the underlying type which the enumeration names is
    --  not known, or an attribute packs it and the value of a literal of it is not worked out: it is then taken to be
-   --  of the size of an 'int', with a warning, and nothing is worked out from that size.
+   --  of the size of an 'int', with a warning, and nothing is worked out from that size. A class with a member of
+   --  such an enumeration is one whose layout is not followed ('layout_is_not_Followed').
 
    procedure enum_is_Unsigned             (Self : access Item);
    function  enum_is_Unsigned             (Self : access Item) return Boolean;
@@ -493,6 +494,11 @@ is
    --  (short))));'), so that where a member of it is placed is not known. The function says it of a type which is
    --  such a typedef, a typedef of one or an array of one. A class with such a member is one whose layout is not
    --  followed.
+
+   function  size_is_not_Known                   (Self : access Item) return Boolean;
+   --
+   --  The type is an enumeration whose size is not known ('enum_Size_is_Known'), a typedef of one or an array of
+   --  them: an object of it is not of the size which the type of Ada has, so Ada may neither place it nor reach it.
 
    procedure layout_is_not_Followed              (Self : access Item);
    function  layout_is_not_Followed              (Self : access Item) return Boolean;
