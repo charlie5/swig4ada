@@ -1198,8 +1198,9 @@ int yylex(void) {
   int token = yylex_of_upstream();
   int before = swig4ada_last_token;
   swig4ada_last_token = token;
-  /* 'register' is told of where it is of a declaration, and not of a parameter. */
-  cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5
+  /* 'register' is told of where it is of a declaration, and not of a parameter. 'using' is told of as 'typedef'
+     is: an alias is a typedef, and an attribute of one states its alignment. */
+  cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF || token == USING) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5
 		    : (token == REGISTER && before != LPAREN && before != COMMA) ? 6 : 0);
   return token;
 }

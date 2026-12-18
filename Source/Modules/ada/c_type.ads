@@ -486,6 +486,14 @@ is
    --  The alignment which an attribute states of a class ('__attribute__ ((aligned (8)))', 'alignas (8)'), in bytes,
    --  or 0 where there is none: the class is aligned to that at least.
 
+   procedure alignment_is_not_Known              (Self : access Item);
+   function  alignment_is_not_Known              (Self : access Item) return Boolean;
+   --
+   --  A typedef states an alignment which is not worked out ('typedef long asked __attribute__ ((aligned (__alignof__
+   --  (short))));'), so that where a member of it is placed is not known. The function says it of a type which is
+   --  such a typedef, a typedef of one or an array of one. A class with such a member is one whose layout is not
+   --  followed.
+
    procedure layout_is_not_Followed              (Self : access Item);
    function  layout_is_not_Followed              (Self : access Item) return Boolean;
    --
@@ -573,6 +581,7 @@ private
          pointer_Form      :        c_Type.view;
          unshown_Template  :        an_unshown_Template := None;
          is_defined_Constant :      Boolean    := False;
+         alignment_is_not_Known :   Boolean    := False;     -- A typedef states one which is not worked out.
 
          case c_type_Kind is
             when array_Type =>

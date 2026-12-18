@@ -51,6 +51,7 @@ is
                                             array_Form             => null,
                                             unshown_Template       => None,
                                             is_defined_Constant    => False,
+                                            alignment_is_not_Known => False,
                                             pointer_Form           => null,
                                             pointee_Type      => base_Type,
                                             resolved_Type     => null));
@@ -84,6 +85,7 @@ is
                                             array_Form             => null,
                                             unshown_Template       => None,
                                             is_defined_Constant    => False,
+                                            alignment_is_not_Known => False,
                                             pointer_Form           => null,
                                             typedef_Alignment => 0,
                                             base_Type         => base_Type,
@@ -2028,6 +2030,46 @@ is
 
 
 
+   procedure alignment_is_not_Known (Self : access Item)
+   is
+   begin
+      Self.my.alignment_is_not_Known := True;
+   end alignment_is_not_Known;
+
+
+
+   function alignment_is_not_Known (Self : access Item) return Boolean
+   is
+      Each : c_Type.view := c_Type.view (Self);
+   begin
+      for Depth in 1 .. 64     -- A typedef of a typedef, or an array of one: each leads to what it is made of.
+      loop
+         if Each = null
+         then
+            return False;
+
+         elsif Each.my.alignment_is_not_Known
+         then
+            return True;
+
+         elsif Each.my.c_type_Kind = Typedef
+         then
+            Each := Each.my.base_Type;
+
+         elsif Each.my.c_type_Kind = array_Type
+         then
+            Each := Each.my.element_Type;
+
+         else
+            return False;
+         end if;
+      end loop;
+
+      return False;
+   end alignment_is_not_Known;
+
+
+
    procedure layout_is_not_Followed (Self : access Item)
    is
    begin
@@ -2039,7 +2081,29 @@ is
    function layout_is_not_Followed (Self : access Item) return Boolean
    is
    begin
-      return Self.my.c_type_Kind = c_Class and then Self.my.layout_is_not_Followed;
+      if Self.my.c_type_Kind /= c_Class
+      then
+         return False;
+      end if;
+
+      if Self.my.layout_is_not_Followed
+      then
+         return True;
+      end if;
+
+      --  A member of a type whose alignment a typedef states, and which is not worked out: where it is placed, and
+      --  so what follows it, is not known.
+      --
+      for i in 1 .. Self.my.component_Count
+      loop
+         if         Self.my.Components (i).my_Type /= null
+           and then Self.my.Components (i).my_Type.alignment_is_not_Known
+         then
+            return True;
+         end if;
+      end loop;
+
+      return False;
    end layout_is_not_Followed;
 
 

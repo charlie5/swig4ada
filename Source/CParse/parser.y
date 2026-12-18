@@ -313,7 +313,15 @@ void cparse_pragma(String *text) {
    which ('swig4ada_typedef_pending'), and the rule of a further declarator counts the names
    ('swig4ada_typedef_name'). They are kept ('swig4ada_typedef_own', 'swig4ada_typedef_all') until the action of
    the declaration takes them ('swig4ada_take_typedef_alignment'). (Until 2026-12-18 nothing was noted of one,
-   and a structure with a member of such a type failed its check of layout.) */
+   and a structure with a member of such a type failed its check of layout.)
+
+   The alignment of a typedef is the last which is stated of it ('aligned (4), aligned (2)' aligns it to 2, where
+   a class is aligned to the greatest), and may be no number ('aligned (sizeof (short))', 'aligned (two)'): such
+   a one is kept as -1, with what is written between its brackets ('..._as'), and the node is given that as
+   "ada:align_as", for the Ada module to work out. An alias of C++ is a typedef in this ('using loose = long
+   __attribute__ ((aligned (1)));'): the scanner tells of 'using' as it tells of 'typedef', and the rule of an
+   alias takes what was stated. (Until 2026-12-18 neither was read, and a structure with a member of such a type
+   failed its check of layout.) */
 #define SWIG4ADA_TYPEDEF_NAMES 16
 static int swig4ada_typedef_open = 0;
 static int swig4ada_typedef_depth = 0;
@@ -321,14 +329,25 @@ static int swig4ada_typedef_pending = 0;
 static int swig4ada_typedef_all = 0;
 static int swig4ada_typedef_own[SWIG4ADA_TYPEDEF_NAMES];
 static int swig4ada_typedef_name = 0;
+static String *swig4ada_typedef_pending_as = 0;
+static String *swig4ada_typedef_all_as = 0;
+static String *swig4ada_typedef_own_as[SWIG4ADA_TYPEDEF_NAMES];
+static String *swig4ada_last_aligned_as = 0;
 
 static void swig4ada_forget_typedef_alignment(void) {
   int i;
   swig4ada_typedef_pending = 0;
   swig4ada_typedef_all = 0;
   swig4ada_typedef_name = 0;
-  for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++)
+  Delete(swig4ada_typedef_pending_as);
+  swig4ada_typedef_pending_as = 0;
+  Delete(swig4ada_typedef_all_as);
+  swig4ada_typedef_all_as = 0;
+  for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++) {
     swig4ada_typedef_own[i] = 0;
+    Delete(swig4ada_typedef_own_as[i]);
+    swig4ada_typedef_own_as[i] = 0;
+  }
 }
 
 /* swig4ada: the name which '__asm__ ("...")' gives the linker for what is declared just ahead of it ('extern int v
@@ -463,7 +482,7 @@ static int swig4ada_leading_unfollowed = 0;
 static List *swig4ada_open_bodies = 0;
 
 void cparse_token_seen(int is_class_key) {
-  /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef', 4 is a semicolon, 5 a comma and 6 a 'register' which
+  /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef' or 'using', 4 is a semicolon, 5 a comma and 6 a 'register' which
      begins a declaration. In 'enum class E' the keyword of a class is of the enumeration. */
   int of_an_enum = is_class_key == 2 || (is_class_key == 1 && swig4ada_after_enum_key);
   int open_classes = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
@@ -483,12 +502,20 @@ void cparse_token_seen(int is_class_key) {
   if (swig4ada_typedef_pending) {
     /* The token after an attribute of a typedef: a comma or the semicolon, and it was of the name before it. */
     if (is_class_key == 4 || is_class_key == 5) {
-      if (swig4ada_typedef_name < SWIG4ADA_TYPEDEF_NAMES)
+      if (swig4ada_typedef_name < SWIG4ADA_TYPEDEF_NAMES) {
 	swig4ada_typedef_own[swig4ada_typedef_name] = swig4ada_typedef_pending;
+	Delete(swig4ada_typedef_own_as[swig4ada_typedef_name]);
+	swig4ada_typedef_own_as[swig4ada_typedef_name] = swig4ada_typedef_pending_as;
+      } else {
+	Delete(swig4ada_typedef_pending_as);
+      }
     } else {
       swig4ada_typedef_all = swig4ada_typedef_pending;
+      Delete(swig4ada_typedef_all_as);
+      swig4ada_typedef_all_as = swig4ada_typedef_pending_as;
     }
     swig4ada_typedef_pending = 0;
+    swig4ada_typedef_pending_as = 0;
   }
   if (is_class_key == 3) {
     swig4ada_typedef_open = 1;
@@ -540,6 +567,10 @@ void cparse_attribute(String *text, int is_alignas) {
   int packed = 0;
   int aligned = 0;
   int unfollowed = 0;
+  int last_aligned = 0;     /* The last alignment which is stated, which is that of a typedef: -1 where it is no number. */
+
+  Delete(swig4ada_last_aligned_as);
+  swig4ada_last_aligned_as = 0;
 
   if (is_alignas == 1) {
     /* '(16)', or '(double)'. */
@@ -593,9 +624,16 @@ void cparse_attribute(String *text, int is_alignas) {
               aligned = alignment;
             else if (alignment < 0)
               unfollowed = 1;
+            last_aligned = alignment < 0 ? -1 : alignment;
+            Delete(swig4ada_last_aligned_as);
+            swig4ada_last_aligned_as = alignment < 0 ? NewStringWithSize(open + 1, (int) (close - open - 1)) : 0;
             c = *close ? close + 1 : close;
-          } else if (aligned < 16) {
-            aligned = 16;     /* With no number: the greatest alignment which the target has for a type. */
+          } else {
+            if (aligned < 16)
+              aligned = 16;     /* With no number: the greatest alignment which the target has for a type. */
+            last_aligned = 16;
+            Delete(swig4ada_last_aligned_as);
+            swig4ada_last_aligned_as = 0;
           }
         } else if ((length == 9 && strncmp(word, "ms_struct", 9) == 0) || (length == 13 && strncmp(word, "__ms_struct__", 13) == 0)
                    || (length == 20 && strncmp(word, "scalar_storage_order", 20) == 0)
@@ -638,9 +676,12 @@ void cparse_attribute(String *text, int is_alignas) {
       swig4ada_leading_unfollowed = 1;
   } else if (swig4ada_typedef_open && is_alignas != 1
 	     && (swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0) == swig4ada_typedef_depth) {
-    /* Of a typedef, which GCC aligns as it says. That it is packed says nothing of a typedef. */
-    if (aligned)
-      swig4ada_typedef_pending = aligned;
+    /* Of a typedef, which GCC aligns as it says last. That it is packed says nothing of a typedef. */
+    if (last_aligned) {
+      swig4ada_typedef_pending = last_aligned;
+      Delete(swig4ada_typedef_pending_as);
+      swig4ada_typedef_pending_as = last_aligned < 0 ? Copy(swig4ada_last_aligned_as) : 0;
+    }
   } else if (swig4ada_open_bodies && Len(swig4ada_open_bodies)) {
     SetFlag(Getitem(swig4ada_open_bodies, Len(swig4ada_open_bodies) - 1), "ada:unfollowed");
   }
@@ -668,10 +709,14 @@ static void swig4ada_take_typedef_alignment(Node *first, String *storage) {
     int name = 0;
     for (each = first; each; each = nextSibling(each), name++) {
       int own = name < SWIG4ADA_TYPEDEF_NAMES ? swig4ada_typedef_own[name] : 0;
-      if (own)
+      if (own > 0)
 	SetInt(each, "ada:align", own);
-      else if (swig4ada_typedef_all)
+      else if (own < 0)
+	Setattr(each, "ada:align_as", swig4ada_typedef_own_as[name]);     /* No number: the Ada module works it out. */
+      else if (swig4ada_typedef_all > 0)
 	SetInt(each, "ada:align", swig4ada_typedef_all);
+      else if (swig4ada_typedef_all < 0)
+	Setattr(each, "ada:align_as", swig4ada_typedef_all_as);
     }
   }
   swig4ada_forget_typedef_alignment();
@@ -4460,6 +4505,7 @@ c_declaration   : c_decl {
 		  }
 		  Setattr($$,"decl",$plain_declarator.type);
 		  SetFlag($$,"typealias");
+		  swig4ada_take_typedef_alignment($$, Getattr($$,"storage"));     /* swig4ada: what an attribute of the alias states. */
 		  add_symbols($$);
 		}
                 | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL type plain_declarator SEMI {

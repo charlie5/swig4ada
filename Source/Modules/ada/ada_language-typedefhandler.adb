@@ -152,14 +152,67 @@ is
    --  its subtype by it. (Until 2026-12-18 nothing of it was read, and a structure with such a member failed its
    --  check of layout.)
    --
+   --  One which is no number ('aligned (sizeof (short))', 'aligned (two)') is handed on as it is written
+   --  ("ada:align_as"), and is worked out here, as the length of an array is. Where it is not (a call, '__alignof__',
+   --  a name which is not known), or is no power of two, the type says that its alignment is not known, and a class
+   --  with a member of it is one whose layout is not followed. (Until 2026-12-18 such a one was not read either.)
+   --
    is
-      Stated : constant String := Attribute (the_Node, "ada:align");
+      Stated  : constant String := Attribute (the_Node, "ada:align");
+      Written : constant String := Attribute (the_Node, "ada:align_as");
+
+      function worked_Out return Natural
+      --
+      --  The alignment which is written, or nought where it is not worked out or is none which a type can have.
+      --
+      is
+      begin
+         declare
+            the_Value : constant long_long_Integer := Value (integer_Value_of (Self, Written));
+         begin
+            for Each in 0 .. 12     -- A power of two, up to 4,096: what the parser takes of a number.
+            loop
+               if the_Value = 2 ** Each
+               then
+                  return 2 ** Each;
+               end if;
+            end loop;
+
+            return 0;
+         end;
+
+      exception
+         when Constraint_Error =>
+            return 0;
+      end worked_Out;
+
    begin
-      if         Stated /= ""
-        and then not was_Known
-        and then Self.swig_type_Map_of_c_type.contains (known_Name)
+      if        was_Known
+        or else not Self.swig_type_Map_of_c_type.contains (known_Name)
+      then
+         return;
+      end if;
+
+      if Stated /= ""
       then
          Self.swig_type_Map_of_c_type.Element (known_Name).typedef_Alignment_is (Natural'Value (Stated));
+
+      elsif Written /= ""
+      then
+         declare
+            the_Alignment : constant Natural := worked_Out;
+         begin
+            if the_Alignment /= 0
+            then
+               Self.swig_type_Map_of_c_type.Element (known_Name).typedef_Alignment_is (the_Alignment);
+            else
+               Self.swig_type_Map_of_c_type.Element (known_Name).alignment_is_not_Known;
+
+               warn (Layout,   "The alignment which an attribute states of the typedef '" & String'(+the_doh_type_Name)
+                             & "' (" & ada.Strings.fixed.Trim (Written, ada.Strings.Both)
+                             & ") is not worked out, so the layout of a class with a member of it is not followed.");
+            end if;
+         end;
       end if;
    end note_the_Alignment_which_it_states;
 
