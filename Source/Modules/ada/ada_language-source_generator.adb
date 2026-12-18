@@ -3892,9 +3892,13 @@ is
                   end link_Symbol;
 
                begin
+                  --  A label of '__asm__' is the name which the linker has, which is given as it is written
+                  --  ('Link_Name'): a name of C is that less whatever the target puts ahead of one.
+                  --
                   append (spec_Source_private,   NL & "   pragma import (" & import_Convention & ", "
                                                & variable_Names.Element (Key_of (the_Variable))
-                                               & ", """ & link_Symbol & """);");
+                                               & (if the_Variable.is_Labelled then ", Link_Name => """ else ", """)
+                                               & link_Symbol & """);");
                end emit_import_Pragma;
             end if;
          end;

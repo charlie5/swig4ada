@@ -330,6 +330,75 @@ static void swig4ada_forget_typedef_alignment(void) {
   for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++)
     swig4ada_typedef_own[i] = 0;
 }
+
+/* swig4ada: the name which '__asm__ ("...")' gives the linker for what is declared just ahead of it ('extern int v
+   __asm__ ("v_real");'), which the scanner passes over. It is kept for the name which it follows, as the alignment
+   of a typedef is ('swig4ada_asm_name' counts the names of a declaration, from its commas, and begins anew at a
+   semicolon), until the action of the declaration, or that of the names which follow the body of a class or of an
+   enumeration, gives it to the node of that name ("ada:asm"): the Ada module imports a variable by it. One which
+   the action of its own declaration did not take is given to no later one: 'swig4ada_asm_ended' is 1 once the
+   semicolon of its declaration is read, and 2 once a token follows that. (The semicolons are not counted, as a
+   token which follows a word that the scanner passes over is told of twice.) (Until 2026-12-18 nothing was noted
+   of one, a variable was imported by its own name, and a program which named it did not link.)
+
+   The label of a variable which is kept in a register ('register long held __asm__ ("r12");', which GCC allows of
+   a variable of the program) names the register, and such a variable has no symbol and no address. The grammar
+   drops the word, so the scanner tells of one which begins a declaration ('swig4ada_register_seen': 1 from the
+   word, 2 once the semicolon of its declaration is read, and 0 again at the token after that), and each name of
+   that declaration is flagged "ada:register" in place of being given a label: the Ada module leaves it out. */
+static String *swig4ada_asm_own[SWIG4ADA_TYPEDEF_NAMES];
+static int swig4ada_asm_name = 0;
+static int swig4ada_asm_ended = 0;
+static int swig4ada_register_seen = 0;
+
+static void swig4ada_forget_asm_labels(void) {
+  int i;
+  for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++) {
+    if (swig4ada_asm_own[i])
+      Delete(swig4ada_asm_own[i]);
+    swig4ada_asm_own[i] = 0;
+  }
+  swig4ada_asm_ended = 0;
+}
+
+void cparse_asm_label(String *text) {
+  /* '("v_real")', or '("_" "v_real")': the strings between the brackets, joined. */
+  const char *c = Char(text);
+  String *label = NewStringEmpty();
+  int within = 0;
+  for (; *c; c++) {
+    if (*c == '"') {
+      within = !within;
+    } else if (within) {
+      if (*c == '\\' && c[1])
+	c++;
+      Putc(*c, label);
+    }
+  }
+  if (swig4ada_asm_ended)
+    swig4ada_forget_asm_labels();     /* What was kept is of a declaration which has ended. */
+  if (Len(label) && swig4ada_asm_name < SWIG4ADA_TYPEDEF_NAMES) {
+    if (swig4ada_asm_own[swig4ada_asm_name])
+      Delete(swig4ada_asm_own[swig4ada_asm_name]);
+    swig4ada_asm_own[swig4ada_asm_name] = label;
+  } else {
+    Delete(label);
+  }
+}
+
+/* Called by the action of a declaration: each name which it declares takes the label which followed it. */
+static void swig4ada_take_asm_labels(Node *first) {
+  Node *each;
+  int name = 0;
+  for (each = first; each; each = nextSibling(each), name++) {
+    if (swig4ada_register_seen)
+      SetFlag(each, "ada:register");
+    else if (swig4ada_asm_ended <= 1 && name < SWIG4ADA_TYPEDEF_NAMES && swig4ada_asm_own[name])
+      Setattr(each, "ada:asm", swig4ada_asm_own[name]);
+  }
+  swig4ada_forget_asm_labels();
+  swig4ada_register_seen = 0;
+}
 static Node *swig4ada_closed_class = 0;
 static int swig4ada_closed_enum = 0;
 
@@ -394,10 +463,23 @@ static int swig4ada_leading_unfollowed = 0;
 static List *swig4ada_open_bodies = 0;
 
 void cparse_token_seen(int is_class_key) {
-  /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef', 4 is a semicolon and 5 a comma. In 'enum class E' the
-     keyword of a class is of the enumeration. */
+  /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef', 4 is a semicolon, 5 a comma and 6 a 'register' which
+     begins a declaration. In 'enum class E' the keyword of a class is of the enumeration. */
   int of_an_enum = is_class_key == 2 || (is_class_key == 1 && swig4ada_after_enum_key);
   int open_classes = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+  if (is_class_key == 4) {
+    if (swig4ada_asm_ended == 0)
+      swig4ada_asm_ended = 1;     /* See 'cparse_asm_label'. */
+    swig4ada_asm_name = 0;
+  } else if (swig4ada_asm_ended == 1) {
+    swig4ada_asm_ended = 2;
+  }
+  if (is_class_key == 6)
+    swig4ada_register_seen = 1;     /* See 'cparse_asm_label'. */
+  else if (is_class_key == 4)
+    swig4ada_register_seen = swig4ada_register_seen ? 2 : 0;
+  else if (swig4ada_register_seen == 2)
+    swig4ada_register_seen = 0;
   if (swig4ada_typedef_pending) {
     /* The token after an attribute of a typedef: a comma or the semicolon, and it was of the name before it. */
     if (is_class_key == 4 || is_class_key == 5) {
@@ -4493,6 +4575,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl($$));
               /* C++20 abbreviated function template: any parm typed 'auto' becomes an invented type template parameter. */
               if ($$) promote_abbreviated_template($$);
+	      swig4ada_take_asm_labels($$);     /* swig4ada */
 	      swig4ada_take_typedef_alignment($$, $storage_class);     /* swig4ada */
 	      Delete($storage_class);
            }
@@ -4893,6 +4976,7 @@ c_decl_tail    : SEMI {
                }
                | COMMA {
 		 swig4ada_typedef_name++;     /* swig4ada: a further name of the declaration (see 'cparse_attribute'). */
+		 swig4ada_asm_name++;         /* swig4ada: and see 'cparse_asm_label'. */
 	       } declarator cpp_const initializer c_decl_tail[in] {
 		 $$ = new_node("cdecl");
 		 if ($cpp_const.qualifier) SwigType_push($declarator.type,$cpp_const.qualifier);
@@ -5236,7 +5320,9 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened 
 		     Delete(cty);
 		     p = nextSibling(p);
 		   }
+		   swig4ada_take_asm_labels(n);     /* swig4ada */
 		 } else {
+		   swig4ada_take_asm_labels(n);     /* swig4ada */
 		   if (Len(scanner_ccode)) {
 		     String *code = Copy(scanner_ccode);
 		     Setattr(n,"code",code);
@@ -5897,6 +5983,7 @@ cpp_opt_declarators :  SEMI { $$ = 0; }
                         Setattr($$,"decl",$declarator.type);
                         Setattr($$,"parms",$declarator.parms);
 			set_nextSibling($$, $c_decl_tail);
+			swig4ada_take_asm_labels($$);     /* swig4ada */
                     }
                     ;
 /* ------------------------------------------------------------

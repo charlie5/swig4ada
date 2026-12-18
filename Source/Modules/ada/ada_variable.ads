@@ -36,6 +36,7 @@ is
          is_null_Pointer : Boolean := False; -- A constant pointer which is null, which is written as its type has it (see 'null_of').
          from_Wrapper    : Boolean := False; -- A constant which the wrapper defines, which is imported (see 'c_Variable').
          link_Symbol : unbounded_String;     -- The C++ symbol of a variable which is declared in a namespace.
+         is_Labelled : Boolean := False;     -- Its symbol is the name which '__asm__' gives the linker (see 'c_Variable').
          cpp_Name    : unbounded_String;     -- Its name as C++ has it, with its namespaces, by which two of one name are told apart.
          is_raw_Storage : Boolean := False;  -- A record component which only reserves the storage of its type.
          storage_of     : unbounded_String;  -- The name which the member had, where its component is named as storage ('<name>_storage').

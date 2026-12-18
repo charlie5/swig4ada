@@ -21,6 +21,7 @@ is
                    is_null_Pointer  => False,
                    from_Wrapper     => False,
                    link_Symbol      => <>,
+                   is_Labelled      => False,
                    cpp_Name         => <>,
                    owner_Class      => null,
                    is_anonymous_Bits => False,

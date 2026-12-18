@@ -1112,8 +1112,14 @@ static int swig4ada_keyword(const char *word) {
     if (strcmp(word, "__thread") == 0)
       return THREAD_LOCAL;
     if (strcmp(word, "__asm") == 0 || strcmp(word, "__asm__") == 0) {
-      /* The name which the linker is given: a function is called through the wrapper, which has it from the header. */
-      Delete(swig4ada_bracketed());
+      /* The name which the linker is given: a function is called through the wrapper, which has it from the header.
+         One which follows a declarator is noted for what that declares, as the Ada module imports a variable by its
+         symbol; one which stands alone is a statement of the assembler. */
+      if ((text = swig4ada_bracketed())) {
+        if (swig4ada_last_token == ID || swig4ada_last_token == RPAREN || swig4ada_last_token == RBRACKET)
+          cparse_asm_label(text);
+        Delete(text);
+      }
       return -1;
     }
     if (strcmp(word, "__attribute") == 0 || strcmp(word, "__attribute__") == 0) {
@@ -1190,8 +1196,11 @@ static int yylex_of_upstream(void);
    'cparse_attribute' of 'parser.y'). */
 int yylex(void) {
   int token = yylex_of_upstream();
+  int before = swig4ada_last_token;
   swig4ada_last_token = token;
-  cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5 : 0);
+  /* 'register' is told of where it is of a declaration, and not of a parameter. */
+  cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5
+		    : (token == REGISTER && before != LPAREN && before != COMMA) ? 6 : 0);
   return token;
 }
 

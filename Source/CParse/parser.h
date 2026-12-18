@@ -203,7 +203,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 2589 "CParse/parser.y"
+#line 2671 "CParse/parser.y"
 
   const char  *id;
   List  *bases;

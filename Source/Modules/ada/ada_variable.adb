@@ -23,6 +23,7 @@ is
                     is_null_Pointer => False,
                     from_Wrapper    => False,
                     link_Symbol => <>,
+                    is_Labelled => False,
                     cpp_Name    => <>,
                     is_raw_Storage => False,
                     storage_of     => <>,

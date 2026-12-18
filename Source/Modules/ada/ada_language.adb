@@ -1387,6 +1387,19 @@ is
             return SWIG_OK;
          end if;
 
+         --  A variable which is kept in a register ('register long held __asm__ ("r12");', which GCC allows of a
+         --  variable of the program) has no address at all: the label which it must have names the register, and
+         --  is no symbol. The core drops the word, so the parser notes it on the node ("ada:register"). (Until
+         --  2026-12-18 it was imported by its name, which no object has.)
+         --
+         if get_Attribute (the_Node, "ada:register") /= null
+         then
+            warn (not_Bound,   "Unable to bind the variable '" & to_String (the_Name)
+                             & "', which is kept in a register ('register'): it has no address which Ada can import.");
+            unindent_Log;
+            return SWIG_OK;
+         end if;
+
          if Self.in_cpp_Mode
          then
             --  A variable which is 'static', or constant and not 'extern', has no symbol outside its own file,
@@ -1494,6 +1507,21 @@ is
          elsif full_Name /= to_String (the_Name)
          then
             new_Variable.link_Symbol := +full_Name;
+         end if;
+
+         --  A variable which '__asm__' gives a label ('extern int v __asm__ ("v_real");') has that label for its
+         --  symbol, as it is written, which the parser notes on its node ("ada:asm"): where it is imported by a
+         --  symbol of its own, it is imported by that. (Until 2026-12-18 the label was passed over, the variable was
+         --  imported by its name, and a program which named it did not link. A function is called through the
+         --  wrapper, which has the label from the header.)
+         --
+         if         Attribute (the_Node, "ada:asm") /= ""
+           and then not has_a_Value
+           and then not has_it_from_the_Wrapper
+           and then not has_no_Symbol
+         then
+            new_Variable.link_Symbol := +Attribute (the_Node, "ada:asm");
+            new_Variable.is_Labelled := True;
          end if;
 
          --  A variable of C++ which is declared with no 'extern' is its own definition, and where it is 'inline'
@@ -3737,6 +3765,12 @@ is
 
                   new_Variable.link_Symbol := +its_Symbol;
                end;
+
+            elsif Attribute (the_Node, "ada:asm") /= ""
+            then   -- A member which '__asm__' gives a label has that for its symbol, as it is written (see 'globalVariableHandler').
+               new_Variable.link_Symbol := +Attribute (the_Node, "ada:asm");
+               new_Variable.is_Labelled := True;
+               by_its_own_Symbol        := True;
 
             elsif the_Symbol = ""
             then
@@ -10299,6 +10333,7 @@ is
       end if;
       the_ada_Variable.cpp_Name          := the_c_Variable.cpp_Name;
       the_ada_Variable.from_Wrapper      := the_c_Variable.from_Wrapper;
+      the_ada_Variable.is_Labelled       := the_c_Variable.is_Labelled;
 
       the_ada_Variable.link_Symbol := (if the_c_Variable.link_Symbol /= "" then the_c_Variable.link_Symbol
                                                                            else the_c_Variable.Name);
