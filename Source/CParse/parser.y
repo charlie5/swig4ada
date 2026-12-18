@@ -332,6 +332,59 @@ static void swig4ada_forget_typedef_alignment(void) {
 }
 static Node *swig4ada_closed_class = 0;
 static int swig4ada_closed_enum = 0;
+
+/* swig4ada: a '#define' which stands within the braces of an enumeration. The preprocessor hands it on where it
+   stands, as a '%constant'. Upstream takes one which stands between two enumerators, and drops its node, with
+   nothing said, though its symbol is entered: the constant is lost, and an enumerator of its name would clash with
+   it. One which stands between the '=' and the value of an enumerator was a syntax error, which ended the run:
+
+     enum { FP_NAN =
+     # define FP_NAN 0
+       FP_NAN, ... };          (of the C library's <math.h>, and so its <fenv.h>)
+
+   So a constant which is met while the braces of an enumeration are open ('swig4ada_in_enum_body', set by the rule
+   'enum_opened' and taken back by 'enum_closed') is given no symbol, and is kept until the enumeration is read
+   ('swig4ada_add_constant'). One which has the name of an enumerator of it is then dropped, as the enumerator is
+   that constant; any other is handed on after the enumeration, in the scope which the enumeration is declared in
+   ('swig4ada_take_enum_body_constants'). */
+static int   swig4ada_in_enum_body = 0;
+static List *swig4ada_enum_body_constants = 0;
+
+static void add_symbols(Node *n);
+
+static void swig4ada_add_constant(Node *n) {
+  if (swig4ada_in_enum_body) {
+    if (!swig4ada_enum_body_constants)
+      swig4ada_enum_body_constants = NewList();
+    Append(swig4ada_enum_body_constants, n);
+  } else {
+    add_symbols(n);
+  }
+}
+
+static void swig4ada_take_enum_body_constants(Node *n, Node *enumlist) {
+  Node *last = n;
+  int i;
+  if (!swig4ada_enum_body_constants)
+    return;
+  while (nextSibling(last))
+    last = nextSibling(last);
+  for (i = 0; i < Len(swig4ada_enum_body_constants); i++) {
+    Node *constant = Getitem(swig4ada_enum_body_constants, i);
+    String *name = Getattr(constant, "name");
+    Node *enumerator = enumlist;
+    while (enumerator && !Equal(Getattr(enumerator, "name"), name))
+      enumerator = nextSibling(enumerator);
+    if (!enumerator) {
+      add_symbols(constant);
+      set_nextSibling(last, constant);
+      set_previousSibling(constant, last);
+      last = constant;
+    }
+  }
+  Delete(swig4ada_enum_body_constants);
+  swig4ada_enum_body_constants = 0;
+}
 static int swig4ada_after_enum_key = 0;
 static int swig4ada_enum_packed = 0;
 static int swig4ada_after_class_key = 0;
@@ -3173,7 +3226,7 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		   SetFlag($$, "feature:immutable");
 		   SetFlag($$, "typefromvalue");     /* swig4ada: the type is the one which the core makes of the value (a '#define', or a
 						        '%constant' with no type), which need not be the type which C gives the value. */
-		   add_symbols($$);
+		   swig4ada_add_constant($$);     /* swig4ada: 'add_symbols', but within the braces of an enumeration. */
 		   Delete(type);
 		 } else {
 		   Swig_warning(WARN_PARSE_UNSUPPORTED_VALUE, cparse_file, cparse_line, "Unsupported constant value (ignored)\n");
@@ -3200,7 +3253,7 @@ constant_directive :  CONSTANT identifier EQUAL definetype SEMI {
 		 /* swig4ada: the parameters of a constant which is a function are kept, for their names, which the type
 		    has not: the Ada module binds the function by them where the interface declares it nowhere else. */
 		 if ($declarator.have_parms && $declarator.parms) Setattr($$, "ada:parms", $declarator.parms);
-		 add_symbols($$);
+		 swig4ada_add_constant($$);     /* swig4ada: 'add_symbols', but within the braces of an enumeration. */
 		 }
                }
 	       /* Member function pointers with qualifiers. eg.
@@ -5018,6 +5071,13 @@ c_enum_forward_decl : storage_class c_enum_key ename c_enum_inherit SEMI {
    after the brace is read, as it is all that may follow the brace. */
 enum_closed : %empty {
 		   swig4ada_closed_enum = 1;
+		   swig4ada_in_enum_body = 0;
+	      }
+	      ;
+
+/* swig4ada: the opening brace of an enumeration: see 'swig4ada_in_enum_body'. */
+enum_opened : %empty {
+		   swig4ada_in_enum_body = 1;
 	      }
 	      ;
 
@@ -5027,7 +5087,7 @@ enum_closed : %empty {
    enum [class] Name [: base_type] { ... } MyEnum [= ...];
  * ------------------------------------------------------------ */
 
-c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE enum_closed SEMI {
+c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened enumlist RBRACE enum_closed SEMI {
 		  SwigType *ty = 0;
 		  int scopedenum = $ename && !Equal($c_enum_key, "enum");
 		  $$ = new_enum_node($c_enum_inherit);
@@ -5055,9 +5115,10 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		    Delete(Namespaceprefix);
 		    Namespaceprefix = Swig_symbol_qualifiedscopename(0);
 		  }
+		  swig4ada_take_enum_body_constants($$, $enumlist);     /* swig4ada */
 		  Delete($storage_class);
                }
-	       | storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBRACE enum_closed declarator cpp_const initializer c_decl_tail {
+	       | storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened enumlist RBRACE enum_closed declarator cpp_const initializer c_decl_tail {
 		 Node *n;
 		 SwigType *ty = 0;
 		 String   *unnamed = 0;
@@ -5179,6 +5240,7 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enumlist RBR
 		 }
 
 	         add_symbols(n);
+		 swig4ada_take_enum_body_constants($$, $enumlist);     /* swig4ada */
 		 Delete($storage_class);
 		 Delete(unnamed);
 		 Delete(named_by);	/* swig4ada */
@@ -8227,6 +8289,12 @@ optional_ignored_defines
 		| %empty
 		;
 
+/* swig4ada: the '#define's which stand between the '=' and the value of an enumerator ('swig4ada_in_enum_body'). */
+optional_enum_value_defines
+		: constant_directives
+		| %empty
+		;
+
 /* Enum lists - any #define macros (constant directives) within the enum list are ignored. Trailing commas accepted. */
 
 /*
@@ -8306,7 +8374,8 @@ edecl          :  identifier {
 		   SetFlag($$,"feature:immutable");
 		   Delete(type);
 		 }
-                 | identifier EQUAL etype {
+                 | identifier EQUAL optional_enum_value_defines etype {
+		   /* swig4ada: 'optional_enum_value_defines', for a '#define' which stands ahead of the value. */
 		   SwigType *type = NewSwigType($etype.type == T_BOOL ? T_BOOL : ($etype.type == T_CHAR ? T_CHAR : T_INT));
 		   $$ = new_node("enumitem");
 		   Setattr($$,"name",$identifier);
