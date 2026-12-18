@@ -7398,6 +7398,34 @@ declarator :  pointer notso_direct_declarator {
 	     $$.type = $pointer;
 	     Delete(t);
 	   }
+           /* swig4ada: a pointer to a member which is qualified ('int Fixed::* const which;'), as a member, a variable
+              or a parameter with a name. Upstream has the qualifier where the declarator has no name, and within
+              brackets, alone: with a name it was a syntax error. */
+           | idcolon DSTAR type_qualifier notso_direct_declarator {
+	     SwigType *t = NewStringEmpty();
+
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_push(t,$type_qualifier);
+	     if ($$.type) {
+	       SwigType_push(t,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = t;
+	   }
+           | pointer idcolon DSTAR type_qualifier notso_direct_declarator {
+	     SwigType *t = NewStringEmpty();
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_push(t,$type_qualifier);
+	     SwigType_push($pointer,t);
+	     if ($$.type) {
+	       SwigType_push($pointer,$$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = $pointer;
+	     Delete(t);
+	   }
            | pointer idcolon DSTAR AND notso_direct_declarator { 
 	     $$ = $notso_direct_declarator;
 	     SwigType_add_memberpointer($pointer,$idcolon);
