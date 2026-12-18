@@ -65,6 +65,16 @@ is
    -- too, as what C is handed of the type may be read as so aligned.
 
 
+   function is_of_no_Length (the_Record : in ada_Type.composite.a_record.view;
+                             Index      : in Positive) return Boolean;
+   --
+   -- True for a member which is an array that is written with no length ('double data [];' and 'double data [0];',
+   -- which a structure may end in, and a member of a typedef of such an array): it takes no room, and is placed as
+   -- its element is aligned. Where its record is given its places, it is given its own too, as GNAT does not place
+   -- a member of no size where C has it; and a record in which it would be displaced is none which is of the size of
+   -- its class ('unsized_Kind'), as GNAT takes no clause of one which is out of the alignment of its elements.
+
+
    function needs_Layout (the_Record : in ada_Type.composite.a_record.view) return Boolean;
    --
    -- True where GNAT would not lay the record out as C++ does: it has a bit-field, a base class which takes

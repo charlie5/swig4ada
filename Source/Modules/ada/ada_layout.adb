@@ -146,6 +146,24 @@ is
 
 
 
+   function is_of_no_Length (the_Record : in ada_Type.composite.a_record.view;
+                             Index      : in Positive) return Boolean
+   is
+      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
+      the_Type      : constant ada_Type.view := (if the_Component.my_Type.resolved_Type /= null then the_Component.my_Type.resolved_Type
+                                                 else                                                 the_Component.my_Type);
+   begin
+      if not the_Component.array_Bounds.is_Empty
+      then
+         return (for some Bound of the_Component.array_Bounds => Bound < 0);
+      end if;
+
+      return         the_Type.all in ada_Type.composite.an_array.item'Class     -- One of a typedef of such an array.
+            and then (for some Bound of ada_Type.composite.an_array.view (the_Type).array_Dimensions_upper_Bound => Bound < 0);
+   end is_of_no_Length;
+
+
+
    function unsized_Kind (the_Record : in ada_Type.composite.a_record.view) return an_unsized_Kind
    is
 
@@ -165,6 +183,10 @@ is
       begin
          return        (         needs_Layout (the_Record)
                         and then not laid_Out (the_Record, the_Places, the_Size, Alignment, data_Size))
+               or else (         needs_Layout (the_Record)      -- An array of no length which a packing displaces
+                        and then (for some Each in 1 .. the_Record.component_Count                   -- (see 'is_of_no_Length').
+                                  =>         is_of_no_Length (the_Record, Each)
+                                    and then Displacement (the_Record, Each) /= in_Place))
                or else (         not the_Record.base_Classes.is_Empty
                         and then (        the_Record.component_Count > 0
                                   or else the_Record.Packing /= 0      -- Which may make it smaller than its parent, with no member.
@@ -430,14 +452,16 @@ is
 
       if not Bounds.is_Empty
       then   -- An array, whose type is that of an array with no bounds.
+         --
+         --  One which is written with no length ('double data [];' and 'double data [0];', which a structure may end
+         --  in) takes no room, and is aligned as its element is. (Until 2026-12-18 its size was not known, as the
+         --  model did not tell it from an array whose length is not worked out: the record was left to GNAT, and the
+         --  wrapper held no check of it. A class with a member of the latter is one whose layout is not followed,
+         --  which the engine is not asked of.)
+         --
          for Bound of Bounds
          loop
-            if Bound < 0
-            then
-               return False;
-            end if;
-
-            Count := Count * (Bound + 1);
+            Count := Count * (if Bound < 0 then 0 else Bound + 1);
          end loop;
 
          if the_Name in "interfaces.c.char_array" | "string"
@@ -515,12 +539,7 @@ is
 
             for Bound of the_Array.array_Dimensions_upper_Bound
             loop
-               if Bound < 0     -- Of no given length.
-               then
-                  return False;
-               end if;
-
-               Count := Count * (Bound + 1);
+               Count := Count * (if Bound < 0 then 0 else Bound + 1);     -- One of no given length takes no room.
             end loop;
 
             if not size_Known_as (the_Array.element_Type, ada_Variable.array_bounds_Vectors.empty_Vector, as_Stated, Size, Alignment)
@@ -1345,9 +1364,9 @@ is
 
       if not laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size)
       then
-         --  So that the warning is given. A packed class which is not followed, and whose packing may displace a member
-         --  (a structure which ends in an array of numbers of no length, whose size is not known), is no record which
-         --  GNAT may be left to lay out either.
+         --  So that the warning is given. A packed class which is not followed, and whose packing may displace a member,
+         --  is no record which GNAT may be left to lay out either. (A structure which ends in an array of numbers of no
+         --  length was such a one until 2026-12-18; it is laid out now, and 'unsized_Kind' has its rule.)
          --
          return (for some Each in 1 .. the_Record.component_Count =>        the_Record.Components (Each).is_base_Class
                                                                     or else the_Record.Components (Each).is_raw_Storage

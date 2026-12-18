@@ -468,6 +468,8 @@ begin
                            the_Dimension := Integer (Value (integer_Value_of (Self, to_String (array_dimension_Text))));
                         exception
                            when others =>
+                              new_c_Array.length_is_not_Known;     -- Which a typedef of an array of no length is not.
+
                               warn (Value, "Unable to evaluate the array dimension '" & array_dimension_Text & "' of '" & the_type_Name
                                          & "', whose length is taken to be unknown.");
                         end;

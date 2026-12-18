@@ -22,6 +22,7 @@ is
                    from_Wrapper     => False,
                    link_Symbol      => <>,
                    is_Atomic        => False,
+                   length_is_not_Known => False,
                    is_Labelled      => False,
                    cpp_Name         => <>,
                    owner_Class      => null,

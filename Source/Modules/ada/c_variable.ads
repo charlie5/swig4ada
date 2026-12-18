@@ -49,6 +49,7 @@ is
          from_Wrapper     : Boolean := False;     -- A constant with no value which Ada can state, which the wrapper defines and Ada imports.
          link_Symbol      : unbounded_String;     -- The C++ symbol of a variable which is declared in a namespace.
          is_Atomic        : Boolean := False;     -- A member which is declared with '_Atomic': GCC aligns a structure which is so otherwise than the structure.
+         length_is_not_Known : Boolean := False;  -- An array of which a dimension is not worked out ('char pad [64 - sizeof (struct head)];'): its bounds are those of no elements.
          is_Labelled      : Boolean := False;     -- Its symbol is the name which '__asm__' gives the linker, taken as it is written.
          cpp_Name         : unbounded_String;     -- The name of a variable as C++ has it, with its namespaces ('second::scale').
          owner_Class      : c_Type.view;          -- The class of a static member variable.

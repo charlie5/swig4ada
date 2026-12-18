@@ -1432,6 +1432,15 @@ is
                                                & ", and is no number or pointer, nor an array"
                                                & " of those: it only reserves its storage, as '" & placed_Name (the_Record, Each, the_Places) & "'.");
                            end if;
+
+                        elsif      the_Places (Each).Size = 0
+                          and then is_of_no_Length (the_Record, Each)
+                        then   -- An array of no length, which takes no room. GNAT places one which has no clause where
+                               -- C has it not (after a 'char', in a record of the alignment of two bytes, at 1).
+                           append (the_Source,   NL & "         " & placed_Name (the_Record, Each, the_Places) & " at 0 range"
+                                               & Natural'Image (the_Places (Each).First) & " .."
+                                               & (if the_Places (Each).First = 0 then " -1"
+                                                  else                                 Natural'Image (the_Places (Each).First - 1)) & ";");
                         end if;
                      end loop;
 
@@ -4557,6 +4566,28 @@ is
 
                return;
             end if;
+
+            --  A member of an array type which has no bounds of its own (a typedef of an array of which a dimension is
+            --  not worked out, 'typedef char pad_t [64 - sizeof (struct head)];', whose structure C alone makes since
+            --  2026-12-18): no pointer to such a type is declared, as 'interfaces.C.Pointers' requires an element which
+            --  is definite (see 'is_unusable_Array').
+            --
+            declare
+               the_Type : constant ada_Type.view := (if the_Member.my_Type.resolved_Type /= null then the_Member.my_Type.resolved_Type
+                                                     else                                              the_Member.my_Type);
+            begin
+               if         the_Type.all in ada_Type.composite.an_array.item'Class
+                 and then ada_Type.composite.an_array.view (the_Type).is_Unconstrained
+               then
+                  if is_Said
+                  then
+                     warn (not_Bound,   "The member '" & to_String (the_Name) & "' of class '" & class_Name (the_Record)
+                                      & "' is of an array type of no known length, so no function reaches it.");
+                  end if;
+
+                  return;
+               end if;
+            end;
 
             if pointer_to (the_Member.my_Type) = null
             then

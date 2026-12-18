@@ -52,6 +52,7 @@ is
                                             unshown_Template       => None,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
+                                            length_is_not_Known    => False,
                                             pointer_Form           => null,
                                             pointee_Type      => base_Type,
                                             resolved_Type     => null));
@@ -86,6 +87,7 @@ is
                                             unshown_Template       => None,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
+                                            length_is_not_Known    => False,
                                             pointer_Form           => null,
                                             typedef_Alignment => 0,
                                             base_Type         => base_Type,
@@ -2030,6 +2032,46 @@ is
 
 
 
+   procedure length_is_not_Known (Self : access Item)
+   is
+   begin
+      Self.my.length_is_not_Known := True;
+   end length_is_not_Known;
+
+
+
+   function length_is_not_Known (Self : access Item) return Boolean
+   is
+      Each : c_Type.view := c_Type.view (Self);
+   begin
+      for Depth in 1 .. 64     -- A typedef of a typedef, or an array of one: each leads to what it is made of.
+      loop
+         if Each = null
+         then
+            return False;
+
+         elsif Each.my.length_is_not_Known
+         then
+            return True;
+
+         elsif Each.my.c_type_Kind = Typedef
+         then
+            Each := Each.my.base_Type;
+
+         elsif Each.my.c_type_Kind = array_Type
+         then
+            Each := Each.my.element_Type;
+
+         else
+            return False;
+         end if;
+      end loop;
+
+      return False;
+   end length_is_not_Known;
+
+
+
    procedure alignment_is_not_Known (Self : access Item)
    is
    begin
@@ -2224,12 +2266,21 @@ is
       --  it names is not known): where it is placed, or what follows it, is not known. (Until 2026-12-18 such an
       --  enumeration was laid out as an 'int', and the structure failed its check of layout.) So it is with a member
       --  which is an atomic structure ('_Atomic struct eight t;'), which GCC aligns as it does not align the
-      --  structure.
+      --  structure. And with a member which is an array of which a dimension is not worked out ('char pad [64 -
+      --  sizeof (struct head)];'), whose bounds in the model are those of no elements. (Until 2026-12-18 the record
+      --  of such a class was left to GNAT, with that member of no elements, and nothing checked it: an object which
+      --  Ada declared was smaller than the class.)
       --
       for i in 1 .. Self.my.component_Count
       loop
+         if Self.my.Components (i).length_is_not_Known
+         then
+            return True;
+         end if;
+
          if         Self.my.Components (i).my_Type /= null
            and then (        Self.my.Components (i).my_Type.alignment_is_not_Known
+                     or else Self.my.Components (i).my_Type.length_is_not_Known
                      or else Self.my.Components (i).my_Type.size_is_not_Known
                      or else (         Self.my.Components (i).is_Atomic
                               and then Self.my.Components (i).my_Type.is_of_a_Class))

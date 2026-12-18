@@ -487,6 +487,14 @@ is
    --  The alignment which an attribute states of a class ('__attribute__ ((aligned (8)))', 'alignas (8)'), in bytes,
    --  or 0 where there is none: the class is aligned to that at least.
 
+   procedure length_is_not_Known                 (Self : access Item);
+   function  length_is_not_Known                 (Self : access Item) return Boolean;
+   --
+   --  A dimension of the array type is not worked out ('typedef char pad_t [64 - sizeof (struct head)];'), so that
+   --  its size is not known: its bounds are those of no elements. The function says it of a type which is a typedef
+   --  or an array of such a type too. A class with a member of one is not followed ('layout_is_not_Followed'). An
+   --  array which is written with no length, as a structure may end in, is another thing: it takes no room.
+
    procedure alignment_is_not_Known              (Self : access Item);
    function  alignment_is_not_Known              (Self : access Item) return Boolean;
    --
@@ -600,6 +608,7 @@ private
          unshown_Template  :        an_unshown_Template := None;
          is_defined_Constant :      Boolean    := False;
          alignment_is_not_Known :   Boolean    := False;     -- A typedef states one which is not worked out.
+         length_is_not_Known    :   Boolean    := False;     -- An array type of which a dimension is not worked out.
 
          case c_type_Kind is
             when array_Type =>

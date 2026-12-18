@@ -3310,6 +3310,19 @@ is
                Self.add_array_Bounds_to (new_Variable, doh_SwigType (swig_Type));
             end if;
 
+            --  A member which is an array of which a dimension is not worked out, or of a typedef of such an array:
+            --  its size is not known, so the layout of its class is not followed (see 'layout_is_not_Followed' of
+            --  'c_Type'). (Until 2026-12-18 nothing was made of it: the record had a member of no elements, was left
+            --  to GNAT and was not checked, so that an object which Ada declared was smaller than the class.)
+            --
+            if        new_Variable.length_is_not_Known
+              or else (         not is_Pointer
+                       and then new_Variable.my_Type.length_is_not_Known)
+            then
+               warn (Layout,   "The length of the member '" & Attribute (the_Node, "name") & "' of class '" & to_String (Self.current_c_Class.Name)
+                             & "' is not worked out, so the layout of the class is not followed.");
+            end if;
+
             --  A member which is an atomic structure ('_Atomic struct eight t;', which the parser notes on its node)
             --  is aligned by GCC as the structure is not: the layout of its class is not followed (see
             --  'layout_is_not_Followed' of 'c_Type'). An atomic number is as the number is. (Until 2026-12-18
@@ -4432,6 +4445,14 @@ is
             new_Variable.kept_as    := Known.Kind;
             new_Variable.kept_Words := Known.Words;
          end;
+      end if;
+
+      if        new_Variable.length_is_not_Known     -- As the member handler says it of a member which the core hands on.
+        or else (         SwigType_isPointer (the_swig_Type) = 0
+                 and then new_Variable.my_Type.length_is_not_Known)
+      then
+         warn (Layout,   "The length of the member '" & Attribute (the_Node, "name") & "' of class '" & to_String (Self.current_c_Class.Name)
+                       & "' is not worked out, so the layout of the class is not followed.");
       end if;
 
       return new_Variable;
@@ -10750,7 +10771,8 @@ is
                resolved_array_Dimension := Integer (Value (integer_Value_of (Self, to_String (array_dimension_Expression))));
             exception
                when others =>   -- Such as a dimension which depends upon a template parameter, or the size of a string literal.
-                  resolved_array_Dimension := 0;
+                  resolved_array_Dimension         := 0;
+                  the_Variable.length_is_not_Known := True;     -- Which an array that is written with no length is not.
 
                   warn (Value, "Unable to evaluate the array dimension '" & array_dimension_Expression & "' of '" & the_Variable.Name
                              & "', whose length is taken to be unknown.");
