@@ -9039,12 +9039,14 @@ is
    --  'interfaces.C.wchar_t' and 'char16_t' are wide characters of Ada, which has 65,536 of them, whatever the size
    --  of a 'wchar_t' of C (four bytes, with GCC on Linux): a character beyond them is one which Ada cannot state of
    --  either type, and a 'char32_t' holds it. (Until 2026-11-28 it was written all the same, 'wchar_t'Val
-   --  (128512)', and the spec did not compile.)
+   --  (128512)', and the spec did not compile.) A 'char32_t' is a wide wide character of Ada, whose last has the
+   --  position 16#7FFF_FFFF#: one beyond it ('U'\xffffffff'') is one which Ada cannot state either.
    --
    is
       its_Name : constant String := to_String (of_Type.less_its_Typedefs.Name);     -- 'wchar_t', 'char16_t' or 'char32_t', which Ada names so too.
    begin
       if        Position < 0
+        or else Position > 16#7FFF_FFFF#
         or else (         its_Name in "wchar_t" | "char16_t"
                  and then Position > 16#FFFF#)
       then

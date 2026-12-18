@@ -549,10 +549,11 @@ static void get_escape(Scanner *s) {
     case 20:
       if (!isxdigit(c)) {
         retract(s, 1);
-        if (result > 255) {
+        if ((unsigned int) result > 255) {
           /* swig4ada: a hexadecimal escape of a wide character may be of more than a byte ('L'\x1F600''), which
            * upstream keeps the last byte of. It is kept whole, as the universal character name of the same number,
-           * which is left as it is written (below). */
+           * which is left as it is written (below). The number is asked of as an unsigned one, and is worked out so:
+           * one whose highest bit is set ('U'\xffffffff'') is negative as an 'int', and was taken for a byte. */
           Printf(s->text, "\\U%08X", (unsigned int) result);
           return;
         }
@@ -560,9 +561,9 @@ static void get_escape(Scanner *s) {
         return;
       }
       if (isdigit(c))
-        result = (result << 4) + (c - '0');
+        result = (int) (((unsigned int) result << 4) + (unsigned int) (c - '0'));
       else
-        result = (result << 4) + (10 + tolower(c) - 'a');
+        result = (int) (((unsigned int) result << 4) + (unsigned int) (10 + tolower(c) - 'a'));
       Delitem(s->text, DOH_END);
       break;
     case 30:  /* swig4ada: the digits of a universal character name */
