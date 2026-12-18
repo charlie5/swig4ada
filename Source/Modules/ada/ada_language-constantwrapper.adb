@@ -863,7 +863,8 @@ is
    function is_beyond_its_Type (value_Text : in unbounded_String) return Boolean
    --
    --  True for a number which the type cannot hold ('#define HUGE_VAL 1.0e10000', which C takes
-   --  as infinity), and which is no static value in Ada.
+   --  as infinity), and which is no static value in Ada. One which is beyond the widest real
+   --  type has no value, which the handler below takes for the same.
    --
    is
       the_Text : constant String := to_String (value_Text);
@@ -871,8 +872,9 @@ is
       if         the_Text /= ""
         and then (for all Each of the_Text => Each in '0' .. '9' | '.' | 'e' | 'E' | '+' | '-')
       then
-         return abs Long_Long_Float'Value (the_Text) > (if the_Base.Name = "float" then Long_Long_Float (interfaces.C.C_float'Last)
-                                                                                   else Long_Long_Float (interfaces.C.double 'Last));
+         return abs Long_Long_Float'Value (the_Text) > (if    the_Base.Name = "float"  then Long_Long_Float (interfaces.C.C_float    'Last)
+                                                        elsif the_Base.Name = "double" then Long_Long_Float (interfaces.C.double     'Last)
+                                                        else                                Long_Long_Float (interfaces.C.long_double'Last));
       else
          return False;
       end if;
@@ -1216,8 +1218,11 @@ begin
                return left_Out ("its value is a three way comparison");
             end if;
 
-            if        the_Base.Name = "float"
-              or else the_Base.Name = "double"
+            --  A real number: a 'long double' too. (Until 2026-12-18 one of that type was given as it is written,
+            --  so that '#define HUGE_VALL 1e10000L', of <math.h>, was '1e10000', which is an integer to Ada and
+            --  beyond the type: the spec did not compile.)
+            --
+            if the_Base.is_a_Real
             then
                make_Real (value_Text);
 
