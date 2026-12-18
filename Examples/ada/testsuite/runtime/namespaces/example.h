@@ -246,3 +246,33 @@ typedef curly::Hair::tint_t far_t;
 inline int                far_of        (far_t s)                        { return (int) s + 20; }
 inline curly::Hair::tint_t next_tint    (curly::Hair::tint_t t)          { return t == curly::Hair::blonde ? curly::Hair::ginger : curly::Hair::blonde; }
 inline int                hair_sum      (const curly::Hair& h)           { return (int) h.tint + h.length; }
+
+
+/* A variable which '__asm__' gives a label has that label for its symbol, whatever its scope: of a namespace, a
+   static member of a class, an object of a class, and one of an 'extern "C"' block. Ada imports each by its label,
+   where one with no label is imported by the symbol which C++ makes of its name. (Until 2026-12-18 each label was
+   passed over, and the variable was imported by the symbol of its name, which no object has.) */
+
+namespace linked
+{
+  struct Dial
+  {
+    static int marks        __asm__ ("linked_marks_as_linked");
+    static int plain_marks;
+    int        level;
+  };
+
+  long         depth        __asm__ ("linked_depth_as_linked") = 12;
+  long         plain_depth  = 13;
+  Dial         a_dial       __asm__ ("linked_dial_as_linked")  = { 5 };
+
+  inline long  depth_as_compiled ()   { return depth + plain_depth; }
+  inline int   marks_as_compiled ()   { return Dial::marks + Dial::plain_marks + a_dial.level; }
+}
+
+int linked::Dial::marks       = 21;
+int linked::Dial::plain_marks = 22;
+
+extern "C" { double linked_ratio __asm__ ("linked_ratio_as_linked") = 4.5; }
+
+inline double  linked_ratio_as_compiled ()   { return linked_ratio; }

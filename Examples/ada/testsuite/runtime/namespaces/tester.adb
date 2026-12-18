@@ -2,6 +2,7 @@ with
      namespaces.Binding,
      namespaces.Size,
      namespaces.Hair,
+     namespaces.Dial,
      namespaces.Counter,
      namespaces.Figure,
      namespaces.Box,
@@ -261,6 +262,24 @@ begin
       check (next_tint (Hair.blonde) = Hair.ginger and next_tint (Hair.ginger) = Hair.blonde,
                                                                   "and which it returns");
    end Typedefs_of_a_typedef_of_a_Class_of_a_Namespace;
+
+
+   --  A variable which '__asm__' gives a label is imported by that label, whatever its scope. (Until 2026-12-18 each
+   --  was imported by the symbol which C++ makes of its name, which no object has, and this tester did not link.)
+   --
+   variables_with_a_Label :
+   begin
+      check (depth = 12 and plain_depth = 13,                     "a variable of a namespace with a label is read, and one with none beside it");
+      depth := 120;
+      check (depth_as_compiled = 133,                             "and a change which Ada makes to it is seen by C++");
+      check (Dial.marks = 21 and Dial.plain_marks = 22,           "a static member with a label, and one with none");
+      check (a_dial.level = 5,                                    "an object of a class with a label");
+      Dial.marks   := 210;
+      a_dial.level := 50;
+      check (marks_as_compiled = 210 + 22 + 50,                   "C++ reads each as Ada has left it");
+      check (linked_ratio = 4.5 and linked_ratio_as_compiled = 4.5,
+                                                                  "a variable of an 'extern ""C""' block with a label");
+   end variables_with_a_Label;
 
    finish;
 end Tester;

@@ -1,6 +1,7 @@
 example.h:82: Warning 863: Unable to evaluate the value 'sizeof(struct sealed)' of the enumeration literal 'BLOCK'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.h:82: Warning 863: Unable to evaluate the value 'INT_MAX' of the enumeration literal 'LIMIT'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.h:904: Warning 861: Unable to bind the variable 'kw_per_thread', of which each thread has its own ('thread_local'): it has no one address which Ada can import.
+example.h:1407: Warning 861: Unable to bind the variable 'lb_held', which is kept in a register ('register'): it has no address which Ada can import.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
 example.h:1145: Warning 862: The member 'hidden' of class 'option_t' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.

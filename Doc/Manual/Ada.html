@@ -178,7 +178,8 @@ passed over; <tt>__const</tt>, <tt>__volatile__</tt>, <tt>__signed__</tt>,
 are the keywords which they stand for; <tt>__asm__ ("label")</tt> and
 <tt>__attribute__ ((...))</tt> are passed over wherever they stand, the attribute being
 read for the layout of a structure (see
-<a href="#Ada_structures">Structures and unions</a>); and <tt>_Atomic</tt> is passed over, so
+<a href="#Ada_structures">Structures and unions</a>) and the label for the symbol of a
+variable (see <a href="#Ada_variables">Variables and constants</a>); and <tt>_Atomic</tt> is passed over, so
 that an atomic member is bound as the type which it is of.
 A number may have its digits separated, as C++14 and C23 allow
 (<tt>1'000'000</tt>, <tt>0x243f'6a88'85a3'08d3ULL</tt>).
@@ -845,6 +846,12 @@ class which is one.
 Any other is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
 and is left out with a warning likewise, unless it is such a constant.
+A variable which <tt>__asm__</tt> gives a label
+(<tt>extern int v __asm__ ("v_real");</tt>) has that label for its symbol, and is imported
+by it, as it is written: <tt>pragma import (C, v, Link_Name =&gt; "v_real");</tt>.
+So is a static member of a class which has one.
+A variable which is kept in a register (<tt>register long held __asm__ ("r12");</tt>, of
+GNU C) has no address, as its label names the register, and is left out with a warning.
 A variable which is <tt>inline</tt> (<tt>inline int tally = 40;</tt>, of C++17) is bound as
 any other: the compiler defines one only in an object which uses it, so the wrapper
 refers to each variable of C++ which is declared with no <tt>extern</tt>, and holds its

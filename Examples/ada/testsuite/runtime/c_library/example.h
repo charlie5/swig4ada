@@ -1382,3 +1382,32 @@ static _Float32       sized_fourth   (void)                          { return SI
 
 #define SR_TITLE_16   u"title"
 #define SR_TITLE_32   U"t\U0001F600" "two"
+
+
+/* A variable which '__asm__' gives a label has that label for its symbol, by which Ada imports it: one alone, two of
+   the names of one declaration with one between them which has none, a label which is joined of two strings, an
+   array, a pointer, and the variables which follow the body of a structure and of an enumeration. A function with a
+   label is called through the wrapper, and the variable which follows it has no label of it. (Until 2026-12-18 each
+   label was passed over, the variable was imported by its own name, and a program which named it did not link.)
+
+   One which is kept in a register has no symbol, as its label names the register, and is left out. */
+
+int             lb_level     __asm__ ("lb_level_as_linked") = 7;
+int             lb_first     __asm__ ("lb_first_as_linked") = 1,   lb_second = 2,   lb_third __asm__ ("lb_third" "_as_linked") = 3;
+double          lb_rates [3] __asm__ ("lb_rates_as_linked") = { 1.5, 2.5, 3.5 };
+int*            lb_place     __asm__ ("lb_place_as_linked") = &lb_second;
+struct lb_pair  { int left, right; }   lb_one __asm__ ("lb_one_as_linked") = { 4, 5 },   lb_other = { 6, 7 };
+enum   lb_tone  { lb_low, lb_high }    lb_now __asm__ ("lb_now_as_linked") = lb_high;
+
+int             lb_more      (int x) __asm__ ("lb_more_as_linked");
+int             lb_plain     = 9;
+int             lb_more      (int x)   { return x + 1; }
+
+#if defined (SWIG) || defined (__x86_64__)
+register long   lb_held      __asm__ ("r14");
+#endif
+
+static int      lb_read_level (void)   { return lb_level; }
+static double   lb_rate       (int i)  { return lb_rates [i]; }
+static int      lb_sum        (void)   { return   lb_first + lb_second + lb_third + lb_one.left + lb_one.right
+                                                + lb_other.left + lb_other.right + (int) lb_now + *lb_place; }

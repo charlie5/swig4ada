@@ -1844,5 +1844,27 @@ begin
                                                  "and one of UTF-32, joined of two strings, too");
    end strings_of_wide_characters_in_macros;
 
+
+   --  A variable which '__asm__' gives a label is imported by that label, which is its symbol. (Until 2026-12-18 each
+   --  was imported by its own name, which no object has, and this tester did not link.)
+   --
+   variables_with_a_Label :
+   begin
+      check (lb_level = 7,                                        "a variable with a label is read");
+      lb_level := 70;
+      check (lb_read_level = 70,                                  "and a change which Ada makes to it is seen by C");
+      check (lb_first = 1 and lb_second = 2 and lb_third = 3,     "two of the names of one declaration have a label, one of them joined of two strings, and the one between has none");
+      check (lb_rates (0) = 1.5 and lb_rates (2) = 3.5 and lb_rate (1) = 2.5,
+                                                                  "an array with a label");
+      check (lb_place.all = 2,                                    "a pointer with a label");
+      check (lb_one.left = 4 and lb_one.right = 5 and lb_other.left = 6 and lb_other.right = 7,
+                                                                  "the variables which follow the body of a structure, the first with a label");
+      check (lb_now = lb_high,                                    "and the variable which follows that of an enumeration");
+      lb_one.right := 50;
+      lb_third     := 30;
+      check (lb_sum = 1 + 2 + 30 + 4 + 50 + 6 + 7 + 1 + 2,        "C reads each as Ada has left it");
+      check (lb_more (4) = 5 and lb_plain = 9,                    "a function with a label is called, and the variable which follows it has no label");
+   end variables_with_a_Label;
+
    finish;
 end Tester;
