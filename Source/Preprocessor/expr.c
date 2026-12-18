@@ -53,6 +53,8 @@ typedef struct {
 #define EXPR_VALUE 2
 #define EXPR_OP    3
 #define EXPR_GROUP 4
+#define EXPR_COND  5	/* swig4ada: the '?' of a conditional, above its condition, while its second operand is read. */
+#define EXPR_ELSE  6	/* swig4ada: the ':' of one, which holds its second operand while the third is read. */
 
 /* Special token values used here to distinguish from SWIG_TOKEN_MINUS
  * and SWIG_TOKEN_PLUS (which we use here for a two argument versions).
@@ -65,6 +67,11 @@ static int sp = 0;             /* Stack pointer       */
 static int prec[256];          /* Precedence rules    */
 static int expr_init = 0;      /* Initialization flag */
 static const char *errmsg = 0; /* Parsing error       */
+
+/* swig4ada: how many operands are being read which C does not work out: the second operand of a conditional whose
+ * condition does not hold, and the third of one whose condition holds. A division by zero within one is no error,
+ * as it is none to the compiler ('#if defined STEP ? COUNT / STEP : 0', where 'STEP' is not defined). */
+static int unevaluated = 0;
 
 /* Initialize the precedence table for various operators.  Low values have higher precedence */
 static void init_precedence(void) {
@@ -271,6 +278,10 @@ static int reduce_op(void) {
         stack[sp - 2].value = u ? (long) (x / y) : (b == -1) ? (long) (0UL - x) : a / b;
         stack[sp - 2].isunsigned = u;
         sp -= 2;
+      } else if (unevaluated) {		/* swig4ada. */
+        stack[sp - 2].value = 0;
+        stack[sp - 2].isunsigned = u;
+        sp -= 2;
       } else {
         errmsg = "Division by zero in expression";
         return 0;
@@ -279,6 +290,10 @@ static int reduce_op(void) {
     case SWIG_TOKEN_PERCENT:
       if (b != 0) {
         stack[sp - 2].value = u ? (long) (x % y) : (b == -1) ? 0 : a % b;
+        stack[sp - 2].isunsigned = u;
+        sp -= 2;
+      } else if (unevaluated) {		/* swig4ada. */
+        stack[sp - 2].value = 0;
         stack[sp - 2].isunsigned = u;
         sp -= 2;
       } else {
@@ -337,6 +352,51 @@ static int expr_token(Scanner *s) {
   return t;
 }
 
+/* swig4ada: a conditional ('#if defined __cplusplus ? __cplusplus >= 201402L : defined __USE_ISOC11', of the C
+ * library's <features.h>), which upstream refuses, with warning 202, so that the '#if' is false.
+ *
+ * The '?' is kept on the stack above its condition, as a bracket is, while the second operand is read (EXPR_COND).
+ * The ':' takes its place, and holds that operand while the third is read (EXPR_ELSE). The three are made one value
+ * where the third ends: at a ')', at the ':' of a conditional which this one is the second operand of, and at the
+ * end. Each operator of two operands binds more tightly, so it is done ahead of the '?' and is left on the stack
+ * after it; and a conditional which follows a ':' is the third operand of the one before it.
+ *
+ * The value is that of the operand which the condition chooses, and is unsigned where either operand is, as C
+ * converts the two to one type ('(1 ? -1 : 0U) > 0' holds).
+ */
+static void reduce_conditional(void) {
+  int holds, isunsigned;
+  exprval chosen;
+  assert(sp > 1);
+  assert(stack[sp - 1].op == EXPR_ELSE);
+  holds = stack[sp - 2].value != 0;
+  isunsigned = stack[sp - 1].isunsigned || stack[sp].isunsigned;
+  chosen = holds ? stack[sp - 1] : stack[sp];
+  if (holds)
+    unevaluated--;		/* The third operand, which was not worked out, is read. */
+  stack[sp - 2].value = chosen.value;
+  stack[sp - 2].svalue = chosen.svalue;
+  stack[sp - 2].isunsigned = chosen.svalue ? 0 : isunsigned;
+  stack[sp - 2].op = EXPR_VALUE;
+  sp -= 2;
+}
+
+/* swig4ada: does each operator, and each conditional whose three operands are read, which is on the stack above
+ * the bracket or the '?' that is open. Returns 0 on failure, 1 on success. */
+static int reduce_what_is_open(void) {
+  while (sp > 0) {
+    if (stack[sp - 1].op == EXPR_OP) {
+      if (!reduce_op())
+        return 0;
+    } else if (stack[sp - 1].op == EXPR_ELSE) {
+      reduce_conditional();
+    } else {
+      break;
+    }
+  }
+  return 1;
+}
+
 /* -----------------------------------------------------------------------------
  * Preprocessor_expr()
  *
@@ -348,6 +408,7 @@ int Preprocessor_expr(DOH *s, int *error) {
   int op = 0;
 
   sp = 0;
+  unevaluated = 0;	/* swig4ada. */
   assert(s);
   assert(scan);
 
@@ -461,6 +522,10 @@ int Preprocessor_expr(DOH *s, int *error) {
           if (stack[sp - 1].op == EXPR_OP) {
             if (!reduce_op())
               goto reduce_error;
+          } else if (stack[sp - 1].op == EXPR_ELSE) {	/* swig4ada. */
+            reduce_conditional();
+          } else if (stack[sp - 1].op == EXPR_COND) {	/* swig4ada. */
+            goto missing_colon;
           } else if (stack[sp - 1].op == EXPR_GROUP) {
             errmsg = "Missing \')\'";
             *error = 1;
@@ -503,7 +568,8 @@ int Preprocessor_expr(DOH *s, int *error) {
       case SWIG_TOKEN_PERCENT:
       case SWIG_TOKEN_LSHIFT:
       case SWIG_TOKEN_RSHIFT:
-        if ((sp == 0) || (stack[sp - 1].op == EXPR_GROUP)) {
+        if ((sp == 0) || (stack[sp - 1].op == EXPR_GROUP)
+            || (stack[sp - 1].op == EXPR_COND) || (stack[sp - 1].op == EXPR_ELSE)) {	/* swig4ada: the last two. */
           /* No possibility of reduce. Push operator and expression */
           sp++;
           stack[sp].op = EXPR_OP;
@@ -543,10 +609,11 @@ int Preprocessor_expr(DOH *s, int *error) {
           goto extra_rparen;
 
         /* Might have to reduce operators first */
-        while ((sp > 0) && (stack[sp - 1].op == EXPR_OP)) {
-          if (!reduce_op())
-            goto reduce_error;
-        }
+        /* swig4ada: and conditionals ('reduce_what_is_open'). */
+        if (!reduce_what_is_open())
+          goto reduce_error;
+        if ((sp > 0) && (stack[sp - 1].op == EXPR_COND))
+          goto missing_colon;
         if ((sp == 0) || (stack[sp - 1].op != EXPR_GROUP))
           goto extra_rparen;
         stack[sp - 1].op = EXPR_VALUE;
@@ -554,6 +621,38 @@ int Preprocessor_expr(DOH *s, int *error) {
         stack[sp - 1].svalue = stack[sp].svalue;
         stack[sp - 1].isunsigned = stack[sp].isunsigned;	/* swig4ada. */
         sp--;
+        break;
+      case SWIG_TOKEN_QUESTION:
+        /* swig4ada: the condition of a conditional is read ('reduce_conditional'). Each operator ahead of the '?'
+           binds more tightly, and is done. Where the condition does not hold, the operand which follows is not
+           worked out. */
+        while ((sp > 0) && (stack[sp - 1].op == EXPR_OP)) {
+          if (!reduce_op())
+            goto reduce_error;
+        }
+        if (stack[sp].svalue)
+          goto condition_is_a_string;
+        if (stack[sp].value == 0)
+          unevaluated++;
+        sp++;
+        stack[sp].op = EXPR_COND;
+        sp++;
+        stack[sp].op = EXPR_TOP;
+        break;
+      case SWIG_TOKEN_COLON:
+        /* swig4ada: the second operand of a conditional is read. It is kept in the place of the '?', and where the
+           condition holds, it is the third operand which is not worked out. */
+        if (!reduce_what_is_open())
+          goto reduce_error;
+        if ((sp < 2) || (stack[sp - 1].op != EXPR_COND))
+          goto colon_without_question;
+        if (stack[sp - 2].value == 0)
+          unevaluated--;
+        else
+          unevaluated++;
+        stack[sp - 1] = stack[sp];
+        stack[sp - 1].op = EXPR_ELSE;
+        stack[sp].op = EXPR_TOP;
         break;
       case SWIG_TOKEN_LTEQUALGT:
         goto spaceship_not_allowed;
@@ -591,6 +690,21 @@ extra_rparen:
 
 spaceship_not_allowed:
   errmsg = "Spaceship operator (<=>) not allowed in preprocessor expression";
+  *error = 1;
+  return 0;
+
+missing_colon:			/* swig4ada: this and the two below. */
+  errmsg = "Syntax error: '?' without ':'";
+  *error = 1;
+  return 0;
+
+colon_without_question:
+  errmsg = "Syntax error: ':' without '?'";
+  *error = 1;
+  return 0;
+
+condition_is_a_string:
+  errmsg = "Syntax error: the condition of '?:' is a string";
   *error = 1;
   return 0;
 }
