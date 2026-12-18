@@ -17,6 +17,58 @@ is
    are_Found        : Boolean := False;
 
 
+   --  The types of the two maps are walked in the order of the names which the maps have them by, and not as the
+   --  maps hold them, which are hashed: what is warned of here comes in an order which a declaration that is added
+   --  to a header does not change for the others, nor does another version of the compiler's library. (Until
+   --  2026-12-18 the maps themselves were walked, and the warnings of a case of the suite, which are compared in
+   --  their order, moved about as its header grew.) A type is there once for each of its names, as it is in its map.
+   --  Neither map is changed by this step.
+   --
+   package name_Sorting is new c_Type.name_Vectors.generic_Sorting;
+
+   function the_Types_by_Name return c_Type.Vector
+   is
+      the_Names : c_Type.name_Vectors.Vector;
+   begin
+      for Cursor in Self.name_Map_of_c_type.iterate
+      loop
+         the_Names.append (c_Type.name_Maps_of_c_type.Key (Cursor));
+      end loop;
+
+      name_Sorting.sort (the_Names);
+
+      return the_Types : c_Type.Vector
+      do
+         for Each of the_Names
+         loop
+            the_Types.append (Self.name_Map_of_c_type.Element (Each));
+         end loop;
+      end return;
+   end the_Types_by_Name;
+
+   function the_Types_by_swig_Type return c_Type.Vector
+   is
+      the_Names : c_Type.name_Vectors.Vector;
+   begin
+      for Cursor in Self.swig_type_Map_of_c_type.iterate
+      loop
+         the_Names.append (swig_type_Maps_of_c_type.Key (Cursor));
+      end loop;
+
+      name_Sorting.sort (the_Names);
+
+      return the_Types : c_Type.Vector
+      do
+         for Each of the_Names
+         loop
+            the_Types.append (Self.swig_type_Map_of_c_type.Element (Each));
+         end loop;
+      end return;
+   end the_Types_by_swig_Type;
+
+   named_Types : constant c_Type.Vector := the_Types_by_Name;
+
+
    procedure find_the_Types_named_as_Another
    is
    begin
@@ -25,7 +77,7 @@ is
          return;
       end if;
 
-      for Each of Self.swig_type_Map_of_c_type
+      for Each of the_Types_by_swig_Type
       loop
          if         not (         Self.name_Map_of_c_type.contains (Each.Name)
                          and then Self.name_Map_of_c_type.Element  (Each.Name) = Each)
@@ -80,7 +132,7 @@ is
 
       -- Build a list of all types which are unknown or which depend on types that are not fully known.
       --
-      for Each of Self.name_Map_of_c_type
+      for Each of named_Types
       loop
          note_if_not_Known (Each);
       end loop;
@@ -94,7 +146,7 @@ is
       loop
          Count := 0;
 
-         for Each of Self.name_Map_of_c_type
+         for Each of named_Types
          loop
             note_if_it_depends_on_One (Each);
          end loop;
@@ -367,7 +419,7 @@ begin
    --  smart pointer of the standard library is kept as storage, as its size is known.
    --
    begin
-      for Each of Self.name_Map_of_c_type
+      for Each of named_Types
       loop
          if Each.c_type_Kind = c_Class
          then
@@ -391,7 +443,7 @@ begin
       --  'Value' has one of its 'Comments', which has a 'std::unique_ptr'). Until 2026-11-24 the two were done in one
       --  pass over the classes, and such a member was left out where its class came first.
       --
-      for Each of Self.name_Map_of_c_type
+      for Each of named_Types
       loop
          if Each.c_type_Kind = c_Class
          then
@@ -434,7 +486,7 @@ begin
       not_fully_known_Types.clear;
       find_the_not_fully_known_Types (through_Members => False);
 
-      for Each of Self.name_Map_of_c_type
+      for Each of named_Types
       loop
          if Each.c_type_Kind = c_Class
          then
