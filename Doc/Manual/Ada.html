@@ -791,7 +791,14 @@ those, and of a typedef of any of them.
 A constant which is the size of one type and no more (<tt>#define WORD sizeof (long)</tt>) is
 written by the size of an object of its type of Ada, <tt>interfaces.c.long'Object_Size /
 interfaces.C.char'Size</tt>.
-The size of a class is not worked out, and such a macro is left out with a warning.
+The size of a class is not worked out by the tool, and the compiler knows it: a constant
+whose value is one, or is worked out from one (<tt>#define SIZE_OF_POINT sizeof (struct
+point)</tt>, <tt>(sizeof (point_t) + 4)</tt>), has its value from the wrapper, and is
+imported: <tt>SIZE_OF_POINT : aliased constant interfaces.c.unsigned_long;</tt>.
+It is of the type which C gives the expression, and is no static constant of Ada.
+Such a macro is left out with a warning where it names the class by a name which is known
+within a scope alone (<tt>sizeof (Deep)</tt>, written within the namespace of
+<tt>Deep</tt>), or the class is declared and not defined.
 A <tt>#define</tt> which names something other than a value, such as a type
 (<tt>#define INT unsigned int</tt>) or a pointer (<tt>(char *) 0</tt>, or a cast of a number
 to a typedef of a pointer), is no constant.

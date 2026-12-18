@@ -647,5 +647,23 @@ begin
       check (length_16 (AN_EMPTY_16) = 0,                                            "and one of no character");
    end strings_of_UTF_16_and_of_UTF_32_in_macros;
 
+
+   --  A macro whose value is the size of a class, or is worked out from one, has its value from the wrapper, and is
+   --  of the type which C++ gives it. (Until 2026-12-18 each was left out, with a warning.)
+   --
+   sizes_of_Classes_in_Macros :
+   begin
+      check (THE_SIZE_OF_A_SPOT = 12 and THE_SIZE_OF_A_SPOT = size_as_compiled (0),          "a macro which is the size of a class of a namespace is that size");
+      check (THE_SIZE_OF_A_PART = 16 and THE_SIZE_OF_A_PART = size_as_compiled (1),          "so is that of a class within a class");
+      check (THE_SIZE_OF_A_TYPEDEF = 16 and THE_SIZE_OF_A_TYPEDEF = size_as_compiled (2),    "and that of a typedef of a class");
+      check (    THE_SIZE_IS_GREAT = swig.bool'Val (1)
+             and THE_SIZE_IS_GREAT = great_as_compiled,                                      "a comparison of such a size is a truth value");
+      check (THE_SIZE_OR_A_LONG = 1 and THE_SIZE_OR_A_LONG = long_as_compiled,               "a choice by one is of the type of what it chooses between");
+      check (THE_SIZE_AS_A_REAL = 24.0 and THE_SIZE_AS_A_REAL = real_as_compiled,            "a real number which is worked out from one is a real number");
+      check (THE_SIZE_SHIFTED = 16 and THE_SIZE_SHIFTED = shifted_as_compiled,               "and a shift by one is of the type of what is shifted");
+      check (the_stated_size = 16,                                                           "a constant which is declared with a type has such a value from the wrapper too");
+      check (the_SIZED_PAIR = 8 and SIZED_OF_PAIRS = 16,                                     "the size of a class of no scope, whose name the macro has but for its case, and of an array of it");
+   end sizes_of_Classes_in_Macros;
+
    finish;
 end Tester;

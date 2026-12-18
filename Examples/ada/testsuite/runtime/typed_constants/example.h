@@ -638,7 +638,7 @@ typedef unsigned char   sized_octet;
 #define SIZED_LONG_DOUBLE    sizeof (long double)
 #define SIZED_WIDE_LETTER    sizeof (wchar_t)
 #define SIZED_HALF_AGAIN     (sizeof (int) * 1.5)                 /* A 'double'. */
-#define SIZED_PAIR           sizeof (sized_pair)                  /* Left out, with a warning. */
+#define SIZED_PAIR           sizeof (sized_pair)                  /* Given by the wrapper (until 2026-12-18 it was left out). */
 
 INTEGER_OF (SIZED_LESS_POINTER)   INTEGER_OF (SIZED_TWO_POINTERS)     INTEGER_OF (SIZED_BITS_OF_LONG)   INTEGER_OF (SIZED_SUM)
 INTEGER_OF (SIZED_AS_AN_INT)      INTEGER_OF (SIZED_BELOW_ZERO)       INTEGER_OF (SIZED_IS_WIDE)        INTEGER_OF (SIZED_CHOSEN)
@@ -689,7 +689,7 @@ namespace sized_geo { enum heading { north, south };  typedef long span;  typede
 #define SIZED_OF_SPAN_REF  sizeof (sized_geo::span_ref)
 #define SIZED_OF_REFS      sizeof (sized_ref [5])
 #define SIZED_OF_SEVERAL   (sizeof (sized_hue [3]) + sizeof (sized_tint))
-#define SIZED_OF_PAIRS     sizeof (sized_pair [2])              /* Left out, with a warning: an array of a class. */
+#define SIZED_OF_PAIRS     sizeof (sized_pair [2])              /* An array of a class: given by the wrapper, as the size of the class is. */
 
 INTEGER_OF (SIZED_OF_HUE)        INTEGER_OF (SIZED_OF_TINY)       INTEGER_OF (SIZED_OF_FAR)        INTEGER_OF (SIZED_OF_TIGHT)
 INTEGER_OF (SIZED_OF_GREAT)      INTEGER_OF (SIZED_OF_TINT)       INTEGER_OF (SIZED_OF_REF)        INTEGER_OF (SIZED_OF_QUAD)
@@ -722,9 +722,38 @@ LONG_REAL_OF (A_LONG_GREAT)   LONG_REAL_OF (A_LONG_SLIGHT)   LONG_REAL_OF (TWICE
 #define A_JOINED_16    "one" u"two"
 #define A_JOINED_32    U"one" "two"
 #define A_RAW_16       uR"(a\n)"
-#define A_BLEND_16     u"a€b\t\"q\\"
+#define A_BLEND_16     u"a\u20acb\t\"q\\"
 #define A_BLEND_32     (U"t\U0001F600")
 #define AN_EMPTY_16    u""
 
 inline int   length_16   (const char16_t* s)   { int n = 0;  while (s [n] != 0) ++n;  return n; }
 inline int   length_32   (const char32_t* s)   { int n = 0;  while (s [n] != 0) ++n;  return n; }
+
+
+/* A macro whose value is the size of a class, or is worked out from one, is a constant which the wrapper gives, of
+   the type which C++ gives the expression: the tool lays a class out after its constants are made, and the compiler
+   knows the size. The class is one which the macro names as it is known outside any scope. (Until 2026-12-18 each
+   was left out, with a warning.) */
+
+namespace sizes
+{
+  struct Spot  { int x, y;   char tag; };
+  struct Crate { struct Part { long a;   char b; };   Part p;   int n; };
+}
+
+struct Sized_spot { double d;   char c; };
+typedef Sized_spot sized_spot_t;
+
+#define THE_SIZE_OF_A_SPOT      sizeof (sizes::Spot)
+#define THE_SIZE_OF_A_PART      sizeof (sizes::Crate::Part)
+#define THE_SIZE_OF_A_TYPEDEF   sizeof (sized_spot_t)
+#define THE_SIZE_IS_GREAT       (sizeof (Sized_spot) > 8)
+#define THE_SIZE_OR_A_LONG      (sizeof (Sized_spot) > 8 ? 1 : 2L)
+#define THE_SIZE_AS_A_REAL      (sizeof (Sized_spot) * 1.5)
+#define THE_SIZE_SHIFTED        (1u << (sizeof (Sized_spot) / 4))
+
+inline unsigned long  size_as_compiled      (int which)   { return which == 0 ? THE_SIZE_OF_A_SPOT : which == 1 ? THE_SIZE_OF_A_PART : THE_SIZE_OF_A_TYPEDEF; }
+inline bool           great_as_compiled     ()            { return THE_SIZE_IS_GREAT; }
+inline long           long_as_compiled      ()            { return THE_SIZE_OR_A_LONG; }
+inline double         real_as_compiled      ()            { return THE_SIZE_AS_A_REAL; }
+inline unsigned       shifted_as_compiled   ()            { return THE_SIZE_SHIFTED; }

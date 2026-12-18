@@ -65,3 +65,8 @@
 #define A_WIDE_HERE L"here\u20ac\\"
 %constant char16_t*       A_TITLE_16      = u"six\u20acteen";
 %constant char32_t*       A_TITLE_32      = U"thirty\U0001F600two";
+
+// A constant which is declared with a type, and whose value is the size of a class, has its value from the wrapper,
+// as a macro of such a size has. (Until 2026-12-18 it was left out, with a warning.)
+
+%constant int the_stated_size = sizeof (Sized_spot);

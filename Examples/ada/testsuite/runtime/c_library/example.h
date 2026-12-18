@@ -1411,3 +1411,41 @@ static int      lb_read_level (void)   { return lb_level; }
 static double   lb_rate       (int i)  { return lb_rates [i]; }
 static int      lb_sum        (void)   { return   lb_first + lb_second + lb_third + lb_one.left + lb_one.right
                                                 + lb_other.left + lb_other.right + (int) lb_now + *lb_place; }
+
+
+/* A macro whose value is the size of a structure, or is worked out from one, is a constant which the wrapper gives:
+   the tool lays a structure out after its constants are made, and the compiler knows the size. The constant is of
+   the type which C gives the expression. (Until 2026-12-18 each was left out, with a warning.) The size of an
+   enumeration which is written with its keyword is worked out by the tool. A structure which is declared and not
+   defined has no size, and a macro of it is left out still. */
+
+struct sz_spot    { int x, y;   char tag; };
+typedef struct sz_spot sz_spot_t;
+union  sz_either  { int i;   double d;   char c [12]; };
+struct sz_unseen;
+
+#define SIZE_OF_SPOT        sizeof (struct sz_spot)
+#define SIZE_OF_SPOT_T      sizeof (sz_spot_t)
+#define SIZE_OF_TWO_SPOTS   sizeof (struct sz_spot [2])
+#define SIZE_OF_EITHER      sizeof (union sz_either)
+#define SIZE_AND_FOUR       (sizeof (sz_spot_t) + 4)
+#define SIZE_IN_INTS        (sizeof (sz_spot_t) / sizeof (int))
+#define SIZE_LESS_TWENTY    ((int) sizeof (sz_spot_t) - 20)
+#define SIZE_OF_TONE        sizeof (enum lb_tone)
+#define SIZE_OF_UNSEEN      sizeof (struct sz_unseen)
+
+static unsigned long  sz_compiled (int which)
+{
+  switch (which)
+    {
+    case 0:    return SIZE_OF_SPOT;
+    case 1:    return SIZE_OF_SPOT_T;
+    case 2:    return SIZE_OF_TWO_SPOTS;
+    case 3:    return SIZE_OF_EITHER;
+    case 4:    return SIZE_AND_FOUR;
+    case 5:    return SIZE_IN_INTS;
+    default:   return SIZE_OF_TONE;
+    }
+}
+
+static int            sz_less_twenty (void)   { return SIZE_LESS_TWENTY; }

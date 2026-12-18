@@ -1866,5 +1866,22 @@ begin
       check (lb_more (4) = 5 and lb_plain = 9,                    "a function with a label is called, and the variable which follows it has no label");
    end variables_with_a_Label;
 
+
+   --  A macro whose value is the size of a structure, or is worked out from one, has its value from the wrapper, and
+   --  is of the type which C gives it. (Until 2026-12-18 each was left out, with a warning.)
+   --
+   sizes_of_Structures_in_Macros :
+   begin
+      check (SIZE_OF_SPOT = 12 and SIZE_OF_SPOT = sz_compiled (0),         "a macro which is the size of a structure is that size");
+      check (    SIZE_OF_SPOT_T    = sz_compiled (1)
+             and SIZE_OF_TWO_SPOTS = 24
+             and SIZE_OF_TWO_SPOTS = sz_compiled (2),                      "so is that of a typedef of it, and of an array of it");
+      check (SIZE_OF_EITHER = 16 and SIZE_OF_EITHER = sz_compiled (3),     "and that of a union");
+      check (    SIZE_AND_FOUR = 16 and SIZE_AND_FOUR = sz_compiled (4)
+             and SIZE_IN_INTS  = 3  and SIZE_IN_INTS  = sz_compiled (5),   "an expression of such a size is worked out by the compiler");
+      check (SIZE_LESS_TWENTY = -8 and SIZE_LESS_TWENTY = sz_less_twenty,  "and is of the type which C gives it: one which is cast to an 'int' may be below zero");
+      check (SIZE_OF_TONE = 4 and SIZE_OF_TONE = sz_compiled (6),          "the size of an enumeration which is written with its keyword is worked out");
+   end sizes_of_Structures_in_Macros;
+
    finish;
 end Tester;
