@@ -74,3 +74,18 @@ inline struct Sealed* sealed_at    ()                   { static Sealed s = { 1,
 inline long           sealed_first (struct Sealed* s)   { return s->a; }
 inline struct Sealed  sealed_made  ()                   { return *sealed_at (); }       // 861: what it returns is of no size which is known
 inline long           sealed_sum   (struct Sealed s)    { return s.a + s.b + s.c; }     // 861: nor is what it takes
+
+
+/* A declaration which brings into a namespace a name that the core knows no symbol of (the interface file has not
+   the library file of the string) is warned of once, by the core (315). (Until 2026-12-18 it was warned of at each
+   lookup of the name: four times here.) */
+
+#include <string>
+
+namespace texts
+{
+  using std::string;                                       // 315: once.
+
+  typedef string          text;
+  typedef const string*   text_at;
+}
