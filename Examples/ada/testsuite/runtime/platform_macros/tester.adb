@@ -131,5 +131,14 @@ begin
              and then HOSTED_IS_TOLD   = 1,                                  "whether the implementation is a hosted one is told as the compiler tells it");
    end whether_the_Implementation_is_hosted;
 
+   a_Limit_which_a_Header_defines_itself :
+   begin
+      --  A header's own definition of a limit which the tool has defined for the platform takes the place of the
+      --  tool's, with no warning: the case has no file of expected warnings. (Until 2026-12-18 each gave warning 207.)
+      --
+      check (         swig.long_long (TOLD_OWN_INT64) = limit_int64
+             and then TOLD_OWN_UINT                   = limit_uint,          "a limit which a header defines itself is that header's, and the compiler's");
+   end a_Limit_which_a_Header_defines_itself;
+
    finish;
 end Tester;

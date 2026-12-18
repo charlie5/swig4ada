@@ -262,6 +262,9 @@ The macros of the compiler itself are not defined (<tt>__GNUC__</tt>), as a head
 is told that GCC compiles it takes to extensions which SWIG does not read; an interface
 file which needs one defines it.
 A macro which <tt>-D</tt> defines is left as it was given.
+One which a header then defines itself is that header's, with no warning: the C library's
+<tt>&lt;limits.h&gt;</tt> and <tt>&lt;stdint.h&gt;</tt>, where they are read, define their
+limits in other words than the compiler's.
 </p>
 
 <p>

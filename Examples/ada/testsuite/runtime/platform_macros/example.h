@@ -221,3 +221,20 @@ inline unsigned long long  limit_address     ()   { return UINTPTR_MAX; }
 
 inline int compiled_system_is_hosted ()     { return SYSTEM_IS_HOSTED; }
 inline int compiled_hosted_is_told   ()     { return HOSTED_IS_TOLD; }
+
+
+/* A header's own definition of a limit which the tool has defined for the platform, in other words than the tool's,
+   as the C library's <stdint.h> and <limits.h> have theirs ('# define INT64_MAX (__INT64_C(9223372036854775807))').
+   It takes the place of the tool's, and is no macro which is defined again: no warning is given, and this case has no
+   file of expected warnings. (Until 2026-12-18 each gave warning 207, in two lines: 58 lines for a header which
+   includes the two.) The compiler has its own, of <cstdint> and <climits>. */
+
+#ifdef SWIG
+#define INT64_MAX                (9223372036854775807LL)
+#define UINT_MAX                 (4294967295U)
+#endif
+
+#define TOLD_OWN_INT64           INT64_MAX
+#define TOLD_OWN_UINT            UINT_MAX
+
+inline long long           limit_int64       ()   { return INT64_MAX; }
