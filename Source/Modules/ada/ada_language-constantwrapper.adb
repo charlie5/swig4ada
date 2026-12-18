@@ -130,12 +130,58 @@ is
          return the_Enumeration;
       end enumeration_of;
 
+      function enumeration_named (the_Literal : in String) return c_Type.view
+      --
+      --  The enumeration of a literal which is named through its scope ('Colour::Red', of an 'enum class'; 'Shape::Square',
+      --  of an enumeration of a class; 'paint::gloss', of one of a namespace), or null. The core says which declaration
+      --  the name stands for, and the model has the enumeration by the type which the declaration of it gave it, as the
+      --  handler of an enumeration enters it. (Until 2026-12-18 a literal was sought by its own name alone, and a
+      --  macro which names one through its scope was not handed on by the core's preprocessor.)
+      --
+      is
+         the_Item : constant Node_Pointer := Swig_symbol_clookup (const_String (-the_Literal), null);
+      begin
+         if        the_Item = null
+           or else String'(+node_Type (the_Item)) /= "enumitem"
+           or else parent_Node (the_Item) = null
+           or else get_Attribute (parent_Node (the_Item), "enumtype") = null
+         then
+            return null;
+         end if;
+
+         declare
+            the_Key : doh_Item := doh_Copy (doh_Item (get_Attribute (parent_Node (the_Item), "enumtype")));
+         begin
+            swigg.Utility.strip_all_qualifiers (the_Key);
+
+            if         Self.swig_type_Map_of_c_type.contains (+the_Key)
+              and then Self.swig_type_Map_of_c_type.Element  (+the_Key).c_type_Kind = c_Type.Enum
+            then
+               return Self.swig_type_Map_of_c_type.Element (+the_Key);
+            end if;
+         end;
+
+         return null;
+      end enumeration_named;
+
+      function is_a_Name_alone (the_Text : in String;   with_a_Scope : in Boolean) return Boolean
+      --
+      --  Whether the text is one name: of letters, digits and underlines, and, with a scope, of '::' between them.
+      --
+      is (         the_Text /= ""
+          and then (for all Each of the_Text => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | ':')
+          and then (ada.Strings.fixed.Index (the_Text, ":") /= 0) = with_a_Scope);
+
    begin
-      if         the_Value /= ""
-        and then (for all Each of the_Value => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_')
+      if         is_a_Name_alone (the_Value, with_a_Scope => False)
         and then enumeration_of (the_Value) /= null
       then
          return enumeration_of (the_Value);
+
+      elsif      is_a_Name_alone (the_Value, with_a_Scope => True)
+        and then enumeration_named (the_Value) /= null
+      then
+         return enumeration_named (the_Value);
       end if;
 
       --  Each name of it is one whose value is known: a literal of an enumeration, or a constant which has been
@@ -148,6 +194,34 @@ is
          First    : Natural     := 0;
          Each     : Natural     := the_Value'First;
          the_Cast : c_Type.view := null;     -- The first type which a cast names.
+
+         function is_a_known_Value (the_Name : in String) return Boolean
+         --
+         --  Whether the name is one whose value is known. One which is written with its scope ('Shape::sides',
+         --  'paint::finish::gloss') is known where the evaluator works it out, which seeks a name as C++ does.
+         --
+         is
+         begin
+            if Self.known_Values.contains (+the_Name)
+            then
+               return True;
+
+            elsif ada.Strings.fixed.Index (the_Name, "::") = 0
+            then
+               return False;
+            end if;
+
+            declare
+               Unused : constant a_Value := Value_of (Self, the_Name) with Unreferenced;     -- Which raises where it is not worked out.
+            begin
+               return True;
+            end;
+
+         exception
+            when Constraint_Error =>
+               return False;
+         end is_a_known_Value;
+
       begin
          while Each <= the_Value'Last + 1
          loop
@@ -168,7 +242,9 @@ is
                end loop;
 
             elsif      Each <= the_Value'Last
-              and then the_Value (Each) in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_'
+              and then (        the_Value (Each) in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_'
+                        or else (         First /= 0                -- The '::' of a name with its scope ('Shape::sides'),
+                                 and then the_Value (Each) = ':'))  -- which is of the name.
             then
                if First = 0
                then
@@ -191,7 +267,7 @@ is
                       else                                                                    null);
                begin
                   if         the_Value (First) not in '0' .. '9'
-                    and then not Self.known_Values.contains (the_Name)
+                    and then not is_a_known_Value (to_String (the_Name))
                     and then to_String (the_Name) not in "true" | "false"     -- A truth value, which is worked out as a number is.
                   then
                      declare

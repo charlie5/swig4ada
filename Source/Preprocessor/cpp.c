@@ -1732,6 +1732,7 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
   int wants_operand = 1;
   int names = 0;
   int ok = 1;
+  int wants_part = 0;				/* After the '::' of a name with a scope. */
   int before = 0, before_that = 0, last = 0;	/* The three tokens ahead of this one. */
 
   Scanner_clear(scan);
@@ -1747,6 +1748,25 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
     if (!wants_operand && before_that == SWIG_TOKEN_LPAREN && before == SWIG_TOKEN_ID && last == SWIG_TOKEN_RPAREN
         && (c == SWIG_TOKEN_ID || c == SWIG_TOKEN_LPAREN || is_a_value_token(c)))
       wants_operand = 1;
+    /* swig4ada: a name with its scope ('Colour::Red', 'paint::finish::gloss') is one name: after a name, '::' asks
+       for the next part of it. (Until 2026-12-18 '::' was no part of such an expression, and '#define FAVOURITE
+       Colour::Red' was dropped, with no warning.) One which begins with '::' is left as it was. */
+    if (!wants_operand && !wants_part && last == SWIG_TOKEN_ID && c == SWIG_TOKEN_DCOLON) {
+      wants_part = 1;
+      before_that = before;
+      before = last;
+      last = c;
+      continue;
+    }
+    if (wants_part) {
+      if (c != SWIG_TOKEN_ID || is_a_reserved_word(Scanner_text(scan)))
+        ok = 0;
+      wants_part = 0;
+      before_that = SWIG_TOKEN_DCOLON;     /* So that a name with a scope in brackets is no cast: the module tells a cast by one name. */
+      before = SWIG_TOKEN_DCOLON;
+      last = c;
+      continue;
+    }
     before_that = before;
     before = last;
     last = c;
@@ -1777,7 +1797,7 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
   }
   Scanner_clear(scan);
   Delete(text);
-  return ok && !wants_operand && depth == 0 && names > 0;
+  return ok && !wants_operand && !wants_part && depth == 0 && names > 0;
 }
 
 /* addline().  Utility function for adding lines to a chunk */
