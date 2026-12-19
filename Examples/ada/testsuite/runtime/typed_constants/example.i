@@ -72,3 +72,29 @@
 // as a macro of such a size has. (Until 2026-12-18 it was left out, with a warning.)
 
 %constant int the_stated_size = sizeof (Sized_spot);
+
+// Constants of an enumeration. One whose value no literal has has it from the wrapper, as has one which is a literal that the
+// compiler alone knows. (Until 2026-12-20 the first was written as ''Enum_Val (6)' and the second as the name which C++ has for
+// it, and the spec did not compile.)
+
+%constant shading_t            K_OF_NO_LITERAL = (shading_t) 6;
+%constant Shading              K_BARE          = 3;
+%constant Shading              K_BELOW         = (Shading) -3;
+%constant Shading              K_OF_A_REAL     = (Shading) 4.7;                // 'strong'.
+%constant Shading              K_WRAPPED       = (Shading) 4294967294u;        // 'below'.
+%constant Shading              K_OF_A_SIZE     = (Shading) sizeof (Sized_spot);
+%constant fathom_t             K_FATHOM        = (fathom_t) 4;
+%constant Shaded::Within       K_WITHIN        = (Shaded::Within) 1;
+%constant murk::Murky          K_MURKY         = (murk::Murky) 3;
+%constant murk::Late           K_LATE          = murk::late_one;
+%constant murk::Keeps::Later   K_LATER         = murk::Keeps::later_one;
+%constant Vast                 K_VAST          = (Vast) 18000000000000000001u;
+%constant int                  K_AFTER         = K_OF_NO_LITERAL + 1;
+%constant Shading              K_OF_A_CALL     = (Shading) twice (2);
+%constant Shading              K_OF_A_VARIABLE = the_shade_of_now;
+%constant Shading              K_OF_A_LATE     = (Shading) (murk::late_one + 1);
+
+// And one of a namespace whose value is not worked out is left out with a warning, as a number is. (It was written as it is,
+// '(Murky) twice(2)'.)
+
+namespace murk { %constant Murky K_LEFT_OUT = (Murky) twice (2); }

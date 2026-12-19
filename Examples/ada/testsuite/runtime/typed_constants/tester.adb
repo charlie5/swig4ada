@@ -712,5 +712,39 @@ begin
       check (the_SIZED_PAIR = 8 and SIZED_OF_PAIRS = 16,                                     "the size of a class of no scope, whose name the macro has but for its case, and of an array of it");
    end sizes_of_Classes_in_Macros;
 
+   constants_of_an_Enumeration_which_the_Interface_makes :
+   declare
+      use type swig.unsigned_long_Long;
+   begin
+      --  (Until 2026-12-20 the spec did not compile for a value which no literal has, nor for a literal which the
+      --  compiler alone knows, of a namespace or of a class.)
+      --
+      check (shade_as_it_is (K_OF_NO_LITERAL) = shade_as_compiled (0) and shade_as_compiled (0) = 6,
+                                                                            "a '%constant' of an enumeration whose value no literal has is read from C++");
+      check (shade_as_it_is (K_BARE)          = shade_as_compiled (1),      "so is one which is written with no cast");
+      check (shade_as_it_is (K_BELOW)         = shade_as_compiled (2) and shade_as_compiled (2) = -3,
+                                                                            "and one below zero");
+      check (shade_as_it_is (K_OF_A_REAL)     = shade_as_compiled (3) and K_OF_A_REAL = strong,
+                                                                            "a real number which is cast to the enumeration is truncated");
+      check (shade_as_it_is (K_WRAPPED)       = shade_as_compiled (4) and K_WRAPPED = below,
+                                                                            "a number beyond the enumeration is the one which C++ makes of it");
+      check (shade_as_it_is (K_OF_A_SIZE)     = shade_as_compiled (5) and shade_as_compiled (5) = 16,
+                                                                            "one which is the size of a class has it from the wrapper");
+      check (fathom_as_it_is (K_FATHOM) = 4,                                "one of an enumeration of two bytes");
+      check (within_as_it_is (K_WITHIN) = 1,                                "one of an enumeration of a class");
+      check (murky_as_it_is (K_MURKY) = 3,                                  "one of a namespace");
+      check (vast_as_it_is (K_VAST) = 18_000_000_000_000_000_001,           "and one of eight bytes with no sign");
+      check (K_AFTER = 7,                                                   "a constant which names one has its value");
+
+      check (shade_as_it_is (K_OF_A_CALL) = 4 and K_OF_A_CALL = strong,     "one whose value is the result of a function has it from the wrapper");
+      check (shade_as_it_is (K_OF_A_VARIABLE) = 5 and K_OF_A_VARIABLE = stark,
+                                                                            "so has one whose value is a variable");
+      check (shade_as_it_is (K_OF_A_LATE) = 9,                              "and one of an expression of a literal that the compiler alone knows");
+
+      check (late_as_it_is  (K_LATE)  = 8 and K_LATE = late_one,            "a '%constant' which is a literal that the compiler alone knows has its value");
+      check (later_as_it_is (K_LATER) = 10,                                 "so has one of a class");
+      check (late_as_it_is  (A_LATE_SHADE) = 9 and A_LATE_SHADE = late_two, "and a macro which is one");
+   end constants_of_an_Enumeration_which_the_Interface_makes;
+
    finish;
 end Tester;

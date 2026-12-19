@@ -822,3 +822,32 @@ inline bool           great_as_compiled     ()            { return THE_SIZE_IS_G
 inline long           long_as_compiled      ()            { return THE_SIZE_OR_A_LONG; }
 inline double         real_as_compiled      ()            { return THE_SIZE_AS_A_REAL; }
 inline unsigned       shifted_as_compiled   ()            { return THE_SIZE_SHIFTED; }
+
+
+/* What the constants of an enumeration which the interface file makes are held against: the values which the compiler has for them, and
+   enumerations of a namespace and of a class whose literals the compiler alone knows. */
+
+namespace murk
+{
+  enum Late { late_one = twice (4), late_two };     /* 8 and 9. */
+
+  struct Keeps { enum Later { later_one = twice (5) };   int kept; };
+}
+
+enum class Vast : unsigned long long { vast_most = 18000000000000000000u };
+
+#define A_LATE_SHADE   murk::late_two
+
+inline Shading   the_shade_of_now = stark;
+
+inline long long            fathom_as_it_is   (Fathom f)               { return (long long) f; }
+inline long long            within_as_it_is   (Shaded::Within w)       { return (long long) w; }
+inline long long            murky_as_it_is    (murk::Murky m)          { return (long long) m; }
+inline long long            late_as_it_is     (murk::Late l)           { return (long long) l; }
+inline long long            later_as_it_is    (murk::Keeps::Later l)   { return (long long) l; }
+inline unsigned long long   vast_as_it_is     (Vast v)                 { return (unsigned long long) v; }
+
+inline long long            shade_as_compiled (int which)              { return (long long) (which == 0 ? (Shading) 6   : which == 1 ? (Shading) 3
+                                                                                           : which == 2 ? (Shading) -3  : which == 3 ? (Shading) 4.7
+                                                                                           : which == 4 ? (Shading) 4294967294u
+                                                                                           :              (Shading) sizeof (Sized_spot)); }

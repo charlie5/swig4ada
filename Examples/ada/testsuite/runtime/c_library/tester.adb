@@ -684,6 +684,15 @@ begin
       check (    fixed_tint = MIDDLING and fixed_number (0) = 1
              and fixed_hue  = DEEP     and fixed_number (1) = 2,   "and a 'static' constant of each has its value");
 
+      --  (Until 2026-12-20 the spec did not compile for a '%constant' of an enumeration whose value no literal has.)
+      --
+      check (tint_number (TINT_OF_NONE) = 7 and tint_number (HUE_OF_NONE) = 9,
+                                                                   "a '%constant' of an enumeration whose value no literal has is read from C");
+      check (tint_number (TINT_OF_A_CHAR) = 98,                    "so is one whose value is a character");
+      check (tint_number (TINT_OF_A_SIZE) = size_of_a_keeper,      "and one whose value is the size of a structure");
+      check (A_REACH = AFTER_BLOCK and reach_number (A_REACH) = size_of_sealed + 1,
+                                                                   "and one which is a literal that the compiler alone knows");
+
       --  'probe' is 'typedef struct probe_s *probe;' after 'struct probe_s;', 'reel_t' is 'typedef struct reel_s
       --  reel_t;' after the structure, and 'steady_t' is 'typedef const int steady_t;'. (Until 2026-12-05 none of
       --  the three was a type of the binding: what named each was written with the type which it stands for. Found

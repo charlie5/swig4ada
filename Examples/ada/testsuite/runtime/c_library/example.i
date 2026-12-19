@@ -83,3 +83,12 @@ long long sunk_by (int16_t n = -2, int64_t far = -5000000000LL, intptr_t before 
 %constant sign_t A_CONSTANT_SIGN = 'u';     // A constant of a typedef of 'char' which a directive makes.
 
 %constant signed char A_SIGNED_SIGN = 'y';     // A character which is the value of a constant of a 'char' with a sign.
+
+// Constants of an enumeration whose value no literal has, or which is a character, the size of a structure, or a literal which the
+// compiler alone knows: each has its value from the wrapper. (Until 2026-12-20 the spec did not compile for the first four.)
+
+%constant enum tint     TINT_OF_NONE   = (enum tint) 7;
+%constant hue_t         HUE_OF_NONE    = 9;
+%constant enum tint     TINT_OF_A_CHAR = 'b';
+%constant enum tint     TINT_OF_A_SIZE = (enum tint) sizeof (struct keeper);
+%constant Reach         A_REACH        = AFTER_BLOCK;

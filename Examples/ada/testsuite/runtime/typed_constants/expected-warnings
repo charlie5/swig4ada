@@ -1,6 +1,9 @@
 example.h:196: Warning 863: Unable to evaluate the value 'twice(3)' of the enumeration literal 'Low_mark'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.h:197: Warning 863: Unable to evaluate the value 'twice(-2)' of the enumeration literal 'Poor'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
+example.h:832: Warning 863: Unable to evaluate the value 'twice(4)' of the enumeration literal 'late_one'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
+example.h:834: Warning 863: Unable to evaluate the value 'twice(5)' of the enumeration literal 'later_one'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.i:32: Warning 861: Unable to bind the constant 'BEYOND_A_DOUBLE', as its value ((1.0e308*10)) is not one which Ada can state.
 example.i:33: Warning 861: Unable to bind the constant 'shifted_too_far', as its value (1 << 100000000) is not one which Ada can state.
 example.i:38: Warning 861: Unable to bind the constant 'BEYOND_A_LONG_DOUBLE', as its value (1.0e10000) is beyond the range of its type.
 example.h:199: Warning 863: Unable to evaluate the value 'twice(PER_BLOCK)/4' of the enumeration literal 'HALF_BLOCK'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
+example.i:100: Warning 861: Unable to bind the constant 'K_LEFT_OUT', as its value ((Murky) twice(2)) is not one which Ada can state.

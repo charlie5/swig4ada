@@ -2276,3 +2276,4 @@ static const tint_t   fixed_tint = MIDDLING;
 static const hue_t    fixed_hue  = DEEP;
 
 static int fixed_number (int which)        { return (int) (which ? fixed_hue : fixed_tint); }
+static int size_of_a_keeper (void)         { return (int) sizeof (struct keeper); }
