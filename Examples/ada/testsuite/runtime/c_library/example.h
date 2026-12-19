@@ -1861,3 +1861,64 @@ static struct ow_stem* ow_stem_made (void)
 }
 
 static int ow_stem_sum (const struct ow_stem* s)   { return s->leaves [0]->value + 10 * s->grid [0][1]->value; }
+
+
+/* An array of pointers to pointers, of any type, is one of addresses, as a pointer of three levels is an address. (Until
+   2026-12-19 its type was not known: a structure with a member which is one was made by C alone, and a variable was left
+   out.) One of 'char' has a type of its own. */
+struct pp_spot { int x; };
+typedef int pp_count_t;
+struct pp_table
+{
+  char                tag;
+  int               **rows   [2];
+  struct pp_spot    **spots  [2];
+  void              **any    [2];
+  const double      **fixed  [2];
+  pp_count_t        **counts [2];
+  struct pp_table   **tables [2];
+  int               **grid   [2][3];
+  char              **texts  [2];
+  int                 after;
+};
+
+extern int **pp_rows [2];
+#ifndef SWIG
+static int  pp_numbers [2] = {11, 22};
+static int *pp_lines   [2] = {&pp_numbers [0], &pp_numbers [1]};
+int       **pp_rows    [2] = {&pp_lines   [0], &pp_lines   [1]};
+#endif
+
+static size_t pp_place (int which)
+{
+  switch (which)
+  {
+    case 1:  return offsetof (struct pp_table, rows);
+    case 2:  return offsetof (struct pp_table, spots);
+    case 3:  return offsetof (struct pp_table, any);
+    case 4:  return offsetof (struct pp_table, fixed);
+    case 5:  return offsetof (struct pp_table, counts);
+    case 6:  return offsetof (struct pp_table, tables);
+    case 7:  return offsetof (struct pp_table, grid);
+    case 8:  return offsetof (struct pp_table, texts);
+    case 9:  return offsetof (struct pp_table, after);
+    default: return sizeof   (struct pp_table);
+  }
+}
+
+static struct pp_table* pp_table_made (void)
+{
+  static struct pp_spot   spot   = {33};
+  static struct pp_spot  *a_spot = &spot;
+  static struct pp_table  table;
+
+  table.tag          = 't';
+  table.rows  [1]    = &pp_lines [1];
+  table.spots [0]    = &a_spot;
+  table.grid  [1][2] = &pp_lines [0];
+  table.after        = 44;
+
+  return &table;
+}
+
+static int pp_sum (const struct pp_table* t)   { return **t->rows [0] + 10 * **t->grid [0][1] + 100 * (*t->spots [1])->x + t->after; }

@@ -172,6 +172,8 @@ with
      c_library.ow_tight,
      c_library.ow_leaf,
      c_library.ow_stem,
+     c_library.pp_spot,
+     c_library.pp_table,
 
      Callbacks,
 
@@ -2329,6 +2331,57 @@ begin
 
       check (ow_stem_sum (my_Stem'unchecked_Access) = 44,            "and which Ada sets to an object of its own");
    end Arrays_of_Pointers_to_their_own_Structure;
+
+
+   --  An array of pointers to pointers is of addresses: each is that of a pointer, which leads to what C points to.
+   --
+   Arrays_of_Pointers_to_Pointers :
+   declare
+      the_Table : constant pp_table.Pointer := pp_table_made;
+      my_Table  : aliased  pp_table.Item;
+
+      my_Number  : aliased interfaces.C.int := 5;
+      my_Spot    : aliased pp_spot.Item     := (x => 6);
+      to_Number  : aliased System.Address   := my_Number'Address;
+      to_my_Spot : aliased System.Address   := my_Spot  'Address;
+
+      function Number_at (the_Address : in System.Address) return interfaces.C.int
+      --
+      --  The number which the pointer at an address points to. A structure of one number is read as that number.
+      --
+      is
+         the_Pointer : System.Address   with Import, Address => the_Address;
+         the_Number  : interfaces.C.int with Import, Address => the_Pointer;
+      begin
+         return the_Number;
+      end Number_at;
+
+   begin
+      check (    pp_place (1) = the_Table.rows  'Position
+             and pp_place (2) = the_Table.spots 'Position
+             and pp_place (3) = the_Table.any   'Position
+             and pp_place (4) = the_Table.fixed 'Position
+             and pp_place (5) = the_Table.counts'Position
+             and pp_place (6) = the_Table.tables'Position
+             and pp_place (7) = the_Table.grid  'Position
+             and pp_place (8) = the_Table.texts 'Position
+             and pp_place (9) = the_Table.after 'Position
+             and pp_place (0) = pp_table.Item'Object_Size / 8,       "a structure with arrays of pointers to pointers is a record, and has each where C has it");
+      check (    the_Table.tag   = 't'
+             and the_Table.after = 44
+             and Number_at (the_Table.rows  (1))    = 22
+             and Number_at (the_Table.spots (0))    = 33
+             and Number_at (the_Table.grid  (1, 2)) = 11,            "what C points to from such an array is reached by its address, of one dimension and of two");
+      check (    Number_at (pp_rows (0)) = 11
+             and Number_at (pp_rows (1)) = 22,                       "so is what a variable which is one points to");
+
+      my_Table.rows  (0)    := to_Number 'Address;
+      my_Table.grid  (0, 1) := to_Number 'Address;
+      my_Table.spots (1)    := to_my_Spot'Address;
+      my_Table.after        := 7;
+
+      check (pp_sum (my_Table'unchecked_Access) = 5 + 50 + 600 + 7,  "and what Ada sets in a record of its own, C follows");
+   end Arrays_of_Pointers_to_Pointers;
 
    finish;
 end Tester;

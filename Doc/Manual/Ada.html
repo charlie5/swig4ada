@@ -361,7 +361,10 @@ is declared in a child package is here too, as the top package cannot see its ch
 <td>One package for each structure, union and class, and for each type of pointer to a
 function. The type itself is <tt>Item</tt>, with <tt>Item_Array</tt>, <tt>Pointer</tt>,
 <tt>Pointer_Array</tt> and <tt>Pointer_Pointer</tt>, and the member functions follow.
-A pointer of three levels or more (<tt>T***</tt>) is a <tt>swig.void_ptr</tt>, an address.
+A pointer of three levels or more (<tt>T***</tt>) is a <tt>swig.void_ptr</tt>, an address,
+and an array of pointers to pointers (<tt>int **rows [2];</tt>) is an array of those
+(<tt>swig.void_ptr_Array (0 .. 1)</tt>), but for one of <tt>char</tt>, which is a
+<tt>swig.pointers.chars_ptr_pointer_Array</tt>.
 So is a pointer to a pointer to a structure (<tt>T**</tt>) where it is named by a package
 which the package of the structure itself needs: a parameter or a result of a pointer to a
 function which is a member of the structure (<tt>struct Ops { int (*clone) (struct Ops**
