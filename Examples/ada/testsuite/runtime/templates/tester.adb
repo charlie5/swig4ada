@@ -10,6 +10,9 @@ with
      templates.Counter.Guards,
      templates.whole_Tracked,
      templates.Sorter,
+     templates.backing_t,
+     templates.Chest_of_int,
+     templates.Pointers,
 
      interfaces.C,
 
@@ -103,7 +106,7 @@ begin
    instances_used_ahead_of_their_template_lines :
    declare
       the_Pair : aliased int_Pair.Item := pair_of (9, 4);
-      the_Ring : aliased long_Ring_8.Item;
+      the_Ring : aliased long_Ring_8.Item := long_Ring_8.construct;
       Value    : aliased long := 77;
    begin
       check (the_Pair.first = 9 and the_Pair.second = 4,     "an instance is returned by a function which is declared ahead of its '%template'");
@@ -121,6 +124,27 @@ begin
              and Sorter.In_long (the_Sorter, 40) = 41,       "each instance of a member template named as a reserved word has the name which its '%template' gives");
       check (Sorter.the_End (the_Sorter, 4) = 15,            "and one which is named as the word is given the prefix");
    end Member_templates_named_as_reserved_Words;
+
+
+   Instances_with_no_Argument :
+   declare
+      a_Backing : aliased  backing_t.Item           := backing (12);
+      a_Fixed   : constant Pointers.fixed_t_Pointer := new_fixed;
+      a_Chest   : aliased  Chest_of_int.Item        := (held => 5,   beside => null);
+      a_Number  : aliased  interfaces.C.int         := 9;
+   begin
+      check (a_Backing.digits_held = 12 and digits_of (a_Backing'unchecked_Access) = 12,
+                                                             "an instance with no argument, whose last default names the first two");
+      check (backing_t.room (a_Backing) = 8,                 "and that default is the type which C++ has for it");
+      check (room_of (a_Fixed) = 1,                          "which is another, where the two are given");
+      let_go_of (a_Fixed);
+
+      check (Chest_of_int.kind (a_Chest) = 104,              "one whose defaults each name the one before");
+      check (held_in (a_Chest'unchecked_Access) = 5,         "is taken with no argument");
+      a_Chest.beside := a_Number'unchecked_Access;
+      check (held_in (a_Chest'unchecked_Access) = 9
+             and held_by (a_Chest'unchecked_Access) = 5,     "and by its first one");
+   end Instances_with_no_Argument;
 
    finish;
 end Tester;

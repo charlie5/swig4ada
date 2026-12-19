@@ -68,3 +68,38 @@ struct Sorter
   template <class T> int In  (T value) const     { return (int) value + bias; }
   template <class T> int End (T value) const     { return (int) value + bias + 10; }
 };
+
+
+/* Instances which are given no argument at all, each of whose defaults names the parameters ahead of it. (Until 2026-12-20 the
+   name of such an instance had the parameter as it is written, 'Backing< 0,0,Either< Min&&... >::type >', and the wrapper did
+   not compile. One which is given an argument was right.) */
+
+template <class T>                  struct Shelf_of            { typedef T type;  T one; };
+template <bool B, class T, class F> struct Either              { typedef F type; };
+template <class T, class F>         struct Either<true, T, F>  { typedef T type; };
+
+template <unsigned Min = 0, unsigned Max = 0, class A = typename Either<Min && (Min == Max), char, Shelf_of<long> >::type>
+struct Backing
+{
+  int digits_held;
+  int room () const   { return (int) sizeof (A); }
+};
+
+template <class T = int, class U = T *, int N = (sizeof (T) > 2), class V = Shelf_of<Shelf_of<T> > >
+struct Chest_of
+{
+  T held;
+  U beside;
+  int kind () const   { return N * 100 + (int) sizeof (V); }
+};
+
+typedef Backing<>          backing_t;
+typedef Backing<128, 128>  fixed_t;
+
+inline int         digits_of  (const backing_t& b)        { return b.digits_held; }
+inline Backing<>   backing    (int count)                 { Backing<> b;  b.digits_held = count;  return b; }
+inline int         room_of    (const fixed_t& b)          { return b.room (); }
+inline fixed_t*    new_fixed  ()                          { return new fixed_t (); }
+inline void        let_go_of  (fixed_t* b)                { delete b; }
+inline int         held_in    (Chest_of<>* c)             { return c->beside ? *c->beside : c->held; }
+inline int         held_by    (const Chest_of<int>& c)    { return c.held; }
