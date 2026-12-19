@@ -1675,6 +1675,56 @@ const char *Scanner_char_prefix(Scanner *s) {
 }
 
 /* -----------------------------------------------------------------------------
+ * Scanner_literal_suffix()
+ *
+ * swig4ada: the name which stands at once after the literal that was scanned last, which is
+ * passed over with it: the suffix of a literal of C++11 which a program defines ("text"_len,
+ * 12_km, 10ms). Null where none does.
+ * ----------------------------------------------------------------------------- */
+
+String *Scanner_literal_suffix(Scanner *s) {
+  String *suffix;
+  int c;
+  if (s->nexttoken >= 0 || !s->str)
+    return 0;
+  c = Getc(s->str);
+  if (c == EOF)
+    return 0;
+  if (!isalpha(c) && c != '_') {
+    (void)Seek(s->str, -1, SEEK_CUR);
+    return 0;
+  }
+  suffix = NewStringEmpty();
+  do {
+    Putc(c, suffix);
+    c = Getc(s->str);
+  } while (c != EOF && (isalnum(c) || c == '_'));
+  if (c != EOF)
+    (void)Seek(s->str, -1, SEEK_CUR);
+  return suffix;
+}
+
+/* -----------------------------------------------------------------------------
+ * Scanner_is_followed_by()
+ *
+ * swig4ada: whether the next character which is no blank and no end of a line is the one given.
+ * Nothing is taken from the input.
+ * ----------------------------------------------------------------------------- */
+
+int Scanner_is_followed_by(Scanner *s, int what) {
+  long start;
+  int c;
+  if (s->nexttoken >= 0 || !s->str)
+    return 0;
+  start = Tell(s->str);
+  do {
+    c = Getc(s->str);
+  } while (c != EOF && isspace(c));
+  (void)Seek(s->str, start, SEEK_SET);
+  return c == what;
+}
+
+/* -----------------------------------------------------------------------------
  * Scanner_string_prefix()
  *
  * swig4ada: the prefix of the string literal which the last token is ("u", "U" or "u8"), or "" where it has none.
@@ -1877,7 +1927,7 @@ int Scanner_skip_balanced(Scanner *s, int startchar, int endchar) {
    a type or a qualifier: 'const unsigned static int a', 'int static b', 'void inline f ()'. C has these words in any order, and
    the grammar in one. The words are taken up to the first which is neither a name nor the arguments of a template. */
 static int is_of_storage_class(String *word) {
-  static const char *const words[] = { "static", "extern", "inline", "constexpr", "thread_local", "typedef", "friend", "virtual", 0 };
+  static const char *const words[] = { "static", "extern", "inline", "constexpr", "consteval", "thread_local", "typedef", "friend", "virtual", 0 };
   int i = 0;
   while (words[i] && !Equal(word, words[i]))
     i++;
@@ -2271,6 +2321,61 @@ int Scanner_declares_a_name_in_brackets(Scanner *s) {
   DelScanner(ahead);
   Seek(s->str, position, SEEK_SET);
   return found;
+}
+
+/* swig4ada: whether the ':' which is the next character begins the bases of a class, and is no '::'. */
+int Scanner_is_followed_by_bases(Scanner *s) {
+  long position;
+  int c;
+  if (!s->str)
+    return 0;
+  position = Tell(s->str);
+  do {
+    c = Getc(s->str);
+  } while (c != EOF && c != ':');
+  c = Getc(s->str);
+  Seek(s->str, position, SEEK_SET);
+  return c != ':';
+}
+
+/* swig4ada: called where 'using' has been read: whether it makes an alias of a type which it defines ('using slot = union { int i;
+   float f; };'), which the grammar has not. It is read as the typedef which it is: 'slot =' is passed over, and the name is put
+   after the closing brace, where a typedef has it. */
+int Scanner_alias_of_definition(Scanner *s) {
+  static const char *const words[] = { "struct", "union", "class", "enum", 0 };
+  Scanner *ahead;
+  String *name = 0;
+  long position, after_the_name = 0;
+  long closing = -1;
+  if (!s->str)
+    return 0;
+  position = Tell(s->str);
+  ahead = NewScanner();
+  Scanner_push(ahead, s->str);
+  if (token_ahead(ahead) == SWIG_TOKEN_ID) {
+    name = NewStringf(" %s", Scanner_text(ahead));
+    if (token_ahead(ahead) == SWIG_TOKEN_EQUAL) {
+      int i = 0;
+      int tok;
+      after_the_name = Tell(s->str);
+      tok = token_ahead(ahead);
+      while (tok == SWIG_TOKEN_ID && words[i] && !Equal(Scanner_text(ahead), words[i]))
+        i++;
+      if (tok == SWIG_TOKEN_ID && words[i]) {
+        do {     /* Its name, and its bases or its underlying type. */
+          tok = token_ahead(ahead);
+        } while (tok == SWIG_TOKEN_ID || tok == SWIG_TOKEN_COLON || tok == SWIG_TOKEN_DCOLON || tok == SWIG_TOKEN_COMMA);
+        if (tok == SWIG_TOKEN_LBRACE && Scanner_skip_balanced(ahead, '{', '}') >= 0)
+          closing = Tell(s->str);
+      }
+    }
+  }
+  DelScanner(ahead);
+  if (closing >= 0)
+    Insert(s->str, (int) closing, name);
+  Seek(s->str, closing >= 0 ? after_the_name : position, SEEK_SET);
+  Delete(name);
+  return closing >= 0;
 }
 
 /* swig4ada: passes over what is left of a declaration, up to the ';' which ends it, which is yet to be read. */

@@ -22,6 +22,10 @@ extern int Scanner_token(Scanner *);
 extern String *Scanner_text(Scanner *);
 extern const char *Scanner_char_prefix(Scanner *);	/* swig4ada */
 extern const char *Scanner_string_prefix(Scanner *);	/* swig4ada */
+extern String *Scanner_literal_suffix(Scanner *);	/* swig4ada */
+extern int Scanner_is_followed_by(Scanner *, int);	/* swig4ada */
+extern int Scanner_is_followed_by_bases(Scanner *);	/* swig4ada */
+extern int Scanner_alias_of_definition(Scanner *);	/* swig4ada */
 extern int Scanner_peek(Scanner *);	/* swig4ada */
 extern int Scanner_closes_a_template(Scanner *);	/* swig4ada: and the next three. */
 extern int Scanner_bracket_level(Scanner *);

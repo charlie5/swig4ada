@@ -1288,14 +1288,78 @@ static void swig4ada_keep_unnamed_members(Node *outer) {
 
 /* swig4ada: the enumerations which are declared within a class of C that is kept for the language module, taken out
    of it, as a list of siblings: they are handed to the outer class, as its members were, so that the core and the
-   module meet them as they do one which is declared within a structure that has a name. */
-static Node *swig4ada_enumerations_of(Node *kept) {
+   module meet them as they do one which is declared within a structure that has a name.
+
+   So are those of C++, and the typedefs, which C++ has in the scope of the class: the class has no name by which another could name
+   them ('struct { enum { IDLE, BUSY } state; typedef int count_t; count_t n; } now;'), and the module makes it of its members alone,
+   so each was a type which is not known, and the outer class one whose layout is not. Each with a name is named after the member
+   which declares the class ('now_count_t'), as the module names the class, since C++ lets another class with no name, or the outer
+   class, have a type of the same name. An enumeration of which a literal has a name that the outer class has already stays where it is. */
+static int swig4ada_has_a_literal_of(Symtab *outer, Node *type) {
+  Node *literal = Equal(nodeType(type), "enum") ? firstChild(type) : 0;
+  for (; literal; literal = nextSibling(literal)) {
+    String *name = Getattr(literal, "name");
+    if (name && Swig_symbol_clookup_local(name, outer))
+      return 1;
+  }
+  return 0;
+}
+
+static void swig4ada_rename_type_of_members(Node *kept, const String *old, const String *changed) {
+  List *within = Getattr(kept, "unnamed_nested");
+  Node *c;
+  int i;
+  for (c = firstChild(kept); c; c = nextSibling(c)) {
+    String *type = Equal(nodeType(c), "cdecl") ? Getattr(c, "type") : 0;
+    if (type && SwigType_isqualifier(type)) {
+      String *qualifier = SwigType_parm(type);
+      String *base = Copy(type);
+      Delete(SwigType_pop(base));
+      if (Equal(base, old) || (Strncmp(base, "enum ", 5) == 0 && Equal(Char(base) + 5, old))) {
+	String *renamed = NewStringf("q(%s).%s%s", qualifier, Equal(base, old) ? "" : "enum ", changed);
+	Setattr(c, "type", renamed);
+	Delete(renamed);
+      }
+      Delete(base);
+      Delete(qualifier);
+    } else if (type && (Equal(type, old) || (Strncmp(type, "enum ", 5) == 0 && Equal(Char(type) + 5, old)))) {
+      String *renamed = NewStringf("%s%s", Equal(type, old) ? "" : "enum ", changed);
+      Setattr(c, "type", renamed);
+      Delete(renamed);
+    }
+  }
+  for (i = 0; within && i < Len(within); i++)
+    swig4ada_rename_type_of_members(Getitem(within, i), old, changed);
+}
+
+/* Whether the type of a class with no name is handed on. It is given its name. */
+static int swig4ada_hands_on(Node *kept, Symtab *outer, Node *type) {
+  List *declared = Getattr(kept, "unnamed_nested:members");
+  String *name = Getattr(type, "name");
+  if (!cparse_cplusplus)
+    return Equal(nodeType(type), "enum");
+  if (!Len(declared) || !(Equal(nodeType(type), "enum") || checkAttribute(type, "storage", "typedef")) || swig4ada_has_a_literal_of(outer, type))
+    return 0;
+  if (name) {
+    String *member = Copy(Getitem(declared, 0));
+    char *bar = strchr(Char(member), '|');
+    String *changed = NewStringWithSize(Char(member), (int) (bar - Char(member)));
+    Printf(changed, "_%s", name);
+    swig4ada_rename_type_of_members(kept, name, changed);
+    Setattr(type, "name", changed);
+    Delete(changed);
+    Delete(member);
+  }
+  return 1;
+}
+
+static Node *swig4ada_enumerations_of(Node *kept, Symtab *outer) {
   Node *first = 0;
   Node *last = 0;
   Node *c = firstChild(kept);
   while (c) {
     Node *next = nextSibling(c);
-    if (Equal(nodeType(c), "enum")) {
+    if (swig4ada_hands_on(kept, outer, c)) {
       removeNode(c);
       Delattr(c, "sym:name");      /* It is entered again, in the scope of the outer class, where a member of its type seeks it. */
       Delattr(c, "sym:symtab");
@@ -1486,6 +1550,7 @@ static int cplus_mode  = 0;
 #define SWIG_STORAGE_CLASS_EXPLICIT	0x0080
 #define SWIG_STORAGE_CLASS_CONSTEXPR	0x0100
 #define SWIG_STORAGE_CLASS_THREAD_LOCAL	0x0200
+#define SWIG_STORAGE_CLASS_CONSTEVAL	0x0400     /* swig4ada */
 
 /* Test if multiple bits are set in x. */
 static int multiple_bits_set(unsigned x) { return (x & (x - 1)) != 0; }
@@ -1510,6 +1575,8 @@ static const char* storage_class_string(int c) {
       return "explicit";
     case SWIG_STORAGE_CLASS_CONSTEXPR:
       return "constexpr";
+    case SWIG_STORAGE_CLASS_CONSTEVAL:
+      return "consteval";
     case SWIG_STORAGE_CLASS_THREAD_LOCAL:
       return "thread_local";
   }
@@ -2445,6 +2512,45 @@ static String *remove_block(Node *kw, const String *inputcode) {
 static Node *nscope = 0;
 static Node *nscope_inner = 0;
 
+/* swig4ada: the name of a template which is the scope of what is being defined outside it, where that is made of the parameters of the
+   definition, whatever the class calls its own ('template <class T> class one { class inner; };', 'template <class U> class one<U>::
+   inner { ... };'): 'one<(T)>', as the template is entered, or null. Upstream finds the scope only where both have the same names, and
+   no pack; any other ended the run. */
+static String *swig4ada_scope_as_declared(String *scope) {
+  String *arguments, *suffix, *given;
+  String *declared = 0;
+  Parm *p;
+  if (!template_parameters || !SwigType_istemplate(scope))
+    return 0;
+  arguments = SwigType_templateargs(scope);
+  suffix = SwigType_templatesuffix(scope);
+  given = NewString("<(");
+  for (p = template_parameters; p; p = nextSibling(p)) {
+    SwigType *each = NewString(Getattr(p, "name") ? Getattr(p, "name") : "");
+    if (SwigType_isvariadic(Getattr(p, "type")))
+      SwigType_add_variadic(each);
+    Printf(given, "%s%s", each, nextSibling(p) ? "," : "");
+    Delete(each);
+  }
+  Append(given, ")>");
+  if (Equal(given, arguments) && !Len(suffix)) {
+    String *name = SwigType_templateprefix(scope);
+    Node *found = Swig_symbol_clookup(name, 0);
+    Parm *own = found && Equal(nodeType(found), "template") ? Getattr(found, "templateparms") : 0;
+    if (own && ParmList_len(own) == ParmList_len(template_parameters)) {
+      declared = NewStringf("%s<(", name);
+      for (p = own; p; p = nextSibling(p))     /* As 'cpp_template_decl' enters it. */
+        Printf(declared, "%s%s", Getattr(p, "name") ? Getattr(p, "name") : Getattr(p, "type"), nextSibling(p) ? "," : "");
+      Append(declared, ")>");
+    }
+    Delete(name);
+  }
+  Delete(given);
+  Delete(suffix);
+  Delete(arguments);
+  return declared;
+}
+
 /* Remove the scope prefix from cname and return the base name without the prefix.
  * The scopes required for the symbol name are resolved and/or created, if required.
  * For example AA::BB::CC as input returns CC and creates the namespace AA then inner 
@@ -2606,6 +2712,14 @@ Printf(stdout, "comparing current: [%s] found: [%s]\n", current_scopename, found
     }
     /* Try to locate the scope */
     ns = Swig_symbol_clookup(prefix,0);
+    if (!ns) {     /* swig4ada */
+      String *declared = swig4ada_scope_as_declared(prefix);
+      if (declared) {
+	Delete(prefix);
+	prefix = declared;
+	ns = Swig_symbol_clookup(prefix, 0);
+      }
+    }
     if (!ns) {
       Swig_error(cparse_file, cparse_line, "Undefined scope '%s'\n", SwigType_namestr(prefix));
       *errored = 1;
@@ -3398,6 +3512,8 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %token <str> STRING WSTRING
 %token INCLUDE IMPORT INSERT
 %token <str> CHARCONST WCHARCONST
+%token <str> USER_LITERAL     /* swig4ada: a literal with a suffix which a program defines. */
+%token END_OF_BRACES BRACES_AND_MORE     /* swig4ada: see 'cparse_end_of_braces'. */
 %token <dtype> NUM_INT NUM_DOUBLE NUM_FLOAT NUM_LONGDOUBLE NUM_UNSIGNED NUM_LONG NUM_ULONG NUM_LONGLONG NUM_ULONGLONG NUM_BOOL
 %token TYPEDEF
 %token <type> TYPE_INT TYPE_UNSIGNED TYPE_SHORT TYPE_LONG TYPE_FLOAT TYPE_DOUBLE TYPE_CHAR TYPE_WCHAR TYPE_VOID TYPE_SIGNED TYPE_BOOL TYPE_COMPLEX TYPE_NON_ISO_INT8 TYPE_NON_ISO_INT16 TYPE_NON_ISO_INT32 TYPE_NON_ISO_INT64
@@ -3408,7 +3524,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %token RENAME NAMEWARN EXTEND PRAGMA FEATURE VARARGS
 %token ENUM
 %token CLASS TYPENAME PRIVATE PUBLIC PROTECTED COLON STATIC VIRTUAL FRIEND THROW CATCH EXPLICIT
-%token STATIC_ASSERT CONSTEXPR THREAD_LOCAL DECLTYPE AUTO NOEXCEPT /* C++11 keywords */
+%token STATIC_ASSERT CONSTEXPR CONSTEVAL THREAD_LOCAL DECLTYPE AUTO NOEXCEPT /* C++11 keywords */
 %token OVERRIDE FINAL /* C++11 identifiers with special meaning */
 %token CONCEPT REQUIRES /* C++20 keywords */
 %token USING
@@ -3470,7 +3586,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <node>     types_directive template_directive warn_directive ;
 
 /* C declarations */
-%type <node>     c_declaration c_decl c_decl_tail c_enum_decl c_enum_forward_decl c_constructor_decl deduction_guide;
+%type <node>     c_declaration c_decl c_decl_tail c_decl_after_braces c_enum_decl c_enum_forward_decl c_constructor_decl deduction_guide;
 %type <type>     c_enum_inherit;
 %type <node>     enumlist enumlist_item edecl_with_dox edecl;
 %type <id>       c_enum_key fold_operator;
@@ -3488,7 +3604,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 /* Misc */
 %type <id>       identifier;
 %type <dtype>    initializer cpp_const exception_specification cv_ref_qualifier qualifiers_of_a_type qualifiers_exception_specification;
-%type <str>      storage_class;
+%type <str>      storage_class storage_after_definition;
 %type <intvalue> storage_class_raw storage_class_list;
 %type <pl>       parms rawparms varargs_parms ;
 %type <p>        parm_no_dox parm valparm valparms;
@@ -3524,7 +3640,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <tmap>     typemap_type;
 %type <str>      base_name idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
 %type <str>      using_conversion using_scope;
-%type <str>      string stringnum wstring;
+%type <str>      string stringnum wstring user_literal member_of_brackets;
 %type <tparms>   template_parms;
 %type <pbuilder> template_parms_builder;
 %type <dtype>    cpp_vend;
@@ -3655,6 +3771,56 @@ static void collapse_references(SwigType *type, SwigType *declarator) {
 /* swig4ada: a declaration whose type is one which 'decltype' gives is made as it is where the type is written out.  One of
  * a reference is collapsed, and the part of a function goes to the declarator: 'decltype (f) g;' declares a function, with
  * the parameters of that.  Each name of a declaration has its own copy of the type. */
+/* swig4ada: the value which a variable of C++ is given in braces with no equals sign ('const int size {10};', 'const int sizes []
+   {1, 2};') is its value, as it is with one. Upstream keeps it as code, as it keeps the body of a function. The braces of a
+   single value of a variable which is no array are taken off, as they say no more than the value. 'tail' is the node of the
+   next declarator, which has the text where there is one. */
+static void swig4ada_take_value_in_braces(Node *n, Node *tail) {
+  String *text = tail ? Getattr(tail, "ada:braces") : scanner_ccode;
+  SwigType *decl = Getattr(n, "decl");
+  const char *c;
+  int depth = 0;
+  int parts = 1;
+  int quote = 0;
+  if (!cparse_cplusplus || !text || *Char(text) != '{' || Getattr(n, "value") || (decl && SwigType_isfunction(decl)))
+    return;
+  for (c = Char(text); *c; c++) {
+    if (quote) {
+      if (*c == '\\' && c[1])
+	c++;
+      else if (*c == quote)
+	quote = 0;
+    } else if (*c == '"' || (*c == '\'' && (c == Char(text) || !isxdigit((unsigned char) c[-1])))) {
+      quote = *c;
+    } else if (*c == '(' || *c == '[' || *c == '{') {
+      depth++;
+    } else if (*c == ')' || *c == ']' || *c == '}') {
+      depth--;
+    } else if (*c == ',' && depth == 1) {
+      parts++;
+    }
+  }
+  text = Copy(text);
+  if (parts == 1 && Len(text) > 2 && !(decl && SwigType_isarray(decl)) && Char(text)[1] != '{') {
+    String *inner = NewStringWithSize(Char(text) + 1, Len(text) - 2);
+    Chop(inner);
+    c = Char(inner);
+    while (isspace((unsigned char) *c))
+      c++;
+    if (*c) {
+      Delete(text);
+      text = NewString(c);
+    }
+    Delete(inner);
+  }
+  Setattr(n, "value", text);
+  Delete(text);
+  if (tail)
+    Delattr(tail, "ada:braces");
+  else
+    Clear(scanner_ccode);
+}
+
 static void settle_declaration(Node *n) {
   SwigType *type = Getattr(n, "type");
   SwigType *declarator = Getattr(n, "decl");
@@ -5308,6 +5474,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Setattr($$,"parms",$declarator.parms);
 	      settle_declaration($$);
 	      Setattr($$,"value",$initializer.val);
+	      swig4ada_take_value_in_braces($$, $c_decl_tail);     /* swig4ada */
 	      if ($initializer.stringval) Setattr($$, "stringval", $initializer.stringval);
 	      if ($initializer.numval) Setattr($$, "numval", $initializer.numval);
 	      Setattr($$,"throws",$cpp_const.throws);
@@ -5801,6 +5968,7 @@ c_decl_tail    : SEMI {
 		 Setattr($$,"decl",$declarator.type);
 		 Setattr($$,"parms",$declarator.parms);
 		 Setattr($$,"value",$initializer.val);
+		 swig4ada_take_value_in_braces($$, $in);     /* swig4ada */
 		 if ($initializer.stringval) Setattr($$, "stringval", $initializer.stringval);
 		 if ($initializer.numval) Setattr($$, "numval", $initializer.numval);
 		 Setattr($$,"throws",$cpp_const.throws);
@@ -5820,10 +5988,12 @@ c_decl_tail    : SEMI {
 		   set_nextSibling($$, $in);
 		 }
 	       }
-               | LBRACE { 
-                   if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
-                   $$ = 0;
-               }
+               | LBRACE {
+		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
+		 cparse_end_of_braces();     /* swig4ada: upstream's rule ends with the closing brace. */
+	       } c_decl_after_braces {
+		 $$ = $c_decl_after_braces;
+	       }
                | error {
 		   $$ = 0;
 		   if (yychar == RPAREN) {
@@ -5834,6 +6004,48 @@ c_decl_tail    : SEMI {
 		   Exit(EXIT_FAILURE);
                }
               ;
+
+/* swig4ada: what follows a body, or a value in braces ('int a {1}, b {2};', where the comma was a syntax error). The text of the
+   value is handed to the declarator which it is of by the node of the next. */
+c_decl_after_braces : END_OF_BRACES {
+		 $$ = 0;
+	       }
+	       | BRACES_AND_MORE <str>{
+		 $$ = Copy(scanner_ccode);
+		 Clear(scanner_ccode);
+	       }[braces] COMMA {
+		 swig4ada_typedef_name++;
+		 swig4ada_asm_name++;
+	       } declarator cpp_const initializer c_decl_tail[in] {
+		 $$ = new_node("cdecl");
+		 $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
+		 Setattr($$,"refqualifier",$cpp_const.refqualifier);
+		 Setattr($$,"name",$declarator.id);
+		 Setattr($$,"decl",$declarator.type);
+		 Setattr($$,"parms",$declarator.parms);
+		 Setattr($$,"value",$initializer.val);
+		 swig4ada_take_value_in_braces($$, $in);     /* swig4ada */
+		 if ($initializer.stringval) Setattr($$, "stringval", $initializer.stringval);
+		 if ($initializer.numval) Setattr($$, "numval", $initializer.numval);
+		 Setattr($$,"throws",$cpp_const.throws);
+		 Setattr($$,"throw",$cpp_const.throwf);
+		 Setattr($$,"noexcept",$cpp_const.nexcept);
+		 Setattr($$,"final",$cpp_const.final);
+		 if ($initializer.bitfield) {
+		   Setattr($$,"bitfield", $initializer.bitfield);
+		 }
+		 if (!$in) {
+		   if (Len(scanner_ccode)) {
+		     String *code = Copy(scanner_ccode);
+		     Setattr($$,"code",code);
+		     Delete(code);
+		   }
+		 } else {
+		   set_nextSibling($$, $in);
+		 }
+		 Setattr($$,"ada:braces",$braces);
+	       }
+	       ;
 
 /* swig4ada: the value of a variable in round brackets ('const int size (10);', 'T x ((y));'), which was a syntax error. One which
    is of more than one part is of a class, and is not kept. */
@@ -5947,6 +6159,7 @@ cpp_lambda_decl : storage_class auto_type declarator EQUAL lambda_introducer lam
                 ;
 
 lambda_constexpr : CONSTEXPR     /* swig4ada: '[] (int a) constexpr { ... }'. The scanner passes 'mutable' over. */
+		| CONSTEVAL
 		| %empty
 		;
 
@@ -6072,7 +6285,8 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened 
 		  swig4ada_take_enum_body_constants($$, $enumlist);     /* swig4ada */
 		  Delete($storage_class);
                }
-	       | storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened enumlist RBRACE enum_closed declarator cpp_const initializer c_decl_tail {
+	       | storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened enumlist RBRACE enum_closed storage_after_definition declarator cpp_const initializer c_decl_tail {
+		 if ($storage_after_definition) $storage_class = $storage_after_definition;     /* swig4ada */
 		 Node *n;
 		 SwigType *ty = 0;
 		 String   *unnamed = 0;
@@ -6385,12 +6599,13 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   }
                }[node] cpp_members RBRACE {
 		   swig4ada_close_class();     /* swig4ada: the packing which holds at the closing brace. */
-               } cpp_opt_declarators {
+               } storage_after_definition cpp_opt_declarators {
 		   Node *p;
 		   SwigType *ty;
 		   Symtab *cscope;
 		   Node *am = 0;
 		   String *scpname = 0;
+		   if ($storage_after_definition) $storage_class = $storage_after_definition;     /* swig4ada */
 		   $$ = currentOuterClass;
 		   swig4ada_take_typedef_alignment_of_class($$);     /* swig4ada */
 		   currentOuterClass = Getattr($$, "nested:outer");
@@ -6624,7 +6839,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       Delete(code);
 	     }[node] cpp_members RBRACE {
 	       swig4ada_close_class();     /* swig4ada: the packing which holds at the closing brace. */
-	     } cpp_opt_declarators {
+	     } storage_after_definition cpp_opt_declarators {
 	       String *unnamed;
                List *bases = 0;
 	       String *name = 0;
@@ -6632,6 +6847,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       Symtab *cscope;
 	       Classprefix = 0;
 	       (void)$node;
+	       if ($storage_after_definition) $storage_class = $storage_after_definition;     /* swig4ada */
 	       $$ = currentOuterClass;
 	       swig4ada_take_typedef_alignment_of_class($$);     /* swig4ada */
 	       currentOuterClass = Getattr($$, "nested:outer");
@@ -6661,7 +6877,7 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 			 && (!(GetFlag($$, "feature:flatnested") || cparse_keep_unnamed_nested) || !($storage_class && Equal($storage_class, "typedef")))
 		       : cparse_keep_unnamed_nested && !n)) {
 		 String *name;
-		 Node *enumerations = 0;     /* swig4ada: those of a class of C, which are handed on. */
+		 Node *enumerations = 0;     /* swig4ada: those of the class, and the typedefs of one of C++, which are handed on. */
 		 /* swig4ada: the class is kept on the node of the outer class, with its members and the names of the members
 		    which are declared with it, for a language module which lays the outer class out itself. */
 		 {
@@ -6686,14 +6902,15 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   Setattr($$, "unnamed_nested:line", line);
 		   SetInt($$, "unnamed_nested:member", swig4ada_next_member());     /* swig4ada: its place among the members. */
 		   SetInt($$, "unnamed_nested:number", swig4ada_next_unnamed());
+		   if ($storage_class && Strstr($storage_class, "static"))
+		     SetFlag($$, "unnamed_nested:static");     /* swig4ada: no object of the outer class holds its members. */
 		   Setattr($$, "symtab", Swig_symbol_current());     /* swig4ada: its scope, in which a class within it seeks the types of its members. */
 		   Delete(declared);
 		   Delete(line);
 		   appendChild($$, $cpp_members);
-		   if (!cparse_cplusplus) {
+		   if (!cparse_cplusplus)
 		     swig4ada_keep_unnamed_members($$);     /* swig4ada: those within it which a member declares. */
-		     enumerations = swig4ada_enumerations_of($$);
-		   }
+		   enumerations = swig4ada_enumerations_of($$, cscope);
 		   Append(kept, $$);
 		 }
 		 name = n ? Copy(Getattr(n, "name")) : 0;
@@ -6703,7 +6920,10 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   Delete(Namespaceprefix);
 		   Namespaceprefix = Swig_symbol_qualifiedscopename(0);
 		   add_symbols(enumerations);
-		   $$ = enumerations;
+		   if ($$)
+		     appendSibling($$, enumerations);
+		   else
+		     $$ = enumerations;
 		 }
 	       } else if (n) {
 	         appendSibling($$,n);
@@ -6800,6 +7020,14 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 	       Delete($storage_class);
               }
              ;
+
+/* swig4ada: a storage class may follow the definition of a type ('struct S { int a; } static s;', '} typedef S_t;'), as it may
+   follow the name of one. */
+storage_after_definition : %empty { $$ = 0; }
+		    | STATIC  { $$ = NewString("static"); }
+		    | EXTERN  { $$ = NewString("extern"); }
+		    | TYPEDEF { $$ = NewString("typedef"); }
+		    ;
 
 cpp_opt_declarators :  SEMI { $$ = 0; }
                     |  declarator cpp_const initializer c_decl_tail {
@@ -7358,7 +7586,9 @@ cpp_using_decl : using_declarators SEMI {
              | USING NAMESPACE idcolon SEMI {
 	       Node *n = Swig_symbol_clookup($idcolon,0);
 	       if (!n) {
-		 Swig_error(cparse_file, cparse_line, "Nothing known about namespace '%s'\n", SwigType_namestr($idcolon));
+		 /* swig4ada: a warning, where upstream has an error, as of a 'using' declaration of a name which is not known: the
+		    header of the C++ library which declares it is seldom shown ('using namespace std::placeholders;'). */
+		 Swig_warning(WARN_PARSE_USING_UNDEF, cparse_file, cparse_line, "Nothing known about namespace '%s'.\n", SwigType_namestr($idcolon));
 		 $$ = 0;
 	       } else {
 
@@ -7494,7 +7724,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       Setattr($$,"alias",$idcolon);
 	       n = Swig_symbol_clookup($idcolon,0);
 	       if (!n) {
-		 Swig_error(cparse_file, cparse_line, "Unknown namespace '%s'\n", SwigType_namestr($idcolon));
+		 Swig_warning(WARN_PARSE_USING_UNDEF, cparse_file, cparse_line, "Nothing known about namespace '%s'.\n", SwigType_namestr($idcolon));     /* swig4ada: likewise. */
 		 $$ = 0;
 	       } else {
 		 if (Strcmp(nodeType(n),"namespace") != 0) {
@@ -7972,6 +8202,8 @@ storage_class  : storage_class_list {
 		   Append(r, "explicit ");
 		 if ($storage_class_list & SWIG_STORAGE_CLASS_CONSTEXPR)
 		   Append(r, "constexpr ");
+		 if ($storage_class_list & SWIG_STORAGE_CLASS_CONSTEVAL)
+		   Append(r, "consteval ");
 		 if ($storage_class_list & SWIG_STORAGE_CLASS_THREAD_LOCAL)
 		   Append(r, "thread_local ");
 		 if (Len(r) == 0) {
@@ -8011,6 +8243,7 @@ storage_class_raw  : EXTERN { $$ = SWIG_STORAGE_CLASS_EXTERN; }
 	       | FRIEND { $$ = SWIG_STORAGE_CLASS_FRIEND; }
 	       | EXPLICIT { $$ = SWIG_STORAGE_CLASS_EXPLICIT; }
 	       | CONSTEXPR { $$ = SWIG_STORAGE_CLASS_CONSTEXPR; }
+	       | CONSTEVAL { $$ = SWIG_STORAGE_CLASS_CONSTEVAL; }
 	       | THREAD_LOCAL { $$ = SWIG_STORAGE_CLASS_THREAD_LOCAL; }
 	       ;
 
@@ -9422,7 +9655,12 @@ decltype_alone : DECLTYPE LPAREN <str>{
 	       ;
 
 decltypeexpr   : expr RPAREN {
-		 $$ = deduce_type(&$expr);
+		 /* swig4ada: a text is an array of constant characters, and 'decltype' gives a reference to it. It was taken for a pointer,
+		    and the wrapper did not compile. */
+		 if ($expr.type == T_STRING && $expr.stringval)
+		   $$ = NewStringf("r.a(%d).q(const).char", Len($expr.stringval) + 1);
+		 else
+		   $$ = deduce_type(&$expr);     /* The address of a character is a T_STRING too. */
 	       }
 	       | error {
 		 /* Avoid a parse error if we can't parse the expression
@@ -9802,6 +10040,11 @@ exprmem        : idcolon ARROW ID {
 		 $$ = $in;
 		 append_expr_from_scanner($$.val);
 	       }
+	       | user_literal PERIOD ID {     /* swig4ada */
+		 $$ = default_dtype;
+		 $$.type = T_UNKNOWN;
+		 $$.val = NewStringf("%s.%s", $user_literal, $ID);
+	       }
 	       | LAMBDA {
 		 $$ = default_dtype;
 		 $$.type = T_UNKNOWN;
@@ -9975,6 +10218,41 @@ requirement_body : LBRACE {
                ;
 
 /* Non-compound expression */
+/* swig4ada: a member of what is in brackets ('(origin + step).x', '(12_km).count ()'), and what follows it. It is no 'exprmem', which
+   may follow 'sizeof' with no brackets of its own. */
+member_of_brackets : LPAREN expr RPAREN PERIOD ID {
+		 $$ = NewStringf("(%s).%s", $expr.val, $ID);
+	       }
+	       | LPAREN expr RPAREN ARROW ID {
+		 $$ = NewStringf("(%s)->%s", $expr.val, $ID);
+	       }
+	       | member_of_brackets[in] PERIOD ID {
+		 $$ = $in;
+		 Printf($$, ".%s", $ID);
+	       }
+	       | member_of_brackets[in] ARROW ID {
+		 $$ = $in;
+		 Printf($$, "->%s", $ID);
+	       }
+	       | member_of_brackets[in] LPAREN {
+		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+		 $$ = $in;
+		 append_expr_from_scanner($$);
+	       }
+	       ;
+
+/* swig4ada: the last of several strings which stand side by side may have the suffix, which is then of them all. */
+user_literal   : USER_LITERAL
+	       | string USER_LITERAL {
+		  $$ = NewStringf("\"%(escape)s\" %s", $string, $USER_LITERAL);
+		  Delete($USER_LITERAL);
+	       }
+	       | wstring USER_LITERAL {
+		  $$ = NewStringf("L\"%(escape)s\" %s", $wstring, $USER_LITERAL);
+		  Delete($USER_LITERAL);
+	       }
+	       ;
+
 exprsimple     : exprnum
                | exprmem
                | string {
@@ -10010,6 +10288,12 @@ exprsimple     : exprnum
 		  $$.stringval = $WCHARCONST;
 		  $$.val = NewStringf("%s'%(escape)s'", (prefix && Len(prefix)) ? Char(prefix) : "L", $WCHARCONST);
 		  $$.type = T_WCHAR;
+	       }
+
+	       | user_literal {     /* swig4ada: the call of a function, whose type and value are not known. */
+		  $$ = default_dtype;
+		  $$.val = $user_literal;
+		  $$.type = T_UNKNOWN;
 	       }
 
 	       /* In sizeof(X) X can be a type or expression.  We don't actually
@@ -10091,6 +10375,13 @@ valexpr        : exprsimple
                | LPAREN exprcomma RPAREN %prec CAST {
 		 $$ = $exprcomma;
 		 $$.val = NewStringf("(%s)", $exprcomma.val);
+	       }
+
+/* swig4ada: a member of what is in brackets. */
+               | member_of_brackets {
+		 $$ = default_dtype;
+		 $$.type = T_UNKNOWN;
+		 $$.val = $member_of_brackets;
 	       }
 
 /* grouping */

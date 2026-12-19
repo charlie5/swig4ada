@@ -294,7 +294,7 @@ int emit_num_required(ParmList *parms) {
       if (Getattr(p, "tmap:in") && checkAttribute(p, "tmap:in:numinputs", "0")) {
         p = Getattr(p, "tmap:in:next");
       } else {
-        if (!Getattr(p, "value") && (!Getattr(p, "tmap:default"))) {
+        if (!Getattr(p, "value") && (!Getattr(p, "tmap:default")) && !SwigType_isvarargs(Getattr(p, "type"))) {     /* swig4ada: 'f (int n = 0, ...)' */
           Swig_error(Getfile(p), Getline(p), "Non-optional argument '%s' follows an optional argument.\n", Getattr(p, "name"));
         }
         if (Getattr(p, "tmap:in")) {

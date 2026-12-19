@@ -711,6 +711,19 @@ static String *string_mangle(String *s) {
    parts the arguments ('Vec<(int)>'), and is no such pair. */
 static char *after_template_arguments(char *c) {
   int level = 1;
+  if (c[1] == '(') {     /* 'en_if<(N >= 10)>', as the core writes the arguments: what is within the brackets is all of them. */
+    char *closing = c + 1;
+    int depth = 0;
+    do {
+      if (*closing == '(')
+        depth++;
+      else if (*closing == ')')
+        depth--;
+      closing++;
+    } while (*closing && depth);
+    if (!depth && *closing == '>')
+      return closing + 1;
+  }
   c++;
   while (*c && level) {
     if (*c == '(' && c[-1] != '<') {
@@ -727,6 +740,10 @@ static char *after_template_arguments(char *c) {
         c = closing;
         continue;
       }
+    }
+    if ((*c == '<' || *c == '>') && c[1] == '=') {     /* 'en_if< N >= 10 >' */
+      c += 2;
+      continue;
     }
     if (*c == '<')
       level++;

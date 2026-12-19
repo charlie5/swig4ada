@@ -483,6 +483,47 @@ Node *parse_requirement_seq(String *body_text) {
 
 static void swig4ada_standard_attributes(List *held);     /* swig4ada: below. */
 
+/* swig4ada: a literal with a suffix which a program, or the C++ library, defines ('"text"_len', '12_km', '10ms') is a token of its
+   own, USER_LITERAL, whose value is its text: it is the call of a function, of a type and a value which are not known here. The
+   suffix was a name which followed the literal, a syntax error, and no such declaration was read. */
+static int swig4ada_literal(int token) {
+  String *suffix = cparse_cplusplus ? Scanner_literal_suffix(scan) : 0;
+  String *literal = 0;
+  if (!suffix)
+    return token;
+  switch (token) {
+  case STRING: {
+    String *prefix = Getmeta(yylval.str, "prefix");
+    literal = NewStringf("%s\"%(escape)s\"%s", prefix ? Char(prefix) : "", yylval.str, suffix);
+    break;
+  }
+  case WSTRING:
+    literal = NewStringf("L\"%(escape)s\"%s", yylval.str, suffix);
+    break;
+  case CHARCONST:
+    literal = NewStringf("'%(escape)s'%s", yylval.str, suffix);
+    break;
+  case WCHARCONST: {
+    String *prefix = Getmeta(yylval.str, "prefix");
+    literal = NewStringf("%s'%(escape)s'%s", prefix && Len(prefix) ? Char(prefix) : "L", yylval.str, suffix);
+    break;
+  }
+  default:
+    literal = NewStringf("%s%s", Scanner_text(scan), suffix);
+    break;
+  }
+  Delete(suffix);
+  yylval.str = literal;
+  return USER_LITERAL;
+}
+
+/* swig4ada: called where what stood in braces after a declarator has been passed over: whether a comma follows, and so another
+   declarator ('int a {1}, b {2};'). The parser is told by a token of its own, so that it need not read the one which follows the
+   body of a function to know that the declaration is at its end. */
+void cparse_end_of_braces(void) {
+  scanner_next_token(Scanner_is_followed_by(scan, ',') ? BRACES_AND_MORE : END_OF_BRACES);
+}
+
 /* ----------------------------------------------------------------------------
  * int yylook()
  *
@@ -669,18 +710,18 @@ static int yylook(void) {
           Delete(kept);
         }
       }
-      return STRING;
+      return swig4ada_literal(STRING);
 
     case SWIG_TOKEN_WSTRING:
       yylval.str = NewString(Scanner_text(scan));
-      return WSTRING;
+      return swig4ada_literal(WSTRING);
 
     case SWIG_TOKEN_CHAR:
       yylval.str = NewString(Scanner_text(scan));
       if (Len(yylval.str) == 0) {
         Swig_error(cparse_file, cparse_line, "Empty character constant\n");
       }
-      return CHARCONST;
+      return swig4ada_literal(CHARCONST);
 
     case SWIG_TOKEN_WCHAR:
       yylval.str = NewString(Scanner_text(scan));
@@ -693,36 +734,36 @@ static int yylook(void) {
         Setmeta(yylval.str, "prefix", prefix);
         Delete(prefix);
       }
-      return WCHARCONST;
+      return swig4ada_literal(WCHARCONST);
 
       /* Numbers */
 
     case SWIG_TOKEN_INT:
-      return NUM_INT;
+      return swig4ada_literal(NUM_INT);
 
     case SWIG_TOKEN_UINT:
-      return NUM_UNSIGNED;
+      return swig4ada_literal(NUM_UNSIGNED);
 
     case SWIG_TOKEN_LONG:
-      return NUM_LONG;
+      return swig4ada_literal(NUM_LONG);
 
     case SWIG_TOKEN_ULONG:
-      return NUM_ULONG;
+      return swig4ada_literal(NUM_ULONG);
 
     case SWIG_TOKEN_LONGLONG:
-      return NUM_LONGLONG;
+      return swig4ada_literal(NUM_LONGLONG);
 
     case SWIG_TOKEN_ULONGLONG:
-      return NUM_ULONGLONG;
+      return swig4ada_literal(NUM_ULONGLONG);
 
     case SWIG_TOKEN_DOUBLE:
-      return NUM_DOUBLE;
+      return swig4ada_literal(NUM_DOUBLE);
 
     case SWIG_TOKEN_FLOAT:
-      return NUM_FLOAT;
+      return swig4ada_literal(NUM_FLOAT);
 
     case SWIG_TOKEN_LONGDOUBLE:
-      return NUM_LONGDOUBLE;
+      return swig4ada_literal(NUM_LONGDOUBLE);
 
     case SWIG_TOKEN_BOOL:
       return NUM_BOOL;
@@ -1054,6 +1095,7 @@ static int swig4ada_qualifier(int is_const) {
   case STATIC:
   case EXTERN:
   case CONSTEXPR:
+  case CONSTEVAL:
   case THREAD_LOCAL:
   case HBLOCK:
   case BEGINFILE:
@@ -1092,13 +1134,14 @@ static int swig4ada_qualifier(int is_const) {
       int c = Scanner_peek(scan);
       of_a_class = strcmp(word, "enum") != 0;
       Printf(held, "%s ", word);
-      if (c == '{') {
+      if (c == '{' || (c == ':' && Scanner_is_followed_by_bases(scan))) {     /* 'const class : public base { ... } one;' */
         found = 1;
       } else if (swig4ada_begins_a_name(c)) {
         tok = Scanner_token(scan);
         Printf(seen, "%s ", Scanner_text(scan));
         Printf(held, "%s ", Scanner_text(scan));
-        found = tok == SWIG_TOKEN_ID && Scanner_peek(scan) == '{';
+        c = Scanner_peek(scan);
+        found = tok == SWIG_TOKEN_ID && (c == '{' || (c == ':' && Scanner_is_followed_by_bases(scan)));
       }
     }
     break;
@@ -1439,7 +1482,7 @@ static int swig4ada_declares_a_name(int before, int after_a_decltype) {
   int found;
   switch (before) {
   case 0: case SEMI: case LBRACE: case RBRACE: case COLON: case HBLOCK: case COMMA: case ID: case GREATERTHAN: case STATIC: case EXTERN:
-  case INLINE: case VIRTUAL: case EXPLICIT: case FRIEND: case CONSTEXPR: case TYPEDEF: case THREAD_LOCAL:
+  case INLINE: case VIRTUAL: case EXPLICIT: case FRIEND: case CONSTEXPR: case CONSTEVAL: case TYPEDEF: case THREAD_LOCAL:
     of_a_constructor = 1;
     break;
   case STAR: case AND: case LAND: case CONST_QUAL: case VOLATILE: case AUTO:
@@ -1503,6 +1546,8 @@ int yylex(void) {
   static int of_a_decltype = 0;        /* Its level, while its brackets are read, or are passed over. */
   int before = swig4ada_last_token;
   int token;
+  if (next_token == END_OF_BRACES || next_token == BRACES_AND_MORE)     /* Of no text: it tells the parser alone, and nothing is noted of it. */
+    return yylex_of_upstream();
   if (after_parameters || before == 0 || before == SEMI || before == LBRACE || before == RBRACE || before == COLON || before == HBLOCK
       || before == BEGINFILE || before == ENDOFFILE)
     Scanner_storage_class_first(scan);
@@ -1818,6 +1863,10 @@ num_common:
           return (FRIEND);
         if (strcmp(yytext, "constexpr") == 0)
           return (CONSTEXPR);
+        if (strcmp(yytext, "consteval") == 0)     /* swig4ada: of C++20. */
+          return (CONSTEVAL);
+        if (strcmp(yytext, "constinit") == 0)     /* swig4ada: it says of a variable that it is ready when the program starts. */
+          return yylex_of_upstream();
         if (strcmp(yytext, "thread_local") == 0)
           return (THREAD_LOCAL);
         if (strcmp(yytext, "decltype") == 0)
@@ -2023,7 +2072,7 @@ num_common:
         if (strcmp(yytext, "default") == 0)
           return (DEFAULT);
         if (strcmp(yytext, "using") == 0)
-          return (USING);
+          return Scanner_alias_of_definition(scan) ? TYPEDEF : USING;     /* swig4ada */
         if (strcmp(yytext, "namespace") == 0)
           return (NAMESPACE);
         if (strcmp(yytext, "alignof") == 0)

@@ -34,6 +34,7 @@ extern void Swig_cparse_cplusplus(int);
 extern void Swig_cparse_cplusplusout(int);
 extern void scanner_file(File *);
 extern void scanner_next_token(int);
+extern void cparse_end_of_braces(void);	/* swig4ada */
 extern int skip_balanced(int startchar, int endchar);
   extern String *swig4ada_text_to_semicolon(void);
 extern int bracket_depth(void);     /* swig4ada: and the next. */
