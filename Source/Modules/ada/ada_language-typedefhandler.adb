@@ -546,7 +546,7 @@ begin
                      if array_dimension_Text /= ""
                      then
                         begin
-                           the_Dimension := Integer (Value (integer_Value_of (Self, to_String (array_dimension_Text))));
+                           the_Dimension := array_Dimension (Self, the_Array, Each - 1);
                         exception
                            when others =>
                               new_c_Array.length_is_not_Known;     -- Which a typedef of an array of no length is not.
@@ -922,6 +922,15 @@ begin
 
    note_the_Alignment_which_it_states;
    note_whether_it_is_Atomic;
+
+   --  A pointer to a structure with no name, which the parser gives as one to what is not known ('typedef struct { int a; }
+   --  *P;'). (Until 2026-12-20 the typedef was dropped, with nothing said, and what takes one was left out.)
+   --
+   if get_Attribute (the_Node, "ada:nameless") /= null
+   then
+      warn (not_Bound,   "Unable to bind the structure which the typedef '" & String'(+the_doh_type_Name)
+                       & "' points to, as it has no name: the typedef is an address, and no member is reached.");
+   end if;
 
    unindent_Log;
    return SWIG_OK;

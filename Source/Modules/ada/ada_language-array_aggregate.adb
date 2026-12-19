@@ -43,7 +43,65 @@ function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   th
 is
    use type c_Type.a_c_type_Kind;
 
-   value_Text    : constant String  := Attribute (the_Node, "value");
+   function as_plain_Text (the_Text : in String) return String
+   --
+   --  The text of a value with a blank in the place of each comment ('{1, /* two */ 2}'), which the core keeps within braces, as it
+   --  does the marks of a place ('/*@SWIG:ops.def,1,include@*/') about what a macro or an '#include' gives, and of each end of a
+   --  line. What stands within quotes is as it was. (Until 2026-12-20 an array with a comment among its elements was left out,
+   --  with a warning, and so was one whose first element stands on the line after its brace.)
+   --
+   is
+      Result : unbounded_String;
+      Each   : Natural   := the_Text'First;
+      Quote  : Character := ' ';     -- That of the string or of the character which is being read, if any.
+
+      function is_at (Mark : in String) return Boolean
+      is (         Each + Mark'Length - 1 <= the_Text'Last
+          and then the_Text (Each .. Each + Mark'Length - 1) = Mark);
+   begin
+      while Each <= the_Text'Last
+      loop
+         if         Quote = ' '
+           and then (is_at ("/*") or else is_at ("//"))
+         then
+            declare
+               Ending : constant String  := (if is_at ("/*") then "*/" else (1 => ascii.LF));
+               Last   : constant Natural := ada.Strings.fixed.Index (the_Text, Ending, From => Each + 1);
+            begin
+               append (Result, ' ');
+               Each := (if Last = 0 then the_Text'Last + 1 else Last + Ending'Length);
+            end;
+
+         else
+            append (Result, (if         Quote = ' '
+                               and then the_Text (Each) in ascii.LF | ascii.CR | ascii.HT then ' '
+                                                                                          else the_Text (Each)));
+            if         Quote /= ' '
+              and then the_Text (Each) = '\'
+              and then Each < the_Text'Last
+            then   -- What an escape names ends no string.
+               Each := Each + 1;
+               append (Result, the_Text (Each));
+
+            elsif Quote = the_Text (Each)
+            then
+               Quote := ' ';
+
+            elsif      Quote = ' '
+              and then the_Text (Each) in '"' | '''
+            then
+               Quote := the_Text (Each);
+            end if;
+
+            Each := Each + 1;
+         end if;
+      end loop;
+
+      return to_String (Result);
+   end as_plain_Text;
+
+
+   value_Text    : constant String  := as_plain_Text (Attribute (the_Node, "value"));
    is_by_Typedef : constant Boolean := the_Variable.array_Bounds.is_Empty;
 
    the_Bounds    : c_Variable.array_Bounds_Vectors.Vector := the_Variable.array_Bounds;     -- Of each dimension: -1 where the length is not given.

@@ -21,7 +21,7 @@ is
 
    procedure leave_out_the_unused_wrapper_Functions
    --
-   --  Takes out of the wrapper file each wrapper function, and each construction function of a constructor, which no
+   --  Takes out of the wrapper file each wrapper function, each construction function of a constructor and each constant, which no
    --  subprogram of the Ada model names: such a function is written as the walk meets its declaration, which is
    --  ahead of the model, and so of knowing whether the function is bound. One which is left out (a type of it is not known, or Ada cannot tell it from another)
    --  had its wrapper function all the same, which nothing called, and which need not compile: a type which the tool
@@ -58,6 +58,14 @@ is
             Imported.include (if Each.constructor_Symbol /= "" then Each.constructor_Symbol
                                                                else Each.link_Symbol);
             Imported.include ("Ada_" & Each.Name);
+         end loop;
+
+         for Each of the_Package.Variables     -- A constant which the wrapper defines.
+         loop
+            if Each.link_Symbol /= ""
+            then
+               Imported.include (Each.link_Symbol);
+            end if;
          end loop;
       end note;
 

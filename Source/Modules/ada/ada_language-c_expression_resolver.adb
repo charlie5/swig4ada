@@ -500,6 +500,123 @@ is
          return the_Size;
       end Size_of_Type;
 
+      function Size_of_Object (the_Text : in String) return Natural
+      --
+      --  The size of the variable which a name stands for, or of an element of it ('buffer', 'table [0]'), or 0 where the
+      --  text is neither or the size is not known. That of a class, or of an array of them, stands in as that of a type does.
+      --
+      is
+         use type swig_Core.Pointers.Node_Pointer,
+                  DOHs.Pointers.DOH_Pointer,
+                  interfaces.C.int;
+
+         Bracket : constant Natural      := ada.Strings.fixed.Index (the_Text, "[");
+         Name    : constant String       := ada.Strings.fixed.Trim ((if Bracket = 0 then the_Text
+                                                                                    else the_Text (the_Text'First .. Bracket - 1)), ada.Strings.Both);
+         is_Name : constant Boolean      :=          Name /= ""
+                                            and then Name (Name'First) not in '0' .. '9'
+                                            and then (for all Each of Name => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | ':');
+         Found   : constant Node_Pointer := (if is_Name then Declaration_of (Self, Name) else null);
+         Depth   :          Natural      := 0;
+         Reached :          Natural      := 0;     -- How many elements are chosen ('table [0] [1]').
+      begin
+         if        Found = null
+           or else Attribute (Found, "nodeType") /= "cdecl"
+           or else Attribute (Found, "storage")   = "typedef"
+         then
+            return 0;
+         end if;
+
+         if Bracket /= 0
+         then
+            for Each in Bracket .. the_Text'Last
+            loop
+               if    the_Text (Each) = '['
+               then
+                  Depth := Depth + 1;
+
+               elsif the_Text (Each) = ']'
+               then
+                  Depth := Depth - 1;
+
+                  if Depth = 0
+                  then
+                     Reached := Reached + 1;
+                  end if;
+
+               elsif      Depth = 0
+                 and then the_Text (Each) /= ' '
+               then
+                  return 0;     -- Some other expression ('table [0].width').
+               end if;
+            end loop;
+         end if;
+
+         declare
+            the_Type : constant SwigType_Pointer := SwigType_Pointer (to_Doh (Attribute (Found, "decl") & Attribute (Found, "type")));
+
+            procedure take_off_the_First
+            is
+               Unused : constant swig_Core.Pointers.String_Pointer := SwigType_pop (the_Type) with Unreferenced;
+            begin
+               null;
+            end take_off_the_First;
+
+            Elements : Natural := 1;
+         begin
+            if        SwigType_isreference        (the_Type) /= 0
+              or else SwigType_isrvalue_reference (the_Type) /= 0
+            then
+               take_off_the_First;
+            end if;
+
+            for Each in 1 .. Reached
+            loop
+               if         SwigType_isarray   (the_Type) = 0
+                 and then SwigType_ispointer (the_Type) = 0
+               then
+                  return 0;
+               end if;
+
+               take_off_the_First;
+            end loop;
+
+            while SwigType_isarray (the_Type) /= 0
+            loop
+               Elements := Elements * array_Dimension (Self, the_Type, 0);
+               take_off_the_First;
+            end loop;
+
+            if        SwigType_ispointer         (the_Type) /= 0
+              or else SwigType_isfunctionpointer (the_Type) /= 0
+            then
+               return Elements * (system.Address'Size / system.storage_Unit);
+            end if;
+
+            declare
+               its_Name  : constant String         := less_its_Keyword (+doh_Item (SwigType_strip_qualifiers (the_Type)));
+               Standard  : constant a_type_Meaning := standard_Type (its_Name);
+               its_Size  : constant Natural        := (if Standard.Kind = a_known_Type then Bytes (Standard.its_Type)
+                                                                                       else Bytes_of (Type_named (its_Name)));
+            begin
+               if         its_Size = 0
+                 and then Elements > 0
+                 and then stand_In
+                 and then Swig_symbol_clookup (const_String (-Name), Swig_symbol_global_scope) = Found
+               then
+                  stood_In := True;
+                  return 1;
+               end if;
+
+               return Elements * its_Size;
+            end;
+         end;
+
+      exception
+         when Constraint_Error =>     -- A length is not worked out.
+            return 0;
+      end Size_of_Object;
+
    begin
       --  A real number is of the type which its suffix says, which the scanner of the core leaves on it (a local
       --  change, 2026-11-28). Until then the core took the suffix off a 'long double', and said only that the whole
@@ -509,11 +626,12 @@ is
       stood_In := False;
 
       return Value_of (the_Expression, Self.known_Values, Scope, Type_of'Access,
-                       is_Cpp        => Self.in_cpp_Mode,
-                       Size_of_Type  => Size_of_Type'Access,
-                       is_a_Function => is_a_Function'Access,
-                       Key_of_Name   => Key_of_Name'Access,
-                       of_a_Pointer  => of_a_Pointer);
+                       is_Cpp         => Self.in_cpp_Mode,
+                       Size_of_Type   => Size_of_Type'Access,
+                       Size_of_Object => Size_of_Object'Access,
+                       is_a_Function  => is_a_Function'Access,
+                       Key_of_Name    => Key_of_Name'Access,
+                       of_a_Pointer   => of_a_Pointer);
    end evaluated;
 
 
@@ -638,6 +756,57 @@ is
 
       return the_Value.Whole;
    end integer_Value_of;
+
+
+   function declared_Integer_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer
+   is
+      use type interfaces.C.int,
+               swig_Core.Pointers.Symtab_Pointer;
+   begin
+      return integer_Value_of (Self, the_Expression);
+
+   exception
+      when Constraint_Error =>
+         declare
+            use type doh_Item;
+
+            Sought : constant doh_Item := (if   Self.in_cpp_Mode
+                                           then Value_of_an_Argument (doh_Item (to_Doh (the_Expression)), doh_Item (to_Doh ("long")),
+                                                                      doh_Item (seeking_Scope (Self)),
+                                                                      doh_Item (Swig_symbol_global_scope))
+                                           else doh_Item' (null));
+         begin
+            if Sought = null
+            then
+               raise;
+            end if;
+
+            return integer_Value_of (Self, String'(+Sought));
+         end;
+   end declared_Integer_of;
+
+
+   function array_Dimension (Self : access Item;   the_Array : in SwigType_Pointer;
+                                                   Which     : in interfaces.C.int) return Integer
+   --
+   --  The text of it is taken as the core keeps it, by which the values are known ('Pool<(8)>::count'). (Until 2026-12-20 it
+   --  was that of 'SwigType_array_getdim', which gives the name of an instance as C++ has it, 'Pool< 8 >::count', so a length
+   --  which a member of an instance gives was not worked out, with warning 863.)
+   --
+   is
+      the_Rest : constant SwigType_Pointer := SwigType_Pointer (to_Doh (String'(+doh_Item (the_Array))));     -- A copy.
+   begin
+      for Each in 1 .. Which
+      loop
+         declare
+            Unused : constant swig_Core.Pointers.String_Pointer := SwigType_pop (the_Rest) with Unreferenced;
+         begin
+            null;
+         end;
+      end loop;
+
+      return Integer (gmp.discrete.Value (declared_Integer_of (Self, String'(+doh_Item (SwigType_parm (the_Rest))))));
+   end array_Dimension;
 
 
    procedure note_the_Value (Self : access Item;   Name      : in String;

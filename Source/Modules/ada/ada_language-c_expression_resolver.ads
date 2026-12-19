@@ -82,6 +82,20 @@ is
    -- a literal of an enumeration. 'Constraint_Error' is raised where it is not worked out, or is a real number.
 
 
+   function declared_Integer_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer;
+   --
+   -- Likewise, for what says how a class is laid out: the length of an array, or the width of a bit-field. Where the module
+   -- has no value for a name of it, the value is sought among the declarations, as that of an argument of a template is: the
+   -- name of a private constant, which is not handed on, or of one which is declared later in the class.
+
+
+   function array_Dimension (Self : access Item;   the_Array : in SwigType_Pointer;
+                                                   Which     : in interfaces.C.int) return Integer;
+   --
+   -- The length which a dimension of an array type has, the first of which is 0. 'Constraint_Error' is raised where it is not
+   -- worked out.
+
+
    procedure note_the_Value (Self : access Item;   Name      : in String;
                                                    the_Value : in c_Expressions.a_Value;
                                                    Scope     : in String);

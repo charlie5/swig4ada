@@ -651,8 +651,8 @@ is
       --
       --  Nor is one bound which takes or returns, as it is, an instance of a template that the interface does not make.
       --
-      --  Nor one which returns by value a class that is declared and not defined ('returns_what_is_not_Defined'). The
-      --  type of a function which does is bound, as it always was ('known-faults.md').
+      --  Nor one which returns by value a class that is declared and not defined ('returns_what_is_not_Defined'). A
+      --  pointer to a function which does is an address, and the type of one is not bound: what makes the types asks.
       --
       --  Nor one which takes or returns by value a type with no tag that is defined constant, of which its wrapper
       --  function can declare no object ('defined_Constant_of'). The type of a function ('is_a_Type') has no wrapper
@@ -917,6 +917,31 @@ is
                                                            level_2_indirection => True);
                   end if;
                end add_type_Pointer_for;
+
+
+               procedure bind_as_an_Address (the_Type : in c_Type.view)
+               --
+               --  Gives a type, and the array, the pointer and the pointer to a pointer of it, the types of Ada which 'void *' has.
+               --
+               is
+                  procedure give (the_Form : in c_Type.view;   as_Name : in String)
+                  is
+                  begin
+                     if         the_Form /= null
+                       and then not c_type_Map_of_ada_type.contains (the_Form)
+                       and then name_Map_of_c_type    .contains (+as_Name)
+                       and then c_type_Map_of_ada_type.contains (name_Map_of_c_type.Element (+as_Name))
+                     then
+                        c_type_Map_of_ada_type.insert (the_Form, c_type_Map_of_ada_type.Element (name_Map_of_c_type.Element (+as_Name)));
+                     end if;
+                  end give;
+               begin
+                  give (the_Type,                                        as_Name => "void*");
+                  give (Form_of (the_Type, Form => its_Array),           as_Name => "void*[]");
+                  give (Form_of (the_Type, Form => its_Pointer),         as_Name => "void**");
+                  give (Form_of (the_Type, Form => its_pointer_Array),   as_Name => "void*[]");
+                  give (Form_of (the_Type, Form => its_pointer_Pointer), as_Name => "void*");     -- As any pointer of three levels is.
+               end bind_as_an_Address;
 
             begin
                if        the_c_Type.is_Ignored
@@ -1192,7 +1217,19 @@ is
                         dlog (+"");
                         dlog ("adding function_Pointer '" & the_c_Type.Name & "'");
 
-                        if not is_Bindable (the_c_Type.accessed_Function.all'Access,   is_a_Type => True)
+                        --  One which returns by value a class that a header declares and does not define ('typedef UniqueFD (*maker_t)
+                        --  (int);') is an address: a function of Ada, or a call of Ada's through it, would return the address which the
+                        --  class is in Ada, where C++ has the object. (Until 2026-12-20 it was bound so, with nothing said.)
+                        --
+                        if         the_c_Type.accessed_Function.return_Type /= null
+                          and then the_c_Type.accessed_Function.return_Type.is_a_Class_to_the_Compiler
+                        then
+                           c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the function pointer type '" & the_c_Type.Name & "', as its result type '"
+                                                                   & the_c_Type.accessed_Function.return_Type.Name & "' is not defined in the interface,"
+                                                                   & " so its size is not known: it is an address.");
+                           bind_as_an_Address (the_c_Type);
+
+                        elsif not is_Bindable (the_c_Type.accessed_Function.all'Access,   is_a_Type => True)
                         then   -- Such as a type which is declared after the first use of the function pointer, for which it waits.
                            if is_Final
                            then
@@ -1262,11 +1299,16 @@ is
                            --  void __gmp_randinit_default_t (gmp_randstate_t);', of 'gmpxx.h', where the interface file has
                            --  not 'gmp.h'.)
                            --
-                           if not is_Bindable (the_c_Type.typed_Function.all'Access,   is_a_Type => True)
+                           if        returns_what_is_not_Defined (the_c_Type.typed_Function.all'Access)
+                             or else not is_Bindable (the_c_Type.typed_Function.all'Access,   is_a_Type => True)
                            then
                               if is_Final
                               then
-                                 c_Declarable.warn (the_c_Type, not_Bound, "Unable to bind the function type '" & the_c_Type.Name & "', as one of its types has no Ada type.");
+                                 c_Declarable.warn (the_c_Type, not_Bound,   "Unable to bind the function type '" & the_c_Type.Name & "', as "
+                                                                           & (if returns_what_is_not_Defined (the_c_Type.typed_Function.all'Access)
+                                                                              then   "its result type '" & to_String (the_c_Type.typed_Function.return_Type.Name)
+                                                                                   & "' is not defined in the interface, so its size is not known."
+                                                                              else "one of its types has no Ada type."));
                               else
                                  Waiting := Waiting + 1;
                               end if;

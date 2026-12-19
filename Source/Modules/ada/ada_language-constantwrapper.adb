@@ -21,6 +21,44 @@ is
    the_Type       : c_Type.view;
    new_c_Constant : c_Variable.view;
 
+
+   function is_of_a_taken_Name return Boolean
+   --
+   --  Whether another constant which no class declares has the name of this one: one of another namespace, or of a macro which
+   --  another namespace defines again.
+   --
+   is
+      Other : constant Node_Pointer := Self.symbolLookup (-the_Name, Self.symbol_Scope);
+   begin
+      return          Other /= null
+             and then Other /= the_Node
+             and then String' (+node_Type (Other)) = "constant";
+   end is_of_a_taken_Name;
+
+
+   procedure enter_the_Constant
+   --
+   --  Adds the constant to the model, with its namespaces, by which two of one name are told apart ('a_LIMIT' and 'b_LIMIT'), as
+   --  two variables are. One which has the name, the type and the value of another is that one: a macro has no namespace, and a
+   --  header which defines it may be included within two ('detail/encoding/aliases_def.hpp', of Boost). (Until 2026-12-20 the
+   --  second was an error, which failed the run, and the spec had the name twice.)
+   --
+   is
+      use type c_Type.view;
+   begin
+      new_c_Constant.cpp_Name := +current_Scope (Self) & the_Name;     -- The scope has its '::'.
+
+      if        not is_of_a_taken_Name
+        or else (for all Each of Self.current_Module.C.new_c_Variables =>         Each.Name    /= new_c_Constant.Name
+                                                                          or else Each.my_Type /= new_c_Constant.my_Type
+                                                                          or else Each.Value   /= new_c_Constant.Value
+                                                                          or else Each.Value    = "")
+      then
+         Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
+         Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);
+      end if;
+   end enter_the_Constant;
+
    is_typed_by_its_Prefix : Boolean := False;     -- A string of UTF-16 or of UTF-32 which nothing else gives its type (see below).
 
    --  A '#define' whose value is an expression of names ('#define NOW THIRD', '#define BOTH (FIRST | SECOND)') is
@@ -256,7 +294,34 @@ is
                       elsif c_library_Type (Self, Named => to_String (the_Name)) /= null then c_library_Type (Self, Named => to_String (the_Name))
                       else                                                                    null);
                begin
-                  if         the_Value (First) not in '0' .. '9'
+                  --  A size ('COUNT * sizeof (int)'): its operand names nothing which is a value here, and the type of the
+                  --  whole is that which the evaluator gives it. (Until 2026-12-20 such a macro was dropped, with nothing
+                  --  said.)
+                  --
+                  if the_Name = "sizeof"
+                  then
+                     declare
+                        Depth : Natural := 0;
+                     begin
+                        while Each <= the_Value'Last
+                        loop
+                           Depth := (case the_Value (Each)
+                                     is
+                                        when '('    => Depth + 1,
+                                        when ')'    => Depth - 1,
+                                        when others => Depth);
+
+                           exit when Depth = 0 and the_Value (Each) = ')';
+                           Each := Each + 1;
+                        end loop;
+                     end;
+
+                     if the_Cast = null
+                     then
+                        the_Cast := model_Type_of (an_unsigned_long);
+                     end if;
+
+                  elsif      the_Value (First) not in '0' .. '9'
                     and then not is_a_known_Value (to_String (the_Name))
                     and then to_String (the_Name) not in "true" | "false"     -- A truth value, which is worked out as a number is.
                   then
@@ -286,7 +351,24 @@ is
          if the_Cast /= null
          then
             declare
-               the_whole_Type : constant a_standard_Type := Value_of (Self, the_Value).its_Type;     -- Which raises where it is not worked out.
+               function its_whole_Type return a_standard_Type
+               --
+               --  Raises where it is not worked out, for another reason than the size of a class.
+               --
+               is
+               begin
+                  return Value_of (Self, the_Value).its_Type;
+               exception
+                  when Constraint_Error =>
+                     if Type_less_its_Sizes (Self, the_Value).Kind = a_known_Type
+                     then
+                        return Type_less_its_Sizes (Self, the_Value).its_Type;
+                     end if;
+
+                     raise;
+               end its_whole_Type;
+
+               the_whole_Type : constant a_standard_Type := its_whole_Type;
             begin
                return (if standard_Type_of (the_Cast).its_Type = the_whole_Type then the_Cast
                                                                                 else model_Type_of (the_whole_Type));
@@ -735,13 +817,13 @@ is
       then
          if by_Macro and is_a_Name
          then
-            print_to (DOH_Pointer (Self.f_Ada),   "#ifdef " & the_Macro             & NL
-                                                & Opening & the_Macro & Closing     & NL
-                                                & "#else"                           & NL
-                                                & Opening & the_Value & Closing     & NL
-                                                & "#endif"                          & NL & NL);
+            define_a_Constant (Self, the_Symbol,   "#ifdef " & the_Macro             & NL
+                                                 & Opening & the_Macro & Closing     & NL
+                                                 & "#else"                           & NL
+                                                 & Opening & the_Value & Closing     & NL
+                                                 & "#endif");
          else
-            print_to (DOH_Pointer (Self.f_Ada),   Opening & the_Value & Closing     & NL & NL);
+            define_a_Constant (Self, the_Symbol, Opening & the_Value & Closing);
          end if;
       end if;
 
@@ -999,8 +1081,7 @@ is
       procedure add_to_the_Model
       is
       begin
-         Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
-         Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);
+         enter_the_Constant;
       end add_to_the_Model;
 
    begin
@@ -1080,10 +1161,10 @@ is
 
          if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
          then
-            print_to (DOH_Pointer (Self.f_Ada),   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
-                                                & String'(+doh_Item (SwigType_str (its_own_Type, const_String (-to_String (the_Symbol)))))
-                                                & " = (" & its_Type & ") (" & the_Value & ");"
-                                                & (if Self.in_cpp_Mode then " }" else "") & NL & NL);
+            define_a_Constant (Self, the_Symbol,   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
+                                                 & String'(+doh_Item (SwigType_str (its_own_Type, const_String (-to_String (the_Symbol)))))
+                                                 & " = (" & its_Type & ") (" & the_Value & ");"
+                                                 & (if Self.in_cpp_Mode then " }" else ""));
          end if;
 
          new_c_Constant.link_Symbol  := the_Symbol;
@@ -1525,8 +1606,7 @@ begin
                                                 & " = " & to_String (value_Text) & ";" & NL & NL);     -- 'extern', as a constant has no linkage else.
             new_c_Constant.link_Symbol  := the_Symbol;
             new_c_Constant.from_Wrapper := True;
-            Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
-            Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);
+            enter_the_Constant;
          end;
 
       elsif      the_Type.wide_string_Element /= ""
@@ -1568,20 +1648,19 @@ begin
             then
                if is_a_Name
                then
-                  print_to (DOH_Pointer (Self.f_Ada),   "#ifdef " & the_Macro                & NL
-                                                      & Opening & the_Macro   & Closing      & NL
-                                                      & "#else"                              & NL
-                                                      & Opening & the_Literal & Closing      & NL
-                                                      & "#endif"                             & NL & NL);
+                  define_a_Constant (Self, the_Symbol,   "#ifdef " & the_Macro               & NL
+                                                       & Opening & the_Macro   & Closing     & NL
+                                                       & "#else"                             & NL
+                                                       & Opening & the_Literal & Closing     & NL
+                                                       & "#endif");
                else
-                  print_to (DOH_Pointer (Self.f_Ada),   Opening & the_Literal & Closing      & NL & NL);
+                  define_a_Constant (Self, the_Symbol, Opening & the_Literal & Closing);
                end if;
             end if;
 
             new_c_Constant.link_Symbol  := the_Symbol;
             new_c_Constant.from_Wrapper := True;
-            Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
-            Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);
+            enter_the_Constant;
          end;
 
       elsif the_Reason /= ""
@@ -1722,8 +1801,7 @@ begin
          new_c_Constant.value_Kind      := the_Kind;
          new_c_Constant.sized_Type      := the_sized_Type;
          new_c_Constant.is_empty_String := value_Text = "" and then not is_Numeric;     -- '#define EMPTY ""'.
-         Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
-         Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);
+         enter_the_Constant;
       end if;
    end;
 
@@ -1734,7 +1812,8 @@ begin
    begin
       freshen_current_module_Package (Self, the_Node);
 
-      if Self.addSymbol (-the_Name, the_Node, Self.symbol_Scope) = 0
+      if         not is_of_a_taken_Name
+        and then Self.addSymbol (-the_Name, the_Node, Self.symbol_Scope) = 0
       then
          return SWIG_ERROR;
       end if;

@@ -543,6 +543,7 @@ is
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
                       is_Cpp         : in Boolean     := True;
                       Size_of_Type   : access function (type_Name : in String) return Natural := null;
+                      Size_of_Object : access function (the_Name : in String) return Natural := null;
                       Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null;
                       is_a_Function  : access function (the_Name : in String) return Boolean := null;
                       Key_of_Name    : access function (the_Name : in String) return String  := null;
@@ -1507,7 +1508,7 @@ is
                   end if;
 
                   Lengths  := Lengths * Natural (Value (converted (Value_of (Slice (the_Text, Start + 1, Length (the_Text) - 1),
-                                                                             known_Values, Scope, Type_of, is_Cpp, Size_of_Type, Value_of_Name,
+                                                                             known_Values, Scope, Type_of, is_Cpp, Size_of_Type, Size_of_Object, Value_of_Name,
                                                                              is_a_Function, Key_of_Name),
                                                                    a_long).Whole));
                   the_Text := Trim (unbounded_Slice (the_Text, 1, Start - 1), Both);
@@ -1534,6 +1535,110 @@ is
             end;
          end Size_as_the_User_knows;
 
+
+
+         function Size_of_Strings (the_Operand : in String) return Natural
+         --
+         --  The size of a string literal, or of several which stand side by side, which C makes one ('"security." "bpf."', as
+         --  macros put them together), in brackets or not: their characters and the nul which ends them. 0 where the operand
+         --  is another, or has an escape whose length is not plain (a universal character name).
+         --
+         is
+            First : Natural := the_Operand'First;
+            Last  : Natural := the_Operand'Last;
+            Each  : Natural;
+            Count : Natural := 1;     -- The nul.
+
+            function is_octal (At_Place : in Natural) return Boolean is (At_Place <= Last and then the_Operand (At_Place) in '0' .. '7');
+            function is_hex   (At_Place : in Natural) return Boolean is (At_Place <= Last and then the_Operand (At_Place) in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F');
+         begin
+            while          First < Last
+                  and then the_Operand (First) = '('
+                  and then the_Operand (Last)  = ')'
+            loop
+               First := First + 1;
+               Last  := Last  - 1;
+            end loop;
+
+            while First < Last and then the_Operand (First) = ' '
+            loop
+               First := First + 1;
+            end loop;
+
+            if         First >= Last
+              or else the_Operand (First) /= '"'
+            then
+               return 0;
+            end if;
+
+            Each := First;
+
+            while Each <= Last
+            loop
+               if the_Operand (Each) = ' '
+               then
+                  Each := Each + 1;
+
+               elsif the_Operand (Each) /= '"'
+               then
+                  return 0;
+
+               else
+                  Each := Each + 1;
+
+                  while          Each <= Last
+                        and then the_Operand (Each) /= '"'
+                  loop
+                     if the_Operand (Each) = '\'
+                     then
+                        Each := Each + 1;
+
+                        if Each > Last
+                        then
+                           return 0;
+
+                        elsif is_octal (Each)
+                        then
+                           Each := Each + (if    is_octal (Each + 1) and then is_octal (Each + 2) then 3
+                                           elsif is_octal (Each + 1)                              then 2
+                                                                                                  else 1);
+                        elsif      the_Operand (Each) = 'x'
+                          and then is_hex (Each + 1)
+                        then
+                           Each := Each + 2;
+
+                           while is_hex (Each)
+                           loop
+                              Each := Each + 1;
+                           end loop;
+
+                        elsif the_Operand (Each) in 'a' | 'b' | 'f' | 'n' | 'r' | 't' | 'v' | 'e' | '\' | ''' | '"' | '?'
+                        then
+                           Each := Each + 1;
+
+                        else
+                           return 0;
+                        end if;
+
+                     else
+                        Each := Each + 1;     -- A byte, as each of a character of UTF-8 is.
+                     end if;
+
+                     Count := Count + 1;
+                  end loop;
+
+                  if Each > Last     -- It is not closed.
+                  then
+                     return 0;
+                  end if;
+
+                  Each := Each + 1;
+               end if;
+            end loop;
+
+            return Count;
+         end Size_of_Strings;
+
       begin
          if next_Character /= '('
          then
@@ -1557,7 +1662,19 @@ is
                replace_Element (the_Key, Space - the_Type'First + 1, '_');
             end if;
 
-            if Meaning_of (the_Type).Kind = a_known_Type
+            if Size_of_Strings (the_Type) /= 0
+            then   -- A string, with the nul which ends it.
+               Place := Close + 1;
+               return to_Value (long_long_Integer (Size_of_Strings (the_Type)), an_unsigned_long);
+
+            elsif      Size_of_Object /= null
+              and then Meaning_of (the_Type).Kind = not_a_Type
+              and then Size_of_Object (the_Type) /= 0
+            then   -- What a name stands for which is no type, or an element of it ('sizeof (table [0])').
+               Place := Close + 1;
+               return to_Value (long_long_Integer (Size_of_Object (the_Type)), an_unsigned_long);
+
+            elsif Meaning_of (the_Type).Kind = a_known_Type
             then
                Place := Close + 1;
                return to_Value (long_long_Integer (Bytes (Meaning_of (the_Type).its_Type)), an_unsigned_long);
@@ -1572,7 +1689,8 @@ is
             elsif      the_Type /= ""
               and then (        known_Values.contains ("sizeof_" & the_Key)
                         or else the_Type (the_Type'Last) in '*' | ']'
-                        or else (         (for all Each of the_Type => is_name_Character (Each) or else Each in ':' | ' ')
+                        or else (         the_Type (the_Type'First) not in '0' .. '9'     -- A number is an operand ('sizeof (1L)').
+                                 and then (for all Each of the_Type => is_name_Character (Each) or else Each in ':' | ' ')
                                  and then not is_Known (the_Type)))
             then   -- A type whose size is stated, a pointer, an array, or a type which is not known, of which 'sizeof_Value'
                Place := Close + 1;     -- says what an interface file may state.

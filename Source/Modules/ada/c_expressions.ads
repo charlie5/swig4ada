@@ -150,6 +150,7 @@ is
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
                       is_Cpp         : in Boolean     := True;
                       Size_of_Type   : access function (type_Name : in String) return Natural := null;
+                      Size_of_Object : access function (the_Name : in String) return Natural := null;
                       Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null;
                       is_a_Function  : access function (the_Name : in String) return Boolean := null;
                       Key_of_Name    : access function (the_Name : in String) return String  := null;
@@ -184,6 +185,9 @@ is
    -- a typedef of a pointer) is asked of 'Size_of_Type', which gives its size in bytes, or 0 where it does not know
    -- it. The type may be written with 'const' or 'volatile' ahead of it, and with lengths after it ('sizeof (octet
    -- [16])'). A size which an interface file states ('sizeof_point') is taken ahead of it.
+   --
+   -- 'sizeof' a name which is no type, or an element of what it names ('sizeof (table)', 'sizeof (table [0])'), is asked of
+   -- 'Size_of_Object', which gives the size of that object in bytes, or 0 where it does not know it. It is given the text.
    --
    -- With 'of_a_Pointer' the expression is the value of a pointer: 'nullptr' and 'NULL' are 0, and a cast to a pointer
    -- ('(int *) 0', 'static_cast<T *> (nullptr)'), or to a type of which no more is known ('(handle_t) -1'), gives an

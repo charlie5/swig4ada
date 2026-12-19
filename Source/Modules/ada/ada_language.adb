@@ -247,7 +247,7 @@ is
    --
    is
    begin
-      the_Variable.bit_Field := Integer (Value (integer_Value_of (Self, from_Width)));
+      the_Variable.bit_Field := Integer (Value (declared_Integer_of (Self, from_Width)));
 
    exception
       when Constraint_Error =>
@@ -291,6 +291,7 @@ is
    procedure add_hidden_Members                  (Self : access Item;   Before    : in Node_Pointer;   of_Class : in Node_Pointer := null);
    procedure add_hidden_Virtuals                 (Self : access Item;   Before    : in Node_Pointer);
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
+   procedure define_a_Constant                   (Self : access Item;   the_Symbol : in unbounded_String;   the_Text : in String);
    procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
    procedure yield_the_Name                      (Self : access Item;   Name      : in unbounded_String);
    function  keyword_of                          (Self : access Item;   the_Class : in String) return String;
@@ -1397,6 +1398,8 @@ is
 
       is_a_standard_Array : Boolean := False;     -- A 'std::array', which is bound as the array which it is laid out as.
 
+      points_to_an_Object : constant Boolean :=          SwigType_isPointer (SwigType_typedef_resolve_all (the_swig_Type)) /= 0
+                                                and then not is_a_Reference (the_swig_Type);     -- Or to a function.
    begin
       indent_Log;
       dlog (+"");
@@ -1659,7 +1662,11 @@ is
             if         not has_a_Value
               and then has_no_Symbol
             then
-               --  So has a constant pointer to a wide string ('const wchar_t* const name = L"abc";'), which Ada has no
+               --  So has any other constant pointer ('void* const failed = (void*) -1;', 'int* const at_it = &spot;'), but
+               --  for an 'inline' one, which is imported by its symbol. (Until 2026-12-20 it was left out, with warning 861,
+               --  where a '%constant' of the same value has it from the wrapper.)
+               --
+               --  And a constant pointer to a wide string ('const wchar_t* const name = L"abc";'), which Ada has no
                --  literal for: it points to the characters which the wrapper has of the literal. (Until 2026-12-18
                --  it was left out too. One to a narrow string is given its text, above.)
                --
@@ -1675,7 +1682,9 @@ is
                                               or else new_Variable.my_Type.is_a_Real
                                               or else new_Variable.my_Type.is_an_Enumeration))
                            or else (         new_Variable.my_Type.wide_string_Element /= ""
-                                    and then get_Attribute (the_Node, "stringval") /= null))
+                                    and then get_Attribute (the_Node, "stringval") /= null)
+                           or else (         points_to_an_Object
+                                    and then not is_inline_Constant))
                then
                   declare
                      use type swig_Module.swig_Module_view;
@@ -1689,8 +1698,7 @@ is
                   begin
                      if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
                      then
-                        print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" { extern const decltype (" & cpp_Name & ") " & its_Symbol
-                                                            & " = " & cpp_Name & "; }" & NL & NL);
+                        define_a_Constant (Self, +its_Symbol, "extern ""C"" { extern const decltype (" & cpp_Name & ") " & its_Symbol & " = " & cpp_Name & "; }");
                      end if;
 
                      new_Variable.link_Symbol := +its_Symbol;
@@ -1732,6 +1740,18 @@ is
                         or else SwigType_istemplate (SwigType_Pointer (get_Attribute (the_Node, "name"))) /= 0)
             then
                new_Variable.link_Symbol := +cpp_Symbol (Self, full_Name, Suffix => variable_Suffix (type_Text));
+
+               --  An instance whose symbol is not made ('held<std::string>') is left out, as such a static member is. (Until
+               --  2026-12-20 it was imported by its name in Ada, which no object has, with nothing said.)
+               --
+               if         new_Variable.link_Symbol = ""
+                 and then SwigType_istemplate (SwigType_Pointer (get_Attribute (the_Node, "name"))) /= 0
+                 and then not is_a_Reference (the_swig_Type)
+               then
+                  warn (not_Bound, "Unable to bind the variable '" & to_String (the_Name) & "', as its C++ symbol cannot be made.");
+                  unindent_Log;
+                  return SWIG_OK;
+               end if;
 
                --  A variable of the standard library ('std::cout'), whose namespace is abbreviated.
                --
@@ -3921,6 +3941,14 @@ is
                                                    or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0;
          is_of_an_Instance   : constant Boolean := SwigType_istemplate (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))) /= 0;
          is_a_standard_Array :          Boolean := False;                                        -- A 'std::array', which is bound as its array.
+
+         function specialisation_defines (the_Member : in doh_Item) return C.int
+           with Import, Convention => C, External_Name => "swig4ada_specialisation_defines";
+         --
+         --  Whether a specialisation defines the member of its instance ('template <> int& Held<int>::first = n;'), which the
+         --  template itself may not. The parser keeps the names of those. (Until 2026-12-20 it did not, and such a reference
+         --  was imported by a symbol which no object need have, with nothing said.)
+
       begin
          new_Variable.is_Static        := True;
          new_Variable.is_class_Pointer := SwigType_isPointer   (the_swig_Type) /= 0;
@@ -4103,7 +4131,9 @@ is
 
             elsif      is_a_Reference (the_swig_Type)
               and then (        is_Inline
-                        or else (is_of_an_Instance and then Attribute (the_Node, "ada:defined") /= ""))
+                        or else (         is_of_an_Instance
+                                 and then (        Attribute (the_Node, "ada:defined") /= ""
+                                           or else specialisation_defines (doh_Item (to_Doh (class_Name & "::" & Attribute (the_Node, "name")))) /= 0)))
             then
                declare
                   cpp_Class : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
@@ -4267,7 +4297,14 @@ is
       --
       is
          used_Name : constant String  := without_the_outermost_Scope (Attribute (the_Node, "uname"));     -- 'using ::ns::Base::f;', which
-         Colons    : constant Natural := ada.Strings.fixed.Index (used_Name, "::", Going => ada.Strings.Backward);     -- bound nothing until 2026-12-20.
+                                                                                                       -- bound nothing until 2026-12-20.
+         --  The type of a conversion operator may have a scope of its own ('using Base::operator n::Other;'), so the name of one
+         --  is sought by its word. (Until 2026-12-20 the owner was taken to be 'Base::operator n', and the function was left out,
+         --  with nothing said.)
+         --
+         Operator  : constant Natural := ada.Strings.fixed.Index (used_Name, "::operator ");
+         Colons    : constant Natural := (if Operator /= 0 then Operator
+                                                           else ada.Strings.fixed.Index (used_Name, "::", Going => ada.Strings.Backward));
       begin
          if Colons <= used_Name'First
          then
@@ -4495,6 +4532,28 @@ is
       Self.wrapper_Symbols.insert (the_Symbol);
       return the_Symbol;
    end wrapper_Symbol;
+
+
+
+   procedure define_a_Constant (Self : access Item;   the_Symbol : in unbounded_String;   the_Text : in String)
+   --
+   --  Writes the definition of a constant into the wrapper file, and notes its place, as that of a wrapper function is: where
+   --  no spec comes to import it, as its type is not known, it is taken out again (see 'leave_out_the_unused_wrapper_Functions'
+   --  of 'top').
+   --
+   is
+      First : constant Natural := Natural (DohLen (DOH_Pointer (Self.f_Ada)));
+   begin
+      print_to (DOH_Pointer (Self.f_Ada), the_Text & NL & NL);
+
+      if not Self.only_the_Model
+      then
+         Self.wrapper_Functions.append (a_wrapper_Function' (Symbol  => the_Symbol,
+                                                             Section => of_Ada,
+                                                             First   => First,
+                                                             Last    => Natural (DohLen (DOH_Pointer (Self.f_Ada)))));
+      end if;
+   end define_a_Constant;
 
 
 
@@ -11405,7 +11464,7 @@ is
             resolved_array_Dimension := 0;
          else
             begin
-               resolved_array_Dimension := Integer (Value (integer_Value_of (Self, to_String (array_dimension_Expression))));
+               resolved_array_Dimension := array_Dimension (Self, the_Array, i - 1);
             exception
                when others =>   -- Such as a dimension which depends upon a template parameter, or the size of a string literal.
                   resolved_array_Dimension         := 0;

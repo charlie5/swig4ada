@@ -261,10 +261,10 @@ private
    --
    --  Each function which is written into the wrapper file for a function or a constructor of the library is noted,
    --  with its place in its section, so that one which no spec comes to import can be taken out again (see
-   --  'leave_out_the_unused_wrapper_Functions' of 'top').
+   --  'leave_out_the_unused_wrapper_Functions' of 'top'). So is each constant which the wrapper defines.
    --
    type a_wrapper_Section is (of_the_Wrappers,      -- 'f_Wrappers': the wrapper function of a function.
-                              of_Ada);              -- 'f_Ada': the construction function of a constructor.
+                              of_Ada);              -- 'f_Ada': the construction function of a constructor, and a constant.
 
    type a_wrapper_Function is
       record
