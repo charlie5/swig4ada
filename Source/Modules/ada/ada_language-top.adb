@@ -51,8 +51,12 @@ is
 
          for Each of the_Package.Subprograms
          loop
-            Imported.include (Each.link_Symbol);
-            Imported.include (Each.constructor_Symbol);
+            --  A constructor is imported by its construction function alone. (Until 2026-12-20 its other symbol was
+            --  taken for imported too: that of an abstract class, which has no wrapper function, has there the symbol
+            --  of the function which was written last, and the wrapper function of a member which is left out was kept.)
+            --
+            Imported.include (if Each.constructor_Symbol /= "" then Each.constructor_Symbol
+                                                               else Each.link_Symbol);
             Imported.include ("Ada_" & Each.Name);
          end loop;
       end note;
