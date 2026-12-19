@@ -984,9 +984,9 @@ is
       the_bound_Name : constant String       := (if the_Scope /= "" and then Attribute (the_Node, "sym:name") /= ""
                                                  then Attribute (the_Node, "sym:name")
                                                  else the_class_Name);
-      node_Type      : constant doh_swigType := (if the_Scope = "" then doh_swigType (get_Attribute (the_Node, "name"))
-                                                                   else doh_swigType (to_Doh (the_Scope & "::" & the_class_Name)));
       Kind           : constant String       := Attribute    (the_Node, "kind");
+      node_Type      : constant doh_swigType := (if the_Scope = "" then doh_swigType (to_Doh (swigg.Utility.Name_of_the_Tag (the_class_Name, Kind)))
+                                                                   else doh_swigType (to_Doh (the_Scope & "::" & the_class_Name)));
       is_a_Struct    : constant Boolean      := Kind = "struct";
 
       new_c_Class    :          c_Type.view;
@@ -1021,6 +1021,12 @@ is
          if is_a_Struct
          then   new_c_Class := c_Type.new_opaque_Struct    (Namespace => Self.current_c_nameSpace, Name => +the_bound_Name);
          else   new_c_Class := c_Type.new_incomplete_Class (Namespace => Self.current_c_nameSpace, Name => +the_bound_Name);
+         end if;
+
+         if swigg.Utility.keeps_its_Keyword (the_class_Name)
+         then
+            new_c_Class.Name_is       (+String'(+node_Type));
+            new_c_Class.bound_Name_is (+the_bound_Name);
          end if;
 
          Self.register (new_c_Class, node_Type);
@@ -2007,6 +2013,7 @@ is
       locate (doh_Node (the_Node));
 
       declare
+         bound_Name        : unbounded_String;                                             -- Where the model has it by another name.
          the_Name          : unbounded_String := +Attribute (the_Node, "sym:name");        -- Will be null string for an anonymous enum.
          the_doh_swig_Type : SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (doh_swig_Type)));
       begin
@@ -2036,6 +2043,12 @@ is
             Self.anonymous_c_enum_Count := Self.anonymous_c_enum_Count + 1;
             the_doh_swig_Type           := SwigType_Pointer (to_Doh (to_String (the_Name)));
             the_Name                    := "anonymous_enum_" & (+Image (Self.anonymous_c_enum_Count));
+
+         elsif          Attribute (the_Node, "unnamed") = ""                             -- Else it has no tag.
+               and then swigg.Utility.keeps_its_Keyword (Attribute (the_Node, "name"))
+         then
+            bound_Name := the_Name;
+            the_Name   := +swigg.Utility.Name_of_the_Tag (+DOH_Pointer (Swig_scopename_last (String_Pointer (get_Attribute (the_Node, "name")))), "enum");
          end if;
 
          dlog (  "the_Name: '"
@@ -2115,6 +2128,11 @@ is
                                               Name      => the_Name);
             end if;
          end;
+
+         if bound_Name /= ""
+         then
+            new_c_Enum.bound_Name_is (bound_Name);
+         end if;
 
          Self.register (new_c_Enum,
                         doh_SwigType (the_doh_swig_Type));
@@ -9801,13 +9819,23 @@ is
    --  declaration ahead of the walk of the module, so that what is known of a class does not depend on the order of the
    --  declarations; in C++ it takes the keyword off the type, which then says no more than a name that is not known.
    --
+   --  A tag which keeps its keyword in the model ('struct node', see 'keeps_its_Keyword' of 'swigg.Utility') is given with
+   --  it.
+   --
    is
       use type doh_Node;
+
+      Space : constant Natural := ada.Strings.fixed.Index (the_Class, " ");
    begin
       if        Self.named_by_Keyword = null
         or else the_Class             = ""
       then
          return "";
+
+      elsif          Space /= 0
+            and then swigg.Utility.keeps_its_Keyword (the_Class (Space + 1 .. the_Class'Last))
+      then
+         return Attribute (Self.named_by_Keyword, the_Class (Space + 1 .. the_Class'Last));
       end if;
 
       return Attribute (Self.named_by_Keyword, the_Class);

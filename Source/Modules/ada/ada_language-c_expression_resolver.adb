@@ -2,6 +2,7 @@ with
      swig_Core.Binding,
      swig_Core.Pointers,
      DOHs.Pointers,
+     swigg.Utility,
      ada.Strings.fixed,
      System;
 
@@ -197,7 +198,8 @@ is
          if         Space /= 0
            and then type_Name (type_Name'First .. Space - 1) in "struct" | "union" | "class" | "enum"
          then
-            return ada.Strings.fixed.Trim (type_Name (Space + 1 .. type_Name'Last), ada.Strings.Both);
+            return swigg.Utility.Name_of_the_Tag (ada.Strings.fixed.Trim (type_Name (Space + 1 .. type_Name'Last), ada.Strings.Both),
+                                                  Keyword => type_Name (type_Name'First .. Space - 1));     -- Which a few keep.
          end if;
 
          return type_Name;

@@ -677,6 +677,108 @@ is
 
 
 
+   procedure note_the_Tags_which_keep_their_Keyword
+   --
+   --  C keeps the names of tags apart from those of typedefs, so one name may be two types: 'typedef struct node *node;',
+   --  as many a library of C hides its structure, 'struct poptOption' and the pointer to it of popt, and 'enum mode { ...
+   --  };  typedef uint64_t mode;', of libpathrs. The core writes the first with its keyword and the second without. The
+   --  model has a type by its name with no keyword, so each such tag is noted here, ahead of the walk of the tree, and
+   --  keeps its keyword there ('keep_the_Keyword_of' of 'swigg.Utility'). (Until 2026-12-19 the two were one type, that
+   --  which was declared first: a member of the other was not of its size, a function took the one for the other, and a
+   --  typedef of a pointer ahead of its structure ended the run.)
+   --
+   --  'typedef struct node node;' is one type, as it is of any other language, and its tag keeps nothing.
+   --
+   --  Nor is 'typedef struct { ... } node, *node_ptr;' two, which has no tag: the parser writes the type of each declarator
+   --  after the first as 'struct node' all the same, so that a keyword ahead of such a name says nothing of a tag. (It is
+   --  the form of 'png_image' and 'png_imagep', of libpng.)
+   --
+   is
+      Tags     : String_Vectors.Vector;     -- Each class and enumeration which has a tag, less the structure which declares it.
+      Typedefs : String_Vectors.Vector;     -- Each typedef which is no second name of the tag that has its name.
+      Untagged : String_Vectors.Vector;     -- Each class and enumeration which has no tag, and is named by its typedef.
+
+
+      function is_its_own_Tag (the_Type : in String;   Name : in String) return Boolean
+      is (the_Type in "struct " & Name | "union " & Name | "enum " & Name);
+
+
+      procedure walk (Parent : in Node_Pointer)
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            declare
+               Kind : constant String := Attribute (the_Child, "nodeType");
+               Name : constant String := (if Attribute (the_Child, "name") = "" then ""
+                                          else +DOH_Pointer (Swig_scopename_last (String_Pointer (get_Attribute (the_Child, "name")))));
+            begin
+               if Name = ""
+               then
+                  null;
+
+               elsif Kind in "class" | "classforward" | "enum"
+               then
+                  if Attribute (the_Child, "unnamed") = ""
+                  then   Tags    .append (Name);
+                  else   Untagged.append (Name);
+                  end if;
+
+               elsif          Kind = "cdecl"
+                     and then Attribute (the_Child, "storage") = "typedef"
+               then
+                  declare
+                     the_Type : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Child, "type"))));
+                  begin
+                     if get_Attribute (the_Child, "decl") /= null
+                     then
+                        SwigType_push (the_Type, String_Pointer (get_Attribute (the_Child, "decl")));
+                     end if;
+
+                     if not is_its_own_Tag (+doh_Item (SwigType_strip_qualifiers (the_Type)), Name)
+                     then
+                        Typedefs.append (Name);
+                     end if;
+                  end;
+               end if;
+
+               walk (the_Child);
+            end;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+   begin
+      if Self.in_cpp_Mode     -- Which has a type by its name, whatever declares it.
+      then
+         return;
+      end if;
+
+      walk (the_Node);
+
+      for Each of Typedefs
+      loop
+         if        Tags.contains (Each)
+           or else (         keyword_of (Self, Each) /= ""     -- One which a keyword alone declares.
+                    and then not Untagged.contains (Each))
+         then
+            swigg.Utility.keep_the_Keyword_of (Each);
+         end if;
+      end loop;
+
+      for Each of Untagged
+      loop
+         if Tags.contains (Each)
+         then
+            swigg.Utility.keep_the_Keyword_of (Each);
+         end if;
+      end loop;
+   end note_the_Tags_which_keep_their_Keyword;
+
+
+
    procedure name_the_nested_Classes
    --
    --  A class which is nested in another is moved out beside it by the core, under its own name. Two classes may
@@ -1271,6 +1373,7 @@ begin
    print_to (Doh_Pointer (Self.f_Ada),     "#endif");
 
    note_the_hidden_Tags;
+   note_the_Tags_which_keep_their_Keyword;
    note_the_deleted_Destructors;
    note_the_deleted_default_Constructors;
    note_what_overrides_in_an_ignored_Base;

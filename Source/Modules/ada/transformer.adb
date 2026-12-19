@@ -1017,7 +1017,7 @@ is
                            --
                            new_ada_Type := ada_type.a_subtype.new_Subtype (Result.Package_top,
                                                                            unique_type_Name (Result.Package_top,
-                                                                                             ada_Utility.to_ada_Identifier (the_c_Type.Name)),
+                                                                                             ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
                                                                            name_Map_of_ada_type.Element (+"swig.incomplete_class")).all'Access;
                            dlog ("adding incomplete class '" & the_c_Type.Name & "'");
 
@@ -1224,7 +1224,7 @@ is
                            --  So has one which another imported module defines its package in that module.
                            --
                            new_ada_Package  : constant ada_package.view
-                             := ada_Package.new_ada_Package (name   => to_String (to_ada_Identifier (the_c_Type.Name)),
+                             := ada_Package.new_ada_Package (name   => to_String (to_ada_Identifier (the_c_Type.bound_Name)),
                                                              parent => (if    the_c_Type.is_defined_in_main_Module then Self.main_Package
                                                                         elsif the_c_Type.defining_Module /= ""     then Self.top_Package_of (the_c_Type.defining_Module)
                                                                         else                                            Result.Package_top));
@@ -1470,7 +1470,7 @@ is
                                   (the_declaration_Package,
                                    (if    is_moved_Out
                                    then unique_type_Name (Result.Package_top,
-                                                          to_ada_Identifier (the_Class.Name & "_" & the_c_Type.Name))
+                                                          to_ada_Identifier (the_Class.bound_Name & "_" & the_c_Type.bound_Name))
 
                                    --  An enumeration of a namespace, which has no package, is in the top package, where
                                    --  another may have its name (yaml-cpp's 'NodeType::value' and 'EmitterStyle::value').
@@ -1478,11 +1478,11 @@ is
                                    --  ended the run, as its array type was refused by the map of the Ada types.)
                                    --
                                    elsif      ada_Package."=" (ada_Package.view (the_declaration_Package), Result.Package_top)
-                                     and then unique_type_Name (Result.Package_top, to_ada_Identifier (the_c_Type.Name))
-                                              /= to_ada_Identifier (the_c_Type.Name)
+                                     and then unique_type_Name (Result.Package_top, to_ada_Identifier (the_c_Type.bound_Name))
+                                              /= to_ada_Identifier (the_c_Type.bound_Name)
                                      and then the_c_Type.enum_Scope /= ""
                                    then unique_type_Name (Result.Package_top,
-                                                          to_ada_Identifier (the_c_Type.enum_Scope & "_" & the_c_Type.Name))
+                                                          to_ada_Identifier (the_c_Type.enum_Scope & "_" & the_c_Type.bound_Name))
 
                                    --  Any other is named as a class or a typedef is: one whose name differs only in case
                                    --  from that of an earlier type of its package ('enum shade { dark };' and 'enum Shade
@@ -1490,7 +1490,7 @@ is
                                    --  Ada, and the spec did not compile.)
                                    --
                                    else unique_type_Name (ada_Package.view (the_declaration_Package),
-                                                          to_ada_Identifier (the_c_Type.Name))));
+                                                          to_ada_Identifier (the_c_Type.bound_Name))));
 
                            the_c_Literals          : constant c_type.enum_literal_vectors.Vector := the_c_Type.Literals;
                            Cursor                  :          c_type.enum_literal_Vectors.Cursor := the_c_Literals.First;
@@ -1509,7 +1509,7 @@ is
                                    := c_namespace_Map_of_ada_Package.Element (c_nameSpace.view (the_c_Type.Namespace));
                                  the_Subtype       : constant ada_Type.a_subType.view
                                    := ada_Type.a_subType.new_Subtype (the_class_Package,
-                                                                      unique_type_Name (the_class_Package, to_ada_Identifier (the_c_Type.Name)),
+                                                                      unique_type_Name (the_class_Package, to_ada_Identifier (the_c_Type.bound_Name)),
                                                                       new_ada_Enumeration.all'Access);
                               begin
                                  the_Subtype.renames_its_Literals;

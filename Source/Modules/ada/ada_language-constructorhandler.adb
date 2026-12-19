@@ -29,7 +29,7 @@ is
       declare
          use type C.int;
 
-         the_Name       : constant String       := "new_" & to_String (Self.current_c_Class.Name);
+         the_Name       : constant String       := "new_" & to_String (Self.current_c_Class.bound_Name);
          parameter_List :          doh_ParmList := doh_parmList (get_Attribute (the_Node, "parms"));
          the_Function   : constant c_Function.view
            := c_Function.new_c_Function (+the_Name,

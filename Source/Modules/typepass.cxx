@@ -1028,10 +1028,19 @@ class TypePass : private Dispatcher {
           Setattr(n, "tdname", tdname);
         }
 
+        /* swig4ada: but not in C where the name is that of a typedef which is declared ahead, outside the structure
+           which declares the enumeration: the plain name is the typedef within that structure too. */
+        SwigType *had = CPlusPlus ? 0 : SwigType_typedef_resolve(name);
         SwigType *t = NewStringf("enum %s", nname);
-        SwigType_typedef(t, name);
+        if (!CPlusPlus && !Getattr(n, "unnamed"))
+          Setmeta(t, "enum_tag", "1");
+        if (!had)
+          SwigType_typedef(t, name);
+        Delete(had);
       } else {
         SwigType *t = NewStringf("enum %s", name);
+        if (!CPlusPlus && !Getattr(n, "unnamed"))
+          Setmeta(t, "enum_tag", "1");	/* swig4ada: a typedef of its name has the name; see SwigType_typedef(). */
         SwigType_typedef(t, name);
       }
       Delete(scope);

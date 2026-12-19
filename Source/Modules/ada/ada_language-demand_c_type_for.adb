@@ -549,6 +549,11 @@ is
       else   the_Type := c_Type.new_incomplete_Class (Namespace => Self.current_c_nameSpace, Name => +Plain);
       end if;
 
+      if swigg.Utility.keeps_its_Keyword (Plain (ada.Strings.fixed.Index (Plain, " ") + 1 .. Plain'Last))
+      then
+         the_Type.bound_Name_is (+Plain (ada.Strings.fixed.Index (Plain, " ") + 1 .. Plain'Last));
+      end if;
+
       Self.register (the_Type, swig_Type);     -- By its name less the keyword, as every type is entered.
       Self.declared_by_Keyword.append (the_Type);
 

@@ -796,6 +796,38 @@ static int hides_a_tag(Node *n, Node *c) {
   return is_a_tag(n) != is_a_tag(c) && is_what_hides_a_tag(is_a_tag(n) ? c : n);
 }
 
+/* swig4ada: a typedef of C which has the name of the tag of an enumeration, or an enumeration whose tag is the name of
+ * a structure, a union or an enumeration with no tag of its own which a typedef names, is another type than it ('enum
+ * mode { ... };  typedef long mode;'): C keeps the names of tags apart from those of typedefs, and names the first with
+ * its keyword. Each then has its symbol, as a type and a function of one name have (2026-12-19). 'typedef enum mode
+ * mode;' is one type, and is as it was. A class with a tag and a typedef clash nowhere ('allows_typedef'). */
+
+static int is_named_by_a_typedef(Node *n) {
+  if (Equal(nodeType(n), "cdecl"))
+    return Equal(Getattr(n, "storage"), "typedef");
+  return is_a_tag(n) && Getattr(n, "unnamed") && Getattr(n, "tdname");
+}
+
+static int is_a_typedef_apart(Node *n, Node *c) {
+  Node *tag, *other;
+  int apart = 1;
+
+  if (cparse_cplusplus || is_named_by_a_typedef(n) == is_named_by_a_typedef(c))
+    return 0;
+  other = is_named_by_a_typedef(n) ? n : c;
+  tag = is_named_by_a_typedef(n) ? c : n;
+  if (!is_a_tag(tag) || (!Equal(nodeType(tag), "enum") && Equal(nodeType(other), "cdecl")))
+    return 0;
+  if (Equal(nodeType(other), "cdecl") && !Len(Getattr(other, "decl"))) {
+    SwigType *type = SwigType_strip_qualifiers(Getattr(other, "type"));
+    String *itself = NewStringf("enum %s", Getattr(tag, "name"));
+    apart = !Equal(type, itself);
+    Delete(itself);
+    Delete(type);
+  }
+  return apart;
+}
+
 static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
   Hash *c, *cl = 0;
   SwigType *decl, *ndecl;
@@ -854,6 +886,14 @@ static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
      definition of Foo would replace the entry if it appeared later. */
 
   if (c && Getattr(c, "sym:weak")) {
+    c = 0;
+  }
+  if (c && Swig_symbol_tags_apart && is_a_typedef_apart(n, c)) {	/* swig4ada: the place is that of the typedef. */
+    if (!is_named_by_a_typedef(n)) {
+      Setattr(n, "sym:symtab", current_symtab);
+      Setattr(n, "sym:name", symname);
+      return n;
+    }
     c = 0;
   }
   if (c && Swig_symbol_tags_apart && hides_a_tag(n, c)) {	/* swig4ada */

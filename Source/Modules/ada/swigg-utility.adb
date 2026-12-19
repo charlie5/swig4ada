@@ -1,4 +1,8 @@
 with
+     ada.Containers.indefinite_hashed_Sets,
+     ada.Strings.fixed,
+     ada.Strings.Hash,
+
      ada_Utility,
      swig_Core.Binding,
      swig_Core.Pointers;
@@ -172,9 +176,69 @@ is
 
 
 
+   package name_Sets is new ada.Containers.indefinite_hashed_Sets (String, ada.Strings.Hash, "=");
+
+   kept_Tags : name_Sets.Set;
+
+
+
+   procedure keep_the_Keyword_of (the_Tag : in String)
+   is
+   begin
+      kept_Tags.include (the_Tag);
+   end keep_the_Keyword_of;
+
+
+
+   function keeps_its_Keyword (the_Tag : in String) return Boolean
+   --
+   --  The name may have the structure which declares the type ahead of it ('holds::mode'), as the core gives it: in C
+   --  such a type is of the file, as its structure is.
+   --
+   is
+      Colons : constant Natural := ada.Strings.fixed.Index (the_Tag, "::", Going => ada.Strings.Backward);
+   begin
+      return          not kept_Tags.is_Empty
+             and then kept_Tags.contains (if Colons = 0 then the_Tag
+                                                        else the_Tag (Colons + 2 .. the_Tag'Last));
+   end keeps_its_Keyword;
+
+
+
+   function Name_of_the_Tag (the_Tag : in String;   Keyword : in String) return String
+   is
+   begin
+      return (if keeps_its_Keyword (the_Tag) then Keyword & " " & the_Tag
+                                             else the_Tag);
+   end Name_of_the_Tag;
+
+
+
    procedure strip_all_qualifiers (Self : in out Text)
    is
       Pad : Text renames Self;
+
+      function is_Kept (the_Token : in String;   First : in Positive) return Boolean
+      --
+      --  Whether the token is a keyword ahead of a tag which keeps it. The name of the tag begins at 'First'.
+      --
+      is
+         Last : Natural := First - 1;
+      begin
+         if        kept_Tags.is_Empty
+           or else the_Token (the_Token'Last) /= ' '
+         then
+            return False;
+         end if;
+
+         while      Last < Length (Pad)
+           and then Element (Pad, Last + 1) in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '$' | ':'
+         loop
+            Last := Last + 1;
+         end loop;
+
+         return keeps_its_Keyword (Slice (Pad, First, Last));
+      end is_Kept;
 
       procedure rid (the_Token : in String;   in_Arguments_too : in Boolean := False)
       --
@@ -202,6 +266,7 @@ is
             elsif      (Depth = 0 or else in_Arguments_too)
               and then Each + the_Token'Length - 1 <= Length (Pad)
               and then Slice (Pad, Each, Each + the_Token'Length - 1) = the_Token
+              and then not is_Kept (the_Token, First => Each + the_Token'Length)
             then
                replace_Slice (Pad, Each, Each + the_Token'Length - 1, "");
 

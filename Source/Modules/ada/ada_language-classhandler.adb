@@ -6,9 +6,19 @@ function classHandler (Self : access Item;
                        N    : in Node_Pointer) return C.int
 is
    the_Node       :          Node_Pointer renames N;
-   node_Type      : constant SwigType_Pointer :=  SwigType_Pointer (get_Attribute (the_Node, "name"));   -- TODO: Use sym:name ?
+   --  A structure or a union of C whose tag a typedef of another type has for its name keeps its keyword in the model
+   --  ('struct node', see 'keeps_its_Keyword' of 'swigg.Utility'). One which has no tag, and is named by its typedef, has
+   --  none to keep.
+   --
+   keeps_Keyword  : constant Boolean          :=          Attribute (the_Node, "unnamed") = ""
+                                                 and then swigg.Utility.keeps_its_Keyword (Attribute (the_Node, "name"));
+   node_Type      : constant SwigType_Pointer :=  (if keeps_Keyword then SwigType_Pointer (to_Doh (swigg.Utility.Name_of_the_Tag (Attribute (the_Node, "name"),
+                                                                                                                                  Attribute (the_Node, "kind"))))
+                                                                    else SwigType_Pointer (get_Attribute (the_Node, "name")));   -- TODO: Use sym:name ?
    class_Name_Doh : constant SwigType_Pointer :=  SwigType_Pointer (get_Attribute (the_Node, "sym:name"));
    class_Name     : constant String           := +DOH_Pointer (class_Name_Doh);
+   model_Name     : constant String           := (if keeps_Keyword then +DOH_Pointer (node_Type)
+                                                                   else class_Name);
    new_c_Class    :          c_Type.view;
    Status         :          C.int with Unreferenced;
    Quiet          :          Logger.Silence (Wanted => Self.is_of_an_imported_Module (N)) with Unreferenced;     -- What there is to say of an imported
@@ -108,7 +118,7 @@ is
       --
       is
          Key      : constant unbounded_String := +(Prefix & Known_as);
-         the_Name : constant unbounded_String := +(class_Name & Suffix);
+         the_Name : constant unbounded_String := +(model_Name & Suffix);
       begin
          if Self.swig_type_Map_of_c_type.contains (Key)
          then
@@ -190,7 +200,7 @@ is
          --
          new_c_Class     := Self.swig_type_Map_of_c_type.Element (+Known_as);
          new_c_Class.become (c_Type.c_Class_construct (Namespace => Self.current_c_Namespace,
-                                                       Name      => +class_Name));
+                                                       Name      => +model_Name));
          name_after_the_Class ("a.",   "[]");
          name_after_the_Class ("p.",   "*");
          name_after_the_Class ("a.p.", "*[]");
@@ -204,9 +214,9 @@ is
             enter_by_its_own_Name;
          end if;
 
-         if not Self.name_Map_of_c_type.contains (+class_Name)
+         if not Self.name_Map_of_c_type.contains (+model_Name)
          then
-            Self.name_Map_of_c_type.insert (+class_Name, new_c_Class);
+            Self.name_Map_of_c_type.insert (+model_Name, new_c_Class);
          end if;
 
       elsif Known_as in its_Form | full_Form
@@ -249,7 +259,7 @@ is
          end;
       else
          new_c_Class := c_Type.new_c_Class (Namespace => Self.current_c_Namespace,
-                                            Name      => +class_Name);
+                                            Name      => +model_Name);
          Self.register (new_c_Class,
                         doh_SwigType (node_Type));
       end if;
@@ -718,6 +728,11 @@ begin
 
    make_the_Class;
 
+   if keeps_Keyword
+   then
+      new_c_Class.bound_Name_is (+class_Name);
+   end if;
+
    if String' (+DOH_Pointer (get_Attribute (the_Node, "kind"))) = "union"
    then
       new_c_Class.is_Union;
@@ -754,12 +769,16 @@ begin
    --  page_transition'). The name stays that declaration's, as it stays the class's where the class is the first
    --  (see 'functionWrapper'). (Until 2026-12-18 the core's error ended the run on the second form.)
    --
+   --  Nor is the other type of a name which is two types in C ('struct node { ... };  typedef struct { ... } node;'):
+   --  the package of the later one is suffixed.
+   --
    declare
       Other : constant Node_Pointer := Self.symbolLookup (-class_Name);
    begin
       if         (        Other  = null
                   or else Other  = the_Node
-                  or else Attribute (Other, "nodeType") /= "cdecl")
+                  or else (         Attribute (Other, "nodeType") /= "cdecl"
+                           and then not swigg.Utility.keeps_its_Keyword (Attribute (the_Node, "name"))))
         and then Self.addSymbol (-class_Name, the_Node) = 0
       then
          return SWIG_ERROR;

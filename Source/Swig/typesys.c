@@ -212,9 +212,20 @@ void SwigType_typesystem_init(void) {
  * already defined.
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: the type pass enters an enumeration by its tag alone too, as a typedef of 'enum <tag>'. In C the tag may be
+ * the name of a typedef of another type ('enum mode { ... };  typedef long mode;'), which then has the name: the
+ * enumeration is written with its keyword wherever it is named. The type pass marks such an entry, in C, by "enum_tag":
+ * an enumeration which has no tag, and is named by its typedef, keeps the name. (Until 2026-12-19 the name stayed the
+ * enumeration's, so that what is declared with the typedef was passed as the enumeration is.) */
+
+static int is_had_by_an_enum_tag(const_String_or_char_ptr name) {
+  SwigType *type = Getattr(current_typetab, name);
+  return type && Getmeta(type, "enum_tag");
+}
+
 int SwigType_typedef(const SwigType *type, const_String_or_char_ptr name) {
   /* Printf(stdout, "typedef %s %s\n", type, name); */
-  if (Getattr(current_typetab, name))
+  if (Getattr(current_typetab, name) && !is_had_by_an_enum_tag(name))
     return -1;                   /* Already defined */
   if (Strcmp(type, name) == 0) { /* Can't typedef a name to itself */
     return 0;
@@ -245,7 +256,7 @@ int SwigType_typedef(const SwigType *type, const_String_or_char_ptr name) {
 int SwigType_typedef_class(const_String_or_char_ptr name) {
   String *cname;
   /*  Printf(stdout,"class : '%s'\n", name); */
-  if (Getattr(current_typetab, name))
+  if (Getattr(current_typetab, name) && !is_had_by_an_enum_tag(name))
     return -1; /* Already defined */
   cname = NewString(name);
   Setmeta(cname, "class", "1");

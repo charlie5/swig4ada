@@ -175,7 +175,7 @@ begin
          Status              := swigMod.Language.item (Self.all).destructorHandler (the_Node);
 
          declare
-            the_Name     : constant String := "delete_" & to_String (Self.current_c_Class.Name);
+            the_Name     : constant String := "delete_" & to_String (Self.current_c_Class.bound_Name);
             the_Function : constant c_Function.view
               := c_Function.new_c_Function (+the_Name,
                                             Self.name_Map_of_c_type.Element (+"void"));
