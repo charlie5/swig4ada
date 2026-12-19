@@ -1022,15 +1022,20 @@ static String *swig4ada_bracketed(void) {
 /* swig4ada: the size of a variable or a member which is named with no brackets ('char base [SIZE - sizeof type - sizeof
    names [0]];', of ICU), whose 'sizeof' has been read: a syntax error to upstream's grammar, which has the brackets alone. The
    name, with what it selects, is read here and handed on as 'sizeof(name)'. It returns 1 where one follows; what else does is
-   given back. */
+   given back. So is one behind an operator of one operand, with brackets of its own or not ('sizeof *rows [0]', 'sizeof *(p)'). */
 static int swig4ada_size_of_a_name(void) {
   static const char *const no_names[] = {"sizeof", "alignof", "_Alignof", "__alignof__", "noexcept", "static_cast", "dynamic_cast", "const_cast",
 					 "reinterpret_cast", "typeid", "new", "delete", "defined", "this", "true", "false", "nullptr", 0};
   String *operand = 0;
+  String *operators = NewStringEmpty();
   int tok = Scanner_token(scan);
+  while (tok == SWIG_TOKEN_STAR || tok == SWIG_TOKEN_AND || tok == SWIG_TOKEN_LNOT || tok == SWIG_TOKEN_NOT) {
+    Append(operators, Scanner_text(scan));
+    tok = Scanner_token(scan);
+  }
   while (tok == SWIG_TOKEN_ID || (operand && (tok == SWIG_TOKEN_PERIOD || tok == SWIG_TOKEN_ARROW || tok == SWIG_TOKEN_DCOLON))
 	 || (operand && tok == SWIG_TOKEN_LBRACKET && Scanner_skip_balanced(scan, '[', ']') >= 0)
-	 || (operand && tok == SWIG_TOKEN_LPAREN && Scanner_skip_balanced(scan, '(', ')') >= 0)) {
+	 || ((operand || Len(operators)) && tok == SWIG_TOKEN_LPAREN && Scanner_skip_balanced(scan, '(', ')') >= 0)) {
     int is_a_name = tok == SWIG_TOKEN_ID;
     if (!operand) {     /* A word of C begins an expression, which the grammar reads ('sizeof sizeof (x)'). */
       int i;
@@ -1040,14 +1045,17 @@ static int swig4ada_size_of_a_name(void) {
 	break;
     }
     if (!operand)
-      operand = NewString("sizeof(");
+      operand = NewStringf("sizeof(%s", operators);
     Append(operand, Scanner_text(scan));
     tok = Scanner_token(scan);
     if (is_a_name && tok == SWIG_TOKEN_ID)
       break;
   }
-  if (tok > 0)
+  if (!operand && Len(operators))     /* What is behind the operator is not read: a syntax error, as it was. */
+    Scanner_pushtoken(scan, SWIG_TOKEN_STAR, "*");
+  else if (tok > 0)
     Scanner_pushtoken(scan, tok, Scanner_text(scan));
+  Delete(operators);
   if (!operand)
     return 0;
   Append(operand, ")");
@@ -1055,6 +1063,27 @@ static int swig4ada_size_of_a_name(void) {
   yylval.dtype.type = T_ULONG;
   yylval.dtype.val = operand;
   return 1;
+}
+
+/* swig4ada: what is selected of an operand in brackets, whose size the grammar has read, is a part of that operand, and was a
+   syntax error: of 'sizeof (table) [0]' it has 'sizeof(table)', which becomes 'sizeof((table)[0])'. */
+void swig4ada_add_what_it_selects(String *size) {
+  String *selected = NewStringEmpty();
+  int wants_name = 0;
+  int tok = Scanner_token(scan);
+  while (tok == SWIG_TOKEN_PERIOD || tok == SWIG_TOKEN_ARROW || (wants_name && tok == SWIG_TOKEN_ID)
+	 || (tok == SWIG_TOKEN_LBRACKET && Scanner_skip_balanced(scan, '[', ']') >= 0)) {
+    wants_name = tok == SWIG_TOKEN_PERIOD || tok == SWIG_TOKEN_ARROW;
+    Append(selected, Scanner_text(scan));
+    tok = Scanner_token(scan);
+  }
+  if (tok > 0)
+    Scanner_pushtoken(scan, tok, Scanner_text(scan));
+  if (Len(selected)) {
+    Insert(size, 6, "(");
+    Printf(size, "%s)", selected);
+  }
+  Delete(selected);
 }
 
 /* swig4ada: gives back the word which was read last, ahead of the one before it ('word'): C has the words of a declaration

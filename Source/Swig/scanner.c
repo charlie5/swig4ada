@@ -1884,6 +1884,7 @@ void Scanner_skip_line(Scanner *s) {
  * ----------------------------------------------------------------------------- */
 
 int Scanner_skip_balanced(Scanner *s, int startchar, int endchar) {
+  int beyond = 0;     /* swig4ada: the second half of a ']]' whose first ends the text, which is given back, is no part of the text. */
   int old_line = s->line;
   long position = Tell(s->str);
 
@@ -1921,8 +1922,10 @@ int Scanner_skip_balanced(Scanner *s, int startchar, int endchar) {
     } else if (tok == SWIG_TOKEN_RRBRACKET && endtok == SWIG_TOKEN_RBRACKET) {
       num_levels -= 2;
       if (num_levels <= 0) {
-        if (num_levels < 0)
+        if (num_levels < 0) {
           Scanner_pushtoken(s, SWIG_TOKEN_RBRACKET, "]");
+          beyond = 1;
+        }
         break;
       }
     } else if (tok == SWIG_TOKEN_COMMENT) {
@@ -1936,7 +1939,7 @@ int Scanner_skip_balanced(Scanner *s, int startchar, int endchar) {
   }
 
   Delete(s->text);
-  s->text = NewStringWithSize(Char(s->str) + position - 1, Tell(s->str) - position + 1);
+  s->text = NewStringWithSize(Char(s->str) + position - 1, Tell(s->str) - position + 1 - beyond);
   Char(s->text)[0] = startchar;
   Setfile(s->text, Getfile(s->str));
   Setline(s->text, old_line);

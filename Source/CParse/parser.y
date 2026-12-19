@@ -9358,6 +9358,11 @@ notso_direct_declarator : idcolon {
 		    SwigType_add_rvalue_reference(t);
 		    swig4ada_declares(&$$.type, t);
                   }
+                  | LPAREN pointer AND notso_direct_declarator[in] type_qualifier RPAREN {     /* swig4ada: 'int (*const& get () const) (int);'. */
+		    $$ = $in;
+		    SwigType_add_reference($pointer);
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, $pointer);
+                  }
                   | LPAREN pointer AND notso_direct_declarator[in] RPAREN {
 		    $$ = $in;
 		    SwigType_add_reference($pointer);
@@ -9495,6 +9500,11 @@ direct_declarator : idcolon {
                     $$ = $in;
 		    SwigType_add_reference(t);
 		    swig4ada_declares(&$$.type, t);
+                  }
+                  | LPAREN pointer AND direct_declarator[in] type_qualifier RPAREN {     /* swig4ada: 'int (*const& get () const) (int);'. */
+		    $$ = $in;
+		    SwigType_add_reference($pointer);
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, $pointer);
                   }
                   | LPAREN pointer AND direct_declarator[in] RPAREN {     /* swig4ada: 'int (*&r) (int)'. */
 		    $$ = $in;
@@ -10747,6 +10757,7 @@ exprsimple     : exprnum
 		  $$ = default_dtype;
 		  $$.val = NewString("sizeof");
 		  append_expr_from_scanner($$.val);
+		  swig4ada_add_what_it_selects($$.val);     /* swig4ada: 'sizeof (table) [0]'. */
 		  $$.type = T_ULONG;
                }
 	       /* alignof(T) always has type size_t. */
