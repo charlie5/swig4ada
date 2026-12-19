@@ -215,3 +215,52 @@ inline int             sized_8_sum    (const Sized_8* x)            { return (in
 inline int             bits_of_char8  ()                            { return (int) (sizeof (By_char8) * 8); }
 inline int             bits_of_unit8  ()                            { return (int) (sizeof (By_unit8) * 8); }
 inline By_char8        other_8        (By_char8 given)              { return given == By_char8::c8_low ? By_char8::c8_high : By_char8::c8_low; }
+
+
+/* The type which 'decltype' gives of a name is the one which that is declared with, and of a name in brackets a reference
+   to it. (Until 2026-12-19 a pointer, an array, a function and a reference were each taken for what they point to, hold,
+   return or name, with nothing said; and the type of 'dt_untouched' was made a pointer to a constant, by the function
+   which names it.) */
+
+namespace dt_space
+{
+  enum   Dt_tint  { dt_red, dt_blue };
+  struct Dt_spot  { int z; };
+  Dt_spot         dt_a_spot = {3};
+}
+
+int                       dt_base         = 7;
+int                      *dt_pointer      = &dt_base;
+int                       dt_row [3]      = {4, 5, 6};
+int                      &dt_reference    = dt_base;
+int                       dt_untouched    = 9;
+inline int                dt_twice (int i)   { return 2 * i; }
+
+decltype (dt_pointer)     dt_second       = &dt_row [1];
+decltype (dt_row)         dt_rows         = {14, 15, 16};
+decltype (dt_reference)   dt_named        = dt_base;
+decltype (dt_reference)  &dt_named_again  = dt_base;                  /* Which is one reference. */
+decltype ((dt_base))      dt_bracketed    = dt_base;
+decltype (dt_twice)      *dt_call         = dt_twice;
+decltype (dt_twice)       dt_thrice;                                  /* Which declares a function. */
+
+struct Dt_holder
+{
+  char                tag;
+  int                *link;
+  decltype (link)     next;
+  decltype (dt_row)   row;
+  char                after;
+};
+
+inline int   dt_read   (const decltype (dt_untouched) *p)             { return *p; }
+inline void  dt_reset  (decltype (dt_reference) it)                   { it = 70; }
+inline auto  dt_last   (decltype (dt_row) row) -> decltype (dt_pointer)   { return row + 2; }
+inline int   dt_sum    (const Dt_holder *h)                           { return *h->link + 10 * *h->next + 100 * h->row [2] + h->after; }
+
+inline decltype (dt_space::dt_red)      dt_other (decltype (dt_space::dt_red) it)       { return it == dt_space::dt_red ? dt_space::dt_blue : dt_space::dt_red; }
+inline decltype (dt_space::dt_a_spot)   dt_moved (decltype (dt_space::dt_a_spot) it)    { it.z += 10;   return it; }
+
+#ifndef SWIG
+int dt_thrice (int i)   { return 3 * i; }
+#endif

@@ -7,6 +7,8 @@ with
      values.Held_8,
      values.Static_8,
      values.Sized_8,
+     values.Dt_holder,
+     values.Dt_spot,
 
      swig.Pointers,
 
@@ -247,6 +249,32 @@ begin
       check (counted = 7 and returns_counted = 1,                      "its typemap runs when it returns");
       check (counted = 7 and returns_counted = 2,                      "each time");
    end a_ret_Typemap;
+
+
+   types_which_decltype_gives :
+   declare
+      use type values.Dt_tint;
+
+      X, Y : aliased int := 3;
+      Held : aliased Dt_holder.Item;
+   begin
+      check (dt_second.all = 5 and dt_rows (0) = 14 and dt_rows (2) = 16,
+                                                                       "'decltype' of a pointer is a pointer, and of an array an array");
+      check (dt_call (21) = 42 and dt_thrice (5) = 15,                 "and of a function, one which is pointed to, or declared");
+      dt_reset (dt_base'Access);
+      check (    dt_base = 70 and dt_named.all = 70 and dt_named_again.all = 70
+             and dt_bracketed.all = 70,                                "and of a reference, or of a name in brackets, a reference");
+      check (dt_untouched = 9 and dt_read (dt_untouched'Access) = 9,   "what it names has the type which it had");
+      check (dt_last (dt_rows (0)'Access).all = 16,                    "a parameter which is an array, and a result which is a pointer");
+      check (dt_other (dt_red) = dt_blue and dt_other (dt_blue) = dt_red and dt_moved ((z => 4)).z = 14,
+                                                                       "and an enumeration, and a structure, of a namespace");
+      Y          := 5;
+      Held.link  := X'unchecked_Access;
+      Held.next  := Y'unchecked_Access;
+      Held.row   := (1, 2, 6);
+      Held.after := interfaces.C.char'Val (1);
+      check (dt_sum (Held'unchecked_Access) = 3 + 50 + 600 + 1,                  "members of such types have their places");
+   end types_which_decltype_gives;
 
    finish;
 end Tester;
