@@ -515,15 +515,14 @@ is
          declare
             the_Child : Node_Pointer := first_Child (the_Node);
          begin
-            if         get_Attribute (the_Node, "allbases") /= null
-              and then DohLen (doh_List (get_Attribute (the_Node, "allbases"))) > 0
+            --  It has a base class. ('allbases' of the core has those which are public, and no other. Until 2026-12-20 it was
+            --  asked, and a class with a private base and no member was taken for a plain structure, which takes a byte of a
+            --  class that is derived from it: 'class no_copy : no_assign' of oneTBB, a base of its partitioners.)
+            --
+            if (for some Each of the_base_Lists =>          get_Attribute (the_Node, to_String (Each)) /= null
+                                                   and then DohLen (doh_List (get_Attribute (the_Node, to_String (Each)))) > 0)
             then
-               new_c_Class.is_not_layout_Pod;     -- It has a base class.
-            end if;
-
-            if get_Attribute (the_Node, "allocate:has_copy_constructor") /= null
-            then
-               new_c_Class.is_not_layout_Pod;     -- It declares a copy constructor.
+               new_c_Class.is_not_layout_Pod;
             end if;
 
             while the_Child /= null
@@ -532,12 +531,22 @@ is
                   the_Kind    : constant String  := Attribute (the_Child, "nodeType");
                   is_Extended : constant Boolean := Attribute (the_Child, "feature:extend") /= "";
                   is_Given    : constant Boolean := Attribute (the_Child, "value") not in "default" | "delete";     -- Not left to the compiler.
+
+                  --  A constructor which the class declares, or a template of one: the core adds those which the compiler provides.
+                  --  One which is left to the compiler, or deleted, counts where it is 'explicit', and whatever it is in C++20,
+                  --  as G++ has it: the class is then no aggregate. (Until 2026-12-20 a copy constructor which is left to the
+                  --  compiler counted always, and the others of these not at all, as did a template.)
+                  --
+                  is_a_Constructor : constant Boolean :=          (the_Kind = "constructor" or else Attribute (the_Child, "templatetype") = "constructor")
+                                                         and then not is_Extended
+                                                         and then Attribute (the_Child, "default_constructor") = ""
+                                                         and then (        Attribute     (the_Child, "copy_constructor")             = ""
+                                                                   or else get_Attribute (the_Node, "allocate:has_copy_constructor") /= null);
                begin
-                  if    (         the_Kind = "constructor"                                -- One which the class declares: the core
-                         and then is_Given                                                -- adds those which the compiler provides.
-                         and then not is_Extended
-                         and then Attribute (the_Child, "default_constructor") = ""
-                         and then Attribute (the_Child, "copy_constructor")    = "")
+                  if    (         is_a_Constructor
+                         and then (        is_Given
+                                   or else Self.is_of_Cpp_20
+                                   or else ada.Strings.fixed.Index (Attribute (the_Child, "storage"), "explicit") /= 0))
 
                      or (         the_Kind = "destructor"                                 -- Likewise.
                          and then is_Given

@@ -1389,6 +1389,34 @@ is
 
 
 
+   function is_Named (the_Name : in String;   in_Text : in String) return Boolean
+   --
+   --  Whether the text, which is of the functions of the wrapper, has the name, as a word.
+   --
+   is
+      subtype a_Letter is Character with Static_Predicate => a_Letter in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_';
+
+      First : Natural := in_Text'First;
+   begin
+      loop
+         First := ada.Strings.fixed.Index (in_Text, the_Name, From => First);
+         exit when First = 0;
+
+         if         (First = in_Text'First                       or else in_Text (First - 1)               not in a_Letter)
+           and then (First + the_Name'Length - 1 = in_Text'Last or else in_Text (First + the_Name'Length) not in a_Letter)
+         then
+            return True;
+         end if;
+
+         First := First + the_Name'Length;
+         exit when First > in_Text'Last;
+      end loop;
+
+      return False;
+   end is_Named;
+
+
+
    procedure put_aside_the_Macros_of_the_Tags
    --
    --  A header may define a macro by the name of a structure, a union or an enumeration which it has declared ahead of
@@ -1411,33 +1439,6 @@ is
       Put_aside : namespace_Sets.Set;
 
 
-      function is_Named (the_Name : in String) return Boolean
-      --
-      --  Whether the functions of the wrapper have the name, as a word.
-      --
-      is
-         subtype a_Letter is Character with Static_Predicate => a_Letter in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_';
-
-         First : Natural := the_Text'First;
-      begin
-         loop
-            First := ada.Strings.fixed.Index (the_Text, the_Name, From => First);
-            exit when First = 0;
-
-            if         (First = the_Text'First                       or else the_Text (First - 1)               not in a_Letter)
-              and then (First + the_Name'Length - 1 = the_Text'Last or else the_Text (First + the_Name'Length) not in a_Letter)
-            then
-               return True;
-            end if;
-
-            First := First + the_Name'Length;
-            exit when First > the_Text'Last;
-         end loop;
-
-         return False;
-      end is_Named;
-
-
       procedure walk (Parent : in Node_Pointer)
       is
          the_Child : Node_Pointer := first_Child (Parent);
@@ -1453,7 +1454,7 @@ is
                begin
                   if         not Put_aside.contains (+its_Name)
                     and then swig4ada_is_a_macro_of_no_name (doh_Item (to_Doh (its_Name))) /= 0
-                    and then is_Named (its_Name)
+                    and then is_Named (its_Name, in_Text => the_Text)
                   then
                      Put_aside.insert (+its_Name);
                      print_to (DOH_Pointer (Self.f_Header), "#undef " & its_Name & NL);
@@ -1469,6 +1470,69 @@ is
    begin
       walk (the_Node);
    end put_aside_the_Macros_of_the_Tags;
+
+
+
+   procedure name_what_the_Keywords_declare
+   --
+   --  A class which a namespace names by its keyword alone ('int free_opts (struct Opts *);' within 'namespace lib'), and
+   --  which nothing that is shown declares, is of that namespace, or is one which a header that is not shown declares
+   --  outside it ('struct iovec'). The compiler of the wrapper knows which: the same words in the same namespace give it
+   --  there what they give it in the header. The name is then made one for that class outside the namespace, where the
+   --  functions of the wrapper stand, and says nothing new where it is one already. (Until 2026-12-20 a function which
+   --  takes a class of the first kind did not compile: 'burn_read_opts' of libburn, 'YuvConstants' of libyuv.)
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+
+      the_Classes : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Node, "ada:named_in_a_space"));
+   begin
+      if        not Self.in_cpp_Mode
+        or else the_Classes = null
+        or else DohLen (the_Classes) = 0
+      then
+         return;
+      end if;
+
+      declare
+         the_Text : constant String := String'(+DOH_Pointer (Self.f_Wrappers)) & String'(+DOH_Pointer (Self.f_Ada));
+      begin
+         for i in 0 .. DohLen (the_Classes) - 1
+         loop
+            declare
+               the_Entry : constant String           := +DohGetitem (the_Classes, i);     -- '<keyword>|<name>|<namespace>'
+               Bar_1     : constant Positive         := ada.Strings.fixed.Index (the_Entry, "|");
+               Bar_2     : constant Positive         := ada.Strings.fixed.Index (the_Entry, "|", From => Bar_1 + 1);
+               Keyword   : constant String           := the_Entry (the_Entry'First .. Bar_1 - 1);
+               Name      : constant String           := the_Entry (Bar_1 + 1 .. Bar_2 - 1);
+               Space     : constant String           := the_Entry (Bar_2 + 1 .. the_Entry'Last);
+               Opened    :          unbounded_String;
+               Closed    :          unbounded_String;
+               First     :          Positive         := Space'First;
+            begin
+               if is_Named (Name, in_Text => the_Text)
+               then
+                  while First <= Space'Last
+                  loop
+                     declare
+                        Mark : constant Natural := ada.Strings.fixed.Index (Space, "::", First);
+                        Last : constant Natural := (if Mark = 0 then Space'Last else Mark - 1);
+                     begin
+                        append (Opened, "namespace " & Space (First .. Last) & " { ");
+                        append (Closed, " }");
+                        First := Last + 3;
+                     end;
+                  end loop;
+
+                  print_to (DOH_Pointer (Self.f_Header),   to_String (Opened) & "typedef " & Keyword & " " & Name & " swig_ada_named_" & Name & ";"
+                                                         & to_String (Closed) & NL
+                                                         & "typedef " & Space & "::swig_ada_named_" & Name & " " & Name & ";" & NL);
+               end if;
+            end;
+         end loop;
+      end;
+   end name_what_the_Keywords_declare;
 
 
 
@@ -1686,6 +1750,7 @@ begin
    end;
 
    put_aside_the_Macros_of_the_Tags;
+   name_what_the_Keywords_declare;
 
    --  Generate the C runtime.
    --

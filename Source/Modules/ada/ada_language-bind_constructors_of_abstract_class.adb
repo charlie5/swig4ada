@@ -280,6 +280,7 @@ begin
    --
    Self.Shim.Name         := the_Name;
    Self.Shim.Constructors := null_unbounded_String;
+   Self.Shim.Profiles     := null_unbounded_String;
    Self.Shim.Functions    := null_unbounded_String;
 
    the_Child := first_Child (the_Class);

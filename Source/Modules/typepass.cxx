@@ -49,8 +49,9 @@ class TypePass : private Dispatcher {
   Hash *classhash;
   List *normalize;
   Hash *named_by_keyword;	/* swig4ada: see 'note_classes_named_by_keyword'. */
+  List *named_in_a_space;	/* swig4ada: likewise. */
 
-  TypePass() : inclass(0), module(0), importmode(0), nsname(0), nssymname(0), classhash(0), normalize(0), named_by_keyword(0) {
+  TypePass() : inclass(0), module(0), importmode(0), nsname(0), nssymname(0), classhash(0), normalize(0), named_by_keyword(0), named_in_a_space(0) {
   }
 
   /* -----------------------------------------------------------------------------
@@ -84,6 +85,8 @@ class TypePass : private Dispatcher {
    * keyword, in a hash which is the attribute 'ada:named_by_keyword' of the top node. Such a type declares the class
    * where nothing else does, and in C++ the keyword is taken off the type below, so that a language module could not
    * tell the class from a name which the interface never shows. The Ada module declares each as 'struct node;' would.
+   * One which nothing shown declares, and which a namespace names, is noted in the list 'ada:named_in_a_space' too
+   * ('keyword|name|namespace'): whether it is of that namespace the compiler of the wrapper alone knows.
    * ----------------------------------------------------------------------------- */
 
   void note_classes_named_by_keyword(SwigType *ty) {
@@ -124,6 +127,12 @@ class TypePass : private Dispatcher {
             at = text + place;
           }
           String *keyword = NewStringWithSize(keywords[k], (int) length - 1);
+          if (CPlusPlus && nsname && Len(nsname) && !whole && !Strstr(name, "::") && !Getattr(named_by_keyword, name)
+              && !Swig_symbol_clookup(name, 0)) {
+            String *entry = NewStringf("%s|%s|%s", keyword, name, nsname);
+            Append(named_in_a_space, entry);
+            Delete(entry);
+          }
           Setattr(named_by_keyword, name, keyword);
           Delete(name);
           Delete(keyword);
@@ -614,6 +623,9 @@ class TypePass : private Dispatcher {
     named_by_keyword = NewHash();	/* swig4ada: see 'note_classes_named_by_keyword'. */
     Setattr(n, "ada:named_by_keyword", named_by_keyword);
     Delete(named_by_keyword);		/* Which the node keeps. */
+    named_in_a_space = NewList();
+    Setattr(n, "ada:named_in_a_space", named_in_a_space);
+    Delete(named_in_a_space);
     emit_children(n);
     normalize_list();
     SwigType_set_scope(0);

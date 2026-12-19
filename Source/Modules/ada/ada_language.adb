@@ -482,6 +482,10 @@ is
                Self.all_layout_Checks := False;
                swig_mark_Arg (Each);
 
+            elsif the_Command in "-std=c++20" | "-std=c++23"     -- Which the core reads too, and marks.
+            then
+               Self.is_of_Cpp_20 := True;
+
             elsif the_Command = "-platform-macros"
             then
                with_the_Macros_of_the_Platform := True;
@@ -1042,6 +1046,9 @@ is
    --  and for what is no friend. To declare a function again says nothing new, where the compiler has it from another header.
    --  (Until 2026-12-20 the call did not compile, "'tester' was not declared in this scope".)
    --
+   --  The type of the node is that of its whole result by now, and its declarator has the part of that which follows the
+   --  parameters still ('Env *add_env (Env *);'), so the function alone is taken from it.
+   --
    is
       use type Node_Pointer;
 
@@ -1110,7 +1117,9 @@ is
       declare
          use type DOH_Pointer;
 
-         the_Type  : constant SwigType_Pointer := SwigType_Pointer (to_Doh (Attribute (the_Node, "decl") & Attribute (the_Node, "type")));
+         the_Decl  : constant SwigType_Pointer := SwigType_Pointer (to_Doh (Attribute (the_Node, "decl")));
+         Alone     : constant String           := +doh_Item (SwigType_pop_function (the_Decl));
+         the_Type  : constant SwigType_Pointer := SwigType_Pointer (to_Doh (Alone & Attribute (the_Node, "type")));
          the_Scope : constant DOH_Pointer      := DOH_Pointer (Swig_symbol_qualified (the_Node));
          the_Space : constant String           := (if the_Scope = null then "" else +the_Scope);
          Promise   : constant String           := Attribute (the_Node, "noexcept");
@@ -5692,6 +5701,23 @@ is
 
 
 
+   function is_Anonymous (the_Nested : in Node_Pointer) return Boolean
+   --
+   --  Whether no member is declared of this class with no name ('struct { int a; };'), whose members are then those of
+   --  its outer class.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+
+      the_Declared : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Nested, "unnamed_nested:members"));
+   begin
+      return        the_Declared = null
+            or else DohLen (the_Declared) = 0;
+   end is_Anonymous;
+
+
+
    function is_held_in_its_outer_Class (the_Nested : in Node_Pointer) return Boolean
    --
    --  Whether each object of a class holds one of this class with no name, which the parser has kept for it
@@ -5704,8 +5730,7 @@ is
 
       the_Declared : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Nested, "unnamed_nested:members"));
    begin
-      if        the_Declared = null
-        or else DohLen (the_Declared) = 0
+      if is_Anonymous (the_Nested)
       then
          return True;
       end if;
@@ -6231,8 +6256,9 @@ is
    begin
       return        the_First = null
             or else get_Attribute (the_First, "value") /= null
-            or else SwigType_type      (SwigType_Pointer (get_Attribute (the_First, "type"))) = T_VOID
-            or else SwigType_isvarargs (SwigType_Pointer (get_Attribute (the_First, "type"))) /= 0;     -- 'Foo (...)'.
+            or else SwigType_type       (SwigType_Pointer (get_Attribute (the_First, "type"))) = T_VOID
+            or else SwigType_isvarargs  (SwigType_Pointer (get_Attribute (the_First, "type"))) /= 0     -- 'Foo (...)'.
+            or else SwigType_isvariadic (SwigType_Pointer (get_Attribute (the_First, "type"))) /= 0;    -- 'Foo (T... t)'.
    end takes_no_Argument;
 
 
@@ -6248,8 +6274,10 @@ is
    --  What a class, or a template of one, declares of its default constructor.
    --
    --  The constructors which the core adds to a class are not asked of, as they are what is being decided, nor one
-   --  which '%extend' adds, which is no constructor of C++. A template of a constructor is passed over, as the core
-   --  passes over it.
+   --  which '%extend' adds, which is no constructor of C++. A template of a constructor is one, and so is a copy
+   --  constructor which the class declares: C++ gives the class no default one beside either. (Until 2026-12-20 both
+   --  were passed over, and what holds a class with no other was given a constructor which the wrapper could not
+   --  call: 'AssertionResultExpectation' of GoogleTest.)
    --
    is
       the_Child : Node_Pointer := first_Child (the_Class);
@@ -6257,10 +6285,12 @@ is
    begin
       while the_Child /= null
       loop
-         if         Attribute (the_Child, "nodeType")            = "constructor"
+         if         (        Attribute (the_Child, "nodeType")     = "constructor"
+                     or else Attribute (the_Child, "templatetype") = "constructor")
            and then Attribute (the_Child, "feature:extend")      = ""
            and then Attribute (the_Child, "default_constructor") = ""     -- Those which the core adds.
-           and then Attribute (the_Child, "copy_constructor")    = ""
+           and then (        Attribute     (the_Child, "copy_constructor")               = ""
+                     or else get_Attribute (the_Class, "allocate:has_copy_constructor") /= null)
          then
             Result.declares_a_Constructor := True;
 
@@ -7033,6 +7063,31 @@ is
 
 
 
+   subtype an_Exception_of_a_Message is String     -- Those of the standard library which are made of a message or of a code.
+     with Dynamic_Predicate => an_Exception_of_a_Message in   "std::logic_error"     | "std::domain_error"   | "std::invalid_argument"
+                                                            | "std::length_error"    | "std::out_of_range"   | "std::runtime_error"
+                                                            | "std::range_error"     | "std::overflow_error" | "std::underflow_error"
+                                                            | "std::future_error"    | "std::regex_error"    | "std::format_error"
+                                                            | "std::ios_base::failure"
+                                                            | "std::filesystem::filesystem_error";
+
+
+   function is_a_standard_Class_with_no_Default (the_Name : in String) return Boolean
+   --
+   --  Whether this is a class of the standard library, no template, which has no default constructor: the exceptions which
+   --  are made of a message or of a code, and three more. 'std::system_error' is not among them, as that of GNU's
+   --  library has one. (Until 2026-12-20 'class format_error : public std::runtime_error' of fmt, whose constructors are
+   --  those of its base, was given one which the wrapper could not call.)
+   --
+   is
+      Name : constant String := without_the_outermost_Scope (the_Name);
+   begin
+      return        Name in an_Exception_of_a_Message
+            or else Name in "std::type_info" | "std::type_index" | "std::latch";
+   end is_a_standard_Class_with_no_Default;
+
+
+
    function holds_what_deletes_its_Default (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean
    --
    --  Whether a class holds what makes C++ delete the default constructor which it gives the class:
@@ -7097,16 +7152,17 @@ is
       end is_a_Number_by_its_Name;
 
 
-      function must_be_given_a_Value (the_Member : in Node_Pointer) return Boolean
+      procedure resolve (the_Member : in Node_Pointer;   Resolved    : out SwigType_Pointer;
+                                                         is_Constant : out Boolean)
       --
-      --  Whether the member is a reference, or a constant of a type which is no class, or an array of such constants.
+      --  The type of the member less its typedefs, the bounds of an array and its qualifiers, and whether it is a constant.
       --
       is
-         Whole       : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "type"))));
-         Resolved    :          SwigType_Pointer;
-         is_Constant :          Boolean          := False;
-         Unused      :          SwigType_Pointer with Unreferenced;
+         Whole  : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "type"))));
+         Unused :          SwigType_Pointer with Unreferenced;
       begin
+         is_Constant := False;
+
          if Attribute (the_Member, "decl") /= ""
          then
             SwigType_push (Whole, String_Pointer (doh_Copy (doh_Item (get_Attribute (the_Member, "decl")))));
@@ -7127,6 +7183,18 @@ is
                exit;
             end if;
          end loop;
+      end resolve;
+
+
+      function must_be_given_a_Value (the_Member : in Node_Pointer) return Boolean
+      --
+      --  Whether the member is a reference, or a constant of a type which is no class, or an array of such constants.
+      --
+      is
+         Resolved    : SwigType_Pointer;
+         is_Constant : Boolean;
+      begin
+         resolve (the_Member, Resolved, is_Constant);
 
          return         SwigType_isreference        (Resolved) /= 0
                 or else SwigType_isrvalue_reference (Resolved) /= 0
@@ -7134,6 +7202,100 @@ is
                          and then (        SwigType_type (Resolved) /= T_USER     -- A class may give itself a value, and of one which is not shown nothing is known.
                                    or else is_a_Number_by_its_Name (+doh_Item (Resolved))));
       end must_be_given_a_Value;
+
+
+      function gives_itself_no_Value (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer;
+                                                                        Level    : in Positive) return Boolean
+      --
+      --  Whether the type is a class which C++ makes no constant of where it is given no value: its default constructor is
+      --  the compiler's, and it has a member, its own or by a base, which has no initial value and is a number, a pointer
+      --  or an enumeration, or is of such a class in turn. The tool takes one which it is not shown to give itself one.
+      --  As G++ has it, a union needs a value of each of its members, and those of an anonymous union or structure are
+      --  not asked of, where those of a class with no name of which a member is declared are.
+      --
+      is
+         Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+
+         function holds_what_has_none (a_Class : in Node_Pointer) return Boolean
+         is
+            own_Scope  : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (a_Class, "symtab"));
+            its_Scope  : constant Symtab_Pointer := (if own_Scope /= null then own_Scope else Stood.Scope);
+            the_Nested : constant DOH_Pointer    := DOH_Pointer (get_Attribute (a_Class, "unnamed_nested"));
+            Each       :          Node_Pointer   := first_Child (a_Class);
+         begin
+            while Each /= null
+            loop
+               if         is_a_data_Member (Each)
+                 and then not has_an_initial_Value (Each)
+               then
+                  declare
+                     Resolved : SwigType_Pointer;
+                     Unused   : Boolean;
+                  begin
+                     resolve (Each, Resolved, Unused);
+
+                     if        SwigType_type (Resolved) /= T_USER
+                       or else is_a_Number_by_its_Name (+doh_Item (Resolved))
+                       or else gives_itself_no_Value (Resolved, its_Scope, Level + 1)
+                     then
+                        return True;
+                     end if;
+                  end;
+               end if;
+
+               Each := next_Sibling (Each);
+            end loop;
+
+            return         the_Nested /= null
+                  and then (for some i in 0 .. DohLen (the_Nested) - 1
+                            =>          not is_Anonymous           (Node_Pointer (DohGetitem (the_Nested, i)))
+                               and then is_held_in_its_outer_Class (Node_Pointer (DohGetitem (the_Nested, i)))
+                               and then holds_what_has_none        (Node_Pointer (DohGetitem (the_Nested, i))));
+         end holds_what_has_none;
+
+      begin
+         if        Level > 16
+           or else Stood.Node = null
+           or else Attribute (Stood.Node, "nodeType") /= "class"
+           or else ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") = 1
+         then
+            return False;
+         end if;
+
+         declare
+            Declared : constant a_declared_Default := declared_Default (Stood.Node);
+         begin
+            if not is_left_to_the_Compiler (Declared)
+            then
+               return False;     -- It is made by a constructor of its own, or not at all ('is_not_Made').
+            end if;
+         end;
+
+         return        holds_what_has_none (Stood.Node)
+               or else (for some List of the_base_Lists
+                        =>          get_Attribute (Stood.Node, to_String (List)) /= null
+                           and then (for some i in 0 .. DohLen (DOH_Pointer (get_Attribute (Stood.Node, to_String (List)))) - 1
+                                     => gives_itself_no_Value (SwigType_Pointer (DohGetitem (DOH_Pointer (get_Attribute (Stood.Node, to_String (List))), i)),
+                                                               Symtab_Pointer (get_Attribute (Stood.Node, "sym:symtab")),
+                                                               Level + 1)));
+      end gives_itself_no_Value;
+
+
+      function is_a_Constant_with_no_Value (the_Member : in Node_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+      --
+      --  Whether the member is a constant of a class which gives itself no value ('const Handlers handlers;' of the memory
+      --  manager of PHP, where 'Handlers' is a structure of pointers), or an array of such. (Until 2026-12-20 the
+      --  class was given a constructor which the wrapper could not call.)
+      --
+      is
+         Resolved    : SwigType_Pointer;
+         is_Constant : Boolean;
+      begin
+         resolve (the_Member, Resolved, is_Constant);
+
+         return          is_Constant
+                and then gives_itself_no_Value (Resolved, in_Scope, Level => 1);
+      end is_a_Constant_with_no_Value;
 
 
       function is_not_Made (the_Type : in SwigType_Pointer;   in_Scope  : in Symtab_Pointer;
@@ -7157,7 +7319,12 @@ is
             Template  : constant String := standard_Template (Stood.the_Type);
             Arguments : doh_List;
          begin
-            if Template in "reference_wrapper" | "lock_guard" | "scoped_lock"
+            if Template = ""
+            then
+               return is_a_standard_Class_with_no_Default (+doh_Item (Stood.the_Type));
+            end if;
+
+            if Template in "reference_wrapper" | "lock_guard" | "scoped_lock" | "barrier" | "counting_semaphore"
             then
                return True;
             end if;
@@ -7188,7 +7355,8 @@ is
                return is_not_Made (standard_array_Element (Stood.the_Type), Stood.Scope, as_a_Base => False);
             end if;
 
-            if standard_Template (Stood.the_Type) /= ""
+            if        standard_Template (Stood.the_Type) /= ""
+              or else is_a_standard_Class_with_no_Default (+doh_Item (Stood.the_Type))
             then
                return a_standard_Class_is_not_Made;
             end if;
@@ -7272,6 +7440,7 @@ is
             if         is_a_data_Member (the_Child)
               and then not has_an_initial_Value (the_Child)
               and then (        must_be_given_a_Value (the_Child)
+                        or else is_a_Constant_with_no_Value (the_Child, its_Scope)
                         or else (         is_held_by_Value (Attribute (the_Child, "decl"))
                                  and then is_not_Made (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope, as_a_Base => False)))
             then
@@ -7844,6 +8013,22 @@ is
 
 
 
+   function is_a_standard_Exception (the_Name : in String) return Boolean
+   --
+   --  Whether this is a class of the exceptions of the standard library, each of which has a virtual destructor.
+   --
+   is
+      Name : constant String := without_the_outermost_Scope (the_Name);
+   begin
+      return        Name in an_Exception_of_a_Message
+            or else Name in   "std::exception"    | "std::bad_exception"        | "std::bad_alloc"         | "std::bad_array_new_length"
+                            | "std::bad_cast"     | "std::bad_any_cast"         | "std::bad_typeid"        | "std::bad_function_call"
+                            | "std::bad_weak_ptr" | "std::bad_optional_access"  | "std::bad_variant_access"
+                            | "std::system_error";
+   end is_a_standard_Exception;
+
+
+
    function type_is_constructed (Self : access Item;   the_Type : in     SwigType_Pointer;
                                                        in_Scope : in     Symtab_Pointer;
                                                        Asked    : in out node_Vectors.Vector) return Boolean
@@ -7926,8 +8111,13 @@ is
          --  says that C++ constructs it: 'PdfContentReaderArgs' and 'PdfFontSearchParams' of PoDoFo, which
          --  './check_calls' found.)
          --
+         --  And so is an exception of the library, and what is derived from one: 'std_except.i' declares some of them to the
+         --  tool. (Until 2026-12-20 a class with such a base was taken for a plain record where the interface does not
+         --  include that, as 'class format_error : public std::runtime_error' of fmt.)
+         --
          if         Stood.the_Type /= null
            and then (        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
+                     or else is_a_standard_Exception (+doh_Item (Stood.the_Type))
                      or else is_a_standard_Container (Stood.the_Type)     -- Which has a destructor.
                      or else standard_Template (Stood.the_Type) = "function")
          then

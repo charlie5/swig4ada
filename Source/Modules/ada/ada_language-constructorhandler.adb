@@ -168,6 +168,7 @@ begin
       construct_Call      : unbounded_String;     -- since the default swig constructor returns a pointer to class
       construct_call_Args : unbounded_String;     -- instead of an actual solid class object.
       plain_call_Args     : unbounded_String;     -- The parameters as they are named, for a call which takes them as this function does.
+      the_Profile         : unbounded_String;     -- The types of the parameters, as this function has them.
 
       parameter_List : constant ParmList_Pointer := ParmList_Pointer (get_Attribute (the_Node, "parms"));
 
@@ -297,6 +298,8 @@ begin
                   then   -- A class or structure passed by value, or a pointer to a member, which Ada passes by reference.
                      append (construct_Call,      String' (+doh_Item (SwigType_lstr (SwigType_add_Pointer (SwigType_Pointer (doh_Copy (doh_Item (swig_Type)))),
                                                                                     const_String (-Arg)))));
+                     append (the_Profile,         String' (+doh_Item (SwigType_lstr (SwigType_add_Pointer (SwigType_Pointer (doh_Copy (doh_Item (swig_Type)))),
+                                                                                    null))) & ",");
 
                      --  The object is copied, or moved from where its 'in' typemap says so ('passed_by_Value').
                      --
@@ -319,6 +322,7 @@ begin
                                                    and then Named (Named'Last - Arg'Length + 1 .. Named'Last) = Arg
                                                  then Plain & "   " & Arg
                                                  else Named));
+                        append (the_Profile, Plain & ",");
                      end;
                      append (construct_call_Args, String' (+doh_Item (SwigType_rcaststr (swig_Type, const_String (-Arg)))));
                   else
@@ -349,15 +353,25 @@ begin
             declare
                the_Class      : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
                the_Parameters : constant String := Slice (construct_Call, parameters_First, Length (construct_Call));
+
+               --  Two constructors of the class may take the same to this one ('Object (const Object &)' and 'Object (Object
+               --  &&)', each a pointer): the later is told from the others by a parameter more, of a type of its own. (Until
+               --  2026-12-20 the concrete class had two constructors of one profile: 'ASN1_Object' of Botan.)
+               --
+               Alike : constant Natural := ada.Strings.unbounded.Count (Self.Shim.Profiles, "(" & to_String (the_Profile) & ")");
+               a_Tag : constant String  := (if Alike = 0 then "" else "char (*) [" & ada.Strings.fixed.Trim (Integer'Image (Alike + 1), ada.Strings.Left) & "]");
+               Comma : constant String  := (if Alike = 0 or else the_Parameters = "" then "" else ",   ");
             begin
                append (Self.Shim.Constructors,
-                         "  " & Self.Shim.Name & " (" & the_Parameters & ") : " & the_Class & " (" & construct_call_Args & ") {}" & NL);
+                         "  " & Self.Shim.Name & " (" & the_Parameters & Comma & a_Tag & ") : " & the_Class & " (" & construct_call_Args & ") {}" & NL);
+               append (Self.Shim.Profiles, "(" & the_Profile & ")");
 
                construct_Call := +(  "extern void " & to_String (constructor_Symbol) & " (" & as_a_Type (Self, the_Class) & " * self"
                                    & (if the_Parameters = "" then "" else ",   " & the_Parameters) & ")"                   & NL
                                    & "{"                                                                                   & NL
                                    & to_String (ignored_Code)
-                                   & "  ::new (self) " & to_String (Self.Shim.Name) & " (" & to_String (plain_call_Args) & ");" & NL     -- Its constructor takes what this function does.
+                                   & "  ::new (self) " & to_String (Self.Shim.Name) & " (" & to_String (plain_call_Args)     -- Its constructor takes what this function does.
+                                   & Comma & (if a_Tag = "" then "" else "(" & a_Tag & ") 0") & ");"                       & NL
                                    & "}"                                                                                   & NL);
             end;
          else
