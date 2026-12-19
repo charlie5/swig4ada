@@ -392,6 +392,23 @@ static int swig4ada_atomic_seen = 0;
 static int swig4ada_atomic_depth = 0;
 static int swig4ada_parm_atomic = 0;
 
+/* swig4ada: 'inline', which the scanner passes over, gives a constant of C++17 a symbol, which one that is not
+   'extern' has not ('inline const point origin = {0, 0};'). The scanner tells of the word ('cparse_inline'), and each
+   name of its declaration is flagged "ada:inline": the Ada module imports such a constant, whose value it cannot
+   work out. 'swig4ada_inline_seen' is 1 from the word, 2 once the semicolon of its declaration is read, among the
+   classes which were open at the word ('swig4ada_inline_depth'), and 0 again at the token after that, as
+   'swig4ada_atomic_seen' is.
+
+   Most of what is 'inline' is a function, whose body no semicolon ends, and what follows that is no part of its
+   declaration. So the scanner tells of braces which it passes over ('swig4ada_inline_braces'): they are the value of
+   a variable where a semicolon or a comma follows them, and the body of a function where another token does. An
+   'inline namespace' declares no variable. Braces with no equals sign ahead of them ('inline const point origin {0,
+   0};') end a declaration to the grammar, as a body does: its action is done ahead of the token after them. (Until 2026-12-19 nothing was noted of the word, and such a constant was
+   left out, with warning 861.) */
+static int swig4ada_inline_seen = 0;
+static int swig4ada_inline_depth = 0;
+static int swig4ada_inline_braces = 0;
+
 static void swig4ada_forget_asm_labels(void) {
   int i;
   for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++) {
@@ -438,11 +455,15 @@ static void swig4ada_take_asm_labels(Node *first) {
       Setattr(each, "ada:asm", swig4ada_asm_own[name]);
     if (swig4ada_atomic_seen == 2)
       SetFlag(each, "ada:atomic");
+    if (swig4ada_inline_seen == 2 || (swig4ada_inline_seen == 1 && swig4ada_inline_braces))
+      SetFlag(each, "ada:inline");
   }
   swig4ada_forget_asm_labels();
   swig4ada_register_seen = 0;
   if (swig4ada_atomic_seen == 2)
     swig4ada_atomic_seen = 0;
+  if (swig4ada_inline_seen == 2 || swig4ada_inline_braces)
+    swig4ada_inline_seen = 0;
 }
 static Node *swig4ada_closed_class = 0;
 static int swig4ada_closed_enum = 0;
@@ -515,10 +536,21 @@ void cparse_atomic(int of_a_declaration) {
   }
 }
 
+void cparse_inline(int what) {
+  /* 1 is the word, 2 braces which are passed over, and 0 a declaration which is passed over whole. */
+  if (what == 1) {
+    swig4ada_inline_depth = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+    swig4ada_inline_seen = 1;
+  } else if (what == 0) {
+    swig4ada_inline_seen = 0;
+  }
+  swig4ada_inline_braces = what == 2;
+}
+
 void cparse_token_seen(int is_class_key) {
   /* 1 is the keyword of a class, 2 is 'enum', 3 is 'typedef' or 'using', 4 is a semicolon, 5 a comma, 6 a 'register' which
-     begins a declaration and 7 the brace which opens the body of a function. In 'enum class E' the keyword of a
-     class is of the enumeration. */
+     begins a declaration, 7 the brace which opens the body of a function and 8 'namespace'. In 'enum class E' the
+     keyword of a class is of the enumeration. */
   int of_an_enum = is_class_key == 2 || (is_class_key == 1 && swig4ada_after_enum_key);
   int open_classes = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
   if (is_class_key == 4) {
@@ -529,6 +561,13 @@ void cparse_token_seen(int is_class_key) {
   }
   if (is_class_key == 4 || is_class_key == 7)
     swig4ada_parm_atomic = 0;
+  if (is_class_key == 4) {
+    if (swig4ada_inline_seen == 1 && open_classes == swig4ada_inline_depth)
+      swig4ada_inline_seen = 2;     /* See 'cparse_inline'. */
+  } else if (swig4ada_inline_seen == 2 || is_class_key == 8 || (swig4ada_inline_braces && is_class_key != 5)) {
+    swig4ada_inline_seen = 0;
+  }
+  swig4ada_inline_braces = 0;
   if (is_class_key == 4) {
     if (swig4ada_asm_ended == 0)
       swig4ada_asm_ended = 1;     /* See 'cparse_asm_label'. */

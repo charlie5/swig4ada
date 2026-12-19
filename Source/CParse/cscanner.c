@@ -166,8 +166,10 @@ int skip_balanced(int startchar, int endchar) {
   cparse_file = Scanner_file(scan);
 
   Append(scanner_ccode, Scanner_text(scan));
-  if (endchar == '}')
+  if (endchar == '}') {
     num_brace--;
+    cparse_inline(2);     /* swig4ada: the body of a function, or the value of a variable. */
+  }
   return 0;
 }
 
@@ -217,6 +219,7 @@ void skip_decl(void) {
   }
   cparse_file = Scanner_file(scan);
   cparse_line = Scanner_line(scan);
+  cparse_inline(0);     /* swig4ada */
 }
 
 /* ----------------------------------------------------------------------------
@@ -1093,8 +1096,10 @@ static int swig4ada_keyword(const char *word) {
 
   if (word[1] == '_') {
     /* The spellings of GNU. */
-    if (strcmp(word, "__inline") == 0 || strcmp(word, "__inline__") == 0)
+    if (strcmp(word, "__inline") == 0 || strcmp(word, "__inline__") == 0) {
+      cparse_inline(1);
       return -1;
+    }
     if (strcmp(word, "__restrict") == 0 || strcmp(word, "__restrict__") == 0)
       return -1;
     if (strcmp(word, "__extension__") == 0)
@@ -1204,7 +1209,7 @@ int yylex(void) {
   /* 'register' is told of where it is of a declaration, and not of a parameter. 'using' is told of as 'typedef'
      is: an alias is a typedef, and an attribute of one states its alignment. */
   cparse_token_seen((token == STRUCT || token == UNION || token == CLASS) ? 1 : (token == ENUM) ? 2 : (token == TYPEDEF || token == USING) ? 3 : (token == SEMI) ? 4 : (token == COMMA) ? 5
-		    : (token == REGISTER && before != LPAREN && before != COMMA) ? 6 : (token == LBRACE && before == RPAREN) ? 7 : 0);
+		    : (token == REGISTER && before != LPAREN && before != COMMA) ? 6 : (token == LBRACE && before == RPAREN) ? 7 : (token == NAMESPACE) ? 8 : 0);
   return token;
 }
 
@@ -1569,8 +1574,10 @@ num_common:
           return (yylex());
         if (strcmp(yytext, "catch") == 0)
           return (CATCH);
-        if (strcmp(yytext, "inline") == 0)
+        if (strcmp(yytext, "inline") == 0) {
+          cparse_inline(1);     /* swig4ada */
           return (yylex());
+        }
         if (strcmp(yytext, "mutable") == 0)
           return (yylex());
         if (strcmp(yytext, "explicit") == 0)
@@ -1671,8 +1678,10 @@ num_common:
       }
       if (strcmp(yytext, "register") == 0)
         return (REGISTER);
-      if (strcmp(yytext, "inline") == 0)
+      if (strcmp(yytext, "inline") == 0) {
+        cparse_inline(1);     /* swig4ada */
         return (yylex());
+      }
 
     } else {
       /* SWIG directives */

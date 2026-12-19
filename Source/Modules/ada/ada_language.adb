@@ -1174,6 +1174,15 @@ is
                                                    and then (is_Constant or is_constant_Array)
                                                    and then ada.Strings.fixed.Index (Storage, "extern") = 0);
 
+      --  A constant of C++17 which is 'inline' and not 'static' has a symbol after all ('inline const point origin = {0,
+      --  0};'), as 'inline' gives it external linkage. It is given its value as any other constant of C++ is, where that
+      --  is worked out, or has it from the wrapper, and is otherwise imported. The parser notes the word ("ada:inline"),
+      --  which the core passes over. (Until 2026-12-19 it did not, and such a constant was left out, with warning 861.)
+      --
+      is_Inline          : constant Boolean :=          get_Attribute (the_Node, "ada:inline") /= null
+                                               and then ada.Strings.fixed.Index (Storage, "static") = 0;
+      is_inline_Constant : constant Boolean := has_no_Symbol and is_Inline;
+
       is_a_standard_Array : Boolean := False;     -- A 'std::array', which is bound as the array which it is laid out as.
 
    begin
@@ -1466,7 +1475,9 @@ is
                      new_Variable.link_Symbol := +its_Symbol;
                      has_it_from_the_Wrapper  := True;
                   end;
-               else
+
+               elsif not is_inline_Constant
+               then
                   warn (not_Bound, "Unable to bind the variable '" & to_String (the_Name) & "', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.");
                   unindent_Log;
                   return SWIG_OK;
@@ -1529,7 +1540,7 @@ is
          if         Attribute (the_Node, "ada:asm") /= ""
            and then not has_a_Value
            and then not has_it_from_the_Wrapper
-           and then not has_no_Symbol
+           and then (not has_no_Symbol or else is_inline_Constant)
          then
             new_Variable.link_Symbol := +Attribute (the_Node, "ada:asm");
             new_Variable.is_Labelled := True;
@@ -1537,9 +1548,10 @@ is
 
          --  A variable of C++ which is declared with no 'extern' is its own definition, and where it is 'inline'
          --  (C++17) the compiler gives an object that definition only if the object uses the variable, which nothing
-         --  of the wrapper does of itself. The core does not say that a variable is 'inline', as its scanner passes
-         --  the word over, so the wrapper refers to each variable which is so declared and which Ada imports by its
-         --  own symbol, as it does to a static member of an instance of a template ('staticMemberVariableHandler').
+         --  of the wrapper does of itself. So the wrapper refers to each variable which is so declared, 'inline' or
+         --  not, and which Ada imports by its own symbol, as it does to a static member of an instance of a template
+         --  ('staticMemberVariableHandler'). One which stands among the braces of an 'extern "C"' is said to be
+         --  'extern', and is referred to where it is 'inline'.
          --  One which is not 'inline' is defined by the wrapper already, or by the library where the interface file
          --  alone leaves the 'extern' out, and the reference makes no difference to it. (Until 2026-12-18 nothing
          --  referred to it: 'inline int tally = 40;' was imported by a symbol which no object had, a program which
@@ -1548,8 +1560,9 @@ is
          if         Self.in_cpp_Mode
            and then not has_a_Value
            and then not has_it_from_the_Wrapper
-           and then not has_no_Symbol
-           and then ada.Strings.fixed.Index (Storage, "extern") = 0
+           and then (not has_no_Symbol or else is_inline_Constant)
+           and then (        ada.Strings.fixed.Index (Storage, "extern") = 0
+                     or else is_Inline)
          then
             declare
                use type swig_Module.swig_Module_view;
