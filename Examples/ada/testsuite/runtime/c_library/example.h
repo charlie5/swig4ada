@@ -2355,3 +2355,41 @@ static int sizes_agree (int width, int label, int next, int flag, int flags, int
    return    width == SIZE_OF_A_WIDTH && label == SIZE_OF_A_LABEL   && next == SIZE_OF_A_NEXT
           && flag  == SIZE_OF_A_FLAG  && flags == SIZE_OF_THE_FLAGS && row  == SIZE_OF_A_ROW && rows == COUNT_OF_ROWS;
 }
+
+
+/* The same with an operator ahead of the operand, and with no brackets, in a macro and as the length of a member. */
+
+#define SIZE_BEHIND_A_STAR  sizeof *sized_rows
+#define SIZE_OF_AN_ADDRESS  sizeof &sized_rows
+#define SIZE_OF_A_TRUTH     sizeof !first_cell
+#define SIZE_OF_THE_ROWS    (COUNT_OF_ROWS * sizeof *sized_rows)
+#define SAYS_SIZEOF         "the sizeof sized_rows"
+
+struct sized_members
+{
+   char behind_a_star [sizeof *sized_rows];
+   char of_an_element [sizeof (sized_rows) [0]];
+   char of_a_member   [sizeof (sized_cells [0]).label];
+   char in_brackets   [sizeof *(sized_rows [0])];
+   int  after;
+};
+
+static int more_sizes_agree (int star, int address, int truth, int rows)
+{
+   return star == SIZE_BEHIND_A_STAR && address == SIZE_OF_AN_ADDRESS && truth == SIZE_OF_A_TRUTH && rows == SIZE_OF_THE_ROWS;
+}
+
+static int after_of_the_sized (const struct sized_members *m)   { return m->after; }
+
+
+/* A structure, and an enumeration, whose tag is the name of a macro which takes no arguments. */
+
+struct sound_info { int rate;   int channels; };
+enum   sound_kind { NO_SOUND, SOME_SOUND };
+
+static struct sound_info *give_sound_info  (void)                        { static struct sound_info the_info = { 44100, 2 };   return &the_info; }
+static int                channels_of      (const struct sound_info *i)  { return i->channels; }
+static enum sound_kind    kind_of_channels (int channels)                { return channels > 0 ? SOME_SOUND : NO_SOUND; }
+
+#define sound_info  (give_sound_info ())
+#define sound_kind  (kind_of_channels (2))

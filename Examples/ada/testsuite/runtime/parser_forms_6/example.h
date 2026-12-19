@@ -376,4 +376,44 @@ struct Span_of
 #define greatest(a, b)   ((a) > (b) ? (a) : (b))
 #define Span_of(a)       Span_of (a, a)
 
+
+/* A member function which is qualified and returns a reference to a pointer to a function. */
+
+struct Holder_of_a_function
+{
+   int (*held) (int);
+   int n;
+   Holder_of_a_function () : held (0), n (3) {}
+   int (*const& get () const) (int)                         { return held; }
+   int (*&      ref ())       (int)                         { return held; }
+   int after_both () const                                  { return n; }
+};
+
+
+/* A function which is overloaded for an array and for a pointer to what it is an array of: C++ finds a call with the array
+   ambiguous, and one with the pointer not. */
+
+typedef struct { int size;   int limb; } big_struct;
+typedef big_struct        big_t [1];
+typedef const big_struct *big_srcptr;
+
+struct Big_number
+{
+   int n;
+   Big_number () : n (0) {}
+   void set (const big_t &z)                                { n = 100 + z [0].size; }
+   void set (big_srcptr z)                                  { n = 200 + z->size; }
+   void set (double v)                                      { n = (int) v; }
+   void put (big_t &z)                                      { n = 300 + z [0].size; }
+   void put (big_srcptr z)                                  { n = 400 + z->size; }
+};
+
+
+/* The size of a pointer, in an argument of a template. */
+
+template <int N>   struct Room_of  { char room [N];   int after; };
+template <class T> struct Pointers { Room_of<sizeof (T *)> *pointed; };
+
+inline int after_of (Room_of<sizeof (int *)> *r)            { return r->after; }
+
 #endif

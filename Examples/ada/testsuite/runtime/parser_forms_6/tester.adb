@@ -24,6 +24,11 @@ with
      parser_forms_6.Viewer,
      parser_forms_6.Log_params,
      parser_forms_6.Span_of,
+     parser_forms_6.Holder_of_a_function,
+     parser_forms_6.big_struct,
+     parser_forms_6.Big_number,
+     parser_forms_6.Room_of_8,
+     parser_forms_6.Pointers_to_int,
 
      swig.Pointers,
      interfaces.C.Strings,
@@ -270,6 +275,31 @@ begin
                                                                  "and its member functions");
       C.Strings.free (the_File);
    end Names_of_macros;
+
+
+   check (Holder_of_a_function.after_both (Holder_of_a_function.construct) = 3,
+                                                                 "a class with a function which returns a reference to a pointer to a function");
+
+
+   Overloads_for_an_array_and_a_pointer :
+   declare
+      the_Struct : aliased big_struct.Item := (size => 7, limb => 0);
+      the_Number :         Big_number.Item := Big_number.construct;
+   begin
+      Big_number.set (the_Number, the_Struct'unchecked_Access);
+      check (the_Number.n = 207,                                 "a function which takes a pointer, beside one which takes the array");
+      Big_number.set (the_Number, 5.0);
+      check (the_Number.n = 5,                                   "and the other of its name");
+   end Overloads_for_an_array_and_a_pointer;
+
+
+   Size_of_a_pointer_in_an_argument :
+   declare
+      the_Room     : aliased  Room_of_8.Item       := (room => [others => C.nul], after => 11);
+      the_Pointers : constant Pointers_to_int.Item := (pointed => the_Room'unchecked_Access);
+   begin
+      check (after_of (the_Pointers.pointed) = 11,               "an instance whose argument is the size of a pointer");
+   end Size_of_a_pointer_in_an_argument;
 
 
    Checks.finish;

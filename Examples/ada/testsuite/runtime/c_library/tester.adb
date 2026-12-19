@@ -57,6 +57,8 @@ with
      c_library.ek_points,
      c_library.ek_steps,
      c_library.am_typed,
+     c_library.sized_members,
+     c_library.sound_info,
      c_library.am_inner,
      c_library.am_numbers,
      c_library.am_plain,
@@ -2757,6 +2759,41 @@ begin
                                          int (c_library.SIZE_OF_A_ROW),
                                          int (c_library.COUNT_OF_ROWS)) = 1,
                                                                      "the sizes of elements and of members of objects");
+   check (c_library.Binding.more_sizes_agree (int (c_library.SIZE_BEHIND_A_STAR),
+                                              int (c_library.SIZE_OF_AN_ADDRESS),
+                                              int (c_library.SIZE_OF_A_TRUTH),
+                                              int (c_library.SIZE_OF_THE_ROWS)) = 1,
+                                                                     "and those behind an operator");
+   check (String'(interfaces.C.Strings.Value (c_library.SAYS_SIZEOF)) = "the sizeof sized_rows",
+                                                                     "a text which has the word in it is as it is written");
+
+   Members_whose_lengths_are_sizes :
+   declare
+      the_Members : aliased c_library.sized_members.Item;
+   begin
+      the_Members.after := 21;
+      check (c_library.Binding.after_of_the_sized (the_Members'unchecked_Access) = 21,
+                                                                     "members whose lengths are such sizes");
+      check (        the_Members.behind_a_star'Length = 28
+             and the_Members.of_an_element'Length = 28
+             and the_Members.of_a_member  'Length = 12
+             and the_Members.in_brackets  'Length = 4,               "and each of those lengths");
+   end Members_whose_lengths_are_sizes;
+
+
+   Tags_which_are_macros :
+   declare
+      use type c_library.sound_kind;
+
+      the_Info : aliased c_library.sound_info.Item := (rate => 1, channels => 6);
+   begin
+      check (c_library.Binding.channels_of (the_Info'unchecked_Access)         = 6,
+                                                                     "a structure whose tag a macro has for its name");
+      check (c_library.Binding.channels_of (c_library.Binding.give_sound_info) = 2,
+                                                                     "and one which a function returns");
+      check (c_library.Binding.kind_of_channels (0) = c_library.NO_SOUND,
+                                                                     "and an enumeration");
+   end Tags_which_are_macros;
 
    finish;
 end Tester;
