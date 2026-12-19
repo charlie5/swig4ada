@@ -227,6 +227,32 @@ extern int  the_held_one;
 template <class T> struct Pointers_to        { int which () { return Requirement<T *> ().which () * 10 + Requirement<int T::*> ().which (); } };
 
 
+/* The storage class of a declaration, which stands after a type: C has these words in any order. */
+
+const unsigned static int  OF_THREE_WORDS = 4;
+int const static           OF_A_TYPE      = 5;
+long long const static     OF_FOUR_WORDS  = 6;
+unsigned char typedef      octet;
+double extern              extern_after_its_type;
+struct Origin { int x; }   ;
+Origin typedef             Start;
+Extent<3> typedef          Extent_of_three;
+
+struct Order_of_words
+{
+  const unsigned static int  a = 7;
+  unsigned constexpr static  b = 8;
+  int                        value;
+  int static                 of_the_class (octet c)  { return c + 1; }
+  int virtual                overridden ()           { return value; }
+  int inline                 in_line ()              { return value + 1; }
+  virtual ~Order_of_words () {}
+};
+
+int inline  after_its_type (Start *start)  { return start->x; }
+template <class T> T inline  of_a_template (T value)  { return value; }
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

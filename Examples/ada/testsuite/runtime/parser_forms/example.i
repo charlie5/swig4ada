@@ -17,6 +17,8 @@ int  labelled = 17;
 int  labelled_function (int value)  { return value + labelled; }
 
 int  the_held_one = 23;
+
+double  extern_after_its_type = 2.5;
 %}
 
 %include "example.h"
@@ -54,3 +56,4 @@ int  the_held_one = 23;
 %template (Grid_2_3)       Grid<2, 3>;
 %template (Pointers_to_a)  Pointers_to<Point>;
 %template (Holder)         Holds_one<int, &the_held_one>;
+%template (of_an_int)      of_a_template<int>;

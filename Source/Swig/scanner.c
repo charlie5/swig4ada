@@ -1868,6 +1868,86 @@ int Scanner_skip_balanced(Scanner *s, int startchar, int endchar) {
  * Returns raw text between 2 braces, does not change scanner state in any way
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: puts the storage class of a declaration, which has not been read yet, ahead of the rest of it, where it stands after
+   a type or a qualifier: 'const unsigned static int a', 'int static b', 'void inline f ()'. C has these words in any order, and
+   the grammar in one. The words are taken up to the first which is neither a name nor the arguments of a template. */
+static int is_of_storage_class(String *word) {
+  static const char *const words[] = { "static", "extern", "inline", "constexpr", "thread_local", "typedef", "friend", "virtual", 0 };
+  int i = 0;
+  while (words[i] && !Equal(word, words[i]))
+    i++;
+  return words[i] != 0;
+}
+
+static int tokens_to_the_storage_class(Scanner *s) {     /* 0 where it stands first already, or where there is none. */
+  Scanner *ahead = NewScanner();
+  long position = Tell(s->str);
+  int others = 0;
+  int open = 0;
+  int found = 0;
+  int count;
+  Scanner_push(ahead, s->str);
+  for (count = 1; open >= 0; count++) {
+    int tok = Scanner_token(ahead);
+    if (tok == SWIG_TOKEN_LESSTHAN) {
+      open++;
+    } else if (tok == SWIG_TOKEN_GREATERTHAN) {
+      open--;
+    } else if (tok == SWIG_TOKEN_RSHIFT) {
+      open -= 2;
+    } else if (tok <= 0 || tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_LBRACE) {
+      break;
+    } else if (open == 0 && tok == SWIG_TOKEN_ID) {
+      if (Equal(ahead->text, "template") || Equal(ahead->text, "operator"))
+	break;
+      if (!is_of_storage_class(ahead->text))
+	others = 1;
+      else if (others)
+	found = count;
+    } else if (open == 0 && tok != SWIG_TOKEN_DCOLON && tok != SWIG_TOKEN_ENDLINE && tok != SWIG_TOKEN_COMMENT) {
+      break;
+    }
+  }
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return found;
+}
+
+void Scanner_storage_class_first(Scanner *s) {
+  String *first;
+  String *rest;
+  int open = 0;
+  int count;
+  int c = s->str && s->nexttoken < 0 ? Scanner_peek(s) : 0;
+  if ((!isalpha(c) && c != '_') || (count = tokens_to_the_storage_class(s)) == 0)
+    return;
+  first = NewStringEmpty();
+  rest = NewStringEmpty();
+  for (; count > 0; count--) {
+    long start = Tell(s->str);
+    int tok = Scanner_token(s);
+    if (tok == SWIG_TOKEN_COMMENT) {
+      if (strncmp(Char(s->text), "/*@SWIG", 7) == 0)
+	Scanner_locator(s, s->text);
+    } else if (open == 0 && tok == SWIG_TOKEN_ID && is_of_storage_class(s->text)) {
+      Printf(first, "%s ", s->text);
+    } else if (tok != SWIG_TOKEN_ENDLINE) {
+      String *text = NewStringWithSize(Char(s->str) + start, Tell(s->str) - start);
+      open += tok == SWIG_TOKEN_LESSTHAN ? 1 : tok == SWIG_TOKEN_GREATERTHAN ? -1 : tok == SWIG_TOKEN_RSHIFT ? -2 : 0;
+      Append(rest, text);
+      Delete(text);
+    }
+  }
+  Replaceall(rest, "\n", " ");
+  Printf(first, "%s ", rest);
+  Seek(first, 0, SEEK_SET);
+  Setfile(first, Getfile(s->str));
+  Setline(first, s->line);
+  Scanner_push(s, first);
+  Delete(first);
+  Delete(rest);
+}
+
 /* swig4ada: what a '<' or a '>' is, which has been read: a bracket of a template, or a comparison. The grammar cannot tell,
    and upstream has a comparison within brackets alone.
 
@@ -1942,6 +2022,11 @@ void Scanner_opens_parameters(Scanner *s) {
   int *count = brackets_count(s);
   if (count)
     count[2] |= brackets_bit(*count);
+}
+
+int Scanner_closes_parameters(Scanner *s) {     /* Whether the last '>' did. */
+  int *count = brackets_count(s);
+  return s->closes_a_template && count && (count[2] & brackets_bit(*count + 1));
 }
 
 static int is_followed_by_a_name(Scanner *s) {

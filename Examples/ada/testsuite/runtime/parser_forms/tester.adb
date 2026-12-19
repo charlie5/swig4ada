@@ -51,6 +51,8 @@ with
      parser_forms.Wide_table,
      parser_forms.Masked,
      parser_forms.Holder,
+     parser_forms.Start,
+     parser_forms.Order_of_words,
 
      swig.Pointers,
      interfaces.C,
@@ -360,6 +362,26 @@ begin
       Wide_table.delete (Wide);
       Masked    .delete (the_Mask);
    end a_Product_in_the_Arguments_of_a_Template;
+
+
+   a_Storage_Class_after_a_Type :
+   declare
+      the_Object : aliased Order_of_words.Item := Order_of_words.Item (Order_of_words.construct);
+      the_Start  : aliased Start.Item          := (x => 6);
+   begin
+      the_Object.value := 40;
+
+      check (OF_THREE_WORDS = 4   and OF_A_TYPE = 5   and OF_FOUR_WORDS = 6,              "constants whose 'static' stands after their type");
+      check (extern_after_its_type = 2.5,                                                 "a variable whose 'extern' does");
+      check (Order_of_words.a = 7   and Order_of_words.b = 8,                             "the constants of a class");
+      check (Order_of_words.of_the_class (4) = 5,                                         "a static function of it");
+      check (Order_of_words.overridden (the_Object'Access) = 40,                          "a virtual one");
+      check (Order_of_words.in_line (the_Object'Access) = 41,                             "and one which is inline");
+      check (after_its_type (the_Start'unchecked_Access) = 6,                             "a function, with the name of a 'typedef' which stands after its type");
+      check (of_an_int (9) = 9,                                                           "and an instance of a template");
+
+      Order_of_words.destruct_0 (the_Object);
+   end a_Storage_Class_after_a_Type;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

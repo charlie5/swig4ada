@@ -1047,12 +1047,6 @@ static int swig4ada_qualifier(int is_const) {
   word = tok == SWIG_TOKEN_ID ? Char(Scanner_text(scan)) : "";
   if (strcmp(word, "const") != 0 && strcmp(word, "volatile") != 0 && strcmp(word, "struct") != 0
       && strcmp(word, "union") != 0 && strcmp(word, "class") != 0 && strcmp(word, "enum") != 0) {
-    if (strcmp(word, "static") == 0 || strcmp(word, "extern") == 0 || strcmp(word, "inline") == 0 || strcmp(word, "constexpr") == 0
-	|| strcmp(word, "thread_local") == 0 || strcmp(word, "typedef") == 0 || strcmp(word, "friend") == 0) {
-      /* 'const static int': the grammar has the qualifier after such a word alone. */
-      swig4ada_swap(is_const ? "const" : "volatile");
-      return 1;
-    }
     if (tok > 0)
       Scanner_pushtoken(scan, tok, Scanner_text(scan));
     return 0;
@@ -1283,8 +1277,14 @@ static int swig4ada_is_less_than(int before, const char *name) {
 int yylex(void) {
   static const char *name = 0;     /* The identifier which was the last token, where it stands alone. */
   static int level_of_the_value = 0;
-  int token = yylex_of_upstream();
+  static int after_parameters = 0;     /* Those of a template, which begin its declaration. */
   int before = swig4ada_last_token;
+  int token;
+  if (after_parameters || before == 0 || before == SEMI || before == LBRACE || before == RBRACE || before == COLON || before == HBLOCK
+      || before == BEGINFILE || before == ENDOFFILE)
+    Scanner_storage_class_first(scan);
+  token = yylex_of_upstream();
+  after_parameters = token == GREATERTHAN && Scanner_closes_parameters(scan);
   if (token == LESSTHAN && swig4ada_is_less_than(before, name)) {
     Scanner_is_no_template(scan);
     token = LESSTHAN_OPERATOR;
