@@ -280,6 +280,14 @@ out is checked.</td>
 </tr>
 
 <tr>
+<td>-std=c++20</td>
+<td>An option of SWIG's own, as <tt>-std=c++23</tt> is. Give it where the wrapper file is
+compiled as C++20 or later: a class with a constructor which is <tt>= default</tt> is then laid
+out otherwise as a base class. If the two differ, the checks of the layout say so when the
+wrapper file is compiled.</td>
+</tr>
+
+<tr>
 <td>-platform-macros</td>
 <td>Define the macros by which GCC tells the data of the platform
 (<tt>__SIZEOF_LONG__</tt>, <tt>__LP64__</tt>, <tt>__BYTE_ORDER__</tt>,

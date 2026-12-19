@@ -140,3 +140,29 @@ What a run writes is the same, byte for byte, in each of the 1,920 runs of upstr
 A header of `boost/gil/extension/io/tiff`, with all that it includes, takes 25 seconds where it took 73. Of the 3,392 headers of the sweep, 3,391 give what they gave, and one more is read within its 90 seconds (`boost/mqtt5/ssl.hpp`).
 
 Checked by `runtime/parser_forms_6`, and the forms of C by `c_library`.
+
+## 24. A second survey of the headers of a system
+
+2026-12-20. 5,478 headers of `/usr/include` which the sweep has not, each by itself and with all that it includes (`-c++ -std=c++20 -includeall`), and its wrapper compiled. 2,575 of them the compiler refuses by themselves; of the others 2,783 were read whole and 98 ended the run, 38 of those by an `#error` of the header for a compiler which it does not know. 29 of the 98 are read now. Most which still stop, or whose structures are of another size, ask for `__GNUC__`, which the tool does not define.
+
+### What the core reads
+
+- **A pointer by `auto *`** (`auto *p = &n;`, `const auto *p = &d;`, `auto *p {&n};`): the variable had the type of the value with one pointer more (`swig4ada_is_of_a_pointer`, `swig4ada_pointed_to_by`).
+- **A clause `requires` ahead of a word of a storage class** (`template <class O> requires C<O> constexpr int f (O);`, of V8). The fault was this fork's own: the scanner moves such a word ahead of the type (`tokens_to_the_storage_class`), and moved it ahead of the clause. It stops at the word `requires`.
+- **An array of pointers to functions whose name has brackets of its own** (`void (*(reserved [4])) (void);`, of JasPer): `Scanner_declares_a_name_in_brackets` passes over the dimensions.
+- **An object which a cast makes of braces, in a value** (`lo_timetag when = (lo_timetag) {0U, 1U}`, of liblo): the scanner gives the braces as one token, `VALUE_IN_BRACES`, where `)` closes a type in a value (`closes_a_type`).
+- **A conversion operator to an instance for the type of a function** (`operator Once<R (Args...)> () &&`, of GoogleMock): what is in brackets within `<` and `>` is passed over whole.
+- **Bit fields with no name within a list** (`unsigned a : 1, : 3, b : 2;`), and ones which a list follows (`int : 5, low : 6;`): each takes its bits (`swig4ada_note_bits`; the node `ada:bits`, which is taken out of the members once they are numbered).
+- **A bit field with an initial value** (`bool web : 1 = true;`, `unsigned level : 3 {5};`, of Yoga).
+- **An alias of a function whose result follows its parameters** (`using step = auto (*) (const Context &) -> int;`, of fmt): `aliased_type` of the grammar, of both forms of alias.
+- **A macro which is defined between a structure and the name which it declares** (`struct common { ... } /* */ #define MAXMETHODS 9 ... method [MAXMETHODS + 1];`, of CHOLMOD): its constant stood there, within the declaration. `keep_the_declarations_whole` of `cpp.c` puts it after the `;`.
+
+### What the module makes
+
+The layout of classes with empty bases, the constructors which C++ deletes, and what decides whether the tail of a base is used are in `classes-and-layout-5.md`. A friend which returns a pointer, a class which a namespace names by its keyword, and the constructors of an abstract class which take the same are in `wrapper-and-library-3.md`.
+
+Checked by `runtime/parser_forms_7`, and the forms of C by `c_library`.
+
+### What it changes of the headers which were read before
+
+Of the 3,392 headers of the sweep 57 have another output, and none is worse: 56 with a class which is derived from an exception of the standard library, which is one that C++ constructs now, and `boost/flyweight/detail/recursive_lw_mutex.hpp`, a class of which had a place for an empty base. Their wrappers and specs were compiled, as each tool writes them: 2,320 errors of the wrappers are 2,306 (most are of names which the compiler, reading another branch of a header, has not), and the one spec which is refused is so with both.
