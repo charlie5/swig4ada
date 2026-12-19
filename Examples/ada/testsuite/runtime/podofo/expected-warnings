@@ -76,10 +76,7 @@ PdfDifferenceEncoding.h: Warning 861: Unable to bind the type 'PoDoFo::PdfDiffer
 PdfFieldChildrenCollection.h: Warning 861: Unable to bind the type 'PoDoFo::PdfFieldChildrenCollectionBase::iterator', which is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::iterator', which is not known.
 PdfIndirectObjectList.h: Warning 861: Unable to bind the type 'PoDoFo::PdfIndirectObjectList::reverse_iterator', which is not known.
-PdfDictionary.h: Warning 861: Unable to bind the type 'PoDoFo::PdfNameMap<(PoDoFo::PdfObject)>', which is not known.
 PdfPageCollection.h: Warning 861: Unable to bind the type 'PoDoFo::PdfPageCollection::iterator', which is not known.
-PdfNameTreeOperations.h: Warning 861: Unable to bind the type 'PoDoFo::PdfStringMap<(PoDoFo::PdfObject)>', which is not known.
-PdfNameTree.h: Warning 861: Unable to bind the type 'PoDoFo::PdfStringMap<(std::shared_ptr<(PoDoFo::PdfElement)>)>', which is not known.
 PdfTokenizer.h: Warning 861: Unable to bind the type 'PoDoFo::PdfTokenizer::TokenizerQueue', which is not known.
 PdfVariant.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariant::PrimitiveMember<(bool)>', which is not known.
 PdfVariant.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariant::PrimitiveMember<(double)>', which is not known.
@@ -89,12 +86,6 @@ PdfVariant.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariant::Primitiv
 PdfVariant.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariant::PrimitiveMember<(p.PoDoFo::PdfDictionary)>', which is not known.
 PdfVariantStack.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariantStack::iterator', which is not known.
 PdfVariantStack.h: Warning 861: Unable to bind the type 'PoDoFo::PdfVariantStack::reverse_iterator', which is not known.
-PdfFontCID.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(PoDoFo::PdfCharGIDInfo)>', which is not known.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(PoDoFo::PdfVariant)>', which is not known.
-PdfArray.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(bool)>', which is not known.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(double)>', which is not known.
-PdfFunctionDefinition.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(std::reference_wrapper<(q(const).PoDoFo::PdfFunction)>)>', which is not known.
-PdfFontMetrics.h: Warning 861: Unable to bind the type 'PoDoFo::cspan<(std::string_view)>', which is not known.
 PdfExtGStateDefinition.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfBlendMode)>', which is not known.
 PdfPatternDefinition.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfColorRaw)>', which is not known.
 PdfInfo.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(PoDoFo::PdfDate)>', which is not known.
@@ -148,6 +139,9 @@ StreamDevice.h: Warning 861: Unable to bind the type 'std::ios', which is not kn
 StreamDevice.h: Warning 861: Unable to bind the type 'std::iostream', which is not known.
 StreamDevice.h: Warning 861: Unable to bind the type 'std::istream', which is not known.
 PdfCanvasInputDevice.h: Warning 861: Unable to bind the type 'std::list<(p.q(const).PoDoFo::PdfObject)>', which is not known.
+PdfDictionary.h: Warning 861: Unable to bind the type 'std::map<(PoDoFo::PdfName,PoDoFo::PdfObject,PoDoFo::PdfNameInequality)>', which is not known.
+PdfNameTreeOperations.h: Warning 861: Unable to bind the type 'std::map<(PoDoFo::PdfString,PoDoFo::PdfObject,PoDoFo::PdfStringInequality)>', which is not known.
+PdfNameTree.h: Warning 861: Unable to bind the type 'std::map<(PoDoFo::PdfString,std::shared_ptr<(PoDoFo::PdfElement)>,PoDoFo::PdfStringInequality)>', which is not known.
 StreamDevice.h: Warning 861: Unable to bind the type 'std::ostream', which is not known.
 PdfCharCodeMap.h: Warning 861: Unable to bind the type 'std::string_view::iterator', which is not known.
 PdfMetadataStore.h: Warning 861: Unable to bind the type 'std::unordered_map<(PoDoFo::PdfAdditionalMetadata,PoDoFo::PdfString)>', which is not known.
@@ -174,6 +168,12 @@ PdfObjectStream.h: Warning 861: Unable to bind the type 'std::vector<(p.q(const)
 PdfTextState.h: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
 PdfFontMetrics.h: Warning 861: Unable to bind the type 'std::vector<(unsigned char,std::allocator<(unsigned char)>)>', which is not known.
 PdfFunctionDefinition.h: Warning 861: Unable to bind the type 'std::vector<(unsigned int,std::allocator<(unsigned int)>)>', which is not known.
+PdfFontCID.h: Warning 861: Unable to bind the type 'tcb::span<(q(const).PoDoFo::PdfCharGIDInfo,tcb::dynamic_extent)>', which is not known.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'tcb::span<(q(const).PoDoFo::PdfVariant,tcb::dynamic_extent)>', which is not known.
+PdfArray.h: Warning 861: Unable to bind the type 'tcb::span<(q(const).bool,tcb::dynamic_extent)>', which is not known.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the type 'tcb::span<(q(const).double,tcb::dynamic_extent)>', which is not known.
+PdfFunctionDefinition.h: Warning 861: Unable to bind the type 'tcb::span<(q(const).std::reference_wrapper<(q(const).PoDoFo::PdfFunction)>,tcb::dynamic_extent)>', which is not known.
+PdfFontMetrics.h: Warning 861: Unable to bind the type 'tcb::span<(q(const).std::string_view,tcb::dynamic_extent)>', which is not known.
 StreamDeviceBase.h: Warning 861: Unable to bind the function 'Seek' of class 'StreamDeviceBase', as one of its types is not known.
 StreamDeviceBase.h: Warning 861: Unable to bind the virtual function 'seek' of class 'StreamDeviceBase', as one of its types is not known. 'unbound_virtual_1' holds its place.
 StreamDeviceBase.h: Warning 861: Unable to bind the virtual function 'close' of class 'StreamDeviceBase', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.

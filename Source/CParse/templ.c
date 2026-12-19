@@ -1380,16 +1380,209 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
     }
   }
   Delete(name_with_templateargs);
-  Delete(patchlist);
   Delete(cpatchlist);
   Setattr(n, "ada:types", typelist);     /* swig4ada: whose arguments the parser works out, once the instance has its symbols. */
+  Setattr(n, "ada:values", patchlist);   /* And the values, 'enum { After = Num<N + 1>::value };'. */
   Delete(typelist);
+  Delete(patchlist);
   Delete(tbase);
   Delete(tname);
   Delete(templateargs);
   Delete(expanded_variadic_parms);
 
   return 0;
+}
+
+/* swig4ada: an instance whose types have changed since it was made is settled again. */
+void Swig_cparse_template_settle(Node *n) {
+  cparse_postprocess_expanded_template(n);
+}
+
+/* -----------------------------------------------------------------------------
+ * swig4ada: the type which an instance of an alias of a template is
+ *
+ * 'template <class T> using Crate = Box<T>;' is no template which has instances: to C++, 'Crate<int>' is another way to write
+ * 'Box<int>'. Upstream knows it where a '%template ()' names it, and then by its typedefs alone.
+ * ----------------------------------------------------------------------------- */
+
+static int is_a_parameter(ParmList *parameters, const char *name, size_t length, int *position) {
+  Parm *p;
+  int i = 0;
+  for (p = parameters; p; p = nextSibling(p), i++) {
+    String *its_name = Getattr(p, "name");
+    if (its_name && (size_t)Len(its_name) == length && strncmp(Char(its_name), name, length) == 0) {
+      if (position)
+        *position = i;
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* Whether the name at 'c' is an operator of a type: 'p.', 'r.', 'z.', 'v.', 'a(3).', 'f(int).', 'q(const).' and 'm(C).'. */
+static int is_an_operator(const char *c, size_t length) {
+  if (length != 1)
+    return 0;
+  if (c[1] == '.')
+    return strchr("przv", *c) != 0;
+  if (c[1] == '(' && strchr("afqm", *c)) {
+    int depth = 0;
+    c++;
+    do {
+      depth += *c == '(' ? 1 : *c == ')' ? -1 : 0;
+    } while (*c++ && depth);
+    return !depth && *c == '.';
+  }
+  return 0;
+}
+
+/* The text of an alias as it is read from another scope: its names are those of the scope which declares it, and each of its
+   parameters has a name which no argument has. Counts how often each is named. */
+static String *read_from(const String *text, ParmList *parameters, ParmList *outer, Symtab *declared, Symtab *scope, int *used) {
+  String *result = NewStringEmpty();
+  const char *start = text ? Char(text) : "";
+  const char *c = start;
+  while (*c) {
+    if (*c == '"' || *c == '\'') {
+      const char quote = *c;
+      do {
+        if (*c == '\\' && c[1])
+          Putc(*c++, result);
+        Putc(*c++, result);
+      } while (*c && *c != quote);
+      if (*c)
+        Putc(*c++, result);
+    } else if (is_of_a_name((unsigned char)*c) || (c[0] == ':' && c[1] == ':')) {
+      const char *name = c, *end = c;
+      size_t first;
+      int position;
+      while (is_of_a_name((unsigned char)*c))
+        c++;
+      first = (size_t)(c - name);
+      end = c;
+      while (strncmp(c, "::", 2) == 0 && is_of_a_name((unsigned char)c[2])) {
+        for (c += 2; is_of_a_name((unsigned char)*c);)
+          c++;
+      }
+      if (first && is_a_parameter(parameters, name, first, &position)) {
+        Printf(result, "ada_alias_parameter_%d", position);
+        used[position]++;
+        Write(result, end, (int)(c - end));
+      } else if (!first || isdigit((unsigned char)*name) || is_an_operator(name, (size_t)(c - name)) || is_a_parameter(outer, name, first, 0)) {
+        if (c == name)
+          c += 2;
+        Write(result, name, (int)(c - name));
+      } else {
+        String *plain = NewStringWithSize(name, (int)(c - name));
+        String *qualified = Swig_symbol_type_qualify(plain, declared);
+        String *there = Swig_symbol_type_qualify(qualified, scope);
+        if (!Equal(qualified, there))     /* One which another hides in that scope. */
+          Append(result, "::");
+        Append(result, qualified);
+        Delete(there);
+        Delete(qualified);
+        Delete(plain);
+      }
+    } else {
+      Putc(*c++, result);
+    }
+  }
+  return result;
+}
+
+/* Whether an argument is the expansion of a pack which is not known as yet: 'v.N', '-v.N' and '(N+1)...'. */
+static int is_an_expansion(const String *argument) {
+  const char *start = Char(argument);
+  const char *c;
+  int depth = 0;
+  for (c = start; *c; c++) {
+    if (*c == '(')
+      depth++;
+    else if (*c == ')')
+      depth--;
+    else if (!depth && (strncmp(c, "...", 3) == 0 || (strncmp(c, "v.", 2) == 0 && (c == start || !is_of_a_name((unsigned char)c[-1])))))
+      return 1;
+  }
+  return 0;
+}
+
+/* The arguments are written in 'scope', and so is the type. Null where it is not known: an argument is wanting, or is of a template
+   which is not instantiated ('is_dependent'), and has no part in the type ('void_t<typename T::type>') or is a pack. */
+SwigType *Swig_cparse_template_alias(Node *alias, ParmList *arguments, Symtab *scope, int is_dependent) {
+  Symtab *declared = Getattr(alias, "sym:symtab");
+  ParmList *parameters = Getattr(alias, "templateparms");
+  ParmList *outer = Getattr(alias, "ada:outer_parameters");
+  int count = ParmList_len(parameters);
+  int *used = (int *)Calloc(count + 1, sizeof(int));
+  List *given = NewList();
+  List *texts = NewList();
+  List *outer_packs = packs;
+  SwigType *result = 0;
+  String *type = read_from(Getattr(alias, "type"), parameters, outer, declared, scope, used);
+  String *decl = read_from(Getattr(alias, "decl"), parameters, outer, declared, scope, used);
+  Parm *p, *a = arguments;
+  int i, is_known = 1;
+
+  packs = NewList();
+  Append(texts, type);
+  Append(texts, decl);
+  for (p = parameters, i = 0; p && is_known; p = nextSibling(p), i++) {
+    String *name = NewStringf("ada_alias_parameter_%d", i);
+    if (is_dependent && !used[i])
+      is_known = 0;
+    if (SwigType_isvariadic(Getattr(p, "type"))) {
+      Hash *pack = new_pack(name, a);
+      Append(packs, pack);
+      Delete(pack);
+      for (; a; a = nextSibling(a))
+        is_known = is_known && !is_an_expansion(argument_of(a));
+    } else {
+      String *argument = 0;
+      if (a) {
+        argument = Copy(argument_of(a));
+        is_known = is_known && !is_an_expansion(argument);
+        a = nextSibling(a);
+      } else if (Getattr(p, "value")) {
+        /* The default of a parameter may name those ahead of it. */
+        int j;
+        argument = read_from(Getattr(p, "value"), parameters, outer, declared, scope, used);
+        for (j = 0; j < Len(given); j++) {
+          Hash *each = Getitem(given, j);
+          SwigType_parameter_replace(argument, Getattr(each, "name"), Getattr(each, "argument"));
+        }
+      }
+      if (argument) {
+        Hash *each = NewHash();
+        Setattr(each, "name", name);
+        Setattr(each, "argument", argument);
+        Append(given, each);
+        Delete(each);
+        Delete(argument);
+      } else {
+        is_known = 0;
+      }
+    }
+    Delete(name);
+  }
+
+  if (is_known && !a) {
+    expand_packs_within(texts, 0);
+    for (i = 0; i < Len(given); i++) {
+      Hash *each = Getitem(given, i);
+      SwigType_parameter_replace(type, Getattr(each, "name"), Getattr(each, "argument"));
+      SwigType_parameter_replace(decl, Getattr(each, "name"), Getattr(each, "argument"));
+    }
+    result = Copy(type);
+    SwigType_push(result, decl);
+  }
+  Delete(packs);
+  packs = outer_packs;
+  Delete(type);
+  Delete(decl);
+  Delete(texts);
+  Delete(given);
+  Free(used);
+  return result;
 }
 
 typedef enum { ExactNoMatch = -2, PartiallySpecializedNoMatch = -1, PartiallySpecializedMatch = 1, ExactMatch = 2 } EMatch;

@@ -1864,6 +1864,11 @@ static Node *symbol_is_template(Node *n) {
   return Checkattr(n, "nodeType", "template") ? n : 0;
 }
 
+/* One which a 'using' declaration may name ('using ns::Arr;'), which the lookup follows by the same check. */
+static Node *symbol_names_a_template(Node *n) {
+  return Checkattr(n, "nodeType", "using") && Getattr(n, "uname") ? n : symbol_is_template(n);
+}
+
 /* Whether an expression names a parameter which hides what else has its name. */
 static int names_a_parameter(const String *text) {
   Parm *p;
@@ -1957,8 +1962,67 @@ static String *name_at_the_end(const String *text) {
   return NewString(c);
 }
 
-/* Gives the instances which a name or a type names ('ns::Arr<(double,2*3)>::item') the values of their arguments. */
+/* The type which an instance of an alias of a template is ('Crate<(int)>', of 'template <class T> using Crate = Box<T>;'), which the
+ * parser gives, or null where it is not known ('Swig_cparse_template_alias'). */
+SwigType *(*Swig_symbol_alias_type)(Node *alias, ParmList *arguments, Symtab *scope, int is_dependent) = 0;
+
+/* How many aliases have been followed. */
+int Swig_symbol_aliases_followed = 0;
+
+/* A type which an alias gives may be one of a reference, or of an array, where C++ has the operators ahead of it another way: a
+ * reference to a reference is one ('r.r.int'), a reference takes no qualifier, and the elements of an array take that of it. */
+static void settle_operators(String *type) {
+  int at;
+  for (at = 0; at + 3 < Len(type); at++) {
+    const char *c = Char(type) + at;
+    if (at && (isalnum((int)c[-1]) || c[-1] == '_'))
+      continue;
+    if ((strncmp(c, "r.", 2) == 0 || strncmp(c, "z.", 2) == 0) && (strncmp(c + 2, "r.", 2) == 0 || strncmp(c + 2, "z.", 2) == 0)) {
+      int of_rvalue = *c == 'z' && c[2] == 'z';
+      Delslice(type, at, at + 4);
+      Insert(type, at, of_rvalue ? "z." : "r.");
+      at--;
+    } else if (strncmp(c, "q(", 2) == 0 && strstr(c, ").")) {
+      int length = (int)(strstr(c, ").") - c) + 2;
+      const char *next = c + length;
+      if (strncmp(next, "r.", 2) == 0 || strncmp(next, "z.", 2) == 0) {
+        Delslice(type, at, at + length);
+        at--;
+      } else if (strncmp(next, "a(", 2) == 0 && strstr(next, ").")) {
+        int array = (int)(strstr(next, ").") - next) + 2;
+        String *qualifier = NewStringWithSize(c, length);
+        Insert(type, at + length + array, qualifier);
+        Delslice(type, at, at + length);
+        Delete(qualifier);
+        at += array - 1;
+      } else if (strncmp(next, "q(", 2) == 0 && strstr(next, ").")) {
+        int second = (int)(strstr(next, ").") - next) + 2;
+        String *both = NewStringWithSize(next, second);
+        if (strstr(Char(both), "const") == 0 && strncmp(c, "q(const", 7) == 0)
+          SwigType_add_qualifier(both, "const");
+        if (strstr(Char(both), "volatile") == 0 && strstr(c, "volatile") && strstr(c, "volatile") < next)
+          SwigType_add_qualifier(both, "volatile");
+        Delslice(type, at, at + length + second);
+        Insert(type, at, both);
+        Delete(both);
+        at--;
+      }
+    }
+  }
+}
+
+/* The last part of a name ('Crate', of 'ns::Crate'). */
+static const char *last_part(const String *name) {
+  const char *c = Char(name);
+  const char *last = strrchr(c, ':');
+  return last ? last + 1 : c;
+}
+
+/* Gives the instances which a name or a type names ('ns::Arr<(double,2*3)>::item') the values of their arguments, and has the type
+ * which it is in the place of each which is one of an alias. */
 void Swig_symbol_template_arguments_worked_out(String *name, Symtab *scope) {
+  static int aliases_within = 0;
+  int followed = 0, has_followed = 0;
   String *result;
   const char *c = Char(name);
   const char *start = c;
@@ -1992,11 +2056,10 @@ void Swig_symbol_template_arguments_worked_out(String *name, Symtab *scope) {
       ParmList *arguments = SwigType_function_parms(text, 0);
       ParmList *parameters;
       Parm *a, *p;
-      n = Len(its_name) ? Swig_symbol_clookup_check(its_name, scope, symbol_is_template) : 0;
+      n = Len(its_name) ? Swig_symbol_clookup_check(its_name, scope, symbol_names_a_template) : 0;
       p = parameters = n ? Getattr(n, "templateparms") : 0;
       if (!n)
         is_not_worked_out = 1;
-      Append(result, "<(");
       for (a = arguments; a; a = nextSibling(a), p = parameter_after(p)) {
         String *value = Swig_symbol_template_argument_value(Getattr(a, "type"), p, parameters, arguments, scope, n ? Getattr(n, "sym:symtab") : 0);
         if (value) {
@@ -2005,16 +2068,47 @@ void Swig_symbol_template_arguments_worked_out(String *name, Symtab *scope) {
         } else if (Getattr(a, "type")) {
           Swig_symbol_template_arguments_worked_out(Getattr(a, "type"), scope);
         }
-        Printf(result, "%s%s", Getattr(a, "type"), nextSibling(a) ? "," : "");
       }
-      Append(result, ")>");
+      if (n && GetFlag(n, "aliastemplate") && Swig_symbol_alias_type && aliases_within < 100 && !strchr(Char(text), '$') && !names_a_parameter(its_name)) {
+        SwigType *type = Swig_symbol_alias_type(n, arguments, scope, names_a_parameter(text));
+        if (type) {
+          const char *member = end + 1;
+          const char *alias = last_part(its_name);
+          size_t length = strlen(alias);
+          aliases_within++;
+          Swig_symbol_template_arguments_worked_out(type, scope);
+          aliases_within--;
+          Delslice(result, Len(result) - Len(its_name), DOH_END);
+          Append(result, type);
+          if (strncmp(member, "::", 2) == 0 && strncmp(member + 2, alias, length) == 0 && !isalnum((int)member[length + 2]) && member[length + 2] != '_') {
+            /* The constructor of the class, which 'using Crate<int>::Crate;' names by the alias. */
+            String *of_class = SwigType_templateprefix(type);
+            Printf(result, "::%s", last_part(of_class));
+            end += length + 2;
+            Delete(of_class);
+          }
+          Delete(type);
+          followed = 1;
+          Swig_symbol_aliases_followed++;
+        }
+      }
+      if (!followed) {
+        Append(result, "<(");
+        for (a = arguments; a; a = nextSibling(a))
+          Printf(result, "%s%s", Getattr(a, "type"), nextSibling(a) ? "," : "");
+        Append(result, ")>");
+      }
       Delete(arguments);
       Delete(text);
       Delete(its_name);
     }
     start = end + 1;
+    has_followed |= followed;
+    followed = 0;
   }
   Append(result, start);
+  if (has_followed)
+    settle_operators(result);
   if (!Equal(result, name)) {
     Clear(name);
     Append(name, result);
@@ -2133,7 +2227,7 @@ static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {
   tempn = Swig_symbol_clookup_local(tprefix, st);
   tscope = tempn ? Getattr(tempn, "sym:symtab") : 0;
   Append(qprefix, "<(");
-  primary = Swig_symbol_clookup_check(tprefix, st, symbol_is_template);
+  primary = Swig_symbol_clookup_check(tprefix, st, symbol_names_a_template);
   tp = primary ? Getattr(primary, "templateparms") : 0;
   arguments = SwigType_function_parms(targs, 0);
   for (ti = First(targslist); ti.item;) {

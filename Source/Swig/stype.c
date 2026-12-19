@@ -1589,6 +1589,15 @@ void SwigType_typename_replace(SwigType *t, String *pat, String *rep) {
         } else {
           Replace(e, pat, rep, DOH_REPLACE_ANY);
         }
+      } else if (SwigType_istemplate(e) && Len(e) > Len(pat) + 2 && Strncmp(e, pat, Len(pat)) == 0 && strncmp(Char(e) + Len(pat), "::", 2) == 0) {
+        /* swig4ada: a template of the class which the parameter is, 'typename A::template rebind<char>'. */
+        String *member = NewString(Char(e) + Len(pat));
+        SwigType *owner = SwigType_base(rep);
+        SwigType_typename_replace(member, pat, rep);
+        Clear(e);
+        Printv(e, owner, member, NIL);
+        Delete(owner);
+        Delete(member);
       } else if (SwigType_istemplate(e)) {
         /* Replaces a type of the form 'pat<args>' with 'rep' */
         {

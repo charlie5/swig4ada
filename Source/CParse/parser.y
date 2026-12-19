@@ -114,12 +114,22 @@ extern String  *Swig_symbol_template_argument_value(const String *argument, Parm
 extern void     Swig_symbol_template_arguments_worked_out(String *name, Symtab *scope);
 extern void     Swig_symbol_key_waits(Hash *table, const String *key);
 extern void     Swig_symbol_keys_worked_out(void);
+extern SwigType *(*Swig_symbol_alias_type)(Node *alias, ParmList *arguments, Symtab *scope, int is_dependent);
+extern int      Swig_symbol_aliases_followed;
+extern SwigType *Swig_cparse_template_alias(Node *alias, ParmList *arguments, Symtab *scope, int is_dependent);     /* templ.c, as the next */
+extern void     Swig_cparse_template_settle(Node *n);
+static void     settle_declaration(Node *n);
 
 /* Those of the instances which a name names. The parameters of the template which is being declared have no value yet. */
 static void swig4ada_work_out_arguments(String *name) {
   Swig_symbol_hiding_parameters = template_parameters;
   Swig_symbol_template_arguments_worked_out(name, 0);
   Swig_symbol_hiding_parameters = 0;
+}
+
+/* Takes any: a lookup which has a check gives no warning of a 'using' declaration which names what is not known. */
+static Node *any_symbol(Node *n) {
+  return n;
 }
 
 /* Those which a '%template' gives. */
@@ -139,17 +149,57 @@ static void swig4ada_work_out_instance(String *name, ParmList *arguments, Symtab
   }
 }
 
-/* Those of the types of an instance ('Arr<T, R * C>', which is 'Arr<(double,2*3)>' in 'Mat<double, 2, 3>'), whose names are
+/* '%template (CrateInt) Crate<int>;', of an alias, makes the instance which the alias stands for, where there is none as yet. */
+static void swig4ada_follow_an_alias(String *name, ParmList **arguments) {
+  Node *alias = Swig_symbol_clookup_check(name, 0, any_symbol);
+  if (alias && GetFlag(alias, "aliastemplate")) {
+    String *instance = Copy(name);
+    SwigType_add_template(instance, *arguments);
+    Swig_symbol_template_arguments_worked_out(instance, 0);
+    if (SwigType_issimple(instance) && SwigType_istemplate(instance) && !Swig_symbol_clookup_check(instance, 0, any_symbol)) {
+      String *prefix = SwigType_templateprefix(instance);
+      String *suffix = SwigType_templatesuffix(instance);
+      if (!Len(suffix) && !Equal(prefix, name)) {
+	String *its_arguments = SwigType_templateargs(instance);
+	Clear(name);
+	Append(name, prefix);
+	*arguments = SwigType_function_parms(its_arguments, 0);
+	Delete(its_arguments);
+      }
+      Delete(suffix);
+      Delete(prefix);
+    }
+    Delete(instance);
+  }
+}
+
+/* The declarations of an instance whose type was an alias, which may be of a reference or of a function. */
+static void swig4ada_settle_declarations(Node *n) {
+  if (Equal(nodeType(n), "cdecl") && Getattr(n, "decl"))
+    settle_declaration(n);
+  for (n = firstChild(n); n; n = nextSibling(n))
+    swig4ada_settle_declarations(n);
+}
+
+/* Those of the types and the values of an instance ('Arr<T, R * C>', which is 'Arr<(double,2*3)>' in 'Mat<double, 2, 3>'), whose names are
    sought in its own scope first: it may have a constant which hides another ('static const int Cells = R * C;'). */
 static void swig4ada_work_out_types(Node *instance) {
-  List *types = Getattr(instance, "ada:types");
+  static const char *const each[] = {"ada:types", "ada:values"};
   Symtab *scope = Getattr(instance, "symtab");
+  int followed = Swig_symbol_aliases_followed;
+  int which;
   Iterator i;
   if (!scope)
     scope = Getattr(instance, "sym:symtab");
-  for (i = First(types); i.item; i = Next(i))
-    Swig_symbol_template_arguments_worked_out(i.item, scope);
-  Delattr(instance, "ada:types");
+  for (which = 0; which < 2; which++) {
+    for (i = First(Getattr(instance, each[which])); i.item; i = Next(i))
+      Swig_symbol_template_arguments_worked_out(i.item, scope);
+    Delattr(instance, each[which]);
+  }
+  if (Swig_symbol_aliases_followed != followed) {
+    swig4ada_settle_declarations(instance);
+    Swig_cparse_template_settle(instance);
+  }
 }
 
 /* A parameter which is a pack of templates ('template <class> class... Rest') is a pack as any other is, whose type begins with
@@ -201,11 +251,6 @@ static int kind_of_a_parameter(Parm *p, const char *name) {
     }
   }
   return 0;
-}
-
-/* Takes any: a lookup which has a check gives no warning of a 'using' declaration which names what is not known. */
-static Node *any_symbol(Node *n) {
-  return n;
 }
 
 int swig4ada_kind_of(const char *name) {
@@ -4652,6 +4697,9 @@ template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN va
 
 		  tscope = Swig_symbol_current();          /* Get the current scope */
 
+		  if (symname)     /* swig4ada */
+		    swig4ada_follow_an_alias($idcolonnt, &$valparms);
+
 		  /* If the class name is qualified, we need to create or lookup namespace entries */
 		  idcolonnt = resolve_create_node_scope($idcolonnt, 0, &errored_flag);
 
@@ -5024,10 +5072,15 @@ c_declaration   : c_decl {
 		  Setattr($$,"type",$type);
 		  Setattr($$,"storage","typedef");
 		  Setattr($$,"name",$idcolon);
+		  if ($plain_declarator.parms)     /* swig4ada: an alias of a function type, as above. */
+		    SwigType_add_function($plain_declarator.type, $plain_declarator.parms);
 		  Setattr($$,"decl",$plain_declarator.type);
 		  Setattr($$,"templateparms",$template_parms);
 		  Setattr($$,"templatetype","cdecl");
 		  SetFlag($$,"aliastemplate");
+		  Swig_symbol_alias_type = Swig_cparse_template_alias;     /* swig4ada: and an instance of it is the type which it is. */
+		  if (currentOuterClass)
+		    Setattr($$,"ada:outer_parameters",Getattr(currentOuterClass, "template_parameters"));
 		  if ($requires_clause_opt)
 		    Setattr($$, "constraint", $requires_clause_opt);
 		  add_symbols($$);
