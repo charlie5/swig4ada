@@ -524,7 +524,7 @@ is
 
                      or (         the_Kind = "cdecl"                                      -- A member variable which is not public,
                          and then Attribute (the_Child, "kind") = "variable"              -- or has an initial value.
-                         and then Attribute (the_Child, "storage") not in "static" | "typedef" | "friend" | "extern"
+                         and then is_held_by_an_Object (the_Child)
                          and then not is_Extended
                          and then (        Attribute (the_Child, "access") in "private" | "protected"
                                    or else Attribute (the_Child, "hasvalue") /= ""))

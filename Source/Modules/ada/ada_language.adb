@@ -219,6 +219,14 @@ is
    the_base_Lists      : constant name_List := [+"baselist", +"protectedbaselist", +"privatebaselist"];     -- The attributes which name the bases of a class.
    the_unheld_Storages : constant name_List := [+"static", +"typedef", +"friend"];                          -- Of a declaration which is no part of an object.
 
+   function is_held_by_an_Object (the_Node : in Node_Pointer) return Boolean
+   is (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Node, "storage"), to_String (Each)) = 0);
+   --
+   --  Whether each object of a class holds the member which is given, as its storage class says. The storage may name more
+   --  than one word ('static constexpr'), so it is not compared with any. (Until 2026-12-20 four places did, and a
+   --  'static constexpr' member of a private nested class was laid out as a component: 'Cord::InlineRep' of abseil.)
+
+
    type a_known_Storage is
       record
          Kind  : c_Variable.a_kept_Storage := c_Variable.Not_kept;
@@ -2884,7 +2892,7 @@ is
                if         Attribute (the_Other, "nodeType") = "cdecl"     -- Each by the name which it is bound by: that of a member
                  and then Attribute (the_Other, "sym:name") /= Attribute (the_First, "sym:name")     -- which has been dealt with is qualified.
                  and then to_Lower (Attribute (the_Other, "sym:name")) = to_Lower (Attribute (the_First, "sym:name"))
-                 and then Attribute (the_Other, "storage") /= "static"
+                 and then ada.Strings.fixed.Index (Attribute (the_Other, "storage"), "static") = 0
                  and then get_Attribute (the_Other, "decl") /= null
                  and then parameters_of (the_Other) = parameters_of (the_First)
                then
@@ -4171,8 +4179,8 @@ is
       --  The class which the function is of, where it is known.
       --
       is
-         used_Name : constant String  := Attribute (the_Node, "uname");
-         Colons    : constant Natural := ada.Strings.fixed.Index (used_Name, "::", Going => ada.Strings.Backward);
+         used_Name : constant String  := without_the_outermost_Scope (Attribute (the_Node, "uname"));     -- 'using ::ns::Base::f;', which
+         Colons    : constant Natural := ada.Strings.fixed.Index (used_Name, "::", Going => ada.Strings.Backward);     -- bound nothing until 2026-12-20.
       begin
          if Colons <= used_Name'First
          then
@@ -4813,7 +4821,7 @@ is
                   loop
                      if         Attribute (the_Child, "nodeType") = "cdecl"
                        and then Attribute (the_Child, "name")    /= ""
-                       and then Attribute (the_Child, "storage") not in "static" | "typedef" | "friend" | "extern"
+                       and then is_held_by_an_Object (the_Child)
                        and then (        get_Attribute (the_Child, "decl") = null
                                  or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
                      then
@@ -5416,7 +5424,7 @@ is
             and then Attribute (the_Child, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
             and then Attribute (the_Child, "feature:extend") = ""
             and then get_Attribute (the_Child, "type") /= null
-            and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Child, "storage"), to_String (Each)) = 0)
+            and then is_held_by_an_Object (the_Child)
             and then (        get_Attribute (the_Child, "decl") = null
                       or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
             and then is_a_Reference (the_Child)
@@ -5443,7 +5451,7 @@ is
              and then Attribute (the_Node, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
              and then Attribute (the_Node, "feature:extend") = ""
              and then get_Attribute (the_Node, "type") /= null
-             and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Node, "storage"), to_String (Each)) = 0)
+             and then is_held_by_an_Object (the_Node)
              and then is_held_by_Value (Attribute (the_Node, "decl"));
    end is_a_held_Member;
 
@@ -5651,8 +5659,7 @@ is
             if        is_declared_Virtual (the_Child)
               or else (         Attribute (the_Child, "nodeType") = "cdecl"     -- A member of any kind, a pointer among them.
                        and then Attribute (the_Child, "kind") in "variable" | ""
-                       and then (for all Each of the_unheld_Storages
-                                 => ada.Strings.fixed.Index (Attribute (the_Child, "storage"), to_String (Each)) = 0))
+                       and then is_held_by_an_Object (the_Child))
             then
                return False;
             end if;
@@ -5954,7 +5961,7 @@ is
              and then Attribute (the_Node, "kind") in "variable" | ""     -- The parser notes the kind of all but a few.
              and then Attribute (the_Node, "feature:extend") = ""
              and then get_Attribute (the_Node, "type") /= null
-             and then (for all Each of the_unheld_Storages => ada.Strings.fixed.Index (Attribute (the_Node, "storage"), to_String (Each)) = 0)
+             and then is_held_by_an_Object (the_Node)
              and then (        get_Attribute (the_Node, "decl") = null
                        or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Node, "decl"))) = 0);
    end is_a_data_Member;

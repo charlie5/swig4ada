@@ -149,7 +149,7 @@ begin
         and then Attribute (the_Child, "feature:extend")  = ""
         and then Attribute (the_Child, "ada:placed")      = ""
         and then Attribute (the_Child, "name")           /= ""
-        and then Attribute (the_Child, "storage") not in "static" | "typedef" | "friend" | "extern"
+        and then is_held_by_an_Object (the_Child)
         and then (        get_Attribute (the_Child, "decl") = null
                   or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
       then

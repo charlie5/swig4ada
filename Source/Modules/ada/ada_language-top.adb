@@ -1068,7 +1068,7 @@ is
             if         Attribute (the_Member, "nodeType") = "cdecl"
               and then get_Attribute (the_Member, "decl") /= null
               and then SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Member, "decl"))) /= 0
-              and then Attribute (the_Member, "storage") not in "static" | "typedef" | "friend" | "extern"
+              and then is_held_by_an_Object (the_Member)
               and then get_Attribute (the_Member, "override") = null     -- The core has not noted it.
             then
                declare
