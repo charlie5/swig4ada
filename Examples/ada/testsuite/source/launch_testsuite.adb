@@ -2516,6 +2516,9 @@ begin
            Cxx_Options => "-std=c++20");
       run ("parser_forms_6",                -- And those which a survey of the headers of a system found.
            Cxx_Options => "-std=c++20");
+      run ("parser_forms_7",                -- And more of those, of a second survey. The tool is told that they are of C++20, as the compiler is.
+           Options     => "-std=c++20",
+           Cxx_Options => "-std=c++20");
       run ("packs");                        -- The packs of a template, expanded within expressions, base classes and members, and the count of one.
       run ("aliases");                      -- The aliases of a template: an instance of one is the type which it stands for.
 

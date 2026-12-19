@@ -1,6 +1,16 @@
 with
      layouts.Binding,
      layouts.Value,
+     layouts.On_left_both,
+     layouts.On_left_copy,
+     layouts.On_left_explicit,
+     layouts.On_left_template,
+     layouts.Uncopied_whole,
+     layouts.Uncopied_row,
+     layouts.Uncopied_after,
+     layouts.Uncopied_both,
+     layouts.Uncopied_table,
+     layouts.Uncopied_owner,
      layouts.Flags,
      layouts.Cross,
      layouts.Inner,
@@ -1931,6 +1941,54 @@ begin
       check (fw_report_sum (the_Report'unchecked_Access) = -2 + 1_000 + 1_000_000 + 6,
                                                                    "and what Ada sets, C++ follows");
    end Enumerations_which_are_named_ahead;
+
+   Empty_classes_which_are_kept_apart :
+   declare
+      the_Whole : aliased  Uncopied_whole.Item := Uncopied_whole.construct;
+      the_Row   : aliased  Uncopied_row  .Item := Uncopied_row  .construct;
+      the_After : constant Uncopied_after.Item := Uncopied_after.construct;
+      the_Both  : constant Uncopied_both .Item := Uncopied_both .construct;
+      the_Owner :          Uncopied_owner.Item := Uncopied_owner.construct;
+   begin
+      check (    the_Whole.part 'Position = Integer (uncopied_place (1))
+             and the_Whole.m    'Position = Integer (uncopied_place (2))
+             and the_Row  .parts'Position = Integer (uncopied_place (3))
+             and the_Row  .s    'Position = Integer (uncopied_place (4))
+             and the_After.own  'Position = Integer (uncopied_place (5))
+             and the_After.c    'Position = Integer (uncopied_place (6))
+             and the_Both .c    'Position = Integer (uncopied_place (7))
+             and the_Owner.table'Position = Integer (uncopied_place (8))
+             and the_Owner.m    'Position = Integer (uncopied_place (9)),
+                                                                   "members of classes which hold one empty class twice are where C++ has them");
+      check (    Uncopied_whole.Item'Object_Size / 8 = Integer (uncopied_size (1))
+             and Uncopied_row  .Item'Object_Size / 8 = Integer (uncopied_size (2))
+             and Uncopied_after.Item'Object_Size / 8 = Integer (uncopied_size (3))
+             and Uncopied_both .Item'Object_Size / 8 = Integer (uncopied_size (4))
+             and Uncopied_owner.Item'Object_Size / 8 = Integer (uncopied_size (5)),
+                                                                   "and each class is of its size");
+      check (the_After.c = 'c' and the_Both.c = 'b' and the_Owner.m = 6 and the_Owner.table.n = 5,
+                                                                   "their members are read");
+      the_Whole.part.n      := 1;
+      the_Whole.m           := 2;
+      the_Row.parts (1).n   := 3;
+      the_Row.s             := 4;
+      check (uncopied_sum (the_Whole'unchecked_Access, the_Row'unchecked_Access) = 4_321,
+                                                                   "and C++ finds what Ada sets");
+      Uncopied_owner.destruct (the_Owner);
+   end Empty_classes_which_are_kept_apart;
+
+   Constructors_left_to_the_compiler :
+   declare
+      the_Both     : constant On_left_both    .Item := On_left_both    .construct;
+      the_Template : constant On_left_template.Item := On_left_template.construct;
+   begin
+      check (    On_left_both    .Item'Object_Size / 8 = Integer (on_left_size (1))
+             and On_left_copy    .Item'Object_Size / 8 = Integer (on_left_size (2))
+             and On_left_explicit.Item'Object_Size / 8 = Integer (on_left_size (3))
+             and On_left_template.Item'Object_Size / 8 = Integer (on_left_size (4)),
+                                                                   "classes derived from ones whose constructors are left to the compiler are of their size");
+      check (the_Both.d = 'd' and the_Template.d = 'd',            "and their members are where C++ has them");
+   end Constructors_left_to_the_compiler;
 
    finish;
 end Tester;

@@ -2393,3 +2393,49 @@ static enum sound_kind    kind_of_channels (int channels)                { retur
 
 #define sound_info  (give_sound_info ())
 #define sound_kind  (kind_of_channels (2))
+
+
+/* An array of pointers to functions whose name stands in brackets of its own, as a member and as a variable; and a macro which is defined
+   within a declaration, between its structure and the name which it declares. */
+
+struct table_holder
+{
+   int  before;
+   int  (*(steps [3])) (int);
+   void (*(reserved [4])) (void);
+   int  after;
+};
+
+static int add_one  (int n)                                  { return n + 1; }
+static int add_two  (int n)                                  { return n + 2; }
+
+static struct table_holder a_table_holder (void)             { struct table_holder h = {3, {add_one, add_two, 0}, {0, 0, 0, 0}, 4};   return h; }
+static int                 by_the_table   (const struct table_holder *h, int which, int n)   { return h->steps [which] (n); }
+
+struct common_block
+{
+   int before;
+   struct common_method
+   {
+      int kind;
+#define COMMON_METHODS 9
+   } method [COMMON_METHODS + 1];
+   int after;
+}
+#define COMMON_ORDER 2
+#define COMMON_PAIRS (COMMON_ORDER + 1)
+the_common_block;
+
+static int set_common    (void)                              { the_common_block.before = 1;   the_common_block.method [9].kind = 5;   the_common_block.after = 8;   return COMMON_PAIRS; }
+
+
+/* Bit fields with no name within a list of others. */
+
+struct status_word
+{
+   unsigned short invalid : 1, denorm : 1, : 3, precision : 2, rounding : 2, : 1, : 3;
+   int      low : 3, : 0, high : 4;
+};
+
+static struct status_word a_status_word (void)               { struct status_word s = {1, 0, 2, 3, -2, 5};   return s; }
+static int                status_sum    (const struct status_word *s)   { return s->invalid + 10 * s->precision + 100 * s->rounding + 1000 * s->low + 10000 * s->high; }

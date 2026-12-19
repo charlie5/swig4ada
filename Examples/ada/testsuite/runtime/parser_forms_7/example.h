@@ -1,0 +1,246 @@
+#ifndef PARSER_FORMS_7_H
+#define PARSER_FORMS_7_H
+
+#include <stdexcept>
+#include <type_traits>
+#include <utility>
+
+
+/* A variable whose type is a pointer, by 'auto'. */
+
+int                first_number   = 41;
+const double       first_ratio    = 2.5;
+auto              *to_a_number    = &first_number;
+auto              *to_it_again    {&first_number};
+const auto        *to_a_ratio     = &first_ratio;
+
+
+/* An alias of a pointer to a function, and of a function, whose result follows its parameters. */
+
+struct Context { int at; };
+
+using steps_t  = auto (*) (const Context &, int) -> int;
+using names_t  = auto (*) (int) -> const char *;
+template <typename T>
+using makes_t  = auto (*) (T) -> T *;
+
+struct Steps
+{
+   steps_t step;
+   names_t name;
+   int     count;
+};
+
+inline int         step_by  (const Context &c, int by)  { return c.at + by; }
+inline const char *name_of  (int n)                     { return n == 0 ? "none" : "some"; }
+inline Steps       steps_of (int count)                 { return Steps {step_by, name_of, count}; }
+inline int         run_the  (Steps s, int at)           { Context c = {at};   return s.step (c, s.count); }
+
+
+/* A conversion operator to an instance whose argument is the type of a function, for an object which is moved and for others. */
+
+template <typename F>                  struct Once;
+template <typename R, typename... A>   struct Once<R (A...)> { int from; };
+
+class Giver
+{
+public:
+   int given;
+   explicit Giver (int n) : given (n) {}
+
+   template <typename R, typename... A>   operator Once<R (A...)> () &&       { return Once<R (A...)> {given}; }
+   template <typename R, typename... A>   operator Once<R (A...)> () const &  { return Once<R (A...)> {-given}; }
+
+   int twice () const  { return given * 2; }
+};
+
+
+/* Bit fields with an initial value, and ones with no name within a list, and ahead of one. */
+
+struct Settings
+{
+   bool     web   : 1 = true;
+   unsigned level : 3 {5}, other : 4 = 2;
+   int      after = 8;
+};
+
+struct Control
+{
+   unsigned short invalid : 1, denorm : 1,
+                  precis  : 1, : 2, pc : 2, rc : 2, : 1, : 3;
+   int : 5, low : 6;
+   short after;
+};
+
+inline int      sum_of   (const Settings &s)  { return s.web + 10 * s.level + 100 * s.other + 10000 * s.after; }
+inline Control  a_control ()                 { Control c {};   c.invalid = 1;   c.precis = 1;   c.pc = 2;   c.rc = 3;   c.low = -7;   c.after = 99;   return c; }
+inline int      rounds   (const Control &c)   { return 10 * c.pc + c.rc; }
+
+
+/* A clause which a template requires, ahead of each word of a storage class. */
+
+template <typename T>
+concept Small = sizeof (T) <= 4;
+
+template <typename T>
+class Wrapped
+{
+public:
+   constexpr Wrapped () noexcept = default;
+
+   template <typename U>   requires std::is_convertible_v<U, T>
+   constexpr Wrapped (const Wrapped<U> &other) noexcept : value (other.value) {}
+
+   template <typename U>   requires Small<U>
+   static constexpr int size_of (U)           { return (int) sizeof (U); }
+
+   template <typename U>   requires Small<U> && (sizeof (U) > 1)
+   inline int           plus    (U u) const   { return value + (int) u; }
+
+   T value = 3;
+};
+
+
+/* An object which is made where it is used, as the default of an argument. */
+
+struct Stamp { unsigned sec, frac; };
+
+#define NOW_STAMP  ((Stamp) {0U, 1U})
+
+struct Bundle
+{
+   int held;
+   Bundle (int n) : held (n) {}
+   Bundle (const char *path, Stamp tt = NOW_STAMP) : held (path [0] + (int) tt.frac) {}
+   int stamped (Stamp t = (Stamp) {3, 4}) const  { return (int) (t.sec * 10 + t.frac); }
+};
+
+inline int frac_of (Stamp t = NOW_STAMP, int more = 2)  { return (int) t.frac + more; }
+
+
+/* A friend which no other declaration names, and which returns a pointer, or a reference. */
+
+namespace lib
+{
+   struct Env { int n; };
+
+   class Keeper
+   {
+   public:
+      friend Env              *next_env  (Env *env)  { env->n++;   return env; }
+      friend Env              &same_env  (int)       { static Env e = {17};   return e; }
+      friend const char *const *the_names (int)      { static const char *n [] = {"a", "b"};   return n; }
+      int count = 1;
+   };
+}
+
+
+/* Classes which a namespace names by their keyword alone, one which the interface never shows and one which is declared outside. */
+
+struct outer_vector { int base; };
+
+namespace lib
+{
+   struct Holder
+   {
+      Holder (struct Hidden &o, int n);
+      Holder (int n) : size (n), held (0) {}
+      int            size;
+      struct Hidden *held;
+   };
+
+   struct Hidden *hidden_new   (int n);
+   void           hidden_free  (struct Hidden *h);
+   int            hidden_value (const struct Hidden *h);
+   int            sum_so       (struct outer_vector *v);
+
+#ifndef SWIG
+   struct Hidden { int n; };
+
+   inline Holder::Holder (struct Hidden &o, int n) : size (n + o.n), held (&o) {}
+
+   inline struct Hidden *hidden_new   (int n)                    { return new Hidden {n}; }
+   inline void           hidden_free  (struct Hidden *h)         { delete h; }
+   inline int            hidden_value (const struct Hidden *h)   { return h->n; }
+   inline int            sum_so       (struct outer_vector *v)   { return v->base + 1; }
+#endif
+}
+
+
+/* An abstract class whose constructors take the same to the wrapper: a copy and a move, a reference and a pointer. */
+
+class Encoded
+{
+public:
+   int how;
+   Encoded ()                 : how (1) {}
+   Encoded (const Encoded &)  : how (2) {}
+   Encoded (Encoded &&)       : how (3) {}
+   Encoded (int &n)           : how (n)      { n = 4; }
+   Encoded (const int *n)     : how (*n * 2) {}
+   virtual ~Encoded () {}
+   virtual int encode (int) const = 0;
+};
+
+inline int encoded_by (const Encoded &e, int n)  { return e.encode (n) * 100 + e.how; }
+
+
+/* Constants of a class which gives itself a value, and of one which gives itself none: C++ deletes the constructor of what holds
+   the second. */
+
+struct Handlers { int a;   void (*f) (int); };
+struct Made     { int n;   Made () : n (6) {} };
+struct Valued   { int n = 7; };
+
+struct Holds_handlers { const Handlers handlers;       int n; };
+struct Holds_two      { const Handlers handlers [2];   int n; };
+struct Holds_made     { const Made made;               int n; };
+struct Holds_valued   { const Valued valued;           int n; };
+
+inline int handled (const Holds_handlers *h)  { return h == 0 ? 0 : h->handlers.a; }
+
+
+/* Classes which declare a copy constructor alone, or a template of a constructor, and the exceptions which are made of a message: C++
+   gives neither a constructor which takes no argument, and so none to what holds one. */
+
+struct Copied_alone   { int n;   Copied_alone (const Copied_alone &o) : n (o.n) {} };
+struct Made_of_any    { int n;   template <typename T> Made_of_any (T t)           : n ((int) t) {} };
+struct Made_of_many   { int n;   template <typename... T> Made_of_many (T... t)    : n (sizeof... (t)) {} };
+
+struct Holds_copied   { Copied_alone held;   int n; };
+struct Holds_of_any   { Made_of_any  held;   int n; };
+struct Holds_of_many  { Made_of_many held;   int n; };
+
+class Bad_format : public std::runtime_error
+{
+public:
+   using std::runtime_error::runtime_error;
+};
+
+inline int said_by (const Bad_format *f)  { return f == 0 ? 0 : f->what () [0]; }
+
+
+/* A class whose bases are empty and not public, which is no plain structure, and one which is derived from it. */
+
+class no_assign   { void operator= (const no_assign &) = delete;   public: no_assign () = default; };
+class no_copy     : no_assign { public: no_copy () = default; };
+
+struct first_part  : no_copy    { int n = 5; };
+struct second_part : first_part { int m = 6; };
+
+inline int size_of_parts ()                     { return (int) (100 * sizeof (first_part) + sizeof (second_part)); }
+inline int sum_of_parts  (const second_part &p) { return 10 * p.n + p.m; }
+
+
+/* Constructors which are left to the compiler, or deleted: in C++20 a class which declares one is no plain structure, and a derived class
+   begins in its tail. */
+
+struct Left_to_it    { Left_to_it () = default;   int n;   char c; };
+struct Not_copied    { Not_copied (const Not_copied &) = delete;   Not_copied () = default;   int n;   char c; };
+
+struct On_left_to_it : Left_to_it  { char d = 'd'; };
+struct On_not_copied : Not_copied  { char d = 'e'; };
+
+inline int size_on_both ()  { return (int) (100 * sizeof (On_left_to_it) + sizeof (On_not_copied)); }
+
+#endif

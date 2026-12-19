@@ -1651,3 +1651,60 @@ public:
 inline int fw_report_size  ()                       { return (int) sizeof   (Fw_report); }
 inline int fw_report_place (int which)              { return (int) (which == 1 ? offsetof (Fw_report, grade) : which == 2 ? offsetof (Fw_report, kind) : which == 3 ? offsetof (Fw_report, reach) : offsetof (Fw_report, after)); }
 inline int fw_report_sum   (const Fw_report& r)     { return (int) r.grade + 1000 * (int) r.kind + 1000000 * (int) r.reach + r.after; }
+
+
+/* Empty classes, of which a class holds two or more: no two have one address, so C++ moves what would be where another is. */
+
+struct Uncopied                              {};
+struct Uncopied_part  : Uncopied             { int n = 7; };
+struct Uncopied_whole : Uncopied             { Uncopied_part part;   int m = 8; };
+struct Uncopied_row   : Uncopied             { Uncopied_part parts [2];   short s = 9; };
+struct Uncopied_after : Uncopied_part        { Uncopied own;   char c = 'c'; };
+struct Uncopied_left  : Uncopied             {};
+struct Uncopied_right : Uncopied             {};
+struct Uncopied_both  : Uncopied_left, Uncopied_right { char c = 'b'; };
+struct Uncopied_table : Uncopied             { virtual ~Uncopied_table () {}   virtual int kind () { return 3; }   int n = 5; };
+struct Uncopied_owner : Uncopied             { Uncopied_table table;   int m = 6; };
+
+inline int uncopied_place (int which)
+{
+   switch (which)
+   {
+      case 1: return (int) offsetof (Uncopied_whole, part);
+      case 2: return (int) offsetof (Uncopied_whole, m);
+      case 3: return (int) offsetof (Uncopied_row,   parts);
+      case 4: return (int) offsetof (Uncopied_row,   s);
+      case 5: return (int) offsetof (Uncopied_after, own);
+      case 6: return (int) offsetof (Uncopied_after, c);
+      case 7: return (int) offsetof (Uncopied_both,  c);
+      case 8: return (int) offsetof (Uncopied_owner, table);
+      case 9: return (int) offsetof (Uncopied_owner, m);
+   }
+   return -1;
+}
+
+inline int uncopied_size (int which)
+{
+   return (int) (which == 1 ? sizeof (Uncopied_whole) : which == 2 ? sizeof (Uncopied_row)  : which == 3 ? sizeof (Uncopied_after)
+                                                      : which == 4 ? sizeof (Uncopied_both) : sizeof (Uncopied_owner));
+}
+
+inline int uncopied_sum (const Uncopied_whole &w, const Uncopied_row &r)   { return w.part.n + 10 * w.m + 100 * r.parts [1].n + 1000 * r.s; }
+
+
+/* Constructors which are left to the compiler: whether a derived class begins in the tail of its base depends on the standard of C++. */
+
+struct Left_both     { Left_both () = default;   Left_both (const Left_both &) = default;   int n;   char c; };
+struct Left_copy     { Left_copy (const Left_copy &) = default;   int n;   char c; };
+struct Left_explicit { explicit Left_explicit () = default;   int n;   char c; };
+struct Left_template { template <class T> Left_template (T t) : n ((int) t), c ('t') {}   int n;   char c; };
+
+struct On_left_both     : Left_both      { char d = 'd'; };
+struct On_left_copy     : Left_copy      { char d = 'd'; };
+struct On_left_explicit : Left_explicit  { char d = 'd'; };
+struct On_left_template : Left_template  { char d = 'd';   On_left_template () : Left_template (5) {} };
+
+inline int on_left_size (int which)
+{
+   return (int) (which == 1 ? sizeof (On_left_both) : which == 2 ? sizeof (On_left_copy) : which == 3 ? sizeof (On_left_explicit) : sizeof (On_left_template));
+}

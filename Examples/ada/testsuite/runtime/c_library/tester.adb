@@ -59,6 +59,10 @@ with
      c_library.am_typed,
      c_library.sized_members,
      c_library.sound_info,
+     c_library.table_holder,
+     c_library.common_block,
+     c_library.common_method,
+     c_library.status_word,
      c_library.am_inner,
      c_library.am_numbers,
      c_library.am_plain,
@@ -2794,6 +2798,43 @@ begin
       check (c_library.Binding.kind_of_channels (0) = c_library.NO_SOUND,
                                                                      "and an enumeration");
    end Tags_which_are_macros;
+
+
+   Names_in_brackets_of_their_own :
+   declare
+      the_Holder : aliased c_library.table_holder.Item := c_library.Binding.a_table_holder;
+   begin
+      check (the_Holder.before = 3 and the_Holder.after = 4,         "an array of pointers to functions whose name stands in further brackets");
+      check (the_Holder.steps (1) (40) = 42,                         "each is called");
+      the_Holder.steps (2) := the_Holder.steps (0);
+      check (c_library.Binding.by_the_table (the_Holder'unchecked_Access, 2, 6) = 7,
+                                                                     "and C calls what Ada puts in it");
+   end Names_in_brackets_of_their_own;
+
+
+   Macros_within_a_declaration :
+   begin
+      check (c_library.Binding.set_common = c_library.COMMON_PAIRS,  "a macro which is defined ahead of the name which a structure declares");
+      check (        c_library.Binding.the_common_block.before           = 1
+             and c_library.Binding.the_common_block.method (9).kind = 5
+             and c_library.Binding.the_common_block.after            = 8,    "and the variable which that name is of");
+   end Macros_within_a_declaration;
+
+
+   Bit_fields_with_no_name :
+   declare
+      the_Word : aliased c_library.status_word.Item := c_library.Binding.a_status_word;
+   begin
+      check (        the_Word.invalid   = 1
+             and the_Word.denorm    = 0
+             and the_Word.precision = 2
+             and the_Word.rounding  = 3
+             and the_Word.low       = -2
+             and the_Word.high      = 5,                             "bit fields about some with no name, in one list");
+      the_Word.high := -3;
+      check (c_library.Binding.status_sum (the_Word'unchecked_Access) = -31_679,
+                                                                     "and C finds them where Ada sets them");
+   end Bit_fields_with_no_name;
 
    finish;
 end Tester;

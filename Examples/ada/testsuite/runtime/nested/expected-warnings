@@ -1,0 +1,1 @@
+example.h:341: Warning 861: Unable to bind the static member 'bounds' of class 'Watched', as its class has no name.

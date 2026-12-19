@@ -970,5 +970,64 @@ begin
       check (needs_Layout (the_Member) and is_Unsized (the_Member),           "and is one which C alone makes");
    end attributed_classes;
 
+   empty_classes_which_are_kept_apart :     -- struct Empty {};  struct Other {};  struct Part : Empty { int n; };  struct Whole : Empty { Part part; int m; };
+   declare                                 -- struct Left : Empty {};  struct Right : Empty {};  struct Aside : Other {};
+      function new_empty_Class (Name : in String;   Base : in Records.view := null) return Records.view
+      is
+         use type Records.view;
+
+         Result : constant Records.view := new_Record (Name);
+      begin
+         Result.layout_Name_is (+Name);     -- One with no member is told by it from one which is never defined.
+
+         if Base /= null
+         then
+            add (Result, "Base", Base.all'Access, is_a_Base => True);
+            Result.is_not_layout_Pod;
+         end if;
+
+         return Result;
+      end new_empty_Class;
+
+      the_Empty  : constant Records.view := new_empty_Class ("Empty");
+      the_Other  : constant Records.view := new_empty_Class ("Other");
+      the_Left   : constant Records.view := new_empty_Class ("Left",  Base => the_Empty);
+      the_Right  : constant Records.view := new_empty_Class ("Right", Base => the_Empty);
+      the_Aside  : constant Records.view := new_empty_Class ("Aside", Base => the_Other);
+
+      the_Part   : constant Records.view := new_empty_Class ("Part",  Base => the_Empty);
+      the_Whole  : constant Records.view := new_empty_Class ("Whole", Base => the_Empty);
+      the_Both   : constant Records.view := new_empty_Class ("Both",  Base => the_Left);
+      the_Alike  : constant Records.view := new_empty_Class ("Alike", Base => the_Left);
+      the_Apart  : constant Records.view := new_empty_Class ("Apart", Base => the_Left);
+      the_Places : component_Places (1 .. 3);
+   begin
+      add (the_Part,  "n",     Int);
+      add (the_Whole, "part",  the_Part.all'Access);
+      add (the_Whole, "m",     Int);
+      add (the_Both,  "Right", the_Right.all'Access, is_a_Base => True);
+      add (the_Both,  "c",     Char);
+      add (the_Alike, "Right", the_Right.all'Access, is_a_Base => True);
+      add (the_Apart, "Aside", the_Aside.all'Access, is_a_Base => True);
+
+      check (laid_Out (the_Part, the_Places (1 .. 2), Size, Alignment, data_Size),    "a class with an empty base is laid out");
+      check (the_Places (1).Size = 0 and the_Places (2).First = 0 and Size = 32,      "the base takes no room");
+
+      check (laid_Out (the_Whole, the_Places, Size, Alignment, data_Size),            "one which holds an object with the same empty base is laid out");
+      check (the_Places (1).First = 0 and the_Places (2).First = 32
+             and the_Places (3).First = 64 and Size = 96,                             "that object is moved from where the base is");
+      check (needs_Layout (the_Whole),                                                "which needs a clause");
+
+      check (laid_Out (the_Both, the_Places, Size, Alignment, data_Size),             "one with two bases which have one empty base is laid out");
+      check (the_Places (1).First = 0 and the_Places (2).First = 8
+             and the_Places (3).First = 0 and Size = 16,                              "the second is after the first, and the member at the start");
+
+      check (laid_Out (the_Alike, the_Places (1 .. 2), Size, Alignment, data_Size),   "two such bases, with no member, are laid out");
+      check (Size = 16 and the_Places (2).First = 8 and not needs_Layout (the_Alike), "each has a place, and its component");
+
+      check (laid_Out (the_Apart, the_Places (1 .. 2), Size, Alignment, data_Size),   "two whose empty bases are of two classes are laid out");
+      check (Size = 8 and the_Places (1).Size = 8 and the_Places (2).Size = 0,        "both are at the start, and the first alone has its component");
+   end empty_classes_which_are_kept_apart;
+
    finish;
 end layout_Test;

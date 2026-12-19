@@ -1,0 +1,5 @@
+example.h:217: Warning 315: Nothing known about 'std::runtime_error::runtime_error'.
+example.h:215: Warning 862: The base class 'std::runtime_error' of class 'Bad_format' is not known, and is ignored. The layout of the record does not match that of the class.
+example.h:178: Warning 861: Unable to bind the function 'construct' of class 'Encoded', as Ada cannot tell it from another of its name.
+example.h:180: Warning 861: Unable to bind the function 'construct' of class 'Encoded', as Ada cannot tell it from another of its name.
+example.i:1: Warning 862: The layout of class 'Bad_format' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; no function of the binding makes one.
