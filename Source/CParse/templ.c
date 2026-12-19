@@ -866,7 +866,17 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
     while (p) {
       SwigType *ptype = Getattr(p, "type");
       SwigType *tptype = tp ? Getattr(tp, "type") : 0;
-      if (ptype && (tptype || SwigType_isvariadic(ptype))) {
+      if (ptype && !nextSibling(p) && Strncmp(ptype, "v.$", 3) == 0) {     /* swig4ada: a pack takes all which are left. */
+        String *rest = NewString("(");
+        for (; tp; tp = nextSibling(tp)) {
+          SwigType *ty = Swig_symbol_typedef_reduce(Getattr(tp, "type"), tscope);
+          Printf(rest, "%s%s", ty, nextSibling(tp) ? "," : "");
+          Delete(ty);
+        }
+        Append(rest, ")");
+        splice_partial_slot(atoi(Char(ptype) + 3) - 1, rest, &templateparms, templateparmsraw);
+        Delete(rest);
+      } else if (ptype && (tptype || SwigType_isvariadic(ptype))) {
         SwigType *ty = tptype ? Swig_symbol_typedef_reduce(tptype, tscope) : NewStringEmpty();
         resolve_partial_args(ty, ptype, &templateparms, templateparmsraw);
         Delete(ty);
@@ -1522,7 +1532,10 @@ static Node *template_locate(String *name, Parm *instantiated_parms, String *sym
           if (template_debug) {
             Printf(stdout, "    checking match: '%s' (partial specialization)\n", templcsymname);
           }
-          if (ParmList_len(partialparms) == parms_len) {
+          /* swig4ada: the pack of a partial specialisation ('conj<T, Ts...>') takes as many arguments as are left, or none.
+             Upstream has it take one. */
+          Parm *pack = ParmList_variadic_parm(partialparms);
+          if (ParmList_len(partialparms) == parms_len || (pack && ParmList_len(partialparms) <= parms_len + 1)) {
             int all_parameters_match = 1;
             while (p && pp) {
               SwigType *t;
@@ -1536,9 +1549,12 @@ static Node *template_locate(String *name, Parm *instantiated_parms, String *sym
                   break;
                 }
               }
+              if (pp == pack)     /* swig4ada: which any other match is better than. */
+                priorities_row[i - 1] = -1;
               i++;
               p = nextSibling(p);
-              pp = nextSibling(pp);
+              if (pp != pack)
+                pp = nextSibling(pp);
             }
             if (all_parameters_match) {
               Append(possiblepartials, pi.item);
@@ -1650,6 +1666,20 @@ static Node *template_locate(String *name, Parm *instantiated_parms, String *sym
           Delete(possiblepartials);
           possiblepartials = chosenpartials;
           posslen = Len(possiblepartials);
+          if (posslen > 1) {     /* swig4ada: one without a pack, 'conj<T>', is more specialised than one whose pack takes none. */
+            List *without_a_pack = NewList();
+            for (row = 0; row < posslen; row++) {
+              if (!ParmList_variadic_parm(Getattr(Getitem(possiblepartials, row), "partialparms")))
+                Append(without_a_pack, Getitem(possiblepartials, row));
+            }
+            if (Len(without_a_pack) > 0) {
+              Delete(possiblepartials);
+              possiblepartials = without_a_pack;
+              posslen = Len(possiblepartials);
+            } else {
+              Delete(without_a_pack);
+            }
+          }
         } else {
           /* no best match found */
           Delete(chosenpartials);

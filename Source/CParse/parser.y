@@ -6448,6 +6448,8 @@ cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause
 			    String *targs = SwigType_templateargs(tname); /* tname contains name and specialized template parameters, for example: X<(p.T,TT)> */
 			    List *tlist = SwigType_parmlist(targs);
 			    int specialization_parms_len = Len(tlist);
+			    /* swig4ada: a pack of the primary template takes any number of arguments, or none. Upstream counts it as one. */
+			    int has_pack = ParmList_variadic_parm(primary_templateparms) != 0;
 			    if (!Getattr($$,"sym:weak")) {
 			      Setattr($$,"sym:typename","1");
 			    }
@@ -6456,10 +6458,10 @@ cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause
 			    Delattr($$, "specialization");
 			    Setattr($$, "partialspecialization", "1");
 			    
-			    if (specialization_parms_len > ParmList_len(primary_templateparms)) {
+			    if (!has_pack && specialization_parms_len > ParmList_len(primary_templateparms)) {
 			      Swig_error(Getfile($$), Getline($$), "Template partial specialization has more arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
 			      
-			    } else if (specialization_parms_len < ParmList_numrequired(primary_templateparms)) {
+			    } else if (specialization_parms_len < ParmList_numrequired(primary_templateparms) - has_pack) {
 			      Swig_error(Getfile($$), Getline($$), "Template partial specialization has fewer arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
 			    } else {
 			      /* Create a specialized name with template parameters replaced with $ variables, such as, X<(T1,p.T2) => X<($1,p.$2)> */

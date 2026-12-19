@@ -26,3 +26,9 @@ Base  make_base () { Base b = { 5 };  return b; }
 %template ()              Quote::fn<int>;
 %template ()              Apply<Quote::fn>;
 %template (Quoted)        Apply_quoted<Quote>;
+%template (Chain_of_none)   Chain<>;
+%template (Chain_of_one)    Chain<int>;
+%template (Chain_of_three)  Chain<double, int, char>;
+%template (Listed_one)      Listed<int>;
+%template (Listed_two)      Listed<int, double>;
+%template (Listed_three)    Listed<int, double, char>;

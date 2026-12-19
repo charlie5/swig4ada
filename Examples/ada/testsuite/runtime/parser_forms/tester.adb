@@ -19,6 +19,12 @@ with
      parser_forms.A_const_function,
      parser_forms.A_volatile_one,
      parser_forms.Quoted,
+     parser_forms.Chain_of_none,
+     parser_forms.Chain_of_one,
+     parser_forms.Chain_of_three,
+     parser_forms.Listed_one,
+     parser_forms.Listed_two,
+     parser_forms.Listed_three,
 
      swig.Pointers,
      interfaces.C,
@@ -150,6 +156,33 @@ begin
       check (Quoted.doubled (the_Quoted.all) = 16,                                       "a member template of a parameter is the argument of a template");
       Quoted.delete (the_Quoted);
    end a_Template_of_a_Parameter;
+
+
+   the_Specialisations_of_a_Pack :
+   declare
+      None  : Chain_of_none.Item;
+      One   : Chain_of_one.Item;
+      Three : Chain_of_three.Item;
+
+      Listed_1 : Listed_one.Item;
+      Listed_2 : Listed_two.Item;
+      Listed_3 : Listed_three.Item;
+   begin
+      One  .head := 4;
+      Three.head := 2.5;
+
+      check (Chain_of_none .length (None)  = 0,                                          "a pack of no arguments is the template itself");
+      check (Chain_of_one  .length (One)   = 1   and One.head   = 4,                     "one argument is the specialisation, whose own pack is empty");
+      check (Chain_of_three.length (Three) = 3   and Three.head = 2.5,                   "and so are three");
+
+      Listed_1.head   := 1;
+      Listed_2.second := 1.5;
+      Listed_3.more   := 7;
+
+      check (Listed_one.kind (Listed_1) = 2   and Listed_one.Item'Size = 32,             "a specialisation of one argument, of a template which has two");
+      check (Listed_two.kind (Listed_2) = 3   and Listed_2.second = 1.5,                 "one of two arguments");
+      check (Listed_three.kind (Listed_3) = 1 and Listed_3.more   = 7,                   "and three arguments, of which there is none");
+   end the_Specialisations_of_a_Pack;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

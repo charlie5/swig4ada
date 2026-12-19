@@ -101,6 +101,16 @@ template <template <class> class P> struct Apply              { P<int> applied; 
 template <typename Q>               struct Apply_quoted : Apply<Q::template fn>  { int doubled () { return this->value () * 2; } };
 
 
+/* Partial specialisations of a template which has a pack: each takes as many arguments as it names, or any number where it
+   has a pack itself. (Upstream counted a pack as one argument.) */
+
+template <typename... T>              struct Chain           { int length () { return 0; } };
+template <typename T, typename... R>  struct Chain<T, R...>  { T head;  int length () { return 1 + sizeof... (R); } };
+template <typename H, typename... R>  struct Listed          { H head;  int more;  int kind () { return 1; } };
+template <typename H>                 struct Listed<H>       { H head;  int kind () { return 2; } };
+template <typename H, typename S>     struct Listed<H, S>    { H head;  S second;  int kind () { return 3; } };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }
