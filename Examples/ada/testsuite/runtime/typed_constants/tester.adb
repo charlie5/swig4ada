@@ -11,6 +11,8 @@ with
      typed_constants.Braced,
      typed_constants.Worded,
      typed_constants.Signs,
+     typed_constants.Shaded,
+     typed_constants.Stark_holder,
 
      interfaces,
 
@@ -335,6 +337,51 @@ begin
       check (A_CONSTANT_LETTER = 'k',                                            "a '%constant' of a typedef of 'char' is the character");
       check (wchar_t'Pos (A_CONSTANT_WIDE) = Character'Pos ('K'),                "and one of a typedef of 'wchar_t' the character of its position");
    end constants_of_a_typedef_of_a_Character;
+
+   constants_of_a_typedef_of_an_Enumeration :     -- Each has the value which one of the enumeration has.
+   declare
+      function Position_of (S : in Shading) return Whole     -- As C++ has the value which Ada holds.
+      is (shade_as_it_is (S));
+
+   begin
+      --  (Until 2026-12-20 the kind of the type itself was asked, and a typedef of an enumeration was none: but for the
+      --  'inline' one, which has a symbol, each constant of a typedef was left out, and each member was imported by a
+      --  symbol which it may not have.)
+      --
+      check (Position_of (a_shade)         = integer_of_a_shade,                   "a constant of an enumeration has its value");
+      check (Position_of (a_typed_shade)   = integer_of_a_typed_shade and a_typed_shade = strong,
+                                                                                   "'typedef Shading shading_t;  const shading_t = strong' has its own");
+      check (Position_of (a_further_shade) = integer_of_a_further_shade and a_further_shade = stark,
+                                                                                   "so has one of a typedef of the typedef");
+      check (Position_of (a_fixed_shade)   = integer_of_a_fixed_shade,             "one of 'constexpr'");
+      check (Position_of (a_static_shade)  = integer_of_a_static_shade,            "a 'static' one");
+      check (Position_of (an_inline_shade) = integer_of_an_inline_shade,           "an 'inline' one");
+      check (Position_of (a_shade_below)   = integer_of_a_shade_below and integer_of_a_shade_below = -2,
+                                                                                   "one whose value is below zero");
+      check (Position_of (a_const_shade)   = integer_of_a_const_shade,             "one whose typedef says that it is constant");
+      check (Position_of (an_aliased_shade) = integer_of_an_aliased_shade,         "one of an alias");
+      check (Position_of (a_cast_shade)    = integer_of_a_cast_shade and a_cast_shade = strong,
+                                                                                   "one whose value is a cast to the typedef");
+      check (Position_of (a_shade_of_C)    = integer_of_a_shade_of_C,              "one of 'extern ""C""'");
+      check (integer_of_a_shade_of_none = 6 and shade_as_it_is (a_shade_of_none) = 6,
+                                                                                   "one which no literal has, read from C++");
+      check (Position_of (a_named_shade)   = integer_of_a_named_shade,             "and one whose value is another constant");
+      check (Whole (Fathom'Enum_Rep (a_fathom)) = integer_of_a_fathom and a_fathom = abyss,
+                                                                                   "one of a typedef of an enumeration with a scope, of two bytes");
+      check (Whole (Toggle'Enum_Rep (a_toggle)) = integer_of_a_toggle and a_toggle = tog_off,
+                                                                                   "one of a typedef of an enumeration which a typedef names");
+      check (Whole (Murky'Enum_Rep (a_spaced_shade)) = integer_of_a_spaced_shade,  "one of a namespace");
+      check (Whole (Murky'Enum_Rep (an_outer_murk))  = integer_of_an_outer_murk,   "and one of a typedef of an enumeration of a namespace");
+
+      check (Position_of (Shaded.held)  = integer_of_Shaded (0) and Shaded.held = strong,
+                                                                                   "a static constant member of a typedef of an enumeration has its value");
+      check (Position_of (Shaded.fixed) = integer_of_Shaded (1),                   "so has one of 'constexpr'");
+      check (Whole (Fathom'Enum_Rep (Shaded.deep)) = integer_of_Shaded (2),        "one of an enumeration with a scope");
+      check (Whole (Shaded.Within'Enum_Rep (Shaded.own)) = integer_of_Shaded (3),  "one of an enumeration of its class");
+      check (shade_as_it_is (Shaded.none) = integer_of_Shaded (4) and integer_of_Shaded (4) = 6,
+                                                                                   "one which no literal has");
+      check (Stark_holder.which = stark,                                           "and one of an instance, whose value is a parameter of the typedef");
+   end constants_of_a_typedef_of_an_Enumeration;
 
    characters_and_strings_which_were_left_out :
    declare

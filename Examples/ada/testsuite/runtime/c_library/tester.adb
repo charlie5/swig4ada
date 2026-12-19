@@ -681,6 +681,8 @@ begin
       --
       check (darker (PALE) = MIDDLING and palest = PALE and tint_number (darker (MIDDLING)) = 2,
                                                                    "a typedef of an enumeration which is named by its keyword, and a typedef of that, are the enumeration");
+      check (    fixed_tint = MIDDLING and fixed_number (0) = 1
+             and fixed_hue  = DEEP     and fixed_number (1) = 2,   "and a 'static' constant of each has its value");
 
       --  'probe' is 'typedef struct probe_s *probe;' after 'struct probe_s;', 'reel_t' is 'typedef struct reel_s
       --  reel_t;' after the structure, and 'steady_t' is 'typedef const int steady_t;'. (Until 2026-12-05 none of

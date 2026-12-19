@@ -2267,3 +2267,12 @@ typedef struct { struct { int inner; } *in;   int after; } *nt_nested;
 static int nt_last    (nt_pointer which)   { return which ? which->last  : -1; }
 static int nt_after   (nt_nested  which)   { return which ? which->after : -2; }
 static int nt_follows (int value)          { return value + 1; }
+
+
+/* A constant of each typedef of the enumeration 'tint', which has no symbol in C, being 'static', and has its value. (Until 2026-12-20
+   both were left out, with a warning, as the type of neither was seen to be an enumeration.) */
+
+static const tint_t   fixed_tint = MIDDLING;
+static const hue_t    fixed_hue  = DEEP;
+
+static int fixed_number (int which)        { return (int) (which ? fixed_hue : fixed_tint); }

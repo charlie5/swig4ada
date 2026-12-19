@@ -44,6 +44,8 @@
 
 %constant unsigned long SIZED_STATED = sizeof (sized_pair*);
 
+%template (Stark_holder) Shade_holder<stark>;     // Whose constant is of a typedef of an enumeration.
+
 // Constants of a typedef of a character type which a directive makes.
 
 %constant letter_t        A_CONSTANT_LETTER = 'k';

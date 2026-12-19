@@ -346,6 +346,71 @@ inline long long   integer_of_broad            ()   { return (long long) Letteri
 inline long long   integer_of_set              ()   { return (long long) Lettering::set; }
 
 
+/* Constants of a typedef of an enumeration: each has the value which one of the enumeration has. (Until 2026-12-20 the
+   tool asked whether the type itself is an enumeration: such a constant was left out, with a warning, and a static
+   member was imported by a symbol which C++ gives it only where it is defined outside its class.) */
+
+enum Shading { faint, strong = 4, stark, below = -2 };
+
+typedef Shading         shading_t;
+typedef shading_t       shading_of_t;       /* A typedef of the typedef. */
+typedef const Shading   fixed_shading_t;
+using   Shading_alias = Shading;
+
+enum class Fathom : short { shoal = 3, abyss = 900 };
+typedef Fathom          fathom_t;
+
+typedef enum { tog_on = 1, tog_off = 2 } Toggle;
+typedef Toggle          toggle_t;
+
+namespace murk { enum Murky { dim = 1, dark = 7 };   typedef Murky murky_t;   const murky_t a_spaced_shade = dark; }
+typedef murk::Murky     outer_murky_t;
+
+const       Shading           a_shade           = strong;
+const       shading_t         a_typed_shade     = strong;
+const       shading_of_t      a_further_shade   = stark;
+constexpr   shading_t         a_fixed_shade     = stark;
+static const shading_t        a_static_shade    = strong;
+inline const shading_t        an_inline_shade   = stark;
+const       shading_t         a_shade_below     = below;
+fixed_shading_t               a_const_shade     = strong;
+const       Shading_alias     an_aliased_shade  = stark;
+const       shading_t         a_cast_shade      = (shading_t) 4;
+const       shading_t         a_shade_of_none   = (shading_t) (strong | 2);        /* Which no literal has: the wrapper gives it. */
+const       shading_t         a_named_shade     = a_typed_shade;
+const       fathom_t          a_fathom          = fathom_t::abyss;
+const       toggle_t          a_toggle          = tog_off;
+const       outer_murky_t     an_outer_murk     = murk::dark;
+extern "C" { const shading_t  a_shade_of_C      = stark; }
+
+struct Shaded
+{
+   enum Within { inner = 2, outer = 3 };
+   typedef Within   within_t;
+
+   static const     shading_t      held   = strong;
+   static constexpr shading_of_t   fixed  = stark;
+   static const     fathom_t       deep   = fathom_t::abyss;
+   static const     within_t       own    = outer;
+   static const     shading_t      none   = (shading_t) 6;
+
+   int                             kept;
+};
+
+template <shading_t S> struct Shade_holder { static const shading_t which = S;   int kept; };
+
+INTEGER_OF (a_shade)           INTEGER_OF (a_typed_shade)     INTEGER_OF (a_further_shade)   INTEGER_OF (a_fixed_shade)
+INTEGER_OF (a_static_shade)    INTEGER_OF (an_inline_shade)   INTEGER_OF (a_shade_below)     INTEGER_OF (a_const_shade)
+INTEGER_OF (an_aliased_shade)  INTEGER_OF (a_cast_shade)      INTEGER_OF (a_shade_of_none)   INTEGER_OF (a_named_shade)
+INTEGER_OF (a_fathom)          INTEGER_OF (a_toggle)          INTEGER_OF (an_outer_murk)     INTEGER_OF (a_shade_of_C)
+
+inline long long   integer_of_a_spaced_shade ()             { return (long long) murk::a_spaced_shade; }
+inline long long   integer_of_Shaded         (int which)    { return which == 0 ? (long long) Shaded::held : which == 1 ? (long long) Shaded::fixed
+                                                                   : which == 2 ? (long long) Shaded::deep : which == 3 ? (long long) Shaded::own
+                                                                   : (long long) Shaded::none; }
+inline long long   shade_as_it_is            (shading_t s)  { return (long long) s; }
+
+
 /* Four forms of a constant which is a character, or a string. (Until 2026-12-11 each was left out: a character which
    is the value of a constant of the interface file of another type of numbers, with a warning; a '#define' with a
    cast to a wide character type, of a wide character, or of a truth value, with nothing said; an array of wide
