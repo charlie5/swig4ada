@@ -12,6 +12,7 @@ with
      constants.Tagless_holder,
      constants.Octave_holder,
      constants.Nl_holder,
+     constants.Ce_holder,
      constants.Pointers,
 
      Seers,
@@ -884,6 +885,29 @@ begin
              and (for all i in Nl_holder.other'Range => double (Nl_holder.other (i)) = nl_item (6, int (i))),
                                                                       "and a constant member of a class, of a typedef of its own or of another");
    end constants_of_Arrays_of_no_Length;
+
+   arrays_whose_Typedef_is_of_Constants :
+   begin
+      --  An array whose typedef has its elements constant, held against what C++ has of it. (Until 2026-12-19 the first
+      --  five were imported by symbols which no object has, so that this did not link.)
+      --
+      check (    (for all i in ce_two'Range => double (ce_two (i)) = ce_item (0, int (i)))
+             and (for all i in ce_rows'Range => (for all j in ce_rows (i)'Range => double (ce_rows (i) (j)) = ce_item (2, int (i * 3 + j))))
+             and (for all i in ce_reals'Range => ce_reals (i) = ce_item (3, int (i))),
+                                                                      "an array whose typedef has its elements constant has its value, and so has one of such rows");
+      check (    ce_three'Length = ce_three_count
+             and (for all i in ce_three'Range => double (ce_three (i)) = ce_item (1, int (i))),
+                                                                      "and one whose typedef gives no length");
+      check ((for all i in ce_shorts'Range => double (ce_shorts (i)) = ce_item (5, int (i))),
+                                                                      "and one of a namespace");
+      check ((for all i in ce_shared'Range => double (ce_shared (i)) = ce_item (4, int (i))),
+                                                                      "one which is 'extern' is read by its symbol");
+      check (    (for all i in Ce_holder.table 'Range => double (Ce_holder.table  (i)) = ce_item (6, int (i)))
+             and (for all i in Ce_holder.within'Range => double (Ce_holder.within (i)) = ce_item (7, int (i))),
+                                                                      "a member of a class which has its value there is given it");
+      check ((for all i in Ce_holder.declared'Range => double (Ce_holder.declared (i)) = ce_item (8, int (i))),
+                                                                      "and one which is declared alone is read by its symbol");
+   end arrays_whose_Typedef_is_of_Constants;
 
    finish;
 end Tester;

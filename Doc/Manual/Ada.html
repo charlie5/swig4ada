@@ -873,7 +873,8 @@ refers to each variable of C++ which is declared with no <tt>extern</tt>, and ho
 definition.
 An array of such constants, of one dimension, is a constant array where each of its
 elements is worked out, whether its elements are constant as written, through a
-<tt>typedef</tt>, or as the array is <tt>constexpr</tt>
+<tt>typedef</tt> of the element or of the array
+(<tt>typedef const int pair_t[2];</tt>), or as the array is <tt>constexpr</tt>
 (<tt>constexpr int Steps[3] = {1, 2, 3};</tt>): <tt>const int Sizes[] = {1, 2, 3};</tt> is
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
 taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its

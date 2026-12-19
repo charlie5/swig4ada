@@ -1055,3 +1055,59 @@ inline double nl_item (int which, int at)
     default: return Nl_holder::other   [at];
   }
 }
+
+
+/* An array whose typedef has its elements constant is a constant, which has no symbol in C++. (Until 2026-12-19 it was
+   imported by its name, which no object has, with no warning: a program which read one did not link.) */
+
+typedef const int Ce_pair [2];
+typedef const int Ce_open [];
+typedef const int Ce_row  [3];
+using             Ce_real_pair = const double [2];
+
+Ce_pair      ce_two       = {1, -2};
+Ce_open      ce_three     = {3, 4, 5};
+Ce_row       ce_rows [2]  = {{1, 2, 3}, {4}};
+Ce_real_pair ce_reals     = {1.5, -2.5};
+
+extern Ce_pair ce_shared;     /* Which has a symbol, and is imported. */
+#ifndef SWIG
+Ce_pair        ce_shared = {8, 9};
+#endif
+
+namespace ce_deep
+{
+  typedef const short Shorts [2];
+  Shorts ce_shorts = {-9, 10};
+}
+
+class Ce_holder
+{
+public:
+  typedef const int Ce_held [2];
+  static constexpr Ce_held  table    = {1, 2};
+  static inline    Ce_held  within   = {3, 4};
+  static           Ce_held  declared;             /* Which has its definition, and its symbol, elsewhere. */
+};
+
+#ifndef SWIG
+inline Ce_holder::Ce_held Ce_holder::declared = {5, 6};
+#endif
+
+inline double ce_item (int which, int at)
+{
+  switch (which)
+  {
+    case 0:  return ce_two               [at];
+    case 1:  return ce_three             [at];
+    case 2:  return ce_rows              [at / 3] [at % 3];
+    case 3:  return ce_reals             [at];
+    case 4:  return ce_shared            [at];
+    case 5:  return ce_deep::ce_shorts   [at];
+    case 6:  return Ce_holder::table     [at];
+    case 7:  return Ce_holder::within    [at];
+    default: return Ce_holder::declared  [at];
+  }
+}
+
+inline int ce_three_count ()     { return (int) (sizeof (ce_three) / sizeof (int)); }

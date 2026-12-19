@@ -2623,5 +2623,40 @@ begin
              and c_library.nl_hues (1) = c_library.NL_RED,           "and one of an enumeration");
    end Constants_of_Arrays_of_no_Length;
 
+
+   --  An array whose typedef has its elements constant, held against what C has of it.
+   --
+   Arrays_whose_Typedef_is_of_Constants :
+   declare
+      use type interfaces.C.int,
+               interfaces.C.size_t,
+               c_library.ce_hue;
+
+      subtype int is interfaces.C.int;
+   begin
+      check (    c_library.ce_pair 'Length = ce_count (0)
+             and c_library.ce_again'Length = ce_count (1)
+             and (for all i in c_library.ce_pair 'Range => c_library.ce_pair  (i) = ce_item (0, int (i)))
+             and (for all i in c_library.ce_again'Range => c_library.ce_again (i) = ce_item (1, int (i))),
+                                                                     "an array whose typedef has its elements constant has its value, and one of a second typedef");
+      check (    c_library.ce_open'Length = ce_count (2)
+             and (for all i in c_library.ce_open'Range => c_library.ce_open (i) = ce_item (2, int (i))),
+                                                                     "and so has one whose typedef gives no length");
+      check (    c_library.ce_text'Length = ce_count (3)
+             and (for all i in c_library.ce_text'Range => int (interfaces.C.char'Pos (c_library.ce_text (i))) = ce_item (3, int (i))),
+                                                                     "and a text");
+      check (    c_library.ce_rows'Length * 3 = ce_count (4)
+             and (for all i in c_library.ce_rows'Range
+                  => (for all j in c_library.ce_rows (i)'Range
+                      => c_library.ce_rows (i) (j) = ce_item (4, int (i * 3 + j)))),
+                                                                     "and an array of rows whose typedef has them constant");
+      check (    c_library.ce_hues'Length = ce_count (5)
+             and (for all i in c_library.ce_hues'Range => int (c_library.ce_hue'Enum_Rep (c_library.ce_hues (i))) = ce_item (5, int (i))),
+                                                                     "and one of an enumeration");
+      check (    c_library.ce_shared'Length = ce_count (6)
+             and (for all i in c_library.ce_shared'Range => c_library.ce_shared (i) = ce_item (6, int (i))),
+                                                                     "and one which is not 'static', which has a symbol in C, is read by it");
+   end Arrays_whose_Typedef_is_of_Constants;
+
    finish;
 end Tester;

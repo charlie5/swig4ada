@@ -2208,3 +2208,50 @@ static double nl_item (int which, int at)     /* An element of one, the rows of 
     default: return nl_hues  [at];
   }
 }
+
+
+/* An array whose typedef has its elements constant is a constant, as one which is written with them constant is. (Until
+   2026-12-19 each which is 'static' was left out, with warning 861.) */
+typedef const int       ce_pair_t [2];
+typedef ce_pair_t       ce_again_t;
+typedef const int       ce_open_t [];
+typedef const char      ce_text_t [8];
+typedef const int       ce_row_t [3];
+enum ce_hue { CE_RED = 1, CE_BLUE = 5 };
+typedef const enum ce_hue ce_hues_t [2];
+
+static ce_pair_t  ce_pair     = {1, -2};
+static ce_again_t ce_again    = {3, 4};
+static ce_open_t  ce_open     = {5, 6, 7};
+static ce_text_t  ce_text     = "hello";
+static ce_row_t   ce_rows [2] = {{1, 2, 3}, {4}};
+static ce_hues_t  ce_hues     = {CE_BLUE, CE_RED};
+ce_pair_t         ce_shared   = {8, 9};     /* Which has a symbol in C, and is imported. */
+
+static int ce_count (int which)
+{
+  switch (which)
+  {
+    case 0:  return (int) (sizeof (ce_pair)  / sizeof (int));
+    case 1:  return (int) (sizeof (ce_again) / sizeof (int));
+    case 2:  return (int) (sizeof (ce_open)  / sizeof (int));
+    case 3:  return (int)  sizeof (ce_text);
+    case 4:  return (int) (sizeof (ce_rows)  / sizeof (int));
+    case 5:  return (int) (sizeof (ce_hues)  / sizeof (enum ce_hue));
+    default: return (int) (sizeof (ce_shared) / sizeof (int));
+  }
+}
+
+static int ce_item (int which, int at)
+{
+  switch (which)
+  {
+    case 0:  return ce_pair   [at];
+    case 1:  return ce_again  [at];
+    case 2:  return ce_open   [at];
+    case 3:  return ce_text   [at];
+    case 4:  return ce_rows   [at / 3] [at % 3];
+    case 5:  return ce_hues   [at];
+    default: return ce_shared [at];
+  }
+}
