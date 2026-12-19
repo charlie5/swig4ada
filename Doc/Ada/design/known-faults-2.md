@@ -20,13 +20,11 @@ The four which were here until 2026-12-18 are fixed, and described in `generated
 
 ## 3. What the core's parser and preprocessor refuse
 
-Those which were here until 2026-12-18 are read now, and described in `types-and-templates-3.md` and `wrapper-and-library-3.md`; so are the twenty-four which the front end reported on 2026-12-19, in `parser-and-preprocessor.md`. What was found beside those, in trying them, is here. Each is a syntax error in upstream too, unless it is said otherwise:
+Those which were here until 2026-12-18 are read now, and described in `types-and-templates-3.md` and `wrapper-and-library-3.md`; so are the twenty-four which the front end reported on 2026-12-19, and the five which were found beside those in trying them, in `parser-and-preprocessor.md`. The variables and parameters which section 4 says end the run are refused still, and:
 
-- **A pointer to a constant pointer to a member, as an argument of a template** (`fn<int C0::* const *>`). `int C0::**` is read.
-- **A pack which is expanded within an expression with no brackets** (`ints<I * 2 ...>`). `ints<(I * 2)...>` is read.
-- **Three words, of which the qualifier is the first and the storage class the last** (`const unsigned static int cu = 4;`). `const static unsigned` and `unsigned const` are read.
-- **A default argument which is a call of a lambda with more than one statement** (`int lam (int x = [] (int a) { int b = a; return b; } (3));`).
-- **The class of a pointer to a member, in the parameters of a member of a template** (`template <class T> struct Mo { Mo (int T::*p); };`): the wrapper has the name of the parameter (`int T::* p`), and does not compile. A member variable of such a type is right.
+- **An rvalue reference to a pointer to a member which is qualified, with no name** (`void f (int C0::* const &&);`), a syntax error, in upstream too. `int C0::* const &` and `int C0::**&` are read.
+- **A storage class after the closing brace of a definition** (`struct S { int a; } static s;`, `enum E { A } static e;`), a syntax error, in upstream too. After the name of a type it is read (`struct S static s;`).
+- **An `auto` variable which is a lambda with `constexpr` after its parameters** (`auto f = [] (int a) constexpr { return a; };`), a syntax error, in upstream too. `mutable` and `noexcept` are read there, and a lambda which is a value of another type is read with any.
 
 ## 4. What a user of a binding lacks
 
@@ -46,6 +44,7 @@ Those which were here until 2026-12-18 are read now, and described in `types-and
 - **An instance of a variable template whose symbol is not made is imported by its name in Ada** (`template <class T> T held;` of `std::string`, and one which is a `std::string`), which no object has, with nothing said. A static member of which that is so is left out with warning 861. Found on 2026-12-19, by the trials of a constant which is volatile, as the next was.
 - **A variable which is given its value in round brackets ends the run** (`const int size (10);`), with a syntax error, in upstream too. One in braces is read.
 - **An instance of a variable template which leaves an argument to its default ends the run** (`template <class T, bool B = true> T held;`, `%template (held_int) held<int>;`), with the error "No matching function template 'held' found". One which gives each argument is bound. Found on 2026-12-19, by the trials of the arguments of a template.
+- **An argument of a template which is an expression is not worked out** (`template <int R, int C> struct Grid { Arr<double, R * C> cells; };`, `Arr<int, 2 * 3>`, `Arr<int, (N + 1)>`): an instance is known by the text of its arguments, so `Arr<(double,2*3)>` is not found to be the `Arr<double, 6>` of a `%template`. What is declared with one is left out, with warning 861, and C++ alone makes a class which has a member of one, with warning 862; nothing wrong is run. Found on 2026-12-19, in reading a product there (`parser-and-preprocessor.md`): until then `Arr<double, R * C>` was read as the instance for a pointer `R *`, named `C`, and was left out likewise.
 - **A static member of a template which is a reference, and which only a specialisation defines, is imported by a symbol which no object need have** (`template <> inline int& Held<int>::first = n;`, or `Held<T*>::first`), with nothing said: the parser notes the definition of the template alone. Found on 2026-12-19, by the trials of references which are `inline`, as the next was.
 - **The second static member which one declaration defines is said not to be wrapped** (`int S::a = 1, S::b = 2;`: warning 503, "Can't wrap 'S::b' unless renamed to a valid identifier"), in upstream too. It is bound all the same: the parser drops the definition of the first name alone, and takes the next for a variable.
 - **A reference to a function which returns a pointer ends the run** (`extern int* (&v) (int);`), with a syntax error, in C++. One which returns no pointer is read, and so is a pointer to either.
