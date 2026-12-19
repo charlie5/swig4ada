@@ -51,6 +51,24 @@ inline int  NAME_OF (b, a) ()  { return 5; }                         /* 'b_a' */
 inline int  ten_and_eleven ()  { return TEN + ELEVEN; }
 
 
+/* A raw string, which holds quotes, brackets, backslashes and the beginning of a comment. (Upstream took the first quote of it
+   for its end, and all the quotes of the file which followed were out of step: the comments below were read as code.) */
+
+inline bool  is_punct (char c)
+{
+  static const char *p = R"(!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~)";
+  return strchr (p, c) != 0;
+}
+
+/// Replaces each '_' with a blank.
+
+#define RAW_LENGTH  (sizeof (R"=(a)"b\)=") - 1)                       /* Of 'a)"b\': 5. */
+#define AS_IT_IS(x) x
+
+inline int          raw_length     ()  { return RAW_LENGTH; }
+inline const char  *a_raw_argument ()  { return AS_IT_IS (R"(an "argument", and (a comma)"); }
+
+
 /* And all which follows is read. */
 
 inline int  after_the_macros ()  { return 99; }

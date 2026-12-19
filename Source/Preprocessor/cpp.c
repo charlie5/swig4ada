@@ -92,8 +92,48 @@ static void chop_value(String *value) {
   Delslice(value, len, DOH_END);
 }
 
+/* swig4ada: a raw string literal of C++ ('R"(a "quoted" word)"', 'u8R"x(...)x"'), in which neither a quote nor a '\\' is
+   anything but itself. Upstream's preprocessor ends the string at the first quote within it, so that the quotes after
+   that are out of step and what stands between two strings, or in a comment, is taken for one.
+
+   'raw_string_end' is the quote which ends the string, of which 'text' is what follows the first quote, or null where
+   that is no raw string. 'begins_a_raw_string' says whether what stands ahead of that quote makes it one. */
+static char *raw_string_end(char *text) {
+  char *open = text + strcspn(text, "( )\\\t\n\"");
+  char *c;
+  if (*open != '(' || open - text > 16)
+    return 0;
+  for (c = strchr(open, ')'); c; c = strchr(c + 1, ')')) {
+    if (strncmp(c + 1, text, open - text) == 0 && c[1 + (open - text)] == '"')
+      return c + 1 + (open - text);
+  }
+  return 0;
+}
+
+static int begins_a_raw_string(const char *start, const char *quote) {
+  const char *c = quote;
+  while (c > start && isidchar((unsigned char)c[-1]))
+    c--;
+  return (quote - c == 1 && *c == 'R') || (quote - c == 2 && strchr("uUL", *c) && c[1] == 'R') || (quote - c == 3 && strncmp(c, "u8R", 3) == 0);
+}
+
+/* Puts a raw string, the first quote of which was the last character to be put into 'out', there too, read from 's'. */
+static int skip_raw_string(String *s, String *out) {
+  char *end = 0;
+  long count;
+  if (out && Len(out) && begins_a_raw_string(Char(out), Char(out) + Len(out) - 1))
+    end = raw_string_end(Char(s) + Tell(s));
+  if (!end)
+    return 0;
+  for (count = end - (Char(s) + Tell(s)) + 1; count > 0; count--)
+    Putc(Getc(s), out);
+  return 1;
+}
+
 static int skip_tochar(String *s, int ch, String *out) {
   int c;
+  if (ch == '\"' && skip_raw_string(s, out))
+    return 0;
   while ((c = Getc(s)) != EOF) {
     if (out)
       Putc(c, out);
@@ -113,6 +153,8 @@ static int skip_tochar(String *s, int ch, String *out) {
 /* Skip to a specified character or the end of the line */
 static int skip_tochar_or_eol(String *s, int ch, String *out) {
   int c;
+  if (ch == '\"' && skip_raw_string(s, out))     /* swig4ada */
+    return 0;
   while ((c = Getc(s)) != EOF) {
     if (c == '\n') {
       Ungetc(c, s);
@@ -517,8 +559,13 @@ Hash *Preprocessor_define(const_String_or_char_ptr _str, int swigmacro) {
           state = 10;
         else if (*cc == '\'' && !is_digit_separator(Char(macrovalue), cc, cc[1]))     /* swig4ada */
           state = 20;
-        else if (*cc == '\"')
-          state = 30;
+        else if (*cc == '\"') {
+          char *raw = begins_a_raw_string(Char(macrovalue), cc) ? raw_string_end(cc + 1) : 0;     /* swig4ada */
+          if (raw)
+            cc = raw;
+          else
+            state = 30;
+        }
         break;
       case 10:
         if (*cc == '*')
@@ -963,9 +1010,12 @@ static void put_marks(String *ns, String *name, String *mark) {
   while (*c) {
     char *end = c + 1;     /* Of what is passed over as it is. */
     if (*c == '\"' || (*c == '\'' && !is_digit_separator(start, c, c[1]))) {
-      char *q = c + 1;
-      while (*q && *q != *c)
-        q += (*q == '\\' && q[1]) ? 2 : 1;
+      char *q = (*c == '\"' && begins_a_raw_string(start, c)) ? raw_string_end(c + 1) : 0;
+      if (!q) {
+        q = c + 1;
+        while (*q && *q != *c)
+          q += (*q == '\\' && q[1]) ? 2 : 1;
+      }
       if (*q)
         end = q + 1;       /* One which is not closed is a character as any other. */
     } else if (*c == '/' && c[1] == '*') {

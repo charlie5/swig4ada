@@ -52,6 +52,15 @@ begin
    end a_Line_which_goes_on_to_a_Comment;
 
 
+   a_raw_String :
+   begin
+      check (is_punct (C.char'('"'))    /= 0   and is_punct (C.char'('\')) /= 0,   "a raw string holds a quote, and what follows it");
+      check (is_punct (C.char'('a'))     = 0,                                      "and no more than that");
+      check (raw_length                  = 5,                                      "one with a delimiter ends at that");
+      check (Text (a_raw_argument)       = "an ""argument"", and (a comma",        "and one is the argument of a macro");
+   end a_raw_String;
+
+
    check (after_the_macros = 99,                                     "what follows them all is bound");
    Checks.finish;
 end Tester;
