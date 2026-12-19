@@ -98,3 +98,37 @@
 // '(Murky) twice(2)'.)
 
 namespace murk { %constant Murky K_LEFT_OUT = (Murky) twice (2); }
+
+// A constant which is a pointer: one which is null is the null of its Ada type, and any other is defined by the wrapper. (Until
+// 2026-12-20 the value was written as it is, ':= 0' or ':= nullptr', so the spec did not compile, and 'P_NO_TEXT' was the string "NULL".)
+
+%constant int*               P_NONE         = 0;
+%constant int*               P_NONE_NAMED   = NULL;
+%constant const int*         P_NONE_CAST    = (const int*) 0;
+%constant int*               P_NONE_WORKED  = 1 - 1;
+%constant int*               P_NONE_AS_WELL = P_NONE;
+%constant Kept_mark*         P_NO_MARK      = nullptr;
+%constant mark_ref           P_NO_REF       = static_cast<mark_ref> (nullptr);
+%constant void*              P_NO_ADDRESS   = 0;
+%constant int***             P_NO_DEPTH     = 0;
+%constant const char*        P_NO_TEXT      = NULL;
+%constant label_t            P_NO_LABEL     = 0;
+%constant Operation          P_NO_OPERATION = nullptr;
+%constant int              (*P_NO_FUNCTION) (int) = 0;
+%constant void*              P_END          = (void*) -1;
+%constant const void*        P_END_AS_WELL  = P_END;
+%constant Kept_mark*         P_MARK         = the_kept_one ();
+%constant const char*        P_LABEL        = the_kept_label;
+%constant const char*        P_LITERAL      = "literal";
+
+// And what is left out with a warning: a reference, a number which is an address, and an expression which is written within a namespace.
+
+%constant const int&         P_REFERENCE    = 5;
+%constant int                P_NUMBER       = P_END;
+namespace murk { %constant int* P_WITHIN = &the_one_within; }
+namespace murk { %constant int* P_OF_A_CALL = call_within (); }
+
+// A text which names another constant of the interface, of which C++ knows no name, is that text.
+
+%constant const char*        P_LITERAL_AS_WELL = P_LITERAL;
+%constant label_t            P_LABEL_AS_WELL   = P_LABEL;

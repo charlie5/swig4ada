@@ -2277,3 +2277,10 @@ static const hue_t    fixed_hue  = DEEP;
 
 static int fixed_number (int which)        { return (int) (which ? fixed_hue : fixed_tint); }
 static int size_of_a_keeper (void)         { return (int) sizeof (struct keeper); }
+
+
+/* What a '%constant' which is a pointer is given to, in C. */
+
+static int is_the_last_of_them (const void *p)      { return p == (const void *) -1; }
+static int is_no_keeper (const struct keeper *k)    { return k == 0; }
+static const char *a_late_name = "late";

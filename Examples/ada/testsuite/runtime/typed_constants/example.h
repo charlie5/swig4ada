@@ -851,3 +851,19 @@ inline long long            shade_as_compiled (int which)              { return 
                                                                                            : which == 2 ? (Shading) -3  : which == 3 ? (Shading) 4.7
                                                                                            : which == 4 ? (Shading) 4294967294u
                                                                                            :              (Shading) sizeof (Sized_spot)); }
+
+
+/* What a '%constant' of the interface file which is a pointer names: one which is null, an address which is no object, and an object of
+   the library, a text among them. */
+
+struct Kept_mark { int mark; };
+
+typedef Kept_mark*   mark_ref;
+typedef const char*  label_t;
+
+inline Kept_mark     the_kept_mark = {7};
+inline const char*   the_kept_label = "kept";
+
+inline Kept_mark*    the_kept_one  ()                      { return &the_kept_mark; }
+inline int           mark_of       (const Kept_mark* m)    { return m ? m->mark : -1; }
+inline bool          is_the_end    (const void* p)         { return p == (const void*) -1; }

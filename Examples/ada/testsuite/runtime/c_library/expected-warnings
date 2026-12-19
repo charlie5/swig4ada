@@ -12,8 +12,10 @@ example.h:1688: Warning 863: Unable to evaluate the array dimension '(64-sizeof(
 example.h:1688: Warning 862: The length of the member 'pad' of class 'fa_padded' is not worked out, so the layout of the class is not followed.
 example.h:1689: Warning 863: Unable to evaluate the array dimension '(64-sizeof(struct fa_head))' of 'fa_pad_t', whose length is taken to be unknown.
 example.h:1690: Warning 862: The length of the member 'pad' of class 'fa_typed' is not worked out, so the layout of the class is not followed.
+example.h:2286: Warning 861: Unable to bind the variable 'a_late_name', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
+example.i:104: Warning 861: Unable to bind the constant 'LATE_NAME', as its value (a_late_name) is not one which Ada can state.
 example.h:1578: Warning 861: The member 'p' of class 'ek_points' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
 example.h:1579: Warning 861: The member 'give' of class 'ek_steps' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
 example.h:1579: Warning 861: The member 'step' of class 'ek_steps' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.

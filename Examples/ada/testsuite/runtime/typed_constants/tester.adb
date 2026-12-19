@@ -13,6 +13,9 @@ with
      typed_constants.Signs,
      typed_constants.Shaded,
      typed_constants.Stark_holder,
+     typed_constants.Kept_mark,
+     typed_constants.mark_ref,
+     typed_constants.label_t,
 
      interfaces,
 
@@ -745,6 +748,38 @@ begin
       check (later_as_it_is (K_LATER) = 10,                                 "so has one of a class");
       check (late_as_it_is  (A_LATE_SHADE) = 9 and A_LATE_SHADE = late_two, "and a macro which is one");
    end constants_of_an_Enumeration_which_the_Interface_makes;
+
+   Pointers_which_the_Interface_makes :
+   declare
+      use type system.Address,
+               interfaces.C.Strings.chars_ptr,
+               swig.pointers.int_Pointer,
+               typed_constants.Kept_mark.Pointer,
+               typed_constants.Operation,
+               typed_constants.p_f_int_ret_int;
+
+      Yes : constant swig.bool := swig.bool'Val (1);
+   begin
+      --  (Until 2026-12-20 the spec did not compile for any of these, but for the texts, each of which was the text of its value.)
+      --
+      check (P_NONE = null and P_NONE_NAMED = null,                         "a '%constant' which is a null pointer is null, as 0 and as NULL");
+      check (P_NONE_CAST = null and P_NONE_WORKED = null,                   "so is one which is cast, and one which is worked out");
+      check (P_NONE_AS_WELL = null,                                         "and one whose value names another");
+      check (P_NO_MARK = null and P_NO_REF = null,                          "one to a class is null, by a typedef too");
+      check (P_NO_ADDRESS = system.null_Address and P_NO_DEPTH = system.null_Address,
+                                                                            "one which is an address in Ada is the null address");
+      check (P_NO_TEXT = interfaces.C.Strings.Null_Ptr and P_NO_LABEL = interfaces.C.Strings.Null_Ptr,
+                                                                            "a text which is null is 'Null_Ptr', and not the text 'NULL'");
+      check (P_NO_OPERATION = null and P_NO_FUNCTION = null,                "a pointer to a function is null, by a typedef and without one");
+
+      check (is_the_end (P_END) = Yes,                                      "a '%constant' which is an address has it from the wrapper");
+      check (P_END_AS_WELL = P_END,                                         "and one whose value names it has the same");
+      check (mark_of (P_MARK) = 7 and mark_of (P_NO_MARK) = -1,             "one which is the result of a function points to its object");
+      check (String'(interfaces.C.Strings.Value (P_LABEL)) = "kept",        "a text which a variable holds is that of the variable, and not its name");
+      check (String'(interfaces.C.Strings.Value (P_LITERAL)) = "literal",   "and a literal is its text");
+      check (String'(interfaces.C.Strings.Value (P_LITERAL_AS_WELL)) = "literal" and P_LABEL_AS_WELL = P_LABEL,
+                                                                            "so is one whose value names a constant that is one");
+   end Pointers_which_the_Interface_makes;
 
    finish;
 end Tester;

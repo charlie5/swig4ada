@@ -92,3 +92,13 @@ long long sunk_by (int16_t n = -2, int64_t far = -5000000000LL, intptr_t before 
 %constant enum tint     TINT_OF_A_CHAR = 'b';
 %constant enum tint     TINT_OF_A_SIZE = (enum tint) sizeof (struct keeper);
 %constant Reach         A_REACH        = AFTER_BLOCK;
+
+// Constants which are pointers, in C: each of the first four is null, the wrapper defines the next, and the last is left out with a
+// warning, as the initial value of an object of C must be a constant.
+
+%constant int*            NO_NUMBER    = 0;
+%constant void*           NO_PLACE     = NULL;
+%constant char*           NO_NAME      = (char*) 0;
+%constant struct keeper*  NO_KEEPER    = ((void*) 0);
+%constant void*           LAST_OF_THEM = (void*) -1;
+%constant const char*     LATE_NAME    = a_late_name;

@@ -2675,5 +2675,25 @@ begin
    check (interfaces.C."=" (c_library.Binding.nt_follows (4), 5),    "what follows a structure which has no name is bound");
 
 
+   --  A '%constant' which is a pointer. (Until 2026-12-20 the spec did not compile for one.)
+   --
+   Pointers_which_the_Interface_makes :
+   declare
+      use type System.Address,
+               interfaces.C.int,
+               interfaces.C.Strings.chars_ptr,
+               swig.pointers.int_Pointer;
+   begin
+      check (    c_library.NO_NUMBER = null
+             and c_library.NO_PLACE  = System.null_Address
+             and c_library.NO_NAME   = interfaces.C.Strings.Null_Ptr,
+                                                                     "a '%constant' which is a null pointer is the null of its type");
+      check (c_library.Binding.is_no_keeper (c_library.Binding.NO_KEEPER) = 1,
+                                                                     "so is one to a structure, which is written with a 'void*'");
+      check (c_library.Binding.is_the_last_of_them (c_library.LAST_OF_THEM) = 1,
+                                                                     "and one which is another address has it from the wrapper");
+   end Pointers_which_the_Interface_makes;
+
+
    finish;
 end Tester;
