@@ -156,6 +156,15 @@ inline Counted_out::
 ~Counted_out () { ++*total; }
 
 
+/* 'unsigned const char': the words of a type stand in any order. */
+
+unsigned const char (*get_id ()) [4];
+unsigned const char  A_BYTE = 200;
+signed const int     A_SIGNED = -5;
+struct Identity { unsigned const char *bytes;  unsigned const char first;  signed const char second; };
+inline int  byte_at (unsigned const char *bytes, unsigned const index)  { return bytes [index]; }
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

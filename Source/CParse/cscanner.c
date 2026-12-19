@@ -870,6 +870,7 @@ void scanner_clear_rename(void) {
 
 /* Used to push a fictitious token into the scanner */
 static int next_token = 0;
+static int yylex_of_upstream(void);     /* swig4ada */
 void scanner_next_token(int tok) {
   next_token = tok;
 }
@@ -957,6 +958,17 @@ static String *swig4ada_bracketed(void) {
   return Copy(Scanner_text(scan));
 }
 
+/* swig4ada: gives back the word which was read last, ahead of the one before it ('word'): C has the words of a declaration
+   in any order, and the grammar in one. */
+static void swig4ada_swap(const char *word) {
+  String *both = NewStringf("%s %s ", Scanner_text(scan), word);
+  Seek(both, 0, SEEK_SET);
+  Setfile(both, cparse_file);
+  Setline(both, cparse_line);
+  Scanner_push(scan, both);
+  Delete(both);
+}
+
 /* swig4ada: 'signed' or 'unsigned', which has been read. Ahead of '__int128' it is one name with it, of a type
    which the grammar has no word for ('unsigned __int128' was a syntax error, where '__int128' alone is a name
    to the grammar): the name of a type which is not known, as '__int128' is, so that what is declared with it is
@@ -968,6 +980,10 @@ static int swig4ada_signedness(int is_unsigned) {
     yylval.id = Swig_copy_string(is_unsigned ? "unsigned __int128" : "__int128");
     last_id = 1;
     return ID;
+  }
+  if (tok == SWIG_TOKEN_ID && (Equal(Scanner_text(scan), "const") || Equal(Scanner_text(scan), "volatile"))) {
+    swig4ada_swap(is_unsigned ? "unsigned" : "signed");     /* 'unsigned const char' */
+    return yylex_of_upstream();
   }
   if (tok > 0)
     Scanner_pushtoken(scan, tok, Scanner_text(scan));
@@ -1227,8 +1243,6 @@ static int swig4ada_keyword(const char *word) {
   }
   return 0;
 }
-
-static int yylex_of_upstream(void);
 
 /* swig4ada: whether a '<' is a comparison, by the token ahead of it: after a value it is, and after a name it is where no '>'
    closes it, or, within a value, where the name is that of a constant or a variable, or where a name or a number follows that

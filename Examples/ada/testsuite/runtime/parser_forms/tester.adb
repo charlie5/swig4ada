@@ -34,6 +34,7 @@ with
      parser_forms.Counts,
      parser_forms.Forwards_int,
      parser_forms.Counted_out,
+     parser_forms.Identity,
 
      swig.Pointers,
      interfaces.C,
@@ -254,6 +255,17 @@ begin
 
       check (Count = 1,                                                                  "which is called");
    end a_Destructor_on_two_Lines;
+
+
+   the_Words_of_a_Type :
+   declare
+      Bytes : constant swig.Pointers.unsigned_char_Pointer := get_id;
+   begin
+      check (A_BYTE = 200   and A_SIGNED = -5,                                           "constants which are 'unsigned const' and 'signed const'");
+      check (Bytes.all = 250,                                                            "a function which returns a pointer to an array of them");
+      check (byte_at (Bytes, 3) = 253,                                                   "and one which takes a pointer to them");
+      check (Identity.Item'Size = 128,                                                   "and a class with members of them has its layout");
+   end the_Words_of_a_Type;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");
