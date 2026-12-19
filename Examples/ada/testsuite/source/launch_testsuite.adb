@@ -2512,6 +2512,8 @@ begin
       run ("parser_forms_3");               -- And more: names in brackets, instantiations, packs of 'auto'; and overloads which C++ cannot tell apart.
       run ("parser_forms_4",                -- And more: forms on which a run did not end, and what did not compile of a wrapper and of specs.
            Cxx_Options => "-std=c++20");     -- It has a concept.
+      run ("parser_forms_5",                -- And more: the constraint of a concept, packs of 'auto', folds, and functions which are qualified within brackets.
+           Cxx_Options => "-std=c++20");
       run ("packs");                        -- The packs of a template, expanded within expressions, base classes and members, and the count of one.
       run ("aliases");                      -- The aliases of a template: an instance of one is the type which it stands for.
 
