@@ -44,3 +44,5 @@ int  labelled_function (int value)  { return value + labelled; }
 %template (Plain_char)    Plain<char>;
 %template (Plain_twice)   Plain<Plain<int>>;
 %template (Forwards_int)  Forwards<int>;
+%template (Member_const)     Requirement<int Point::* const *>;
+%template (Member_const_to)  Requirement<int *Point::* const *>;

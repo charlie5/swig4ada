@@ -196,6 +196,18 @@ inline int  sorted (int value, Order order = Order {1, 2}, int rest = int {3})  
 struct Has_an_order { Order order = Order {6, 7};  int after = int {8}; };
 
 
+/* A pointer to a constant pointer to a member, and a reference to one: as an argument of a template, and as a type. */
+
+template <class Model> struct Requirement<int Model::* const *>  { int which () { return 3; } };
+template <class Model> struct Requirement<int *Model::* const *> { int which () { return 4; } };
+
+typedef int Point::* const  *Const_place;
+inline int  through_const     (int Point::* const *member, Point *point)  { return point->**member; }
+inline int  through_reference (int Point::* const &member, Point *point)  { return point->*member; }
+inline int  through_unnamed   (int Point::* const *, int Point::* const & = &Point::x, int Point::* [2] = 0)  { return 1; }
+struct Const_selector { int Point::* const *member;  int after; };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

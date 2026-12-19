@@ -4,11 +4,19 @@ example.h:140: Warning 862: The base class 'Constant<(YES&&2==1+1)>' of class 'C
 example.h:48: Warning 862: The base class 'decltype(make_base ())' of class 'From_a_call' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:139: Warning 862: The base class 'Constant<(YES&&(NO||YES))>' of class 'One_holds' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.i:36: Warning 862: The base class 'Apply<(Quote::fn)>' of class 'Quoted' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:208: Warning 861: The member 'member' of class 'Const_selector' is a pointer to a type which is not known, so it only reserves its storage.
 example.h:86: Warning 861: The member 'member' of class 'Selector' is a pointer to a type which is not known, so it only reserves its storage.
 example.h:60: Warning 861: Unable to bind the type 'Boxed<(Boxed<(decltype(a_number ()))>)>', which is not known.
 example.h:13: Warning 861: Unable to bind the type 'decltype(auto)', which is not known.
 example.h:14: Warning 861: Unable to bind the type 'decltype(counted (), true)', which is not known.
 example.h:85: Warning 861: Unable to bind the type 'p.m(Point).int', which is not known.
+example.h:206: Warning 861: Unable to bind the type 'r.m(Point).int', which is not known.
+example.h:204: Warning 861: Unable to bind the type 'Const_place', which is not known.
+example.h:207: Warning 861: Unable to bind the function 'through_unnamed', as the type 'p.m(Point).int' of its parameter 'arg_1' is not known.
+example.h:207: Warning 861: Unable to bind the function 'through_unnamed', as the type 'p.m(Point).int' of its parameter 'arg_1' is not known.
+example.h:207: Warning 861: Unable to bind the function 'through_unnamed', as the type 'p.m(Point).int' of its parameter 'arg_1' is not known.
+example.h:206: Warning 861: Unable to bind the function 'through_reference', as the type 'r.m(Point).int' of its parameter 'member' is not known.
+example.h:205: Warning 861: Unable to bind the function 'through_const', as the type 'p.m(Point).int' of its parameter 'member' is not known.
 example.h:141: Warning 861: Unable to bind the function 'both', as the type 'Constant<(YES&&!NO)>*' of its parameter 'c' is not known.
 example.h:85: Warning 861: Unable to bind the function 'through', as the type 'p.m(Point).int' of its parameter 'member' is not known.
 example.h:60: Warning 861: Unable to bind the function 'content_of', as the type 'Boxed<(Boxed<(decltype(a_number ()))>)>*' of its parameter 'box' is not known.

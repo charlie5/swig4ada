@@ -39,6 +39,9 @@ with
      parser_forms.Has_statics,
      parser_forms.Order,
      parser_forms.Has_an_order,
+     parser_forms.Member_const,
+     parser_forms.Member_const_to,
+     parser_forms.Const_selector,
 
      swig.Pointers,
      interfaces.C,
@@ -309,6 +312,17 @@ begin
       check (sorted (4, (by => 2, the_then => 0), 1) = 421,                              "and all");
       check (the_Object.order.by = 6   and the_Object.after = 8,                         "and the values of members");
    end a_List_in_Braces;
+
+
+   a_Pointer_to_a_constant_Pointer_to_a_Member :
+   declare
+      One   : Member_const   .Item;
+      Other : Member_const_to.Item;
+   begin
+      check (Member_const.which (One) = 3,                                                "a pointer to a constant pointer to a member chooses a specialisation");
+      check (Member_const_to.which (Other) = 4,                                           "and one to a member which is a pointer");
+      check (Const_selector.Item'Size = 128,                                              "and a class with a member of such a type has its layout");
+   end a_Pointer_to_a_constant_Pointer_to_a_Member;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

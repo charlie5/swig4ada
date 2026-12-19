@@ -3110,9 +3110,9 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type <id>       pragma_lang;
 %type <str>      pragma_arg;
 %type <includetype> includetype;
-%type <type>     pointer primitive_type;
+%type <type>     pointer further_member_pointer member_pointer_tail primitive_type;
 %type <decl>     auto_declarator declarator direct_declarator notso_direct_declarator parameter_declarator plain_declarator;
-%type <decl>     abstract_declarator direct_abstract_declarator ctor_end;
+%type <decl>     abstract_declarator unnamed_declarator direct_abstract_declarator ctor_end;
 %type <tmap>     typemap_type;
 %type <str>      base_name idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
 %type <str>      using_conversion using_scope;
@@ -7767,37 +7767,14 @@ def_args       : EQUAL definetype {
                }
                ;
 
-parameter_declarator : idcolon DSTAR pointer def_args {
-	      /* swig4ada: a pointer to a pointer to a member, 'int C::**'. */
-	      SwigType *t = NewStringEmpty();
-	      $$ = default_decl;
-	      SwigType_add_memberpointer(t, $idcolon);
-	      SwigType_push(t, $pointer);
-	      $$.type = t;
-	      Delete($pointer);
-	      $$.defarg = $def_args.val;
-	      $$.stringdefarg = $def_args.stringval;
-	      $$.numdefarg = $def_args.numval;
-            }
-            | pointer[to] idcolon DSTAR pointer def_args {
-	      /* Likewise, where the member is a pointer: 'int *C::**'. */
-	      $$ = default_decl;
-	      SwigType_add_memberpointer($to, $idcolon);
-	      SwigType_push($to, $4);
-	      $$.type = $to;
-	      Delete($4);
-	      $$.defarg = $def_args.val;
-	      $$.stringdefarg = $def_args.stringval;
-	      $$.numdefarg = $def_args.numval;
-            }
-            | declarator def_args {
+parameter_declarator : declarator def_args {
                  $$ = $declarator;
 		 $$.defarg = $def_args.val;
 		 $$.stringdefarg = $def_args.stringval;
 		 $$.numdefarg = $def_args.numval;
             }
-            | abstract_declarator def_args {
-	      $$ = $abstract_declarator;
+            | unnamed_declarator def_args {     /* swig4ada: 'abstract_declarator', of upstream. */
+	      $$ = $unnamed_declarator;
 	      $$.defarg = $def_args.val;
 	      $$.stringdefarg = $def_args.stringval;
 	      $$.numdefarg = $def_args.numval;
@@ -7850,18 +7827,18 @@ plain_declarator : declarator {
 		   $$.parms = 0;
 		 }
             }
-            | abstract_declarator {
-              $$ = $abstract_declarator;
-	      if (SwigType_isfunction($abstract_declarator.type)) {
-		Delete(SwigType_pop_function($abstract_declarator.type));
-	      } else if (SwigType_isarray($abstract_declarator.type)) {
-		SwigType *ta = SwigType_pop_arrays($abstract_declarator.type);
-		if (SwigType_isfunction($abstract_declarator.type)) {
-		  Delete(SwigType_pop_function($abstract_declarator.type));
+            | unnamed_declarator {     /* swig4ada: likewise. */
+              $$ = $unnamed_declarator;
+	      if (SwigType_isfunction($unnamed_declarator.type)) {
+		Delete(SwigType_pop_function($unnamed_declarator.type));
+	      } else if (SwigType_isarray($unnamed_declarator.type)) {
+		SwigType *ta = SwigType_pop_arrays($unnamed_declarator.type);
+		if (SwigType_isfunction($unnamed_declarator.type)) {
+		  Delete(SwigType_pop_function($unnamed_declarator.type));
 		} else {
 		  $$.parms = 0;
 		}
-		SwigType_push($abstract_declarator.type,ta);
+		SwigType_push($unnamed_declarator.type,ta);
 		Delete(ta);
 	      } else {
 		$$.parms = 0;
@@ -7943,18 +7920,14 @@ declarator :  pointer notso_direct_declarator {
 	       Delete($notso_direct_declarator.type);
 	     }
            }
-           | idcolon DSTAR pointer notso_direct_declarator {     /* swig4ada: 'int C::**p'. */
-	     SwigType *t = NewStringEmpty();
+           | further_member_pointer notso_direct_declarator {     /* swig4ada: 'int C::**p', 'int C::* const &p'. */
 	     $$ = $notso_direct_declarator;
-	     SwigType_add_memberpointer(t, $idcolon);
-	     SwigType_push(t, $pointer);
-	     Delete($pointer);
 	     if ($$.type) {
-	       SwigType_push(t, $$.type);
+	       SwigType_push($further_member_pointer,$$.type);
 	       Delete($$.type);
 	     }
-	     $$.type = t;
-           }
+	     $$.type = $further_member_pointer;
+	   }
            | idcolon DSTAR notso_direct_declarator { 
 	     SwigType *t = NewStringEmpty();
 
@@ -8614,6 +8587,88 @@ pointer    : pointer[in] STAR type_qualifier {
            | STAR {
 	     $$ = NewStringEmpty();
 	     SwigType_add_pointer($$);
+           }
+           ;
+
+/* swig4ada: a pointer to a member to which there is a pointer, or a reference to a constant one: 'int C::**',
+   'int *C::* const *' and 'int C::* const &'. Each was a syntax error. 'abstract_declarator' stands within brackets too,
+   where what follows the pointer to a member is read by the rules of these, so that such a one with no name has a place of
+   its own beside it. */
+further_member_pointer : idcolon DSTAR member_pointer_tail {
+	     $$ = NewStringEmpty();
+	     SwigType_add_memberpointer($$,$idcolon);
+	     SwigType_push($$,$member_pointer_tail);
+	     Delete($member_pointer_tail);
+           }
+           | pointer idcolon DSTAR member_pointer_tail {
+	     $$ = $pointer;
+	     SwigType_add_memberpointer($$,$idcolon);
+	     SwigType_push($$,$member_pointer_tail);
+	     Delete($member_pointer_tail);
+           }
+           ;
+
+member_pointer_tail : pointer
+           | pointer AND {
+	     $$ = $pointer;
+	     SwigType_add_reference($$);
+           }
+           | type_qualifier AND {
+	     $$ = $type_qualifier;
+	     SwigType_add_reference($$);
+           }
+           | type_qualifier pointer {
+	     $$ = $type_qualifier;
+	     SwigType_push($$,$pointer);
+	     Delete($pointer);
+           }
+           | type_qualifier pointer AND {
+	     $$ = $type_qualifier;
+	     SwigType_push($$,$pointer);
+	     SwigType_add_reference($$);
+	     Delete($pointer);
+           }
+           ;
+
+unnamed_declarator : abstract_declarator
+           | idcolon DSTAR AND {     /* 'int C::*&' */
+	     $$ = default_decl;
+	     $$.type = NewStringEmpty();
+	     SwigType_add_memberpointer($$.type,$idcolon);
+	     SwigType_add_reference($$.type);
+           }
+           | pointer idcolon DSTAR AND {
+	     $$ = default_decl;
+	     $$.type = $pointer;
+	     SwigType_add_memberpointer($$.type,$idcolon);
+	     SwigType_add_reference($$.type);
+           }
+           | idcolon DSTAR direct_abstract_declarator {     /* 'int C::* [3]' */
+	     $$ = $direct_abstract_declarator;
+	     SwigType *t = NewStringEmpty();
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_push(t,$$.type);
+	     Delete($$.type);
+	     $$.type = t;
+           }
+           | idcolon DSTAR type_qualifier direct_abstract_declarator {
+	     $$ = $direct_abstract_declarator;
+	     SwigType *t = NewStringEmpty();
+	     SwigType_add_memberpointer(t,$idcolon);
+	     SwigType_push(t,$type_qualifier);
+	     SwigType_push(t,$$.type);
+	     Delete($$.type);
+	     $$.type = t;
+           }
+           | further_member_pointer {
+	     $$ = default_decl;
+	     $$.type = $further_member_pointer;
+           }
+           | further_member_pointer direct_abstract_declarator {
+	     $$ = $direct_abstract_declarator;
+	     SwigType_push($further_member_pointer,$$.type);
+	     Delete($$.type);
+	     $$.type = $further_member_pointer;
            }
            ;
 
