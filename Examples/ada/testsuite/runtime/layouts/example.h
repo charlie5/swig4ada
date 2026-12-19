@@ -1509,3 +1509,64 @@ struct Eu_round : Eu_shape
 inline Eu_shape* eu_new_round  ()                  { return new Eu_round; }
 inline int       eu_kind_of    (const Eu_shape& s) { return (int) s.kind (); }
 inline int       eu_keeps_size ()                  { return (int) sizeof (Eu_keeps); }
+
+
+// A class with an array of pointers to itself, of a typedef which it declares, and a structure nested in it which has one
+// of that typedef too: the class holds the structure, so the structure sees the class through a limited view. (Until
+// 2026-12-19 neither spec compiled, as that of an array of two dimensions did not.)
+//
+class Ow_crew
+{
+public:
+   typedef Ow_crew* crews_t [2];
+
+   struct Ow_shift
+   {
+      crews_t  on;
+      Ow_crew* by_day [2][2];
+   };
+
+   int      number;
+   crews_t  mates;
+   Ow_crew* rows [2][2];
+   Ow_shift shift;
+};
+
+inline Ow_crew* ow_crew_at (int which)
+{
+   static Ow_crew crews [3];
+
+   for (int i = 0; i < 3; i++)   crews [i].number = i + 1;
+
+   crews [0].mates        [1]    = &crews [1];
+   crews [0].rows         [0][1] = &crews [2];
+   crews [0].shift.on     [0]    = &crews [1];
+   crews [0].shift.by_day [1][0] = &crews [2];
+
+   return &crews [which];
+}
+
+inline int ow_crew_size  ()                   { return (int) sizeof (Ow_crew); }
+inline int ow_crew_shift ()                   { return (int) offsetof (Ow_crew, shift); }
+inline int ow_on_shift   (const Ow_crew& c)   { return c.shift.on [1]->number + 10 * c.mates [0]->number; }
+
+// One of a class with virtual functions, whose pointer types are declared apart from its others: the array of such arrays,
+// which each typedef of an array is given, was declared ahead of the typedef until then, with a member of it or with none.
+//
+class Ow_link
+{
+public:
+   typedef Ow_link* links_t [2];
+
+   Ow_link (int weight) : own_weight (weight), links () {}
+   virtual ~Ow_link () {}
+
+   virtual int weight () const   { return own_weight; }
+
+   int     own_weight;
+   links_t links;
+};
+
+inline Ow_link* ow_new_link    (int weight)              { return new Ow_link (weight); }
+inline int      ow_links_weigh (Ow_link::links_t links)  { return links [0]->weight () + 10 * links [1]->weight (); }
+inline int      ow_next_weight (const Ow_link& link)     { return link.links [1]->weight (); }

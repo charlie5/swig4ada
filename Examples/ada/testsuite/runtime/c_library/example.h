@@ -1753,3 +1753,111 @@ static void             ub_rowed_freed (struct ub_rowed* r)      { free (r); }
 static void             ub_path_freed  (struct ub_path* p)       { free (p); }
 static int              ub_weighed     (ub_rows_t rows, int count)   { int i, total = 0;   for (i = 0; i < count * 3; i++) total = 2 * total + rows [i / 3][i % 3];   return total; }
 static int              ub_spelt       (ub_name_t name, int count)   { int i, total = 0;   for (i = 0; i < count; i++) total = 2 * total + name [i];   return total; }
+
+
+/* A structure with an array of pointers to itself, or to a structure which holds it, however the array is written: by a
+   typedef, by a second name of one, of a typedef of the pointer, of pointers to pointers, of several dimensions, and an
+   array of such arrays. Its type is declared with the pointer, after the record, or in a package which has the whole of
+   this one, so the member has an array type of its own. (Until 2026-12-19 only an array of one dimension which the member
+   itself states had: the spec of any other did not compile.) */
+struct ow_node;
+typedef struct ow_node  *ow_links_t [2];
+typedef ow_links_t       ow_second_t;
+typedef struct ow_node  *ow_ref;
+typedef ow_ref           ow_refs_t [2];
+typedef struct ow_node **ow_deep_t [2];
+struct ow_node
+{
+  int             value;
+  ow_links_t      links;
+  ow_second_t     second;
+  ow_refs_t       refs;
+  ow_deep_t       deep;
+  struct ow_node *grid [2][3];
+  ow_links_t      pair [2];
+};
+
+struct ow_tail;
+typedef struct ow_tail *ow_tails_t [];
+struct ow_tail { char c;   ow_tails_t open; };
+
+struct ow_tight;
+typedef struct ow_tight *ow_tights_t [2];
+#pragma pack (push, 1)
+struct ow_tight { char c;   ow_tights_t links; };
+#pragma pack (pop)
+
+struct ow_leaf;
+typedef struct ow_leaf  *ow_leaves_t [2];
+typedef struct ow_leaf **ow_deeper_t [2];
+struct ow_stem { int count;   ow_leaves_t leaves;   struct ow_leaf *grid [2][2];   ow_deeper_t deeper; };
+struct ow_leaf { int value;   struct ow_stem stem; };
+
+static size_t ow_place (int which)
+{
+  switch (which)
+  {
+    case 1:  return offsetof (struct ow_node,  second);
+    case 2:  return offsetof (struct ow_node,  refs);
+    case 3:  return offsetof (struct ow_node,  deep);
+    case 4:  return offsetof (struct ow_node,  grid);
+    case 5:  return offsetof (struct ow_node,  pair);
+    case 6:  return offsetof (struct ow_tail,  open);
+    case 7:  return offsetof (struct ow_tight, links);
+    case 8:  return offsetof (struct ow_stem,  grid);
+    default: return offsetof (struct ow_stem,  deeper);
+  }
+}
+
+static size_t ow_size (int which)
+{
+  switch (which)
+  {
+    case 1:  return sizeof (struct ow_node);
+    case 2:  return sizeof (struct ow_tail);
+    case 3:  return sizeof (struct ow_tight);
+    case 4:  return sizeof (struct ow_stem);
+    default: return sizeof (struct ow_leaf);
+  }
+}
+
+static struct ow_node* ow_node_at (int which)
+{
+  static struct ow_node  nodes [4];
+  static struct ow_node *last = &nodes [3];
+
+  if (nodes [0].value == 0)
+  {
+    int i;
+    for (i = 0; i < 4; i++)   nodes [i].value = 10 * (i + 1);
+
+    nodes [0].links  [1]    = &nodes [1];
+    nodes [0].second [0]    = &nodes [2];
+    nodes [0].refs   [1]    = &nodes [3];
+    nodes [0].deep   [1]    = &last;
+    nodes [0].grid   [1][2] = &nodes [1];
+    nodes [0].pair   [1][0] = &nodes [2];
+  }
+
+  return &nodes [which];
+}
+
+static int ow_weighed (const struct ow_node* n)   { return n->links [0]->value + 2 * n->grid [0][1]->value + 3 * n->pair [0][1]->value; }
+
+static struct ow_stem* ow_stem_made (void)
+{
+  static struct ow_leaf  leaves [2];
+  static struct ow_leaf *last = &leaves [1];
+  static struct ow_stem  stem;
+
+  leaves [0].value = 5;
+  leaves [1].value = 7;
+  stem.count       = 2;
+  stem.leaves [1]    = &leaves [1];
+  stem.grid   [1][0] = &leaves [0];
+  stem.deeper [0]    = &last;
+
+  return &stem;
+}
+
+static int ow_stem_sum (const struct ow_stem* s)   { return s->leaves [0]->value + 10 * s->grid [0][1]->value; }

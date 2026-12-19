@@ -1387,6 +1387,12 @@ of <tt>typedef int rows_t [][3];</tt>, a variable is <tt>rows_t (0 ..
 interfaces.C.size_t'Last, 0 .. 2)</tt> and a member is <tt>rows_t (1 .. 0, 0 .. 2)</tt>,
 and a program which makes such an array gives it the length of each dimension
 (<tt>my_Rows : rows_t (0 .. 1, 0 .. 2);</tt>), of which the second is to be that of C.
+A member which is an array of pointers to its own structure
+(<tt>struct node *links [2];</tt>, or of a typedef of such an array) is an array of
+<tt>system.Address</tt>, as the pointer type of the structure is declared after its record:
+it is set with <tt>the_Node.links (0) := the_Other.all'Address;</tt>, and what it points to
+is read through an object at that address. One of pointers to a structure which holds this
+one is an array of accesses to it (<tt>the_Stem.leaves (1).value</tt>).
 A pointer to an array is a pointer to the first of its elements, as the two addresses are
 one: a parameter which is an array of arrays (<tt>void set_identity (float m [4][4]);</tt>,
 which C takes as <tt>float (*m) [4]</tt>) is <tt>m : in swig.Pointers.float_Pointer</tt>,

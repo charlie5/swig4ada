@@ -175,6 +175,9 @@ with
      layouts.Holding_descended,
      layouts.Mp_target,
      layouts.Mp_holder,
+     layouts.Ow_crew,
+     layouts.Ow_shift,
+     layouts.Ow_link,
      layouts.Pointers,
 
      System,
@@ -1815,6 +1818,49 @@ begin
       Eu_shape.destruct_0 (the_Shape);
       Eu_shape.delete     (the_Round);
    end Objects_of_an_Enumeration_of_no_known_Size;
+
+
+   --  An array of pointers to the class which holds it, of a typedef of that class.
+   --
+   Arrays_of_Pointers_to_their_own_Class :
+   declare
+      use type interfaces.C.int;
+
+      the_Crew : constant Ow_crew.Pointer := ow_crew_at (0);
+      my_Crew  : aliased  Ow_crew.Item;
+
+      the_Mate : Ow_crew.Item with Import, Address => the_Crew.mates (1);
+      the_Row  : Ow_crew.Item with Import, Address => the_Crew.rows  (0, 1);
+   begin
+      check (    Ow_crew.Item'Object_Size / 8 = Integer (ow_crew_size)
+             and the_Crew.shift'Position      = Integer (ow_crew_shift),
+                                                                   "a class with arrays of pointers to itself is of the size which C++ gives it");
+      check (    the_Mate.number = 2
+             and the_Row .number = 3,                              "what it points to is read at its address, from one of its typedef and from one of two dimensions");
+      check (    the_Crew.shift.on     (0)   .number = 2
+             and the_Crew.shift.by_day (1, 0).number = 3,          "and from a structure which is nested in the class by an access to the class");
+
+      my_Crew.shift.on (1) := ow_crew_at (2);
+      my_Crew.mates    (0) := ow_crew_at (1).all'Address;
+      check (ow_on_shift (my_Crew'unchecked_Access) = 23,                           "what Ada writes to each, C++ follows");
+   end Arrays_of_Pointers_to_their_own_Class;
+
+
+   Arrays_of_Pointers_to_their_own_virtual_Class :
+   declare
+      use type interfaces.C.int;
+
+      the_First  : constant Ow_link.Pointer := ow_new_link (3);
+      the_Second : constant Ow_link.Pointer := ow_new_link (4);
+   begin
+      check (ow_links_weigh ((0 => the_First, 1 => the_Second)) = 43,
+                                                                   "an array of a typedef of pointers to a class with virtual functions is given to C++");
+      the_First.links (1) := the_Second.all'Address;
+      check (ow_next_weight (the_First) = 4,                       "and a member which is one is set by Ada, and followed by C++");
+
+      Ow_link.delete (the_First);
+      Ow_link.delete (the_Second);
+   end Arrays_of_Pointers_to_their_own_virtual_Class;
 
    finish;
 end Tester;

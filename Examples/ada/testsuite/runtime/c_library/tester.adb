@@ -167,6 +167,11 @@ with
      c_library.ub_bits,
      c_library.ub_point,
      c_library.ub_path,
+     c_library.ow_node,
+     c_library.ow_tail,
+     c_library.ow_tight,
+     c_library.ow_leaf,
+     c_library.ow_stem,
 
      Callbacks,
 
@@ -2260,6 +2265,70 @@ begin
       ub_rowed_freed (the_Rowed);
       ub_path_freed  (the_Path);
    end Arrays_of_a_Typedef_of_no_Length;
+
+
+   --  An array of pointers to the structure which holds it is of addresses, and one of pointers to a structure which
+   --  holds that of this is of accesses to it, however C writes the array.
+   --
+   Arrays_of_Pointers_to_their_own_Structure :
+   declare
+      use type System.Address;
+
+      the_First : constant ow_node.Pointer := ow_node_at   (0);
+      the_Stem  : constant ow_stem.Pointer := ow_stem_made;
+
+      my_Node   : aliased  ow_node .Item;
+      my_Stem   : aliased  ow_stem .Item;
+      my_Leaf   : aliased  ow_leaf .Item;
+      the_Tail  :          ow_tail .Item;
+      the_Tight :          ow_tight.Item;
+
+      function Value_at (the_Address : in System.Address) return interfaces.C.int
+      is
+         the_Node : ow_node.Item with Import, Address => the_Address;
+      begin
+         return the_Node.value;
+      end Value_at;
+
+      the_last_Node : System.Address with Import, Address => the_First.deep   (1);
+      the_last_Leaf : System.Address with Import, Address => the_Stem .deeper (0);
+   begin
+      check (    ow_place (1) = the_First.second'Position
+             and ow_place (2) = the_First.refs  'Position
+             and ow_place (3) = the_First.deep  'Position
+             and ow_place (4) = the_First.grid  'Position
+             and ow_place (5) = the_First.pair  'Position     and ow_size (1) = ow_node .Item'Object_Size / 8
+             and ow_place (6) = the_Tail .open  'Position     and ow_size (2) = ow_tail .Item'Object_Size / 8
+             and ow_place (7) = the_Tight.links 'Position     and ow_size (3) = ow_tight.Item'Object_Size / 8,
+                                                                     "a structure with arrays of pointers to itself has each where C has it, of a typedef, of several dimensions, of no length and in a packed one");
+      check (    Value_at (the_First.links  (1)) = 20
+             and Value_at (the_First.second (0)) = 30
+             and Value_at (the_First.refs   (1)) = 40
+             and Value_at (the_last_Node)        = 40,               "what C points to from such an array of a typedef is read at its address, of a second name of the typedef, of a typedef of the pointer and of pointers to pointers");
+      check (    Value_at (the_First.grid (1, 2)) = 20
+             and Value_at (the_First.pair (1, 0)) = 30,              "so is what it points to from one of two dimensions, and from an array of such arrays");
+
+      my_Node.links (0)    := ow_node_at (1).all'Address;
+      my_Node.grid  (0, 1) := ow_node_at (2).all'Address;
+      my_Node.pair  (0, 1) := ow_node_at (3).all'Address;
+
+      check (ow_weighed (my_Node'unchecked_Access) = 20 + 2 * 30 + 3 * 40,
+                                                                     "what Ada writes to such arrays, C follows");
+
+      check (    ow_place (8) = the_Stem.grid  'Position
+             and ow_place (9) = the_Stem.deeper'Position      and ow_size (4) = ow_stem.Item'Object_Size / 8
+                                                              and ow_size (5) = ow_leaf.Item'Object_Size / 8,
+                                                                     "a structure with arrays of pointers to one which holds it has each where C has it");
+      check (    the_Stem.leaves (1)   .value = 7
+             and the_Stem.grid   (1, 0).value = 5
+             and the_last_Leaf = the_Stem.leaves (1).all'Address,    "which point to the other structure, through an access of Ada, or are addresses where they are pointers to pointers");
+
+      my_Leaf.value         := 4;
+      my_Stem.leaves (0)    := my_Leaf'unchecked_Access;
+      my_Stem.grid   (0, 1) := my_Leaf'unchecked_Access;
+
+      check (ow_stem_sum (my_Stem'unchecked_Access) = 44,            "and which Ada sets to an object of its own");
+   end Arrays_of_Pointers_to_their_own_Structure;
 
    finish;
 end Tester;
