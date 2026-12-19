@@ -1896,6 +1896,12 @@ num_common:
             /* swig4ada: the bracket after 'decltype' is of the type, and not the one which the parameters begin with
                ('operator decltype (f) * ()', 'operator own<decltype (f)> ()'). As upstream has it since 4.6.0. */
             int after_decltype = Equal(Scanner_text(scan), "decltype");
+            /* swig4ada: the name of an operator which is not declared here ends where its type does, with no '(' of parameters:
+               at the ';' of 'using n::Base::operator bool;', and in 'test<int, &U::operator new>' and 'f (&U::operator bool)' at
+               a '>', a ',' or a ')' which closes nothing that the type has opened. It is an operator like any other, whose type
+               is not read again: upstream reads one such alone, by a rule for 'using Base::operator bool;'. */
+            int open = 0;
+            int is_declared = 0;
 
             Append(s, Scanner_text(scan));
             while (1) {
@@ -1913,7 +1919,15 @@ num_common:
                 after_decltype = 0;
                 continue;
               }
+              if (!open && (nexttok == SWIG_TOKEN_GREATERTHAN || nexttok == SWIG_TOKEN_RSHIFT || nexttok == SWIG_TOKEN_COMMA
+                            || nexttok == SWIG_TOKEN_RPAREN || nexttok == SWIG_TOKEN_ELLIPSIS)) {     /* swig4ada */
+                termtoken = nexttok;
+                termvalue = Swig_copy_string(Char(Scanner_text(scan)));
+                break;
+              }
+              open += nexttok == SWIG_TOKEN_LESSTHAN ? 1 : nexttok == SWIG_TOKEN_GREATERTHAN ? -1 : nexttok == SWIG_TOKEN_RSHIFT ? -2 : 0;
               if (nexttok == SWIG_TOKEN_LPAREN) {
+                is_declared = 1;     /* swig4ada */
                 termtoken = SWIG_TOKEN_LPAREN;
                 termvalue = "(";
                 break;
@@ -1947,7 +1961,7 @@ num_common:
               }
             }
             yylval.str = s;
-            if (!rename_active) {
+            if (!rename_active && is_declared) {
               String *cs;
               char *t = Char(s) + 9;
               if (!((strcmp(t, "new") == 0) || (strcmp(t, "delete") == 0) || (strcmp(t, "new[]") == 0) || (strcmp(t, "delete[]") == 0))) {

@@ -223,6 +223,14 @@ static void swig4ada_add_noexcept(SwigType *type) {
   Delete(reference);
 }
 
+/* swig4ada: the type of a function which is for an rvalue, 'int () &&' as an argument of a template, is told from a reference to
+   one, 'int (&&) ()', by an empty qualifier: 'z.q().f().int'. Both were 'z.f().int', and were written as the reference. One with
+   another qualifier needs none, as there is no reference to 'int () const', and nor does a pointer to a member function. */
+static void swig4ada_part_the_ref_qualifier(SwigType *type) {
+  if (Equal(type, "r.") || Equal(type, "z."))
+    Append(type, "q().");
+}
+
 static int swig4ada_is_a_parameter(const String *name) {
   Parm *p;
   for (p = template_parameters; p; p = nextSibling(p))
@@ -8035,9 +8043,12 @@ parameter_declarator : declarator def_args {
             }
 	    /* Member function pointers with qualifiers. eg.
 	      int f(short (Funcs::*parm)(bool) const); */
-	    | direct_declarator LPAREN parms RPAREN qualifiers_exception_specification {
+	    | direct_declarator LPAREN parms RPAREN qualifiers_exception_specification def_args {
 	      SwigType *t;
 	      $$ = $direct_declarator;
+	      $$.defarg = $def_args.val;     /* swig4ada: '= &Funcs::member', a syntax error, upstream. */
+	      $$.stringdefarg = $def_args.stringval;
+	      $$.numdefarg = $def_args.numval;
 	      t = NewStringEmpty();
 	      SwigType_add_function(t,$parms);
 	      if ($qualifiers_exception_specification.qualifier)
@@ -8844,6 +8855,7 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET {
 		    $$ = default_decl;
                     $$.type = NewStringEmpty();
                     SwigType_add_function($$.type,$parms);
+		    swig4ada_part_the_ref_qualifier($qualifiers_of_a_type.qualifier);
 		    SwigType_push($$.type, $qualifiers_of_a_type.qualifier);
 		    $$.parms = $parms;
 		    $$.have_parms = 1;
