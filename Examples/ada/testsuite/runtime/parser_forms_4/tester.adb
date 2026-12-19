@@ -1,5 +1,8 @@
 with
      parser_forms_4.Binding,
+     parser_forms_4.Crumb,
+     parser_forms_4.Scale,
+     parser_forms_4.Fixed_at_6,
      parser_forms_4.Pointers,
      parser_forms_4.Iterating,
      parser_forms_4.Thing,
@@ -44,7 +47,8 @@ with
      ada.unchecked_Conversion,
      System,
 
-     Checks;
+     Checks,
+     swig.Pointers;
 
 
 procedure Tester
@@ -286,6 +290,28 @@ begin
 
       check (is_called (a_Gauge, Gauge.resets)       = 1   and Gauge.read (the_Gauge) = 0, "and one to a function which is not constant");
    end static_Pointers_to_constant_member_Functions;
+
+
+   Parameters_which_are_auto :
+   declare
+      a_Crumb   : aliased  Crumb     .Item  := Crumb     .construct (3, 4);
+      five      : aliased  interfaces.C.int := 5;
+      a_Pointer : constant swig.Pointers.int_Pointer := five'unchecked_Access;
+      the_Scale : constant Scale     .Item  := Scale     .construct;
+      the_Six   : constant Fixed_at_6.Item  := Fixed_at_6.construct;
+   begin
+      check (sum_after_Crumb  (a_Crumb'unchecked_Access) = 7,                              "a parameter which is 'auto const&'");
+      check (sum_before_Crumb (a_Crumb'unchecked_Access) = 7,                              "as one which is 'const auto&'");
+      check (at_the_first_int (a_Pointer, 3) = 15,                                         "one which is 'auto const*'");
+      check (held_so_int      (9, 4)         = 5,                                          "one which is 'auto const'");
+      check (both_sides_int   (a_Pointer)    = 8,                                          "one with a qualifier on either side of the word");
+      check (counted_so_int   (a_Pointer)    = 6,                                          "one which a concept constrains");
+      check (counted_both_int (2, 3)         = 23,                                         "two of those");
+      check (Scale.times_int  (the_Scale, a_Pointer) = 20,                                 "one of a member function");
+      check (Scale.less_int   (5)            = 4,                                          "and of a static one");
+      check (Fixed_at_6.value (the_Six)      = 6,                                          "a parameter of a template which is 'auto const'");
+      check (after_the_autos                 = 42,                                         "and what follows them is bound");
+   end Parameters_which_are_auto;
 
 
    check (after_them_all = 99,                                                            "what follows them all is bound");

@@ -367,3 +367,34 @@ inline void fill_the_two (Two_of_them *t)                                       
 
 
 inline int after_them_all () { return 99; }
+
+
+/* A parameter which is 'auto' with a qualifier after the word, and one which a concept constrains: each makes a template of its
+   function, which the interface file instantiates. The two packs are read, and no instance is made of them. */
+
+struct Crumb { int x, y;   Crumb (int a, int b) : x (a), y (b) {} };
+
+template <class T> concept Counted = requires (T t) { t + 1; };
+
+inline int sum_after    (auto const& c)                       { return c.x + c.y; }
+inline int sum_before   (const auto& c)                       { return c.x + c.y; }
+inline int at_the_first (auto const* p, int by)               { return *p * by; }
+inline int held_so      (int by, auto const n)                { return by - n; }
+inline int both_sides   (const auto volatile& n)              { return n + 3; }
+inline int counted_so   (Counted auto const& n)               { return n + 1; }
+inline int counted_both (Counted auto const a, Counted auto b) { return a * 10 + b; }
+inline int how_many_so  (auto const&... a)                    { return sizeof... (a); }
+inline int how_many_of  (Counted auto const... a)             { return sizeof... (a) + 100; }
+
+struct Scale {
+  int by;
+  Scale () : by (4) {}
+  int        times (auto const& n) const { return by * n; }
+  static int less  (auto const n)        { return n - 1; }
+};
+
+template <auto const N> struct Fixed_at { int value () const { return N; } };
+
+inline auto const the_doubler = [] (auto const& a) { return a * 2; };
+
+inline int after_the_autos () { return the_doubler (21); }

@@ -2510,7 +2510,8 @@ begin
       run ("parser_forms");                 -- Forms of C and C++ which upstream's parser does not read.
       run ("parser_forms_2");               -- And more of C++: comparisons, calls and casts in the arguments of a template, and what stands near them.
       run ("parser_forms_3");               -- And more: names in brackets, instantiations, packs of 'auto'; and overloads which C++ cannot tell apart.
-      run ("parser_forms_4");               -- And more: forms on which a run did not end, and what did not compile of a wrapper and of specs.
+      run ("parser_forms_4",                -- And more: forms on which a run did not end, and what did not compile of a wrapper and of specs.
+           Cxx_Options => "-std=c++20");     -- It has a concept.
       run ("packs");                        -- The packs of a template, expanded within expressions, base classes and members, and the count of one.
       run ("aliases");                      -- The aliases of a template: an instance of one is the type which it stands for.
 

@@ -59,3 +59,17 @@ class Cell;
 
 %template (Third_int)      listed::Third<int>;
 %template (Holder_int)     listed::Holder<int>;
+
+%template (sum_after_Crumb)    sum_after<Crumb>;
+%template (sum_before_Crumb)   sum_before<Crumb>;
+%template (at_the_first_int)   at_the_first<int>;
+%template (held_so_int)        held_so<int>;
+%template (both_sides_int)     both_sides<int>;
+%template (counted_so_int)     counted_so<int>;
+%template (counted_both_int)   counted_both<int, int>;
+%template (Fixed_at_6)         Fixed_at<6>;
+
+%extend Scale {
+  %template (times_int) times<int>;
+  %template (less_int)  less<int>;
+}
