@@ -146,6 +146,12 @@ is
       (+"1 ? -1 : 1u",                                   an_unsigned_int,       +"4294967295"),
       (+"1 > 0 ? 10 : 20",                               an_int,                +"10"),
       (+"0 ? 1 : 0 ? 2 : 3",                             an_int,                +"3"),
+      (+"1 ? true : false",                              a_bool,                +"1"),                   -- Two of one type keep it,
+      (+"0 ? 'a' : 'b'",                                 a_char,                +"98"),
+      (+"1 ? (short) 5 : (short) 6",                     a_short,               +"5"),
+      (+"1 ? 'a' : true",                                an_int,                +"97"),                  -- and two which differ do not.
+      (+"(1 ? -1 : 1u / 0) > 0",                         a_bool,                +"1"),                   -- What is passed over has its type,
+      (+"(1 ? -1 : 1ul << 99) > 0",                      a_bool,                +"1"),                   -- if no value.
       (+"true + true",                                   an_int,                +"2"),
       (+"true && false",                                 a_bool,                +"0"),
       (+"(int) 2.9",                                     an_int,                +"2"),
@@ -501,6 +507,49 @@ begin
       check (Image (c_Expressions.Value_of ("(char8_t) 200 + 100", No_Values)) = "300",                        "so a cast to one keeps a value beyond 127");
       check (standard_Type ("Shape").Kind = not_a_Type,                                                        "any other name is no standard type");
    end conversions;
+
+   names_which_the_User_seeks :     -- As those of the arguments of a template are sought, among the symbols of the core.
+   declare
+      function Value_of_Name (the_Name : in String;   is_Found : out Boolean) return a_Value
+      is
+      begin
+         is_Found := the_Name in "SIX" | "ns::SIX" | "::SIX" | "Num<(3)>::value" | "Pair<(int,(4))>::In<(5)>::both";
+
+         return to_Value ((if    the_Name = "SIX"             then discrete.to_Integer (6)
+                           elsif the_Name = "ns::SIX"         then discrete.to_Integer (60)
+                           elsif the_Name = "::SIX"           then discrete.to_Integer (600)
+                           elsif the_Name = "Num<(3)>::value" then discrete.to_Integer (3)
+                                                              else discrete.to_Integer (9)), an_int);
+      end Value_of_Name;
+
+      function Type_of (type_Name : in String) return a_type_Meaning
+      is (if    type_Name = "::Byte" then (a_known_Type, an_unsigned_char)
+          elsif type_Name = "Byte"   then (a_known_Type, a_short)
+                                     else (not_a_Type,   an_int));
+
+      function Sought (Expression : in String) return String
+      is (Image (c_Expressions.Value_of (Expression, No_Values, Type_of => Type_of'Access, Value_of_Name => Value_of_Name'Access)));
+
+      function has_no_Value (Expression : in String) return Boolean
+      is
+      begin
+         return Sought (Expression) = "";
+
+      exception
+         when Constraint_Error =>
+            return True;
+      end has_no_Value;
+
+   begin
+      check (Sought ("SIX + ns::SIX + ::SIX") = "666",                              "a name is asked for with its scope, and with the mark of the outermost");
+      check (Sought ("Num<(3)>::value * 2") = "6",                                  "an instance of a template is the scope of a name");
+      check (Sought ("1 + Pair<(int,(4))>::In<(5)>::both") = "10",                  "and so is one within another");
+      check (Sought ("SIX < 7 && 7 > SIX") = "1",                                   "where a comparison is none");
+      check (Sought ("(Byte) 300") = "300" and Sought ("(::Byte) 300") = "44",      "a type is asked for as it is written");
+      check (has_no_Value ("SEVEN + 1"),                                            "a name which is not found has no value");
+      check (has_no_Value ("(1 ? -1 : sizeof (point)) > 0"),                        "nor what depends on the type of a part which is not known");
+      check (has_no_Value ("1 + twice (3)"),                                        "nor has the call of a function");
+   end names_which_the_User_seeks;
 
    images :
    declare

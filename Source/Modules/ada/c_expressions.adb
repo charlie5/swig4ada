@@ -537,7 +537,8 @@ is
                       Scope          : in String      := "";
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
                       is_Cpp         : in Boolean     := True;
-                      Size_of_Type   : access function (type_Name : in String) return Natural := null) return a_Value
+                      Size_of_Type   : access function (type_Name : in String) return Natural := null;
+                      Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null) return a_Value
    is
       Text  : constant String  := the_Expression;
       Place :          Natural := Text'First;
@@ -550,18 +551,40 @@ is
       Nothing : constant a_Value := to_Value (Zero, an_int);     -- The value of what is not evaluated.
 
 
+      is_Strict : constant Boolean := Value_of_Name /= null;
+      --
+      --  Whether an operand which is not evaluated must be of a type which is known, as the type of the whole expression
+      --  depends on it ('(1 ? -1 : sizeof (point)) > 0' holds, as a size has no sign): what is worked out for a user who
+      --  seeks the names says which instance of a template is named, and may not be wrong.
+
+
       function refused (Why : in String) return a_Value
       --
       --  What cannot be worked out: raises, unless within an operand which is not evaluated.
       --
       is
       begin
-         if Quiet = 0
+         if Quiet = 0 or else is_Strict
          then
             raise Constraint_Error with "'" & Text & "': " & Why & ".";
          end if;
 
          return Nothing;
+      end refused;
+
+
+      function refused (Why : in String;   of_Type : in a_standard_Type) return a_Value
+      --
+      --  Likewise, where the type of what has no value is known.
+      --
+      is
+      begin
+         if Quiet = 0
+         then
+            return refused (Why);
+         end if;
+
+         return converted (Nothing, of_Type);
       end refused;
 
 
@@ -651,7 +674,9 @@ is
                                         then Written (Written'First + 2 .. Written'Last)
                                         else Written);
          Standard : constant a_type_Meaning := standard_Type (Name);
-         By_user  : constant a_type_Meaning := (if Type_of = null then (not_a_Type, an_int) else Type_of (Name));
+         By_user  : constant a_type_Meaning := (if    Type_of       = null then (not_a_Type, an_int)
+                                                elsif Value_of_Name = null then Type_of (Name)
+                                                                           else Type_of (Written));
       begin
          return (if By_user.Kind /= not_a_Type then By_user else Standard);
       end Meaning_of;
@@ -696,6 +721,18 @@ is
          end Sought;
 
       begin
+         if Value_of_Name /= null
+         then
+            declare
+               the_Value : constant a_Value := Value_of_Name (the_Name, is_Found);
+            begin
+               if is_Found
+               then
+                  return the_Value;
+               end if;
+            end;
+         end if;
+
          return Result : a_Value := Sought (Written, is_Found)
          do
             if         not is_Found
@@ -812,7 +849,7 @@ is
                if        Right.Whole < Zero
                  or else not (Right.Whole < to_Integer (long_long_Integer (Bits (the_Type))))
                then
-                  return refused ("a shift is by a count which C does not define");
+                  return refused ("a shift is by a count which C does not define", the_Type);
                end if;
 
                declare
@@ -864,7 +901,7 @@ is
 
                elsif Operator = "/" and then R.Real = 0.0
                then
-                  return refused ("a division is by zero");
+                  return refused ("a division is by zero", the_Type);
                end if;
 
                return to_Value (worked_Out (Operator (Operator'First), L.Real, R.Real, the_Type), the_Type);
@@ -872,7 +909,7 @@ is
 
             if Operator in "/" | "%" and then R.Whole = Zero
             then
-               return refused ("a division is by zero");
+               return refused ("a division is by zero", the_Type);
             end if;
 
             return to_Value ((if    Operator = "*" then L.Whole * R.Whole
@@ -888,7 +925,7 @@ is
 
       exception
          when Constraint_Error =>
-            if Quiet = 0
+            if Quiet = 0 or else is_Strict
             then
                raise;
             end if;
@@ -1397,7 +1434,7 @@ is
                   end if;
 
                   Lengths  := Lengths * Natural (Value (converted (Value_of (Slice (the_Text, Start + 1, Length (the_Text) - 1),
-                                                                             known_Values, Scope, Type_of, is_Cpp, Size_of_Type),
+                                                                             known_Values, Scope, Type_of, is_Cpp, Size_of_Type, Value_of_Name),
                                                                    a_long).Whole));
                   the_Text := Trim (unbounded_Slice (the_Text, 1, Start - 1), Both);
                end;
@@ -1481,18 +1518,43 @@ is
       is
          First : constant Positive := Place;
 
+         function after_the_Arguments_of_a_Scope return Natural
+         --
+         --  The place after the arguments of an instance of a template which are next, as the core writes them, where
+         --  the instance is the scope of a name ('Num<(3)>::value'), or 0.
+         --
+         is
+            Close : constant Natural := (if         Place < Text'Last
+                                           and then Text (Place .. Place + 1) = "<("
+                                         then closing_Bracket (Place + 1, '(', ')')
+                                         else 0);
+         begin
+            return (if         Close /= 0
+                      and then Close + 4 <= Text'Last
+                      and then Text (Close + 1 .. Close + 3) = ">::"
+                      and then is_name_Start (Text (Close + 4))
+                    then Close + 2
+                    else 0);
+         end after_the_Arguments_of_a_Scope;
+
+
          procedure take_Name
          is
          begin
-            while      Place <= Text'Last
-              and then (        is_name_Character (Text (Place))
-                        or else (         Text (Place) = ':'
-                                 and then Place < Text'Last
-                                 and then Text (Place + 1) = ':'
-                                 and then Place + 1 < Text'Last
-                                 and then is_name_Start (Text (Place + 2))))
             loop
-               Place := Place + (if Text (Place) = ':' then 2 else 1);
+               while      Place <= Text'Last
+                 and then (        is_name_Character (Text (Place))
+                           or else (         Text (Place) = ':'
+                                    and then Place < Text'Last
+                                    and then Text (Place + 1) = ':'
+                                    and then Place + 1 < Text'Last
+                                    and then is_name_Start (Text (Place + 2))))
+               loop
+                  Place := Place + (if Text (Place) = ':' then 2 else 1);
+               end loop;
+
+               exit when after_the_Arguments_of_a_Scope = 0;
+               Place := after_the_Arguments_of_a_Scope;
             end loop;
          end take_Name;
 
@@ -1859,7 +1921,8 @@ is
 
       function Conditional return a_Value
       --
-      --  'a ? b : c', of which C evaluates one of the two, and whose type is that which the two have in common.
+      --  'a ? b : c', of which C evaluates one of the two, and whose type is that which the two have in common. Two of
+      --  one type keep it in C++ ('x ? true : false' is a 'bool'), where C has an 'int'.
       --
       is
          the_Condition : constant a_Value := Logical_or;
@@ -1897,7 +1960,10 @@ is
             end if;
 
             return converted ((if is_True then the_Yes else the_No),
-                              common_Type (the_Yes.its_Type, the_No.its_Type));
+                              (if         is_Cpp
+                                 and then the_Yes.its_Type = the_No.its_Type
+                               then the_Yes.its_Type
+                               else common_Type (the_Yes.its_Type, the_No.its_Type)));
          end;
       end Conditional;
 
