@@ -14,6 +14,10 @@ with
      parser_forms.Plain_member,
      parser_forms.Member_twice,
      parser_forms.Selector,
+     parser_forms.No_function,
+     parser_forms.A_function,
+     parser_forms.A_const_function,
+     parser_forms.A_volatile_one,
 
      swig.Pointers,
      interfaces.C,
@@ -123,6 +127,19 @@ begin
       Selected.after := 3;
       check (Selector.Item'Size = 128         and Selected.after'Position = 8,           "and one which is a member has its place");
    end a_Pointer_to_a_Pointer_to_a_Member;
+
+
+   the_Type_of_a_constant_Function :
+   declare
+      No       : No_function.Item;
+      A        : A_function.Item;
+      Const    : A_const_function.Item;
+      Volatile : A_volatile_one.Item;
+   begin
+      check (No_function.which (No) = 1   and A_function.which (A) = 2,                  "the type of a function chooses a specialisation");
+      check (A_const_function.which (Const) = 3,                                         "that of a constant one chooses another");
+      check (A_volatile_one.which (Volatile) = 4,                                        "and that of a volatile one a third");
+   end the_Type_of_a_constant_Function;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

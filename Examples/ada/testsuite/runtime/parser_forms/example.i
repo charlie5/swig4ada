@@ -19,3 +19,7 @@ Base  make_base () { Base b = { 5 };  return b; }
 %template (Shifted_123)   Shifted<1, 2, 3>;
 %template (Plain_member)  Requirement<int Point::*>;
 %template (Member_twice)  Requirement<int Point::**>;
+%template (No_function)        Function_kind<int>;
+%template (A_function)         Function_kind<int (int)>;
+%template (A_const_function)   Function_kind<int (int) const>;
+%template (A_volatile_one)     Function_kind<double (char) volatile>;

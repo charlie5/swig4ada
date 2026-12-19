@@ -622,6 +622,19 @@ String *SwigType_str(const SwigType *s, const_String_or_char_ptr id) {
   elements = SwigType_split(s);
   nelements = Len(elements);
 
+  /* swig4ada: the type of a member function, 'int (int) const' as an argument of a template, has its qualifiers after its
+     parameters. Upstream has them so for a pointer to a member alone, and wrote 'const int (int)'. */
+  if (!id) {
+    int ref = nelements > 2 && (SwigType_isreference(Getitem(elements, 0)) || SwigType_isrvalue_reference(Getitem(elements, 0)));
+    if (nelements > ref + 1 && SwigType_isqualifier(Getitem(elements, ref)) && SwigType_isfunction(Getitem(elements, ref + 1))) {
+      SwigType *function = Copy(s);
+      member_function_qualifiers = SwigType_pop_function_qualifiers(function);
+      Delete(function);
+      for (; ref >= 0; ref--, nelements--)
+        Delitem(elements, 0);
+    }
+  }
+
   if (nelements > 0) {
     element = Getitem(elements, 0);
   }

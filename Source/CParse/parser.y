@@ -8570,6 +8570,15 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET {
 		    $$.parms = $parms;
 		    $$.have_parms = 1;
                   }
+                  | LPAREN parms RPAREN cv_ref_qualifier {
+		    /* swig4ada: the type of a member function, 'int (int) const'. */
+		    $$ = default_decl;
+                    $$.type = NewStringEmpty();
+                    SwigType_add_function($$.type,$parms);
+		    SwigType_push($$.type, $cv_ref_qualifier.qualifier);
+		    $$.parms = $parms;
+		    $$.have_parms = 1;
+                  }
                   ;
 
 

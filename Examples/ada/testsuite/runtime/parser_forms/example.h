@@ -86,6 +86,14 @@ inline int  through (int Point::**member, Point *point)  { return point->**membe
 struct Selector { int Point::**member;  int after; };
 
 
+/* The type of a function which is constant, as an argument of a template. */
+
+template <class T>                  struct Function_kind                  { int which () { return 1; } };
+template <class R, class A>         struct Function_kind<R (A)>           { int which () { return 2; } };
+template <class R, class A>         struct Function_kind<R (A) const>     { int which () { return 3; } };
+template <class R, class A>         struct Function_kind<R (A) volatile>  { int which () { return 4; } };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }
