@@ -1393,9 +1393,25 @@ A pointer to a type which the interface does not show at all (<tt>typedef FILE
 *stream;</tt>, with no declaration of <tt>FILE</tt>) is an address.
 A function which takes or returns such a structure itself, and not a pointer to it, is
 left out, with warning 861: its size is not known.
-(Where the interface file declares the structure, <tt>struct engine;</tt>, such a function is
-bound, with an address in the place of the structure: that is right only where the type is
-in truth a pointer, which an interface file may declare so to have a handle of it.)
+So is one which returns a class that a header declares and the interface does not define
+(<tt>class UniqueFD;</tt> and <tt>UniqueFD dup () const;</tt>); a virtual one keeps its place.
+To have it bound, show the tool the definition of the class, or say what the wrapper
+returns by a typemap, here the address of an object which the program is to delete:
+</p>
+
+<div class="code">
+<pre>
+%typemap (ctype) UniqueFD "UniqueFD *"
+%typemap (out)   UniqueFD %{ $result = new UniqueFD ((const UniqueFD &amp;) $1); %}
+</pre>
+</div>
+
+<p>
+(Where the interface file itself declares the structure, <tt>struct engine;</tt>, a function
+which takes or returns one is bound, with an address in the place of the structure. A result
+is right only where the type is in truth a pointer, which an interface file may declare so to
+have a handle of it. A parameter takes the address of an object: for such a handle, that of a
+variable which holds it.)
 A class of C++ with no members is a null record of one byte, as C++ gives it, so that a
 member of its type takes the place which it takes in C++.
 </p>
