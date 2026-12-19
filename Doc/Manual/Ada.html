@@ -210,7 +210,9 @@ default argument or another value, a
 <tt>decltype</tt> of any expression, a raw string literal which holds a quote, a partial
 specialisation of a template which has a pack, a pack which is expanded within an expression
 (<tt>Sum&lt;(N + 1)...&gt;</tt>, <tt>sizeof... (N)</tt>), a storage class after a type
-(<tt>const unsigned static int</tt>) and <tt>asm ("label")</tt>.
+(<tt>const unsigned static int</tt>), <tt>asm ("label")</tt>, a name in round brackets
+(<tt>static int (max) ()</tt>), an explicit instantiation of any function, and a pack of
+<tt>auto</tt> (<tt>template &lt;auto... A&gt;</tt>).
 What has no counterpart in Ada, or a type which cannot be deduced (<tt>decltype (auto)</tt>),
 is left out with warning 861, and what follows it is bound.
 A specialisation of a template which has fewer arguments than the template, as where the header
@@ -218,6 +220,8 @@ which gives their defaults is not read, is left out with warning 317.
 The expansion of a macro is that of a compiler, where an argument holds the name of a
 parameter (<tt>#define SUM(a, b) ((a) + (b))</tt>, <tt>SUM (b, 1)</tt>) and where a macro
 expands to the name of another which is then called.
+A message names the line of the header which it is about, where a call of a macro goes on over
+lines ahead of it, too.
 </p>
 
 <H3><a name="Ada_commandline">41.2.2 Command line options</a></H3>
@@ -2372,6 +2376,11 @@ Two which C++ tells apart by a <tt>bool</tt> and an <tt>unsigned char</tt> are o
 in Ada, where a <tt>bool</tt> is a subtype of the unsigned character of C: the later is
 left out with warning 861, whether they are functions of a class or of none.
 Default arguments give one function for each number of arguments.
+One whose call C++ would find ambiguous is left out, as the wrapper could not make it: with
+<tt>f (const A *a = 0)</tt> beside <tt>f (const B *b = 0)</tt> each is bound with its
+argument, and there is no <tt>f</tt> with none; and of <tt>g (int a)</tt> beside
+<tt>g (int a, int b = 0)</tt> the first is left out with warning 861, as no call in C++
+means it.
 Of a virtual function with a default argument, the function of all its arguments is the
 one which dispatches and may be overridden; the others call it.
 A virtual function which is not bound (one which the interface file ignores, say, an
