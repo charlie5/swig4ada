@@ -941,16 +941,10 @@ is
    begin
       is_Bound := True;
 
-      declare
-         the_Value : c_Expressions.a_Value;
       begin
-         the_Address                    := Address_of (Self, the_Text);
+         the_Address                    := Address_of (Self, the_Text, noted_as => plain_Name (the_Node));
          is_Known                       := True;
          new_c_Constant.is_null_Pointer := the_Address = gmp.discrete.to_Integer (0);
-
-         the_Value               := c_Expressions.to_Value (the_Address, of_Type => c_Expressions.an_unsigned_long);
-         the_Value.is_an_Address := True;
-         note_the_Value (Self, plain_Name (the_Node), the_Value);     -- For a later constant whose value names this one.
       exception
          when Constraint_Error =>     -- The evaluator raises for whatever it cannot work out.
             null;

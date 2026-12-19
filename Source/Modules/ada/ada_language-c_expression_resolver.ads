@@ -68,11 +68,13 @@ is
    -- is -1, and 'void f (unsigned char c = 300);' has a default of 44). 'Constraint_Error' is raised where it is
    -- not worked out, or where the type is no standard number.
 
-   function Address_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer;
+   function Address_of (Self : access Item;   the_Expression : in String;
+                                              noted_as       : in String := "") return gmp.discrete.Integer;
    --
    -- The address which the value of a pointer is ('nullptr', '(int *) 0', '(handle_t) -1'), as a number: 0 is the null
    -- pointer. 'Constraint_Error' is raised where it is not worked out (the name of a variable, a call, arithmetic on an
-   -- address).
+   -- address). Where 'noted_as' is given, the address is kept by that name, as 'note_the_Value' keeps a value, for a later
+   -- pointer whose value names this one.
 
    function integer_Value_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer;
    --

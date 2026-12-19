@@ -1544,23 +1544,28 @@ is
                new_Variable.is_empty_String := Attribute (the_Node, "stringval") = "";
 
             --  A constant pointer which is null ('const int *const MyIntegerPtr = nullptr;'), which has no symbol in C++, is
-            --  the null of its Ada type (2026-11-27; it was left out). One to a 'char' is not, as such a constant is a
-            --  string. A typedef of a pointer, of a function among them ('const Fn NoFn = nullptr;'), is a pointer once the
-            --  core has resolved it. The variable says that it is null, and has no text for a value: how null is written is
-            --  for its Ada type to say ('null_of' of the source generator; until 2026-11-27 the value was the text "null",
-            --  which is not the null of a 'void*', an address).
+            --  the null of its Ada type (2026-11-27; it was left out). A typedef of a pointer, of a function among them
+            --  ('const Fn NoFn = nullptr;'), is a pointer once the core has resolved it. The variable says that it is null,
+            --  and has no text for a value: how null is written is for its Ada type to say ('null_of' of the source
+            --  generator; until 2026-11-27 the value was the text "null", which is not the null of a 'void*', an address).
+            --
+            --  Whether the value is null, the evaluator says. (Until 2026-12-20 it was one of four texts, so that one which a
+            --  cast makes, '(int *) 0', or which names another null constant, was left out; and so was each to a 'char',
+            --  'const char* const none = nullptr;', as such a constant was taken to be a string.)
             --
             elsif      is_Constant
               and then (   is_Pointer
                         or SwigType_isPointer (SwigType_typedef_resolve_all (the_swig_Type)) /= 0)
               and then has_no_Symbol
+              and then value_Text /= ""
               and then new_Variable.array_Bounds.is_Empty
-              and then ada.Strings.fixed.Trim (value_Text, ada.Strings.Both) in "0" | "NULL" | "nullptr" | "0L"
-              and then to_String (new_Variable.my_Type.Name) not in "char*" | "char const*"
-              and then +doh_Item (SwigType_typedef_resolve_all (the_swig_Type)) not in "p.char" | "p.q(const).char"
-                                                                                     | "q(const).p.char" | "q(const).p.q(const).char"
             then
-               new_Variable.is_null_Pointer := True;
+               begin
+                  new_Variable.is_null_Pointer := Address_of (Self, value_Text, noted_as => plain_Name (the_Node)) = gmp.discrete.to_Integer (0);
+               exception
+                  when Constraint_Error =>
+                     null;     -- The value is not worked out ('&the_point', 'getenv ("HOME")').
+               end;
 
             --  An array of constants with a value, which has no symbol ('const int arr4 [2] = {10, 20};', and a string,
             --  'const char name [8] = "FIX.a.a";'), is given its value where each element is worked out (see

@@ -599,7 +599,8 @@ is
    end Value_of;
 
 
-   function Address_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer
+   function Address_of (Self : access Item;   the_Expression : in String;
+                                              noted_as       : in String := "") return gmp.discrete.Integer
    is
       Unused    : Boolean;
       the_Value : constant c_Expressions.a_Value := evaluated (Self, the_Expression, stand_In     => False,
@@ -609,6 +610,17 @@ is
       if not c_Expressions.is_Integer (the_Value)
       then
          raise Constraint_Error with "'" & the_Expression & "' is no address.";
+      end if;
+
+      if noted_as /= ""
+      then
+         declare
+            the_Address : c_Expressions.a_Value := c_Expressions.to_Value (the_Value.Whole,
+                                                                           of_Type => c_Expressions.an_unsigned_long);
+         begin
+            the_Address.is_an_Address := True;     -- A null pointer is written as a number ('0').
+            note_the_Value (Self, noted_as, the_Address);
+         end;
       end if;
 
       return the_Value.Whole;
