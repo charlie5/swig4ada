@@ -426,11 +426,21 @@ is
    --  of Bullet's 'btAlignedAllocator<btCollisionObject*, 16>'), is an address, as a 'void*' is: only 'char' has a
    --  third level of its own. (Until 2026-11-25 such a type was not known, and what used it was left out.)
    --
+   --  An array whose elements are pointers of two levels or more ('int **rows [2]', which is 'a.p.p.int' here, its bounds
+   --  being kept with what is declared) is of the third level too, as an array is where it is a parameter: it is an array
+   --  of addresses. (Until 2026-12-19 it was not known: a member which was one was left out, so that C++ alone made its
+   --  class, and a variable was not bound.)
+   --
    is
-      Resolved : constant String  := without_all_Qualifiers (+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (swig_Type))));
-      Levels   :          Natural := 0;
-      Place    :          Positive := Resolved'First;
-      the_Type :          c_Type.view;
+      is_an_Array : constant Boolean :=          the_Name'Length > 2
+                                        and then the_Name (the_Name'First .. the_Name'First + 1) = "a.";
+      the_Pointer : constant String  := (if is_an_Array then the_Name (the_Name'First + 2 .. the_Name'Last)
+                                                        else the_Name);
+      Resolved    : constant String  := without_all_Qualifiers (+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Pointer)))));
+      Address     : constant String  := (if is_an_Array then "a.p.void" else "p.void");
+      Levels      :          Natural := (if is_an_Array then 1          else 0);
+      Place       :          Positive := Resolved'First;
+      the_Type    :          c_Type.view;
    begin
       while      Place + 1 <= Resolved'Last
         and then Resolved (Place)     in 'p' | 'r' | 'z'
@@ -441,9 +451,9 @@ is
       end loop;
 
       if         Levels >= 3
-        and then Self.swig_type_Map_of_c_type.contains (+"p.void")
+        and then Self.swig_type_Map_of_c_type.contains (+Address)
       then
-         the_Type := Self.swig_type_Map_of_c_type.Element (+"p.void");
+         the_Type := Self.swig_type_Map_of_c_type.Element (+Address);
          enter (+String'(+swig_Type), the_Type);     -- For a later step, as above.
          return the_Type;
       end if;
