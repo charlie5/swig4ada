@@ -18,6 +18,7 @@ with
      constants.Xc_point,
      constants.Ca_point,
      constants.Ca_holder,
+     constants.Vn_holder,
      constants.Pointers,
 
      Seers,
@@ -995,6 +996,36 @@ begin
              and ca_item (11) = 50,                                   "one which is 'auto' alone is a variable of its own type, and a copy of a constant is no constant");
       check (ca_after = 12 and ca_after = ca_item (13),               "and what follows one whose type is not deduced is read");
    end variables_which_are_auto;
+
+   constants_which_are_volatile :
+   declare
+      use type constants.Vn_tint,
+               swig.void_ptr;
+   begin
+      check (    vn_ticks = 5 and vn_place (0) = vn_ticks'Address
+             and vn_ratio = 2.5 and vn_place (1) = vn_ratio'Address,  "a number which is volatile is read from the object itself");
+      check (    int (vn_reg) = 6 and vn_place (2) = vn_reg'Address
+             and vn_fixed     = 7 and vn_place (3) = vn_fixed'Address
+             and vn_shared    = 8 and vn_place (4) = vn_shared'Address,
+                                                                      "and so is one of a typedef, one which is 'constexpr', and one which is 'inline'");
+      check (    interfaces.C.char'Pos (vn_letter) = 118 and vn_place (5) = vn_letter'Address
+             and vn_shade = constants.vn_blue            and vn_place (6) = vn_shade'Address,
+                                                                      "and a character, and a literal of an enumeration");
+      check (    String'(interfaces.C.Strings.Value (vn_name)) = "volatile"
+             and vn_place (7) = vn_name'Address,                      "and a text");
+      check (vn_depth = 9 and vn_place (8) = vn_depth'Address,        "and one of a namespace");
+      check (    Vn_holder.vn_most = 10 and vn_place (9)  = Vn_holder.vn_most'Address
+             and Vn_holder.vn_is_on = 1
+                                        and vn_place (10) = Vn_holder.vn_is_on'Address
+             and Vn_holder.vn_steps (1) = 12
+                                        and vn_place (11) = Vn_holder.vn_steps'Address,
+                                                                      "and static members");
+      vn_held_int := 15;
+      check (    vn_size_of_short = 2 and vn_place (12) = vn_size_of_short'Address
+             and vn_held_int = 15     and vn_place (13) = vn_held_int'Address,
+                                                                      "and an instance of a variable template, one which is no constant too");
+      check (vn_own = 13 and vn_next = 6,                             "one which is 'static' has its value, and one which names another has it from C++");
+   end constants_which_are_volatile;
 
    finish;
 end Tester;

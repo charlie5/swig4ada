@@ -1269,3 +1269,55 @@ inline int ca_item (int which)
     default: return ca_after;
   }
 }
+
+
+/* A constant of C++ which is volatile has a symbol, and what is read of it may change, so it is read by that. (Until
+   2026-12-19 a number, a character, a literal of an enumeration and a text were each given the value which is written
+   here, and the object was never read.) */
+
+enum Vn_tint { vn_red, vn_blue };
+typedef volatile int vn_reg_t;
+
+const volatile int            vn_ticks    = 5;
+volatile const double         vn_ratio    = 2.5;
+const vn_reg_t                vn_reg      = 6;
+constexpr volatile int        vn_fixed    = 7;
+inline const volatile int     vn_shared   = 8;
+const volatile char           vn_letter   = 'v';
+const volatile Vn_tint        vn_shade    = vn_blue;
+const char *const volatile    vn_name     = "volatile";
+namespace vn_space { const volatile int vn_depth = 9; }
+
+struct Vn_holder
+{
+  static constexpr volatile int       vn_most      = 10;
+  static inline const volatile bool   vn_is_on     = true;
+  static constexpr volatile int       vn_steps [2] = {11, 12};
+};
+
+template <class T> constexpr volatile int   vn_size = sizeof (T);      /* An instance of which has a symbol with its arguments, */
+template <class T> T                        vn_held = T (14);          /* as has one which is no constant. */
+
+static const volatile int     vn_own      = 13;              /* Which has no symbol, so it has its value. */
+const int                     vn_next     = vn_ticks + 1;    /* Which is worked out as C++ reads the other. */
+
+inline const void* vn_place (int which)
+{
+  switch (which)
+  {
+    case 0:  return const_cast <int *>    (&vn_ticks);
+    case 1:  return const_cast <double *> (&vn_ratio);
+    case 2:  return const_cast <int *>    (&vn_reg);
+    case 3:  return const_cast <int *>    (&vn_fixed);
+    case 4:  return const_cast <int *>    (&vn_shared);
+    case 5:  return const_cast <char *>   (&vn_letter);
+    case 6:  return const_cast <Vn_tint*> (&vn_shade);
+    case 7:  return const_cast <const char **> (&vn_name);
+    case 8:  return const_cast <int *>    (&vn_space::vn_depth);
+    case 9:  return const_cast <int *>    (&Vn_holder::vn_most);
+    case 10: return const_cast <bool *>   (&Vn_holder::vn_is_on);
+    case 11: return const_cast <int *>    (&Vn_holder::vn_steps [0]);
+    case 12: return const_cast <int *>    (&vn_size <short>);
+    default: return &vn_held <int>;
+  }
+}

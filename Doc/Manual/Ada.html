@@ -876,6 +876,9 @@ So is a constant which is <tt>inline</tt> and whose value is not worked out
 is neither <tt>inline</tt> nor <tt>extern</tt> has not.
 The braces of an <tt>extern "C"</tt> make no difference to a constant: one within them has
 its value, or is left out, as it is outside them.
+A constant which is <tt>volatile</tt> (<tt>const volatile int ticks = 5;</tt>) has a symbol in C++
+as in C, and is bound as a variable is, so that each use of it reads the object. One which is
+<tt>static</tt> and in no class has its value.
 A variable which is <tt>extern "C"</tt> is imported by its name alone, whatever namespace it
 is in.
 A variable which is <tt>auto</tt>, with <tt>const</tt> beside it or not, has the type which C++

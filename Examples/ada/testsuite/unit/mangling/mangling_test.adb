@@ -77,7 +77,12 @@ is
       (+"ns::Tmpl<(ns::Thing)>",                        +"D1Ev", +"_ZN2ns4TmplINS_5ThingEED1Ev"),
       (+"ns::Tmpl<(ns::Tmpl<(int)>)>",                  +"D1Ev", +"_ZN2ns4TmplINS0_IiEEED1Ev"),
       (+"ns::Held<(int)>::count",                       +"E",    +"_ZN2ns4HeldIiE5countE"),
-      (+"ns::Held<(ns::Thing)>::count",                 +"E",    +"_ZN2ns4HeldINS_5ThingEE5countE")
+      (+"ns::Held<(ns::Thing)>::count",                 +"E",    +"_ZN2ns4HeldINS_5ThingEE5countE"),
+      (+"held<(int)>",                                  +"E",    +"_Z4heldIiE"),                 -- An instance of a variable template, in no namespace.
+      (+"held<(p.Shape)>",                              +"E",    +"_Z4heldIP5ShapeE"),
+      (+"held<(int,3)>",                                +"E",    +"_Z4heldIiLi3EE"),
+      (+"held<(geometry::Thing)>",                      +"E",    +"_Z4heldIN8geometry5ThingEE"),
+      (+"ns::held<(int)>",                              +"E",    +"_ZN2ns4heldIiEE")
         ];
 
    --  Names whose symbol is not made, for which nothing must be given: a wrong symbol would fail only when the program is linked.
