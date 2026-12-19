@@ -71,35 +71,6 @@ is
 
 
 
-   function pointed_Class (of_an_Array : in ada_Type.view) return ada_Type.view
-   --
-   --  The class which the elements of an array type point to, where the array is of pointers to a class
-   --  ('btDbvtNode* childs[2]'), and null otherwise.
-   --
-   is
-   begin
-      if         of_an_Array /= null
-        and then of_an_Array.all in ada_Type.composite.an_array.item'Class
-      then
-         declare
-            the_Element : constant ada_Type.view := ada_Type.composite.an_array.view (of_an_Array).element_Type;
-         begin
-            if         the_Element /= null
-              and then the_Element.resolved_Type /= null
-              and then the_Element.resolved_Type.all in ada_Type.elementary.an_access.to_Type.item'Class
-              and then ada_Type.elementary.an_access.to_Type.view (the_Element.resolved_Type).accessed_Type /= null
-              and then ada_Type.elementary.an_access.to_Type.view (the_Element.resolved_Type).accessed_Type.all in ada_Type.composite.a_record.item'Class
-            then
-               return ada_Type.elementary.an_access.to_Type.view (the_Element.resolved_Type).accessed_Type;
-            end if;
-         end;
-      end if;
-
-      return null;
-   end pointed_Class;
-
-
-
    subtype Access_to_Type_view  is ada_Type.elementary.an_access.to_type.view;
    subtype Access_to_Type_class is ada_Type.elementary.an_access.to_type.item'Class;
 
@@ -108,6 +79,77 @@ is
 
    subtype a_Record_view        is ada_Type.composite.a_record.view;
    subtype a_Record_class       is ada_Type.composite.a_record.item'Class;
+
+
+   type array_Parts is
+      record
+         Bounds    : ada_Variable.array_bounds_Vectors.Vector;     -- The upper bound of each dimension, -1 for one of no length.
+         Class     : ada_Type.view;                                -- What the elements point to, where that is a class, and else null.
+         is_Direct : Boolean := False;                             -- Each element points to an object of the class, and not to a pointer to one.
+      end record;
+
+   function Parts_of (the_Type   : in ada_Type.view;
+                      the_Bounds : in ada_Variable.array_bounds_Vectors.Vector) return array_Parts
+   --
+   --  What an array of pointers is made of, where a member is one, whatever typedefs and dimensions it is written with:
+   --  of 'Node* kids [2];', of 'typedef Node* kids_t [2];  kids_t kids;', and of 'kids_t kids [3];', which has the bounds
+   --  of the member and then those of its type. The bounds are those which the member itself states. The class is null
+   --  where the type is no array, or is one whose elements lead to no class by their pointers.
+   --
+   is
+      function resolved (Self : in ada_Type.view) return ada_Type.view
+      is (if Self = null or else Self.resolved_Type = null then Self else Self.resolved_Type);
+
+      the_Parts   : array_Parts;
+      Here        : ada_Type.view := resolved (the_Type);
+      are_Stated  : Boolean       := not the_Bounds.is_Empty;
+      is_an_Array : Boolean       := False;
+      Depth       : Natural       := 0;
+   begin
+      the_Parts.Bounds := the_Bounds;
+
+      while     Here /= null
+        and then Here.all in an_Array_class
+      loop
+         if are_Stated
+         then
+            are_Stated := False;     -- Those of the member are the bounds of this one, whose type has none.
+         else
+            for Bound of an_Array_view (Here).array_Dimensions_upper_Bound
+            loop
+               the_Parts.Bounds.append (Bound);
+            end loop;
+         end if;
+
+         is_an_Array := True;
+         Here        := resolved (an_Array_view (Here).element_Type);
+      end loop;
+
+      if not is_an_Array
+      then
+         return the_Parts;
+      end if;
+
+      while      Here /= null
+        and then Depth < 16
+        and then (        Here.all in Access_to_Type_class
+                  or else (Depth > 0 and then Here.all in an_Array_class))     -- A pointer to an array of them.
+      loop
+         Depth := Depth + 1;
+         Here  := resolved (if Here.all in an_Array_class then an_Array_view       (Here).element_Type
+                                                          else Access_to_Type_view (Here).accessed_Type);
+      end loop;
+
+      if         Depth > 0
+        and then Here /= null
+        and then Here.all in a_Record_class
+      then
+         the_Parts.Class     := Here;
+         the_Parts.is_Direct := Depth = 1;
+      end if;
+
+      return the_Parts;
+   end Parts_of;
 
    subtype ic_Pointer_view      is ada_Type.elementary.an_access.to_type.interfaces_c_pointer.view;
    subtype ic_Pointer_class     is ada_Type.elementary.an_access.to_type.interfaces_c_pointer.Item'Class;
@@ -479,6 +521,53 @@ is
        and then the_Type.resolved_Type /= null
        and then the_Type.resolved_Type.all in an_Array_class
        and then an_Array_view (the_Type.resolved_Type).is_Unconstrained);
+
+
+
+   function is_made_of (the_Type : in ada_Type.view;   the_Record : in ada_Type.view) return Boolean
+   --
+   --  True for an array of the record, a pointer to it, and whatever array, pointer or subtype is made of one of those:
+   --  each can only be declared after the record. (Where the record is null: for whatever is made of any pointer type
+   --  that is an instance of 'interfaces.C.Pointers'.)
+   --
+   is
+      Here : ada_Type.view := the_Type;
+   begin
+      for Depth in 1 .. 32
+      loop
+         if Here = null
+         then
+            return False;
+
+         elsif Here.all in ic_Pointer_class
+         then
+            if the_Record = null
+            then
+               return True;
+            end if;
+
+            Here := ic_Pointer_view (Here).accessed_Type;
+
+         elsif Here.all in subType_class
+         then
+            Here := subType_view (Here).base_Type;
+
+         elsif Here.all in an_Array_class
+         then
+            Here := an_Array_view (Here).element_Type;
+         else
+            return False;
+         end if;
+
+         if         the_Record /= null
+           and then Here = the_Record
+         then
+            return True;
+         end if;
+      end loop;
+
+      return False;
+   end is_made_of;
 
 
 
@@ -936,51 +1025,60 @@ is
                      --  An array of pointers to a class of a package which this one has a limited view of (a package which
                      --  leads back here: 'btDbvtNode* childs[2]', in the union of 'btDbvtNode' which it holds) cannot be of
                      --  the array type of that package. It has a type of its own, of anonymous access types, declared ahead
-                     --  of the record (2026-11-25; until then the two specs each needed the other).
+                     --  of the record (2026-11-25; until then the two specs each needed the other). One of pointers to
+                     --  pointers to such a class is of addresses, as Ada has no anonymous access to an access.
                      --
-                     if         Natural (Length (the_Component.array_Bounds)) = 1
-                       and then pointed_Class (the_Component.my_Type) /= null
-                       and then ada_Package.view (pointed_Class (the_Component.my_Type).declaration_Package) /= ada_Package.view (Self.declaration_Package)
-                       and then Self.declaration_Package.Context.limited_Withs (ada_Package.view (pointed_Class (the_Component.my_Type).declaration_Package))
-                     then
-                        declare
-                           the_Class : constant ada_Type.view := pointed_Class (the_Component.my_Type);
-                        begin
-                           type_Name     := own_array_Name (the_Component.Name);
-                           type_Modifier := to_unbounded_String ("aliased");
-
-                           insert (the_Source,
-                                   record_Start,
-                                     NL & "   type " & to_String (type_Name) & " is array (interfaces.C.size_t range "
-                                   & Range_of (the_Component.array_Bounds.first_Element) & ") of access "
-                                   & to_String (the_Class.qualified_Name)
-                                   & (if ada_Type.composite.a_record.view (the_Class).is_tagged_Type then "'Class" else "") & ";"
-                                   & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
-
-                           multi_dimensional := True;     -- Its bounds are those of its type.
-                        end;
-
                      --  Likewise an array of pointers to the class itself ('btDbvntNode* childs[2]', in 'btDbvntNode'), whose
                      --  array type of pointers follows the record: an array of addresses, as a pointer to a later type of
                      --  the package is. So is one of no length, which a structure ends with ('Flex* more [];'; until
                      --  2026-11-27 that one was of the pointer array of the class, which is not yet declared).
                      --
-                     elsif      Natural (Length (the_Component.array_Bounds)) = 1
-                       and then pointed_Class (the_Component.my_Type) = ada_Type.view (Self)
-                     then
-                        type_Name     := own_array_Name (the_Component.Name);
-                        type_Modifier := to_unbounded_String ("aliased");
+                     --  So it is however the array is written: with a typedef ('typedef struct own *owns_t [2];'), or a
+                     --  typedef of that, and with any number of dimensions (see 'Parts_of'). (Until 2026-12-19 only one of
+                     --  a single dimension which the member itself states was, and the spec of any other did not compile.)
+                     --
+                     declare
+                        the_Parts      : constant array_Parts := Parts_of (the_Component.my_Type, the_Component.array_Bounds);
+                        the_Ranges     : unbounded_String;
+                        element_Source : unbounded_String;
+                     begin
+                        if the_Parts.Class = ada_Type.view (Self)
+                        then
+                           element_Source := +"system.Address";
 
-                        insert (the_Source,
-                                record_Start,
-                                  NL & "   type " & to_String (type_Name) & " is array (interfaces.C.size_t range "
-                                & Range_of (the_Component.array_Bounds.first_Element) & ") of system.Address;"
-                                & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
+                        elsif      the_Parts.Class /= null
+                          and then ada_Package.view (the_Parts.Class.declaration_Package) /= ada_Package.view (Self.declaration_Package)
+                          and then Self.declaration_Package.Context.limited_Withs (ada_Package.view (the_Parts.Class.declaration_Package))
+                        then
+                           element_Source := (if the_Parts.is_Direct
+                                              then   "access " & the_Parts.Class.qualified_Name
+                                                   & (if a_Record_view (the_Parts.Class).is_tagged_Type then "'Class" else "")
+                                              else +"system.Address");
+                        end if;
 
-                        multi_dimensional := True;
-                     end if;
+                        if element_Source /= ""
+                        then
+                           for Bound of the_Parts.Bounds
+                           loop
+                              append (the_Ranges,   (if the_Ranges = "" then "" else ", ")
+                                                  & "interfaces.C.size_t range " & Range_of (Bound));
+                           end loop;
 
-                     if Natural (Length (the_Component.array_Bounds)) > 1
+                           type_Name     := own_array_Name (the_Component.Name);
+                           type_Modifier := to_unbounded_String ("aliased");
+
+                           insert (the_Source,
+                                   record_Start,
+                                     NL & "   type " & to_String (type_Name) & " is array (" & to_String (the_Ranges) & ") of "
+                                   & to_String (element_Source) & ";"
+                                   & NL & "   pragma Convention (C, " & to_String (type_Name) & ");" & NL);
+
+                           multi_dimensional := True;     -- Its bounds are those of its type.
+                        end if;
+                     end;
+
+                     if         not multi_dimensional     -- Else it has a type of its own already.
+                       and then Natural (Length (the_Component.array_Bounds)) > 1
                      then   -- An array of more than one dimension has a type of its own, declared ahead of the record.
                         if         the_Component.my_Type.all in ada_Type.composite.an_array.item'Class
                           and then (for all Bound of the_Component.array_Bounds => Bound >= 0)
@@ -2773,17 +2871,9 @@ is
             the_Type := Element (Cursor);
 
             if         the_Package.models_a_constructed_cpp_Class
-              and then (
-                        the_Type.all in ic_Pointer_Class
-
-                        or else (         the_Type.all in ada_Type.a_subType.item'Class
-                                 and then ada_type.a_subType.view (the_Type).base_Type.all in ic_Pointer_Class)
-
-                        or else (         the_Type.all                              in an_array_class
-                                 and then an_array_view (the_Type).element_Type.all in ada_Type.a_subType.item'Class
-                                 and then ada_type.a_subType.view (an_array_view (the_Type).element_Type).base_Type.all in ic_Pointer_Class)
-                       )
-            then
+              and then is_made_of (the_Type, the_Record => null)     -- Of a pointer, at any depth. (Until 2026-12-19 an array of
+            then                                                       -- arrays of pointers was not seen to be, and was written
+                                                                       -- ahead of its element: 'typedef Node *kids_t [2];'.)
                ic_pointer_Types.append (the_Type);
             else
                main_Types.append (the_Type);
@@ -2944,15 +3034,30 @@ is
                   with_of_system_Required := True;
                end if;
 
-               --  (The record of a type extension which is of the size of its class has bytes for what the class
-               --  adds, and names the type of no member: 'is_Fitted'.)
+               --  An array of pointers to the record itself is one of addresses, as is one of pointers to pointers to a
+               --  class whose package leads back here (see 'ada_Record_private_declaration_Text'). (The record of a type
+               --  extension which is of the size of its class has bytes for what the class adds, and names the type of no
+               --  member: 'is_Fitted'.)
                --
                if         the_Type.all in ada_Type.composite.a_Record.item'Class
                  and then not is_Fitted (a_Record_view (the_Type))
-                 and then (for some Each in 1 .. a_Record_view (the_Type).component_Count
-                           => pointed_Class (a_Record_view (the_Type).Components (Each).my_Type) = the_Type)
-               then   -- An array of pointers to the record itself is one of addresses (see 'ada_Record_private_declaration_Text').
-                  with_of_system_Required := True;
+               then
+                  for Each in 1 .. a_Record_view (the_Type).component_Count
+                  loop
+                     declare
+                        the_Component : constant access ada_Variable.item'Class := a_Record_view (the_Type).Components (Each);
+                        the_Parts     : constant array_Parts                    := Parts_of (the_Component.my_Type, the_Component.array_Bounds);
+                     begin
+                        if        the_Parts.Class = the_Type
+                          or else (         the_Parts.Class /= null
+                                   and then not the_Parts.is_Direct
+                                   and then ada_Package.view (the_Parts.Class.declaration_Package) /= ada_Package.view (the_Package)
+                                   and then leads_to_this_Package (ada_Package.view (the_Parts.Class.declaration_Package)))
+                        then
+                           with_of_system_Required := True;
+                        end if;
+                     end;
+                  end loop;
                end if;
 
                --  Likewise a pointer to a type which the package declares after the record (a pointer to the pointer of
@@ -2977,16 +3082,23 @@ is
                   declare
                      the_record_Type    : constant ada_Type.composite.a_record.view := a_Record_view (the_Type);
                      the_component_Type :          ada_Type.view;
+                     the_Parts          :          array_Parts;
                      written_Count      : constant Natural := (if is_Fitted (the_record_Type) then 0     -- Which names the type of none.
                                                                                                else the_record_Type.component_Count);
                   begin
                      for Each in 1 .. written_Count
                      loop
                         the_component_Type := the_record_Type.Components (Each).my_Type;
+                        the_Parts          := Parts_of (the_component_Type, the_record_Type.Components (Each).array_Bounds);
 
-                        if not (         the_component_Type.all in subType_class                                      -- Ignore Self referential pointer.
-                                and then                      subType_view (the_component_Type).base_Type.all           in Access_to_Type_class
-                                and then Access_to_Type_view (subType_view (the_component_Type).base_Type).accessed_Type = the_record_Type.all'Access)
+                        if the_Parts.Class = the_Type
+                        then
+                           null;     -- An array of pointers to the record itself, which is written as one of addresses: no package is
+                                     -- needed for it, though a typedef of it may be of one which needs the whole of this.
+
+                        elsif not (         the_component_Type.all in subType_class                                   -- Ignore Self referential pointer.
+                                   and then                      subType_view (the_component_Type).base_Type.all           in Access_to_Type_class
+                                   and then Access_to_Type_view (subType_view (the_component_Type).base_Type).accessed_Type = the_record_Type.all'Access)
                         then
                            if         the_component_Type.all                          in subType_class                -- Ignore Self referential pointer.
                              and then subType_view (the_component_Type).base_Type.all in Access_to_Type_class
@@ -3009,11 +3121,11 @@ is
                                  the_Context.add (the_component_Type);
                               end if;
 
-                           elsif      pointed_Class (the_component_Type) /= null
-                             and then ada_Package.view (pointed_Class (the_component_Type).declaration_Package) /= ada_Package.view (the_Package)
-                             and then leads_to_this_Package (ada_Package.view (pointed_Class (the_component_Type).declaration_Package))
+                           elsif      the_Parts.Class /= null
+                             and then ada_Package.view (the_Parts.Class.declaration_Package) /= ada_Package.view (the_Package)
+                             and then leads_to_this_Package (ada_Package.view (the_Parts.Class.declaration_Package))
                            then   -- An array of pointers to a class of a package which leads back here, which a limited view serves.
-                              the_Context.add (pointed_Class (the_component_Type),
+                              the_Context.add (the_Parts.Class,
                                                is_access => True,
                                                in_a_Ring => True);
 
@@ -3390,6 +3502,44 @@ is
                end loop primary;
             end loop;
          end sort_types_by_dependence;
+
+
+         --  Whatever is made of a record follows it: an array of it, its pointer, and an array of pointers to it, by
+         --  however many typedefs. The record names none of those, as a member which is of one is written as an address
+         --  or an access, but the sort above takes it to need each which is the type of a member. (Until 2026-12-19 a
+         --  structure of six such members followed its own array type.)
+         --
+         place_what_is_made_of_a_Record_after_it :
+         declare
+            Index : Positive := 1;
+         begin
+            while Index <= Natural (Length (main_Types))
+            loop
+               declare
+                  the_Record : constant ada_Type.view := Element (main_Types, Index);
+                  Place      :          Positive      := Index;     -- Of the record, as what is ahead of it is moved.
+               begin
+                  if the_Record.all in a_Record_class
+                  then
+                     for Earlier in reverse 1 .. Index - 1
+                     loop
+                        declare
+                           the_Type : constant ada_Type.view := Element (main_Types, Earlier);
+                        begin
+                           if is_made_of (the_Type, the_Record)
+                           then
+                              delete (main_Types, Earlier);
+                              insert (main_Types, Before => Place, new_Item => the_Type);     -- Just after the record, which is now at 'Place - 1'.
+                              Place := Place - 1;
+                           end if;
+                        end;
+                     end loop;
+                  end if;
+               end;
+
+               Index := Index + 1;
+            end loop;
+         end place_what_is_made_of_a_Record_after_it;
 
 
          --  An array follows its element type. The sort above swaps a pair of types once at most, so a chain of three
