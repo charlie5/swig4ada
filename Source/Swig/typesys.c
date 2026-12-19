@@ -156,6 +156,7 @@ static Hash *scopes = 0;           /* Hash table containing fully qualified scop
 /* Performance optimization */
 #define SWIG_TYPEDEF_RESOLVE_CACHE
 static Hash *typedef_resolve_cache = 0;
+static Hash *no_typedef_cache = 0;     /* swig4ada: what is no typedef, with the scope which was found of it. */
 static Hash *typedef_all_cache = 0;
 static Hash *typedef_qualified_cache = 0;
 
@@ -181,6 +182,7 @@ int Swig_value_wrapper_mode(int mode) {
 
 static void flush_cache(void) {
   typedef_resolve_cache = 0;
+  no_typedef_cache = 0;
   typedef_all_cache = 0;
   typedef_qualified_cache = 0;
 }
@@ -736,6 +738,16 @@ SwigType *SwigType_typedef_resolve(const SwigType *t) {
     resolved_scope = Getmeta(r, "scope");
     return Copy(r);
   }
+  /* swig4ada: the argument of an instance was asked of twice, and each of its own in turn: a chain of aliases ('using B = W<A>;
+     using C = W<B>;') took twice the time for each link more. */
+  if (!no_typedef_cache) {
+    no_typedef_cache = NewHash();
+  }
+  r = Getattr(no_typedef_cache, t);
+  if (r) {
+    resolved_scope = Getmeta(r, "scope");
+    return 0;
+  }
 #endif
 
   base = SwigType_base(t);
@@ -1029,6 +1041,11 @@ return_result:
       r1 = Copy(r);
       Delete(r);
       r = r1;
+    } else {     /* swig4ada */
+      String *none = NewStringEmpty();
+      Setattr(no_typedef_cache, key, none);
+      Setmeta(none, "scope", resolved_scope);
+      Delete(none);
     }
     Delete(key);
   }

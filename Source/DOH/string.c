@@ -201,6 +201,14 @@ static int String_hash(DOH *so) {
     for (i = len - (mlen << 2); i; --i) {
       h = h + (h << 5) + *(c++);
     }
+    if (s->len > 50) {
+      /* swig4ada: the end of a long name, and its length, as well. The names of the instances of one template begin alike, and some
+       * thousand of them ('boost::mpl::vector<(...)>') were in one chain, each compared with the others from its first character. */
+      for (i = s->len - 50 > 50 ? 50 : s->len - 50, c = s->str + s->len - i; i; --i) {
+        h = h + (h << 5) + *(c++);
+      }
+      h = h + (h << 5) + (unsigned int)s->len;
+    }
     h &= 0x7fffffff;
     s->hashkey = (int)h;
     return h;

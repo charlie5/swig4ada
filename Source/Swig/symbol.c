@@ -1480,21 +1480,27 @@ static Symtab *symbol_scope_sought(const String *qualifier, Symtab *symtab) {
  * of aliases ('using B = typename A::type; using C = T<B>; using D = typename C::type;') asks for the scope of the one before
  * it several times, and that one again for the one before: the time grew twelvefold a link, so that a dozen had no end. A scope
  * which is asked for while it is sought is none. What is found while a class looks in its bases is not kept, as that class is
- * passed over until then. */
+ * passed over until then. One which is none only as another was still being sought is marked as "cut", for what keeps its answers
+ * for longer ('keep_answer'). */
+static int scopes_cut_short = 0;
+
 static Symtab *symbol_scope_lookup(const String *qualifier, Symtab *symtab) {
   static Hash *found = 0;
   static int depth = 0;
   String *key = NewStringf("%p %s", symtab, qualifier);
   DOH *known;
   Symtab *scope;
+  const int cut_short = scopes_cut_short;
   if (!depth)
     found = NewHash();
   known = Getattr(found, key);
   if (known) {
     Delete(key);
+    if (DohIsString(known) && !Equal(known, "none"))
+      scopes_cut_short++;
     return DohIsString(known) ? 0 : known;
   }
-  Setattr(found, key, "none");
+  Setattr(found, key, "sought");
   depth++;
   scope = symbol_scope_sought(qualifier, symtab);
   depth--;
@@ -1502,6 +1508,8 @@ static Symtab *symbol_scope_lookup(const String *qualifier, Symtab *symtab) {
     Delattr(found, key);
   else if (scope)
     Setattr(found, key, scope);
+  else
+    Setattr(found, key, cut_short == scopes_cut_short ? "none" : "cut");
   Delete(key);
   if (!depth)
     Delete(found);
@@ -2253,9 +2261,63 @@ void Swig_symbol_keys_worked_out(void) {
  * Internal function to create a fully qualified type name for templates
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: what a name with a scope or with arguments is, is kept until the outermost call which asks for one returns, as no symbol is
+ * added meanwhile. The functions below ask each other for the same names again and again: a chain of aliases in a class took twice
+ * the time for each two links more ('using B = W<A>; using C = B::type;', a minute for twenty). What such a call notes beside its answer
+ * is kept with it. Not kept is what is found while a class looks in its bases, or while a scope is sought which it asked for, as either
+ * may be another later. */
+static Hash *answers = 0;
+static int answers_depth = 0;
+
+static String *answer_key(const char *kind, const SwigType *type, Symtab *st) {
+  if (lookups_in_bases || !(Strstr(type, "::") || Strstr(type, "<(")))
+    return 0;
+  return NewStringf("%s %p %p %s", kind, st ? st : current_symtab, Swig_symbol_hiding_parameters, type);
+}
+
+static SwigType *kept_answer(const String *key) {
+  Hash *kept = key && answers_depth ? Getattr(answers, key) : 0;
+  if (!kept)
+    return 0;
+  if (GetFlag(kept, "unworked"))
+    is_not_worked_out = 1;
+  if (GetFlag(kept, "followed"))
+    Swig_symbol_aliases_followed++;
+  return Copy(Getattr(kept, "type"));
+}
+
+/* Asks for an answer which is not kept, and keeps it. */
+static SwigType *keep_answer(const String *key, const SwigType *type, Symtab *st, SwigType *(*ask)(const SwigType *, Symtab *)) {
+  const int unworked = is_not_worked_out, followed = Swig_symbol_aliases_followed, cut_short = scopes_cut_short;
+  SwigType *answer;
+  if (!key)
+    return ask(type, st);
+  if (!answers_depth++)
+    answers = NewHash();
+  is_not_worked_out = 0;
+  answer = ask(type, st);
+  if (cut_short == scopes_cut_short) {
+    Hash *kept = NewHash();
+    Setattr(kept, "type", answer);
+    if (is_not_worked_out)
+      SetFlag(kept, "unworked");
+    if (followed != Swig_symbol_aliases_followed)
+      SetFlag(kept, "followed");
+    Setattr(answers, key, kept);
+    Delete(kept);
+    answer = Copy(answer);
+  }
+  is_not_worked_out |= unworked;
+  if (!--answers_depth) {
+    Delete(answers);
+    answers = 0;
+  }
+  return answer;
+}
+
 /* This cache produces problems with OSS, don't active it */
 /* #define SWIG_TEMPLATE_QUALIFY_CACHE */
-static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {
+static SwigType *symbol_template_qualified(const SwigType *e, Symtab *st) {
   String *tprefix, *tsuffix;
   SwigType *qprefix;
   String *targs;
@@ -2345,6 +2407,15 @@ static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {
 #endif
 
   return qprefix;
+}
+
+static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {     /* swig4ada */
+  String *key = answer_key("qualified", e, st);
+  SwigType *kept = kept_answer(key);
+  if (!kept)
+    kept = keep_answer(key, e, st, symbol_template_qualified);
+  Delete(key);
+  return kept;
 }
 
 /* Symbol lookup check function that rejects constructor nodes, including the using
@@ -2523,7 +2594,18 @@ static SwigType *Swig_symbol_template_reduce(SwigType *qt, Symtab *ntab) {
  * Chase a typedef through symbol tables looking for a match.
  * ----------------------------------------------------------------------------- */
 
-SwigType *Swig_symbol_typedef_reduce(const SwigType *ty, Symtab *tab) {
+static SwigType *symbol_typedef_reduced(const SwigType *ty, Symtab *tab);
+
+SwigType *Swig_symbol_typedef_reduce(const SwigType *ty, Symtab *tab) {     /* swig4ada */
+  String *key = answer_key("reduced", ty, tab);
+  SwigType *kept = kept_answer(key);
+  if (!kept)
+    kept = keep_answer(key, ty, tab, symbol_typedef_reduced);
+  Delete(key);
+  return kept;
+}
+
+static SwigType *symbol_typedef_reduced(const SwigType *ty, Symtab *tab) {
   SwigType *prefix, *base;
   Node *n;
   String *nt;
