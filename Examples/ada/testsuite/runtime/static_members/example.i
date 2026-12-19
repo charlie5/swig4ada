@@ -33,3 +33,6 @@ Token       Token::pair [2] = { Token (7), Token (8) };
 %template (place_Cell) Cell<a_Place*>;
 %template (block_Cell) Cell<Block<short, 5> >;
 %template (lamp_on) lamp<true>;
+%template (int_held_limit) held_limit<int>;
+%template (long_Linked) Linked<long>;
+%template (Joined_2) Joined<int, char>;

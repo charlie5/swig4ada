@@ -318,3 +318,64 @@ int Cell<T>::level = 190 + sizeof (T);
 
 template <bool Is_on>
 int lamp = Is_on ? 201 : 200;
+
+
+/* References which are 'inline', and static members whose definition outside their class is. Nothing of this header uses
+   one of them, so that each is there for the wrapper's use of it alone. A reference has no address of its own, so the
+   wrapper has a pointer to what it names. (Until 2026-12-19 a program which named one of them did not link.) */
+
+typedef int&          a_Reference;
+
+inline int            limit          = 60;
+inline int&           top_limit      = limit;
+inline const Point&   home           = marker;
+inline a_Reference    named_limit    = limit;
+
+template <class T>
+T& held_limit = limit;
+
+struct Depot
+{
+  static int          count;
+  static int          first, second;
+  static const int    rows [2];
+  static Point        corner;
+  static int&         lowest;
+  static inline int&  highest        = limit;
+  static inline int   empty;
+
+  int held;
+};
+
+inline int            Depot::count     = 31;
+inline int            Depot::first     = 36, Depot::second = 37;
+inline const int      Depot::rows [2]  = {32, 33};
+inline Point          Depot::corner    = {38, 39};
+inline int&           Depot::lowest    = limit;
+
+namespace gauge
+{
+  struct Meter { static int reading;   int held; };
+  inline int Meter::reading = 34;
+}
+
+/* Of a template, with one which is declared and never defined: a program is linked all the same, and starts. */
+
+template <class T>
+struct Linked
+{
+  static T   level;
+  static T&  nearest;
+  static T&  absent;
+
+  T held;
+};
+
+template <class T> T         Linked<T>::level   = 35;
+template <class T> T&        Linked<T>::nearest = Linked<T>::level;
+
+template <class... Kinds>
+struct Joined         { static int& nearest;   int held; };
+
+template <class... Kinds>
+inline int& Joined<Kinds...>::nearest = limit;

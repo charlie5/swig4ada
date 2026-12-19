@@ -29,6 +29,10 @@ with
      static_members.count_Cell,
      static_members.place_Cell,
      static_members.block_Cell,
+     static_members.Depot,
+     static_members.Meter,
+     static_members.long_Linked,
+     static_members.Joined_2,
      static_members.Binding,
 
      interfaces.C.Strings,
@@ -260,6 +264,39 @@ begin
       check (block_Cell.level = 200,                               "one of an instance of another such template");
       check (lamp_on = 201,                                        "and an instance of a variable template");
    end members_of_templates_whose_arguments_are_values;
+
+
+   --  Each is made by the compiler only where it is used, and nothing but the wrapper uses it. (Until 2026-12-19 the
+   --  wrapper did not, or used what the reference names, and this did not link.)
+   --
+   references_and_members_which_are_defined_inline :
+   declare
+      use type interfaces.C.long;
+   begin
+      check (top_limit.all = 60,                                   "a reference which is 'inline' names its object");
+      limit := 61;
+      check (top_limit.all = 61,                                   "and reads what is written to that");
+      top_limit.all := 62;
+      check (limit = 62,                                           "and writes it");
+      check (Binding.home.x = 8 and then Binding.home.y = 9,       "one of a structure");
+      check (Binding.named_limit.all = 62,                         "one whose type is a typedef of a reference");
+      check (int_held_limit.all = 62,                              "one which is an instance of a variable template");
+
+      check (Depot.count = 31,                                     "a static member whose definition outside its class is 'inline'");
+      Depot.count := 30;
+      check (Depot.count = 30,                                     "is written");
+      check (Depot.first = 36 and then Depot.second = 37,          "two which one declaration defines");
+      check (Depot.rows (0) = 32 and then Depot.rows (1) = 33,     "one which is an array of constants");
+      check (Depot.corner.x = 38 and then Depot.corner.y = 39,     "one of a structure");
+      check (Depot.lowest.all = 62 and then Depot.highest.all = 62,
+                                                                   "one which is a reference, defined in its class or not");
+      check (Depot.empty = 0,                                      "one which its class says is 'inline', and gives no value");
+      check (Meter.reading = 34,                                   "one of a class in a namespace");
+      check (long_Linked.nearest.all = 35,                         "a member of an instance of a template, which is a reference");
+      long_Linked.level := 5;
+      check (long_Linked.nearest.all = 5,                          "names the member of its own instance");
+      check (Joined_2.nearest.all = 62,                            "and one of a template with a pack");
+   end references_and_members_which_are_defined_inline;
 
    finish;
 end Tester;

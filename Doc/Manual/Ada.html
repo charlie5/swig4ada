@@ -1696,10 +1696,13 @@ as an array which no class holds is, of each kind which is described there:
 <tt>steps : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>.
 One whose value is not worked out (an array of pointers to strings, or of structures) is
 imported by its symbol, and so is a static member which is <tt>inline</tt> and has its value
-in the class (<tt>static inline int count = 2;</tt>).
+in the class (<tt>static inline int count = 2;</tt>), or is defined so outside it
+(<tt>inline int Stock::count = 2;</tt>).
 The wrapper refers to each, so that the compiler defines it there, where the wrapper is
 compiled as C++17 or later; in an earlier standard such a constant member has a symbol only
 where the library defines it outside its class.
+A variable or a static member which is a reference, and which is <tt>inline</tt> or is of an instance
+of a template, is imported from the wrapper, which has a pointer to what it names.
 A static member of a template instance which is declared and never defined
 (<tt>template&lt;class T&gt; struct foo { static int test; };</tt>) is bound as any other,
 and a program which does not use it is linked all the same.
