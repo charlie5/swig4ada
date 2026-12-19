@@ -3096,10 +3096,61 @@ static const struct Decl default_decl;
 static const struct Define default_dtype;
 
 /* C++ decltype/auto type deduction. */
+/* swig4ada: the type which a variable or a function is declared with, its declarator and all, as it is named from any scope.
+ * Null where there is none, or where it is an 'auto' which was not deduced.  The caller owns the result. */
+static SwigType *declared_type(Node *n) {
+  SwigType *type = Getattr(n, "type");
+  Symtab *symtab = Getattr(n, "sym:symtab");
+  if (!type || Equal(type, "auto")) return NULL;
+  type = Copy(type);
+  if (Getattr(n, "decl")) SwigType_push(type, Getattr(n, "decl"));
+  if (symtab) {
+    SwigType *qualified = Swig_symbol_type_qualify(type, symtab);
+    Delete(type);
+    type = qualified;
+  }
+  return type;
+}
+
+/* swig4ada: the type of an enumeration, as it is named from any scope: 'enum n::Colour'.  The caller owns the result. */
+static SwigType *enumeration_type(Node *n) {
+  String *name = Getattr(n, "name");
+  String *scope = name ? Swig_symbol_qualified(n) : NULL;
+  SwigType *type = Getattr(n, "type") ? Copy(Getattr(n, "type")) : NULL;
+  if (type && Len(scope) && !Strstr(name, "::")) {
+    Delete(type);
+    type = NewStringf("enum %s::%s", scope, name);
+  }
+  Delete(scope);
+  return type;
+}
+
+/* swig4ada: the type which 'decltype' gives.  That of a name is the one which it is declared with, and a name in brackets of
+ * its own is a reference to what it names.  Upstream gave the "type" of the declaration alone, less its declarator, so that a
+ * pointer, an array, a function and a reference were each taken for what they point to, hold, return or name; and gave that
+ * very string, so that what the declaration pushed onto it was pushed onto the type of the name too.  The caller owns the
+ * result. */
 static SwigType *deduce_type(const struct Define *dtype) {
   Node *n;
   if (!dtype->val) return NULL;
   n = Swig_symbol_clookup(dtype->val, 0);
+  if (!n && *Char(dtype->val) == '(') {
+    String *name = Copy(dtype->val);
+    while (Len(name) > 2 && *Char(name) == '(' && Char(name)[Len(name) - 1] == ')') {
+      Delitem(name, 0);
+      Delitem(name, DOH_END);
+    }
+    n = Swig_symbol_clookup(name, 0);
+    Delete(name);
+    if (n && Equal(nodeType(n), "cdecl")) {
+      SwigType *type = declared_type(n);
+      if (type) {
+	if (SwigType_isrvalue_reference(type)) SwigType_del_rvalue_reference(type);
+	if (!SwigType_isreference(type)) SwigType_add_reference(type);
+      }
+      return type;
+    }
+  }
   if (n) {
     if (Strcmp(nodeType(n),"enumitem") == 0) {
       /* For an enumitem, the "type" attribute gives us the underlying integer
@@ -3107,8 +3158,9 @@ static SwigType *deduce_type(const struct Define *dtype) {
        * "parentNode".
        */
       n = Getattr(n, "parentNode");
+      return enumeration_type(n);
     }
-    return Getattr(n, "type");
+    return declared_type(n);
   } else if (dtype->type != T_AUTO && dtype->type != T_UNKNOWN) {
     /* Try to deduce the type from the T_* type code. */
     String *deduced_type = NewSwigType(dtype->type);
@@ -3118,10 +3170,70 @@ static SwigType *deduce_type(const struct Define *dtype) {
   return NULL;
 }
 
+/* swig4ada: a qualifier ahead of a type.  The type which 'decltype' gives may be a reference or a function, which takes none,
+ * or an array, whose elements take it, or have the qualifier already. */
+static void qualify_type(SwigType *type, String *qualifier) {
+  if (SwigType_isreference(type) || SwigType_isrvalue_reference(type) || SwigType_isfunction(type)) return;
+  if (SwigType_isarray(type)) {
+    SwigType *arrays = SwigType_pop_arrays(type);
+    SwigType_push(type, qualifier);
+    SwigType_push(type, arrays);
+    Delete(arrays);
+  } else if (SwigType_isqualifier(type)) {
+    if (Strstr(qualifier, "const")) SwigType_add_qualifier(type, "const");
+    if (Strstr(qualifier, "volatile")) SwigType_add_qualifier(type, "volatile");
+  } else {
+    SwigType_push(type, qualifier);
+  }
+}
+
+/* swig4ada: a declarator whose innermost part is a reference, of a type which is one, as 'decltype' may give, makes one
+ * reference: 'decltype (r) &'.  It is one to an rvalue where both are. */
+static void collapse_references(SwigType *type, SwigType *declarator) {
+  int length = declarator ? Len(declarator) : 0;
+  int of_rvalue = SwigType_isrvalue_reference(type);
+  const char *last = length >= 2 ? Char(declarator) + length - 2 : "";
+  if (!(of_rvalue || SwigType_isreference(type)) || !(strcmp(last, "r.") == 0 || strcmp(last, "z.") == 0)) return;
+  if (length > 2 && last[-1] != '.') return;
+  if (of_rvalue && *last == 'r') {
+    SwigType_del_rvalue_reference(type);
+    SwigType_add_reference(type);
+  }
+  Delitem(declarator, DOH_END);
+  Delitem(declarator, DOH_END);
+}
+
+/* swig4ada: a declaration whose type is one which 'decltype' gives is made as it is where the type is written out.  One of
+ * a reference is collapsed, and the part of a function goes to the declarator: 'decltype (f) g;' declares a function, with
+ * the parameters of that.  Each name of a declaration has its own copy of the type. */
+static void settle_declaration(Node *n) {
+  SwigType *type = Getattr(n, "type");
+  SwigType *declarator = Getattr(n, "decl");
+  if (!type) return;
+  if (SwigType_isreference(type) || SwigType_isrvalue_reference(type)) {
+    type = Copy(type);
+    declarator = declarator ? Copy(declarator) : NewStringEmpty();
+    collapse_references(type, declarator);
+  } else if (SwigType_isfunction(type)) {
+    SwigType *function;
+    if (!SwigType_isfunction(declarator))     /* One which returns a pointer to such has parameters of its own. */
+      Setattr(n, "parms", SwigType_function_parms(type, n));
+    type = Copy(type);
+    function = SwigType_pop_function(type);
+    if (declarator) SwigType_push(function, declarator);
+    declarator = function;
+  } else {
+    return;
+  }
+  Setattr(n, "type", type);
+  Setattr(n, "decl", declarator);
+  Delete(type);
+  Delete(declarator);
+}
+
 /* swig4ada: the type of a variable which is 'auto', as C++ deduces it: for 'auto' that which a value of the initialiser
- * has, and for 'auto &' (is_reference) that which the object has.  Upstream asked deduce_type(), which gives the "type" of
- * a declaration alone, less its declarator, so that a pointer, an array and a function were each taken for what they point
- * to, hold or return, and a copy of a constant for a constant.  The caller owns the result. */
+ * has, and for 'auto &' (is_reference) that which the object has.  Upstream asked deduce_type(), which gives the type
+ * that the name is declared with, so that a copy of a constant was taken for a constant.  The caller owns the result. */
 static SwigType *deduce_auto_type(const struct Define *dtype, int is_reference) {
   Node *n;
   if (!dtype->val) return NULL;
@@ -3129,30 +3241,19 @@ static SwigType *deduce_auto_type(const struct Define *dtype, int is_reference) 
   if (n) {
     SwigType *type;
     SwigType *reduced;
-    Symtab *symtab;
     if (Strcmp(nodeType(n),"enumitem") == 0) {
       /* For an enumitem, the "type" attribute gives us the underlying integer
        * type - we want the "type" attribute from the enum itself, which is
        * "parentNode".
        */
       n = Getattr(n, "parentNode");
-      type = Getattr(n, "type");
-      return type && !is_reference ? Copy(type) : NULL;
+      return is_reference ? NULL : enumeration_type(n);
     }
-    type = Getattr(n, "type");
-    if (!type || Equal(type, "auto")) return NULL;
-    type = Copy(type);
-    if (Getattr(n, "decl")) SwigType_push(type, Getattr(n, "decl"));
-    symtab = Getattr(n, "sym:symtab");
-    if (symtab) {
-      /* It may be named from another scope than its own. */
-      SwigType *qualified = Swig_symbol_type_qualify(type, symtab);
-      Delete(type);
-      type = qualified;
-    }
+    type = declared_type(n);
+    if (!type) return NULL;
 
     /* A typedef of a reference, a constant, an array or a function is seen through. */
-    reduced = Swig_symbol_typedef_reduce(type, symtab);
+    reduced = Swig_symbol_typedef_reduce(type, Getattr(n, "sym:symtab"));
     if (SwigType_isreference(reduced) || SwigType_isrvalue_reference(reduced) || SwigType_isqualifier(reduced) ||
 	SwigType_isarray(reduced) || SwigType_isfunction(reduced)) {
       Delete(type);
@@ -4739,6 +4840,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Setattr($$,"name",$declarator.id);
 	      Setattr($$,"decl",decl);
 	      Setattr($$,"parms",$declarator.parms);
+	      settle_declaration($$);
 	      Setattr($$,"value",$initializer.val);
 	      if ($initializer.stringval) Setattr($$, "stringval", $initializer.stringval);
 	      if ($initializer.numval) Setattr($$, "numval", $initializer.numval);
@@ -4772,6 +4874,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 		  String *type = Copy($type);
 		  Setattr(n,"type",type);
 		  Setattr(n,"storage",$storage_class);
+		  settle_declaration(n);
 		  n = nextSibling(n);
 		  Delete(type);
 		}
@@ -5272,6 +5375,7 @@ cpp_trailing_rettype : type {
 	      }
 	      | type cpp_trailing_declarator {
 		$$ = $type;
+		collapse_references($$, $cpp_trailing_declarator);
 		SwigType_push($$, $cpp_trailing_declarator);
 		Delete($cpp_trailing_declarator);
 	      }
@@ -7420,6 +7524,7 @@ rawparms	: parm { $$ = $parm; }
 		;
 
 parm_no_dox	: rawtype parameter_declarator {
+                   collapse_references($rawtype,$parameter_declarator.type);
                    SwigType_push($rawtype,$parameter_declarator.type);
 		   $$ = NewParmWithoutFileLineInfo($rawtype,$parameter_declarator.id);
 		   Setfile($$,cparse_file);
@@ -8456,12 +8561,12 @@ type            : rawtype %expect 4 {
 
 rawtype        : type_qualifier type_right {
                    $$ = $type_right;
-	           SwigType_push($$,$type_qualifier);
+	           qualify_type($$,$type_qualifier);
                }
 	       | type_right
                | type_right type_qualifier {
 		  $$ = $type_right;
-	          SwigType_push($$,$type_qualifier);
+	          qualify_type($$,$type_qualifier);
 	       }
                | type_right CONSTEXPR {
 		  /* swig4ada: the specifiers of a declaration may come in any order, and 'constexpr' after the type is
@@ -8472,8 +8577,8 @@ rawtype        : type_qualifier type_right {
 	       }
                | type_qualifier[type_qualifier1] type_right type_qualifier[type_qualifier2] {
 		  $$ = $type_right;
-	          SwigType_push($$,$type_qualifier2);
-	          SwigType_push($$,$type_qualifier1);
+	          qualify_type($$,$type_qualifier2);
+	          qualify_type($$,$type_qualifier1);
 	       }
 	       | rawtype[in] ELLIPSIS {
 		  $$ = $in;
