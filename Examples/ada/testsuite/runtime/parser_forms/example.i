@@ -10,6 +10,8 @@ Base  make_base () { Base b = { 5 };  return b; }
 
 static unsigned const char  the_id [4] = { 250, 251, 252, 253 };
 unsigned const char (*get_id ()) [4]  { return &the_id; }
+
+const int  const_extern = 11;
 %}
 
 %include "example.h"

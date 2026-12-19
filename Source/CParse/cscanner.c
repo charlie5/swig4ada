@@ -1047,6 +1047,12 @@ static int swig4ada_qualifier(int is_const) {
   word = tok == SWIG_TOKEN_ID ? Char(Scanner_text(scan)) : "";
   if (strcmp(word, "const") != 0 && strcmp(word, "volatile") != 0 && strcmp(word, "struct") != 0
       && strcmp(word, "union") != 0 && strcmp(word, "class") != 0 && strcmp(word, "enum") != 0) {
+    if (strcmp(word, "static") == 0 || strcmp(word, "extern") == 0 || strcmp(word, "inline") == 0 || strcmp(word, "constexpr") == 0
+	|| strcmp(word, "thread_local") == 0 || strcmp(word, "typedef") == 0 || strcmp(word, "friend") == 0) {
+      /* 'const static int': the grammar has the qualifier after such a word alone. */
+      swig4ada_swap(is_const ? "const" : "volatile");
+      return 1;
+    }
     if (tok > 0)
       Scanner_pushtoken(scan, tok, Scanner_text(scan));
     return 0;

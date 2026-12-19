@@ -36,6 +36,7 @@ with
      parser_forms.Counted_out,
      parser_forms.Identity,
      parser_forms.Civil,
+     parser_forms.Has_statics,
 
      swig.Pointers,
      interfaces.C,
@@ -277,6 +278,16 @@ begin
       check (Civil.min (the_Civil, 2026) = 1970,                                         "a member function");
       check (greatest (3, 8) = 8,                                                        "and a function");
    end a_Name_in_Brackets;
+
+
+   Const_ahead_of_Static :
+   declare
+      Statics : Has_statics.Item;
+   begin
+      Statics.value := 1;
+      check (CONST_STATIC = 4   and const_extern = 11,                                   "'const static' and 'const extern'");
+      check (Has_statics.n = 5  and Has_statics.m = 6   and Statics.value = 1,           "and the members of a class");
+   end Const_ahead_of_Static;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

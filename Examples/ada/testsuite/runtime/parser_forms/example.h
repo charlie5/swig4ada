@@ -176,6 +176,13 @@ struct Civil
 inline auto (greatest) (int a, int b) -> int  { return a > b ? a : b; }
 
 
+/* 'const static', the words of which stand in either order. */
+
+const static int  CONST_STATIC = 4;
+struct Has_statics { const static int n = 5;  const inline static int m = 6;  int value; };
+const extern int  const_extern;
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }
