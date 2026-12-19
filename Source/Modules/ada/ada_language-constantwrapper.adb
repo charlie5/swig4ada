@@ -541,6 +541,11 @@ is
       then   -- '%constant Type1* T = &an_Object;', which is no static value in Ada.
          return "its value is the address of an object";
 
+      elsif     C."/=" (SwigType_isreference        (SwigType_typedef_resolve_all (the_swigType)), 0)
+        or else C."/=" (SwigType_isrvalue_reference (SwigType_typedef_resolve_all (the_swigType)), 0)
+      then   -- '%constant const int& FIVE = 5;'. (Until 2026-12-20 the value was written as that of a pointer, '5', and the spec did not compile.)
+         return "it is a reference";
+
       elsif     the_Type.is_constructed_by_Cpp
         or else the_Type.Name = "std::string"
       then   -- It has no value which Ada can give, and a constant made by a directive has no symbol.
@@ -880,6 +885,156 @@ is
 
 
 
+   function is_a_Pointer_to_a_Function return Boolean
+   --
+   --  Whether the constant is one, through any typedef. One whose type no typedef names ('%constant int (*none) (int) =
+   --  0;') is not known to the model yet, so the core is asked.
+   --
+   is (C."/=" (SwigType_isfunctionpointer (SwigType_typedef_resolve_all (the_swigType)), 0));
+
+
+
+   function is_a_Pointer return Boolean
+   --
+   --  Whether the constant is a pointer which is no string literal: to an object, to a function, or to a 'char' whose
+   --  value is an expression ('%constant char* none = NULL;').
+   --
+   is
+      use type c_Type.a_c_type_Kind;
+   begin
+      return          (        the_Base.c_type_Kind = c_Type.type_Pointer
+                      or else is_a_Pointer_to_a_Function)
+             and then get_Attribute (the_Node, "stringval") = null;
+   end is_a_Pointer;
+
+
+
+   procedure bind_the_Pointer (is_Bound : out Boolean)
+   --
+   --  Gives a constant which is a pointer its value. Ada has no literal for an address, so the text of the value serves for
+   --  none. (Until 2026-12-20 it was written as it is, ':= 0', ':= nullptr' or ':= (int *) 4', and the spec did not compile;
+   --  and one of a 'char*' was a string of that text, "NULL", with nothing said.)
+   --
+   --  One which is null ('0', 'NULL', 'nullptr', '(int *) 0') says so, as a constant variable which is null does, and the
+   --  source generator writes it as its Ada type has it. The wrapper defines any other, as it does a wide string: one whose
+   --  address is known ('(void *) -1'), in C and in C++; and in C++ one which is an expression ('the_list', 'ns::first ()'),
+   --  which is evaluated as the program starts. Such an expression names what the outermost scope knows, so one of a
+   --  namespace or of a class is not bound, and nor is one of C, whose initial value must be a constant.
+   --
+   --  A pointer to a function is the access of the function which its value names, or is null.
+   --
+   is
+      use type swig_Module.swig_Module_view;
+
+      the_Text    : constant String  := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+      the_Address :          gmp.discrete.Integer;
+      is_Known    :          Boolean := False;     -- The address is worked out.
+      is_Another  :          Boolean := False;     -- The value names a constant of the module, which this one is.
+
+      procedure add_to_the_Model
+      is
+      begin
+         Self.current_Module.C.new_c_Variables   .append (new_c_Constant);
+         Self.current_Module.C.new_c_Declarations.append (new_c_Constant.all'Access);
+      end add_to_the_Model;
+
+   begin
+      is_Bound := True;
+
+      declare
+         the_Value : c_Expressions.a_Value;
+      begin
+         the_Address                    := Address_of (Self, the_Text);
+         is_Known                       := True;
+         new_c_Constant.is_null_Pointer := the_Address = gmp.discrete.to_Integer (0);
+
+         the_Value               := c_Expressions.to_Value (the_Address, of_Type => c_Expressions.an_unsigned_long);
+         the_Value.is_an_Address := True;
+         note_the_Value (Self, plain_Name (the_Node), the_Value);     -- For a later constant whose value names this one.
+      exception
+         when Constraint_Error =>     -- The evaluator raises for whatever it cannot work out.
+            null;
+      end;
+
+      if new_c_Constant.is_null_Pointer
+      then
+         add_to_the_Model;
+         return;
+
+      elsif is_a_Pointer_to_a_Function
+      then
+         new_c_Constant.Value := +literal_Text;
+         add_to_the_Model;
+         return;
+      end if;
+
+      --  One which names another is that one, whose value the wrapper defines or is a text: the wrapper knows no name of a
+      --  '%constant'.
+      --
+      for Each of Self.current_Module.C.new_c_Variables
+      loop
+         if Each.Name = the_Text
+         then
+            if Each.from_Wrapper
+            then
+               new_c_Constant.link_Symbol  := Each.link_Symbol;
+               new_c_Constant.from_Wrapper := True;
+               is_Another                  := True;
+
+            elsif      the_Type.is_a_String
+              and then Each.my_Type /= null
+              and then Each.my_Type.is_a_String
+              and then (Each.Value /= "" or else Each.is_empty_String)
+            then
+               new_c_Constant.Value           := Each.Value;
+               new_c_Constant.is_empty_String := Each.is_empty_String;
+               is_Another                     := True;
+            end if;
+
+            exit when is_Another;
+         end if;
+      end loop;
+
+      if is_Another
+      then
+         add_to_the_Model;
+         return;
+      end if;
+
+      if not (        is_Known
+              or else (         Self.in_cpp_Mode
+                       and then get_Attribute (the_Node, "typefromvalue") = null
+                       and then current_Scope (Self) = ""))
+      then
+         is_Bound := False;
+         return;
+      end if;
+
+      declare
+         the_Symbol   : constant unbounded_String := wrapper_Symbol (Self, "ada_constant_" & to_String (the_Name));
+         the_Value    : constant String           := (if is_Known then Image (the_Address) & "ul" else the_Text);     -- The text may name a '%constant'.
+         its_Type     : constant String           := +doh_Item (SwigType_str (the_swigType, null));
+         its_own_Type : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_swigType)));
+         Unused       :          SwigType_Pointer with Unreferenced;
+      begin
+         Unused := SwigType_add_qualifier (its_own_Type, const_String (-"const"));     -- The pointer itself is constant.
+
+         if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+         then
+            print_to (DOH_Pointer (Self.f_Ada),   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
+                                                & String'(+doh_Item (SwigType_str (its_own_Type, const_String (-to_String (the_Symbol)))))
+                                                & " = (" & its_Type & ") (" & the_Value & ");"
+                                                & (if Self.in_cpp_Mode then " }" else "") & NL & NL);
+         end if;
+
+         new_c_Constant.link_Symbol  := the_Symbol;
+         new_c_Constant.from_Wrapper := True;
+         add_to_the_Model;
+      end;
+   end bind_the_Pointer;
+
+
+
    function as_written_in_Ada (value_Text : in unbounded_String;   the_Value : in gmp.discrete.Integer) return unbounded_String
    --
    --  The text of an integer value which has been worked out: in the base in which the constant is written, where it
@@ -1131,7 +1286,8 @@ is
         or else Self.getCurrentClass /= null
         or else the_Value = ""
         or else (for some Each of the_Value => not (ada.Characters.handling.is_alphanumeric (Each) or else Each = '_'))     -- No plain name: 'nullptr' is one,
-        or else the_Value in "nullptr" | "NULL" | "0"                                                                     -- and names none.
+        or else the_Value in "nullptr" | "NULL"                                                                           -- and names none;
+        or else the_Value (the_Value'First) in '0' .. '9'                                                                 -- nor does '0', or '0L'.
       then
          return False;
       end if;
@@ -1372,6 +1528,19 @@ begin
       elsif the_Reason /= ""
       then
          return left_Out (the_Reason);
+
+      elsif is_a_Pointer
+      then
+         declare
+            is_Bound : Boolean;
+         begin
+            bind_the_Pointer (is_Bound);
+
+            if not is_Bound
+            then
+               return left_Out ("its value (" & ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both) & ") is not one which Ada can state");
+            end if;
+         end;
 
       else
          --  A character which is the value of a constant of a type of numbers that is no character ('%constant signed
