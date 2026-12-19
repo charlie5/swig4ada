@@ -33,6 +33,7 @@ static Scanner *id_scan = 0;
 static int error_as_warning = 0; /* Understand the cpp #error directive as a special #warning */
 static int expand_defined_operator = 0;
 static int macro_level = 0;
+static int c_macro_level = 0;     /* swig4ada: likewise, of the macros of C alone: see 'lines_to_make_up'. */
 static int macro_start_line = 0;
 static const String *macro_start_file = 0;
 
@@ -792,6 +793,16 @@ static List *find_args(String *s, int ismacro, String *macro_name) {
 
   /* Now see if the next character is a '(' */
   c = Getc(s);
+  while (c == '/') {     /* swig4ada: a comment is as a blank there too, which upstream takes for what follows a name that is no call. */
+    char *comment = Char(s) + Tell(s);
+    char *end = *comment == '*' ? strstr(comment + 1, "*/") : *comment == '/' ? strchr(comment, '\n') : 0;
+    if (!end)
+      break;
+    for (end += *comment == '*' ? 2 : 1; Char(s) + Tell(s) < end;)
+      (void)Getc(s);
+    skip_whitespace(s, 0);
+    c = Getc(s);
+  }
   if (c != '(') {
     /* Not a macro, bail out now! */
     assert(pos != -1);
@@ -1061,6 +1072,65 @@ static void take_the_marks_off(String *s) {
     Replaceall(s, "\020", "");
 }
 
+/* swig4ada: how many line ends are to follow the expansion 'e' of a macro of C, whose arguments went on for 'lines' lines, so that
+   the lines which follow keep their numbers. The expansion holds those which stood within an argument, as often as the macro
+   has the argument: where they are too many they are made blanks. A macro within another makes up none, as the outermost counts
+   each line. (Upstream gives each call all the lines again, at each level, and leaves those of the argument too: a warning after
+   'Q (int\n a;)' named the line after its own, and the calls by which Boost's preprocessor goes through a sequence, each
+   within another, doubled the lines at each level, so that one of twenty elements on lines of their own never ended.) */
+static int lines_to_make_up(String *e, int lines) {
+  char *c;
+  int held = 0;
+  if (c_macro_level > 0)
+    return 0;
+  if (lines == 0 || !e || strstr(Char(e), "/*@SWIG"))     /* One of SWIG's macros says the lines itself. */
+    return lines;
+  for (c = Char(e); *c; c++)
+    held += *c == '\n';
+  if (held <= lines)
+    return lines - held;
+  held = 0;
+  for (c = Char(e); *c; c++) {
+    if (*c == '"' || *c == '\'') {
+      char *end = *c == '"' && begins_a_raw_string(Char(e), c) ? raw_string_end(c + 1) : 0;
+      char quote = *c;
+      if (!end)
+        for (end = c + 1; *end && *end != quote; end++)
+          if (*end == '\\' && end[1])
+            end++;
+      for (; *c && c < end; c++)
+        held += *c == '\n';
+      if (!*c)
+        break;
+    } else if (*c == '\n')
+      *c = ' ';
+  }
+  return held < lines ? lines - held : 0;
+}
+
+/* swig4ada: the text of an argument which '#' makes a string: what stands between two tokens is one blank there, a line end or not.
+   (Upstream keeps a line end, and the string which was made of 'STR (a\n b)' was two lines long.) */
+static String *on_one_line(String *arg) {
+  String *text = NewStringEmpty();
+  Seek(arg, 0, SEEK_SET);
+  for (;;) {
+    int c = Getc(arg);
+    if (c == EOF)
+      break;
+    if (isspace(c)) {
+      while ((c = Getc(arg)) != EOF && isspace(c)) {
+      }
+      Putc(' ', text);
+      if (c == EOF)
+        break;
+    }
+    Putc(c, text);
+    if (c == '"' || (c == '\'' && !ends_in_a_digit_separator(text, arg)))
+      skip_tochar(arg, c, text);
+  }
+  return text;
+}
+
 /* -----------------------------------------------------------------------------
  * expand_macro()
  *
@@ -1072,6 +1142,7 @@ static void take_the_marks_off(String *s) {
  * ----------------------------------------------------------------------------- */
 
 static String *expand_macro(String *name, List *args, String *line_file) {
+  int of_c;     /* swig4ada: the macro is none of SWIG's. */
   String *ns;
   DOH *symbols, *macro, *margs, *mvalue, *temp, *tempa, *e;
   int i, l;
@@ -1184,20 +1255,27 @@ static String *expand_macro(String *name, List *args, String *line_file) {
   temp = NewStringEmpty();
   tempa = NewStringEmpty();
   inserted = NewList();     /* swig4ada: see 'mark_for'. */
+  of_c = !Getattr(macro, kpp_swigmacro) && *Char(name) != '%';     /* swig4ada */
   if (args && margs) {
     l = Len(margs);
     for (i = 0; i < l; i++) {
       DOH *arg, *aname;
       String *reparg, *mark;
       arg = Getitem(args, i); /* Get an argument value */
+      c_macro_level += of_c;     /* swig4ada */
       reparg = Preprocessor_replace(arg, NULL);
+      c_macro_level -= of_c;
       aname = Getitem(margs, i); /* Get macro argument name */
       if (strchr(Char(ns), '\001')) {
         /* Try to replace a quoted version of the argument */
         Clear(temp);
         Clear(tempa);
         Printf(temp, "\001%s", aname);
-        Printf(tempa, "\"%s\"", arg);
+        {
+          String *text = of_c ? on_one_line(arg) : Copy(arg);     /* swig4ada */
+          Printf(tempa, "\"%s\"", text);
+          Delete(text);
+        }
         mark = mark_for(inserted, tempa);
         Replace(ns, temp, mark, DOH_REPLACE_ID_END);
         Delete(mark);
@@ -1341,7 +1419,9 @@ static String *expand_macro(String *name, List *args, String *line_file) {
   /* Expand this macro even further */
   Setattr(macro, kpp_expanded, "1");
 
+  c_macro_level += of_c;     /* swig4ada */
   e = Preprocessor_replace(ns, line_file);
+  c_macro_level -= of_c;
 
   Delattr(macro, kpp_expanded);
   Delete(ns);
@@ -1352,7 +1432,12 @@ static String *expand_macro(String *name, List *args, String *line_file) {
     take_the_marks_off(e);     /* swig4ada */
     Seek(e, 0, SEEK_SET);
     copy_location(macro, e);
-    g = Preprocessor_parse(e);
+    {
+      int level = c_macro_level;     /* swig4ada: what it makes is a text of its own. */
+      c_macro_level = 0;
+      g = Preprocessor_parse(e);
+      c_macro_level = level;
+    }
 
 #if 0
     /* Drop the macro in place, but with a marker around it */
@@ -1387,6 +1472,9 @@ static String *expand_macro(String *name, List *args, String *line_file) {
  * macro gives it. 'e' is the expansion of the macro 'name', which was met in 's', of which the rest is what follows.
  * What 'e' is then is returned. 'lines' counts those which the arguments go on for, which the caller makes up.
  *
+ * The lines which the arguments of a macro within 'e' went on for have been made up at its end, so the blanks and the
+ * lines after the name are passed over, and stand after what the call gives ('IIF (ONE (s\n), X) (p)' gives 'X\n').
+ *
  * The name of a macro which is met within its own expansion is not that macro, then or later, as C has it: it is given
  * the mark NOT_A_MACRO, which is taken off once the outermost macro is expanded. (Upstream expands it again where it is
  * in the argument of another macro: with '#define A (1 + A)', 'XID (A)' was '(1 + (1 + A))'.)
@@ -1400,24 +1488,31 @@ static String *call_the_macro_at_the_end(String *e, String *name, DOH *s, int *l
   while (e && Len(e)) {
     char *start = Char(e);
     char *c = start + Len(e);
-    String *last, *called;
+    char *end;
+    String *last, *called, *blanks;
     List *args;
     int line = Getline(s);
+    while (c > start && isspace((unsigned char)c[-1]))
+      c--;
+    end = c;
     while (c > start && isidchar((unsigned char)c[-1]))
       c--;
-    if (!isidentifier((unsigned char)*c))
+    if (c == end || !isidentifier((unsigned char)*c))
       break;
-    last = NewString(c);
+    last = NewStringWithSize(c, (int)(end - c));
     m = Getattr(symbols, last);
     if (!m || !Getattr(m, kpp_args) || Getattr(m, kpp_expanded) || Getattr(m, kpp_swigmacro) || !(args = find_args(s, 1, last))) {
       Delete(last);
       break;
     }
     *lines += Getline(s) - line;
+    blanks = NewString(end);
     called = expand_macro(last, args, s);
     Delslice(e, (int)(c - start), DOH_END);
     if (called)
       Append(e, called);
+    Append(e, blanks);
+    Delete(blanks);
     Delete(called);
     Delete(last);
     Delete(args);
@@ -1666,6 +1761,8 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
           }
           e = expand_macro(id, args, s);
           e = call_the_macro_at_the_end(e, id, s, &macro_additional_lines);     /* swig4ada */
+          if (!Getattr(m, kpp_swigmacro))
+            macro_additional_lines = lines_to_make_up(e, macro_additional_lines);
           if (macro_level == 0)
             take_the_marks_off(e);
           if (e) {
