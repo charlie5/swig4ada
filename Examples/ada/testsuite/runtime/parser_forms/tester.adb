@@ -25,6 +25,10 @@ with
      parser_forms.Listed_one,
      parser_forms.Listed_two,
      parser_forms.Listed_three,
+     parser_forms.Ranged_2,
+     parser_forms.Plain_char,
+     parser_forms.Plain_twice,
+     parser_forms.Bits,
 
      swig.Pointers,
      interfaces.C,
@@ -183,6 +187,34 @@ begin
       check (Listed_two.kind (Listed_2) = 3   and Listed_2.second = 1.5,                 "one of two arguments");
       check (Listed_three.kind (Listed_3) = 1 and Listed_3.more   = 7,                   "and three arguments, of which there is none");
    end the_Specialisations_of_a_Pack;
+
+
+   Comparisons :
+   declare
+      use type Ranged_2.anonymous_enum_4;
+
+      the_Bits  : Bits.Item;
+      the_Twice : aliased Plain_twice.Item;
+   begin
+      check (anonymous_enum_1'enum_Rep (IS_LESS) = 1,                                    "a '<' is the value of an enumerator");
+      check (anonymous_enum_2'enum_Rep (IS_MORE) = 0,                                    "and a '>'");
+      check (anonymous_enum_2'enum_Rep (LAST_OF_THEM) = 1,                               "and the next enumerator follows it");
+      check (anonymous_enum_3'enum_Rep (BOTH_OF_THEM) = 1,                               "and both, with an '&&' between them");
+      check (anonymous_enum_3'enum_Rep (PICKED_BY_IT) = 10,                              "a '>' chooses");
+      check (SHIFTED = BOTH_OF_THEM,                                                     "and compares a number which is shifted");
+
+      check (LESS_AS_AN_INT = 1   and MORE_AS_A_BOOL = 0   and OF_THREE = 30,            "a comparison is the value of a constant");
+
+      check (Ranged_2.within = 1,                                                        "one of a parameter of a template, which the wrapper works out");
+      check (Ranged_2.Item'Size = 4 * 8,                                                 "and one which is the bound of an array");
+      check (Plain_char.size = 1,                                                        "one of a member of an instance is read, and the next member");
+
+      check (compared = 15        and compared (2) = 25   and compared (2, 3) = 23,      "one which is a default argument, with the next parameter after it");
+      check (nested_closes (the_Twice'unchecked_Access) = 1,                             "a '>>' closes two templates, as it did");
+
+      the_Bits := (low => 31,   high => 9);
+      check (the_Bits.low = 31    and the_Bits.high = 9    and Bits.Item'Size = 32,      "and one which chooses the width of a bit field");
+   end Comparisons;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

@@ -32,3 +32,6 @@ Base  make_base () { Base b = { 5 };  return b; }
 %template (Listed_one)      Listed<int>;
 %template (Listed_two)      Listed<int, double>;
 %template (Listed_three)    Listed<int, double, char>;
+%template (Ranged_2)      Ranged<2>;
+%template (Plain_char)    Plain<char>;
+%template (Plain_twice)   Plain<Plain<int>>;

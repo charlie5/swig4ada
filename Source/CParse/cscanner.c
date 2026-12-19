@@ -1228,12 +1228,58 @@ static int swig4ada_keyword(const char *word) {
 
 static int yylex_of_upstream(void);
 
+/* swig4ada: whether a '<' is a comparison, by the token ahead of it: after a value it is, and after a name it is where no '>'
+   closes it, or, within a value, where the name is that of a constant or a variable, or where a name or a number follows that
+   '>'. 'name' is the name, or null where it is qualified. A group in brackets may have been passed over, and its '(' then is
+   the last token. */
+static int swig4ada_in_a_value = 0;     /* 1 after the '=' of a value, and -1 where a '=' has a type after it. */
+
+static int swig4ada_is_less_than(int before, const char *name) {
+  Node *n;
+  int opens;
+  switch (before) {
+  case LPAREN: case RPAREN: case CHARCONST: case NUM_INT: case NUM_UNSIGNED: case NUM_LONG: case NUM_ULONG: case NUM_LONGLONG:
+  case NUM_ULONGLONG: case NUM_FLOAT: case NUM_DOUBLE: case NUM_LONGDOUBLE: case NUM_BOOL:
+    return 1;
+  case ID:
+    opens = Scanner_opens_a_template(scan);
+    if (opens != 1 || swig4ada_in_a_value <= 0)
+      return opens == 0 || (opens == 2 && swig4ada_in_a_value > 0);
+    n = name ? Swig_symbol_clookup(name, 0) : 0;
+    return n && (Equal(nodeType(n), "enumitem")
+		 || (Equal(nodeType(n), "cdecl") && !SwigType_isfunction(Getattr(n, "decl")) && !Equal(Getattr(n, "storage"), "typedef")));
+  }
+  return 0;
+}
+
 /* swig4ada: the scanner is upstream's, 'yylex_of_upstream', which was 'yylex'. The parser is told of each token
    which it is handed, so that it knows which class an attribute that the scanner passes over belongs to (see
    'cparse_attribute' of 'parser.y'). */
 int yylex(void) {
+  static const char *name = 0;     /* The identifier which was the last token, where it stands alone. */
+  static int level_of_the_value = 0;
   int token = yylex_of_upstream();
   int before = swig4ada_last_token;
+  if (token == LESSTHAN && swig4ada_is_less_than(before, name)) {
+    Scanner_is_no_template(scan);
+    token = LESSTHAN_OPERATOR;
+  } else if (token == GREATERTHAN && !Scanner_closes_a_template(scan)) {
+    token = GREATERTHAN_OPERATOR;
+  }
+  if (token == USING || token == TYPEMAP) {
+    swig4ada_in_a_value = -1;     /* A type follows the '='. */
+  } else if (token == SEMI || token == LBRACE || token == RBRACE || token == HBLOCK) {
+    swig4ada_in_a_value = 0;
+  } else if (token == EQUAL && swig4ada_in_a_value == 0) {
+    swig4ada_in_a_value = 1;
+    level_of_the_value = Scanner_bracket_level(scan);
+  } else if (swig4ada_in_a_value > 0) {     /* Which the brackets that it stands in end, the next of a list, or a lambda. */
+    int level = Scanner_bracket_level(scan);
+    if (level < level_of_the_value || (token == COMMA && level == level_of_the_value)
+	|| (token == LBRACKET && before != ID && before != RPAREN && before != RBRACKET && before != GREATERTHAN))
+      swig4ada_in_a_value = 0;
+  }
+  name = (token == ID && before != DCOLON && before != NONID) ? yylval.id : 0;
   swig4ada_last_token = token;
   /* 'register' is told of where it is of a declaration, and not of a parameter. 'using' is told of as 'typedef'
      is: an alias is a typedef, and an attribute of one states its alignment. */
@@ -1488,6 +1534,8 @@ num_common:
 
           if (Scanner_isoperator(nexttok)) {
             /* One of the standard C/C++ symbolic operators */
+            if (nexttok == SWIG_TOKEN_LESSTHAN)
+              Scanner_is_no_template(scan);     /* swig4ada */
             Append(s, Scanner_text(scan));
             yylval.str = s;
             return OPERATOR;

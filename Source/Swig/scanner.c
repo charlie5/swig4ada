@@ -36,6 +36,7 @@ struct Scanner {
   int freeze_line; /* Suspend line number updates */
   List *brackets;  /* Current level of < > brackets on each level */
   char char_prefix[4]; /* swig4ada: the prefix of the last character literal which had one ('L', 'u', 'U' or 'u8') */
+  int closes_a_template; /* swig4ada: whether the last '>' closed a '<', and so is no comparison */
   char string_prefix[4]; /* swig4ada: the prefix of the string literal which the last token is, where it has one ('u', 'U' or 'u8') */
 };
 
@@ -46,7 +47,7 @@ typedef struct Locator {
 } Locator;
 static int follow_locators = 0;
 
-static void brackets_push(Scanner *);
+static void brackets_push(Scanner *, int of_a_brace);
 static void brackets_clear(Scanner *);
 
 /* -----------------------------------------------------------------------------
@@ -70,9 +71,10 @@ Scanner *NewScanner(void) {
   s->error_line = 0;
   s->freeze_line = 0;
   s->brackets = NewList();
+  s->closes_a_template = 0;
   s->char_prefix[0] = 0;
   s->string_prefix[0] = 0;
-  brackets_push(s);
+  brackets_push(s, 0);
   return s;
 }
 
@@ -320,8 +322,15 @@ static int *brackets_count(Scanner *s) {
  * Usually called at the end of statements;
  * ----------------------------------------------------------------------------- */
 static void brackets_clear(Scanner *s) {
-  Clear(s->brackets);
-  brackets_push(s); /* base bracket count should always be created */
+  /* swig4ada: those within the braces which are open, where upstream clears them all: a ';' of a lambda's body says nothing of
+     the brackets which the lambda stands in. */
+  while (Len(s->brackets) > 1 && !brackets_count(s)[1])
+    Delitem(s->brackets, 0);
+  if (Len(s->brackets) > 0) {
+    *brackets_count(s) = 0;
+    return;
+  }
+  brackets_push(s, 0); /* base bracket count should always be created */
 }
 
 /* -----------------------------------------------------------------------------
@@ -344,20 +353,9 @@ static void brackets_increment(Scanner *s) {
  * ----------------------------------------------------------------------------- */
 static void brackets_decrement(Scanner *s) {
   int *count = brackets_count(s);
-  if (count)
+  s->closes_a_template = count && *count > 0;     /* swig4ada */
+  if (s->closes_a_template)
     (*count)--;
-}
-
-/* -----------------------------------------------------------------------------
- * brackets_reset()
- *
- * Sets the number of '<' brackets back to zero. Called at the point where
- * it is no longer possible to have a matching closing >> pair for a template.
- * ----------------------------------------------------------------------------- */
-static void brackets_reset(Scanner *s) {
-  int *count = brackets_count(s);
-  if (count)
-    *count = 0;
 }
 
 /* -----------------------------------------------------------------------------
@@ -366,9 +364,10 @@ static void brackets_reset(Scanner *s) {
  * Increases the depth of brackets.
  * Usually called when '(' is found.
  * ----------------------------------------------------------------------------- */
-static void brackets_push(Scanner *s) {
-  int *newInt = (int *)Malloc(sizeof(int));
-  *newInt = 0;
+static void brackets_push(Scanner *s, int of_a_brace) {
+  int *newInt = (int *)Malloc(2 * sizeof(int));
+  newInt[0] = 0;
+  newInt[1] = of_a_brace;     /* swig4ada: the level is that of a '{', and not of a '('. */
   Push(s->brackets, NewVoid(newInt, Free));
 }
 
@@ -379,8 +378,19 @@ static void brackets_push(Scanner *s) {
  * Usually called when ')' is found.
  * ----------------------------------------------------------------------------- */
 static void brackets_pop(Scanner *s) {
-  if (Len(s->brackets) > 0) /* protect against unbalanced ')' brackets */
+  if (Len(s->brackets) > 1 && !brackets_count(s)[1]) /* protect against unbalanced ')' brackets */
     Delitem(s->brackets, 0);
+}
+
+/* swig4ada: a '}' closes the level of its '{', and those of a '(' within it which was not closed. Upstream sets the count to
+   zero at a '{', so that the '>>' in 'A<B<C {}>>' was a shift. */
+static void brackets_pop_brace(Scanner *s) {
+  while (Len(s->brackets) > 1) {
+    int of_a_brace = brackets_count(s)[1];
+    Delitem(s->brackets, 0);
+    if (of_a_brace)
+      return;
+  }
 }
 
 /* -----------------------------------------------------------------------------
@@ -675,7 +685,7 @@ static int look(Scanner *s) {
       /* Look for single character symbols */
 
       else if (c == '(') {
-        brackets_push(s);
+        brackets_push(s, 0);
         return SWIG_TOKEN_LPAREN;
       } else if (c == ')') {
         brackets_pop(s);
@@ -687,10 +697,11 @@ static int look(Scanner *s) {
         return SWIG_TOKEN_COMMA;
       else if (c == '*')
         state = 220;
-      else if (c == '}')
+      else if (c == '}') {
+        brackets_pop_brace(s);     /* swig4ada */
         return SWIG_TOKEN_RBRACE;
-      else if (c == '{') {
-        brackets_reset(s);
+      } else if (c == '{') {
+        brackets_push(s, 1);       /* swig4ada */
         return SWIG_TOKEN_LBRACE;
       } else if (c == '=')
         state = 33;
@@ -1848,6 +1859,70 @@ int Scanner_skip_balanced(Scanner *s, int startchar, int endchar) {
  *
  * Returns raw text between 2 braces, does not change scanner state in any way
  * ----------------------------------------------------------------------------- */
+
+/* swig4ada: what a '<' or a '>' is, which has been read: a bracket of a template, or a comparison. The grammar cannot tell,
+   and upstream has a comparison within brackets alone.
+
+   'Scanner_closes_a_template' says whether the last '>' closes a '<' which is open. 'Scanner_opens_a_template' says whether
+   one closes the '<' which was read, in what follows it, ahead of the end of the declaration, of an enumerator or of the
+   brackets it stands in, and gives 2 where a name or a number follows that one: no template in a value is followed so
+   ('a < 3 && b > 1'). 'Scanner_is_no_template' takes the '<' back from those which are open. 'Scanner_bracket_level'
+   is greater within brackets, round ones or those of a template, than outside them. */
+int Scanner_closes_a_template(Scanner *s) {
+  return s->closes_a_template;
+}
+
+int Scanner_bracket_level(Scanner *s) {
+  int *count = brackets_count(s);
+  return Len(s->brackets) * 10000 + (count ? *count : 0);
+}
+
+void Scanner_is_no_template(Scanner *s) {
+  int *count = brackets_count(s);
+  if (count && *count > 0)
+    (*count)--;
+}
+
+int Scanner_opens_a_template(Scanner *s) {
+  Scanner *ahead;
+  long position;
+  int open = 1;
+  int depth = 0;
+  int found = 0;
+  int tok;
+  if (!s->str)
+    return 1;
+  position = Tell(s->str);
+  ahead = NewScanner();
+  Scanner_push(ahead, s->str);
+  while (open > 0 && depth >= 0 && (tok = Scanner_token(ahead)) > 0) {
+    if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_LBRACE)
+      depth++;
+    else if (tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_RBRACKET || tok == SWIG_TOKEN_RBRACE)
+      depth--;
+    else if (depth > 0)
+      continue;
+    else if (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_EQUAL)
+      break;
+    else if (tok == SWIG_TOKEN_LESSTHAN)
+      open++;
+    else if (tok == SWIG_TOKEN_GREATERTHAN)
+      open--;
+    else if (tok == SWIG_TOKEN_RSHIFT)
+      open -= 2;
+  }
+  found = open <= 0;
+  if (open == 0) {     /* One '>>' may close the template which this one is an argument of too. */
+    do {
+      tok = Scanner_token(ahead);
+    } while (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT);
+    found = ((tok == SWIG_TOKEN_ID && !Equal(ahead->text, "const") && !Equal(ahead->text, "volatile"))
+	     || (tok >= SWIG_TOKEN_FLOAT && tok <= SWIG_TOKEN_CHAR) || tok == SWIG_TOKEN_LONGLONG || tok == SWIG_TOKEN_ULONGLONG) ? 2 : 1;
+  }
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return found;
+}
 
 String *Scanner_get_raw_text_balanced(Scanner *scanner, int startchar, int endchar) {
   String *result = NULL;

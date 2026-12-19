@@ -111,6 +111,25 @@ template <typename H>                 struct Listed<H>       { H head;  int kind
 template <typename H, typename S>     struct Listed<H, S>    { H head;  S second;  int kind () { return 3; } };
 
 
+/* Comparisons outside brackets: in enumerators, constants, the arguments of templates, bounds and defaults. */
+
+enum { WIDE = 3, NARROW = 2, IS_LESS = NARROW < WIDE };
+enum { IS_MORE = NARROW > WIDE, LAST_OF_THEM };
+enum { BOTH_OF_THEM = NARROW < WIDE && WIDE > NARROW, PICKED_BY_IT = NARROW * NARROW > WIDE ? 10 : 20, SHIFTED = 1 << 4 > 3 };
+
+const int   LESS_AS_AN_INT  = NARROW < WIDE;
+const bool  MORE_AS_A_BOOL  = NARROW > WIDE;
+const int   OF_THREE        = NARROW < WIDE ? 30 : 40;
+
+template <int P> struct Ranged  { enum { within = P < 3 && P > 1 };  bool has [P > 1 ? 4 : 5]; };
+template <class T> struct Plain { static const int size = sizeof (T);  static const bool small = Plain<T>::size < 2; };
+
+inline int   compared (int value = NARROW < WIDE, int other = 5)  { return value * 10 + other; }
+inline bool  operator< (const Point &left, const Point &right)    { return left.x < right.x; }
+struct Bits { unsigned low : 3 < 4 ? 5 : 6;  unsigned high : 4; };
+inline int   nested_closes (Plain<Plain<int>> *p)                 { return p ? 1 : 0; }
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

@@ -3019,6 +3019,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %token TYPEMAP ECHO APPLY CLEAR SWIGTEMPLATE FRAGMENT
 %token WARN 
 %token LESSTHAN GREATERTHAN DELETE_KW DEFAULT
+%token LESSTHAN_OPERATOR GREATERTHAN_OPERATOR     /* swig4ada: those which are comparisons, as the scanner tells. */
 %token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
 %token ARROW
@@ -3043,7 +3044,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 /* We don't currently allow < and > in any context where the associativity or
  * precedence matters and Bison warns about that.
  */
-%left  /* GREATERTHAN LESSTHAN */ GREATERTHANOREQUALTO LESSTHANOREQUALTO
+%left  /* GREATERTHAN LESSTHAN */ GREATERTHANOREQUALTO LESSTHANOREQUALTO GREATERTHAN_OPERATOR LESSTHAN_OPERATOR
 %left  LESSEQUALGREATER
 %left  LSHIFT RSHIFT
 %left  PLUS MINUS
@@ -9593,6 +9594,16 @@ exprcompound   : expr[lhs] PLUS expr[rhs] {
 		 $$.val = NewStringf("(%s < %s)", $lhs.val, $rhs.val);
 		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
+               | expr[lhs] GREATERTHAN_OPERATOR expr[rhs] {     /* swig4ada: and the next. */
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s > %s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
+	       }
+               | expr[lhs] LESSTHAN_OPERATOR expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s < %s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
+	       }
                | expr[lhs] GREATERTHANOREQUALTO expr[rhs] {
 		 $$ = default_dtype;
 		 $$.val = NewStringf("%s >= %s", $lhs.val, $rhs.val);
@@ -9702,6 +9713,16 @@ exprcompound   : expr[lhs] PLUS expr[rhs] {
 	       | LPAREN exprsimple[lhs] LESSTHAN ELLIPSIS RPAREN {
 		 $$ = default_dtype;
 		 $$.val = NewStringf("(%s < %s)", $lhs.val);
+		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
+	       }
+	       | expr[lhs] GREATERTHAN_OPERATOR ELLIPSIS {     /* swig4ada: and the next. */
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s > ...", $lhs.val);
+		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
+	       }
+	       | expr[lhs] LESSTHAN_OPERATOR ELLIPSIS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s < ...", $lhs.val);
 		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
 	       | expr[lhs] GREATERTHANOREQUALTO ELLIPSIS {
