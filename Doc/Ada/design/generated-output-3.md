@@ -104,3 +104,12 @@ Part of the design record of the Ada module (index: `Doc/Ada/design/README.md`):
   - No symbol is guessed. Where the template is not found, where the type of a value is not known, and where a value is a pointer, a reference or a real number, the member is left out with warning 861.
   - Each of 80 imports was held against the symbols of the wrapper's object.
   - `static_members` (13 checks), and 18 of the unit test of `cpp_Mangling`.
+- **A name which is given a prefix is held against the names of its package again** (2026-12-20; `enum class Enum { x, X };  static constexpr Char x = ...;  static constexpr Char X = ...;`, of abseil).
+  - The second literal is `the_X`, as Ada has one name for the two. The first constant was then `the_x`, as `x` is a literal: which is `the_X` to Ada, and the spec did not compile. A variable is given the first form of its name which nothing else of its package has (`is_the_Name_of_another` of the source generator): `the_the_x` and `the_the_X_2`.
+  - A name which did not clash is as it was.
+- **A literal of an enumeration which is bound as an integer type shares its name with no other literal** (2026-12-20; `enum class Mark { c, s };  enum class Mark_set { c = bit_of ('c'), s = bit_of ('s') };`).
+  - Literals of two enumerations may have one name in Ada, as functions may. Those of an enumeration whose values the compiler alone knows are constants, which may not: the spec did not compile.
+  - The later of the two gives way, where either of the two enumerations is such a one (`is_a_Constant_or_hides_one` of the transformer): `the_c` and `the_s`, and of a third `the_c_2`. Literals of two enumerations which are both types of their own keep their names.
+- **A constructor which takes a class that is seen through a limited view is imported by an aspect** (2026-12-20; `class Wide { Wide (int);  Wide (Narrow); };  class Narrow { Narrow (Wide); };`, as `int128` and `uint128` of abseil).
+  - Each overload of a name is declared with a name of its own in the private part, and renamed there. A subprogram with a parameter of a type which is seen through a limited view cannot be renamed, so it has an aspect in its declaration (`generated-output.md`). The rule passed over constructors, as one of a class which C++ constructs is imported by a pragma. A class which is a plain record has functions for its constructors, which are as any other.
+- `parser_forms_4` has each of the three.

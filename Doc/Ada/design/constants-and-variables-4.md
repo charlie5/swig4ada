@@ -24,3 +24,7 @@ What follows `constants-and-variables-3.md`, which is full.
   - The constant keeps the typedef for its type (`c : aliased constant tint := tint'Enum_Val (4);`), which is a subtype of the enumeration.
   - The default argument of a parameter of such a typedef was right already, as were the elements of an array and a `%constant`.
   - Each form is in `typed_constants` (23 checks), and the two of C in `c_library`. No file of the baseline changes, nor any of the 3,392 headers of `/usr/include`.
+- **A member whose storage class has several words is held by no object** (2026-12-20; `class Cord { class InlineRep { static constexpr unsigned char kMaxInline = 15;  ... } contents_; };`, of abseil).
+  - The core has `static constexpr` for the storage class of such a member, and four places of the module compared it with the one word `static`, or with a list of words alone. A member of a class which is public is handed on by the core, and was never asked of there; one of a nested class which is private was. So it was made a component of the record, the layout of the class was another, and the check of the wrapper refused it.
+  - `is_held_by_an_Object` of the module body is the one place which is asked now, for each word of the storage class. Where a class had such a member, its record loses a component which it never had in C++ (`hwy/auto_tune.h` is one of the headers of `/usr/include`).
+  - `parser_forms_4` has one.
