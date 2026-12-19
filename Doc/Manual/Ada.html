@@ -2463,6 +2463,14 @@ A directive may write it in any of these ways too
 (<tt>%rename (length) Row&lt;double, 2 * 3&gt;::size;</tt>), and two <tt>%template</tt> lines
 whose arguments have one value name one instance, of which the second is ignored, with
 warning 404.
+An instance of an alias of a template is the instance which the alias stands for
+(<tt>template &lt;class T&gt; using Crate = Box&lt;T&gt;;</tt>, whose <tt>Crate&lt;int&gt;</tt>
+is <tt>Box&lt;int&gt;</tt>), and needs no <tt>%template ()</tt> of its own: what is declared
+with either uses the package which the <tt>%template</tt> line gives <tt>Box&lt;int&gt;</tt>.
+That line may name the alias (<tt>%template (Crate_int) Crate&lt;int&gt;;</tt>), where no
+other names the instance.
+An alias may stand for a type which is no class too, as a pointer, an array or a pointer to
+a function.
 A value which SWIG does not work out (the size of a class, the call of a function, a cast
 to an enumeration) is left as it is written: the instance is found where the
 <tt>%template</tt> line writes it likewise, and what uses it is otherwise left out, with a
