@@ -197,6 +197,7 @@ static String *include_next_of = 0;
    no guard. A header whose guard is of another form is read again, and gives nothing. */
 
 static String *kpp_symbols;                       /* Which is made below. */
+static int takes_the_attributes_away(String *name, List *args, const_String_or_char_ptr file);     /* swig4ada: below. */
 static int is_included = 0;                       /* An '#include' is being followed, and no '%include'. */
 static int include_depth = 0;                     /* How many files deep it is. */
 #define DEEPEST_INCLUDE 200                       /* As GCC has it. */
@@ -661,6 +662,9 @@ Hash *Preprocessor_define(const_String_or_char_ptr _str, int swigmacro) {
     Delete(argname);
   }
 
+  if (!swigmacro && takes_the_attributes_away(macroname, arglist, file))     /* swig4ada */
+    goto macro_error;
+
   if (!swigmacro) {
     Replace(macrovalue, "\\\n", " ", DOH_REPLACE_NOQUOTE);
     while (isspace((unsigned char)*Char(macrovalue)))     /* swig4ada: the value of one may begin on the next line. */
@@ -891,6 +895,23 @@ int Preprocessor_defined(const_String_or_char_ptr str) {
   assert(cpp);
   symbols = Getattr(cpp, kpp_symbols);
   return Getattr(symbols, str) != NULL;
+}
+
+/* swig4ada: whether there is a macro of the name which takes arguments: a function of that name is not what a call of it
+   reaches in the wrapper, which includes the header ('#define H5Aread_async(...) H5Aread_async (__FILE__, ...)', of HDF5).
+   It is declared where it is called, in the Ada module, and in no header, as the tool's own binding is made from those. */
+int swig4ada_is_a_macro_with_arguments(const_String_or_char_ptr str) {
+  Hash *macro = Getattr(Getattr(cpp, kpp_symbols), str);
+  return macro && Getattr(macro, kpp_args);
+}
+
+/* swig4ada: whether a definition takes the attributes of GNU C away ('#define __attribute__(x)', which the C library, and many
+   another, has for a compiler which is not GCC). The compiler of the wrapper has them, and a structure which one packs is laid out
+   by it, so a header does not define the macro for the Ada module. An interface file does, and the command line. */
+static int takes_the_attributes_away(String *name, List *args, const_String_or_char_ptr file) {
+  const char *dot = file ? strrchr(Char(file), '.') : 0;
+  return args && Equal(name, "__attribute__") && file && Len(file) && Getattr(Getattr(cpp, kpp_symbols), "SWIGADA")
+	 && !(dot && (strcmp(dot, ".i") == 0 || strcmp(dot, ".swg") == 0 || strcmp(dot, ".swig") == 0));
 }
 
 /* -----------------------------------------------------------------------------
@@ -2189,9 +2210,9 @@ static int begins_an_operand(int c) {
 
 /* swig4ada: where the tokens from 'at' are a size, the place of the last of them, and otherwise 0: 'sizeof' of what stands
    in brackets, a type or an expression, which the parser takes whatever it is, or of a name or a literal with none
-   ('sizeof buffer'). What follows the brackets is no part of the operand ('sizeof (p) [0]' is left as it was, as the parser
-   might refuse it, and a syntax error ends the run). (Until 2026-12-20 only what reads as a type was taken, within brackets,
-   and a macro with any other size was dropped, with no warning.) */
+   ('sizeof buffer'), with the indices and the members which follow either ('sizeof (points) [0]', 'sizeof pair.first'):
+   'sizes_in_brackets' puts those in brackets with it. (Until 2026-12-20 only what reads as a type was taken, within
+   brackets, and a macro with any other size was dropped, with no warning.) */
 static int ends_a_size(int *tokens, String **texts, int count, int at) {
   int j = at + 1;
   if (!(j < count && tokens[at] == SWIG_TOKEN_ID && Equal(texts[at], "sizeof")))
@@ -2209,9 +2230,24 @@ static int ends_a_size(int *tokens, String **texts, int count, int at) {
   } else if ((tokens[j] == SWIG_TOKEN_ID && Equal(texts[j], "sizeof")) || (tokens[j] != SWIG_TOKEN_ID && tokens[j] != SWIG_TOKEN_STRING && !is_a_value_token(tokens[j]))) {
     return 0;
   }
+  while (j < count) {
+    if (j + 1 < count && tokens[j + 1] == SWIG_TOKEN_LBRACKET) {
+      int depth = 0;
+      for (j++; j < count; j++) {
+        if (tokens[j] == SWIG_TOKEN_LBRACKET)
+          depth++;
+        else if (tokens[j] == SWIG_TOKEN_RBRACKET && --depth == 0)
+          break;
+      }
+    } else if (j + 2 < count && (tokens[j + 1] == SWIG_TOKEN_PERIOD || tokens[j + 1] == SWIG_TOKEN_ARROW) && tokens[j + 2] == SWIG_TOKEN_ID) {
+      j += 2;
+    } else {
+      break;
+    }
+  }
   if (j >= count)
     return 0;
-  if (j + 1 < count && (tokens[j + 1] == SWIG_TOKEN_ID || tokens[j + 1] == SWIG_TOKEN_LPAREN || tokens[j + 1] == SWIG_TOKEN_LBRACKET
+  if (j + 1 < count && (tokens[j + 1] == SWIG_TOKEN_ID || tokens[j + 1] == SWIG_TOKEN_LPAREN
                         || tokens[j + 1] == SWIG_TOKEN_PERIOD || tokens[j + 1] == SWIG_TOKEN_ARROW || tokens[j + 1] == SWIG_TOKEN_DCOLON))
     return 0;
   return j;
@@ -2475,7 +2511,44 @@ static int parse_depth = 0;
 
 static const char *deferred_mark = "__swig4ada_deferred_constant_";
 
-/* The value with each name which 'sizeof' has no brackets for within them ('sizeof buffer', which the parser does not read). */
+/* The place after the brackets which open at 'c', which hold no text in quotes with a bracket of its own, or null. */
+
+static const char *after_the_brackets(const char *c) {
+  int depth = 0;
+  for (; *c; c++) {
+    if (*c == '(' || *c == '[')
+      depth++;
+    else if ((*c == ')' || *c == ']') && --depth == 0)
+      return c + 1;
+  }
+  return 0;
+}
+
+/* The place after the indices and the members which follow an operand at 'c', or 'c' where there are none. */
+
+static const char *after_what_it_selects(const char *c) {
+  const char *end = c;
+  for (;;) {
+    while (isspace((unsigned char) *c)) c++;
+    if (*c == '[') {
+      c = after_the_brackets(c);
+      if (!c)
+        return end;
+    } else if ((*c == '.' && !isdigit((unsigned char) c[1])) || (*c == '-' && c[1] == '>')) {
+      c += *c == '.' ? 1 : 2;
+      while (isspace((unsigned char) *c)) c++;
+      if (!isalpha((unsigned char) *c) && *c != '_')
+        return end;
+      while (isalnum((unsigned char) *c) || *c == '_') c++;
+    } else {
+      return end;
+    }
+    end = c;
+  }
+}
+
+/* The value with the whole operand of each 'sizeof' within brackets, which the parser wants ('sizeof buffer', and 'sizeof
+   (points) [0]', which is the size of an element). */
 
 static String *sizes_in_brackets(String *value) {
   String *result = NewStringEmpty();
@@ -2483,17 +2556,27 @@ static String *sizes_in_brackets(String *value) {
   const char *start = c;
   while (*c) {
     const char *name;
-    if (strncmp(c, "sizeof", 6) || (c > start && (isalnum((unsigned char) c[-1]) || c[-1] == '_')) || !isspace((unsigned char) c[6])) {
+    if (strncmp(c, "sizeof", 6) || (c > start && (isalnum((unsigned char) c[-1]) || c[-1] == '_')) || (!isspace((unsigned char) c[6]) && c[6] != '(')) {
       Putc(*c++, result);
       continue;
     }
     Append(result, "sizeof ");
     for (c += 6; isspace((unsigned char) *c); c++);
     name = c;
+    if (*c == '(') {
+      const char *operand = after_the_brackets(c);
+      const char *end = operand ? after_what_it_selects(operand) : 0;
+      if (end && end != operand) {
+        Printf(result, "(%.*s)", (int) (end - name), name);
+        c = end;
+      }
+      continue;
+    }
     if (!isalpha((unsigned char) *c) && *c != '_')
       continue;
     while (isalnum((unsigned char) *c) || *c == '_')
       c++;
+    c = after_what_it_selects(c);
     Printf(result, "(%.*s)", (int) (c - name), name);
   }
   return result;
@@ -3163,7 +3246,10 @@ state1:
 
             /* See if the filename has a directory component */
             dirname = Swig_file_dirname(Swig_last_file());
-            if (sysfile || !Len(dirname)) {
+            /* swig4ada: a file which is included with '<...>' has a folder too, in which what it includes with quotes is
+               sought first, as C has it ('#include "prop.h"' in <sasl/sasl.h>). Upstream left it out, and the second file was
+               not found. One which is included with '<...>' is sought in the search path ahead of it. */
+            if (!Len(dirname)) {
               Delete(dirname);
               dirname = 0;
             }
@@ -3344,7 +3430,7 @@ state1:
                 push_imported();
               }
               dirname = Swig_file_dirname(Swig_last_file());
-              if (sysfile || !Len(dirname)) {
+              if (!Len(dirname)) {     /* swig4ada: as above. */
                 Delete(dirname);
                 dirname = 0;
               }
