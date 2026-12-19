@@ -127,3 +127,12 @@ The front end ran its drafts again on 2026-12-20 and reported eleven more: three
   - A reader of the messages sees the type of such an instance in warning 861 with its `q()`. Warning 302 is no longer given of the second of two specialisations, `R () &&` and `R (&&) ()`, as they are two.
 
 The sweep of 3,392 headers finds none worse, and three which are read whole and were not, with 5,200 functions among them.
+
+## 9. A conversion operator which is called by its name
+
+`same<decltype (declval<caster<T> > ().operator T & ()), T &>`, of TensorFlow's pybind11, was a syntax error, which stopped the header. The front end noted it on 2026-12-20. Upstream reads it, and so did the tool until the scanner came to tell a `>` which closes the arguments of a template from a comparison (section 4).
+
+- The scanner reads the words of the type of a conversion operator up to the `(` of its parameters, and puts them back with that `(`, so that the grammar reads the type. The `(` was read twice, and counted twice as an open bracket, where its `)` was counted once. All that followed stood within a bracket which nothing closed, and the `>` was then a comparison.
+- The bracket is taken back where it is put back into the text (`Scanner_takes_back_a_bracket`). The `;` or the brace which ends a declaration clears the count, so a class which declares such an operator was read rightly before.
+- The type which such a `decltype` gives is not worked out, as before, with the core's warning 344. Where it decides between two instances of a template, the choice is the compiler's, and not the tool's.
+- Checked by the last block of `runtime/parser_forms_4`, in a partial specialisation and in a value. The sweep of 3,392 headers of `/usr/include` gives the same for each: none of them has the form.
