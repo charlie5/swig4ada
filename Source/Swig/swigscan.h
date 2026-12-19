@@ -27,6 +27,7 @@ extern int Scanner_closes_a_template(Scanner *);	/* swig4ada: and the next three
 extern int Scanner_bracket_level(Scanner *);
 extern int Scanner_opens_a_template(Scanner *);
 extern void Scanner_is_no_template(Scanner *);
+extern void Scanner_takes_back_a_bracket(Scanner *);
 extern void Scanner_opens_parameters(Scanner *);
 extern int Scanner_closes_parameters(Scanner *);
 extern void Scanner_storage_class_first(Scanner *);

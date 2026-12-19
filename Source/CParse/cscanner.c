@@ -1977,6 +1977,8 @@ num_common:
                 Setfile(cs, cparse_file);
                 Scanner_push(scan, cs);
                 Delete(cs);
+                Scanner_takes_back_a_bracket(scan);     /* swig4ada: the '(' is read again, and was counted twice: the '>' of
+                                                           'V<decltype (a.operator int & ())>' was then a comparison. */
                 return CONVERSIONOPERATOR;
               }
             }

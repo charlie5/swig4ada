@@ -390,6 +390,11 @@ static void brackets_pop(Scanner *s) {
     Delitem(s->brackets, 0);
 }
 
+/* swig4ada: the level which a '(' has opened is taken back, where the '(' is put back into the text and is read again. */
+void Scanner_takes_back_a_bracket(Scanner *s) {
+  brackets_pop(s);
+}
+
 /* swig4ada: a '}' closes the level of its '{', and those of a '(' within it which was not closed. Upstream sets the count to
    zero at a '{', so that the '>>' in 'A<B<C {}>>' was a shift. */
 static void brackets_pop_brace(Scanner *s) {
