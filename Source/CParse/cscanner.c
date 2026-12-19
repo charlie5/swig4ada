@@ -1558,7 +1558,9 @@ static int swig4ada_declares_a_name(int before, int after_a_decltype) {
     if (!swig4ada_is_a_type_word(before) && !after_a_decltype)
       return 0;
   }
-  if (swig4ada_in_a_value > 0 || swig4ada_after_a_colon || !Scanner_stands_in_a_declaration(scan, 1))
+  if (swig4ada_in_a_value > 0 || swig4ada_after_a_colon)
+    return 0;     /* Those of a name may stand within those of its pointer ('void (*(table [4])) (void);'). */
+  if (!Scanner_stands_in_a_declaration(scan, 1) && !(before == STAR && Scanner_stands_in_a_declaration(scan, 2)))
     return 0;
   if (before == ID && swig4ada_last_name.after_a_type)     /* It is declared itself ('extern int ARCH (getcontext) (context *);'). */
     return 0;
@@ -1610,6 +1612,7 @@ int yylex(void) {
   static int level_passed_over = 0;    /* That of the brackets around the name of a declaration, which are passed over. */
   static int opened_after[64];         /* The token ahead of each '(' which is open, by the level of its brackets. */
   static int closed_after = 0;         /* That of the '(' of the last ')'. */
+  static int closes_a_type = 0;        /* Whether that ')' may end the type of a cast, as its '(' calls nothing. */
   static int of_a_decltype = 0;        /* Its level, while its brackets are read, or are passed over. */
   int before = swig4ada_last_token;
   int token;
@@ -1631,6 +1634,13 @@ int yylex(void) {
   if (token == TEMPLATE && before != DCOLON && Scanner_peek(scan) != '<' && Scanner_stands_in_a_declaration(scan, 0)) {
     Scanner_skip_to_semicolon(scan);
     token = TEMPLATE_INSTANCE;
+  }
+  /* The braces of '(T) {1, 2}' ('#define NOW ((stamp) {0U, 1U})', as a default argument) are read as one token, with their text. */
+  if (token == LBRACE && before == RPAREN && closes_a_type && swig4ada_in_a_value > 0) {
+    if (Scanner_skip_balanced(scan, '{', '}') < 0)
+      return 0;
+    yylval.id = Swig_copy_string(Char(Scanner_text(scan)));
+    token = VALUE_IN_BRACES;
   }
   after_parameters = token == GREATERTHAN && Scanner_closes_parameters(scan);
   if (token == LESSTHAN && swig4ada_is_less_than(before)) {
@@ -1670,6 +1680,7 @@ int yylex(void) {
       opened_after[level] = 0;
     } else if (token == RPAREN) {     /* Those which may hold parameters follow a type, or the brackets of a declarator. */
       int opener = opened_after[level + 1];
+      closes_a_type = opener == EQUAL || opener == LPAREN || opener == COMMA || opener == QUESTIONMARK || opener == COLON;
       closed_after = opener == ID || opener == GREATERTHAN || opener == STAR || opener == AND || opener == LAND || opener == RPAREN
 	|| opener == CONST_QUAL || opener == VOLATILE || opener == AUTO || swig4ada_is_a_type_word(opener);
     }
@@ -2034,7 +2045,7 @@ num_common:
                 Swig_error(Scanner_file(scan), Scanner_line(scan), "Syntax error. Bad operator name.\n");
                 break;     /* swig4ada: upstream goes on for ever. */
               }
-              if (nexttok == SWIG_TOKEN_LPAREN && after_decltype) {
+              if (nexttok == SWIG_TOKEN_LPAREN && (after_decltype || open > 0)) {     /* Or of a function ('operator Once<R (Args...)> ()'). */
                 if (Scanner_skip_balanced(scan, '(', ')') < 0)
                   continue;
                 Append(s, Scanner_text(scan));

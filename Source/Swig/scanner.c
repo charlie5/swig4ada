@@ -1983,8 +1983,8 @@ static int tokens_to_the_storage_class(Scanner *s) {     /* 0 where it stands fi
     } else if (tok <= 0 || tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_LBRACE) {
       break;
     } else if (open == 0 && tok == SWIG_TOKEN_ID) {
-      if (Equal(ahead->text, "template") || Equal(ahead->text, "operator"))
-	break;
+      if (Equal(ahead->text, "template") || Equal(ahead->text, "operator") || Equal(ahead->text, "requires"))
+	break;     /* A clause of a template stays ahead of its declaration ('requires C<T> constexpr int f (T);'). */
       if (!is_of_storage_class(ahead->text))
 	others = 1;
       else if (others)
@@ -2310,8 +2310,9 @@ int Scanner_brackets_hold(Scanner *s, String *name, int *follows) {
 }
 
 /* swig4ada: reads a name, with what qualifies it, and the ')' after it: whether round brackets which were opened hold that alone.
-   'begins' is the token which it begins with: a '::', or the first word of it. */
-static int skip_a_name_in_brackets(Scanner *ahead, int *begins) {
+   'begins' is the token which it begins with: a '::', or the first word of it. The dimensions of an array may follow the name where
+   'of_an_array' is set. */
+static int skip_a_name_in_brackets(Scanner *ahead, int *begins, int of_an_array) {
   int before = SWIG_TOKEN_DCOLON;
   int tok;
   *begins = 0;
@@ -2325,12 +2326,15 @@ static int skip_a_name_in_brackets(Scanner *ahead, int *begins) {
       *begins = tok;
     before = tok;
   }
+  while (of_an_array && tok == SWIG_TOKEN_LBRACKET && before != SWIG_TOKEN_DCOLON && Scanner_skip_balanced(ahead, '[', ']') >= 0)
+    tok = token_ahead(ahead);
   return tok == SWIG_TOKEN_RPAREN && before != SWIG_TOKEN_DCOLON;
 }
 
 /* swig4ada: whether the brackets of which the '(' was read hold the name of what is declared: 1 where its parameters follow ('R (min)
    ()'), and 2 where nothing but the rest of a variable does ('int (a);', 'int (a) [3];'), as may follow the parameter of a constructor
-   too. The brackets keep a macro 'min' from being expanded, and say nothing. Those ahead of a '::' are needed ('R (::min) ()'). */
+   too. The brackets keep a macro 'min' from being expanded, and say nothing. Those ahead of a '::' are needed ('R (::min) ()'). So it
+   is with those within the brackets of a pointer ('void (*(table [4])) (void);', 'int (*(row)) [3];'): 1. */
 int Scanner_declares_a_name_in_brackets(Scanner *s) {
   Scanner *ahead;
   long position;
@@ -2341,10 +2345,12 @@ int Scanner_declares_a_name_in_brackets(Scanner *s) {
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  if (skip_a_name_in_brackets(ahead, &begins) && begins == SWIG_TOKEN_ID) {
+  if (skip_a_name_in_brackets(ahead, &begins, 1) && begins == SWIG_TOKEN_ID) {
     int tok = token_ahead(ahead);
     if (tok == SWIG_TOKEN_LPAREN)
       found = 1;
+    else if (tok == SWIG_TOKEN_RPAREN)
+      found = (tok = token_ahead(ahead)) == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET;
     else if (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_COMMA || tok == SWIG_TOKEN_EQUAL || tok == SWIG_TOKEN_COLON)
       found = 2;
   }
@@ -2446,7 +2452,7 @@ int Scanner_calls_a_name_in_brackets(Scanner *s) {
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  if (skip_a_name_in_brackets(ahead, &begins)) {
+  if (skip_a_name_in_brackets(ahead, &begins, 0)) {
     int depth = 0;
     int arguments = 0;
     while (!found && (tok = token_ahead(ahead)) > 0 && tok != SWIG_TOKEN_SEMI) {

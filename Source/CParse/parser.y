@@ -352,10 +352,60 @@ static void swig4ada_number_member(Node *member) {
     int number = swig4ada_next_member();
     Node *n;
     for (n = member; n; n = nextSibling(n)) {
+      if (GetFlag(n, "ada:after_bits"))     /* A bit-field with no name is between the two ('a : 1, : 2, b : 3;'). */
+	number++;
       SetInt(n, "ada:member", number);
     }
     SetInt(currentOuterClass, "ada:members", number + 1);
   }
+}
+
+/* swig4ada: notes a bit-field with no name on its class: it takes part in the layout of that, so its line, width and type are noted
+   for a language module which lays the class out itself, and the number of its place among the members. */
+static void swig4ada_note_bits(const String *width, const SwigType *type, int line, int place) {
+  if (currentOuterClass) {
+    List *fields = Getattr(currentOuterClass, "anonymous_bitfields");
+    String *field = NewStringf("%d|%s|%s|%d", line, width, type, place);
+    if (!fields) {
+      fields = NewList();
+      Setattr(currentOuterClass, "anonymous_bitfields", fields);
+      Delete(fields);
+      fields = Getattr(currentOuterClass, "anonymous_bitfields");
+    }
+    Append(fields, field);
+    Delete(field);
+  }
+}
+
+/* swig4ada: takes those with no name out of the list of a declaration ('unsigned short a : 1, : 2, b : 2;'), which was a syntax
+   error, and gives what is left of the list. 'after_bits' is set where one is ahead of the whole of it ('int : 5, c : 2;'). */
+static Node *swig4ada_less_unnamed_bits(Node *list, const SwigType *type, int after_bits) {
+  Node *first = 0, *last = 0, *n, *next;
+  int place = swig4ada_next_member();
+  for (n = list; n; n = next) {
+    next = nextSibling(n);
+    if (Equal(nodeType(n), "ada:bits")) {
+      swig4ada_note_bits(Getattr(n, "bitfield"), type, Getline(n), place);
+      after_bits = 1;
+      continue;
+    }
+    if (after_bits) {
+      SetFlag(n, "ada:after_bits");
+      place++;
+      after_bits = 0;
+    }
+    if (last) {
+      set_nextSibling(last, n);
+      set_previousSibling(n, last);
+    } else {
+      first = n;
+      set_previousSibling(n, 0);
+    }
+    last = n;
+  }
+  if (last)
+    set_nextSibling(last, 0);
+  return first;
 }
 
 /* swig4ada: the packing of a class. The preprocessor hands '#pragma pack (push, 1)' on for the Ada module, as
@@ -3546,6 +3596,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %token TEMPLATE_INSTANCE   /* swig4ada: the whole of an explicit instantiation, less its ';'. */
 %token <id> INCREMENT ASSIGNMENT     /* swig4ada: '++' and '--'; '+=' and its like, and a '=' which is an operator. */
 %token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
+%token <id> VALUE_IN_BRACES     /* swig4ada: the braces of '(T) {1, 2}', with their text. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
 %token ARROW ARROWSTAR     /* swig4ada: the second. */
 %token QUESTIONMARK
@@ -3598,6 +3649,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 /* C++ declarations */
 %type <node>     cpp_declaration cpp_class_decl cpp_forward_class_decl cpp_template_decl;
 %type <node>     cpp_members cpp_member cpp_member_no_dox;
+%type <node>     anonymous_bitfield;
 %type <nodebuilder> cpp_members_builder using_declarators;
 %type <node>     cpp_constructor_decl cpp_destructor_decl cpp_protection_decl cpp_conversion_operator cpp_static_assert cpp_concept_decl;
 %type <node>     cpp_swig_directive cpp_template_possible cpp_opt_declarators ;
@@ -3641,6 +3693,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <type>     pointer further_member_pointer member_pointer_tail primitive_type;
 %type <decl>     declarator direct_declarator notso_direct_declarator parameter_declarator qualified_parameters plain_declarator;
 %type <decl>     abstract_declarator unnamed_declarator direct_abstract_declarator ctor_end;
+%type <decl>     aliased_type;
 %type <tmap>     typemap_type;
 %type <str>      base_name idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
 %type <str>      using_conversion using_scope;
@@ -4206,12 +4259,35 @@ static void swig4ada_take_value_in_braces(Node *n, Node *tail) {
     Clear(scanner_ccode);
 }
 
+/* Whether a declarator is that of a pointer alone ('auto *p', 'auto *const p'). */
+static int swig4ada_is_of_a_pointer(const SwigType *declarator) {
+  const char *c = declarator ? Char(declarator) : "";
+  if (strncmp(c, "q(", 2) == 0) {
+    c = strchr(c, '.');
+    c = c ? c + 1 : "";
+  }
+  return strcmp(c, "p.") == 0;
+}
+
+/* What 'auto' stands for in the declaration of a pointer whose value is given ('auto *p = &n;'): what the value points to, or null. */
+static SwigType *swig4ada_pointed_to_by(const String *value) {
+  SwigType *type = value ? swig4ada_type_of_an_operand(Char(value), 'A', 0) : 0;
+  if (type && SwigType_ispointer(type)) {
+    SwigType_del_pointer(type);
+    return type;
+  }
+  Delete(type);
+  return 0;
+}
+
 /* The type of a variable which is 'auto', with a value in braces: that of the one value, as C++17 has it. One whose type is not
  * worked out stays 'auto', and is left out with a warning. */
 static void swig4ada_deduce_from_braces(Node *n, String *qualifiers) {
-  SwigType *type;
+  SwigType *type = 0;
   swig4ada_take_value_in_braces(n, 0);
-  type = Getattr(n, "value") && *Char(Getattr(n, "value")) != '{' ? swig4ada_type_of_an_operand(Char(Getattr(n, "value")), 'A', 0) : 0;
+  if (Getattr(n, "value") && *Char(Getattr(n, "value")) != '{')
+    type = swig4ada_is_of_a_pointer(Getattr(n, "decl")) ? swig4ada_pointed_to_by(Getattr(n, "value"))
+							: swig4ada_type_of_an_operand(Char(Getattr(n, "value")), 'A', 0);
   if (!type) {
     Delattr(n, "value");
     return;
@@ -4313,14 +4389,16 @@ static SwigType *deduce_auto_type(const struct Define *dtype, int is_reference) 
 }
 
 /* swig4ada: the node of a variable which is declared 'auto', with the qualifiers which stand beside the 'auto'.  One whose
- * type is not deduced, as 'dtype' is null or the declarator is neither a name alone nor a reference, has the type 'auto',
- * by which add_symbols() leaves it out with a warning. */
+ * type is not deduced, as 'dtype' is null or the declarator is none of a name alone, a reference and a pointer, has the type
+ * 'auto', by which add_symbols() leaves it out with a warning. */
 static Node *new_auto_variable(String *storage, String *qualifiers, const struct Decl *declarator, const struct Define *dtype) {
   Node *n = new_node("cdecl");
   SwigType *type = NULL;
   int is_reference = declarator->type && Equal(declarator->type, "r.");
   if (dtype && (is_reference || Len(declarator->type) == 0))
     type = deduce_auto_type(dtype, is_reference);
+  else if (dtype && swig4ada_is_of_a_pointer(declarator->type))
+    type = swig4ada_pointed_to_by(dtype->val);
   if (type) {
     if (Strstr(qualifiers, "const")) SwigType_add_qualifier(type, "const");
     if (Strstr(qualifiers, "volatile")) SwigType_add_qualifier(type, "volatile");
@@ -5810,37 +5888,37 @@ c_declaration   : c_decl {
 		  Swig_warning(WARN_CPP11_LAMBDA, cparse_file, cparse_line, "Lambda expressions and closures are not fully supported yet.\n");
 		  SWIG_WARN_NODE_END($$);
 		}
-                | USING idcolon EQUAL type plain_declarator SEMI {
+                | USING idcolon EQUAL aliased_type SEMI {     /* swig4ada: upstream has 'type plain_declarator' in the place of 'aliased_type'. */
 		  /* Convert using statement to a typedef statement */
 		  $$ = new_node("cdecl");
-		  Setattr($$,"type",$type);
+		  Setattr($$,"type",$aliased_type.defarg);
 		  Setattr($$,"storage","typedef");
 		  Setattr($$,"name",$idcolon);
 		  /* swig4ada: an alias of a function type ('using Callback = void (const Reset&);') keeps its parameters,
 		     as a typedef of one does ('typedef void Callback (const Reset&);'). 'plain_declarator' takes the
 		     function off the declarator, which is right for a parameter, and the alias was one of 'void'. */
-		  if ($plain_declarator.parms) {
-		    SwigType_add_function($plain_declarator.type, $plain_declarator.parms);
+		  if ($aliased_type.parms) {
+		    SwigType_add_function($aliased_type.type, $aliased_type.parms);
 		    Setattr($$,"kind","function");
-		    Setattr($$,"parms",$plain_declarator.parms);
+		    Setattr($$,"parms",$aliased_type.parms);
 		  }
-		  Setattr($$,"decl",$plain_declarator.type);
+		  Setattr($$,"decl",$aliased_type.type);
 		  SetFlag($$,"typealias");
 		  swig4ada_take_typedef_alignment($$, Getattr($$,"storage"));     /* swig4ada: what an attribute of the alias states. */
 		  add_symbols($$);
 		}
                 | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING {
 		  template_parameters = $template_parms;     /* swig4ada: as in 'cpp_template_decl'. */
-		} idcolon EQUAL type plain_declarator SEMI {
+		} idcolon EQUAL aliased_type SEMI {
 		  template_parameters = currentOuterClass ? Getattr(currentOuterClass, "template_parameters") : 0;
 		  /* Convert alias template to a "template" typedef statement */
 		  $$ = new_node("template");
-		  Setattr($$,"type",$type);
+		  Setattr($$,"type",$aliased_type.defarg);
 		  Setattr($$,"storage","typedef");
 		  Setattr($$,"name",$idcolon);
-		  if ($plain_declarator.parms)     /* swig4ada: an alias of a function type, as above. */
-		    SwigType_add_function($plain_declarator.type, $plain_declarator.parms);
-		  Setattr($$,"decl",$plain_declarator.type);
+		  if ($aliased_type.parms)     /* swig4ada: an alias of a function type, as above. */
+		    SwigType_add_function($aliased_type.type, $aliased_type.parms);
+		  Setattr($$,"decl",$aliased_type.type);
 		  Setattr($$,"templateparms",$template_parms);
 		  Setattr($$,"templatetype","cdecl");
 		  SetFlag($$,"aliastemplate");
@@ -5852,6 +5930,18 @@ c_declaration   : c_decl {
 		  add_symbols($$);
 		}
                 | cpp_static_assert
+                ;
+
+/* swig4ada: what an alias names: its declarator, with the type beside that in 'defarg'. The result of a function may follow its
+   parameters ('using parse = auto (*) (Context &) -> const char *;', of fmt), which was a syntax error. */
+aliased_type    : type plain_declarator {
+		  $$ = $plain_declarator;
+		  $$.defarg = $type;
+		}
+                | AUTO plain_declarator ARROW cpp_trailing_rettype {
+		  $$ = $plain_declarator;
+		  $$.defarg = $cpp_trailing_rettype;
+		}
                 ;
 
 /* ------------------------------------------------------------
@@ -5898,6 +5988,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 		}
 		Delete(valuetype);
 	      }
+	      $c_decl_tail = swig4ada_less_unnamed_bits($c_decl_tail, $type, 0);     /* swig4ada */
 	      if (!$c_decl_tail) {
 		if (Len(scanner_ccode)) {
 		  String *code = Copy(scanner_ccode);
@@ -6152,7 +6243,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Setattr($$, "name", $declarator.id);
 	      Setattr($$, "decl", $declarator.type);
 	      Setattr($$, "parms", $declarator.parms);
-	      if (!$declarator.have_parms && Len($declarator.type) == 0)     /* swig4ada: 'auto size {5};' */
+	      if (!$declarator.have_parms && (Len($declarator.type) == 0 || swig4ada_is_of_a_pointer($declarator.type)))     /* swig4ada: 'auto size {5};' */
 		swig4ada_deduce_from_braces($$, $auto_type);
 	      Setattr($$, "throws", $cpp_const.throws);
 	      Setattr($$, "throw", $cpp_const.throwf);
@@ -6394,6 +6485,11 @@ c_decl_tail    : SEMI {
 		   set_nextSibling($$, $in);
 		 }
 	       }
+               | COMMA COLON expr c_decl_tail[in] {     /* swig4ada: a bit-field with no name (see 'swig4ada_less_unnamed_bits'). */
+		 $$ = new_node("ada:bits");
+		 Setattr($$,"bitfield",$expr.val);
+		 set_nextSibling($$, $in);
+	       }
                | LBRACE {
 		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		 cparse_end_of_braces();     /* swig4ada: upstream's rule ends with the closing brace. */
@@ -6484,6 +6580,10 @@ initializer   : def_args
 	      | COLON expr {
 		$$ = default_dtype;
 		$$.bitfield = $expr.val;
+	      }
+	      | COLON expr[width] EQUAL expr[value] {     /* swig4ada: a bit-field with an initial value, of C++20 ('bool on : 1 = false;'). */
+		$$ = $value;
+		$$.bitfield = $width.val;
 	      }
               ;
 
@@ -8251,7 +8351,11 @@ cpp_member_no_dox : c_declaration
 	     | include_directive
              | template_directive
              | warn_directive
-             | anonymous_bitfield { $$ = 0; }
+             | anonymous_bitfield {
+	         $$ = $anonymous_bitfield;     /* swig4ada: those which follow it in its list. */
+	         if ($$)
+	           add_symbols($$);
+	       }
              | fragment_directive
              | types_directive
              | SEMI { $$ = 0; }
@@ -8556,22 +8660,12 @@ cpp_vend       : cpp_const SEMI {
                ;
 
 
-anonymous_bitfield :  storage_class anon_bitfield_type COLON expr SEMI {
-                   /* swig4ada: A bit-field with no name takes part in the layout of its class, so its line, width
-                      and type are noted on the class, for a language module which lays the class out itself, and
-                      the number of its place among the members. */
-                   if (currentOuterClass) {
-                     List *fields = Getattr(currentOuterClass, "anonymous_bitfields");
-                     String *field = NewStringf("%d|%s|%s|%d", cparse_line, $expr.val, $anon_bitfield_type, swig4ada_next_member());
-                     if (!fields) {
-                       fields = NewList();
-                       Setattr(currentOuterClass, "anonymous_bitfields", fields);
-                       Delete(fields);
-                       fields = Getattr(currentOuterClass, "anonymous_bitfields");
-                     }
-                     Append(fields, field);
-                     Delete(field);
-                   }
+anonymous_bitfield :  storage_class anon_bitfield_type COLON expr c_decl_tail {     /* swig4ada: upstream has SEMI in the place of the tail. */
+                   Node *n;
+                   swig4ada_note_bits($expr.val, $anon_bitfield_type, cparse_line, swig4ada_next_member());
+                   $$ = swig4ada_less_unnamed_bits($c_decl_tail, $anon_bitfield_type, 1);
+                   for (n = $$; n; n = nextSibling(n))
+                     Setattr(n, "type", $anon_bitfield_type);
                    Delete($storage_class);
                  };
 
@@ -10834,6 +10928,13 @@ valexpr        : exprsimple
 		 $$ = default_dtype;
 		 $$.type = T_UNKNOWN;
 		 $$.val = $member_of_brackets;
+	       }
+
+/* swig4ada: an object which is made where it is used ('(stamp) {0U, 1U}'), which was a syntax error. */
+               | LPAREN expr[type] RPAREN VALUE_IN_BRACES {
+		 $$ = default_dtype;
+		 $$.type = T_UNKNOWN;
+		 $$.val = NewStringf("(%s) %s", $type.val, $VALUE_IN_BRACES);
 	       }
 
 /* grouping */
