@@ -29,6 +29,10 @@ with
      parser_forms.Plain_char,
      parser_forms.Plain_twice,
      parser_forms.Bits,
+     parser_forms.Both_hold,
+     parser_forms.One_holds,
+     parser_forms.Counts,
+     parser_forms.Forwards_int,
 
      swig.Pointers,
      interfaces.C,
@@ -215,6 +219,25 @@ begin
       the_Bits := (low => 31,   high => 9);
       check (the_Bits.low = 31    and the_Bits.high = 9    and Bits.Item'Size = 32,      "and one which chooses the width of a bit field");
    end Comparisons;
+
+
+   a_Conjunction :
+   declare
+      Both  : Both_hold.Pointer := Both_hold.new_Item;
+      One   : One_holds.Pointer := One_holds.new_Item;
+      Third : Counts   .Pointer := Counts   .new_Item;
+      Value : Forwards_int.Item;
+   begin
+      check (YES = 1   and NO = 0,                                                       "the constants of an '&&' in the arguments of a template");
+      check (Both_hold.which (Both .all) = 1,                                            "which a '!' follows");
+      check (One_holds.which (One  .all) = 2,                                            "or a bracket");
+      check (Counts   .which (Third.all) = 3,                                            "or a comparison");
+      check (Forwards_int.which (Value)  = 5,                                            "and the '&&' of a reference is read as it was");
+
+      Both_hold.delete (Both);
+      One_holds.delete (One);
+      Counts   .delete (Third);
+   end a_Conjunction;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

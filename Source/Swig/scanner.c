@@ -1924,6 +1924,58 @@ int Scanner_opens_a_template(Scanner *s) {
   return found;
 }
 
+/* swig4ada: whether a '&&' which was read, and which stands in the arguments of a template, is an operator, and not that of a
+   reference ('A<T &&>'): it is where what follows it, up to the end of the argument, holds what no declarator has. What
+   stands in square brackets, or in the arguments of another template, says nothing. */
+int Scanner_is_a_conjunction(Scanner *s) {
+  int *count = brackets_count(s);
+  Scanner *ahead;
+  long position;
+  int open = 0;
+  int depth = 0;
+  int squares = 0;
+  int before = 0;
+  int found = 0;
+  int tok;
+  if (!s->str || !count || *count <= 0)
+    return 0;
+  position = Tell(s->str);
+  ahead = NewScanner();
+  Scanner_push(ahead, s->str);
+  while (!found && depth >= 0 && open >= 0 && (tok = Scanner_token(ahead)) > 0) {
+    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
+      continue;
+    if (tok == SWIG_TOKEN_LBRACKET)
+      squares++;
+    else if (tok == SWIG_TOKEN_RBRACKET)
+      squares--;
+    else if (squares > 0)
+      continue;
+    else if (tok == SWIG_TOKEN_LPAREN)
+      depth++;
+    else if (tok == SWIG_TOKEN_RPAREN)
+      depth--;
+    else if (tok == SWIG_TOKEN_LESSTHAN)
+      open++;
+    else if (tok == SWIG_TOKEN_GREATERTHAN)
+      open--;
+    else if (tok == SWIG_TOKEN_RSHIFT)
+      open -= 2;
+    else if (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_EQUAL || tok == SWIG_TOKEN_LBRACE || tok == SWIG_TOKEN_ARROW
+	     || (tok == SWIG_TOKEN_COMMA && depth == 0 && open == 0))
+      break;
+    else if (open == 0)
+      found = tok == SWIG_TOKEN_LNOT || tok == SWIG_TOKEN_EQUALTO || tok == SWIG_TOKEN_NOTEQUAL || tok == SWIG_TOKEN_LOR || tok == SWIG_TOKEN_PLUS
+	|| tok == SWIG_TOKEN_MINUS || tok == SWIG_TOKEN_SLASH || tok == SWIG_TOKEN_PERCENT || tok == SWIG_TOKEN_QUESTION || tok == SWIG_TOKEN_LTEQUAL
+	|| tok == SWIG_TOKEN_GTEQUAL || (tok >= SWIG_TOKEN_INT && tok <= SWIG_TOKEN_BOOL) || tok == SWIG_TOKEN_CHAR
+	|| (tok == SWIG_TOKEN_LAND && before == SWIG_TOKEN_ID);
+    before = tok;
+  }
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return found;
+}
+
 String *Scanner_get_raw_text_balanced(Scanner *scanner, int startchar, int endchar) {
   String *result = NULL;
   int old_line = scanner->line;

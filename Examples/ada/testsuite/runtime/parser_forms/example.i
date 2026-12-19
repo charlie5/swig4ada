@@ -35,3 +35,4 @@ Base  make_base () { Base b = { 5 };  return b; }
 %template (Ranged_2)      Ranged<2>;
 %template (Plain_char)    Plain<char>;
 %template (Plain_twice)   Plain<Plain<int>>;
+%template (Forwards_int)  Forwards<int>;

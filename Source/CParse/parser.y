@@ -3019,7 +3019,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %token TYPEMAP ECHO APPLY CLEAR SWIGTEMPLATE FRAGMENT
 %token WARN 
 %token LESSTHAN GREATERTHAN DELETE_KW DEFAULT
-%token LESSTHAN_OPERATOR GREATERTHAN_OPERATOR     /* swig4ada: those which are comparisons, as the scanner tells. */
+%token LESSTHAN_OPERATOR GREATERTHAN_OPERATOR LAND_OPERATOR     /* swig4ada: those which are comparisons, as the scanner tells. */
 %token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
 %token ARROW
@@ -3036,7 +3036,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 
 %left  QUESTIONMARK
 %left  LOR
-%left  LAND
+%left  LAND LAND_OPERATOR
 %left  OR
 %left  XOR
 %left  AND
@@ -9555,6 +9555,11 @@ exprcompound   : expr[lhs] PLUS expr[rhs] {
 		 $$.type = promote_type($lhs.type);
 	       }
                | expr[lhs] LAND expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s&&%s", $lhs.val, $rhs.val);
+		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
+	       }
+               | expr[lhs] LAND_OPERATOR expr[rhs] {     /* swig4ada: one which may not be taken for a reference. */
 		 $$ = default_dtype;
 		 $$.val = NewStringf("%s&&%s", $lhs.val, $rhs.val);
 		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;

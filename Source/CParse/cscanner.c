@@ -1265,6 +1265,8 @@ int yylex(void) {
     token = LESSTHAN_OPERATOR;
   } else if (token == GREATERTHAN && !Scanner_closes_a_template(scan)) {
     token = GREATERTHAN_OPERATOR;
+  } else if (token == LAND && Scanner_is_a_conjunction(scan)) {
+    token = LAND_OPERATOR;
   }
   if (token == USING || token == TYPEMAP) {
     swig4ada_in_a_value = -1;     /* A type follows the '='. */

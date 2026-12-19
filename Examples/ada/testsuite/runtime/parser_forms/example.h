@@ -130,6 +130,18 @@ struct Bits { unsigned low : 3 < 4 ? 5 : 6;  unsigned high : 4; };
 inline int   nested_closes (Plain<Plain<int>> *p)                 { return p ? 1 : 0; }
 
 
+/* An '&&' in the arguments of a template, which is an operator. */
+
+template <bool B> struct Constant  { static const bool value = B;  int as_int () { return B; } };
+const bool  YES = true, NO = false;
+
+struct Both_hold : Constant<YES && !NO>           { int which () { return as_int (); } };
+struct One_holds : Constant<YES && (NO || YES)>   { int which () { return as_int () + 1; } };
+struct Counts    : Constant<YES && 2 == 1 + 1>    { int which () { return as_int () + 2; } };
+inline int  both (Constant<YES && !NO> *c)        { return c->as_int (); }
+template <class T> struct Forwards { typedef Constant<sizeof (T &&) == 1> type;  int which () { return 5; } };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }
