@@ -3295,10 +3295,10 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 /* C++ declarations */
 %type <node>     cpp_declaration cpp_class_decl cpp_forward_class_decl cpp_template_decl;
 %type <node>     cpp_members cpp_member cpp_member_no_dox;
-%type <nodebuilder> cpp_members_builder;
+%type <nodebuilder> cpp_members_builder using_declarators;
 %type <node>     cpp_constructor_decl cpp_destructor_decl cpp_protection_decl cpp_conversion_operator cpp_static_assert cpp_concept_decl;
 %type <node>     cpp_swig_directive cpp_template_possible cpp_opt_declarators ;
-%type <node>     cpp_using_decl cpp_namespace_decl cpp_catch_decl cpp_lambda_decl;
+%type <node>     cpp_using_decl using_declarator cpp_namespace_decl cpp_catch_decl cpp_lambda_decl;
 %type <node>     kwargs options;
 %type <nodebuilder> kwargs_builder;
 
@@ -7037,7 +7037,9 @@ templateparameter : templcpptype def_args {
 
 /* Namespace support */
 
-cpp_using_decl : USING idcolon SEMI {
+/* swig4ada: a using declaration may have several names ('using A::f, B::g;', of C++17), each of which is a declaration of its
+   own, as each declarator of 'int a, b;' is. Upstream reads one, and has these rules for the whole of the declaration. */
+using_declarator : idcolon {
                   String *uname = Swig_symbol_type_qualify($idcolon,0);
                   /* Possible TODO: In testcase using_member_multiple_inherit class Susing3, uname is "Susing1::usingmethod" instead of "Susing2::usingmethod" */
 		  String *name = Swig_scopename_last($idcolon);
@@ -7048,7 +7050,7 @@ cpp_using_decl : USING idcolon SEMI {
 		  Delete(name);
 		  add_symbols($$);
              }
-             | USING using_conversion SEMI {
+             | using_conversion {
                   /* Inherited conversion operator, e.g. "using Base::operator int;". */
                   String *uname = Swig_symbol_type_qualify($using_conversion, 0);
                   String *name = Swig_scopename_last($using_conversion);
@@ -7059,7 +7061,7 @@ cpp_using_decl : USING idcolon SEMI {
                   Delete(name);
                   add_symbols($$);
              }
-             | USING idcolon ELLIPSIS SEMI {
+             | idcolon ELLIPSIS {
                   /* C++17 pack expansion in a using-declaration, e.g. "using Ts::operator()...;" */
                   String *uname = Swig_symbol_type_qualify($idcolon, 0);
                   String *name  = Swig_scopename_last($idcolon);
@@ -7071,7 +7073,7 @@ cpp_using_decl : USING idcolon SEMI {
                   Delete(name);
                   add_symbols($$);
              }
-	     | USING TYPENAME idcolon SEMI {
+	     | TYPENAME idcolon {
 		  String *uname = Swig_symbol_type_qualify($idcolon,0);
 		  String *name = Swig_scopename_last($idcolon);
 		  $$ = new_node("using");
@@ -7081,7 +7083,7 @@ cpp_using_decl : USING idcolon SEMI {
 		  Delete(name);
 		  add_symbols($$);
 	     }
-             | USING TYPENAME idcolon ELLIPSIS SEMI {
+             | TYPENAME idcolon ELLIPSIS {
                   /* C++17 member type pack expansion, e.g. "using typename Ts::type...;" */
                   String *uname = Swig_symbol_type_qualify($idcolon, 0);
                   String *name  = Swig_scopename_last($idcolon);
@@ -7092,6 +7094,22 @@ cpp_using_decl : USING idcolon SEMI {
                   Delete(uname);
                   Delete(name);
                   add_symbols($$);
+             }
+             ;
+
+using_declarators : USING using_declarator {
+                  $$.node = $$.last = $using_declarator;
+             }
+             | using_declarators[in] COMMA using_declarator {
+                  set_nextSibling($in.last, $using_declarator);
+                  set_previousSibling($using_declarator, $in.last);
+                  $$.node = $in.node;
+                  $$.last = $using_declarator;
+             }
+             ;
+
+cpp_using_decl : using_declarators SEMI {
+                  $$ = $using_declarators.node;
              }
              | USING NAMESPACE idcolon SEMI {
 	       Node *n = Swig_symbol_clookup($idcolon,0);
