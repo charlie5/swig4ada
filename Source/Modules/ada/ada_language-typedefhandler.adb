@@ -139,6 +139,65 @@ is
       end;
    end points_to_a_Class_which_it_declares;
 
+   function names_an_Enumeration_which_follows return Boolean
+   --
+   --  Whether the typedef names an enumeration, or a pointer to one, which the interface defines after it ('typedef enum
+   --  shade shade_t;  enum shade { DARK, LIGHT };', as GNU C allows, and as C++ and C23 do where 'enum shade : short;' is
+   --  ahead of both). 'demand_c_Type_for' then makes it a type which is not known, as it does for a function which
+   --  names one ahead of its definition, and the type becomes the enumeration where that is handed on ('enumDeclaration').
+   --
+   --  (Until 2026-12-19 the enumeration was taken for a structure which is declared and not defined: what is declared
+   --  with the typedef was of no size which is known, with warning 862, and a typedef of a pointer to it was an address
+   --  alone, with nothing said.)
+   --
+   --  One which is never defined, or which the interface has ignored, is as it was.
+   --
+   is
+      use type C.int;
+
+      Pointed  : SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "type"))));
+      the_Base : doh_Item;
+      Found    : Node_Pointer     := null;
+   begin
+      while SwigType_ispointer (Pointed) /= 0
+      loop
+         Pointed := SwigType_del_pointer (Pointed);
+      end loop;
+
+      the_Base := doh_Copy (doh_Item (SwigType_base (Pointed)));
+      swigg.Utility.strip_all_Qualifiers (the_Base);
+
+      if        SwigType_isfunction (Pointed) /= 0     -- Which has ways of its own, as an array has, and names what it
+        or else SwigType_isarray    (Pointed) /= 0     -- takes and returns as any function does.
+        or else Self.swig_type_Map_of_c_type.contains (+the_Base)
+      then
+         return False;
+      end if;
+
+      declare
+         Name  : constant String  := +the_Base;
+         Space : constant Natural := ada.Strings.fixed.Index (Name, " ");     -- After the keyword of a tag which keeps it.
+      begin
+         if         Name /= ""
+           and then (Space = 0 or else Name (Name'First .. Space - 1) = "enum")
+         then
+            Found := Swig_symbol_clookup (const_String (to_Doh (Name ((if Space = 0 then Name'First else Space + 1) .. Name'Last))),
+                                          Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+         end if;
+      end;
+
+      while      Found /= null
+        and then Attribute (Found, "nodeType") /= "enum"
+      loop
+         Found := Node_Pointer (get_Attribute (Found, "csym:nextSibling"));
+      end loop;
+
+      return          Found /= null
+             and then Attribute (Found, "feature:ignore") = "";
+   end names_an_Enumeration_which_follows;
+
+   names_one_Ahead : constant Boolean := names_an_Enumeration_which_follows;
+
    --  Whether the model had a type of this name ahead of this call: what the call then makes is this typedef.
    --
    was_Known : constant Boolean := Self.swig_type_Map_of_c_type.contains (known_Name);
@@ -300,6 +359,8 @@ begin
      or else Self.swig_type_Map_of_c_type.contains (known_Name)
      or else hides_another_Type
      or else is_of_a_standard_Class
+     or else (         names_one_Ahead                                                                   -- 'typedef enum shade shade;', which
+              and then without_all_Qualifiers (Attribute (the_Node, "type")) = to_String (known_Name))   -- is the enumeration.
      or else (         Attribute (the_Node, "aliastemplate") /= ""
               and then ada.Strings.fixed.Index (String'(+the_doh_type_Name), "<(") /= 0)
    then
@@ -367,8 +428,12 @@ begin
 
          --  The pointer to a class which this typedef declares, where it does (see the function).
          --
-         Declared         : constant c_Type.view      := (if points_to_a_Class_which_it_declares then Self.demand_c_Type_for (doh_swigType (the_doh_swigType))
-                                                                                                 else null);
+         --  Or an enumeration which follows it, or a pointer to one.
+         --
+         Declared         : constant c_Type.view      := (if points_to_a_Class_which_it_declares
+                                                            or else names_one_Ahead
+                                                          then Self.demand_c_Type_for (doh_swigType (the_doh_swigType))
+                                                          else null);
 
          --  The type which the typedef names with a keyword or a qualifier, where it is known less those ('typedef enum
          --  colour colour_t;', 'typedef struct XML_ParserStruct *XML_Parser;' after a declaration of the structure,

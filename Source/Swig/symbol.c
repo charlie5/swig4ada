@@ -585,6 +585,30 @@ static Node *symbol_no_constructor(Node *n);
  * Adds a node to the C symbol table only.
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: an enumeration which follows a typedef of it by its own tag ('typedef enum shade shade;  enum shade { DARK,
+ * LIGHT };', as GNU C allows, and as C++ and C23 do where 'enum shade : short;' is ahead of both) is one type with it. It
+ * takes the place of the typedef in both tables, as it has that place where it is the first, for the Ada module alone.
+ * Upstream gives it no symbol, with warning 302, and it is not handed on (2026-12-19). */
+
+int Swig_symbol_tags_apart;
+
+static int is_an_enum_which_is_named_ahead(Node *n, Node *c) {
+  SwigType *type;
+  String *itself;
+  int is_named;
+
+  if (!Swig_symbol_tags_apart || !(Equal(nodeType(n), "enum") || Equal(nodeType(n), "enumforward")) || Getattr(n, "unnamed"))
+    return 0;
+  if (!Equal(nodeType(c), "cdecl") || !Equal(Getattr(c, "storage"), "typedef") || Len(Getattr(c, "decl")))
+    return 0;
+  type = SwigType_strip_qualifiers(Getattr(c, "type"));
+  itself = NewStringf("enum %s", Getattr(n, "name"));
+  is_named = Equal(type, itself);
+  Delete(itself);
+  Delete(type);
+  return is_named;
+}
+
 void Swig_symbol_cadd(const_String_or_char_ptr name, Node *n) {
   Node *append = 0;
   Node *cn;
@@ -658,7 +682,7 @@ void Swig_symbol_cadd(const_String_or_char_ptr name, Node *n) {
 
   } else if (cn && (Getattr(n, "sym:weak"))) {
     /* The node being added is weak.  Don't worry about it */
-  } else if (cn && (Getattr(n, "sym:typename"))) {
+  } else if (cn && (Getattr(n, "sym:typename") || is_an_enum_which_is_named_ahead(n, cn))) {	/* swig4ada: the second. */
     /* The node being added is a typename.  We definitely add it */
     Setattr(ccurrent, name, n);
     append = cn;
@@ -886,6 +910,9 @@ static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
      definition of Foo would replace the entry if it appeared later. */
 
   if (c && Getattr(c, "sym:weak")) {
+    c = 0;
+  }
+  if (c && is_an_enum_which_is_named_ahead(n, c)) {	/* swig4ada */
     c = 0;
   }
   if (c && Swig_symbol_tags_apart && is_a_typedef_apart(n, c)) {	/* swig4ada: the place is that of the typedef. */
