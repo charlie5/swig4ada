@@ -340,4 +340,30 @@ inline brief cut_to    (brief b)          { return b; }
 inline int   reached   ()                 { return reach (4) + reach (2, 3); }
 
 
+/* What is 'static' and has the qualifier of a pointer to a member function after it: a variable, a member, and a function which
+   returns one. The qualifier is not that of the declaration. */
+
+struct Gauge {
+  int level;
+  Gauge () : level (7) {}
+  int read   () const       { return level; }
+  int twice  (int a) const  { return level * 2 + a; }
+  int reset  ()             { level = 0;  return 1; }
+
+  static int (Gauge::*const reads)  () const;
+  static int (Gauge::*const resets) ();
+  static constexpr int (Gauge::*twices) (int) const = &Gauge::twice;
+  static int (Gauge::*which (int n)) () const       { return n ? &Gauge::read : nullptr; }
+};
+
+static int (Gauge::*const the_reader) () const = &Gauge::read, (Gauge::*const the_other) () const = &Gauge::read;
+
+struct Two_of_them { int (Gauge::*one) (int) const, (Gauge::*two) (int) const; };
+
+inline int  is_read      (const Gauge *g, int (Gauge::*p) () const = the_reader)   { return p ? (g->*p) () : -1; }
+inline int  is_called    (Gauge *g, int (Gauge::*p) ())                            { return (g->*p) (); }
+inline int  is_twice     (const Gauge *g, int (Gauge::*p) (int) const, int a)      { return (g->*p) (a); }
+inline void fill_the_two (Two_of_them *t)                                          { t->one = 0;  t->two = &Gauge::twice; }
+
+
 inline int after_them_all () { return 99; }

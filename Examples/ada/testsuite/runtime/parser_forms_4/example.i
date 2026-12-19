@@ -6,6 +6,8 @@
 %{
 #include "example.h"
 int Letters::Y = 4;
+int (Gauge::*const Gauge::reads)  () const = &Gauge::read;
+int (Gauge::*const Gauge::resets) ()       = &Gauge::reset;
 void *Pooled::operator new (std::size_t)  { return 0; }
 void *Pools::operator new[] (std::size_t) { return 0; }
 

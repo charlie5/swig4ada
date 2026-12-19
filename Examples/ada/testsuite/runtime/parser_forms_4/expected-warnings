@@ -2,6 +2,8 @@ example.h:202: Warning 863: Unable to evaluate the value 'bit_of('c')' of the en
 example.h:202: Warning 863: Unable to evaluate the value 'bit_of('s')' of the enumeration literal 's'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.h:203: Warning 863: Unable to evaluate the value 'bit_of('d')' of the enumeration literal 'c'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
 example.h:203: Warning 863: Unable to evaluate the value 'bit_of('e')' of the enumeration literal 'other'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
+example.h:359: Warning 861: Unable to bind the variable 'the_reader', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
+example.h:359: Warning 861: Unable to bind the variable 'the_other', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
 example.h:239: Warning 861: Unable to bind the type 'alone::sp<(alone::info)>', which is not known.
 example.h:228: Warning 861: Unable to bind the function 'dup' of class 'SharedFD', as its result type 'UniqueFD' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:229: Warning 861: Unable to bind the function 'open' of class 'SharedFD', as its result type 'UniqueFD' is not defined in the interface, so its size is not known: it is passed by a pointer alone.

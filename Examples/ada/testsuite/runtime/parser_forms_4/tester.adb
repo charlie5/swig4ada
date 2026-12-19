@@ -34,6 +34,8 @@ with
      parser_forms_4.Both,
      parser_forms_4.Holder_int,
      parser_forms_4.Spot,
+     parser_forms_4.Gauge,
+     parser_forms_4.Two_of_them,
 
      containers_4,
 
@@ -265,6 +267,25 @@ begin
 
       interfaces.C.Strings.free (a_Text);
    end using_Declarations_of_several_Names;
+
+
+   static_Pointers_to_constant_member_Functions :
+   declare
+      the_Gauge : aliased  Gauge.Item    := Gauge.construct;
+      a_Gauge   : constant Gauge.Pointer := the_Gauge'unchecked_Access;
+      the_Two   : aliased  Two_of_them.Item;
+   begin
+      check (is_read  (a_Gauge, Gauge.reads)         = 7,                                  "a static member which is a pointer to a constant member function");
+      check (is_twice (a_Gauge, Gauge.twices, 3)     = 17,                                 "one which is 'constexpr'");
+      check (is_read  (a_Gauge, Gauge.which (1))     = 7,                                  "a static function which returns one");
+      check (is_read  (a_Gauge, Gauge.which (0))     = -1,                                 "and one which is null");
+      check (is_read  (a_Gauge)                      = 7,                                  "a static variable which is one, as a default");
+
+      fill_the_two (the_Two'unchecked_Access);
+      check (is_twice (a_Gauge, the_Two.two, 1)      = 15,                                 "the second of two which one declaration has");
+
+      check (is_called (a_Gauge, Gauge.resets)       = 1   and Gauge.read (the_Gauge) = 0, "and one to a function which is not constant");
+   end static_Pointers_to_constant_member_Functions;
 
 
    check (after_them_all = 99,                                                            "what follows them all is bound");
