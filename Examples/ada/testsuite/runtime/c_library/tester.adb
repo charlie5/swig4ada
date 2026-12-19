@@ -161,6 +161,12 @@ with
      c_library.fa_two,
      c_library.fa_padded,
      c_library.fa_typed,
+     c_library.ub_named,
+     c_library.ub_again,
+     c_library.ub_rowed,
+     c_library.ub_bits,
+     c_library.ub_point,
+     c_library.ub_path,
 
      Callbacks,
 
@@ -2203,6 +2209,57 @@ begin
       fa_padded.delete (the_Padded);
       fa_typed .delete (the_Typed);
    end Arrays_whose_Length_is_not_worked_out;
+
+
+   --  What is declared of a typedef of an array of no length states the bounds which its type has not: a member has no
+   --  elements, and is where C has it, and a variable has every index of its first dimension.
+   --
+   Arrays_of_a_Typedef_of_no_Length :
+   declare
+      the_Named : constant ub_named.Pointer := ub_named_made (3);
+      the_Rowed : constant ub_rowed.Pointer := ub_rowed_made (2);
+      the_Path  : constant ub_path .Pointer := ub_path_made  (2);
+
+      the_Again : ub_again.Item;
+      the_Bits  : ub_bits .Item;
+
+      the_Name   : ub_name_t           (1 .. 3)          with Import, Address => the_Named.name  'Address;
+      the_Rows   : ub_rows_t           (0 .. 1, 0 .. 2)  with Import, Address => the_Rowed.rows  'Address;
+      the_Points : ub_point.Item_Array (1 .. 2)          with Import, Address => the_Path .points'Address;
+
+      my_Rows : constant ub_rows_t  (0 .. 1, 0 .. 2) := ((1, 2, 3), (4, 5, 6));
+      my_Name : constant ub_again_t (1 .. 2)         := (1 => 'a', 2 => 'b');
+   begin
+      check (    ub_place (1) = the_Named.name  'Position   and ub_size (1) = ub_named.Item'Object_Size / 8
+             and ub_place (2) = the_Again.name  'Position   and ub_size (2) = ub_again.Item'Object_Size / 8
+             and ub_place (3) = the_Rowed.rows  'Position   and ub_size (3) = ub_rowed.Item'Object_Size / 8
+             and ub_place (5) = the_Path .points'Position   and ub_size (5) = ub_path .Item'Object_Size / 8,
+                                                                     "a structure which ends in an array of a typedef of no length has that array where C has it, and is of the size of its structure");
+      check (    ub_place (4) = the_Bits.values'Position    and ub_size (4) = ub_bits.Item'Object_Size / 8,
+                                                                     "so has one with bit-fields, whose record is given its places");
+      check (    the_Named.name  'Length     = 0
+             and the_Rowed.rows  'Length (1) = 0
+             and the_Rowed.rows  'Length (2) = 3
+             and the_Path .points'Length     = 0,                    "such a member has no elements, and one of two dimensions has the length of its second");
+      check (    the_Named.count = 3
+             and the_Name (1)    = 'a'
+             and the_Name (3)    = 'c'
+             and the_Rows (0, 1) = 1
+             and the_Rows (1, 2) = 12
+             and the_Points (2).x = 1
+             and the_Points (2).y = -1,                              "the elements which C has after such a structure are read at the place of its array, by an object of the typedef");
+      check (    ub_text  (0)    = 't'
+             and ub_text  (2)    = 'x'
+             and ub_table (0, 2) = 3
+             and ub_table (2, 1) = 8,                                "a variable of such a typedef is read by its index, of one dimension and of two");
+      check (    ub_weighed (my_Rows, 2) = 120
+             and ub_spelt   (my_Name, 2) = 2 * Character'Pos ('a') + Character'Pos ('b'),
+                                                                     "an array which Ada makes of such a typedef, or of a second name of it, is given to C");
+
+      ub_named_freed (the_Named);
+      ub_rowed_freed (the_Rowed);
+      ub_path_freed  (the_Path);
+   end Arrays_of_a_Typedef_of_no_Length;
 
    finish;
 end Tester;

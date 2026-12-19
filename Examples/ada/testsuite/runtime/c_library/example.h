@@ -1694,3 +1694,62 @@ static int    fa_padded_sum  (const struct fa_padded* p)   { return p->count + p
 static void   fa_typed_fill  (struct fa_typed* t)          { t->count = 4;   t->pad [FA_PAD - 1] = 't';   t->after = 11; }
 static int    fa_typed_sum   (const struct fa_typed* t)    { return t->count + t->pad [FA_PAD - 1] + t->after; }
 static size_t fa_more_size   (int which)                   { return which == 1 ? sizeof (struct fa_padded) : sizeof (struct fa_typed); }
+
+
+/* What is declared of a typedef of an array of no length: a member, the last of its structure, is an array of no
+   elements, as one which is written as the array itself is, and a variable has every index of its first dimension.
+   The type has no bounds, of one dimension or of several, and nor has a second name of it. (Until 2026-12-19 a member
+   and a variable were declared with none, and the type of several dimensions had those of all but the first: the
+   specs did not compile.) */
+typedef char      ub_name_t [];
+typedef ub_name_t ub_again_t;
+typedef int       ub_rows_t [][3];
+typedef short     ub_shorts_t [];
+struct ub_point { int x;   int y; };
+typedef struct ub_point ub_points_t [];
+
+struct ub_named { int count;   ub_name_t name; };
+struct ub_again { char c;   ub_again_t name; };
+struct ub_rowed { char c;   ub_rows_t rows; };
+struct ub_bits  { unsigned a : 3;   unsigned b : 7;   ub_shorts_t values; };                 /* Whose record is given its places. */
+struct ub_path  { short count;   ub_points_t points; };
+
+extern ub_name_t ub_text;
+extern ub_rows_t ub_table;
+#ifndef SWIG
+ub_name_t ub_text  = "text";
+ub_rows_t ub_table = { {1, 2, 3}, {4, 5, 6}, {7, 8, 9} };
+#endif
+
+static size_t ub_place (int which)
+{
+  switch (which)
+  {
+    case 1:  return offsetof (struct ub_named, name);
+    case 2:  return offsetof (struct ub_again, name);
+    case 3:  return offsetof (struct ub_rowed, rows);
+    case 4:  return offsetof (struct ub_bits,  values);
+    default: return offsetof (struct ub_path,  points);
+  }
+}
+
+static size_t ub_size (int which)
+{
+  switch (which)
+  {
+    case 1:  return sizeof (struct ub_named);
+    case 2:  return sizeof (struct ub_again);
+    case 3:  return sizeof (struct ub_rowed);
+    case 4:  return sizeof (struct ub_bits);
+    default: return sizeof (struct ub_path);
+  }
+}
+
+static struct ub_named* ub_named_made  (int count)               { struct ub_named* n = (struct ub_named*) malloc (sizeof (struct ub_named) + count);   int i;   n->count = count;   for (i = 0; i < count; i++) n->name [i] = (char) ('a' + i);   return n; }
+static struct ub_rowed* ub_rowed_made  (int rows)                { struct ub_rowed* r = (struct ub_rowed*) malloc (sizeof (struct ub_rowed) + rows * 3 * sizeof (int));   int i;   r->c = 'r';   for (i = 0; i < rows * 3; i++) r->rows [i / 3][i % 3] = 10 * (i / 3) + i % 3;   return r; }
+static struct ub_path*  ub_path_made   (short count)             { struct ub_path* p = (struct ub_path*) malloc (sizeof (struct ub_path) + count * sizeof (struct ub_point));   int i;   p->count = count;   for (i = 0; i < count; i++) { p->points [i].x = i;   p->points [i].y = -i; }   return p; }
+static void             ub_named_freed (struct ub_named* n)      { free (n); }
+static void             ub_rowed_freed (struct ub_rowed* r)      { free (r); }
+static void             ub_path_freed  (struct ub_path* p)       { free (p); }
+static int              ub_weighed     (ub_rows_t rows, int count)   { int i, total = 0;   for (i = 0; i < count * 3; i++) total = 2 * total + rows [i / 3][i % 3];   return total; }
+static int              ub_spelt       (ub_name_t name, int count)   { int i, total = 0;   for (i = 0; i < count; i++) total = 2 * total + name [i];   return total; }
