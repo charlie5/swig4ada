@@ -43,3 +43,7 @@ What follows `constants-and-variables-3.md`, which is full.
   - A constant which is bound now takes part in telling the names of a package apart: `a::here`, which is null, and `b::here` are `a_here` and `b_here`, where `b::here` alone was `here`.
   - A static member of a class which is such a constant is imported by its symbol, as before, which the wrapper has C++ make.
   - Each form is in `typed_constants` (10 checks) and `c_library` (3). None of the 3,392 headers of `/usr/include` changes.
+- **A `%constant` number whose value is not worked out has it from the wrapper**, where the interface is of C++ (2026-12-20; `%constant int five_more = five_of () + 5;`), as one of an enumeration has. Until then it was left out, with warning 861.
+  - The wrapper evaluates the expression as the program starts (`is_evaluated_by_the_Wrapper` of `constantWrapper`), of the type which the directive gives.
+  - It does so only where each name of the value is one which the header or the interface declares to C++ (`names_what_the_Wrapper_knows`): the wrapper knows no name of another `%constant`, and may not know one which the tool does not. An expression of numbers alone which is not worked out has no value (`1 / 0`), and would end the program as it starts.
+  - Checked in `parser_forms_5` (2 checks).

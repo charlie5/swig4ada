@@ -185,3 +185,12 @@ Each was a syntax error, in upstream's 4.5.1 too, and each is of 2026-12-20. Whe
 Checked by `runtime/parser_forms_5`, which is compiled as C++20. None of the 3,392 headers of `/usr/include` which are swept changes, as they are swept as C++17.
 
 What is refused still is in `known-faults-2.md`, section 3.
+
+## 14. Names in brackets, strings of arguments, and the value on the next line
+
+Of 2026-12-20 too, each found by the trials of earlier items and recorded then.
+
+- **A parameter whose name alone is in brackets** (`int f (int (a), const char *(text));`) is of that name. The grammar reads `int (a)` as a function which takes an `a`, and C settles it by what `a` is: so it is asked (`swig4ada_name_a_parameter_in_brackets`), and a name which the symbols have as a type, or which a typemap is for (`size_t`), makes it a function. The typemaps are registered after the parsing, so the parser notes the types which they name.
+- **Each name of `int S::a = 1, S::b = 2;`** is the definition of what is declared elsewhere. The first alone was taken out, and the next was said to be no identifier (503).
+- **`#` of an argument which holds a literal** puts a backslash ahead of each quote and each backslash of it (`STR ("a")` is `"\"a\""`), as C has it. The string ended at the quote.
+- **A macro whose value begins on the line after its name** has no blank ahead of its value, so `#` of what holds it has none (`"b/list20.hpp"`, as Boost's MPL names its headers).

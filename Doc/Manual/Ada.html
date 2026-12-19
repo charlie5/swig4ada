@@ -563,7 +563,9 @@ value in the same way, and so is one which the interface file makes
 A <tt>%constant</tt> which is another address
 (<tt>%constant void* FAILED = (void*) -1;</tt>) has it from the wrapper, as has one of C++
 whose value is an expression (<tt>%constant Node* FIRST = first_node ();</tt>), which is
-evaluated as the program starts.
+evaluated as the program starts. So has a number of C++ which is an expression
+(<tt>%constant int FIRST_PORT = default_port () + 1;</tt>), where each name of it is one which
+the header declares.
 One of C whose value is not a constant address, and one which is a reference, are left out
 with a warning.
 A default which is not worked out (the name of an object, say) is given by the caller.
@@ -2552,14 +2554,13 @@ named as a reserved word of Ada too (<tt>%template (In_int) In&lt;int&gt;;</tt> 
 <tt>FloatArray3D</tt>); one which is named as the word itself is prefixed, as any such
 name is.
 A member template of a class template is named after the instance of the class, with the
-class named by its own namespace and each argument of the member template given, as SWIG
-finds it neither through another name of the namespace (<tt>namespace Imath =
-Imath_3_2;</tt>) nor with an argument left to its default:
+class named by its own namespace, as SWIG does not find it through another name of the
+namespace (<tt>namespace Imath = Imath_3_2;</tt>):
 </p>
 
 <div class="code"><pre>
 %template (V3f) Imath::Vec3&lt;float&gt;;
-%extend Imath_3_2::Vec3&lt;float&gt; { %template (length) length&lt;float, 0&gt;; }
+%extend Imath_3_2::Vec3&lt;float&gt; { %template (length) length&lt;float&gt;; }
 </pre></div>
 
 <p>
