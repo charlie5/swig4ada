@@ -7752,7 +7752,30 @@ def_args       : EQUAL definetype {
                }
                ;
 
-parameter_declarator : declarator def_args {
+parameter_declarator : idcolon DSTAR pointer def_args {
+	      /* swig4ada: a pointer to a pointer to a member, 'int C::**'. */
+	      SwigType *t = NewStringEmpty();
+	      $$ = default_decl;
+	      SwigType_add_memberpointer(t, $idcolon);
+	      SwigType_push(t, $pointer);
+	      $$.type = t;
+	      Delete($pointer);
+	      $$.defarg = $def_args.val;
+	      $$.stringdefarg = $def_args.stringval;
+	      $$.numdefarg = $def_args.numval;
+            }
+            | pointer[to] idcolon DSTAR pointer def_args {
+	      /* Likewise, where the member is a pointer: 'int *C::**'. */
+	      $$ = default_decl;
+	      SwigType_add_memberpointer($to, $idcolon);
+	      SwigType_push($to, $4);
+	      $$.type = $to;
+	      Delete($4);
+	      $$.defarg = $def_args.val;
+	      $$.stringdefarg = $def_args.stringval;
+	      $$.numdefarg = $def_args.numval;
+            }
+            | declarator def_args {
                  $$ = $declarator;
 		 $$.defarg = $def_args.val;
 		 $$.stringdefarg = $def_args.stringval;
@@ -7904,6 +7927,18 @@ declarator :  pointer notso_direct_declarator {
 	       SwigType_push($$.type,$notso_direct_declarator.type);
 	       Delete($notso_direct_declarator.type);
 	     }
+           }
+           | idcolon DSTAR pointer notso_direct_declarator {     /* swig4ada: 'int C::**p'. */
+	     SwigType *t = NewStringEmpty();
+	     $$ = $notso_direct_declarator;
+	     SwigType_add_memberpointer(t, $idcolon);
+	     SwigType_push(t, $pointer);
+	     Delete($pointer);
+	     if ($$.type) {
+	       SwigType_push(t, $$.type);
+	       Delete($$.type);
+	     }
+	     $$.type = t;
            }
            | idcolon DSTAR notso_direct_declarator { 
 	     SwigType *t = NewStringEmpty();

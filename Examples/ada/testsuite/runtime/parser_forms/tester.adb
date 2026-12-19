@@ -11,6 +11,9 @@ with
      parser_forms.Boxed_twice,
      parser_forms.Number_3,
      parser_forms.Shifted_123,
+     parser_forms.Plain_member,
+     parser_forms.Member_twice,
+     parser_forms.Selector,
 
      swig.Pointers,
      interfaces.C,
@@ -108,6 +111,18 @@ begin
    begin
       check (Shifted_123.sum (Shifted) = 9,                                              "a pack which is expanded within an expression");
    end the_Expansion_of_an_Expression;
+
+
+   a_Pointer_to_a_Pointer_to_a_Member :
+   declare
+      Plain    : Plain_member.Item;
+      Twice    : Member_twice.Item;
+      Selected : Selector.Item;
+   begin
+      check (Plain_member.which (Plain) = 1   and Member_twice.which (Twice) = 2,        "a pointer to a pointer to a member chooses a specialisation");
+      Selected.after := 3;
+      check (Selector.Item'Size = 128         and Selected.after'Position = 8,           "and one which is a member has its place");
+   end a_Pointer_to_a_Pointer_to_a_Member;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

@@ -17,3 +17,5 @@ Base  make_base () { Base b = { 5 };  return b; }
 %template (Boxed_twice)   Boxed<Boxed<int>>;
 %template (Number_3)      Number<3>;
 %template (Shifted_123)   Shifted<1, 2, 3>;
+%template (Plain_member)  Requirement<int Point::*>;
+%template (Member_twice)  Requirement<int Point::**>;

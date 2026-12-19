@@ -76,6 +76,16 @@ template <int... I> struct Integers  { int sum () { return (0 + ... + I); } };
 template <int... I> struct Shifted   { typedef Integers<(I + 1)...> type;  int sum () { return type ().sum (); } };
 
 
+/* A pointer to a pointer to a member, as an argument of a template and as a type. Ada has none: what has one is left out. */
+
+struct Point { int x;  int y; };
+template <class T>     struct Requirement                    { int which () { return 1; } };
+template <class Model> struct Requirement<int Model::**>     { int which () { return 2; } };
+
+inline int  through (int Point::**member, Point *point)  { return point->**member; }
+struct Selector { int Point::**member;  int after; };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }
