@@ -905,6 +905,22 @@ int swig4ada_is_a_macro_with_arguments(const_String_or_char_ptr str) {
   return macro && Getattr(macro, kpp_args);
 }
 
+/* swig4ada: whether there is a macro of the name which takes no arguments, and whose value is no name alone: a type cannot be
+   named where it is defined ('#define enc_info (get_enc_info ())'), where one that gives another name may be meant to rename
+   the type ('#define stat stat64'). */
+int swig4ada_is_a_macro_of_no_name(const_String_or_char_ptr str) {
+  Hash *macro = Getattr(Getattr(cpp, kpp_symbols), str);
+  const char *c;
+  if (!macro || Getattr(macro, kpp_args))
+    return 0;
+  for (c = Char(Getattr(macro, kpp_value)); isspace((unsigned char) *c); c++);
+  if (!isalpha((unsigned char) *c) && *c != '_')
+    return 1;
+  while (isalnum((unsigned char) *c) || *c == '_') c++;
+  while (isspace((unsigned char) *c)) c++;
+  return *c != 0;
+}
+
 /* swig4ada: whether a definition takes the attributes of GNU C away ('#define __attribute__(x)', which the C library, and many
    another, has for a compiler which is not GCC). The compiler of the wrapper has them, and a structure which one packs is laid out
    by it, so a header does not define the macro for the Ada module. An interface file does, and the command line. */
@@ -2210,12 +2226,21 @@ static int begins_an_operand(int c) {
 
 /* swig4ada: where the tokens from 'at' are a size, the place of the last of them, and otherwise 0: 'sizeof' of what stands
    in brackets, a type or an expression, which the parser takes whatever it is, or of a name or a literal with none
-   ('sizeof buffer'), with the indices and the members which follow either ('sizeof (points) [0]', 'sizeof pair.first'):
-   'sizes_in_brackets' puts those in brackets with it. (Until 2026-12-20 only what reads as a type was taken, within
-   brackets, and a macro with any other size was dropped, with no warning.) */
+   ('sizeof buffer'), with the indices and the members which follow either ('sizeof (points) [0]', 'sizeof pair.first') and
+   the operators of one operand ahead of it ('sizeof *rows [0]'): 'sizes_in_brackets' puts those in brackets with it. (Until
+   2026-12-20 only what reads as a type was taken, within brackets, and a macro with any other size was dropped, with no
+   warning.) */
+static int is_of_one_operand(int c) {
+  return c == SWIG_TOKEN_STAR || c == SWIG_TOKEN_AND || c == SWIG_TOKEN_LNOT || c == SWIG_TOKEN_NOT;
+}
+
 static int ends_a_size(int *tokens, String **texts, int count, int at) {
   int j = at + 1;
   if (!(j < count && tokens[at] == SWIG_TOKEN_ID && Equal(texts[at], "sizeof")))
+    return 0;
+  while (j < count && is_of_one_operand(tokens[j]))
+    j++;
+  if (j >= count)
     return 0;
   if (tokens[j] == SWIG_TOKEN_LPAREN) {
     int depth = 0;
@@ -2547,8 +2572,8 @@ static const char *after_what_it_selects(const char *c) {
   }
 }
 
-/* The value with the whole operand of each 'sizeof' within brackets, which the parser wants ('sizeof buffer', and 'sizeof
-   (points) [0]', which is the size of an element). */
+/* The value with the whole operand of each 'sizeof' within brackets, which the evaluator wants ('sizeof buffer', 'sizeof
+   *rows [0]', and 'sizeof (points) [0]', which is the size of an element). A string is left as it is. */
 
 static String *sizes_in_brackets(String *value) {
   String *result = NewStringEmpty();
@@ -2556,24 +2581,42 @@ static String *sizes_in_brackets(String *value) {
   const char *start = c;
   while (*c) {
     const char *name;
-    if (strncmp(c, "sizeof", 6) || (c > start && (isalnum((unsigned char) c[-1]) || c[-1] == '_')) || (!isspace((unsigned char) c[6]) && c[6] != '(')) {
+    if (*c == '"' || *c == '\'') {
+      const char quote = *c;
+      do {
+        if (*c == '\\' && c[1])
+          Putc(*c++, result);
+        Putc(*c++, result);
+      } while (*c && *c != quote);
+      if (*c)
+        Putc(*c++, result);
+      continue;
+    }
+    if (strncmp(c, "sizeof", 6) || (c > start && (isalnum((unsigned char) c[-1]) || c[-1] == '_'))
+        || (!isspace((unsigned char) c[6]) && !strchr("(*&!~", c[6]))) {
       Putc(*c++, result);
       continue;
     }
     Append(result, "sizeof ");
     for (c += 6; isspace((unsigned char) *c); c++);
     name = c;
+    while (*c && strchr("*&!~", *c))
+      for (c++; isspace((unsigned char) *c); c++);
     if (*c == '(') {
       const char *operand = after_the_brackets(c);
       const char *end = operand ? after_what_it_selects(operand) : 0;
-      if (end && end != operand) {
+      if (end && (end != operand || c != name)) {
         Printf(result, "(%.*s)", (int) (end - name), name);
         c = end;
+      } else {
+        c = name;
       }
       continue;
     }
-    if (!isalpha((unsigned char) *c) && *c != '_')
+    if (!isalpha((unsigned char) *c) && *c != '_') {
+      c = name;
       continue;
+    }
     while (isalnum((unsigned char) *c) || *c == '_')
       c++;
     c = after_what_it_selects(c);
@@ -2586,24 +2629,24 @@ static String *sizes_in_brackets(String *value) {
    constant; 'of_numbers' says whether it is one of numbers alone, and no expression of names. */
 
 static String *constant_of_a_macro(const_String_or_char_ptr name, String *replaced, String *comment, int *of_numbers) {
+  const int for_ada = Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") != 0;
+  String *value = for_ada ? sizes_in_brackets(replaced) : Copy(replaced);
+  String *line = 0;
   *of_numbers = 0;
   if (!checkpp_id(replaced)) {
-    String *value = Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") ? sizes_in_brackets(replaced) : Copy(replaced);
-    String *line = Len(comment) == 0 ? NewStringf("%%constant %s = %s;", name, value)
-				     : NewStringf("%%constant %s = %s; /*%s*/", name, value, comment);
+    line = Len(comment) == 0 ? NewStringf("%%constant %s = %s;", name, value)
+			     : NewStringf("%%constant %s = %s; /*%s*/", name, value, comment);
     *of_numbers = 1;
-    Delete(value);
-    return line;
-  }
-  if (Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") && is_an_expression_of_names(replaced, (String *) name)) {
+  } else if (for_ada && is_an_expression_of_names(value, (String *) name)) {
     /* swig4ada: a macro whose value is an expression of names ('#define CURLVERSION_NOW
        CURLVERSION_TWELFTH', of libcurl) is handed on to the Ada module, as a constant of a type which
        is no type: the module makes a constant of it where it knows what the names are, and nothing
        otherwise. Upstream drops each such macro, with no warning. It is written for the Ada module
        alone, which defines 'SWIGADA'. */
-    return NewStringf("%%constant swig_ada_named_define %s = %s;", name, replaced);
+    line = NewStringf("%%constant swig_ada_named_define %s = %s;", name, value);
   }
-  return 0;
+  Delete(value);
+  return line;
 }
 
 static void defer_the_constant(String *ns, const_String_or_char_ptr name, String *replaced, String *line, String *comment, String *place) {
