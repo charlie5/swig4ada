@@ -1645,6 +1645,10 @@ SwigType *SwigType_alttype(const SwigType *t, int local_tmap) {
           if (Checkattr(n, "nodeType", "class") && (!Getattr(n, "allocate:default_constructor") || (Getattr(n, "allocate:noassign")))) {
             use_wrapper = !GetFlag(n, "feature:novaluewrapper") || GetFlag(n, "feature:nodefault");
           }
+          /* swig4ada: a class which is declared and not defined here may have no default constructor, as may one of a template which
+             is not shown ('class APFloat;' of LLVM, in a header which is not read). */
+          if (Checkattr(n, "nodeType", "classforward") && !GetFlag(n, "feature:novaluewrapper"))
+            use_wrapper = 1;
         }
       } else {
         if (SwigType_issimple(td) && SwigType_istemplate(td)) {
