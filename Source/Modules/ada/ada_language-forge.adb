@@ -83,6 +83,7 @@ is
                                    last_c_enum_rep_value   => <>,
                                    last_c_enum_Type        => <>,
                                    last_c_enum_is_Known    => <>,
+                                   wide_Enumerations       => <>,
                                    anonymous_c_enum_Count => <>,
 
                                    -- old ...

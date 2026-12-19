@@ -331,6 +331,48 @@ is
 
 
 
+   function macro_of_a_Class (the_Class : in String) return String
+   --
+   --  The last name of the class, where a macro that takes arguments has it, or "" (see 'put_aside_the_Macro' of the module).
+   --
+   is
+      use type interfaces.C.int;
+
+      function swig4ada_is_a_macro_with_arguments (the_Name : in doh_Item) return interfaces.C.int with Import, Convention => C;
+
+      Mark     : constant Natural := ada.Strings.fixed.Index (the_Class, "::", going => ada.Strings.Backward);
+      Space    : constant Natural := ada.Strings.fixed.Index (the_Class, " ",  going => ada.Strings.Backward);
+      the_Name : constant String  := (if    ada.Strings.fixed.Index (the_Class, "<") /= 0 then ""
+                                      elsif Mark  /= 0                                    then the_Class (Mark  + 2 .. the_Class'Last)
+                                      elsif Space /= 0                                    then the_Class (Space + 1 .. the_Class'Last)
+                                      else                                                     the_Class);
+   begin
+      return (if         the_Name /= ""
+                and then swig4ada_is_a_macro_with_arguments (doh_Item (to_Doh (the_Name))) /= 0 then the_Name
+                                                                                                else "");
+   end macro_of_a_Class;
+
+
+   function macro_put_Aside (the_Class : in String) return String
+   is
+      the_Name : constant String := macro_of_a_Class (the_Class);
+   begin
+      return (if the_Name = "" then ""
+                               else   "#pragma push_macro (""" & the_Name & """)" & NL
+                                    & "#undef " & the_Name                        & NL);
+   end macro_put_Aside;
+
+
+   function macro_put_Back (the_Class : in String) return String
+   is
+      the_Name : constant String := macro_of_a_Class (the_Class);
+   begin
+      return (if the_Name = "" then ""
+                               else "#pragma pop_macro (""" & the_Name & """)" & NL);
+   end macro_put_Back;
+
+
+
    function with_its_Name_kept (the_Member : in ada_Variable.item'Class;   the_Code : in String) return String
    --
    --  Code of the wrapper file which names the member, with the macro of the member's name put aside for it where
@@ -4925,7 +4967,8 @@ is
 
                      if is_Said     -- The wrapper of an imported module has the function of a class of its own.
                      then
-                        append (the_Allocators,   "extern " & the_Class & " * " & the_Symbol & " (" & to_String (Each.construction_Parameters) & ")" & NL
+                        append (the_Allocators,   macro_put_Aside (the_Class)
+                                                & "extern " & the_Class & " * " & the_Symbol & " (" & to_String (Each.construction_Parameters) & ")" & NL
                                                 & "{"                                                                                              & NL
                                                 & to_String (Each.construction_Code)
                                                 & (if Each.construction_Function /= ""     -- A constructor which '%extend' adds makes its object with 'new' itself.
@@ -4933,6 +4976,7 @@ is
                                                    else   "  return new " & the_Class & " (" & to_String (Each.construction_Arguments) & ");")
                                                 & NL
                                                 & "}"                                                                                              & NL
+                                                & macro_put_Back (the_Class)
                                                 & NL);
                      end if;
                   end;

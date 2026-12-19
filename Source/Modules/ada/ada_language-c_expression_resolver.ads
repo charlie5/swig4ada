@@ -107,6 +107,12 @@ is
    -- which has another type once its enumeration is whole) has its new value.
 
 
+   function Type_of_the_Literals (the_Enumeration : in Node_Pointer) return c_Expressions.a_type_Meaning;
+   --
+   -- The type which an enumeration that names none has from its literals, or no type where the value of one of them is not
+   -- worked out. It is asked of the symbols of the core, as an argument of a template is, so it is known ahead of the model.
+
+
    ----------------------------
    --- Arguments of a Template
    --

@@ -1144,6 +1144,55 @@ is
 
 
 
+   procedure note_the_wide_Enumerations
+   --
+   --  Those of C which are of eight bytes for their literals, as a function ahead of one may take it (see
+   --  'pass_the_wide_Enumerations' of the module body). One whose literals are not all worked out here, or which an
+   --  attribute packs, is left to its own handler.
+   --
+   is
+      procedure walk (Parent : in Node_Pointer)
+      is
+         use c_Expressions;
+
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            if Attribute (the_Child, "nodeType") = "enum"
+            then
+               if         Attribute (the_Child, "name")     /= ""
+                 and then Attribute (the_Child, "enumtype") /= ""     -- One which the core refused, as its name is taken, has none.
+                 and then Attribute (the_Child, "enumbase")  = ""
+                 and then Attribute (the_Child, "ada:packed") = ""
+               then
+                  declare
+                     its_Meaning : constant a_type_Meaning := c_expression_Resolver.Type_of_the_Literals (the_Child);
+                  begin
+                     if         its_Meaning.Kind = a_known_Type
+                       and then Bits (its_Meaning.its_Type) > Bits (an_int)
+                     then
+                        Self.wide_Enumerations.append (the_Child);
+                     end if;
+                  end;
+               end if;
+            else
+               walk (the_Child);
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+   begin
+      if not Self.in_cpp_Mode
+      then
+         walk (the_Node);
+      end if;
+   end note_the_wide_Enumerations;
+
+
+
    procedure note_the_deleted_Destructors
    --
    --  The core's pass ahead of the walk says of a class whose destructor is declared as deleted that it is so
@@ -1396,6 +1445,7 @@ begin
 
    note_the_hidden_Tags;
    note_the_Tags_which_keep_their_Keyword;
+   note_the_wide_Enumerations;
    note_the_deleted_Destructors;
    note_the_deleted_default_Constructors;
    note_what_overrides_in_an_ignored_Base;

@@ -3,6 +3,7 @@ with
      swig_Core.Pointers,
      DOHs.Pointers,
      swigg.Utility,
+     interfaces.C.Strings,
      ada.Strings.fixed,
      System.storage_Elements;
 
@@ -519,12 +520,63 @@ is
          Found   : constant Node_Pointer := (if is_Name then Declaration_of (Self, Name) else null);
          Depth   :          Natural      := 0;
          Reached :          Natural      := 0;     -- How many elements are chosen ('table [0] [1]').
+
+
+         function Size_of_Operand return Natural
+         --
+         --  That of any other operand whose type the parser works out ('(table) [0]', 'table [0].width', '*next'), where it is
+         --  a number, a pointer, or an array of either. (Until 2026-12-20 it was not asked.)
+         --
+         is
+            use type swig_Core.Pointers.SwigType_Pointer;
+
+            function swig4ada_type_of_an_operand (the_Operand : in interfaces.C.Strings.chars_Ptr;
+                                                  Purpose     : in interfaces.C.int;
+                                                  the_Scope   : in swig_Core.Pointers.Symtab_Pointer) return SwigType_Pointer with Import, Convention => C;
+
+            the_Operand : interfaces.C.Strings.chars_Ptr := interfaces.C.Strings.new_String (the_Text);
+            the_Type    : constant SwigType_Pointer      := swig4ada_type_of_an_operand (the_Operand, Character'Pos ('S'), seeking_Scope (Self));
+            Elements    : Natural                        := 1;
+         begin
+            interfaces.C.Strings.free (the_Operand);
+
+            if the_Type = null
+            then
+               return 0;
+            end if;
+
+            while SwigType_isarray (the_Type) /= 0
+            loop
+               Elements := Elements * array_Dimension (Self, the_Type, 0);
+
+               declare
+                  Unused : constant swig_Core.Pointers.String_Pointer := SwigType_pop (the_Type) with Unreferenced;
+               begin
+                  null;
+               end;
+            end loop;
+
+            if        SwigType_ispointer         (the_Type) /= 0
+              or else SwigType_isfunctionpointer (the_Type) /= 0
+            then
+               return Elements * (system.Address'Size / system.storage_Unit);
+            end if;
+
+            declare
+               its_Name : constant String         := less_its_Keyword (+doh_Item (SwigType_strip_qualifiers (the_Type)));
+               Standard : constant a_type_Meaning := standard_Type (its_Name);
+            begin
+               return Elements * (if Standard.Kind = a_known_Type then Bytes (Standard.its_Type)
+                                                                  else Bytes_of (Type_named (its_Name)));
+            end;
+         end Size_of_Operand;
+
       begin
          if        Found = null
            or else Attribute (Found, "nodeType") /= "cdecl"
            or else Attribute (Found, "storage")   = "typedef"
          then
-            return 0;
+            return Size_of_Operand;
          end if;
 
          if Bracket /= 0
@@ -547,7 +599,7 @@ is
                elsif      Depth = 0
                  and then the_Text (Each) /= ' '
                then
-                  return 0;     -- Some other expression ('table [0].width').
+                  return Size_of_Operand;     -- Some other expression ('table [0].width').
                end if;
             end loop;
          end if;
@@ -784,6 +836,44 @@ is
             return integer_Value_of (Self, String'(+Sought));
          end;
    end declared_Integer_of;
+
+
+   function Type_of_the_Literals (the_Enumeration : in Node_Pointer) return c_Expressions.a_type_Meaning
+   --
+   --  What gives the value of a literal notes the type of its enumeration on the node of that.
+   --
+   is
+      use type Node_Pointer;
+
+      the_Literal : Node_Pointer := first_Child (the_Enumeration);
+   begin
+      while      the_Literal /= null
+        and then Attribute (the_Literal, "nodeType") /= "enumitem"
+      loop
+         the_Literal := next_Sibling (the_Literal);
+      end loop;
+
+      if the_Literal = null
+      then
+         return (Kind => c_Expressions.not_a_Type, others => <>);
+      end if;
+
+      declare
+         the_Scope : constant doh_Item := doh_Item (Symbols_about (the_Literal));
+         Unused    : constant doh_Item := Value_of_an_Argument (doh_Item (to_Doh (Attribute (the_Literal, "name"))),
+                                                                doh_Item (to_Doh ("auto")),
+                                                                the_Scope, the_Scope) with Unreferenced;
+         the_Type  : constant String   := Attribute (the_Enumeration, "ada:type_of_literals");
+      begin
+         if the_Type = ""
+         then
+            return (Kind => c_Expressions.not_a_Type, others => <>);
+         end if;
+
+         return (Kind     => c_Expressions.a_known_Type,
+                 its_Type => c_Expressions.an_integer_Type'Value (the_Type));
+      end;
+   end Type_of_the_Literals;
 
 
    function array_Dimension (Self : access Item;   the_Array : in SwigType_Pointer;

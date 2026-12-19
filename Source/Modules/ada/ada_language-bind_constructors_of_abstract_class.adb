@@ -203,9 +203,19 @@ begin
             the_Decl  :          unbounded_String := +Attribute (the_Function, "decl");
             Qualifier :          unbounded_String;     -- That of the function itself, as in 'int f () const'.
             Reference :          unbounded_String;     -- Its reference qualifier, if any.
-            Promise   : constant String           := (if Attribute (the_Function, "noexcept") = "true" then " noexcept" else "");     -- Which an override must keep.
+
+            --  Which an override must keep. One which promises more than the function it overrides ('noexcept' for 'throw
+            --  (Error)', or for a 'noexcept' whose condition is not worked out here) is allowed. (Until 2026-12-20 'throw
+            --  ()' was not read: the wrapper of 'boost::graph_exception' did not compile.)
+            --
+            Promise   : constant String           := (if        Attribute (the_Function, "noexcept") not in "" | "false"
+                                                        or else Attribute (the_Function, "throw")    /= "" then " noexcept"
+                                                                                                          else "");
          begin
-            strip_Namespaces (Name);
+            if get_Attribute (the_Function, "conversion_operator") = null
+            then
+               strip_Namespaces (Name);
+            end if;
 
             if Index (the_Decl, "r.") = 1          -- A function which is declared for an lvalue or for an rvalue alone
             then                                   -- ('int f () const &').
@@ -230,13 +240,21 @@ begin
 
             SwigType_push (the_Type, to_Doh (to_String (the_Decl)));
 
-            if         Index (Name, "operator ") = 1
-              and then Length (Name) > 9
-              and then (   Element (Name, 10) in 'a' .. 'z' | 'A' .. 'Z' | '_' | ':')
-              and then Slice (Name, 10, Length (Name)) not in "new" | "delete" | "new[]" | "delete[]"
-            then   -- A conversion operator ('operator Other ()'), which is declared with no result type.
-               append (the_Functions,   "  virtual " & Name & " ()"
-                                      & Qualifier & Reference & Promise & " { abort (); }" & NL);
+            if get_Attribute (the_Function, "conversion_operator") /= null
+            then
+               --  A conversion operator ('operator Other ()'), which is declared with no result type. Its type is written as
+               --  the core has it, with its scopes, as the concrete class stands in none. (Until 2026-12-20 the name of
+               --  the function was written, less all ahead of its last '::': 'operator const libebml::EbmlId & ()' was no
+               --  operator.)
+               --
+               declare
+                  its_Result : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Type)));
+               begin
+                  DohDelete (DOH_Pointer (SwigType_pop_function (its_Result)));
+
+                  append (the_Functions,   "  virtual operator " & String'(+doh_Item (SwigType_str (its_Result, null))) & " ()"
+                                         & Qualifier & Reference & Promise & " { abort (); }" & NL);
+               end;
 
             --  One which takes or returns, by value, a class that is declared and not defined ('virtual sp<info> get ()
             --  const = 0;', after 'template <class T> class sp;'): C++ lets a class override it by a declaration, and
@@ -344,7 +362,8 @@ begin
                                                          then "void " & to_String (the_Name) & "::swig_ada_key () {}" & NL & NL
                                                          else "");
       begin
-         print_to (DOH_Pointer (Self.f_Ada),   "class " & to_String (the_Name) & " : public " & the_cpp_Class & NL
+         print_to (DOH_Pointer (Self.f_Ada),   put_aside_the_Macro (the_Class)
+                                             & "class " & to_String (the_Name) & " : public " & the_cpp_Class & NL
                                              & "{"                                                           & NL
                                              & "public:"                                                     & NL
                                              & the_Key
@@ -352,7 +371,8 @@ begin
                                              & to_String (the_Functions)
                                              & "};"                                                          & NL & NL
                                              & the_Definition_of_the_Key
-                                             & to_String (Self.Shim.Functions));
+                                             & to_String (Self.Shim.Functions)
+                                             & put_back_the_Macro (the_Class));
       end;
 
       Self.Shim.Made := the_Name;

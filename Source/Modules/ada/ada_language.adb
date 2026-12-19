@@ -340,6 +340,12 @@ is
                                                     add_level_3_Indirection : in Boolean := False);
 
    procedure freshen_current_module_Package (Self : access Item;   for_Node : in doh_Node);
+   procedure pass_the_wide_Enumerations     (Self : access Item);
+
+   function  put_aside_the_Macro (of_Node : in Node_Pointer) return String;
+   function  put_back_the_Macro  (of_Node : in Node_Pointer) return String;
+
+   function  the_Friend_declared (Self : access Item;   the_Node : in Node_Pointer) return String;
 
 
    --------------
@@ -998,6 +1004,173 @@ is
       unindent_Log;
       return SWIG_OK;
    end namespaceDeclaration;
+
+
+
+   function macro_of_its_Name (the_Node : in Node_Pointer) return String
+   --
+   --  The name of a function or of a class by which C++ calls it, where a macro that takes arguments has that name, or "".
+   --
+   is
+      use type interfaces.C.int;
+
+      function swig4ada_is_a_macro_with_arguments (the_Name : in doh_Item) return interfaces.C.int with Import, Convention => C;
+
+      the_Name : unbounded_String := +Attribute (the_Node, "name");
+   begin
+      if         the_Name /= ""
+        and then is_of_a_Header (the_Node)
+      then
+         strip_Namespaces (the_Name);
+
+         if swig4ada_is_a_macro_with_arguments (doh_Item (to_Doh (to_String (the_Name)))) /= 0
+         then
+            return to_String (the_Name);
+         end if;
+      end if;
+
+      return "";
+   end macro_of_its_Name;
+
+
+
+   function the_Friend_declared (Self : access Item;   the_Node : in Node_Pointer) return String
+   --
+   --  A declaration of a function which a class alone declares, as its friend ('friend void tester (void);'), for the wrapper
+   --  to have ahead of its call: C++ finds such a function by the class of an argument, and where none is of the class which
+   --  names the friend, not at all. It is "" where an argument is, where the interface declares the function elsewhere too,
+   --  and for what is no friend. To declare a function again says nothing new, where the compiler has it from another header.
+   --  (Until 2026-12-20 the call did not compile, "'tester' was not declared in this scope".)
+   --
+   is
+      use type Node_Pointer;
+
+      the_Name : constant String := Attribute (the_Node, "name");
+
+
+      function is_declared_Elsewhere return Boolean
+      is
+         Each : Node_Pointer := Swig_symbol_clookup (const_String (-the_Name), Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
+      begin
+         while Each /= null
+         loop
+            if         Each /= the_Node
+              and then ada.Strings.fixed.Index (Attribute (Each, "storage"), "friend") = 0
+              and then Attribute (Each, "decl") = Attribute (the_Node, "decl")
+            then
+               return True;
+            end if;
+
+            Each := get_Attribute (Each, "csym:nextSibling");
+         end loop;
+
+         return False;
+      end is_declared_Elsewhere;
+
+
+      function is_given_its_Class return Boolean
+      is
+         the_Scope     : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"));
+         the_Parameter :          Node_Pointer   := get_Attribute (the_Node, "parms");
+      begin
+         while the_Parameter /= null
+         loop
+            if get_Attribute (the_Parameter, "type") /= null
+            then
+               declare
+                  Reduced : constant SwigType_Pointer := Swig_symbol_typedef_reduce (SwigType_Pointer (get_Attribute (the_Parameter, "type")), the_Scope);
+                  its_Own : constant SwigType_Pointer := SwigType_Pointer (SwigType_base (Reduced));
+               begin
+                  if Swig_symbol_clookup (const_String (its_Own), the_Scope) = Node_Pointer (Self.getCurrentClass)
+                  then
+                     return True;
+                  end if;
+               end;
+            end if;
+
+            the_Parameter := next_Sibling (the_Parameter);
+         end loop;
+
+         return False;
+      end is_given_its_Class;
+
+   begin
+      if        not Self.in_cpp_Mode
+        or else Self.getCurrentClass = null
+        or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "friend") = 0
+        or else the_Name = ""
+        or else ada.Strings.fixed.Index (the_Name, "operator") = 1
+        or else ada.Strings.fixed.Index (the_Name, "::") /= 0
+        or else is_given_its_Class
+        or else is_declared_Elsewhere
+      then
+         return "";
+      end if;
+
+      declare
+         use type DOH_Pointer;
+
+         the_Type  : constant SwigType_Pointer := SwigType_Pointer (to_Doh (Attribute (the_Node, "decl") & Attribute (the_Node, "type")));
+         the_Scope : constant DOH_Pointer      := DOH_Pointer (Swig_symbol_qualified (the_Node));
+         the_Space : constant String           := (if the_Scope = null then "" else +the_Scope);
+         Promise   : constant String           := Attribute (the_Node, "noexcept");
+         Opened    :          unbounded_String;
+         Closed    :          unbounded_String;
+         First     :          Positive         := the_Space'First;
+      begin
+         while First <= the_Space'Last
+         loop
+            declare
+               Mark : constant Natural := ada.Strings.fixed.Index (the_Space, "::", First);
+               Last : constant Natural := (if Mark = 0 then the_Space'Last else Mark - 1);
+            begin
+               append (Opened, " namespace " & the_Space (First .. Last) & " {");
+               append (Closed, " }");
+               First := Last + 3;
+            end;
+         end loop;
+
+         return   "extern ""C++"" {" & to_String (Opened) & " "
+                & (if ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0 then "constexpr " else "")
+                & String'(+doh_Item (SwigType_str (the_Type, const_String (-the_Name))))
+                & (if    Promise = "true"                   then " noexcept"
+                   elsif Promise not in "" | "false"        then " noexcept (" & Promise & ")"
+                   elsif Attribute (the_Node, "throw") /= "" then " throw ()"
+                   else                                          "")
+                & ";" & to_String (Closed) & " }" & NL;
+      end;
+   end the_Friend_declared;
+
+
+
+   function put_aside_the_Macro (of_Node : in Node_Pointer) return String
+   --
+   --  The lines which stand ahead of what calls the function, or makes an object of the class, in the wrapper: a header may
+   --  define a macro by the name of either ('#define H5Aread_async(...) H5Aread_async (__FILE__, __func__, __LINE__,
+   --  __VA_ARGS__)' of HDF5, '#define pl_log_params(...) (&(struct pl_log_params) { __VA_ARGS__ })' of libplacebo), and the
+   --  wrapper, which includes the header whole, would have what the macro gives. The function is what is bound. Where an
+   --  interface file declares it, it may be for the macro that it does so, which then stays. (Until 2026-12-20 the macro
+   --  was called: the wrapper did not compile, or passed other arguments.)
+   --
+   is
+      the_Name : constant String := macro_of_its_Name (of_Node);
+   begin
+      return (if the_Name = "" then ""
+                               else   "#pragma push_macro (""" & the_Name & """)" & NL
+                                    & "#undef " & the_Name                        & NL);
+   end put_aside_the_Macro;
+
+
+   function put_back_the_Macro (of_Node : in Node_Pointer) return String
+   --
+   --  Those which stand after it.
+   --
+   is
+      the_Name : constant String := macro_of_its_Name (of_Node);
+   begin
+      return (if the_Name = "" then ""
+                               else "#pragma pop_macro (""" & the_Name & """)" & NL);
+   end put_back_the_Macro;
 
 
 
@@ -2096,6 +2269,29 @@ is
          end if;
       end if;
    end pass_as_a_wide_Number;
+
+
+
+   procedure pass_the_wide_Enumerations (Self : access Item)
+   --
+   --  GNU C lets a function take or return an enumeration which is defined after it ('enum span widest (enum span);  enum
+   --  span { NEAR, FAR = 5000000000 };'), and nothing there says that it is of eight bytes. Each such enumeration is noted
+   --  ahead of the walk of the tree ('note_the_wide_Enumerations' of 'top'), and is given the typemaps of its width here, as
+   --  the first function is wrapped: the typemaps of the library, which are asked whether it would be an 'int', are
+   --  registered by then, and one which the interface gives it later still takes their place. (Until 2026-12-20 the wrapper
+   --  of such a function passed an 'int', which cut the value to four bytes, with nothing said. C++ takes no such function,
+   --  unless the enumeration names its type where it is declared.)
+   --
+   is
+      use c_Expressions;
+   begin
+      for Each of Self.wide_Enumerations
+      loop
+         pass_as_a_wide_Number (Self, Each, has_a_Sign => is_Signed (Type_of_the_Literals (Each).its_Type));
+      end loop;
+
+      Self.wide_Enumerations.clear;
+   end pass_the_wide_Enumerations;
 
 
 
@@ -6879,6 +7075,28 @@ is
       Noted : constant String := Attribute (the_Class, the_deleted_default_Mark);
 
 
+      function is_a_Number_by_its_Name (the_Type : in String) return Boolean
+      --
+      --  Whether C or its library gives the name to a number, where the interface shows no typedef of it ('const size_t
+      --  node_size;' of GSL).
+      --
+      is
+         use type c_Expressions.a_type_Kind;
+
+         the_Name : unbounded_String := +the_Type;
+      begin
+         if ada.Strings.fixed.Index (the_Type, "<") = 0
+         then
+            strip_Namespaces (the_Name);
+         end if;
+
+         return          (the_Type = to_String (the_Name) or else the_Type in "std::" & to_String (the_Name)
+                                                                            | "::" & to_String (the_Name)
+                                                                            | "::std::" & to_String (the_Name))
+                and then c_Expressions.standard_Type (to_String (the_Name)).Kind = c_Expressions.a_known_Type;
+      end is_a_Number_by_its_Name;
+
+
       function must_be_given_a_Value (the_Member : in Node_Pointer) return Boolean
       --
       --  Whether the member is a reference, or a constant of a type which is no class, or an array of such constants.
@@ -6913,7 +7131,8 @@ is
          return         SwigType_isreference        (Resolved) /= 0
                 or else SwigType_isrvalue_reference (Resolved) /= 0
                 or else (         is_Constant
-                         and then SwigType_type (Resolved) /= T_USER);     -- A class may give itself a value, and of one which is not shown nothing is known.
+                         and then (        SwigType_type (Resolved) /= T_USER     -- A class may give itself a value, and of one which is not shown nothing is known.
+                                   or else is_a_Number_by_its_Name (+doh_Item (Resolved))));
       end must_be_given_a_Value;
 
 

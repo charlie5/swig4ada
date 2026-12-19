@@ -445,7 +445,9 @@ begin
             declare
                First : constant Natural := Natural (DohLen (DOH_Pointer (Self.f_Ada)));
             begin
-               print_to (DOH_Pointer (Self.f_Ada), construct_Call & NL);
+               print_to (DOH_Pointer (Self.f_Ada),   put_aside_the_Macro (Self.getCurrentClass)
+                                                   & construct_Call & NL
+                                                   & put_back_the_Macro (Self.getCurrentClass));
 
                if not Self.only_the_Model
                then

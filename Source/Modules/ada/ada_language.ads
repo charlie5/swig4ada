@@ -411,6 +411,7 @@ private
          last_c_enum_rep_value   : GMP.discrete.Integer          := GMP.discrete.to_Integer (-1);     -- Of any size: one of 64 bits with no sign is beyond a 'long_long_Integer'.
          last_c_enum_Type        : c_Expressions.an_integer_Type := c_Expressions.an_int;   -- The type which the last literal has within the braces, where the enumeration names none.
          last_c_enum_is_Known    : Boolean                        := True;                   -- The value of the last literal was worked out.
+         wide_Enumerations       : node_Vectors.Vector;                                      -- Those of C of eight bytes which have yet to be given the typemaps of their width.
          anonymous_c_enum_Count : Natural           :=  0;
          anonymous_enum_Count   : Natural           :=  0;
 

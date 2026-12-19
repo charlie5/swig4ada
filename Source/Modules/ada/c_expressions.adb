@@ -1119,6 +1119,33 @@ is
                elsif Place <= Text'Last and then Text (Place) in 'l' | 'L' then   the_Type := a_long_double;   Place := Place + 1;
                end if;
 
+               if the_Type = a_float
+               then   -- The suffix may state a size ('0.5f32', '1.0f64x').
+                  declare
+                     From  : constant Positive := Place;
+                     Sized :          a_type_Meaning;
+                  begin
+                     while         Place <= Text'Last
+                       and then (   Text (Place) in '0' .. '9'
+                                 or Text (Place)  = 'x')
+                     loop
+                        Place := Place + 1;
+                     end loop;
+
+                     if Place > From
+                     then
+                        Sized := standard_Type ("_Float" & Text (From .. Place - 1));
+
+                        if Sized.Kind /= a_known_Type
+                        then
+                           fail ("a number has the suffix of a type which is not followed");
+                        end if;
+
+                        the_Type := Sized.its_Type;
+                     end if;
+                  end;
+               end if;
+
                if Place <= Text'Last and then (is_name_Character (Text (Place)) or else Text (Place) = '.')
                then
                   fail ("a number is not one of C");

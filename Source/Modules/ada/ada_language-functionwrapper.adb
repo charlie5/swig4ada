@@ -34,6 +34,7 @@ begin
 
    locate (doh_Node (the_Node));
 
+   pass_the_wide_Enumerations     (Self);
    freshen_current_module_Package (Self, the_Node);
 
    if check_Attribute (the_Node, "access", "private")
@@ -294,8 +295,18 @@ begin
             if result_by_Parameter
             then
                declare
-                  the_Action : constant String  := Attribute (the_Node, "wrap:action");
-                  Prefix     : constant String  := "result = ";
+                  --  The core puts a using directive ahead of the call of a friend of a class ('using namespace ZXing;'), which
+                  --  stays there. (Until 2026-12-20 it kept the result of one from being built in place: it was copied, which
+                  --  did not compile for a class which can only be moved, as 'llvm::Error createFileError (...)' returns.)
+                  --
+                  using_Friend : constant String  := Attribute (the_Node, "friendusing");
+                  whole_Action : constant String  := Attribute (the_Node, "wrap:action");
+                  Directive    : constant String  := (if         using_Friend /= ""
+                                                        and then ada.Strings.fixed.Index (whole_Action, using_Friend) = whole_Action'First
+                                                      then using_Friend & NL
+                                                      else "");
+                  the_Action   : constant String  := whole_Action (whole_Action'First + Directive'Length .. whole_Action'Last);
+                  Prefix       : constant String  := "result = ";
                   First      : constant Natural := ada.Strings.fixed.Index (the_Action, Prefix);
                   Last       : constant Natural := ada.Strings.fixed.Index (the_Action, ";", going => ada.Strings.Backward);
                begin
@@ -314,7 +325,8 @@ begin
                      Swig_fragment_emit (to_Doh ("SwigAdaBuild"));
 
                      set_Attribute (the_Node, "wrap:action",
-                                    String'(  "{ typedef " & to_String (c_return_Type) & " swig_ada_result_type;"
+                                    String'(  Directive
+                                            & "{ typedef " & to_String (c_return_Type) & " swig_ada_result_type;"
                                             & "  SWIG_ADA_BUILD (a_result, " & the_Action (First + Prefix'Length .. Last - 1) & ");"
                                             & (if has_exception_Code then "  swig_ada_built = true; }" else " }")));
                      built_in_Place := True;
@@ -920,6 +932,9 @@ begin
             --  aside for the function, as it is for a check of layout (see 'with_its_Name_kept' of the generator).
             --  (Until 2026-12-18 it was not: the function did not compile, or got and set another member.)
             --
+            --  So it is with a macro which takes arguments, and which has the name of the function that is called, or of
+            --  the class that is made ('put_aside_the_Macro' of the module body).
+            --
             declare
                First               : constant Natural := Natural (DohLen (DOH_Pointer (Self.f_Wrappers)));
                the_Member          : constant String  := (if        Attribute (the_Node, "memberget") /= ""
@@ -932,6 +947,15 @@ begin
                then
                   print_to (DOH_Pointer (Self.f_Wrappers),   "#pragma push_macro (""" & the_Member & """)" & NL
                                                            & "#undef " & the_Member                        & NL);
+
+               elsif put_aside_the_Macro (the_Node) /= ""
+               then
+                  print_to (DOH_Pointer (Self.f_Wrappers), put_aside_the_Macro (the_Node));
+               end if;
+
+               if the_Friend_declared (Self, the_Node) /= ""
+               then
+                  print_to (DOH_Pointer (Self.f_Wrappers), the_Friend_declared (Self, the_Node));
                end if;
 
                Wrapper_print (the_function_Wrapper, Self.f_Wrappers);      -- Dump the function out.
@@ -939,6 +963,10 @@ begin
                if is_named_as_a_Macro
                then
                   print_to (DOH_Pointer (Self.f_Wrappers),   "#pragma pop_macro (""" & the_Member & """)" & NL);
+
+               elsif put_back_the_Macro (the_Node) /= ""
+               then
+                  print_to (DOH_Pointer (Self.f_Wrappers), put_back_the_Macro (the_Node));
                end if;
 
                if not Self.only_the_Model

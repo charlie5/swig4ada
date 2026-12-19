@@ -808,6 +808,8 @@ is
       Primary         :        Natural := 0;     -- The component of a class with no parent which is its primary base.
       the_Shared      :        ada_Type.composite.a_record.view;     -- A virtual base which is the primary base, and so is at the start.
 
+      has_a_Part_of_no_Size : Boolean := False;
+
    begin
       Size      := 0;
       Alignment := 8;
@@ -986,7 +988,8 @@ is
             return False;
          end if;
 
-         component_Align := capped (component_Align, the_Record, Each);
+         component_Align       := capped (component_Align, the_Record, Each);
+         has_a_Part_of_no_Size := has_a_Part_of_no_Size or component_Size = 0;
 
          if         the_Component.is_virtual_Base
            and then in_own_Part
@@ -1131,10 +1134,11 @@ is
          Size := Position;
       end if;
 
-      if Size = 0
+      if         Size = 0
+        and then not has_a_Part_of_no_Size
       then
-         Size := 8;     -- A class with no members has the size of one byte.
-      end if;
+         Size := 8;     -- A class with no members has the size of one byte. One whose members take no room ('struct
+      end if;           -- bpf_raw_tracepoint_args { __u64 args [0]; };') takes none, as GCC has it (2026-12-20).
 
       data_Size := rounded_Up (Size, 8);
 
