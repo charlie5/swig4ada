@@ -3111,7 +3111,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type <str>      pragma_arg;
 %type <includetype> includetype;
 %type <type>     pointer primitive_type;
-%type <decl>     declarator direct_declarator notso_direct_declarator parameter_declarator plain_declarator;
+%type <decl>     auto_declarator declarator direct_declarator notso_direct_declarator parameter_declarator plain_declarator;
 %type <decl>     abstract_declarator direct_abstract_declarator ctor_end;
 %type <tmap>     typemap_type;
 %type <str>      base_name idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
@@ -5078,7 +5078,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
            }
            /* Alternate function syntax introduced in C++11:
               auto funcName(int x, int y) -> int; */
-           | storage_class auto_type declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
+           | storage_class auto_type auto_declarator[declarator] cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
               $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
@@ -5145,7 +5145,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
             * with an explicit return type in the interface file for SWIG
             * to wrap.
             */
-	   | storage_class auto_type declarator cpp_const LBRACE {
+	   | storage_class auto_type auto_declarator[declarator] cpp_const LBRACE {
 	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 
               $$ = new_node("cdecl");
@@ -5238,7 +5238,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	   // definition.  A C++ compiler will deduce the return type when it
 	   // sees the corresponding definition, but SWIG may never see that
 	   // definition.
-	   | storage_class auto_type declarator cpp_const SEMI {
+	   | storage_class auto_type auto_declarator[declarator] cpp_const SEMI {
 	      $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
@@ -5336,6 +5336,18 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 /* swig4ada: 'auto', with the qualifiers which may stand on either side of it ('const auto size = 5;').  Upstream's grammar
    has the word alone, and took a qualifier beside it for a syntax error, which ended the reading of the header.  The value
    is the qualifiers, which a variable has.  A function is left out where its type is to be deduced, whatever they are. */
+
+/* swig4ada: a function whose name stands in brackets, so that no macro of that name is called: 'auto (max) () -> int'. */
+auto_declarator : declarator
+               | LPAREN idcolon RPAREN LPAREN parms RPAREN {
+		 $$ = default_decl;
+		 $$.id = Char($idcolon);
+		 $$.type = NewStringEmpty();
+		 SwigType_add_function($$.type, $parms);
+		 $$.parms = $parms;
+		 $$.have_parms = 1;
+	       }
+	       ;
 
 auto_type      : AUTO { $$ = NewStringEmpty(); }
                | type_qualifier AUTO { $$ = $type_qualifier; }

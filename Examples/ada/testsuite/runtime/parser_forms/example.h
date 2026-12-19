@@ -165,6 +165,17 @@ struct Identity { unsigned const char *bytes;  unsigned const char first;  signe
 inline int  byte_at (unsigned const char *bytes, unsigned const index)  { return bytes [index]; }
 
 
+/* A function which returns by 'auto', whose name stands in brackets, so that a macro 'max' is not called. */
+
+struct Civil
+{
+  int year;
+  static auto (max) () -> int           { return 9999; }
+  auto (min) (int other) const -> int   { return year < other ? year : other; }
+};
+inline auto (greatest) (int a, int b) -> int  { return a > b ? a : b; }
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

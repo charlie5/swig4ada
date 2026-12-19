@@ -35,6 +35,7 @@ with
      parser_forms.Forwards_int,
      parser_forms.Counted_out,
      parser_forms.Identity,
+     parser_forms.Civil,
 
      swig.Pointers,
      interfaces.C,
@@ -266,6 +267,16 @@ begin
       check (byte_at (Bytes, 3) = 253,                                                   "and one which takes a pointer to them");
       check (Identity.Item'Size = 128,                                                   "and a class with members of them has its layout");
    end the_Words_of_a_Type;
+
+
+   a_Name_in_Brackets :
+   declare
+      the_Civil : constant Civil.Item := (year => 1970);
+   begin
+      check (Civil.max = 9_999,                                                          "a static function whose name stands in brackets, with a trailing type");
+      check (Civil.min (the_Civil, 2026) = 1970,                                         "a member function");
+      check (greatest (3, 8) = 8,                                                        "and a function");
+   end a_Name_in_Brackets;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");
