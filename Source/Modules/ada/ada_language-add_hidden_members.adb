@@ -86,6 +86,13 @@ is
    is (if by_Place then the_Place < before_Place
                    else the_Line  < before_Line);
 
+   function static_Name (the_Nested : in Node_Pointer) return String     -- Of the first member which the class with no name declares.
+   is
+      the_Entry : constant String := +DohGetitem (doh_List (get_Attribute (the_Nested, "unnamed_nested:members")), 0);
+   begin
+      return the_Entry (the_Entry'First .. ada.Strings.fixed.Index (the_Entry, "|") - 1);
+   end static_Name;
+
    procedure add (the_Member : in hidden_Member)
    is
       Added : hidden_Member := the_Member;
@@ -224,6 +231,18 @@ begin
                the_Place : constant Integer      := Place_of (the_Node, Named => "unnamed_nested:member");
             begin
                if         comes_before (the_Line, the_Place)
+                 and then Attribute (the_Node, "ada:placed") = ""
+                 and then Attribute (the_Node, "unnamed_nested:static") /= ""
+               then
+                  --  A static member ('static struct { int low, high; } bounds;') is held by no object. (Until 2026-12-20 the
+                  --  record had it as a component, and the wrapper did not compile.)
+                  --
+                  set_Attribute (doh_Node (the_Node), "ada:placed", "1");
+                  locate (doh_Node (the_Node));
+                  warn (not_Bound,   "Unable to bind the static member '" & static_Name (the_Node) & "' of class '" & to_String (Self.current_c_Class.Name)
+                             & "', as its class has no name.");
+
+               elsif      comes_before (the_Line, the_Place)
                  and then Attribute (the_Node, "ada:placed") = ""
                then
                   add (hidden_Member'(Kind     => Nested,

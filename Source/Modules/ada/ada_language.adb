@@ -2318,10 +2318,13 @@ is
          if         the_Name = ""
            and then Self.getCurrentClass /= null
            and then Self.cplus_Mode      /= swigMod.Dispatcher.Public
-           and then Attribute (the_Node, "name") /= ""
-           and then Attribute (the_Node, "unnamed") = ""
          then
-            the_Name := +Attribute (the_Node, "name");
+            --  One with no tag, which a member declares ('enum { IDLE, BUSY } state;'), is known by the name which the parser
+            --  makes for it, as it is where it is public. (Until 2026-12-20 it was known by no name which the member has, so
+            --  the member was left out, and the class was one which C++ alone makes.)
+            --
+            the_Name := +(if Attribute (the_Node, "name") /= "" then Attribute (the_Node, "name")
+                                                                else Attribute (the_Node, "unnamed"));
          end if;
 
          if the_Name = ""
@@ -9442,6 +9445,8 @@ is
    begin
       return (if    Reason /= ""                              then Reason
               elsif is_called_as_Another (Self, the_Function) then "C++ cannot tell a call of it from one of another of its name"
+              elsif ada.Strings.fixed.Index (Attribute (the_Function, "storage"), "consteval") /= 0
+                                                              then "it is 'consteval', so the compiler alone can call it"
               else                                                 "");
    end why_not_Callable;
 
