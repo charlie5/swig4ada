@@ -2656,7 +2656,7 @@ ParmList *Swig_symbol_template_defargs(Parm *parms, Parm *targs, Symtab *tscope,
       if (value) {
         Parm *cp;
         Parm *ta = targs;
-        Parm *p = parms;
+        Parm *p = expandedparms;     /* swig4ada: 'parms' is none where no argument is given ('Backend<>'), and the defaults ahead of this one are here. */
         SwigType *nt = Swig_symbol_string_qualify(value, tsdecl);
         SwigType *ntq = 0;
 #ifdef SWIG_DEBUG
@@ -2680,7 +2680,7 @@ ParmList *Swig_symbol_template_defargs(Parm *parms, Parm *targs, Symtab *tscope,
           ntq = ty;
         }
         {     /* swig4ada: a default which is an expression ('int M = N * 2'). */
-          String *worked = Swig_symbol_template_argument_value(ntq, tp, targs, parms, tsdecl, tsdecl);
+          String *worked = Swig_symbol_template_argument_value(ntq, tp, targs, expandedparms, tsdecl, tsdecl);
           if (worked) {
             Delete(ntq);
             ntq = worked;
