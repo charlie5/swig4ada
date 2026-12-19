@@ -35,7 +35,7 @@ cd Examples/ada/class && ./builder
 
 `Examples/ada/current_c_bug` and `current_cpp_bug` are scratch areas for reproducing the problem currently being worked on (edit `example.i`/`example.h`, run `./builder`; `./cleaner` removes generated files).
 
-**Test suite** — `Examples/ada/testsuite` runs the generator over upstream's `Examples/test-suite/*.i`, compiles the specs and wrappers, compares them with an accepted baseline, builds and runs the run-time cases (bindings which are linked and executed, under AddressSanitizer), the unit tests, the compiler-backed checks (`check_vtables`, `check_calls`, `check_arguments`, `check_links`, the imported symbols), the check that a module which imports a case knows it as its own run did (`check_imports`), the check that each case can be generated with the core's report of the typemaps which it uses (`check_tmused`), the check that the core's preprocessor works a conditional out as the compiler does (`check_conditionals`), the examples and cBound.
+**Test suite** — `Examples/ada/testsuite` runs the generator over upstream's `Examples/test-suite/*.i`, compiles the specs and wrappers, compares them with an accepted baseline, builds and runs the run-time cases (bindings which are linked and executed, under AddressSanitizer), the unit tests, the compiler-backed checks (`check_vtables`, `check_calls`, `check_arguments`, `check_links`, the imported symbols), the check that a module which imports a case knows it as its own run did (`check_imports`), the check that each case can be generated with the core's report of the typemaps which it uses (`check_tmused`), the check that the core's preprocessor works a conditional out as the compiler does (`check_conditionals`), the check that an argument of a template is worked out as the compiler does it (`check_template_values`), the examples and cBound.
 
 ```sh
 cd Examples/ada/testsuite
@@ -84,7 +84,7 @@ The lookup maps tying the two models together (`name_Map_of_c_type`, `c_type_Map
 | The shape of the specs of a module | `Doc/Ada/design/generated-output.md`, `-2.md`, `-3.md` |
 | Classes, layout, constructors | `Doc/Ada/design/classes-and-layout.md`, `-2.md`, `-3.md`, `-4.md` |
 | Virtual functions, virtual bases, directors | `Doc/Ada/design/virtual-functions.md`, `-2.md` |
-| Types, typedefs, templates | `Doc/Ada/design/types-and-templates.md`, `-2.md`, `-3.md` |
+| Types, typedefs, templates | `Doc/Ada/design/types-and-templates.md`, `-2.md`, `-3.md`, `-4.md` |
 | Constants, expressions, variables, default arguments | `Doc/Ada/design/constants-and-variables.md`, `-2.md`, `-3.md` |
 | What the parser and the preprocessor read | `Doc/Ada/design/parser-and-preprocessor.md` |
 | The wrapper file, exceptions, `Lib/ada` | `Doc/Ada/design/wrapper-and-library.md`, `-2.md`, `-3.md` |

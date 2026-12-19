@@ -2446,6 +2446,20 @@ subtypes of it.
 Until an instance is named, a pointer or a reference to it is an address, and a function
 which takes or returns the instance itself is left out, with a warning, as nothing is
 known of its size.
+An argument which is a value is worked out, so an instance is the same one however the
+argument is written: <tt>Row&lt;double, 2 * 3&gt;</tt>, <tt>Row&lt;double, 0x6&gt;</tt> and
+<tt>Row&lt;double, SIX&gt;</tt>, of a constant <tt>SIX</tt>, are the
+<tt>Row&lt;double, 6&gt;</tt> which a <tt>%template</tt> names, and so is
+<tt>Row&lt;T, R * C&gt;</tt> within an instance of a template whose parameters <tt>R</tt> and
+<tt>C</tt> are 2 and 3.
+A directive may write it in any of these ways too
+(<tt>%rename (length) Row&lt;double, 2 * 3&gt;::size;</tt>), and two <tt>%template</tt> lines
+whose arguments have one value name one instance, of which the second is ignored, with
+warning 404.
+A value which SWIG does not work out (the size of a class, the call of a function, a cast
+to an enumeration) is left as it is written: the instance is found where the
+<tt>%template</tt> line writes it likewise, and what uses it is otherwise left out, with a
+warning.
 A member template of a class (a function, an operator or a constructor) is bound in the
 same way, by naming its instances within an <tt>%extend</tt> of the class:
 </p>
