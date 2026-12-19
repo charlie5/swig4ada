@@ -136,11 +136,19 @@
 static int element_size(char *c) {
   int nparen;
   char *s = c;
+  char *group_end = 0;     /* The ')' which closes a '(' that follows the first character. */
   while (*c) {
     if (*c == '.') {
-      c++;
-      return (int)(c - s);
+      /* swig4ada: upstream's since 4.5.1. A '.' ends an element which is an operator of a type, and no other: that of a value
+         ('Real<(3.0)>', 'Number<(s.x)>') is a part of it. */
+      int len = (int)(c - s);
+      if ((len == 1 && (*s == 'p' || *s == 'r' || *s == 'v' || *s == 'z')) || (len == 4 && strncmp(s, "auto", 4) == 0) ||
+          (group_end == c - 1 && (*s == 'a' || *s == 'f' || *s == 'm' || *s == 'q'))) {
+        c++;
+        return (int)(c - s);
+      }
     } else if (*c == '(') {
+      char *open = c;
       nparen = 1;
       c++;
       while (*c) {
@@ -153,6 +161,8 @@ static int element_size(char *c) {
         }
         c++;
       }
+      if (open == s + 1 && *c)
+        group_end = c;
     }
     if (*c)
       c++;

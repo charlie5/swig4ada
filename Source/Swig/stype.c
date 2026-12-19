@@ -728,7 +728,11 @@ String *SwigType_str(const SwigType *s, const_String_or_char_ptr id) {
       String *q;
       q = SwigType_parm(element);
       Insert(result, 0, "::*");
-      Insert(result, 0, q);
+      {
+        String *of_class = SwigType_namestr(q);     /* swig4ada: 'Box< int >::*', where upstream has 'Box<(int)>::*'. */
+        Insert(result, 0, of_class);
+        Delete(of_class);
+      }
       if ((forwardelement) && ((SwigType_isfunction(forwardelement) || (SwigType_isarray(forwardelement))))) {
         Insert(result, 0, "(");
         Append(result, ")");
@@ -1063,7 +1067,11 @@ String *SwigType_rcaststr(const SwigType *s, const_String_or_char_ptr name) {
       String *q;
       Insert(result, 0, "::*");
       q = SwigType_parm(element);
-      Insert(result, 0, q);
+      {
+        String *of_class = SwigType_namestr(q);     /* swig4ada */
+        Insert(result, 0, of_class);
+        Delete(of_class);
+      }
       if ((forwardelement) && ((SwigType_isfunction(forwardelement) || (SwigType_isarray(forwardelement))))) {
         Insert(result, 0, "(");
         Append(result, ")");

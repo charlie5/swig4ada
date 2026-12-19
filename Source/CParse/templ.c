@@ -2378,6 +2378,21 @@ Node *Swig_cparse_template_locate(String *name, Parm *instantiated_parms, String
         n = Getattr(n, "sym:nextSibling");
       }
 
+      /* swig4ada: then one which has defaults for the arguments that are not given ('template <class T, bool B = true> T held;').
+         Upstream's since 4.5.1, which takes these beside those which have each argument given, also where there are some. */
+      if (!match) {
+        for (n = firstn; n; n = Getattr(n, "sym:nextSibling")) {
+          Parm *tparmsfound = Getattr(n, "templateparms");
+          int given = ParmList_len(instantiated_parms);
+          if (Equal(nodeType(n), "template") && !ParmList_find_variadic_parm(tparmsfound, NULL) && given < ParmList_len(tparmsfound) &&
+              given >= ParmList_numrequired(tparmsfound)) {
+            SetFlag(n, "instantiate");
+            if (!match)
+              match = n;
+          }
+        }
+      }
+
       /* Only consider variadic templates if there are no non-variadic template matches.
        * The variadic parm may sit anywhere in the templateparms list - C++20 [dcl.fct]/19
        * appends invented type template parameters (from abbreviated 'auto' parameters)
@@ -2561,26 +2576,29 @@ static void expand_defaults(ParmList *expanded_templateparms) {
 ParmList *Swig_cparse_template_parms_expand(ParmList *instantiated_parms, Node *primary, Node *templ) {
   ParmList *expanded_templateparms = CopyParmList(instantiated_parms);
   String *templatetype = Getattr(primary, "templatetype");
+  /* swig4ada: the parameters of a template of a function or a variable are those of 'templ', and have defaults too (as upstream has
+     it since 4.5.1); and those which stand ahead of a pack have theirs ('template <class T = int, class... R> struct Tail;', 'Tail<>'),
+     which upstream leaves out. */
 
-  if (Equal(templatetype, "class") || Equal(templatetype, "classforward")) {
-    /* Class template */
-    ParmList *templateparms = Getattr(primary, "templateparms");
-    int variadic = merge_parameters(expanded_templateparms, templateparms);
-    /* Add default arguments from primary template */
-    if (!variadic) {
-      ParmList *defaults_start = ParmList_nth_parm(templateparms, ParmList_len(instantiated_parms));
-      if (defaults_start) {
-        ParmList *defaults = CopyParmList(defaults_start);
-        use_mark_defaults(defaults);
-        expanded_templateparms = ParmList_join(expanded_templateparms, defaults);
-        expand_defaults(expanded_templateparms);
-      }
+  int is_class = Equal(templatetype, "class") || Equal(templatetype, "classforward");
+  ParmList *templateparms = Getattr(is_class ? primary : templ, "templateparms");
+  int ahead_of_the_pack = 0;
+  int variadic = merge_parameters(expanded_templateparms, templateparms);
+  int given = ParmList_len(instantiated_parms);
+
+  if (variadic)
+    ParmList_find_variadic_parm(templateparms, &ahead_of_the_pack);
+
+  if (!variadic || given < ahead_of_the_pack) {
+    ParmList *defaults_start = ParmList_nth_parm(templateparms, given);
+    if (defaults_start) {
+      ParmList *defaults = CopyParmList(defaults_start);
+      if (variadic)
+        set_nextSibling(ParmList_nth_parm(defaults, ahead_of_the_pack - given - 1), 0);
+      use_mark_defaults(defaults);
+      expanded_templateparms = ParmList_join(expanded_templateparms, defaults);
+      expand_defaults(expanded_templateparms);
     }
-  } else {
-    /* Function template */
-    /* TODO: Default template parameters support was only added in C++11 */
-    ParmList *templateparms = Getattr(templ, "templateparms");
-    merge_parameters(expanded_templateparms, templateparms);
   }
 
   return expanded_templateparms;

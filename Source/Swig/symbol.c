@@ -1033,6 +1033,15 @@ static Node *symbol_add(const_String_or_char_ptr symname, Node *n) {
     }
     if (!(u1 || u2)) {
       if ((!SwigType_isfunction(decl)) || (!SwigType_isfunction(ndecl))) {
+        if (Getattr(n, "template") == c) {
+          /* swig4ada: an instance of a template of a variable which is given the name of the template ('%template (held) held<int>;'),
+             as one of a function may be, where the two are overloads. The name is that of the instance, as the template is not wrapped. */
+          Setattr(n, "sym:symtab", current_symtab);
+          Setattr(n, "sym:name", symname);
+          Setattr(n, "sym:overname", "__SWIG_0");
+          Setattr(current, symname, n);
+          return n;
+        }
         /* Symbol table conflict */
         return c;
       }
