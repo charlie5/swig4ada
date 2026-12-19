@@ -705,6 +705,38 @@ static String *string_mangle(String *s) {
   return Swig_name_mangle_string(s);
 }
 
+/* swig4ada: what follows the arguments of a template, of which 'c' is the '<'. A pair of brackets which is closed is passed over whole,
+   as a '>' within it closes no arguments: 'has<T, make_void<decltype(a() >> b())>::type>' was parted at the '::type', and the
+   instance had a scope which nothing knows, an error which failed the run. That which follows the '<' is the one by which the core
+   parts the arguments ('Vec<(int)>'), and is no such pair. */
+static char *after_template_arguments(char *c) {
+  int level = 1;
+  c++;
+  while (*c && level) {
+    if (*c == '(' && c[-1] != '<') {
+      char *closing = c;
+      int depth = 0;
+      do {
+        if (*closing == '(')
+          depth++;
+        else if (*closing == ')')
+          depth--;
+        closing++;
+      } while (*closing && depth);
+      if (!depth) {
+        c = closing;
+        continue;
+      }
+    }
+    if (*c == '<')
+      level++;
+    if (*c == '>')
+      level--;
+    c++;
+  }
+  return c;
+}
+
 /* -----------------------------------------------------------------------------
  * Swig_scopename_split()
  *
@@ -741,15 +773,7 @@ void Swig_scopename_split(const String *s, String **rprefix, String **rlast) {
       c += 2;
     } else {
       if (*c == '<') {
-        int level = 1;
-        c++;
-        while (*c && level) {
-          if (*c == '<')
-            level++;
-          if (*c == '>')
-            level--;
-          c++;
-        }
+        c = after_template_arguments(c);
       } else {
         c++;
       }
@@ -796,15 +820,7 @@ String *Swig_scopename_prefix(const String *s) {
       c += 2;
     } else {
       if (*c == '<') {
-        int level = 1;
-        c++;
-        while (*c && level) {
-          if (*c == '<')
-            level++;
-          if (*c == '>')
-            level--;
-          c++;
-        }
+        c = after_template_arguments(c);
       } else {
         c++;
       }
@@ -844,15 +860,7 @@ String *Swig_scopename_last(const String *s) {
       cc = c;
     } else {
       if (*c == '<') {
-        int level = 1;
-        c++;
-        while (*c && level) {
-          if (*c == '<')
-            level++;
-          if (*c == '>')
-            level--;
-          c++;
-        }
+        c = after_template_arguments(c);
       } else {
         c++;
       }
@@ -889,15 +897,7 @@ String *Swig_scopename_first(const String *s) {
       break;
     } else {
       if (*c == '<') {
-        int level = 1;
-        c++;
-        while (*c && level) {
-          if (*c == '<')
-            level++;
-          if (*c == '>')
-            level--;
-          c++;
-        }
+        c = after_template_arguments(c);
       } else {
         c++;
       }
@@ -934,15 +934,7 @@ String *Swig_scopename_suffix(const String *s) {
       break;
     } else {
       if (*c == '<') {
-        int level = 1;
-        c++;
-        while (*c && level) {
-          if (*c == '<')
-            level++;
-          if (*c == '>')
-            level--;
-          c++;
-        }
+        c = after_template_arguments(c);
       } else {
         c++;
       }
@@ -1027,15 +1019,7 @@ int Swig_scopename_check(const String *s) {
       return 1;
     } else {
       if (*c == '<') {
-        int level = 1;
-        c++;
-        while (*c && level) {
-          if (*c == '<')
-            level++;
-          if (*c == '>')
-            level--;
-          c++;
-        }
+        c = after_template_arguments(c);
       } else {
         c++;
       }

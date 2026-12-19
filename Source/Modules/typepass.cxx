@@ -299,7 +299,10 @@ class TypePass : private Dispatcher {
                   }
                   break;
                 }
-                if (Strcmp(nodeType(bcls), "classforward") != 0) {
+                if (Strcmp(nodeType(bcls), "template") == 0) {
+                  /* swig4ada: a full specialisation ('struct D : Trait<int> { };', of 'template <> struct Trait<int> { ... };') of
+                     which no '%template' makes an instance: nothing is known of it, as of any such instance (below). */
+                } else if (Strcmp(nodeType(bcls), "classforward") != 0) {
                   Swig_error(Getfile(bname), Getline(bname), "'%s' is not a valid base class.\n", SwigType_namestr(bname));
                   Swig_error(Getfile(bcls), Getline(bcls), "See definition of '%s'.\n", SwigType_namestr(bname));
                 } else {

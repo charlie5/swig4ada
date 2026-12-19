@@ -670,6 +670,13 @@ static int swig4ada_declares_inline(void) {
    member of an instance, or one which is 'inline', only where it is used, so the wrapper must use it, and can do so
    in every way only where there is a definition. One of a template counts where its arguments are the parameters
    ('bar<T>'), as that of a specialisation ('bar<int>', 'bar<T*>') defines no member of the others. */
+static Hash *swig4ada_specialised = 0;     /* The members which a specialisation defines ('template <> int& bar<int>::r = n;'), by name. */
+
+/* Whether a specialisation defines the static member, for the Ada module: 0, 1, or 2 where it is 'inline'. */
+int swig4ada_specialisation_defines(String *member) {
+  return swig4ada_specialised ? GetInt(swig4ada_specialised, member) : 0;
+}
+
 static void swig4ada_note_definitions(Node *first) {
   Node *each;
   for (each = first; each; each = nextSibling(each)) {
@@ -687,6 +694,19 @@ static void swig4ada_note_definitions(Node *first) {
       Append(own, ")>");
       Replace(plain, own, "", DOH_REPLACE_FIRST);
       Delete(own);
+    }
+    if (!template_parameters && SwigType_istemplate(plain)) {
+      String *scope = Swig_scopename_prefix(plain);
+      SwigType *instance = Swig_symbol_type_qualify(scope, 0);
+      String *last = Swig_scopename_last(plain);
+      String *whole = NewStringf("%s::%s", instance, last);
+      if (!swig4ada_specialised)
+	swig4ada_specialised = NewHash();
+      SetInt(swig4ada_specialised, whole, swig4ada_declares_inline() ? 2 : 1);
+      Delete(whole);
+      Delete(last);
+      Delete(instance);
+      Delete(scope);
     }
     member = SwigType_istemplate(plain) ? 0 : Swig_symbol_clookup(plain, 0);
     if (member && Equal(nodeType(member), "cdecl") && Strstr(Getattr(member, "storage"), "static")) {
@@ -2682,6 +2702,37 @@ static String *try_to_find_a_name_for_unnamed_structure(const String *storage, N
     }
   }
   return name;
+}
+
+/* swig4ada: a structure with no tag, outside any class, which a typedef names by pointers alone ('typedef struct { int a; }
+   *P;'): nothing names the structure, so upstream drops the typedef. Each such pointer is kept for a language module which
+   takes nested classes with no name, as one to what is not known, 'void *', and says so ("ada:nameless"). Returns whether
+   the declarators are such. */
+
+static int swig4ada_are_nameless_pointers(const String *storage, Node *decls) {
+  Node *n;
+  if (!cparse_keep_unnamed_nested || currentOuterClass || !storage || !Equal(storage, "typedef"))
+    return 0;
+  for (n = decls; n; n = nextSibling(n)) {
+    SwigType *rest = Copy(Getattr(n, "decl"));
+    int pointers = 0;
+    while (SwigType_ispointer(rest) || SwigType_isqualifier(rest)) {
+      pointers += SwigType_ispointer(rest);
+      Delete(SwigType_pop(rest));
+    }
+    if (!pointers || Len(rest)) {
+      Delete(rest);
+      return 0;
+    }
+    Delete(rest);
+  }
+  for (n = decls; n; n = nextSibling(n)) {
+    Delattr(n, "nested:unnamedtype");
+    Setattr(n, "type", "void");
+    Setattr(n, "storage", "typedef");
+    SetFlag(n, "ada:nameless");
+  }
+  return 1;
 }
 
 /* swig4ada: the name which a typedef gives an enumeration: that of the first declarator which declares the enumeration
@@ -6725,6 +6776,12 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   add_symbols($$);
 		   add_symbols(n);
 		   Delattr($$, "class_rename");
+		 } else if (swig4ada_are_nameless_pointers($storage_class, n)) {     /* swig4ada */
+		   Delete(Namespaceprefix);
+		   Namespaceprefix = Swig_symbol_qualifiedscopename(0);
+		   Delete($$);
+		   $$ = n;
+		   add_symbols(n);
 		 } else if (cparse_cplusplus)
 		   $$ = 0; /* ignore unnamed structs for C++ */
 		   Delete(unnamed);
@@ -8009,12 +8066,18 @@ rawparms	: parm { $$ = $parm; }
 		;
 
 parm_no_dox	: rawtype parameter_declarator {
+		   const char *its_name = $parameter_declarator.id;
+		   SwigType *written = Copy($rawtype);     /* swig4ada: the type as it is, where what stands in brackets is no name. */
+		   SwigType_push(written, $parameter_declarator.type);
 		   swig4ada_name_a_parameter_in_brackets($parameter_declarator.type, &$parameter_declarator.id, $parameter_declarator.parms);
                    collapse_references($rawtype,$parameter_declarator.type);
                    SwigType_push($rawtype,$parameter_declarator.type);
 		   $$ = NewParmWithoutFileLineInfo($rawtype,$parameter_declarator.id);
 		   Setfile($$,cparse_file);
 		   Setline($$,cparse_line);
+		   if ($parameter_declarator.id != its_name)     /* swig4ada: see 'valparm'. */
+		     Setattr($$, "ada:written", written);
+		   Delete(written);
 		   if (swig4ada_parm_atomic)	/* swig4ada: see 'cparse_atomic'. */
 		     SetFlag($$, "ada:atomic");
 		   if ($parameter_declarator.defarg)
@@ -8117,6 +8180,12 @@ valparms_builder : valparm {
 
 valparm        : parm {
 		  $$ = $parm;
+		  /* swig4ada: an argument of a template has no name, so 'void (error_code)' is a function, whatever is known of the word. */
+		  if (Getattr($parm, "ada:written")) {
+		    Setattr($parm, "type", Getattr($parm, "ada:written"));
+		    Delattr($parm, "ada:written");
+		    Delattr($parm, "name");
+		  }
 		  {
 		    /* We need to make a possible adjustment for integer parameters. */
 		    SwigType *type;
