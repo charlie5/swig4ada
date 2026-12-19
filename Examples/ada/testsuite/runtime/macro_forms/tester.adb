@@ -44,6 +44,14 @@ begin
    end an_Argument_is_put_in_once;
 
 
+   a_Line_which_goes_on_to_a_Comment :
+   begin
+      check (TEN = 10   and ELEVEN = 11   and ten_and_eleven = 21,   "a line which goes on to a comment has the value before it");
+      check (Text (TEN_AS_TEXT)    = "10",                           "which is made a string");
+      check (Text (ELEVEN_AS_TEXT) = "11",                           "where an empty line and two comments follow");
+   end a_Line_which_goes_on_to_a_Comment;
+
+
    check (after_the_macros = 99,                                     "what follows them all is bound");
    Checks.finish;
 end Tester;

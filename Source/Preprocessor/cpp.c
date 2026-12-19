@@ -81,6 +81,17 @@ static int ends_in_a_digit_separator(String *text, String *s) {
   return Len(text) > 0 && is_digit_separator(start, start + Len(text) - 1, next);
 }
 
+/* swig4ada: takes the blanks off the end of the value of a directive, and each '\\' there which goes on to a line that
+   held nothing but a comment. Upstream takes the blanks alone off, so that '#define TEN 10 \\' with such a line below
+   it was '10 \\', whose string, where one is made of it, has no end. */
+static void chop_value(String *value) {
+  char *c = Char(value);
+  int len = Len(value);
+  while (len > 0 && (isspace((unsigned char)c[len - 1]) || (c[len - 1] == '\\' && c[len] == '\n')))
+    len--;
+  Delslice(value, len, DOH_END);
+}
+
 static int skip_tochar(String *s, int ch, String *out) {
   int c;
   while ((c = Getc(s)) != EOF) {
@@ -2333,7 +2344,7 @@ state1:
       break;
     case 50:
       /* Check for various preprocessor directives */
-      Chop(value);
+      chop_value(value);     /* swig4ada */
       if (Equal(id, kpp_define)) {
         if (allow) {
           DOH *m, *v, *v1;

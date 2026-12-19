@@ -36,6 +36,21 @@ inline int  NAME_OF (b, a) ()  { return 5; }                         /* 'b_a' */
 #define A_TEXT_OF_B  TEXT_OF (b, a)                                  /* "b-a" */
 
 
+/* A line which goes on, to one which holds a comment alone. (Upstream kept the backslash, and a string which was made of the
+   value was never closed.) */
+
+#define TEN     10 \
+/**/
+#define ELEVEN  11 \
+\
+/* A first comment, */ \
+/* and a second. */
+#define TEN_AS_TEXT     STRING (TEN)
+#define ELEVEN_AS_TEXT  STRING (ELEVEN)
+
+inline int  ten_and_eleven ()  { return TEN + ELEVEN; }
+
+
 /* And all which follows is read. */
 
 inline int  after_the_macros ()  { return 99; }
