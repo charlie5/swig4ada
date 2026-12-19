@@ -238,6 +238,7 @@ begin
 
    check (held_in (cell_of (1)) = 20,                                                     "a handle which the interface file declares as a class");
 
+   check (moves_an_int = 1   and points_to_one = 1,                                       "a conversion operator which is called within the arguments of a template");
    check (after_them_all = 99,                                                            "what follows them all is bound");
    Checks.finish;
 end Tester;

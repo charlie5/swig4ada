@@ -281,4 +281,23 @@ typedef const int *Cell;
 inline Cell cell_of (int n)   { static int the_cells [3] = {10, 20, 30};  return &the_cells [n]; }
 inline int  held_in (const void *c)  { return *(Cell) c; }
 
+
+/* A conversion operator which is called by its name, in the arguments of a template: the '>' after it closes them. */
+
+namespace converting {
+  template <class T>          T &&declval ();
+  template <class T>          struct Caster  { operator T & ();  operator T * (); };
+  template <class T, class U> struct Same        { enum { value = 0 }; };
+  template <class T>          struct Same<T, T>  { enum { value = 1 }; };
+  template <bool B>           struct Where        {};
+  template <>                 struct Where<true>  { typedef void type; };
+
+  template <class T, class U = void> struct Moves { enum { value = 0 }; };
+  template <class T> struct Moves<T, typename Where<Same<decltype (declval<Caster<T> > ().operator T & ()), T &>::value>::type> { enum { value = 1 }; };
+  template <class T> struct Points { enum { value = Same<decltype (declval<Caster<T>> ().operator T * ()), T *>::value }; };
+
+  inline int moves_an_int   ()  { return Moves<int>::value; }
+  inline int points_to_one  ()  { return Points<int>::value; }
+}
+
 inline int after_them_all () { return 99; }
