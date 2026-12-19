@@ -1493,6 +1493,16 @@ static int is_an_operand(const String *t) {
   return !*c;
 }
 
+/* swig4ada: puts an argument of a template in the place of its parameter within a text which may be in the name of an instance.
+ * Such a name ends at a ')>', and its arguments begin at a '<(', so neither may come of it: 'g<I> ()' is 'g<decltype (f ()) > ()'. */
+static void put_the_argument(String *text, const String *argument, int after, int before) {
+  if (after == '<' && *Char(argument) == '(')
+    Putc(' ', text);
+  Append(text, argument);
+  if (before == '>' && Len(argument) && Char(argument)[Len(argument) - 1] == ')')
+    Putc(' ', text);
+}
+
 /* swig4ada: gives a parameter of a template its argument within the text of a value. In an expression ('R - C') the argument
  * is an operand, so one with a sign or an operator is put in brackets, and a type is written as C++ writes it ('sizeof(T)'),
  * but among the arguments of an instance, and as a scope, which are written as here. A name which another scope has is no
@@ -1505,7 +1515,27 @@ void SwigType_parameter_replace(String *t, const String *pat, const String *rep)
   if (!pat || !rep || !Strstr(t, pat))
     return;
   if (Equal(t, pat) || !SwigType_argument_is_an_expression(t)) {
-    Replace(t, pat, rep, DOH_REPLACE_ID);
+    if (strncmp(Char(t), "decltype", 8) != 0) {
+      Replace(t, pat, rep, DOH_REPLACE_ID);
+      return;
+    }
+    result = NewStringEmpty();
+    for (start = c = Char(t); *c; c++) {
+      const char *first = c;
+      if (!(isalnum((int)*c) || *c == '_')) {
+        Putc(*c, result);
+        continue;
+      }
+      while (isalnum((int)c[1]) || c[1] == '_')
+        c++;
+      if (Len(pat) == c + 1 - first && Strncmp(pat, first, Len(pat)) == 0)
+        put_the_argument(result, rep, first > start ? first[-1] : 0, c[1]);
+      else
+        Write(result, first, (int)(c + 1 - first));
+    }
+    Clear(t);
+    Append(t, result);
+    Delete(result);
     return;
   }
   operand = !SwigType_argument_is_an_expression(rep) ? SwigType_str(rep, 0) : is_an_operand(rep) ? Copy(rep) : NewStringf("(%s)", rep);
@@ -1537,7 +1567,7 @@ void SwigType_parameter_replace(String *t, const String *pat, const String *rep)
         Append(result, prefix);
         Delete(prefix);
       } else {
-        Append(result, args || strncmp(c + 1, "::", 2) == 0 ? rep : operand);
+        put_the_argument(result, args || strncmp(c + 1, "::", 2) == 0 ? rep : operand, first > start ? first[-1] : 0, c[1]);
       }
       continue;
     }

@@ -1234,7 +1234,8 @@ void Swig_symbol_conflict_warn(Node *n, Node *c, const String *symname, int incl
  * symbol - see symbol_lookup_qualified().
  * ----------------------------------------------------------------------------- */
 
-static int depth_of_the_lookup = 0;     /* swig4ada */
+static int depth_of_the_lookup = 0;     /* swig4ada: and the next, how many lookups go on in the base classes of a scope. */
+static int lookups_in_bases = 0;
 
 static Node *_symbol_lookup(const String *name, Symtab *symtab, Node *(*checkfunc)(Node *n)) {
   Node *n;
@@ -1270,7 +1271,7 @@ static Node *_symbol_lookup(const String *name, Symtab *symtab, Node *(*checkfun
     Setmark(symtab, 0);
     dname = Swig_symbol_template_deftype(name, symtab);
     /* swig4ada: a name whose defaults and arguments are put in is the same the next time, or the time after. One which is another
-       each time was sought for ever, deeper each time, as 'V<decltype (f<int ()> ())>' was. */
+       each time was sought for ever, deeper each time, as 'V<decltype (f<int ()> ())>' was (see Swig_symbol_template_deftype()). */
     if (!Equal(dname, name) && depth_of_the_lookup < 16) {
       depth_of_the_lookup++;
       n = _symbol_lookup(dname, symtab, checkfunc);
@@ -1287,7 +1288,9 @@ static Node *_symbol_lookup(const String *name, Symtab *symtab, Node *(*checkfun
     int i, len;
     len = Len(inherit);
     for (i = 0; i < len; i++) {
+      lookups_in_bases++;
       n = _symbol_lookup(name, Getitem(inherit, i), checkfunc);
+      lookups_in_bases--;
       if (n) {
         Setmark(symtab, 0);
         return n;
@@ -1406,7 +1409,7 @@ static Node *symbol_lookup_qualified(const_String_or_char_ptr name, Symtab *symt
  * resolved to a scope.
  * ----------------------------------------------------------------------------- */
 
-static Symtab *symbol_scope_lookup(const String *qualifier, Symtab *symtab) {
+static Symtab *symbol_scope_sought(const String *qualifier, Symtab *symtab) {
   Node *n = Swig_symbol_clookup(qualifier, symtab);
   int via_typedef = 0;
   while (n) {
@@ -1444,6 +1447,38 @@ static Symtab *symbol_scope_lookup(const String *qualifier, Symtab *symtab) {
     break;
   }
   return 0;
+}
+
+/* swig4ada: the same, with each answer kept until the outermost call returns, as no symbol is added meanwhile. Each of a chain
+ * of aliases ('using B = typename A::type; using C = T<B>; using D = typename C::type;') asks for the scope of the one before
+ * it several times, and that one again for the one before: the time grew twelvefold a link, so that a dozen had no end. A scope
+ * which is asked for while it is sought is none. What is found while a class looks in its bases is not kept, as that class is
+ * passed over until then. */
+static Symtab *symbol_scope_lookup(const String *qualifier, Symtab *symtab) {
+  static Hash *found = 0;
+  static int depth = 0;
+  String *key = NewStringf("%p %s", symtab, qualifier);
+  DOH *known;
+  Symtab *scope;
+  if (!depth)
+    found = NewHash();
+  known = Getattr(found, key);
+  if (known) {
+    Delete(key);
+    return DohIsString(known) ? 0 : known;
+  }
+  Setattr(found, key, "none");
+  depth++;
+  scope = symbol_scope_sought(qualifier, symtab);
+  depth--;
+  if (lookups_in_bases)
+    Delattr(found, key);
+  else if (scope)
+    Setattr(found, key, scope);
+  Delete(key);
+  if (!depth)
+    Delete(found);
+  return scope;
 }
 
 /* -----------------------------------------------------------------------------
@@ -2684,6 +2719,7 @@ SwigType *Swig_symbol_template_deftype(const SwigType *type, Symtab *tscope) {
   int len = Len(elements);
   int i;
 #ifdef SWIG_TEMPLATE_DEFTYPE_CACHE
+  Symtab *tscope_asked = tscope;     /* swig4ada: which is set to another below. */
   static Hash *s_cache = 0;
   Hash *scope_cache;
   /* The lookup depends on the current scope and potential namespace qualification.
@@ -2818,6 +2854,14 @@ SwigType *Swig_symbol_template_deftype(const SwigType *type, Symtab *tscope) {
 #ifdef SWIG_TEMPLATE_DEFTYPE_CACHE
   Setattr(scope_cache, type_name, result);
   Delete(type_name);
+  /* swig4ada: a name which has its defaults is its own. Whoever is given one asks again with it (Swig_symbol_cadd(), a lookup,
+     Swig_features_get(), Swig_feature_set()), and one which came out otherwise each time had no end. */
+  if (!Equal(result, type)) {
+    String *whole_name = tscope_asked ? NewStringf("%s::%s", Getattr(tscope_asked, "name"), result) : NewStringf("%s::%s", Swig_symbol_getscopename(), result);
+    if (!Getattr(scope_cache, whole_name))
+      Setattr(scope_cache, whole_name, result);
+    Delete(whole_name);
+  }
 #endif
 
   return result;

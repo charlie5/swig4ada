@@ -1325,7 +1325,14 @@ public:
         if ((Strcmp(name, "operator ->") == 0) && (!GetFlag(n, "feature:ignore"))) {
           /* Look for version with no parameters */
           Node *sn = n;
+          Hash *chased = NewHash();     /* swig4ada: each which has been looked at: 'Counter operator-> () const;' of 'Counter' leads to itself. */
           while (sn) {
+            String *place = NewStringf("%p", sn);
+            int is_chased = GetFlag(chased, place);
+            SetFlag(chased, place);
+            Delete(place);
+            if (is_chased)
+              break;
             if (!Getattr(sn, "parms")) {
               SwigType *type = SwigType_typedef_resolve_all(Getattr(sn, "type"));
               SwigType_push(type, Getattr(sn, "decl"));
@@ -1366,6 +1373,7 @@ public:
               break;
             }
           }
+          Delete(chased);
         }
       }
     } else {
