@@ -1694,6 +1694,12 @@ is
                Place := Close + 1;
                return to_Value (long_long_Integer (Size_of_Strings (the_Type)), an_unsigned_long);
 
+            elsif      the_Type /= ""
+              and then the_Type (the_Type'Last) = '*'
+            then   -- A pointer, of whatever the type is, which need not be known ('sizeof (T *)').
+               Place := Close + 1;
+               return to_Value (long_long_Integer (system.Address'Size / system.storage_Unit), an_unsigned_long);
+
             elsif      Size_of_Object /= null
               and then Meaning_of (the_Type).Kind = not_a_Type
               and then Size_of_Object (the_Type) /= 0
@@ -1715,11 +1721,11 @@ is
 
             elsif      the_Type /= ""
               and then (        known_Values.contains ("sizeof_" & the_Key)
-                        or else the_Type (the_Type'Last) in '*' | ']'
+                        or else the_Type (the_Type'Last) = ']'
                         or else (         the_Type (the_Type'First) not in '0' .. '9'     -- A number is an operand ('sizeof (1L)').
                                  and then (for all Each of the_Type => is_name_Character (Each) or else Each in ':' | ' ')
                                  and then not is_Known (the_Type)))
-            then   -- A type whose size is stated, a pointer, an array, or a type which is not known, of which 'sizeof_Value'
+            then   -- A type whose size is stated, an array, or a type which is not known, of which 'sizeof_Value'
                Place := Close + 1;     -- says what an interface file may state.
                return to_Value (long_long_Integer (sizeof_Value (+the_Type, known_Values, Scope)), an_unsigned_long);
             end if;

@@ -2616,6 +2616,9 @@ is
                                                                        Element_type    => Natural,
                                                                        Hash            => ada.Strings.Hash,
                                                                        equivalent_Keys => "=");
+      taken_Names           : Name_Sets.Set;        -- The names which a variable of the package may not have, in lower case ('is_the_Name_of_another'),
+      taken_Names_are_Known : Boolean := False;     -- and whether they have been gathered.
+
       name_Counts : count_Maps.Map;       -- How many variables of the package have each name, in lower case.
       name_Owners : name_Maps.Map;        -- The variable which has each Ada name, in lower case, by what it is known by ('Key_of').
 
@@ -2732,60 +2735,77 @@ is
       --
       is
 
-         function has_a_child_Package (Among : in ada_Package.vector) return Boolean
+         procedure take_the_child_Packages (Among : in ada_Package.vector)
          --
-         --  Whether a package of those which are given is a child of the package of the variable, and has its name.
+         --  Takes the name of each package of those which are given that is a child of the package of the variable.
          --
          is
          begin
             for each_Package of Among
             loop
-               if         each_Package.Parent.qualified_Name = the_Package.qualified_Name
-                 and then to_Lower (to_String (each_Package.ada_Name)) = to_Lower (the_Name)
+               if each_Package.Parent.qualified_Name = the_Package.qualified_Name
                then
-                  return True;
+                  taken_Names.include (to_Lower (to_String (each_Package.ada_Name)));
+               end if;
+            end loop;
+         end take_the_child_Packages;
+
+
+         procedure gather_the_taken_Names
+         --
+         --  They are gathered once for the package. (Until 2026-12-20 each name was held against every type, literal
+         --  and package of the module in turn: a quarter of the time of a header with some thousand of each.)
+         --
+         is
+         begin
+            for each_Subprogram of all_Subprograms
+            loop
+               taken_Names.include (to_Lower (to_String (each_Subprogram.Name)));
+            end loop;
+
+            for each_Type of all_Types
+            loop
+               taken_Names.include (to_Lower (to_String (each_Type.Name)));     -- A constant 'FLAGS' and a type 'Flags'.
+
+               if each_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+               then
+                  for each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).Literals
+                  loop
+                     taken_Names.include (to_Lower (to_String (each_Literal.Name)));
+                  end loop;
                end if;
             end loop;
 
-            return False;
-         end has_a_child_Package;
+            --  A variable 'a' and a class 'A', which has a child package; and, in C, a variable of the very name of a
+            --  structure. The package is one of the module which the spec is of, the main one or one which it imports.
+            --  (Until 2026-12-18 the packages of the main module alone were asked, so a module which imports another
+            --  named such a variable of it otherwise than that module's own run did.)
+            --
+            take_the_child_Packages (the_ada_Lang.Module_top.Ada.new_Packages);
+
+            for each_Module of the_ada_Lang.new_Modules
+            loop
+               take_the_child_Packages (each_Module.Ada.new_Packages);
+            end loop;
+
+            taken_Names_are_Known := True;
+         end gather_the_taken_Names;
 
       begin
          --  So is one which has the name of the module, or of another package which the spec names by, which it would
          --  hide ('#define SHAPE 4', in a module 'shape'; 2026-12-05).
          --
-         if        the_Package.hides_a_Package   (the_Name)
-           or else is_a_Subprogram_of_the_Package (the_Name)
+         if the_Package.hides_a_Package (the_Name)
          then
             return True;
          end if;
 
-         for each_Type of all_Types
-         loop
-            if to_Lower (to_String (each_Type.Name)) = to_Lower (the_Name)     -- A constant 'FLAGS' and a type 'Flags'.
-            then
-               return True;
-            end if;
+         if not taken_Names_are_Known
+         then
+            gather_the_taken_Names;
+         end if;
 
-            if each_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
-            then
-               for each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).Literals
-               loop
-                  if to_Lower (to_String (each_Literal.Name)) = to_Lower (the_Name)
-                  then
-                     return True;
-                  end if;
-               end loop;
-            end if;
-         end loop;
-
-         --  A variable 'a' and a class 'A', which has a child package; and, in C, a variable of the very name of a
-         --  structure. The package is one of the module which the spec is of, the main one or one which it imports.
-         --  (Until 2026-12-18 the packages of the main module alone were asked, so a module which imports another
-         --  named such a variable of it otherwise than that module's own run did.)
-         --
-         return          has_a_child_Package (the_ada_Lang.Module_top.Ada.new_Packages)
-                or else (for some each_Module of the_ada_Lang.new_Modules => has_a_child_Package (each_Module.Ada.new_Packages));
+         return taken_Names.contains (to_Lower (the_Name));
       end is_the_Name_of_another;
 
 

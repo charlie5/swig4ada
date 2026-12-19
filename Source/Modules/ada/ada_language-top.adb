@@ -157,7 +157,8 @@ is
             Depth     : Natural;              -- The namespaces which it is declared within: 2.
             Level     : Natural := 0;         -- How many of them its name begins with: 1, of 'MPEG_File'.
             Typedef   : Node_Pointer;         -- The declaration of a typedef, and null of a class.
-            its_Class : Natural := 0;         -- The place of the class which a typedef names, where it names one of them.
+            its_Class : Natural := 0;         -- The place of the class which a typedef names, where it names one of them,
+            is_Sought : Boolean := False;     -- and whether that has been asked.
          end record;
 
       type a_Group is     -- Of the types of a module which have one name.
@@ -347,7 +348,8 @@ is
                                                     else ada.Strings.fixed.Count (cpp_Name, "::")),
                                       Level     => 0,
                                       Typedef   => (if is_a_Typedef (the_Node) then the_Node else null),
-                                      its_Class => 0));
+                                      its_Class => 0,
+                                      is_Sought => False));
             Places.insert (Place_of (the_Node, Module), the_Types.last_Index);
          end if;
       end note;
@@ -438,12 +440,33 @@ is
       --  Notes, of each typedef which names a class ('namespace b { typedef a::Thing Thing; }', and 'using byte_array
       --  = std::vector<char>;' beside '%template (byte_array) std::vector<char>;'), its class.
       --
+      --  It is asked of a typedef whose name another type of its module has by now, and of no other: one which is alone
+      --  in its name keeps it, whatever it is a typedef of. (Until 2026-12-20 it was asked of each: a third of the time
+      --  of a header with some thousand instances of Boost's MPL, whose names the core takes apart to answer.)
+      --
       is
+         package count_Maps is new ada.Containers.indefinite_hashed_Maps (String, Positive, ada.Strings.Hash, "=");
+         the_Counts : count_Maps.Map;
       begin
          for Each of the_Types
          loop
-            if Each.Typedef /= null
+            declare
+               the_Name : constant String            := Group_of (Each);
+               Place    : constant count_Maps.Cursor := the_Counts.find (the_Name);
+            begin
+               the_Counts.include (the_Name, (if count_Maps.has_Element (Place) then count_Maps.Element (Place) + 1
+                                                                                else 1));
+            end;
+         end loop;
+
+         for Each of the_Types
+         loop
+            if         Each.Typedef /= null
+              and then not Each.is_Sought
+              and then the_Counts.Element (Group_of (Each)) > 1
             then
+               Each.is_Sought := True;
+
                declare
                   the_Class : constant Node_Pointer := Class_named_by (Each.Typedef);
                   its_Place : constant Natural      := (if the_Class = null then 0
@@ -477,6 +500,7 @@ is
          while Changed
          loop
             Changed := False;
+            find_the_Classes_of_the_Typedefs;
 
             declare
                the_Groups : group_Maps.Map;
@@ -571,7 +595,6 @@ is
    begin
       for_each_Type (the_Node, "", note_a_Class'Access);
       for_each_Type (the_Node, "", note_a_Typedef'Access);
-      find_the_Classes_of_the_Typedefs;
       choose_the_Names;
       for_each_Type (the_Node, "", name'Access);
    end name_the_Types_of_one_Name;
@@ -1366,6 +1389,89 @@ is
 
 
 
+   procedure put_aside_the_Macros_of_the_Tags
+   --
+   --  A header may define a macro by the name of a structure, a union or an enumeration which it has declared ahead of
+   --  that: '#define sox_encodings_info (sox_get_encodings_info ())', beside 'struct sox_encodings_info', of SoX. The
+   --  wrapper includes the header whole, and whatever names the type there had what the macro gives. (Until 2026-12-20 the
+   --  wrapper of such a header did not compile.)
+   --
+   --  Each such macro is taken away ahead of the functions of the wrapper, and after what the interface file has put
+   --  into it. One whose value is a name alone stays, as it may be what renames the type ('#define stat stat64'), and
+   --  compiles; one with arguments is put aside where it stands in the way ('put_aside_the_Macro' of the module body). A
+   --  type which an interface file declares itself may be for the macro. One which the wrapper does not name needs nothing,
+   --  as a module has which imports the header and has no function that takes the type.
+   --
+   is
+      use type C.int;
+
+      function swig4ada_is_a_macro_of_no_name (the_Name : in doh_Item) return C.int with Import, Convention => C;
+
+      the_Text  : constant String := String'(+DOH_Pointer (Self.f_Wrappers)) & String'(+DOH_Pointer (Self.f_Ada));
+      Put_aside : namespace_Sets.Set;
+
+
+      function is_Named (the_Name : in String) return Boolean
+      --
+      --  Whether the functions of the wrapper have the name, as a word.
+      --
+      is
+         subtype a_Letter is Character with Static_Predicate => a_Letter in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_';
+
+         First : Natural := the_Text'First;
+      begin
+         loop
+            First := ada.Strings.fixed.Index (the_Text, the_Name, From => First);
+            exit when First = 0;
+
+            if         (First = the_Text'First                       or else the_Text (First - 1)               not in a_Letter)
+              and then (First + the_Name'Length - 1 = the_Text'Last or else the_Text (First + the_Name'Length) not in a_Letter)
+            then
+               return True;
+            end if;
+
+            First := First + the_Name'Length;
+            exit when First > the_Text'Last;
+         end loop;
+
+         return False;
+      end is_Named;
+
+
+      procedure walk (Parent : in Node_Pointer)
+      is
+         the_Child : Node_Pointer := first_Child (Parent);
+      begin
+         while the_Child /= null
+         loop
+            if         Attribute (the_Child, "nodeType") in "class" | "classforward" | "enum"
+              and then Attribute (the_Child, "name") /= ""
+              and then is_of_a_Header (the_Child)
+            then
+               declare
+                  its_Name : constant String := +DOH_Pointer (Swig_scopename_last (String_Pointer (get_Attribute (the_Child, "name"))));
+               begin
+                  if         not Put_aside.contains (+its_Name)
+                    and then swig4ada_is_a_macro_of_no_name (doh_Item (to_Doh (its_Name))) /= 0
+                    and then is_Named (its_Name)
+                  then
+                     Put_aside.insert (+its_Name);
+                     print_to (DOH_Pointer (Self.f_Header), "#undef " & its_Name & NL);
+                  end if;
+               end;
+            end if;
+
+            walk (the_Child);
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end walk;
+
+   begin
+      walk (the_Node);
+   end put_aside_the_Macros_of_the_Tags;
+
+
+
 begin
    indent_Log;
    log  ("");
@@ -1578,6 +1684,8 @@ begin
          exit when First > the_Text'Last;
       end loop;
    end;
+
+   put_aside_the_Macros_of_the_Tags;
 
    --  Generate the C runtime.
    --

@@ -55,6 +55,7 @@ is
                                    class_typedef_Names      => <>,
                                    member_Names             => <>,
                                    typedefs_by_Scope        => <>,
+                                   resolved_Names           => <>,
                                    named_by_Keyword         => null,
                                    hidden_Tags              => <>,
                                    declared_by_Keyword      => <>,

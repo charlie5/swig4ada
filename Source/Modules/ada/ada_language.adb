@@ -9444,6 +9444,7 @@ is
             is_Constant : Boolean;              -- What it is a reference to.
             is_Moved    : Boolean;              -- A class which is passed by value, as the core gives one to a function.
             its_Type    : unbounded_String;     -- Less its reference and its own qualifiers.
+            as_Pointer  : unbounded_String;     -- Of an array, the pointer to its first element which it is as good as.
          end record;
 
 
@@ -9473,6 +9474,19 @@ is
          Result.is_Moved    := Result.Passed = by_Value and SwigType_type (the_Type) = T_USER;
          Result.its_Type    := +doh_Item (the_Type);
 
+         if SwigType_isarray (the_Type) /= 0
+         then
+            the_Type := SwigType_del_array (the_Type);
+
+            if         Result.is_Constant
+              and then SwigType_isconst (the_Type) = 0
+            then
+               the_Type := SwigType_add_qualifier (the_Type, const_String (-"const"));
+            end if;
+
+            Result.as_Pointer := +doh_Item (SwigType_add_pointer (the_Type));
+         end if;
+
          return Result;
       end Argument_of;
 
@@ -9484,8 +9498,19 @@ is
       --  reference to one that is not constant does not take, and any other is not, which an rvalue reference does
       --  not take. Of two references the one which is the closer is had.
       --
+      --  An array is as good where a pointer to what it is an array of is taken: 'void set (const mpz_t &z);' beside 'void
+      --  set (mpz_srcptr z);', of GMP's 'mpz_t', which is an array of one structure. (Until 2026-12-20 the first was bound,
+      --  and the wrapper did not compile. A pointer is taken by the second alone.)
+      --
       is
       begin
+         if         Mine  .Passed     /= by_Value
+           and then Theirs.Passed      = by_Value
+           and then Mine  .as_Pointer  = Theirs.its_Type
+         then
+            return True;
+         end if;
+
          if Mine.its_Type /= Theirs.its_Type
          then
             return False;

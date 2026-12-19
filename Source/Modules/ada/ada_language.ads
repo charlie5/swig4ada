@@ -360,6 +360,11 @@ private
          --
          typedefs_by_Scope    : swig_type_Maps_of_c_type.Map;
 
+         --  What the core resolves the name of a type which the model does not know to, for each name which was asked
+         --  of: see 'resolved_Name' of the class handler.
+         --
+         resolved_Names       : keyword_Maps.Map;
+
          --  The classes which a type of the interface names by its keyword ('struct node *next;'), each with the
          --  keyword, as the type pass of the core notes them on the top node: see 'keyword_of'.
          --

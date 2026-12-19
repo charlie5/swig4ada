@@ -52,8 +52,38 @@ is
       --  A type which is not known is sought first, as it was before: where a function has named the instance through
       --  a typedef, it is that type which the function holds.
       --
+      --  The core is asked of each name once in a run, as its tables of typedefs are whole when the first class is
+      --  handed on. (Until 2026-12-20 it was asked of each again for every class: a quarter of the time of a header
+      --  with some thousand instances of Boost's MPL, whose names are thousands of characters long.)
+      --
       is
          the_Kinds : constant array (1 .. 2) of c_Type.a_c_type_Kind := [c_Type.Unknown, c_Type.opaque_Struct];
+
+
+         function what_the_Core_has_for (the_Name : in swig_Type) return unbounded_String
+         --
+         --  What the core resolves the name to, or "" where the name is not one to ask of.
+         --
+         is
+            Place : constant keyword_Maps.Cursor := Self.resolved_Names.find (the_Name);
+         begin
+            if keyword_Maps.has_Element (Place)
+            then
+               return keyword_Maps.Element (Place);
+            end if;
+
+            declare
+               the_Key  : constant String           := to_String (the_Name);
+               Resolved : constant unbounded_String := (if         ada.Strings.fixed.Index (the_Key, "::") /= 0
+                                                          and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')     -- 'p.', 'a.' ...
+                                                        then +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))))
+                                                        else null_unbounded_String);
+            begin
+               Self.resolved_Names.insert (the_Name, Resolved);
+               return Resolved;
+            end;
+         end what_the_Core_has_for;
+
       begin
          for Kind of the_Kinds
          loop
@@ -61,19 +91,17 @@ is
             loop
                declare
                   use swig_type_Maps_of_c_type;
-                  the_Key : constant String := to_String (Key (Cursor));
                begin
-                  if         Element (Cursor).c_type_Kind = Kind
-                    and then ada.Strings.fixed.Index (the_Key, "::") /= 0
-                    and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')     -- 'p.', 'a.', 'r.' ...
+                  if Element (Cursor).c_type_Kind = Kind
                   then
                      declare
-                        Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))));
+                        Resolved : constant unbounded_String := what_the_Core_has_for (Key (Cursor));
                      begin
-                        if    Resolved = its_Form
-                          or else Resolved = full_Form
+                        if         Resolved /= ""
+                          and then (        Resolved = its_Form
+                                    or else Resolved = full_Form)
                         then
-                           return the_Key;
+                           return to_String (Key (Cursor));
                         end if;
                      end;
                   end if;
