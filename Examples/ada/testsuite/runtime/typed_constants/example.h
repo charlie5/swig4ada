@@ -196,7 +196,7 @@ constexpr int twice (int x) { return 2 * x; }
 enum Marks                { Low_mark = twice (3), Mid_mark, High_mark = 20, Top_mark };     /* 6, 7, 20 and 21. */
 enum class Grade : short  { Poor = twice (-2), Fair, Good = 5 };                            /* -4, -3 and 5. */
 
-template <int N> struct Pool { enum { PER_BLOCK = 4096 / N, HALF_BLOCK = PER_BLOCK / 2 };  int held; };
+template <int N> struct Pool { enum { PER_BLOCK = 4096 / N, HALF_BLOCK = twice (PER_BLOCK) / 4 };  int held; };
 
 struct Graded { Marks mark;  Grade grade;  int after;  Graded () : mark (Mid_mark), grade (Grade::Fair), after (5) {} };
 

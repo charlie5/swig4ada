@@ -105,6 +105,60 @@ static String  *last_cpptype = 0;
 static int      inherit_list = 0;
 static Parm    *template_parameters = 0;
 static int      parsing_template_declaration = 0;
+
+/* swig4ada: the value of an argument of a template ('Arr<double, 2 * 3>'), by which its instance is known (symbol.c). */
+extern String *(*Swig_symbol_argument_value)(const String *argument, const SwigType *declared, Symtab *scope, Symtab *declared_scope);
+extern ParmList *Swig_symbol_hiding_parameters;
+extern String  *Swig_symbol_template_argument_value(const String *argument, Parm *parameter, ParmList *parameters, ParmList *arguments, Symtab *scope,
+						    Symtab *declared_scope);
+extern void     Swig_symbol_template_arguments_worked_out(String *name, Symtab *scope);
+extern void     Swig_symbol_key_waits(Hash *table, const String *key);
+extern void     Swig_symbol_keys_worked_out(void);
+
+/* Those of the instances which a name names. The parameters of the template which is being declared have no value yet. */
+static void swig4ada_work_out_arguments(String *name) {
+  Swig_symbol_hiding_parameters = template_parameters;
+  Swig_symbol_template_arguments_worked_out(name, 0);
+  Swig_symbol_hiding_parameters = 0;
+}
+
+/* Those which a '%template' gives. */
+static void swig4ada_work_out_instance(String *name, ParmList *arguments, Symtab *scope) {
+  Node *primary = Swig_symbol_clookup(name, 0);
+  ParmList *parameters = primary ? Getattr(primary, "templateparms") : 0;
+  Parm *a, *p = parameters;
+  for (a = arguments; a && p; a = nextSibling(a)) {
+    const char *as = Getattr(a, "value") ? "value" : "type";
+    String *value = Swig_symbol_template_argument_value(Getattr(a, as), p, parameters, arguments, scope, Getattr(primary, "sym:symtab"));
+    if (value) {
+      Setattr(a, as, value);
+      Delete(value);
+    }
+    if (!SwigType_isvariadic(Getattr(p, "type")))
+      p = nextSibling(p);
+  }
+}
+
+/* Those of the types of an instance ('Arr<T, R * C>', which is 'Arr<(double,2*3)>' in 'Mat<double, 2, 3>'), whose names are
+   sought in its own scope first: it may have a constant which hides another ('static const int Cells = R * C;'). */
+static void swig4ada_work_out_types(Node *instance) {
+  List *types = Getattr(instance, "ada:types");
+  Symtab *scope = Getattr(instance, "symtab");
+  Iterator i;
+  if (!scope)
+    scope = Getattr(instance, "sym:symtab");
+  for (i = First(types); i.item; i = Next(i))
+    Swig_symbol_template_arguments_worked_out(i.item, scope);
+  Delattr(instance, "ada:types");
+}
+
+static int swig4ada_is_a_parameter(const String *name) {
+  Parm *p;
+  for (p = template_parameters; p; p = nextSibling(p))
+    if (Getattr(p, "name") && Equal(Getattr(p, "name"), name))
+      return 1;
+  return 0;
+}
 static int      extendmode   = 0;
 static int      compact_default_args = 0;
 static int      template_reduce = 0;
@@ -3623,6 +3677,7 @@ extend_directive : EXTEND options classkeyopt idcolon LBRACE {
 		 } else {
 		   appendChild($$, $cpp_members);
 		   Setattr(Swig_extend_hash(),clsname,$$);
+		   Swig_symbol_key_waits(Swig_extend_hash(), clsname);     /* swig4ada */
 		 }
 	       }
 	       current_class = 0;
@@ -4498,6 +4553,8 @@ template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN va
 
 		      This is closer to the C++ (typedef) behavior.
 		    */
+		    swig4ada_work_out_instance(idcolonnt, $valparms, tscope);     /* swig4ada: and what a directive says of it. */
+		    Swig_symbol_keys_worked_out();
 		    n = Swig_cparse_template_locate(idcolonnt, $valparms, symname, tscope);
 		  }
 
@@ -4592,6 +4649,7 @@ template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN va
 			    Setattr(templnode, "nested:outer", outer_class);
 			  }
                           add_symbols_copy(templnode);
+                          swig4ada_work_out_types(templnode);     /* swig4ada */
 
                           /* Warning 332 (WARN_PARSE_TEMPLATE_TYPE_CONSTRAINT_UNDEF) for any C++20 type-constraint in the
                            * template whose concept-id SWIG could not resolve during earlier parsing is intentionally
@@ -6505,9 +6563,14 @@ cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause
 				List *tparms = SwigType_parmlist(fname);
 				ffname = SwigType_templateprefix(fname);
 				Append(ffname,"<(");
+				Parm *primary_parm = primary_templateparms;     /* swig4ada */
 				for (tt = First(tparms); tt.item; ) {
 				  SwigType *rtt = Swig_symbol_typedef_reduce(tt.item,0);
-				  SwigType *ttr = Swig_symbol_type_qualify(rtt,0);
+				  SwigType *ttr = Swig_symbol_template_argument_value(tt.item, primary_parm, primary_templateparms, 0, 0, 0);
+				  if (!ttr)
+				    ttr = Swig_symbol_type_qualify(rtt,0);
+				  if (primary_parm && !SwigType_isvariadic(Getattr(primary_parm, "type")))
+				    primary_parm = nextSibling(primary_parm);
 
 				  Parm *newp = NewParmWithoutFileLineInfo(ttr, 0);
 				  if (partialparms)
@@ -6631,6 +6694,7 @@ cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause
 			Swig_symbol_setscope(cscope);
 			Delete(Namespaceprefix);
 			Namespaceprefix = Swig_symbol_qualifiedscopename(0);
+			Swig_symbol_keys_worked_out();     /* swig4ada: those which name an instance of this template. */
 			if (error || (nscope_inner && Strcmp(nodeType(nscope_inner), "class") == 0)) {
 			  $$ = 0;
 			}
@@ -7710,13 +7774,16 @@ valparm        : parm {
 
 		    while (!n) {
 		      type = Getattr($parm,"type");
+		      if (swig4ada_is_a_parameter(type)) break;     /* swig4ada: which hides a constant of its name. */
 		      n = Swig_symbol_clookup(type,0);     /* See if we can find a node that matches the typename */
 		      if ((n) && (Strcmp(nodeType(n),"cdecl") == 0)) {
 			SwigType *decl = Getattr(n,"decl");
 			if (!SwigType_isfunction(decl)) {
 			  String *value = Getattr(n,"value");
 			  if (value) {
-			    String *v = Copy(value);
+			    /* swig4ada: the names of its value are those of the scope which declares it. */
+			    String *worked = Swig_symbol_argument_value ? Swig_symbol_argument_value(type, "auto", 0, 0) : 0;
+			    String *v = worked ? worked : Copy(value);
 			    Setattr($parm,"type",v);
 			    Delete(v);
 			    n = 0;
@@ -10270,16 +10337,20 @@ idstringopt    : idstring
 idcolon        : idtemplate idcolontail { 
 		 $$ = NewStringf("%s%s", $idtemplate, $idcolontail);
 		 Delete($idcolontail);
+		 swig4ada_work_out_arguments($$);     /* swig4ada: and in the next three. */
                }
                | NONID DCOLON idtemplatetemplate idcolontail {
 		 $$ = NewStringf("::%s%s",$idtemplatetemplate,$idcolontail);
                  Delete($idcolontail);
+		 swig4ada_work_out_arguments($$);
                }
                | idtemplate {
 		 $$ = NewString($idtemplate);
+		 swig4ada_work_out_arguments($$);
    	       }
                | NONID DCOLON idtemplatetemplate {
 		 $$ = NewStringf("::%s",$idtemplatetemplate);
+		 swig4ada_work_out_arguments($$);
                }
                | OPERATOR %expect 1 {
 		 $$ = $OPERATOR;

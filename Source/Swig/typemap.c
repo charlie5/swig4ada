@@ -115,6 +115,8 @@ static Hash *get_typemap(const SwigType *type) {
   return tm;
 }
 
+extern void Swig_symbol_key_waits(Hash *table, const String *key);     /* swig4ada: symbol.c */
+
 static void set_typemap(const SwigType *type, Hash **tmhash) {
   SwigType *hashtype = 0;
   Hash *new_tm = 0;
@@ -140,6 +142,7 @@ static void set_typemap(const SwigType *type, Hash **tmhash) {
 
   /* note that the unary scope operator (::) prefix indicating global scope has been removed from the type */
   Setattr(typemaps, hashtype, *tmhash);
+  Swig_symbol_key_waits(typemaps, hashtype);     /* swig4ada */
 
   Delete(hashtype);
   Delete(new_tm);

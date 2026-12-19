@@ -372,10 +372,15 @@ is
       --  package of its own, or a type of the module's, and the other is declared in the binding package.
       --
       keep_tags_Apart : C.int with Import, Convention => C, External_Name => "Swig_symbol_tags_apart";
+
+      --  And the core asks the evaluator of the module for the value of an argument of a template.
+      --
+      ask_for_the_Value : argument_Evaluator with Import, Convention => C, External_Name => "Swig_symbol_argument_value";
    begin
       keep_unnamed_nested_Classes := 1;
       keep_private_nested_Classes := 1;
       keep_tags_Apart             := 1;
+      ask_for_the_Value           := Value_of_an_Argument'Access;
 
       indent_Log;
       log ("");

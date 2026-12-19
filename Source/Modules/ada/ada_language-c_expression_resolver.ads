@@ -63,4 +63,31 @@ is
    -- which is kept again (a literal of an enumeration, which has another type once its enumeration is whole) has
    -- its new value by both.
 
+
+   ----------------------------
+   --- Arguments of a Template
+   --
+
+   function Value_of_an_Argument (the_Argument : in doh_Item;   Declared       : in doh_Item;
+                                  Scope        : in doh_Item;   Declared_Scope : in doh_Item) return doh_Item
+     with Convention => C;
+   --
+   type argument_Evaluator is access function (the_Argument : in doh_Item;   Declared       : in doh_Item;
+                                               Scope        : in doh_Item;   Declared_Scope : in doh_Item) return doh_Item
+     with Convention => C;
+   --
+   -- An argument of an instance of a template which is a value ('2 * 3', 'SIX', '0x6', 'Hue::Count - 1'), as it is
+   -- written in the name of the instance, or null where it is not worked out: that is left as it is. The core knows an
+   -- instance by the text of its name, and asks here, so that every way of writing a value names the one instance
+   -- (see 'Swig_symbol_argument_value', in 'Source/Swig/symbol.c').
+   --
+   -- It is asked while the core parses, ahead of the model, so the names are sought among the symbols of the core: each
+   -- in the scope of the argument, and those of the value of a constant in the scope which declares that constant.
+   --
+   -- 'Declared' is the type which the template declares its parameter with, and is sought in 'Declared_Scope'. A value of
+   -- a number is of that type, and is written in digits; a truth value is 'true' or 'false', and a letter or a digit of a
+   -- character type is itself. One of 'auto' has its type from the argument, and so keeps it ('6U'). Where the type is
+   -- not known, the value is of its own. A literal of an enumeration is left to the core, unless its parameter is of a
+   -- type of numbers.
+
 end ada_Language.c_expression_Resolver;

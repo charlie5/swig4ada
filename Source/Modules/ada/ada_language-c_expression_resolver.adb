@@ -4,7 +4,7 @@ with
      DOHs.Pointers,
      swigg.Utility,
      ada.Strings.fixed,
-     System;
+     System.storage_Elements;
 
 
 package body ada_Language.c_expression_Resolver
@@ -14,14 +14,14 @@ is
        DOHs.Pointers;
 
 
-   function Scope_of (the_Node : in doh_Node) return String
+   function Symbols_about (the_Node : in Node_Pointer) return Symtab_Pointer
+   --
+   --  The table of the symbols of the scope which the declaration of the node is in, or null.
+   --
    is
       use type swig_Core.Pointers.Node_Pointer;
-      use type swig_Core.Pointers.Symtab_Pointer;
-      use type DOHs.Pointers.DOH_Pointer;
 
-      Each      : Node_Pointer := the_Node;
-      the_Scope : Symtab_Pointer;
+      Each : Node_Pointer := the_Node;
    begin
       --  A declaration names the scope which it is in. One which does not (a literal of an enumeration which is not
       --  public) is in the scope of what holds it: that which a class or a namespace has for its own declarations,
@@ -31,8 +31,7 @@ is
       loop
          if get_Attribute (Each, "sym:symtab") /= null
          then
-            the_Scope := Symtab_Pointer (get_Attribute (Each, "sym:symtab"));
-            exit;
+            return Symtab_Pointer (get_Attribute (Each, "sym:symtab"));
          end if;
 
          Each := parent_Node (Each);
@@ -40,11 +39,21 @@ is
          if         Each /= null
            and then get_Attribute (Each, "symtab") /= null
          then
-            the_Scope := Symtab_Pointer (get_Attribute (Each, "symtab"));
-            exit;
+            return Symtab_Pointer (get_Attribute (Each, "symtab"));
          end if;
       end loop;
 
+      return null;
+   end Symbols_about;
+
+
+   function Scope_of (the_Node : in doh_Node) return String
+   is
+      use type swig_Core.Pointers.Symtab_Pointer;
+      use type DOHs.Pointers.DOH_Pointer;
+
+      the_Scope : constant Symtab_Pointer := Symbols_about (the_Node);
+   begin
       if the_Scope = null
       then
          return "";
@@ -446,5 +455,14 @@ is
    begin
       note_the_Value (Self, Name, the_Value, Scope => current_Scope (Self));
    end note_the_Value;
+
+
+   ----------------------------
+   --- Arguments of a Template
+   --
+
+   function Value_of_an_Argument (the_Argument : in doh_Item;   Declared       : in doh_Item;
+                                  Scope        : in doh_Item;   Declared_Scope : in doh_Item) return doh_Item
+   is separate;
 
 end ada_Language.c_expression_Resolver;

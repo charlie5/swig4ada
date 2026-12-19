@@ -486,6 +486,8 @@ String *Swig_name_disown(const_String_or_char_ptr nspace, const_String_or_char_p
  * Sets an object associated with a name and optional declarators.
  * ----------------------------------------------------------------------------- */
 
+extern void Swig_symbol_key_waits(Hash *table, const String *key);     /* swig4ada: symbol.c */
+
 void Swig_name_object_set(Hash *namehash, String *name, SwigType *decl, DOH *object) {
   DOH *n;
 
@@ -504,8 +506,10 @@ void Swig_name_object_set(Hash *namehash, String *name, SwigType *decl, DOH *obj
   } else {
     SwigType *cd = Copy(decl);
     Setattr(n, cd, object);
+    Swig_symbol_key_waits(n, cd);     /* swig4ada */
     Delete(cd);
   }
+  Swig_symbol_key_waits(namehash, name);     /* swig4ada */
 }
 
 /* -----------------------------------------------------------------------------
@@ -849,6 +853,7 @@ void Swig_feature_set(Hash *features, const_String_or_char_ptr name, SwigType *d
   if (!n) {
     n = NewHash();
     Setattr(features, name, n);
+    Swig_symbol_key_waits(features, name);     /* swig4ada */
     Delete(n);
   }
   if (!decl) {
@@ -864,6 +869,7 @@ void Swig_feature_set(Hash *features, const_String_or_char_ptr name, SwigType *d
       String *cdecl_ = Copy(decl);
       fhash = NewHash();
       Setattr(n, cdecl_, fhash);
+      Swig_symbol_key_waits(n, cdecl_);     /* swig4ada */
       Delete(cdecl_);
       Delete(fhash);
     }

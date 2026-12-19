@@ -17,6 +17,8 @@
 
 static int template_debug = 0;
 
+extern void SwigType_parameter_replace(String *t, const String *pat, const String *rep);     /* swig4ada: stype.c */
+
 /* swig4ada: the list of the bases which are inherited virtually ("virtualbaselist", made by the parser) is patched
    as the others are. */
 const char *baselists[4];
@@ -464,6 +466,7 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
   } else {
     /* Look for obvious parameters */
     Node *cn;
+    Append(patchlist, Getattr(n, "enumvalue"));     /* swig4ada: 'enum { Cells = R * C };' */
     Append(cpatchlist, Getattr(n, "code"));
     Append(typelist, Getattr(n, "type"));
     Append(typelist, Getattr(n, "decl"));
@@ -961,7 +964,10 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
           for (i = 0; i < sz; i++) {
             /* Patch String or SwigType with SwigType, eg T => int in Foo<(T)>, or TT => Hello<(int)> in X<(TT)>::meth */
             String *s = Getitem(patchlist, i);
-            Replace(s, name, dvalue, DOH_REPLACE_ID);
+            if (*Char(dvalue) == '-')     /* swig4ada: 'R - C', where C is -1. */
+              SwigType_parameter_replace(s, name, dvalue);
+            else
+              Replace(s, name, dvalue, DOH_REPLACE_ID);
             /* Try treat the string as a proper SwigType thought it's usually a string containing an unparsed
              * C type.  The proper fix would be to parse the String to convert it to a SwigType say using
              * Swig_cparse_type, but we'd need a re-entrant parser for that. This hack usually works for simple types.
@@ -1043,6 +1049,7 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
   Delete(name_with_templateargs);
   Delete(patchlist);
   Delete(cpatchlist);
+  Setattr(n, "ada:types", typelist);     /* swig4ada: whose arguments the parser works out, once the instance has its symbols. */
   Delete(typelist);
   Delete(tbase);
   Delete(tname);

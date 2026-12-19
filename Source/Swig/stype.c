@@ -1383,6 +1383,111 @@ String *SwigType_manglestr(const SwigType *s) {
   return manglestr_default(s);
 }
 
+/* swig4ada: whether the text of an argument of a template is that of an expression. A type has an operator of its own only
+ * ahead of a dot ('q(const).int', 'a(3).T', 'f(int).void'), and an instance has its arguments within '<(' and ')>'. */
+int SwigType_argument_is_an_expression(const String *t) {
+  const char *c = Char(t);
+  if (strstr(c, "...") || strncmp(c, "decltype", 8) == 0)
+    return 0;
+  for (; *c; c++) {
+    if (strchr("+-*/%&|^~!?=>'\"", *c)) {
+      return 1;
+    } else if (*c == '(' || (*c == '<' && c[1] == '(')) {
+      int is_type = *c == '<';
+      int depth = 0;
+      if (is_type)
+        c++;
+      do {
+        if (*c == '(')
+          depth++;
+        else if (*c == ')')
+          depth--;
+      } while (*c++ && depth);
+      if (depth || *c != (is_type ? '>' : '.'))
+        return 1;
+    } else if (*c == '<') {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* swig4ada: whether the text of a value is an operand as it stands: a name, a number, a character, or one thing with
+ * brackets ('sizeof(int)', '(a + b)'). */
+static int is_an_operand(const String *t) {
+  const char *c = Char(t);
+  if (*c == '\'')
+    return 1;
+  while (isalnum((int)*c) || *c == '_' || *c == ':')
+    c++;
+  if (*c == '(') {
+    int depth = 0;
+    do {
+      if (*c == '(')
+        depth++;
+      else if (*c == ')')
+        depth--;
+    } while (*c++ && depth);
+  }
+  return !*c;
+}
+
+/* swig4ada: gives a parameter of a template its argument within the text of a value. In an expression ('R - C') the argument
+ * is an operand, so one with a sign or an operator is put in brackets, and a type is written as C++ writes it ('sizeof(T)'),
+ * but among the arguments of an instance, and as a scope, which are written as here. A name which another scope has is no
+ * parameter. */
+void SwigType_parameter_replace(String *t, const String *pat, const String *rep) {
+  String *result, *operand;
+  const char *c, *start;
+  int depth = 0, args = 0;     /* Within how many brackets, and the depth of the outermost arguments of an instance. */
+  char quote = 0;
+  if (!pat || !rep || !Strstr(t, pat))
+    return;
+  if (Equal(t, pat) || !SwigType_argument_is_an_expression(t)) {
+    Replace(t, pat, rep, DOH_REPLACE_ID);
+    return;
+  }
+  operand = !SwigType_argument_is_an_expression(rep) ? SwigType_str(rep, 0) : is_an_operand(rep) ? Copy(rep) : NewStringf("(%s)", rep);
+  result = NewStringEmpty();
+  for (start = c = Char(t); *c; c++) {
+    if (quote) {
+      if (*c == '\\' && c[1])
+        Putc(*c++, result);
+      else if (*c == quote)
+        quote = 0;
+    } else if (*c == '\'' || *c == '"') {
+      quote = *c;
+    } else if (*c == '(') {
+      depth++;
+      if (!args && c > start && c[-1] == '<')
+        args = depth;
+    } else if (*c == ')') {
+      if (args == depth)
+        args = 0;
+      depth--;
+    } else if (isalnum((int)*c) || *c == '_') {
+      const char *first = c;
+      while (isalnum((int)c[1]) || c[1] == '_')
+        c++;
+      if (Len(pat) != c + 1 - first || Strncmp(pat, first, Len(pat)) != 0 || (first > start && (first[-1] == '.' || (first[-1] == ':' && first > start + 1 && first[-2] == ':')))) {
+        Write(result, first, (int)(c + 1 - first));
+      } else if (strncmp(c + 1, "<(", 2) == 0) {
+        String *prefix = SwigType_templateprefix(rep);
+        Append(result, prefix);
+        Delete(prefix);
+      } else {
+        Append(result, args || strncmp(c + 1, "::", 2) == 0 ? rep : operand);
+      }
+      continue;
+    }
+    Putc(*c, result);
+  }
+  Clear(t);
+  Append(t, result);
+  Delete(result);
+  Delete(operand);
+}
+
 /* -----------------------------------------------------------------------------
  * SwigType_typename_replace()
  *
@@ -1456,7 +1561,10 @@ void SwigType_typename_replace(SwigType *t, String *pat, String *rep) {
           Append(nt, "<(");
           jlen = Len(tparms);
           for (j = 0; j < jlen; j++) {
-            SwigType_typename_replace(Getitem(tparms, j), pat, rep);
+            if (SwigType_argument_is_an_expression(Getitem(tparms, j)))     /* swig4ada: 'R * C'. */
+              SwigType_parameter_replace(Getitem(tparms, j), pat, rep);
+            else
+              SwigType_typename_replace(Getitem(tparms, j), pat, rep);
             Append(nt, Getitem(tparms, j));
             if (j < (jlen - 1))
               Putc(',', nt);
@@ -1507,7 +1615,11 @@ void SwigType_typename_replace(SwigType *t, String *pat, String *rep) {
       Append(e, ").");
       Delete(fparms);
     } else if (SwigType_isarray(e)) {
-      Replace(e, pat, rep, DOH_REPLACE_ID);
+      String *length = NewStringWithSize(Char(e) + 2, Len(e) - 4);     /* swig4ada: 'a(R - C).' */
+      SwigType_parameter_replace(length, pat, rep);
+      Clear(e);
+      Printf(e, "a(%s).", length);
+      Delete(length);
     } else if (SwigType_ismemberpointer(e)) {
       /* swig4ada: the class of the member, 'int T::*'. */
       String *scope = NewStringWithSize(Char(e) + 2, Len(e) - 4);

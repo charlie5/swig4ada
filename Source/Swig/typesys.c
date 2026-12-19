@@ -1131,6 +1131,8 @@ static int SwigType_scopename_is_suffix(const String *sub, const String *full) {
  * scope, it is left in place.
  * ----------------------------------------------------------------------------- */
 
+extern int Swig_symbol_names_an_instance_within(const String *argument);     /* swig4ada: symbol.c */
+
 SwigType *SwigType_typedef_qualified(const SwigType *t) {
   List *elements;
   String *result;
@@ -1236,7 +1238,7 @@ SwigType *SwigType_typedef_qualified(const SwigType *t) {
         pi = First(parms);
         while ((p = pi.item)) {
           /* TODO: the logic here should be synchronised with that in symbol_template_qualify() in symbol.c */
-          String *qt = SwigType_typedef_qualified(p);
+          String *qt = Swig_symbol_names_an_instance_within(p) ? Copy(p) : SwigType_typedef_qualified(p);     /* swig4ada */
           if (Equal(qt, p)) { /*  && (!Swig_scopename_check(qt))) */
             /* No change in value.  It is entirely possible that the parameter is an integer value.
                If there is a symbol table associated with this scope, we're going to check for this */

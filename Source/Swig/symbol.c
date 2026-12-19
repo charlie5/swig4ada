@@ -1834,6 +1834,258 @@ Node *Swig_symbol_isoverloaded(Node *n) {
 }
 
 /* -----------------------------------------------------------------------------
+ * swig4ada: the value of an argument of a template
+ *
+ * An instance is known by the text of its name, so 'Arr<double, 6>', 'Arr<double, 2 * 3>' and 'Arr<double, SIX>', which
+ * are one class to C++, were three here: an argument which is a value is written as C++ has it, in digits, or as 'true'
+ * or 'false'. The module works it out (Swig_symbol_argument_value, of the argument, the type which its parameter is
+ * declared with, and the scope of each), and returns null for what it does not: that stays as it is.
+ * ----------------------------------------------------------------------------- */
+
+String *(*Swig_symbol_argument_value)(const String *argument, const SwigType *declared, Symtab *scope, Symtab *declared_scope) = 0;
+
+extern void Swig_symbol_keys_worked_out(void);
+extern int SwigType_argument_is_an_expression(const String *t);     /* stype.c, as the next */
+extern void SwigType_parameter_replace(String *t, const String *pat, const String *rep);
+
+/* Set where a template, or the value of an argument, is not known as yet. */
+static int is_not_worked_out = 0;
+
+/* The parameters of the template which is being parsed, which hide a constant of the same name. */
+ParmList *Swig_symbol_hiding_parameters = 0;
+
+static Node *symbol_is_template(Node *n) {
+  return Checkattr(n, "nodeType", "template") ? n : 0;
+}
+
+/* Whether an expression names a parameter which hides what else has its name. */
+static int names_a_parameter(const String *text) {
+  Parm *p;
+  for (p = Swig_symbol_hiding_parameters; p; p = nextSibling(p)) {
+    String *name = Getattr(p, "name");
+    const char *c = name ? Char(text) : 0;
+    while (c && (c = strstr(c, Char(name)))) {
+      const char *after = c + Len(name);
+      if ((c == Char(text) || !(isalnum((int)c[-1]) || c[-1] == '_')) && !(isalnum((int)*after) || *after == '_'))
+        return 1;
+      c = after;
+    }
+  }
+  return 0;
+}
+
+/* The value of an argument as it is written in the name of an instance, or null. The parameters and the arguments are those
+ * of the instance, as one parameter may be of the type which an earlier one is given ('template <class T, T Value>'). */
+String *Swig_symbol_template_argument_value(const String *argument, Parm *parameter, ParmList *parameters, ParmList *arguments, Symtab *scope,
+                                            Symtab *declared_scope) {
+  SwigType *declared, *plain;
+  String *value;
+  Parm *p, *a;
+  const char *c = argument ? Char(argument) : "";
+  if (!Swig_symbol_argument_value || !*c || !parameter || !Getattr(parameter, "type") || strchr(c, '$') || strstr(c, "...") || names_a_parameter(argument))
+    return 0;
+
+  declared = Copy(Getattr(parameter, "type"));
+  if (SwigType_isvariadic(declared))
+    SwigType_del_variadic(declared);
+  if (Equal(declared, "typename") || Equal(declared, "class")) {
+    /* A type which is not known ('std::size_t'), or which is a parameter, was taken for a concept. */
+    Node *constraint = GetFlag(parameter, "constraint:unresolved") ? Getattr(parameter, "constraint") : 0;
+    Delete(declared);
+    declared = constraint ? Copy(Getattr(constraint, "type")) : 0;
+  }
+  if (!declared || Strncmp(declared, "template", 8) == 0) {
+    Delete(declared);
+    return 0;
+  }
+  plain = SwigType_strip_qualifiers(declared);
+  Delete(declared);
+  for (p = parameters, a = arguments; p && a && p != parameter; p = nextSibling(p), a = nextSibling(a)) {
+    if (Getattr(p, "name") && Equal(Getattr(p, "name"), plain) && Getattr(a, "type")) {
+      Delete(plain);
+      plain = SwigType_strip_qualifiers(Getattr(a, "type"));
+      declared_scope = scope;
+      break;
+    }
+  }
+  value = Swig_symbol_argument_value(argument, plain, scope, declared_scope);
+  if (!value)
+    is_not_worked_out = 1;
+  Delete(plain);
+  return value;
+}
+
+/* Whether an argument is an expression which names an instance ('(x ? Num<(3)>::value : y) > 2'), and so is none itself. */
+int Swig_symbol_names_an_instance_within(const String *argument) {
+  return strstr(Char(argument), "<(") && SwigType_argument_is_an_expression(argument);
+}
+
+/* The parameter which takes the argument after that of 'parameter': a pack takes all which are left. */
+static Parm *parameter_after(Parm *parameter) {
+  return parameter && Getattr(parameter, "type") && !SwigType_isvariadic(Getattr(parameter, "type")) ? nextSibling(parameter) : parameter;
+}
+
+/* The name which a text ends with ('ns::Arr', of 'f(int,p.ns::Arr'), with the arguments of the instances which it has as its
+ * scope. */
+static String *name_at_the_end(const String *text) {
+  const char *start = Char(text);
+  const char *c = start + Len(text);
+  while (c > start) {
+    if (isalnum((int)c[-1]) || c[-1] == '_') {
+      c--;
+    } else if (c - start > 1 && c[-1] == ':' && c[-2] == ':') {     /* And not the ':' of a conditional. */
+      c -= 2;
+    } else if (c - start > 2 && c[-1] == '>' && c[-2] == ')') {
+      int depth = 0;
+      c--;
+      do {
+        c--;
+        depth += *c == ')' ? 1 : *c == '(' ? -1 : 0;
+      } while (c > start && depth);
+      if (c > start)
+        c--;
+    } else {
+      break;
+    }
+  }
+  return NewString(c);
+}
+
+/* Gives the instances which a name or a type names ('ns::Arr<(double,2*3)>::item') the values of their arguments. */
+void Swig_symbol_template_arguments_worked_out(String *name, Symtab *scope) {
+  String *result;
+  const char *c = Char(name);
+  const char *start = c;
+  if (!Swig_symbol_argument_value || !strstr(c, "<("))
+    return;
+  result = NewStringEmpty();
+  while ((c = strstr(start, "<("))) {
+    const char *end = c + 1;
+    int depth = 0;
+    char quote = 0;
+    Node *n;
+    do {
+      if (quote) {
+        if (*end == '\\' && end[1])
+          end++;
+        else if (*end == quote)
+          quote = 0;
+      } else if (*end == '\'' || *end == '"')
+        quote = *end;
+      else if (*end == '(')
+        depth++;
+      else if (*end == ')')
+        depth--;
+    } while (*end++ && depth);
+    if (depth || *end != '>')
+      break;
+    Write(result, start, (int)(c - start));
+    {
+      String *its_name = name_at_the_end(result);
+      String *text = NewStringWithSize(c + 1, (int)(end - c - 1));
+      ParmList *arguments = SwigType_function_parms(text, 0);
+      ParmList *parameters;
+      Parm *a, *p;
+      n = Len(its_name) ? Swig_symbol_clookup_check(its_name, scope, symbol_is_template) : 0;
+      p = parameters = n ? Getattr(n, "templateparms") : 0;
+      if (!n)
+        is_not_worked_out = 1;
+      Append(result, "<(");
+      for (a = arguments; a; a = nextSibling(a), p = parameter_after(p)) {
+        String *value = Swig_symbol_template_argument_value(Getattr(a, "type"), p, parameters, arguments, scope, n ? Getattr(n, "sym:symtab") : 0);
+        if (value) {
+          Setattr(a, "type", value);
+          Delete(value);
+        } else if (Getattr(a, "type")) {
+          Swig_symbol_template_arguments_worked_out(Getattr(a, "type"), scope);
+        }
+        Printf(result, "%s%s", Getattr(a, "type"), nextSibling(a) ? "," : "");
+      }
+      Append(result, ")>");
+      Delete(arguments);
+      Delete(text);
+      Delete(its_name);
+    }
+    start = end + 1;
+  }
+  Append(result, start);
+  if (!Equal(result, name)) {
+    Clear(name);
+    Append(name, result);
+    Swig_symbol_keys_worked_out();     /* What a directive wrote so as well. */
+  }
+  Delete(result);
+}
+
+/* A directive which names an instance ('%rename (length) Arr<double, 2 * 3>::size;', or a typemap for one) stands ahead of the
+ * template most often, and is kept in a table by the name as it is written there. Such a key is noted here, and what it has
+ * in the table is moved to the name by which the instance is known, once its arguments are worked out. */
+static List *waiting_keys = 0;
+
+void Swig_symbol_key_waits(Hash *table, const String *key) {
+  Hash *each;
+  if (!Swig_symbol_argument_value || !key || !Strstr(key, "<("))
+    return;
+  if (!waiting_keys)
+    waiting_keys = NewList();
+  each = NewHash();
+  Setattr(each, "table", table);
+  Setattr(each, "key", key);
+  Append(waiting_keys, each);
+  Delete(each);
+}
+
+/* Adds to a table what another has and it has not. The children of a '%extend' are added to those which are there. */
+static void merge_table(Hash *table, Hash *other) {
+  Iterator i;
+  if (Equal(nodeType(table), "extend")) {
+    Node *child = firstChild(other);
+    if (child)
+      appendChild(table, child);
+    return;
+  }
+  for (i = First(other); i.key; i = Next(i)) {
+    DOH *there = Getattr(table, i.key);
+    if (!there)
+      Setattr(table, i.key, i.item);
+    else if (DohIsMapping(there) && DohIsMapping(i.item))
+      merge_table(there, i.item);
+  }
+}
+
+void Swig_symbol_keys_worked_out(void) {
+  static int is_at_it = 0;
+  int i;
+  if (is_at_it || !waiting_keys)
+    return;
+  is_at_it = 1;
+  for (i = 0; i < Len(waiting_keys);) {
+    Hash *each = Getitem(waiting_keys, i);
+    Hash *table = Getattr(each, "table");
+    String *key = Getattr(each, "key");
+    String *worked = Copy(key);
+    DOH *item = Getattr(table, key);
+    is_not_worked_out = 0;
+    Swig_symbol_template_arguments_worked_out(worked, 0);
+    if (item && !Equal(worked, key)) {
+      DOH *there = Getattr(table, worked);
+      if (!there)
+        Setattr(table, worked, item);
+      else if (DohIsMapping(there) && DohIsMapping(item) && there != item)
+        merge_table(there, item);
+      Delattr(table, key);
+      Setattr(each, "key", worked);
+    }
+    Delete(worked);
+    if (item && is_not_worked_out)
+      i++;
+    else
+      Delitem(waiting_keys, i);
+  }
+  is_at_it = 0;
+}
+
+/* -----------------------------------------------------------------------------
  * symbol_template_qualify()
  *
  * Internal function to create a fully qualified type name for templates
@@ -1849,6 +2101,9 @@ static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {
   Node *tempn;
   Symtab *tscope;
   Iterator ti;
+  Node *primary;          /* swig4ada */
+  Parm *tp;
+  ParmList *arguments;
 #ifdef SWIG_TEMPLATE_QUALIFY_CACHE
   static Hash *qualify_cache = 0;
   String *scopetype = st ? NewStringf("%s::%s", Getattr(st, "name"), e) : NewStringf("%s::%s", Swig_symbol_getscopename(), e);
@@ -1872,8 +2127,28 @@ static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {
   tempn = Swig_symbol_clookup_local(tprefix, st);
   tscope = tempn ? Getattr(tempn, "sym:symtab") : 0;
   Append(qprefix, "<(");
+  primary = Swig_symbol_clookup_check(tprefix, st, symbol_is_template);
+  tp = primary ? Getattr(primary, "templateparms") : 0;
+  arguments = SwigType_function_parms(targs, 0);
   for (ti = First(targslist); ti.item;) {
-    String *vparm;
+    /* swig4ada: an argument which is worked out. */
+    String *vparm = tp ? Swig_symbol_template_argument_value(ti.item, tp, Getattr(primary, "templateparms"), arguments, st, Getattr(primary, "sym:symtab")) : 0;
+    tp = parameter_after(tp);
+    if (vparm) {
+      Append(qprefix, vparm);
+      Delete(vparm);
+      ti = Next(ti);
+      if (ti.item)
+        Putc(',', qprefix);
+      continue;
+    }
+    if (Swig_symbol_names_an_instance_within(ti.item)) {     /* swig4ada */
+      Append(qprefix, ti.item);
+      ti = Next(ti);
+      if (ti.item)
+        Putc(',', qprefix);
+      continue;
+    }
     /* TODO: the logic here should be synchronised with that in SwigType_typedef_qualified() */
     /* TODO: ti.item might be a non-type parameter possibly within (), eg: (std::is_integral_v<(A)>||std::is_same_v<(A,node_t)>) */
     String *qparm = Swig_symbol_type_qualify(ti.item, st);
@@ -1898,6 +2173,7 @@ static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {
   Delete(tsuffix);
   Delete(targs);
   Delete(targslist);
+  Delete(arguments);     /* swig4ada */
 #ifdef SWIG_DEBUG
   Printf(stderr, "symbol_temp_qual %s %s\n", e, qprefix);
 #endif
@@ -1920,10 +2196,6 @@ static SwigType *symbol_template_qualify(const SwigType *e, Symtab *st) {
  * names. */
 static Node *symbol_no_constructor(Node *n) {
   return (Checkattr(n, "nodeType", "constructor") || (Checkattr(n, "nodeType", "using") && GetFlag(n, "usingctor"))) ? 0 : n;
-}
-
-static Node *symbol_is_template(Node *n) {
-  return Checkattr(n, "nodeType", "template") ? n : 0;
 }
 
 /* -----------------------------------------------------------------------------
@@ -2261,7 +2533,7 @@ ParmList *Swig_symbol_template_defargs(Parm *parms, Parm *targs, Symtab *tscope,
           String *value = pvalue ? pvalue : Getattr(p, "type");
           String *ttq = Swig_symbol_type_qualify(value, tscope);
           /* value = SwigType_typedef_resolve_all(value); */
-          Replaceid(nt, name, ttq);
+          SwigType_parameter_replace(nt, name, ttq);     /* swig4ada: in brackets, where it must be. */
           p = nextSibling(p);
           ta = nextSibling(ta);
           Delete(ttq);
@@ -2271,6 +2543,13 @@ ParmList *Swig_symbol_template_defargs(Parm *parms, Parm *targs, Symtab *tscope,
           String *ty = Swig_symbol_template_deftype(ntq, tscope);
           Delete(ntq);
           ntq = ty;
+        }
+        {     /* swig4ada: a default which is an expression ('int M = N * 2'). */
+          String *worked = Swig_symbol_template_argument_value(ntq, tp, targs, parms, tsdecl, tsdecl);
+          if (worked) {
+            Delete(ntq);
+            ntq = worked;
+          }
         }
         cp = NewParmWithoutFileLineInfo(ntq, 0);
         if (lp) {
@@ -2377,6 +2656,8 @@ SwigType *Swig_symbol_template_deftype(const SwigType *type, Symtab *tscope) {
         ParmList *tnargs = Getattr(tempn, "templateparms");
         ParmList *expandedparms;
         Parm *p;
+        Parm *tp = tnargs;             /* swig4ada: the parameter of each argument, */
+        Symtab *tsused = tscope;       /* and the scope in which the arguments are written. */
         Symtab *tsdecl = Getattr(tempn, "sym:symtab");
 
 #ifdef SWIG_DEBUG
@@ -2389,12 +2670,16 @@ SwigType *Swig_symbol_template_deftype(const SwigType *type, Symtab *tscope) {
         while (p) {
           SwigType *ptype = Getattr(p, "type");
           SwigType *ttr = ptype ? ptype : Getattr(p, "value");
-          SwigType *ttf = Swig_symbol_type_qualify(ttr, tscope);
-          SwigType *ttq = Swig_symbol_template_param_eval(ttf, tscope);
+          int is_whole = Swig_symbol_names_an_instance_within(ttr);     /* swig4ada: which is left as it is, where it is not worked out. */
+          SwigType *ttf = is_whole ? Copy(ttr) : Swig_symbol_type_qualify(ttr, tscope);
+          SwigType *ttq = Swig_symbol_template_argument_value(ttr, tp, tnargs, expandedparms, tsused, tsdecl);     /* swig4ada */
+          if (!ttq)
+            ttq = is_whole ? Copy(ttr) : Swig_symbol_template_param_eval(ttf, tscope);
+          tp = parameter_after(tp);
 #ifdef SWIG_DEBUG
           Printf(stderr, "arg type %s\n", ttq);
 #endif
-          if (SwigType_istemplate(ttq)) {
+          if (!is_whole && SwigType_istemplate(ttq)) {
             SwigType *ttd = Swig_symbol_template_deftype(ttq, tscope);
             Delete(ttq);
             ttq = ttd;

@@ -9,7 +9,7 @@ with
      parser_forms.Chosen_int,
      parser_forms.Boxed_int,
      parser_forms.Boxed_twice,
-     parser_forms.Number_3,
+     parser_forms.Three,
      parser_forms.Shifted_123,
      parser_forms.Plain_member,
      parser_forms.Member_twice,
@@ -141,9 +141,9 @@ begin
 
    a_Cast_with_a_Name :
    declare
-      Number : Number_3.Item;
+      Number : Three.Item;
    begin
-      check (Number_3.value = 3   and Number_3.twice (Number) = 6,                       "a template of which a cast is an argument");
+      check (Three.value = 3   and Three.twice (Number) = 6,                             "a template of which a cast is an argument");
       check (cast_default   = 4   and cast_default (9)        = 9,                       "one which is a default argument");
       check (CAST_VALUE     = 7,                                                         "and one which is the value of a constant");
    end a_Cast_with_a_Name;
@@ -234,7 +234,7 @@ begin
 
       check (LESS_AS_AN_INT = 1   and MORE_AS_A_BOOL = 0   and OF_THREE = 30,            "a comparison is the value of a constant");
 
-      check (Ranged_2.within = 1,                                                        "one of a parameter of a template, which the wrapper works out");
+      check (Ranged_2.anonymous_enum_4'enum_Rep (Ranged_2.within) = 1,                   "one of a parameter of a template, which its argument gives");
       check (Ranged_2.Item'Size = 4 * 8,                                                 "and one which is the bound of an array");
       check (Plain_char.size = 1,                                                        "one of a member of an instance is read, and the next member");
 
