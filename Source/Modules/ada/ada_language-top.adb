@@ -693,6 +693,10 @@ is
    --  after the first as 'struct node' all the same, so that a keyword ahead of such a name says nothing of a tag. (It is
    --  the form of 'png_image' and 'png_imagep', of libpng.)
    --
+   --  Where the first declarator is a pointer or an array, the structure has no name at all, and the typedef has no type:
+   --  'typedef struct { ... } *_XPrivDisplay;', of Xlib. It is the second name of no tag. (It ended the run, until the second
+   --  list of the GUI's faults, of 2026-12-19.)
+   --
    is
       Tags     : String_Vectors.Vector;     -- Each class and enumeration which has a tag, less the structure which declares it.
       Typedefs : String_Vectors.Vector;     -- Each typedef which is no second name of the tag that has its name.
@@ -724,6 +728,12 @@ is
                   then   Tags    .append (Name);
                   else   Untagged.append (Name);
                   end if;
+
+               elsif          Kind = "cdecl"
+                     and then Attribute (the_Child, "storage") = "typedef"
+                     and then get_Attribute (the_Child, "type") = null
+               then
+                  Typedefs.append (Name);
 
                elsif          Kind = "cdecl"
                      and then Attribute (the_Child, "storage") = "typedef"

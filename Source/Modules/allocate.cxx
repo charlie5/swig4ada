@@ -1012,7 +1012,8 @@ public:
     Swig_symbol_setscope(symtab);
 
     /* Now we can add the additional implied constructors and destructors to the parse tree */
-    if (!ImportMode && !GetFlag(n, "feature:ignore")) {
+    /* swig4ada: but to no class without a name, which they are named after: 'struct { int b; } *in;' within a typedef, of C. */
+    if (!ImportMode && !GetFlag(n, "feature:ignore") && Getattr(n, "name")) {
       int dir = 0;
       if (Swig_directors_enabled()) {
         int ndir = GetFlag(n, "feature:director");
