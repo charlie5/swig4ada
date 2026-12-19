@@ -226,6 +226,15 @@ template, as C++ has it; and, of C++17 and C++20, a concept whose constraint is 
 <tt>auto operator&lt;=&gt; (const S &amp;) const = default;</tt>, which is left out with warning
 345 as its type is deduced, and a constant member function which returns a pointer to a function
 (<tt>int (*get () const) (int);</tt>).
+So are a literal with a suffix which the program defines (<tt>"abc"_len</tt>), whose value the
+wrapper gives where it can, an alias of a type which it defines
+(<tt>using Slot = union { int i; float f; };</tt>), a storage class after the brace which ends a
+definition (<tt>struct S { int a; } static s;</tt>), a class of a template which is defined
+outside it by other names of its parameters, and <tt>constinit</tt>.
+A function which is <tt>consteval</tt> is left out with warning 861, as the compiler alone can
+call it.
+A <tt>using namespace</tt>, or an alias, of a namespace which the interface does not show
+(<tt>using namespace std::placeholders;</tt>) draws warning 315, and what follows it is bound.
 A reference to a function is bound as the pointer to it.
 What has no counterpart in Ada, or a type which cannot be deduced (<tt>decltype (auto)</tt>),
 is left out with warning 861, and what follows it is bound.
@@ -982,10 +991,9 @@ A value which leaves out the braces of a row, as C allows, fills the rows in ord
 <tt>((1, 2, others =&gt; 0), (3, 4, 5))</tt>.
 A number may be in braces of its own (<tt>{ {1}, {2} }</tt> of two numbers).
 A value which holds strings in braces is not worked out, and the array is left out.
-A constant which is written with braces and no equals sign has no value which SWIG keeps:
-an array (<tt>const int Sizes[] {1, 2, 3};</tt>) is left out with a warning too, and a
-number, a <tt>bool</tt>, a <tt>char</tt> or a value of an enumeration
-(<tt>const int Size {3};</tt>) is a variable which has its value from the wrapper.
+A constant which is written with braces and no equals sign
+(<tt>const int Size {3};</tt>, <tt>const int Sizes[] {1, 2, 3};</tt>) has the value which one
+with an equals sign has.
 A constant which a typedef of an array declares has its value too, of the type of that
 typedef: <tt>typedef double Triple [3];  const Triple Origin = {1, 2, 3};</tt> is
 <tt>Origin : aliased constant Triple := (1.0, 2.0, 3.0);</tt>.
