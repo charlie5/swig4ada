@@ -36,3 +36,10 @@ What follows `constants-and-variables-3.md`, which is full.
   - One whose value names another constant of the module is that constant (its symbol, or its text), as C++ knows no name of a `%constant`.
   - A constant which is a reference (`%constant const int& five = 5;`) was written as a pointer whose value is `5`. It is left out, with warning 861.
   - Each form is in `typed_constants` (13 checks) and `c_library` (3), and the evaluator's part in the unit test `expressions` (19). No header of `/usr/include` has one, as only a directive makes them.
+- **Whether a constant pointer of a header is null, the evaluator says** (2026-12-20; `const char* const none = nullptr;`, `const int* const none = (int*) 0;`).
+  - The handler of a variable compared the text of the value with four (`0`, `NULL`, `nullptr`, `0L`), and passed over a pointer to `char`, by the name of its type, as such a constant was taken to be a string. So each to a `char` was left out, with warning 861, and so was one to any other type whose null is cast or names another null constant.
+  - It asks `Address_of` of the resolver now, as a `%constant` does, for a pointer to any type, of C++ and of C (`static`). A string literal is still given its text ahead of that.
+  - The address is kept by the name of the constant (`noted_as`), so what is worked out of one is known: `sizeof (none)`, `none ? 1 : 2`, the length of an array, a literal of an enumeration. The wrapper gave such a number before, and the length was not known.
+  - A constant which is bound now takes part in telling the names of a package apart: `a::here`, which is null, and `b::here` are `a_here` and `b_here`, where `b::here` alone was `here`.
+  - A static member of a class which is such a constant is imported by its symbol, as before, which the wrapper has C++ make.
+  - Each form is in `typed_constants` (10 checks) and `c_library` (3). None of the 3,392 headers of `/usr/include` changes.

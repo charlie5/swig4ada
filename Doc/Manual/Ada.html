@@ -549,8 +549,9 @@ A null pointer is written as the type of the parameter has it: <tt>null</tt> of 
 type, <tt>interfaces.c.strings.Null_Ptr</tt> of a <tt>char*</tt>, and
 <tt>system.null_Address</tt> of a <tt>void*</tt> or a pointer of three levels, which are
 addresses in Ada. A constant pointer which is null
-(<tt>void * const nowhere = nullptr;</tt>) is given its value in the same way, and so is one
-which the interface file makes (<tt>%constant int* none = 0;</tt>).
+(<tt>void * const nowhere = nullptr;</tt>, <tt>const char * const none = 0;</tt>) is given its
+value in the same way, and so is one which the interface file makes
+(<tt>%constant int* none = 0;</tt>).
 A <tt>%constant</tt> which is another address
 (<tt>%constant void* FAILED = (void*) -1;</tt>) has it from the wrapper, as has one of C++
 whose value is an expression (<tt>%constant Node* FIRST = first_node ();</tt>), which is
