@@ -150,7 +150,8 @@ is
                       is_Cpp         : in Boolean     := True;
                       Size_of_Type   : access function (type_Name : in String) return Natural := null;
                       Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null;
-                      is_a_Function  : access function (the_Name : in String) return Boolean := null) return a_Value;
+                      is_a_Function  : access function (the_Name : in String) return Boolean := null;
+                      Key_of_Name    : access function (the_Name : in String) return String  := null) return a_Value;
    --
    -- The value of the expression, of the type which C gives it, or C++ where the two differ: a character is a 'char'
    -- in C++ and an 'int' in C, and a comparison gives a 'bool' in C++ and an 'int' in C. Their values are the same,
@@ -158,9 +159,11 @@ is
    --
    -- A real number with no suffix is a 'double', and one with a suffix is what that says.
    --
-   -- A name is sought within the scope ('geometry::Shape::', with its last colons), then within each scope which
-   -- holds that one, then as it is written, and then likewise by its last part alone, as a literal of an
-   -- enumeration is known by its own name whatever scope it is named with.
+   -- A name is sought by the key which 'Key_of_Name' gives it, where the user of the evaluator says which declaration the
+   -- name stands for ('geometry::Shape::MAX', for the 'Square::MAX' which 'Square' has from its base class): that one's
+   -- value is the name's, and where it is not among the known values the name is not known. Where there is no such user,
+   -- or it knows no declaration of the name (""), the name is sought within the scope ('geometry::Shape::', with its last
+   -- colons), then within each scope which holds that one, and then as it is written.
    --
    -- A cast is an operator, in each of its forms: '(T) x', 'T (x)' and 'static_cast<T> (x)'. What a type is, is
    -- told by 'Type_of' (which may know the typedefs of a module), or by 'standard_Type' where it is null or says

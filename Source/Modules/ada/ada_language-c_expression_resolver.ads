@@ -19,6 +19,18 @@ is
    -- That of the declaration which is now being bound.
 
 
+   function plain_Name (the_Node : in Node_Pointer) return String;
+   --
+   -- The name of a declaration as C names it, less any scope: that by which an expression names it from within its
+   -- own scope, whatever name the interface file gives it.
+
+   function Declaration_of (Self : access Item;   the_Name : in String) return Node_Pointer;
+   --
+   -- What a name stands for where the declaration which is now being bound stands, as C++ seeks it, or null: in its own
+   -- scope, in those of its base classes, and in each scope which holds it, through any typedef, alias of a namespace or
+   -- using declaration. The core knows no literal which is named through an enumeration that is no scope ('Colour::Red').
+
+
    function standard_Type_of (the_Type : in c_Type.view) return c_Expressions.a_type_Meaning;
    --
    -- The standard type of C which a type of the module is or stands for, through its typedefs. Any other type of
@@ -58,10 +70,9 @@ is
    procedure note_the_Value (Self : access Item;   Name      : in String;
                                                    the_Value : in c_Expressions.a_Value);
    --
-   -- Keeps the value of a constant for a later expression which names it: by its name within its scope (that of the
-   -- declaration which is now being bound, where none is given), and by its name alone where no other has that. One
-   -- which is kept again (a literal of an enumeration, which has another type once its enumeration is whole) has
-   -- its new value by both.
+   -- Keeps the value of a constant for a later expression which names it, by its name within its scope (that of the
+   -- declaration which is now being bound, where none is given). One which is kept again (a literal of an enumeration,
+   -- which has another type once its enumeration is whole) has its new value.
 
 
    ----------------------------

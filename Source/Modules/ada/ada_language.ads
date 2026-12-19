@@ -322,7 +322,7 @@ private
          c_namespace_Map_of_ada_Package : swig_Module.c_namespace_Maps_of_ada_Package.Map;
 
          known_Values                   : c_Expressions.value_Maps.Map;     -- The values of the constants which are known, by name, for a later expression which names one.
-         scope_of_a_Name_alone          : keyword_Maps.Map;                 -- The scope whose constant a name alone stands for there, where one of a scope gave it.
+         scope_of_a_Name_alone          : keyword_Maps.Map;                 -- The scope which has a constant of the name, where one alone has ('note_the_Value').
 
          --  Modules
          --

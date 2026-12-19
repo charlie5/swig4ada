@@ -73,6 +73,36 @@ is
    end Scope_of;
 
 
+   function plain_Name (the_Node : in Node_Pointer) return String
+   is
+      the_Name : constant String  := Attribute (the_Node, "name");
+      Colons   : constant Natural := ada.Strings.fixed.Index (the_Name, "::", Going => ada.Strings.Backward);
+   begin
+      return (if Colons = 0 then the_Name else the_Name (Colons + 2 .. the_Name'Last));
+   end plain_Name;
+
+
+   function seeking_Scope (Self : access Item) return Symtab_Pointer
+   --
+   --  The symbols of the scope from which a name of the declaration which is now being bound is sought.
+   --
+   is
+      use type swig_Core.Pointers.Node_Pointer,
+               swig_Core.Pointers.Symtab_Pointer;
+
+      Within : constant Symtab_Pointer := (if Self.current_c_Node = null then null else Symbols_about (Self.current_c_Node));
+   begin
+      return (if Within = null then Swig_symbol_global_scope else Within);
+   end seeking_Scope;
+
+
+   function Declaration_of (Self : access Item;   the_Name : in String) return Node_Pointer
+   is
+   begin
+      return Swig_symbol_clookup (const_String (-the_Name), seeking_Scope (Self));
+   end Declaration_of;
+
+
    function current_Scope (Self : access Item) return String
    is
       use type swig_Core.Pointers.Node_Pointer;
@@ -285,18 +315,70 @@ is
          end;
       end the_Compiler_sizes;
 
-      function Type_named (type_Name : in String) return c_Type.view
+      function Type_declared_by (the_Node : in Node_Pointer) return c_Type.view
       --
-      --  The type of the module which a name is, or null: it is sought as it is written, and then within the scope
-      --  and each scope which holds that one.
+      --  The type of the module which a declaration makes, or null. A typedef in a class may be known to the model by its
+      --  name alone, which another class may have too, so one which is not known by its name within its scope is followed
+      --  to the type which it names.
       --
       is
+         use type swig_Core.Pointers.Node_Pointer;
+
+         Each : Node_Pointer := the_Node;
+      begin
+         for Unused in 1 .. 64     -- How far one typedef may lead to another ('typedef struct foo foo;' leads nowhere).
+         loop
+            declare
+               its_Name : constant unbounded_String := +(Scope_of (Each) & plain_Name (Each));
+               the_Type : constant String           := Attribute (Each, "type");
+               Scope    : constant Symtab_Pointer   := Symbols_about (Each);
+            begin
+               if Self.swig_type_Map_of_c_type.contains (its_Name)
+               then
+                  return Self.swig_type_Map_of_c_type.Element (its_Name);
+
+               elsif     Attribute (Each, "storage") /= "typedef"
+                 or else Attribute (Each, "decl")    /= ""
+               then
+                  return null;
+               end if;
+
+               Each := Swig_symbol_clookup (const_String (-the_Type), Scope);
+
+               if Each = null
+               then
+                  return (if Self.swig_type_Map_of_c_type.contains (+the_Type) then Self.swig_type_Map_of_c_type.Element (+the_Type)
+                                                                               else null);
+               end if;
+            end;
+         end loop;
+
+         return null;
+      end Type_declared_by;
+
+      function Type_named (type_Name : in String) return c_Type.view
+      --
+      --  The type of the module which a name is, or null: that of the declaration which the name stands for, or, where the
+      --  core knows none, as it is written, and then within the scope and each scope which holds that one. (Until
+      --  2026-12-20 the name was sought as it is written first, so that 'num', in a namespace which declares one, was
+      --  the 'num' which is declared outside it.)
+      --
+      is
+         use type swig_Core.Pointers.Node_Pointer;
+
          Name   : constant String  := (if         type_Name'Length > 2
                                          and then type_Name (type_Name'First .. type_Name'First + 1) = "::"
                                        then type_Name (type_Name'First + 2 .. type_Name'Last)
                                        else type_Name);
+         Found  : constant Node_Pointer := (if Self.in_cpp_Mode then Declaration_of (Self, type_Name) else null);
          Within : unbounded_String := +Scope;
       begin
+         if         Found /= null
+           and then Type_declared_by (Found) /= null
+         then
+            return Type_declared_by (Found);
+         end if;
+
          if Self.swig_type_Map_of_c_type.contains (+Name)
          then
             return Self.swig_type_Map_of_c_type.Element (+Name);
@@ -331,19 +413,61 @@ is
                                     else standard_Type_of (the_Type));
       end Type_of;
 
+      function Key_of_Name (the_Name : in String) return String
+      --
+      --  That by which the known values have what the name stands for ('note_the_Value'), or "" where the core knows no
+      --  declaration of the name. The names of C have no scopes.
+      --
+      --  A literal may be named through its enumeration, or a typedef of that, though it is no scope ('Colour::Red'), of
+      --  which the core knows nothing.
+      --
+      --  A macro may name a member of a class by its name alone ('#define BOTH (FIRST | SECOND)'), as it is to be used
+      --  within the class. It is that of the one scope which has the name, where one alone has.
+      --
+      is
+         use type swig_Core.Pointers.Node_Pointer;
+
+         Found  : constant Node_Pointer := (if Self.in_cpp_Mode then Declaration_of (Self, the_Name) else null);
+         Colons : constant Natural      := ada.Strings.fixed.Index (the_Name, "::", Going => ada.Strings.Backward);
+      begin
+         if Found /= null
+         then
+            return Scope_of (Found) & plain_Name (Found);
+
+         elsif      Self.in_cpp_Mode
+           and then Colons > the_Name'First
+         then
+            declare
+               Holder : constant Node_Pointer
+                 := Swig_symbol_clookup_resolve_typedef (const_String (-the_Name (the_Name'First .. Colons - 1)), seeking_Scope (Self));
+            begin
+               return (if         Holder /= null
+                         and then Attribute (Holder, "nodeType") = "enum"
+                         and then first_Child (Holder) /= null
+                       then Scope_of (first_Child (Holder)) & the_Name (Colons + 2 .. the_Name'Last)
+                       else "");
+            end;
+
+         elsif      Self.scope_of_a_Name_alone.contains (+the_Name)
+           and then (        not Self.in_cpp_Mode
+                     or else Attribute (Self.current_c_Node, "nodeType") = "constant")
+         then
+            return to_String (Self.scope_of_a_Name_alone.Element (+the_Name)) & the_Name;
+         end if;
+
+         return "";
+      end Key_of_Name;
+
       function is_a_Function (the_Name : in String) return Boolean
       --
       --  Whether the name is that of a function, or of a template of one, where the constant is declared.
       --
       is
          use type swig_Core.Pointers.Node_Pointer,
-                  swig_Core.Pointers.Symtab_Pointer,
                   DOHs.Pointers.DOH_Pointer,
                   interfaces.C.int;
 
-         Within : constant Symtab_Pointer := (if Self.current_c_Node = null then null else Symbols_about (Self.current_c_Node));
-         Found  : constant Node_Pointer   := Swig_symbol_clookup (const_String (-the_Name),
-                                                                  (if Within = null then Swig_symbol_global_scope else Within));
+         Found : constant Node_Pointer := Declaration_of (Self, the_Name);
       begin
          return          Found /= null
                 and then Attribute (Found, "storage") /= "typedef"
@@ -386,7 +510,8 @@ is
       return Value_of (the_Expression, Self.known_Values, Scope, Type_of'Access,
                        is_Cpp        => Self.in_cpp_Mode,
                        Size_of_Type  => Size_of_Type'Access,
-                       is_a_Function => is_a_Function'Access);
+                       is_a_Function => is_a_Function'Access,
+                       Key_of_Name   => Key_of_Name'Access);
    end evaluated;
 
 
@@ -450,23 +575,30 @@ is
                                                    the_Value : in c_Expressions.a_Value;
                                                    Scope     : in String)
    is
+      use c_Expressions;
+      use type gmp.discrete.Integer,
+               interfaces.C.long_double;
+
+      several_Scopes : constant String := "several scopes ";     -- Which no scope is called, so nothing is known by it.
    begin
       Self.known_Values.include (+(Scope & Name), the_Value);
 
-      if Scope = ""
-      then   -- The name alone is its own now.
-         Self.scope_of_a_Name_alone.exclude (+Name);
-
-      elsif not Self.known_Values.contains (+Name)
+      if not Self.scope_of_a_Name_alone.contains (+Name)
       then
-         Self.known_Values         .insert (+Name, the_Value);
          Self.scope_of_a_Name_alone.insert (+Name, +Scope);
-
-      elsif      Self.scope_of_a_Name_alone.contains (+Name)
-        and then Self.scope_of_a_Name_alone.Element  (+Name) = Scope
-      then   -- It gave the name alone its value, and is kept again: a literal of an enumeration, once its enumeration is whole.
-         Self.known_Values.replace (+Name, the_Value);
+         return;
       end if;
+
+      declare
+         the_Key : constant unbounded_String := Self.scope_of_a_Name_alone.Element (+Name) & Name;
+      begin
+         if         Self.known_Values.contains (the_Key)
+           and then (        Self.known_Values.Element (the_Key).Whole /= the_Value.Whole
+                     or else Self.known_Values.Element (the_Key).Real  /= the_Value.Real)
+         then
+            Self.scope_of_a_Name_alone.replace (+Name, +several_Scopes);
+         end if;
+      end;
    end note_the_Value;
 
 

@@ -114,34 +114,6 @@ is
 
       the_Value : constant String := without_Brackets (ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both));
 
-      function enumeration_of (the_Literal : in String) return c_Type.view
-      is
-         function among (the_Types : in c_Type.Vector) return c_Type.view
-         is
-         begin
-            for Each of the_Types
-            loop
-               if         Each.c_type_Kind = c_Type.Enum
-                 and then (for some each_Literal of Each.Literals => each_Literal.Name = the_Literal)
-               then
-                  return Each;
-               end if;
-            end loop;
-
-            return null;
-         end among;
-
-         the_Enumeration : c_Type.view := among (Self.Module_top.C.new_c_Types);
-      begin
-         for each_Module of Self.new_Modules
-         loop
-            exit when the_Enumeration /= null;
-            the_Enumeration := among (each_Module.C.new_c_Types);
-         end loop;
-
-         return the_Enumeration;
-      end enumeration_of;
-
       function enumeration_named (the_Literal : in String) return c_Type.view
       --
       --  The enumeration of a literal which is named through its scope ('Colour::Red', of an 'enum class'; 'Shape::Square',
@@ -151,7 +123,7 @@ is
       --  macro which names one through its scope was not handed on by the core's preprocessor.)
       --
       is
-         the_Item : constant Node_Pointer := Swig_symbol_clookup (const_String (-the_Literal), null);
+         the_Item : constant Node_Pointer := Declaration_of (Self, the_Literal);
       begin
          if        the_Item = null
            or else String'(+node_Type (the_Item)) /= "enumitem"
@@ -175,6 +147,48 @@ is
 
          return null;
       end enumeration_named;
+
+      function enumeration_of (the_Literal : in String) return c_Type.view
+      --
+      --  The enumeration of a literal which is named by its name alone, or null. Where the core knows no declaration of
+      --  the name from where the macro stands, it is a literal of a class, within which the macro is to be used: that of
+      --  the one enumeration which has it, where one alone has. (Until 2026-12-20 the first which had one was taken,
+      --  whatever the name stands for.)
+      --
+      is
+         the_Enumeration : c_Type.view := null;
+         Count           : Natural     := 0;
+
+         procedure seek_among (the_Types : in c_Type.Vector)
+         is
+         begin
+            for Each of the_Types
+            loop
+               if         Each.c_type_Kind = c_Type.Enum
+                 and then (for some each_Literal of Each.Literals => each_Literal.Name = the_Literal)
+               then
+                  Count           := Count + 1;
+                  the_Enumeration := (if the_Enumeration = null then Each else the_Enumeration);
+               end if;
+            end loop;
+         end seek_among;
+
+      begin
+         if         Self.in_cpp_Mode
+           and then Declaration_of (Self, the_Literal) /= null
+         then
+            return enumeration_named (the_Literal);
+         end if;
+
+         seek_among (Self.Module_top.C.new_c_Types);
+
+         for each_Module of Self.new_Modules
+         loop
+            seek_among (each_Module.C.new_c_Types);
+         end loop;
+
+         return (if Count > 1 and Self.in_cpp_Mode then null else the_Enumeration);
+      end enumeration_of;
 
       function is_a_Name_alone (the_Text : in String;   with_a_Scope : in Boolean) return Boolean
       --
@@ -209,26 +223,16 @@ is
 
          function is_a_known_Value (the_Name : in String) return Boolean
          --
-         --  Whether the name is one whose value is known. One which is written with its scope ('Shape::sides',
-         --  'paint::finish::gloss') is known where the evaluator works it out, which seeks a name as C++ does.
+         --  Whether the name is one whose value is known ('sides', 'Shape::sides', 'paint::finish::gloss'): which the
+         --  evaluator works out, as it seeks a name as C++ does.
          --
          is
          begin
-            if Self.known_Values.contains (+the_Name)
-            then
-               return True;
-
-            elsif ada.Strings.fixed.Index (the_Name, "::") = 0
-            then
-               return False;
-            end if;
-
             declare
                Unused : constant a_Value := Value_of (Self, the_Name) with Unreferenced;     -- Which raises where it is not worked out.
             begin
                return True;
             end;
-
          exception
             when Constraint_Error =>
                return False;

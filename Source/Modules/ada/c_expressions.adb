@@ -539,7 +539,8 @@ is
                       is_Cpp         : in Boolean     := True;
                       Size_of_Type   : access function (type_Name : in String) return Natural := null;
                       Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null;
-                      is_a_Function  : access function (the_Name : in String) return Boolean := null) return a_Value
+                      is_a_Function  : access function (the_Name : in String) return Boolean := null;
+                      Key_of_Name    : access function (the_Name : in String) return String  := null) return a_Value
    is
       Text  : constant String  := the_Expression;
       Place :          Natural := Text'First;
@@ -685,16 +686,16 @@ is
 
       function Known (the_Name : in String;   is_Found : out Boolean) return a_Value
       --
-      --  The value which is known by the name: within the scope, within each scope which holds that one, and as it is
-      --  written; and then likewise by its last part alone.
+      --  The value which is known by the name: that of the declaration which the user says it stands for, or else within
+      --  the scope, within each scope which holds that one, and as it is written. (Until 2026-12-20 it was then sought by
+      --  its last part alone, so that 'Third::wide', which 'Third' has from its base class, was the 'wide' of the first
+      --  class that had one.)
       --
       is
          Written : constant String  := (if         the_Name'Length > 2
                                           and then the_Name (the_Name'First .. the_Name'First + 1) = "::"
                                         then the_Name (the_Name'First + 2 .. the_Name'Last)
                                         else the_Name);
-         Colons  : constant Natural := ada.Strings.fixed.Index (Written, "::", Going => Backward);
-         Plain   : constant String  := (if Colons = 0 then Written else Written (Colons + 2 .. Written'Last));
 
          function Sought (Name : in String;   is_Found : out Boolean) return a_Value
          is
@@ -734,14 +735,20 @@ is
             end;
          end if;
 
-         return Result : a_Value := Sought (Written, is_Found)
-         do
-            if         not is_Found
-              and then Plain /= Written
-            then
-               Result := Sought (Plain, is_Found);
-            end if;
-         end return;
+         if Key_of_Name /= null
+         then
+            declare
+               the_Key : constant unbounded_String := +Key_of_Name (the_Name);
+            begin
+               if Length (the_Key) /= 0
+               then
+                  is_Found := known_Values.contains (the_Key);
+                  return (if is_Found then known_Values.Element (the_Key) else Nothing);
+               end if;
+            end;
+         end if;
+
+         return Sought (Written, is_Found);
       end Known;
 
 
@@ -1446,7 +1453,8 @@ is
                   end if;
 
                   Lengths  := Lengths * Natural (Value (converted (Value_of (Slice (the_Text, Start + 1, Length (the_Text) - 1),
-                                                                             known_Values, Scope, Type_of, is_Cpp, Size_of_Type, Value_of_Name),
+                                                                             known_Values, Scope, Type_of, is_Cpp, Size_of_Type, Value_of_Name,
+                                                                             is_a_Function, Key_of_Name),
                                                                    a_long).Whole));
                   the_Text := Trim (unbounded_Slice (the_Text, 1, Start - 1), Both);
                end;

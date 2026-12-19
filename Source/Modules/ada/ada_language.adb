@@ -193,7 +193,6 @@ is
    function  wide_Value      (Self : access Item;   the_Node : in Node_Pointer;   noted_as : in String := "";
                                                                                    of_Type  : in c_Type.view) return String;
    function  wide_Value      (Self : access Item;   the_Text : in String;         of_Type  : in c_Type.view) return String;
-   function  plain_Name      (the_Node : in Node_Pointer) return String;
    function  without_leading_Qualifiers (swig_Type : in String) return String;
    function  without_the_outermost_Scope (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
@@ -9396,17 +9395,23 @@ is
    --  The value of a constant of an enumeration, given by its number ('static const Colour first = Red;'), where that
    --  is not negative, as one which is negative is not given by its position, and is the number of one of its
    --  literals; otherwise "". The value is most often a literal of the enumeration, which may be named with its scope
-   --  ('Counter::Down'). Raises where it is neither a literal nor an expression which can be worked out.
+   --  ('Counter::Down'). A constant may have the name of a literal ('struct K { static const Mode slow = quick; };'), and
+   --  is then no literal where an expression names it ('K::slow'). Raises where it is neither a literal nor an expression
+   --  which can be worked out.
    --
    is
       Colons      : constant Natural := ada.Strings.fixed.Index (value_Text, "::", Going => ada.Strings.Backward);
       the_Literal : constant String  := (if Colons = 0 then value_Text else value_Text (Colons + 2 .. value_Text'Last));
+      is_a_Name   : constant Boolean := (for all Each of value_Text => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | ':');
+      Declared    : constant Node_Pointer := (if Self.in_cpp_Mode and is_a_Name then Declaration_of (Self, value_Text) else null);
       the_Value   : unbounded_String;
       is_Found    : Boolean          := False;
    begin
       for Each of of_Type.Literals
       loop
-         if Each.Name = the_Literal
+         if         Each.Name = the_Literal
+           and then (        Declared = null
+                     or else Attribute (Declared, "nodeType") = "enumitem")
          then
             if not Each.is_Known
             then
@@ -9455,20 +9460,6 @@ is
 
    function cpp_Symbol (Self : access Item;   qualified_Name : in String;   Suffix : in String) return String
    is separate;
-
-
-
-   function plain_Name (the_Node : in Node_Pointer) return String
-   --
-   --  The name of a declaration as C names it, less any scope: that by which an expression names it from within its
-   --  own scope, whatever name the interface file gives it.
-   --
-   is
-      the_Name : constant String  := Attribute (the_Node, "name");
-      Colons   : constant Natural := ada.Strings.fixed.Index (the_Name, "::", Going => ada.Strings.Backward);
-   begin
-      return (if Colons = 0 then the_Name else the_Name (Colons + 2 .. the_Name'Last));
-   end plain_Name;
 
 
 
