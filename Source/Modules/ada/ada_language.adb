@@ -1102,12 +1102,17 @@ is
    --  So is an array which 'constexpr' declares ('constexpr int steps [3] = {1, 2, 3};'), whose type has no qualifier:
    --  the node tells it. (Until 2026-12-18 such an array was not taken for one, and was left out, with a warning.)
    --
+   --  So is one whose typedef has the elements constant ('typedef const int pair_t [2];  static pair_t pair = {1, 2};'),
+   --  be that the typedef of the array or of its rows, so the type is asked less all of its typedefs. (Until 2026-12-19
+   --  it was asked as it is written, which is the name of the typedef: such a constant was left out where it is
+   --  'static', with a warning, and was otherwise imported in C++ by its name, which no object has, with none.)
+   --
    --  It is asked of a variable and of a static member of a class alike.
    --
    is
       use type C.int;
 
-      Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (the_swig_Type)));
+      Pad    : constant SwigType_Pointer := SwigType_typedef_resolve_all (the_swig_Type);     -- A copy.
       Unused :          SwigType_Pointer with Unreferenced;
    begin
       if SwigType_isArray (Pad) = 0
