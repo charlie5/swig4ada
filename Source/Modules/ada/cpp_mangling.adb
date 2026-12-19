@@ -244,6 +244,12 @@ is
          return "";
       end if;
 
+      if         Suffix = "E"
+        and then Natural (split (qualified_Name, "::").Length) = 1
+      then   -- A variable which is in no namespace and no class: an instance of a variable template, as any other is not mangled.
+         return "_Z" & mangled_Name (qualified_Name, Unused);
+      end if;
+
       return "_ZN" & mangled_Name (qualified_Name, Unused) & Suffix;
 
    exception

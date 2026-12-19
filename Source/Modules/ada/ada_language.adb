@@ -1243,11 +1243,12 @@ is
       type_Text     : constant String  := +DOH_Pointer (the_swig_Type);
 
       is_constant_Array : constant Boolean := is_an_Array_of_Constants (the_swig_Type, the_Node);
+      is_a_Volatile     : constant Boolean := is_Volatile (the_swig_Type);
 
       has_no_Symbol : constant Boolean :=         ada.Strings.fixed.Index (Storage, "static") /= 0
                                           or else (         Self.in_cpp_Mode
                                                    and then (is_Constant or is_constant_Array)
-                                                   and then not is_Volatile (the_swig_Type)
+                                                   and then not is_a_Volatile
                                                    and then ada.Strings.fixed.Index (Storage, "extern") = 0);
 
       --  A constant of C++17 which is 'inline' and not 'static' has a symbol after all ('inline const point origin = {0,
@@ -1340,7 +1341,11 @@ is
          --  which is 'static' in C ('static const int Size = 2;'; until 2026-11-26 it was left out). Any other constant
          --  of C has a symbol, and is imported.
          --
-         if        Self.in_cpp_Mode
+         --  So has one of C++ which is volatile and not 'static' ('const volatile int ticks = 5;'), and what is read of it
+         --  may change, so it is imported too. (Until 2026-12-19 a number, a character, a literal of an enumeration and a
+         --  text were given their value: Ada read what the header says, whatever the object held.)
+         --
+         if        (Self.in_cpp_Mode and then not is_a_Volatile)
            or else has_no_Symbol
          then
             if         is_Constant
@@ -1578,8 +1583,13 @@ is
                   new_Variable.link_Symbol := +plain_Name (the_Node);
                end if;
 
+            --  So is an instance of a variable template, in a namespace or not ('template <class T> T held;'), whose symbol
+            --  has its arguments. (Until 2026-12-19 one in no namespace was imported by the name which the core has for it,
+            --  'held<(int)>', which no object has.)
+            --
             elsif      not has_a_Value
-              and then ada.Strings.fixed.Index (full_Name, "::") /= 0
+              and then (        ada.Strings.fixed.Index (full_Name, "::") /= 0
+                        or else SwigType_istemplate (SwigType_Pointer (get_Attribute (the_Node, "name"))) /= 0)
             then
                new_Variable.link_Symbol := +cpp_Symbol (full_Name, Suffix => variable_Suffix (type_Text));
 
@@ -3728,8 +3738,14 @@ is
          use type C.int;
 
          the_swig_Type :          SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (the_swigType)));
-         is_Constant   : constant Boolean          :=         SwigType_isConst (the_swig_Type) /= 0
-                                                      or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0;
+
+         --  A member which is volatile ('static constexpr volatile int ticks = 5;') is read by its symbol, as a variable of
+         --  no class is (see 'globalVariableHandler'), so it is no constant here.
+         --
+         is_a_Volatile : constant Boolean          := is_Volatile (the_swig_Type);
+         is_Constant   : constant Boolean          :=         not is_a_Volatile
+                                                      and then (        SwigType_isConst (the_swig_Type) /= 0
+                                                                or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0);
          value_Text    : constant String           := Attribute (the_Node, "value");
          class_Name    : constant String           := +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name"));
 
@@ -3741,7 +3757,8 @@ is
          new_Variable  : constant c_Variable.view  := c_Variable.new_c_Variable (Name    => variable_Name,
                                                                                  of_Type => null);
 
-         is_constant_Array   : constant Boolean := is_an_Array_of_Constants (the_swig_Type, the_Node);     -- As it is written, with its qualifiers.
+         is_constant_Array   : constant Boolean :=          not is_a_Volatile
+                                                   and then is_an_Array_of_Constants (the_swig_Type, the_Node);     -- As it is written, with its qualifiers.
          by_its_own_Symbol   :          Boolean := False;                                                  -- The member is imported by the symbol which C++ gives it.
          is_a_standard_Array :          Boolean := False;                                        -- A 'std::array', which is bound as its array.
       begin
