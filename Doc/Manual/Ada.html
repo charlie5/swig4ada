@@ -747,9 +747,15 @@ unsigned; <tt>0xFFFFFFFF + 1</tt> is 0; <tt>1 &lt;&lt; 31</tt> is the least <tt>
 and <tt>(int) ((double) 7 / 2 * 2)</tt> is 7, as its division is real.
 What C does not evaluate is not worked out: the right of <tt>&amp;&amp;</tt> and
 <tt>||</tt> where the left decides, and the part of a conditional which is not taken.
-A name is sought in the scope of the constant which names it, and then in each scope
-which holds that one, so that two constants of one name in two namespaces are each known
-to their own.
+A name has the value of the declaration which C++ takes it for: it is sought in the scope
+of the constant which names it, in the base classes of that, and then in each scope which
+holds it, through a typedef, an alias of a namespace or a using declaration, so that two
+constants of one name in two namespaces are each known to their own. Where the value of that
+declaration is not known (one of an instance of a template which no <tt>%template</tt>
+names, say), the constant has its value from C++.
+A macro may name the members of a class by their names alone, for use within the class
+(<tt>#define BOTH (FIRST | SECOND)</tt>). It is a constant where one scope alone has each
+name, and none where several have it with other values.
 Both are of the one package in Ada, which has no namespaces, so each is named with its
 namespace: <tt>metric::unit</tt> and <tt>imperial::unit</tt> are <tt>metric_unit</tt> and
 <tt>imperial_unit</tt>, as are two variables of one name.
