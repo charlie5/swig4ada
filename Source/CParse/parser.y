@@ -3047,6 +3047,33 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
   return decl;
 }
 
+/* swig4ada: as upstream has it since 4.6.0. Whether the qualifiers after a declarator of the type 'type' are those of the
+   declared function ('int f (int) const;'). They are those of the last function type in 'type', which is another where the
+   declarator is a pointer to a member function ('static int (C::*const p) (int) const = &C::f;'), or a function which
+   returns one ('static int (C::*f ()) (int) const;'). */
+static int declarator_qualifiers_are_own(SwigType *type) {
+  List *elements = SwigType_split(type);
+  int functions = 0;
+  int own;
+  Iterator element;
+  for (element = First(elements); element.item; element = Next(element)) {
+    if (SwigType_isfunction(element.item))
+      functions++;
+  }
+  own = functions == 0 || (functions == 1 && SwigType_isfunction(Getitem(elements, 0)));
+  Delete(elements);
+  return own;
+}
+
+/* swig4ada: the type of a declarator with the qualifiers after it put where they belong. Those which are not the declared
+   function's are none of the declaration's: it is not refused for being 'static', and is for no rvalue alone. */
+static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualifier, SwigType **refqualifier) {
+  SwigType *qualified = *qualifier ? add_qualifier_to_declarator(type, *qualifier) : type;
+  if (!declarator_qualifiers_are_own(type))
+    *qualifier = *refqualifier = 0;
+  return qualified;
+}
+
 %}
 
 %union {
@@ -5107,8 +5134,7 @@ c_declaration   : c_decl {
 c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      String *decl = $declarator.type;
               $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier)
-	        decl = add_qualifier_to_declarator($declarator.type, $cpp_const.qualifier);
+	      decl = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
 	      Setattr($$,"type",$type);
 	      Setattr($$,"storage",$storage_class);
@@ -5207,8 +5233,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	   | storage_class type declarator cpp_const EQUAL error SEMI {
 	      String *decl = $declarator.type;
 	      $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier)
-	        decl = add_qualifier_to_declarator($declarator.type, $cpp_const.qualifier);
+	      decl = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
 	      Setattr($$, "type", $type);
 	      Setattr($$, "storage", $storage_class);
@@ -5258,7 +5283,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
            | storage_class idcolon AUTO declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
               Node *atom;
               $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
 	      Setattr($$,"type",$cpp_trailing_rettype);
 	      Setattr($$,"storage",$storage_class);
@@ -5321,7 +5346,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
               auto funcName(int x, int y) -> int; */
            | storage_class auto_type declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
               $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
 	      Setattr($$,"type",$cpp_trailing_rettype);
 	      Setattr($$,"storage",$storage_class);
@@ -5390,7 +5415,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 
               $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
 	      Setattr($$, "type", NewString("auto"));
 	      Setattr($$, "storage", $storage_class);
@@ -5437,7 +5462,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 
               $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
 	      Setattr($$, "type", NewString("auto"));
 	      Setattr($$, "storage", $storage_class);
@@ -5481,7 +5506,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	   // definition.
 	   | storage_class auto_type declarator cpp_const SEMI {
 	      $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
 	      Setattr($$, "type", NewString("auto"));
 	      Setattr($$, "storage", $storage_class);
@@ -5524,7 +5549,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	   | storage_class idcolon AUTO declarator cpp_const SEMI {
 	      Node *atom;
 	      $$ = new_node("cdecl");
-	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
+	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
 	      Setattr($$, "type", NewString("auto"));
 	      Setattr($$, "storage", $storage_class);
@@ -5598,7 +5623,7 @@ c_decl_tail    : SEMI {
 		 swig4ada_asm_name++;         /* swig4ada: and see 'cparse_asm_label'. */
 	       } declarator cpp_const initializer c_decl_tail[in] {
 		 $$ = new_node("cdecl");
-		 if ($cpp_const.qualifier) SwigType_push($declarator.type,$cpp_const.qualifier);
+		 $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 		 Setattr($$,"refqualifier",$cpp_const.refqualifier);
 		 Setattr($$,"name",$declarator.id);
 		 Setattr($$,"decl",$declarator.type);
