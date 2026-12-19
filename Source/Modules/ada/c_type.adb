@@ -1321,6 +1321,15 @@ is
 
 
 
+   function has_the_Value (Self : access Item;   the_Value : in gmp.discrete.Integer) return Boolean
+   is
+   begin
+      return        Self.is_open_Enum
+             or else (for some Each in 1 .. Natural (Length (Self.my.Literals)) => Element (Self.my.Literals, Each).Value = the_Value);
+   end has_the_Value;
+
+
+
    function contains_Literal (Self  : access Item;
                               Named : in     String) return Boolean
    is

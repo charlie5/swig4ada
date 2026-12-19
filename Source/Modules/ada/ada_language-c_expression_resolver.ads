@@ -38,6 +38,16 @@ is
    -- cast leaves a value as it is.
 
 
+   function c_Name_of (the_Standard : in c_Expressions.a_standard_Type) return String;
+   --
+   -- The standard type as C names it.
+
+   function underlying_Type_of (the_Enumeration : in c_Type.view) return c_Expressions.a_standard_Type;
+   --
+   -- The type of C, of the size and the sign of the enumeration, which holds its values: that by which the wrapper
+   -- defines a value of it.
+
+
    function Value_of (Self : access Item;   the_Expression : in String) return c_Expressions.a_Value;
    --
    -- The value of the expression, of the type which C gives it. A name is sought from the scope of the declaration

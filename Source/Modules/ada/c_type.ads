@@ -289,6 +289,9 @@ is
    --  say, or depends on a parameter of a template). Such an enumeration is no enumeration type of Ada, whose values
    --  the spec must state: it is an integer type, and each literal a constant of it.
    function  contains_Literal             (Self : access Item;   Named        : in String)            return Boolean;
+   function  has_the_Value                (Self : access Item;   the_Value    : in gmp.discrete.Integer) return Boolean;
+   --
+   --  Whether the type of Ada has the value: that of a literal, or any, of an enumeration which is an integer type.
 
    procedure add_transformed_Literal      (Self : access Item;   literal_Name : in unbounded_String);
    function  contains_transformed_Literal (Self : access Item;   Named        : in unbounded_String)  return Boolean;

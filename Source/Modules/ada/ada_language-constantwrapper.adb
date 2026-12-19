@@ -46,34 +46,6 @@ is
 
 
 
-   function c_Name_of (the_Standard : in c_Expressions.a_standard_Type) return String
-   --
-   --  The standard type as C names it.
-   --
-   is
-      use c_Expressions;
-   begin
-      return (case the_Standard
-              is
-                 when a_bool                => "bool",
-                 when a_char                => "char",
-                 when a_signed_char         => "signed char",
-                 when an_unsigned_char      => "unsigned char",
-                 when a_short               => "short",
-                 when an_unsigned_short     => "unsigned short",
-                 when an_int                => "int",
-                 when an_unsigned_int       => "unsigned int",
-                 when a_long                => "long",
-                 when an_unsigned_long      => "unsigned long",
-                 when a_long_long           => "long long",
-                 when an_unsigned_long_long => "unsigned long long",
-                 when a_float               => "float",
-                 when a_double              => "double",
-                 when a_long_double         => "long double");
-   end c_Name_of;
-
-
-
    function model_Type_of (the_Standard : in c_Expressions.a_standard_Type) return c_Type.view
    --
    --  The type of the C model which the standard type is, or null.
@@ -590,6 +562,9 @@ is
    procedure make_Real        (value_Text : in out unbounded_String);
 
 
+   is_of_no_Literal : Boolean := False;     -- The value is worked out, is of an enumeration, and is none which the type of Ada has.
+
+
    function is_a_real_Literal (the_Text : in String) return Boolean
    --
    --  Whether the number is written as Ada writes a real one, with a digit on each side of its point: a whole number
@@ -640,6 +615,10 @@ is
    --  'int'; until 2026-11-28 it kept the type of the core where that held the value), but where the core takes it
    --  for an 'int', which Ada declares as a number of no type, and where it is a character alone.
    --
+   --  The value of a constant of an enumeration is a number of the type which holds the enumeration, as C++ converts it
+   --  ('(Hue) 3.7' is 3). One which no literal has is no value of the type of Ada ('is_of_no_Literal'): the wrapper is
+   --  to define it.
+   --
    is
       use c_Expressions;
 
@@ -681,7 +660,14 @@ is
          end;
       end if;
 
-      if is_Integer (the_Value)
+      if the_Type.is_an_Enumeration
+      then
+         the_Value        := converted (as_Given, underlying_Type_of (the_Base));
+         is_of_no_Literal := not the_Base.has_the_Value (the_Value.Whole);
+         value_Text       := +Image (the_Value);
+         the_Kind         := c_Variable.a_Number;
+
+      elsif is_Integer (the_Value)
       then
          value_Text := as_written_in_Ada (value_Text, the_Value.Whole);
       else
@@ -719,6 +705,93 @@ is
 
 
 
+   procedure define_in_the_Wrapper (its_Type  : in c_Expressions.a_standard_Type;
+                                    the_Value : in String;
+                                    by_Macro  : in Boolean)
+   --
+   --  Has the wrapper define a constant of the type and the value, as an object of C linkage, which Ada imports. The
+   --  wrapper is given the standard type by its name, so that its object is of the type which the spec declares,
+   --  whatever else the expression were; one of an enumeration is a number of its size. 'by_Macro' says that the wrapper
+   --  is to name the macro which the constant is made from, where it knows it.
+   --
+   is
+      use type swig_Module.swig_Module_view;
+
+      the_Symbol : constant unbounded_String := wrapper_Symbol (Self, "ada_constant_" & to_String (the_Name));
+      the_Macro  : constant String           := Attribute (the_Node, "name");
+      is_a_Name  : constant Boolean          :=          the_Macro /= ""
+                                                and then (for all Each of the_Macro => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
+      Opening    : constant String           :=   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
+                                                & "const " & c_Name_of (its_Type) & " " & to_String (the_Symbol) & " = "
+                                                & (if the_Type.is_an_Enumeration then "(" & c_Name_of (its_Type) & ") " else "");
+      Closing    : constant String           := (if Self.in_cpp_Mode then "; }" else ";");
+   begin
+      if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+      then
+         if by_Macro and is_a_Name
+         then
+            print_to (DOH_Pointer (Self.f_Ada),   "#ifdef " & the_Macro             & NL
+                                                & Opening & the_Macro & Closing     & NL
+                                                & "#else"                           & NL
+                                                & Opening & the_Value & Closing     & NL
+                                                & "#endif"                          & NL & NL);
+         else
+            print_to (DOH_Pointer (Self.f_Ada),   Opening & the_Value & Closing     & NL & NL);
+         end if;
+      end if;
+
+      new_c_Constant.link_Symbol  := the_Symbol;
+      new_c_Constant.from_Wrapper := True;
+   end define_in_the_Wrapper;
+
+
+
+   function is_a_Literal_of_the_Wrapper return Boolean
+   --
+   --  True where the value names a literal of an enumeration whose value the compiler alone knows ('%constant Marks first
+   --  = One;', of 'enum Marks { One = twice (3) };'). The wrapper has a constant of each such literal, and this one is
+   --  imported as that. (Until 2026-12-20 the name was written as the value, which Ada knew only where the literal was
+   --  declared in the package of the constant: 'ns::One' was written as it is, and the spec did not compile.)
+   --
+   is
+      the_Text : constant String  := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+      Colons   : constant Natural := ada.Strings.fixed.Index (the_Text, "::", Going => ada.Strings.Backward);
+   begin
+      if        not the_Type.is_an_Enumeration
+        or else not (for all Each of the_Text => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | ':')
+      then
+         return False;
+      end if;
+
+      declare
+         Declared    : constant Node_Pointer     := Declaration_of (Self, the_Text);
+         the_Literal : constant unbounded_String := (if Declared = null then +the_Text ((if Colons = 0 then the_Text'First else Colons + 2) .. the_Text'Last)
+                                                                        else literal_Name (Declared));     -- Which the interface file may have given it.
+      begin
+         if         Declared /= null
+           and then Attribute (Declared, "nodeType") /= "enumitem"
+         then
+            return False;
+         end if;
+
+         for Each of the_Base.Literals
+         loop
+            if         Each.Name = the_Literal
+              and then not Each.is_Known
+              and then Each.Symbol /= ""
+            then
+               new_c_Constant.link_Symbol  := Each.Symbol;
+               new_c_Constant.from_Wrapper := True;
+               return True;
+            end if;
+         end loop;
+      end;
+
+      return False;
+   end is_a_Literal_of_the_Wrapper;
+
+
+
    function is_given_by_the_Wrapper return Boolean
    --
    --  True where the value is not worked out for the size of a class alone ('#define SIZE_OF_POINT sizeof (struct
@@ -729,14 +802,12 @@ is
    --
    --  The constant is of the type which C gives the expression, which the evaluator works out with each such size
    --  stood in for, as that type does not depend on a size ('Type_less_its_Sizes'). One which is declared with a
-   --  type of numbers is of that type. The wrapper is given the standard type by its name, so that its object is of
-   --  the type which the spec declares, whatever else the expression were.
+   --  type of numbers, or with an enumeration, is of that type.
    --
    --  The wrapper names the macro where it knows it, and otherwise writes the value, as the core holds it.
    --
    is
       use c_Expressions;
-      use type swig_Module.swig_Module_view;
 
       the_Text       : constant String         := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
       the_Meaning    : constant a_type_Meaning := Type_less_its_Sizes (Self, the_Text);
@@ -768,39 +839,44 @@ is
       then
          in_the_Wrapper := the_Declared.its_Type;
 
+      elsif the_Type.is_an_Enumeration
+      then
+         in_the_Wrapper := underlying_Type_of (the_Base);
+
       else
          return False;
       end if;
 
-      declare
-         the_Symbol : constant unbounded_String := wrapper_Symbol (Self, "ada_constant_" & to_String (the_Name));
-         the_Macro  : constant String           := Attribute (the_Node, "name");
-         is_a_Name  : constant Boolean          :=          the_Macro /= ""
-                                                   and then (for all Each of the_Macro => Each in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_');
-         Opening    : constant String           :=   (if Self.in_cpp_Mode then "extern ""C"" { extern " else "")     -- 'extern', as a constant of C++ has no linkage else.
-                                                   & "const " & c_Name_of (in_the_Wrapper) & " " & to_String (the_Symbol) & " = ";
-         Closing    : constant String           := (if Self.in_cpp_Mode then "; }" else ";");
-      begin
-         if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
-         then
-            if is_a_Name
-            then
-               print_to (DOH_Pointer (Self.f_Ada),   "#ifdef " & the_Macro             & NL
-                                                   & Opening & the_Macro & Closing     & NL
-                                                   & "#else"                           & NL
-                                                   & Opening & the_Text  & Closing     & NL
-                                                   & "#endif"                          & NL & NL);
-            else
-               print_to (DOH_Pointer (Self.f_Ada),   Opening & the_Text & Closing      & NL & NL);
-            end if;
-         end if;
-
-         new_c_Constant.link_Symbol  := the_Symbol;
-         new_c_Constant.from_Wrapper := True;
-      end;
-
+      define_in_the_Wrapper (in_the_Wrapper, (if the_Type.is_an_Enumeration then "(" & the_Text & ")" else the_Text), by_Macro => True);
       return True;
    end is_given_by_the_Wrapper;
+
+
+
+   function is_evaluated_by_the_Wrapper return Boolean
+   --
+   --  True where the constant is one of an enumeration which a directive of an interface to C++ makes, and whose value is
+   --  not worked out ('%constant Hue first = the_first_Hue ();', or the name of a variable): the value is an expression of
+   --  C++, which the wrapper evaluates as the program starts. It names what the outermost scope knows, so a constant of a
+   --  namespace or of a class is none, and nor is one of C, whose initial value must be a constant. (Until 2026-12-20 the
+   --  expression was written into the spec as it is.)
+   --
+   is
+   begin
+      if        not the_Type.is_an_Enumeration
+        or else not Self.in_cpp_Mode
+        or else is_a_named_Define
+        or else get_Attribute (the_Node, "typefromvalue") /= null
+        or else current_Scope (Self) /= ""
+      then
+         return False;
+      end if;
+
+      define_in_the_Wrapper (underlying_Type_of (the_Base),
+                             the_Value => "(" & ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both) & ")",
+                             by_Macro  => False);
+      return True;
+   end is_evaluated_by_the_Wrapper;
 
 
 
@@ -1307,7 +1383,8 @@ begin
          if         is_a_Character_alone
            and then (        the_Type.is_an_Integer
                      or else the_Type.is_a_Truth
-                     or else the_Type.is_a_Real)
+                     or else the_Type.is_a_Real
+                     or else the_Type.is_an_Enumeration)
          then
             value_Text := +ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
          end if;
@@ -1331,13 +1408,29 @@ begin
            and then not the_Type.is_a_Character            -- A character is given as it is written, or by its position.
            and then is_worked_Out (value_Text)
          then
-            null;     -- The value is as Ada writes it.
+            if is_of_no_Literal     -- Otherwise the value is as Ada writes it.
+            then
+               --  Ada refuses it, so the constant is imported, as a constant variable of such a value is. (Until
+               --  2026-12-20 it was written as ''Enum_Val (3)', and the spec did not compile.)
+               --
+               define_in_the_Wrapper (underlying_Type_of (the_Base),
+                                      the_Value => "(" & to_String (value_Text)
+                                                 & (if c_Expressions."=" (underlying_Type_of (the_Base), c_Expressions.an_unsigned_long_long) then "ULL" else "") & ")",
+                                      by_Macro  => False);
+               value_Text := null_unbounded_String;
+            end if;
 
          elsif      is_Numeric
            and then not the_Type.is_a_Character
-           and then is_given_by_the_Wrapper
+           and then (        is_given_by_the_Wrapper
+                     or else is_a_Literal_of_the_Wrapper
+                     or else is_evaluated_by_the_Wrapper)
          then
             value_Text := null_unbounded_String;     -- It has no value which Ada states: the constant is imported.
+
+         elsif the_Type.is_an_Enumeration
+         then   -- As a number which is not worked out is left out (below). (Until 2026-12-20 it was written as it is, and the spec did not compile.)
+            return left_Out ("its value (" & to_String (value_Text) & ") is not one which Ada can state");
 
          elsif is_Numeric
          then   -- The value is given as it is written, where that can be made an expression of Ada.

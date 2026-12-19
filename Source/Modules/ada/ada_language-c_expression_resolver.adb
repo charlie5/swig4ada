@@ -525,6 +525,45 @@ is
 
 
 
+   function c_Name_of (the_Standard : in c_Expressions.a_standard_Type) return String
+   is
+      use c_Expressions;
+   begin
+      return (case the_Standard
+              is
+                 when a_bool                => "bool",
+                 when a_char                => "char",
+                 when a_signed_char         => "signed char",
+                 when an_unsigned_char      => "unsigned char",
+                 when a_short               => "short",
+                 when an_unsigned_short     => "unsigned short",
+                 when an_int                => "int",
+                 when an_unsigned_int       => "unsigned int",
+                 when a_long                => "long",
+                 when an_unsigned_long      => "unsigned long",
+                 when a_long_long           => "long long",
+                 when an_unsigned_long_long => "unsigned long long",
+                 when a_float               => "float",
+                 when a_double              => "double",
+                 when a_long_double         => "long double");
+   end c_Name_of;
+
+
+   function underlying_Type_of (the_Enumeration : in c_Type.view) return c_Expressions.a_standard_Type
+   is
+      use c_Expressions;
+
+      is_Unsigned : constant Boolean := the_Enumeration.enum_is_Unsigned;
+   begin
+      return (case the_Enumeration.enum_Size
+              is
+                 when 8      => (if is_Unsigned then an_unsigned_char      else a_signed_char),
+                 when 16     => (if is_Unsigned then an_unsigned_short     else a_short),
+                 when 64     => (if is_Unsigned then an_unsigned_long_long else a_long_long),
+                 when others => (if is_Unsigned then an_unsigned_int       else an_int));
+   end underlying_Type_of;
+
+
    function Type_less_its_Sizes (Self : access Item;   the_Expression : in String) return c_Expressions.a_type_Meaning
    is
       use c_Expressions;

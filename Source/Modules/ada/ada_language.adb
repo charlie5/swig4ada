@@ -2598,13 +2598,7 @@ is
                the_Symbol : constant unbounded_String
                  := (if is_Public then wrapper_Symbol (Self, "ada_literal_" & Attribute (the_Node, "value"))
                                   else null_unbounded_String);
-               its_Type   : constant String
-                 := (case Self.current_c_Enum.enum_Size
-                     is
-                        when 8      => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned char"      else "signed char"),
-                        when 16     => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned short"     else "short"),
-                        when 64     => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned long long" else "long long"),
-                        when others => (if Self.current_c_Enum.enum_is_Unsigned then "unsigned int"       else "int"));
+               its_Type   : constant String := c_Name_of (underlying_Type_of (c_Type.view (Self.current_c_Enum)));
             begin
                if         is_Public
                  and then Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
@@ -9425,17 +9419,20 @@ is
 
       if not is_Found
       then
-         the_Value := +Image (integer_Value_of (Self, value_Text));
+         declare
+            its_Number : constant gmp.discrete.Integer := integer_Value_of (Self, value_Text);
+         begin
+            --  A number which no literal of the enumeration has is no value of the Ada type ('Mode g = Mode (0)', where
+            --  no literal is 0: until 2026-11-27 it was given as ''Enum_Val (0)', which raises when it is used). It is
+            --  one of an enumeration which is bound as an integer type.
+            --
+            if not of_Type.has_the_Value (its_Number)
+            then
+               return "";
+            end if;
 
-         --  A number which no literal of the enumeration has is no value of the Ada type ('Mode g = Mode (0)', where
-         --  no literal is 0: until 2026-11-27 it was given as ''Enum_Val (0)', which raises when it is used). It is
-         --  one of an enumeration which is bound as an integer type.
-         --
-         if         not of_Type.is_open_Enum
-           and then not (for some Each of of_Type.Literals => Image (Each.Value) = to_String (the_Value))
-         then
-            return "";
-         end if;
+            the_Value := +Image (its_Number);
+         end;
       end if;
 
       --  The number is given in digits, with its sign where it is below zero ('enum Level { Low = -1, ... }'; until
