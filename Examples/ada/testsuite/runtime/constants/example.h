@@ -1158,3 +1158,51 @@ inline int iv_sum (int which)
 
 inline const void *iv_place (int which)     { return which == 0 ? (const void *) &iv_origin : which == 1 ? (const void *) iv_corners : (const void *) &iv_tally; }
 inline int         iv_tallied ()            { return iv_tally; }
+
+
+/* The braces of an 'extern "C"' make no constant within them 'extern': it has no symbol in C++, as it has none outside
+   them. (Until 2026-12-19 each but a number and a 'static' one was imported by its name, which no object has, with no
+   warning: a program which read one did not link.) */
+
+extern "C"
+{
+  struct Xc_point { int x; int y; };
+  typedef const int Xc_pair [2];
+
+  const int             xc_sizes [2]  = {1, 2};
+  constexpr int         xc_steps [3]  = {3, 4, 5};
+  constexpr int         xc_limit      = 6;
+  const char            xc_name []    = "abc";
+  Xc_pair               xc_ends       = {7, 8};
+  const int             xc_next       = iv_next (8);          /* Which has its value from the wrapper. */
+  const Xc_point        xc_origin     = {10, 11};             /* Which is left out, with a warning which the case expects. */
+  const volatile int    xc_ticks [2]  = {12, 13};             /* Which has a symbol, being volatile, */
+  extern const Xc_point xc_far;                               /* as has one which is 'extern', */
+  extern const int      xc_fars [2];
+  int                   xc_tally      = 16;                   /* and a variable. */
+}
+
+extern "C" const Xc_point xc_alone = {17, 18};                /* This is 'extern'. */
+
+#ifndef SWIG
+extern "C" { const Xc_point xc_far = {14, 15};   const int xc_fars [2] = {19, 20}; }
+#endif
+
+inline int xc_item (int which, int at)
+{
+  switch (which)
+  {
+    case 0:  return xc_sizes [at];
+    case 1:  return xc_steps [at];
+    case 2:  return xc_limit;
+    case 3:  return xc_name  [at];
+    case 4:  return xc_ends  [at];
+    case 5:  return xc_next;
+    case 6:  return xc_ticks [at];
+    case 7:  return at == 0 ? xc_far.x   : xc_far.y;
+    case 8:  return xc_fars  [at];
+    case 9:  return xc_tally;
+    case 10: return at == 0 ? xc_alone.x : xc_alone.y;
+    default: return at == 0 ? xc_origin.x : xc_origin.y;
+  }
+}

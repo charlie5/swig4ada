@@ -15,6 +15,7 @@ with
      constants.Ce_holder,
      constants.Iv_point,
      constants.Iv_counter,
+     constants.Xc_point,
      constants.Pointers,
 
      Seers,
@@ -943,6 +944,31 @@ begin
       check (iv_next (1) = 2 and iv_sum (9) = 1920 and iv_sum (10) = 2122,
                                                                       "what follows an 'inline' function is not taken for 'inline'");
    end constants_which_are_inline;
+
+   constants_in_the_Braces_of_an_extern_C :
+   begin
+      --  The braces of an 'extern "C"' give a constant no symbol. (Until 2026-12-19 the first five of these were imported
+      --  by names which no object has, so that this did not link.)
+      --
+      check (    (for all i in xc_sizes'Range => xc_sizes (i) = xc_item (0, int (i)))
+             and (for all i in xc_ends 'Range => xc_ends  (i) = xc_item (4, int (i))),
+                                                                      "an array of constants in the braces of an 'extern ""C""' has its value, and one of a typedef");
+      check (    (for all i in xc_steps'Range => xc_steps (i) = xc_item (1, int (i)))
+             and xc_limit = xc_item (2, 0),                           "and so has what is 'constexpr' there");
+      check (    xc_name'Length = 4
+             and (for all i in xc_name'Range => char'Pos (xc_name (i)) = xc_item (3, int (i))),
+                                                                      "and a text");
+      check (xc_next = 9 and xc_next = xc_item (5, 0),                "and a number which the wrapper gives");
+      check (    (for all i in xc_ticks'Range => xc_ticks (i) = xc_item (6, int (i)))
+             and xc_far.x = xc_item (7, 0) and xc_far.y = xc_item (7, 1)
+             and (for all i in xc_fars 'Range => xc_fars (i) = xc_item (8, int (i))),
+                                                                      "one which is volatile, or 'extern' itself, is read by its symbol");
+      xc_tally := xc_tally + 1;
+      check (    xc_item (9, 0) = 17
+             and xc_alone.x = xc_item (10, 0) and xc_alone.y = xc_item (10, 1),
+                                                                      "and so are a variable, and a constant which is 'extern ""C""' with no braces");
+      check (xc_item (11, 0) = 10 and xc_item (11, 1) = 11,           "and a structure, which is left out, is one of the header alone");
+   end constants_in_the_Braces_of_an_extern_C;
 
    finish;
 end Tester;

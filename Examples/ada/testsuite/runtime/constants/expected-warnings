@@ -3,3 +3,4 @@ example.h:724: Warning 207: previous definition of 'AGAIN_PLAIN'.
 example.h:973: Warning 861: Unable to bind the constant 'A_WIDE_EDGE', as its value (L'\\U80000000') is not one which Ada can state.
 example.h:1142: Warning 861: Unable to bind the variable 'iv_after', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
 example.h:1150: Warning 861: Unable to bind the variable 'iv_last', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
+example.h:1178: Warning 861: Unable to bind the variable 'xc_origin', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
