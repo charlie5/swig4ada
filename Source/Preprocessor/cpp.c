@@ -543,6 +543,8 @@ Hash *Preprocessor_define(const_String_or_char_ptr _str, int swigmacro) {
 
   if (!swigmacro) {
     Replace(macrovalue, "\\\n", " ", DOH_REPLACE_NOQUOTE);
+    while (isspace((unsigned char)*Char(macrovalue)))     /* swig4ada: the value of one may begin on the next line. */
+      Delslice(macrovalue, 0, 1);
   }
 
   /* Look for special # substitutions.   We only consider # that appears
@@ -1112,6 +1114,7 @@ static int lines_to_make_up(String *e, int lines) {
    (Upstream keeps a line end, and the string which was made of 'STR (a\n b)' was two lines long.) */
 static String *on_one_line(String *arg) {
   String *text = NewStringEmpty();
+  String *literal = NewStringEmpty();
   Seek(arg, 0, SEEK_SET);
   for (;;) {
     int c = Getc(arg);
@@ -1124,10 +1127,21 @@ static String *on_one_line(String *arg) {
       if (c == EOF)
         break;
     }
-    Putc(c, text);
-    if (c == '"' || (c == '\'' && !ends_in_a_digit_separator(text, arg)))
-      skip_tochar(arg, c, text);
+    if (c == '"' || (c == '\'' && !ends_in_a_digit_separator(text, arg))) {
+      /* A quote and a backslash of a literal have a backslash ahead of each ('STR ("a")' is '"\"a\""'), which upstream leaves out. */
+      char *each;
+      Clear(literal);
+      Putc(c, literal);
+      skip_tochar(arg, c, literal);
+      for (each = Char(literal); *each; each++) {
+        if (*each == '"' || *each == '\\')
+          Putc('\\', text);
+        Putc(*each, text);
+      }
+    } else
+      Putc(c, text);
   }
+  Delete(literal);
   return text;
 }
 
