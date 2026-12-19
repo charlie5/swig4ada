@@ -781,5 +781,32 @@ begin
                                                                             "so is one whose value names a constant that is one");
    end Pointers_which_the_Interface_makes;
 
+
+   null_Pointers_of_the_Header :
+   declare
+      use type system.Address,
+               interfaces.C.int,
+               interfaces.C.Strings.chars_ptr,
+               swig.pointers.int_Pointer,
+               typed_constants.Kept_mark.Pointer;
+
+      package C_Strings renames interfaces.C.Strings;
+
+      Yes : constant swig.bool := swig.bool'Val (1);
+   begin
+      check (null_text = C_Strings.Null_Ptr and null_constexpr = C_Strings.Null_Ptr,
+                                                                            "a constant text of the header which is null is 'Null_Ptr'");
+      check (null_cast = C_Strings.Null_Ptr and null_static = C_Strings.Null_Ptr, "so is one whose null is cast");
+      check (null_as_well = C_Strings.Null_Ptr,                             "one whose value names another");
+      check (null_label = C_Strings.Null_Ptr,                               "one of a typedef");
+      check (null_inline = C_Strings.Null_Ptr and null_within = C_Strings.Null_Ptr, "one which is 'inline', and one of a namespace");
+      check (is_a_null_text (null_text) = Yes,                              "and C++ has it as null");
+      check (null_number = null and null_number_2 = null and null_mark = null, "a pointer to a number or to a class is null, where that is cast or named");
+      check (null_place = system.null_Address,                              "and one which is an address in Ada");
+      check (null_which = null_as_compiled (0) and null_size = null_as_compiled (1), "what is worked out of such a constant is as the compiler has it");
+      check (Of_null'Enum_Rep (null_eight) = null_as_compiled (2) and Of_null'Enum_Rep (null_next) = null_as_compiled (3),
+                                                                            "and so are the literals of an enumeration");
+   end null_Pointers_of_the_Header;
+
    finish;
 end Tester;

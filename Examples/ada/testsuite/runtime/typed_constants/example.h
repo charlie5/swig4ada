@@ -867,3 +867,28 @@ inline const char*   the_kept_label = "kept";
 inline Kept_mark*    the_kept_one  ()                      { return &the_kept_mark; }
 inline int           mark_of       (const Kept_mark* m)    { return m ? m->mark : -1; }
 inline bool          is_the_end    (const void* p)         { return p == (const void*) -1; }
+
+
+/* Constant pointers of the header which are null, however that is written, and constants whose values are worked out of one. (Until
+   2026-12-20 each to a 'char', and each whose null is cast or names another, was left out with a warning.) */
+
+const char* const             null_text      = nullptr;
+const char* const             null_cast      = (const char*) 0;
+char* const                   null_static    = static_cast<char*> (nullptr);
+const char* const             null_as_well   = null_text;
+const label_t                 null_label     = 0;
+constexpr const char*         null_constexpr = nullptr;
+inline constexpr const char*  null_inline    = nullptr;
+const int* const              null_number    = (int*) 0;
+const int* const              null_number_2  = null_number;
+void* const                   null_place     = (void*) 0L;
+const Kept_mark* const        null_mark      = static_cast<const Kept_mark*> (0);
+
+namespace murk { const char* const null_within = nullptr; }
+
+const int                     null_which     = null_text ? 1 : 2;
+const int                     null_size      = sizeof (null_text);
+enum Of_null { null_eight = sizeof (null_text), null_next };
+
+inline bool   is_a_null_text     (const char* t)    { return t == nullptr; }
+inline int    null_as_compiled   (int which)        { return which == 0 ? null_which : which == 1 ? null_size : which == 2 ? (int) null_eight : (int) null_next; }

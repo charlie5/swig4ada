@@ -2695,5 +2695,21 @@ begin
    end Pointers_which_the_Interface_makes;
 
 
+   null_Pointers_of_the_Header :
+   declare
+      use type interfaces.C.int,
+               interfaces.C.Strings.chars_ptr,
+               swig.pointers.int_Pointer;
+   begin
+      check (    c_library.no_late_name  = interfaces.C.Strings.Null_Ptr
+             and c_library.no_late_cast  = interfaces.C.Strings.Null_Ptr
+             and c_library.Binding.no_late_label = interfaces.C.Strings.Null_Ptr,
+                                                                     "a constant text of the header which is null is 'Null_Ptr'");
+      check (c_library.Binding.is_no_name (c_library.no_late_name) = 1,
+                                                                     "and C has it as null");
+      check (c_library.no_late_number = null,                        "so is a pointer to a number whose null is cast");
+   end null_Pointers_of_the_Header;
+
+
    finish;
 end Tester;

@@ -2284,3 +2284,16 @@ static int size_of_a_keeper (void)         { return (int) sizeof (struct keeper)
 static int is_the_last_of_them (const void *p)      { return p == (const void *) -1; }
 static int is_no_keeper (const struct keeper *k)    { return k == 0; }
 static const char *a_late_name = "late";
+
+
+/* Constant pointers which are null and have no symbol, being 'static'. (Until 2026-12-20 each to a 'char', and each whose null is cast,
+   was left out with a warning.) */
+
+typedef const char *late_text_t;
+
+static const char *const   no_late_name    = NULL;
+static const char *const   no_late_cast    = (void *) 0;
+static const late_text_t   no_late_label   = 0;
+static const int *const    no_late_number  = (const int *) 0;
+
+static int is_no_name (const char *name)            { return name == 0; }
