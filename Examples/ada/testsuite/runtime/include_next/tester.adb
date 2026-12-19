@@ -42,6 +42,8 @@ begin
       check (    Numbers'Enum_Rep (APPLE_NUMBER) = 3
              and Numbers'Enum_Rep (PEAR_NUMBER)  = 5
              and Numbers'Enum_Rep (LAST_NUMBER)  = 6,          "a list which is included within an enumeration gives its literals");
+      check (    Again'Enum_Rep (PEAR_AGAIN) = 15
+             and Again'Enum_Rep (LAST_AGAIN) = 16,             "and so it does where a comment ahead of it names a namespace");
       check (the_Holder.after = 4,                             "within a structure, its members");
       check (APPLE_times (2) = 6 and PEAR_times (2) = 10,      "and by itself, functions: it is read each time");
       check (number_table = (3, 5, 0),                         "within the value of an array, its elements");

@@ -34,6 +34,9 @@ begin
       check (         doubled_is (fixed 'Address,  fixed 'Size / 8) = 0
              and then doubled_is (partly'Address,  partly'Size / 8) = 0,            "and is told from one of other elements, or of another length");
       check (partly_is       (partly      'Address,  partly      'Size / 8) /= 0,   "one with fewer elements than the array has, the others of which are zero");
+      check (with_no_equals_is (with_no_equals'Address, with_no_equals'Size / 8) /= 0
+             and with_no_equals = [30, 40],                                                 "one which is written with no equals sign");
+      check (with_one_pair_is  (with_one_pair 'Address, with_one_pair 'Size / 8) /= 0,   "and with one pair of braces");
       check (partly = [10, 0, 0],                                                   "as Ada has them");
       check (empty_within_is (empty_within'Address,  empty_within'Size / 8) /= 0,   "one whose array has empty braces");
       check (empty_is        (empty       'Address,  empty       'Size / 8) /= 0,   "and one whose structure has");

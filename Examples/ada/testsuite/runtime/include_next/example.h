@@ -68,3 +68,14 @@ static const int on_lines  [2][2] =
 static const char with_marks [] = {
 	'/', '*', '"',
 	'\'', '\\', '\t' };
+
+
+/* And one after a comment which names a namespace, whose braces would be no body. */
+
+#define NAMED(name, number)   name ## _AGAIN = number + 10,
+enum Again     // namespace of none
+{
+#include <numbers.def>
+   LAST_AGAIN
+};
+#undef NAMED

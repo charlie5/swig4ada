@@ -11,6 +11,12 @@ with
      parser_forms_5.Grams_3,
      parser_forms_5.Cup_int,
      parser_forms_5.Counts,
+     parser_forms_5.Uses_literals,
+     parser_forms_5.Braced,
+     parser_forms_5.Defined_then,
+     parser_forms_5.Settled,
+     parser_forms_5.Pair_of,
+     parser_forms_5.Has_aliases,
      parser_forms_5.p_f_int_ret_p_int,
 
      swig.Pointers,
@@ -175,6 +181,71 @@ begin
 
 
    check (after_the_shift (3) = 4,                           "what follows a '>>' within a 'decltype' is bound");
+
+   Literals_of_the_program :
+   declare
+      the_Use : aliased Uses_literals.Item := Uses_literals.construct;
+   begin
+      the_Use.after := 8;
+      check (length_of_four = 4 and length_of_both = 5 and after_an_a = 98,                   "constants which are literals of the program's own");
+      check (half_of_3 = 1.5,                                                                 "and one of a real number");
+      check (held_in_a_tag = 12 and twice_a_tag = 32,                                         "and a member of one, and a function of one");
+      check (C.int (THREE_LONG) = 3 and C.int (FOUR_LONG) = 4,                                "and literals of an enumeration");
+      check (one_beyond = 6 and one_beyond (1) = 2,                                           "and a default argument");
+      check (the_Use.held = 2 and Uses_literals.count = 4 and after_the_literals (the_Use'unchecked_Access) = 8,
+                                                                                              "and the members of a class");
+   end Literals_of_the_program;
+
+
+   Values_in_braces :
+   declare
+      use type C.char;
+      the_Braced : aliased Braced.Item := Braced.construct;
+   begin
+      check (sizes_in_braces (0) = 1 and sizes_in_braces (2) = 3 and sizes_in_braces'Length = 3,   "an array with its value in braces alone");
+      check (two_in_braces (1) = 5 and rows_in_braces (1, 0) = 3,                                  "and one with a length, and one of two dimensions");
+      check (letters_in_braces (1) = 'b' and letters_in_braces'Length = 2,                         "and one of characters");
+      check (one_in_braces = 7 and real_in_braces = 1.5 and none_in_braces = 0,                    "and a number");
+      check (first_in_braces = 11 and second_in_braces (1) = 13 and third_in_braces = 14,          "and three which one declaration declares");
+      check (Braced.in_class (2) = 8 and Braced.alone = 9,                                         "and static members");
+      check (after_the_braces (the_Braced'unchecked_Access) = 123,                                 "and members of each object");
+   end Values_in_braces;
+
+
+   After_a_closing_brace :
+   declare
+      the_First : aliased Defined_then.Item;
+   begin
+      the_First.a := 5;
+      check (held_by (the_First'unchecked_Access) = 6,       "a typedef whose keyword follows the definition");
+   end After_a_closing_brace;
+
+
+   check (after_the_comparisons (3) = 7,                     "what follows a '>=' within the arguments of a template is bound");
+   check (ready_at_once = 5 and Settled.same (Settled.construct) = 1,   "a class of which the compiler alone calls a part");
+
+   Aliases_of_what_they_define :
+   declare
+      the_Pair : aliased Pair_of.Item;
+      the_Has  : aliased Has_aliases.Item;
+   begin
+      the_Pair.first    := 3;
+      the_Pair.second   := 4;
+      the_Has.slot.low  := 1;
+      the_Has.slot.high := 2;
+      the_Has.after     := 3;
+      check (sum_of (the_Pair'unchecked_Access) = 7,         "an alias of a structure which it defines");
+      check (chosen (CHOICE_B) = 5,                          "and of an enumeration");
+      check (after_aliases (the_Has'unchecked_Access) = 123, "and one within a class");
+   end Aliases_of_what_they_define;
+
+   check (told_by_it = 13,                                   "a constant object of a class with no name and a base");
+   check (after_the_namespaces = 8,                          "what follows a namespace which is not shown");
+
+
+   check (sum_of_spans = 108,                                "constants of a structure, directly after the body of a function");
+   check (after_the_packs = 9 and after_the_lambda = 10,     "a class of a template with a pack, defined outside it");
+
 
    Checks.finish;
 end Tester;

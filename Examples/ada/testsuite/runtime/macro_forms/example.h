@@ -192,3 +192,45 @@ inline unsigned long size_as_compiled (int which)
    const unsigned long sizes [] = {SIZE_OF_TABLE, ROWS_OF_TABLE, SIZE_OF_LONG, SIZE_OF_SIZE, SIZE_OF_TEXT, SIZES_OF_INT, SIZE_OF_POINTS, SIZES_OF_POINT};
    return sizes [which];
 }
+
+
+/* The name of a macro, within its own expansion, joined to another word by '##': the word which is made is a new one, and a macro
+   where one has its name (Boost's 'BOOST_PP_REPEAT', within another). */
+
+#define GLUED(a, b)       GLUED_I (a, b)
+#define GLUED_I(a, b)     a ## b
+#define IN_USE_ROUND(n)   6
+#define ROUND(n)          GLUED (IN_USE_, ROUND (n))
+
+inline int joined_of () { return ROUND (2); }
+#ifdef SWIG
+%constant int joined_by_the_tool = ROUND (2);
+#endif
+
+/* The word 'defined', which is an operator in a conditional alone. */
+
+#define KEYWORD(word)   keyword_ ## word
+enum keyword_t { KEYWORD (defined) = 4, KEYWORD (other) };
+
+
+/* A macro whose text begins a call which what follows the macro ends (Boost's 'BOOST_MPL_PP_IS_SEQ' is made of one). */
+
+#define GROUPED_0(x)          GROUPED_1 (x
+#define GROUPED_ALWAYS_0(x)   0
+#define GROUPED_GROUPED_0     GROUPED_ALWAYS_0 (
+#define GROUPED_GROUPED_1(x)  1
+#define A_CLOSING_BRACKET()   )
+#define IS_GROUPED(what)      GLUED (GROUPED_, GROUPED_0 what A_CLOSING_BRACKET ())
+#define NEGATED(x)            (-(x))
+#define BEGIN_NEGATED         NEGATED (
+
+inline int grouped_of (int which)
+{
+   return which == 0 ? IS_GROUPED (int) : which == 1 ? IS_GROUPED ((int)) : which == 2 ? IS_GROUPED ((1) (2)) : BEGIN_NEGATED 3);
+}
+#ifdef SWIG
+%constant int not_grouped    = IS_GROUPED (int);
+%constant int is_grouped     = IS_GROUPED ((int));
+%constant int grouped_twice  = IS_GROUPED ((1) (2));
+%constant int begun_and_done = BEGIN_NEGATED 3);
+#endif

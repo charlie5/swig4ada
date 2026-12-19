@@ -50,6 +50,7 @@ begin
 
    check (arr1 = (1, 2, 3) and arr1'Length = 3,                         "a constant array of no length, initialised in braces after '='");
    check (arr4 (0, 0) = 1 and arr4 (1, 2) = 6 and arr4'Length (1) = 2,  "and one of two dimensions, whose first length is not given");
+   check (arr2 = (1, 2, 3) and arr3 (0, 1) = 2 and arr3 (1, 2) = 6,     "and the two which have no '='");
 
    VectorInt.destruct_0 (Numbers);
    MoreInit .destruct_0 (the_Init);

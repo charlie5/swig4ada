@@ -1,5 +1,13 @@
+example.h:318: Warning 315: Nothing known about namespace 'std::placeholders'.
+example.h:319: Warning 315: Nothing known about namespace 'std::placeholders'.
 example.h:113: Warning 862: The width 'three()' of the bit field 'a' of class 'Packed_bits' is not worked out, so the layout of the class is not followed.
 example.h:126: Warning 861: Unable to bind the variable 'a_weight', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
+example.h:217: Warning 863: Unable to evaluate the value '"abc"_len' of the enumeration literal 'THREE_LONG'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
+example.h:250: Warning 861: Unable to bind the variable 'a_sort', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
+example.h:285: Warning 861: Unable to bind a constructor of class 'Settled', as it is 'consteval', so the compiler alone can call it.
+example.h:287: Warning 861: Unable to bind the function 'twice' of class 'Settled', as it is 'consteval', so the compiler alone can call it.
+example.h:291: Warning 861: Unable to bind the function 'four_at_once', as it is 'consteval', so the compiler alone can call it.
+example.h:346: Warning 861: Unable to bind the variable 'after_a_body', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
 example.h:185: Warning 862: The base class 'Trait_of<(int)>' of class 'Of_a_trait' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:177: Warning 861: Unable to bind the type 'Caller<(f(hidden_t).int)>', which is not known.
 example.h:177: Warning 861: Unable to bind the function 'asked_of', as the type 'Caller<(f(hidden_t).int)>*' of its parameter 'c' is not known.

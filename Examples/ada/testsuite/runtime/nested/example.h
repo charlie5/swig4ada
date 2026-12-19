@@ -327,3 +327,38 @@ inline int               elm_cut_of     (elm_cut_t c)             { return (int)
 inline long              elm_rings_of   (elm_rings_t r)           { return r + 1; }
 inline Elm::sawn_t       elm_sawn       (const Elm& e)            { return e.sawn; }
 inline void              elm_turn       (elm_cut_p c)             { *c = (*c == Elm::wavy) ? Elm::crossed : Elm::wavy; }
+
+
+/* Types which are declared within a nested structure that has no name: each is bound, named after the member which declares the
+   structure, as two of one name may stand in two such structures. */
+
+struct Watched
+{
+   struct { enum state_t { IDLE, BUSY = 4 } state;   typedef short count_t;   count_t count;   const count_t limit = 12; } now;
+   struct { enum state_t { OFF, ON = 7 }    state;   long since; } before;
+   struct { struct { typedef unsigned char grade_t;   grade_t grades [3];   enum { POOR, GOOD = 2 } mark; } inner;   int more; } outer;
+
+   static struct { int low, high; } bounds;     // Held by no object.
+
+   int after;
+};
+
+inline int state_now    (const Watched *w)   { return w->now.state; }
+inline int state_before (const Watched *w)   { return w->before.state; }
+inline int grade_of     (const Watched *w)   { return w->outer.inner.grades [2] * 10 + w->outer.inner.mark; }
+inline int after_all    (const Watched *w)   { return w->after; }
+
+
+/* An enumeration with no tag in a part of the class which is not public. */
+
+class Kept_to_itself
+{
+   enum { RAW, COOKED = 3 } how;
+   struct { enum { SLOW, FAST = 9 } speed;   int value; } inner;
+
+public:
+   int after;
+
+   Kept_to_itself () : how (COOKED), after (5) { inner.speed = decltype (inner)::FAST;   inner.value = 1; }
+   int told () const   { return how * 100 + inner.speed * 10 + inner.value; }
+};

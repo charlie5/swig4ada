@@ -108,8 +108,14 @@ const std::array<lib::triple, 2> a_pair_as_written = {{ {1.5, 2.5, 3.5}, {4.5, 5
 HELD (a_pair)   HELD (a_pair_as_written)
 
 
-//  Left out, each with a warning: a constant which is written with no equals sign, of which the core keeps no
-//  value, and one whose value holds a string.
+//  One which is written with no equals sign. (Until 2026-12-20 the core kept no value of it, and it was left out.)
 
 const std::array<int, 2>   with_no_equals {{30, 40}};
+const std::array<int, 2>   with_one_pair  {50, 60};
+
+HELD (with_no_equals)   HELD (with_one_pair)
+
+
+//  Left out, with a warning: one whose value holds a string.
+
 const std::array<char, 4>  word = {"abc"};

@@ -113,5 +113,17 @@ begin
 
 
    check (after_the_macros = 99,                                     "what follows them all is bound");
+
+
+   check (joined_by_the_tool = joined_of and joined_of = 6,   "a macro within its own expansion, joined to another word");
+   check (keyword_t'Enum_Rep (keyword_defined) = 4,           "the word 'defined' outside a conditional");
+
+
+   check (not_grouped    = grouped_of (0) and not_grouped   = 0,    "a macro whose text begins a call which what follows ends");
+   check (is_grouped     = grouped_of (1) and is_grouped    = 1,    "and one which tells brackets by it");
+   check (grouped_twice  = grouped_of (2) and grouped_twice = 1,    "and two pairs of them");
+   check (begun_and_done = grouped_of (3),                          "and a call which the text of the header ends");
+
+
    Checks.finish;
 end Tester;

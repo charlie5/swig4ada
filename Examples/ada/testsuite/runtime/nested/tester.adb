@@ -21,6 +21,8 @@ with
      nested.Timeline,
      nested.Event,
      nested.Events,
+     nested.Watched,
+     nested.Kept_to_itself,
 
      swig,
 
@@ -278,6 +280,31 @@ begin
       elm_turn (the_Cut'unchecked_Access);
       check (the_Cut = Elm.crossed,                               "and a typedef of a pointer to it points to the enumeration");
    end Typedefs_of_a_typedef_which_another_Class_has_the_Name_of;
+
+   Types_of_a_nested_Class_with_no_Name :
+   declare
+      the_Watched : aliased nested.Watched.Item := nested.Watched.construct;
+   begin
+      the_Watched.now.state               := nested.BUSY;
+      the_Watched.before.state            := nested.ON;
+      the_Watched.outer.inner.grades (2)  := 6;
+      the_Watched.outer.inner.mark        := nested.GOOD;
+      the_Watched.after                   := 11;
+
+      check (nested.Binding.state_now    (the_Watched'unchecked_Access) = 4,    "an enumeration of a nested structure with no name");
+      check (nested.Binding.state_before (the_Watched'unchecked_Access) = 7,    "and one of the same name, of another");
+      check (nested.Binding.grade_of     (the_Watched'unchecked_Access) = 62,   "and types of one within another");
+      check (nested.Binding.after_all    (the_Watched'unchecked_Access) = 11,   "and what follows them, with no room for a static one");
+   end Types_of_a_nested_Class_with_no_Name;
+
+
+   Enumerations_which_are_not_public :
+   declare
+      the_Kept : aliased nested.Kept_to_itself.Item := nested.Kept_to_itself.construct;
+   begin
+      check (the_Kept.after = 5 and nested.Kept_to_itself.told (the_Kept) = 391,   "a class with enumerations of no tag which are private");
+   end Enumerations_which_are_not_public;
+
 
    finish;
 end Tester;
