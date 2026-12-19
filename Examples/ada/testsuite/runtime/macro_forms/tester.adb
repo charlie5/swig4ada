@@ -1,0 +1,49 @@
+with
+     macro_forms.Binding,
+
+     swig,
+     interfaces.C.Strings,
+
+     Checks;
+
+
+procedure Tester
+--
+--  The expansion of macros, where the core's preprocessor was unlike a compiler: an argument which holds the name of a
+--  parameter, a line which goes on to a comment, a raw string, and a macro which names another that is then called.
+--  (Found by the GUI of the tool, 2026-12-19, which drafts an interface of any header of a machine.)
+--
+is
+   use macro_forms,
+       macro_forms.Binding,
+       interfaces,
+       Checks;
+
+   use type C.int,
+            C.unsigned_long,
+            swig.bool;
+
+
+   function Text (Pointer : in C.Strings.chars_ptr) return String
+     renames C.Strings.Value;
+
+begin
+   an_Argument_is_put_in_once :
+   begin
+      check (sum_in_c    = 21,                                       "an argument of the name of a later parameter is put in, and not replaced again");
+      check (SUM_OF_B    = 21,                                       "in a constant, too");
+      check (swapped_in_c = 27   and SWAPPED_SUM = 27,               "where the parameters of two macros cross");
+
+      check (CODE        = code_in_c,                                "a character constant which is an argument is kept as it is");
+      check (CODE        = 16#3162_6D64#,                            "to the value which its four letters have");
+      check (LETTER_OF_B = letter_in_c   and LETTER_OF_B = 2_008,    "a character constant of the body is none of its parameters");
+      check (LENGTH_OF_B = length_in_c   and LENGTH_OF_B = 8,        "nor is what a string of the body holds");
+
+      check (b_a         = 5,                                        "two arguments are joined to a name");
+      check (Text (A_TEXT_OF_B) = "b-a",                             "and each is made a string");
+   end an_Argument_is_put_in_once;
+
+
+   check (after_the_macros = 99,                                     "what follows them all is bound");
+   Checks.finish;
+end Tester;

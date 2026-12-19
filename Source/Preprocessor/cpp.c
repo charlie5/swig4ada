@@ -925,6 +925,74 @@ bad:
 }
 
 /* -----------------------------------------------------------------------------
+ * swig4ada: the arguments of a macro are put in all at once.
+ *
+ * Upstream replaces the parameters one after another, each in the text which the arguments before it are in by then, so
+ * that a parameter is replaced within an earlier argument: with '#define F(a, b) ((a) + (b))', 'F (b, 1)' was '((1) +
+ * (1))', with nothing said. Now each parameter is replaced by a mark, which holds the place of its argument among
+ * those which are put in ('mark_for'), and the marks are filled once there is one for every parameter ('fill_marks').
+ *
+ * A parameter which stands within a string or a character constant is not replaced, as C has it ('put_marks'). It is in
+ * a macro which C has not, being made by '%define' or of a name which begins with a '%' ('#define %adaenum(approach)
+ * %feature ("ada:enum", "approach")'): SWIG's library counts on it.
+ * ----------------------------------------------------------------------------- */
+
+static String *mark_for(List *inserted, String *argument) {
+  String *text = Copy(argument);
+  Append(inserted, text);
+  Delete(text);
+  return NewStringf("\016%d\017", Len(inserted) - 1);
+}
+
+static void put_marks(String *ns, String *name, String *mark) {
+  String *out = NewStringEmpty();
+  char *start = Char(ns);
+  char *c = start;
+  int len = Len(name);
+  while (*c) {
+    char *end = c + 1;     /* Of what is passed over as it is. */
+    if (*c == '\"' || (*c == '\'' && !is_digit_separator(start, c, c[1]))) {
+      char *q = c + 1;
+      while (*q && *q != *c)
+        q += (*q == '\\' && q[1]) ? 2 : 1;
+      if (*q)
+        end = q + 1;       /* One which is not closed is a character as any other. */
+    } else if (*c == '/' && c[1] == '*') {
+      end = strstr(c + 2, "*/");
+      end = end ? end + 2 : c + strlen(c);
+    } else if (isidchar((unsigned char)*c)) {
+      while (isidchar((unsigned char)*end))
+        end++;
+      if (end - c == len && strncmp(c, Char(name), len) == 0) {
+        Append(out, mark);
+        c = end;
+        continue;
+      }
+    }
+    Write(out, c, (int)(end - c));
+    c = end;
+  }
+  Clear(ns);
+  Append(ns, out);
+  Delete(out);
+}
+
+static String *fill_marks(String *s, List *inserted) {
+  String *out = NewStringEmpty();
+  char *c = Char(s);
+  copy_location(s, out);
+  while (*c) {
+    if (*c == '\016') {
+      Append(out, Getitem(inserted, (int)strtol(c + 1, &c, 10)));
+      c++;
+    } else {
+      Putc(*c++, out);
+    }
+  }
+  return out;
+}
+
+/* -----------------------------------------------------------------------------
  * expand_macro()
  *
  * Perform macro expansion and return a new string.  Returns NULL if some sort
@@ -939,6 +1007,8 @@ static String *expand_macro(String *name, List *args, String *line_file) {
   DOH *symbols, *macro, *margs, *mvalue, *temp, *tempa, *e;
   int i, l;
   int isvarargs = 0;
+  List *inserted;
+  String *filled;
 
   symbols = Getattr(cpp, kpp_symbols);
   if (!symbols)
@@ -1043,11 +1113,12 @@ static String *expand_macro(String *name, List *args, String *line_file) {
 
   temp = NewStringEmpty();
   tempa = NewStringEmpty();
+  inserted = NewList();     /* swig4ada: see 'mark_for'. */
   if (args && margs) {
     l = Len(margs);
     for (i = 0; i < l; i++) {
       DOH *arg, *aname;
-      String *reparg;
+      String *reparg, *mark;
       arg = Getitem(args, i); /* Get an argument value */
       reparg = Preprocessor_replace(arg, NULL);
       aname = Getitem(margs, i); /* Get macro argument name */
@@ -1057,7 +1128,9 @@ static String *expand_macro(String *name, List *args, String *line_file) {
         Clear(tempa);
         Printf(temp, "\001%s", aname);
         Printf(tempa, "\"%s\"", arg);
-        Replace(ns, temp, tempa, DOH_REPLACE_ID_END);
+        mark = mark_for(inserted, tempa);
+        Replace(ns, temp, mark, DOH_REPLACE_ID_END);
+        Delete(mark);
       }
       if (isvarargs && i == l - 1) {
         char *s = Char(ns);
@@ -1145,7 +1218,9 @@ static String *expand_macro(String *name, List *args, String *line_file) {
           Printf(tempa, "\"%s\"", arg);
           rep = tempa;
         }
-        Replace(ns, temp, rep, DOH_REPLACE_ANY);
+        mark = mark_for(inserted, rep);
+        Replace(ns, temp, mark, DOH_REPLACE_ANY);
+        Delete(mark);
       }
 
       /* Non-standard mangle expansions.
@@ -1154,7 +1229,9 @@ static String *expand_macro(String *name, List *args, String *line_file) {
         String *marg = Swig_name_mangle_string(arg);
         Clear(temp);
         Printf(temp, "\004%s", aname);
-        Replace(ns, temp, marg, DOH_REPLACE_ID_END);
+        mark = mark_for(inserted, marg);
+        Replace(ns, temp, mark, DOH_REPLACE_ID_END);
+        Delete(mark);
         Delete(marg);
       }
       if (strchr(Char(ns), '\005')) {
@@ -1163,19 +1240,33 @@ static String *expand_macro(String *name, List *args, String *line_file) {
         Clear(tempa);
         Printf(temp, "\005%s", aname);
         Printf(tempa, "\"%s\"", marg);
-        Replace(ns, temp, tempa, DOH_REPLACE_ID_END);
+        mark = mark_for(inserted, tempa);
+        Replace(ns, temp, mark, DOH_REPLACE_ID_END);
+        Delete(mark);
         Delete(marg);
       }
 
       /*      Replace(ns, aname, arg, DOH_REPLACE_ID); */
-      Replace(ns, aname, reparg, DOH_REPLACE_ID); /* Replace expanded args */
-      Replace(ns, "\003", arg, DOH_REPLACE_ANY);  /* Replace unexpanded arg */
+      mark = mark_for(inserted, reparg);
+      if (Getattr(macro, kpp_swigmacro) || *Char(name) == '%')
+        Replace(ns, aname, mark, DOH_REPLACE_ID); /* Replace expanded args */
+      else
+        put_marks(ns, aname, mark);
+      Delete(mark);
+      mark = mark_for(inserted, arg);
+      Replace(ns, "\003", mark, DOH_REPLACE_ANY);  /* Replace unexpanded arg */
+      Delete(mark);
       Delete(reparg);
     }
   }
   Replace(ns, "\002", "", DOH_REPLACE_ANY);   /* Get rid of concatenation tokens */
   Replace(ns, "\001", "#", DOH_REPLACE_ANY);  /* Put # back (non-standard C) */
   Replace(ns, "\004", "#@", DOH_REPLACE_ANY); /* Put # back (non-standard C) */
+
+  filled = fill_marks(ns, inserted);     /* swig4ada */
+  Delete(ns);
+  Delete(inserted);
+  ns = filled;
 
   /* Expand this macro even further */
   Setattr(macro, kpp_expanded, "1");

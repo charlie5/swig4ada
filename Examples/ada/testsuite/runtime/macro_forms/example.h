@@ -1,0 +1,41 @@
+/* The expansion of macros, where upstream's preprocessor expands them otherwise than a compiler does: each of what they expand
+   to is a function, a constant or a string here, whose value the compiler has too. */
+
+#include <string.h>
+
+#define STRING_OF(text)  #text
+#define STRING(text)     STRING_OF (text)
+
+
+/* An argument is put in the place of its parameter once. What it holds is no parameter, though it have the name of one; and
+   nothing within a string or a character constant of the body is a parameter. (Upstream replaced the parameters one after
+   another, in what it had put in for the earlier ones too, and within character constants.) */
+
+#define SUM_OF(a, b)         ((a) * 10 + (b))
+#define CODE_OF(a, b, c, d)  ((a) | ((b) << 8) | ((c) << 16) | ((d) << 24))
+#define LETTER_b(a, b)       ((a) * 1000 + (b) + 'b' - 'a')
+#define LENGTH_OF(a, b)      (sizeof ("a, b") + (a) + (b))
+#define NAME_OF(a, b)        a##_##b
+#define TEXT_OF(a, b)        #a "-" #b
+#define SWAPPED(a, b)        SUM_OF (b, a)
+
+const int b = 2;
+const int a = 7;
+
+inline int  sum_in_c     ()  { return SUM_OF  (b, 1); }              /* 21, and not 11. */
+inline int  swapped_in_c ()  { return SWAPPED (a, b); }              /* 27. */
+const int   SUM_OF_B       = SUM_OF  (b, 1);
+const int   SWAPPED_SUM    = SWAPPED (a, b);
+const int   CODE           = CODE_OF ('d', 'm', 'b', '1');
+const int   LETTER_OF_B    = LETTER_b (b, a);
+const int   LENGTH_OF_B    = LENGTH_OF (b, 1);
+inline int  code_in_c      ()  { return CODE;        }
+inline int  letter_in_c    ()  { return LETTER_OF_B; }
+inline int  length_in_c    ()  { return LENGTH_OF_B; }
+inline int  NAME_OF (b, a) ()  { return 5; }                         /* 'b_a' */
+#define A_TEXT_OF_B  TEXT_OF (b, a)                                  /* "b-a" */
+
+
+/* And all which follows is read. */
+
+inline int  after_the_macros ()  { return 99; }

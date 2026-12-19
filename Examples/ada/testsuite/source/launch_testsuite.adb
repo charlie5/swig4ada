@@ -2504,6 +2504,7 @@ begin
            Imported => "safe");
       run ("sized_integers",                -- The sized integers of Microsoft's compilers ('__int64'), with 'windows.i' and without it.
            Imported => "win");
+      run ("macro_forms");                  -- What the preprocessor makes of macros, where upstream's is unlike a compiler.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
