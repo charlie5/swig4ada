@@ -69,6 +69,22 @@ inline int          raw_length     ()  { return RAW_LENGTH; }
 inline const char  *a_raw_argument ()  { return AS_IT_IS (R"(an "argument", and (a comma)"); }
 
 
+/* A macro which expands to the name of a function-like one, whose arguments follow it. (Upstream did not call it.) */
+
+#define NODE_OF(p)     int p
+#define WITHIN(a)      a
+#define PICK           WITHIN (NODE_OF)
+#define TWICE_OF(x)    ((x) * 2)
+#define DOUBLED        TWICE_OF
+#define THE_OTHER      DOUBLED
+#define DEFERRED(x)    WITHIN (TWICE_OF) (x)
+
+inline PICK (picked) (int x)  { return THE_OTHER (x + 1); }
+const int  DOUBLED_VALUE   = DOUBLED (21);
+const int  DEFERRED_VALUE  = DEFERRED (4);
+const int  NESTED_VALUE    = THE_OTHER (THE_OTHER (THE_OTHER (1)));   /* 8 */
+
+
 /* And all which follows is read. */
 
 inline int  after_the_macros ()  { return 99; }

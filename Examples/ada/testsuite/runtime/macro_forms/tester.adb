@@ -61,6 +61,15 @@ begin
    end a_raw_String;
 
 
+   the_Name_of_a_Macro :
+   begin
+      check (picked (4)     = 10,                                    "a macro which expands to the name of another calls that with what follows");
+      check (DOUBLED_VALUE  = 42,                                    "in a constant, too");
+      check (DEFERRED_VALUE = 8,                                     "where an argument names the macro");
+      check (NESTED_VALUE   = 8,                                     "and where one call stands in another");
+   end the_Name_of_a_Macro;
+
+
    check (after_the_macros = 99,                                     "what follows them all is bound");
    Checks.finish;
 end Tester;

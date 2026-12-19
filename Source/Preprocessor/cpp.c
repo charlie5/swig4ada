@@ -1053,6 +1053,14 @@ static String *fill_marks(String *s, List *inserted) {
   return out;
 }
 
+/* swig4ada: see 'call_the_macro_at_the_end'. */
+#define NOT_A_MACRO '\020'
+
+static void take_the_marks_off(String *s) {
+  if (s && strchr(Char(s), NOT_A_MACRO))
+    Replaceall(s, "\020", "");
+}
+
 /* -----------------------------------------------------------------------------
  * expand_macro()
  *
@@ -1090,6 +1098,7 @@ static String *expand_macro(String *name, List *args, String *line_file) {
   if (Getattr(macro, kpp_expanded)) {
     ns = NewStringEmpty();
     Append(ns, name);
+    Putc(NOT_A_MACRO, ns);     /* swig4ada */
     if (args) {
       int lenargs = Len(args);
       if (lenargs)
@@ -1340,6 +1349,7 @@ static String *expand_macro(String *name, List *args, String *line_file) {
   if (Getattr(macro, kpp_swigmacro)) {
     String *g;
     String *f = NewStringEmpty();
+    take_the_marks_off(e);     /* swig4ada */
     Seek(e, 0, SEEK_SET);
     copy_location(macro, e);
     g = Preprocessor_parse(e);
@@ -1366,6 +1376,52 @@ static String *expand_macro(String *name, List *args, String *line_file) {
   macro_level--;
   Delete(temp);
   Delete(tempa);
+  return e;
+}
+
+/* -----------------------------------------------------------------------------
+ * swig4ada: a macro whose expansion ends in the name of a macro with parameters is a call of that, where what follows it
+ * is the arguments ('#define PICK XID (NODE)', 'PICK (x)', where 'XID (NODE)' is 'NODE').
+ *
+ * Upstream seeks the arguments only where the name is the last word of a macro's own text, and leaves it where another
+ * macro gives it. 'e' is the expansion of the macro 'name', which was met in 's', of which the rest is what follows.
+ * What 'e' is then is returned. 'lines' counts those which the arguments go on for, which the caller makes up.
+ *
+ * The name of a macro which is met within its own expansion is not that macro, then or later, as C has it: it is given
+ * the mark NOT_A_MACRO, which is taken off once the outermost macro is expanded. (Upstream expands it again where it is
+ * in the argument of another macro: with '#define A (1 + A)', 'XID (A)' was '(1 + (1 + A))'.)
+ * ----------------------------------------------------------------------------- */
+
+static String *call_the_macro_at_the_end(String *e, String *name, DOH *s, int *lines) {
+  Hash *symbols = Getattr(cpp, kpp_symbols);
+  Hash *m = Getattr(symbols, name);
+  if (m && Getattr(m, kpp_swigmacro))
+    return e;
+  while (e && Len(e)) {
+    char *start = Char(e);
+    char *c = start + Len(e);
+    String *last, *called;
+    List *args;
+    int line = Getline(s);
+    while (c > start && isidchar((unsigned char)c[-1]))
+      c--;
+    if (!isidentifier((unsigned char)*c))
+      break;
+    last = NewString(c);
+    m = Getattr(symbols, last);
+    if (!m || !Getattr(m, kpp_args) || Getattr(m, kpp_expanded) || Getattr(m, kpp_swigmacro) || !(args = find_args(s, 1, last))) {
+      Delete(last);
+      break;
+    }
+    *lines += Getline(s) - line;
+    called = expand_macro(last, args, s);
+    Delslice(e, (int)(c - start), DOH_END);
+    if (called)
+      Append(e, called);
+    Delete(called);
+    Delete(last);
+    Delete(args);
+  }
   return e;
 }
 
@@ -1487,6 +1543,12 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
         state = 4;
       } else {
         /* We found the end of a valid identifier */
+        if (c == NOT_A_MACRO) {     /* swig4ada */
+          Append(ns, id);
+          Putc(c, ns);
+          state = 0;
+          break;
+        }
         Ungetc(c, s);
         /* See if this is the special "defined" operator */
         if (Equal(kpp_defined, id)) {
@@ -1591,7 +1653,9 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
           DOH *e;
           int macro_additional_lines = 0;
           /* See if the macro expects arguments */
-          if (Getattr(m, kpp_args)) {
+          /* swig4ada: the name of one within its own expansion is no call, and what follows it is expanded as any other
+             text is. Upstream takes the arguments, and leaves them as they are written. */
+          if (Getattr(m, kpp_args) && !Getattr(m, kpp_expanded)) {
             /* Yep.  We need to go find the arguments and do a substitution */
             int line = Getline(s);
             args = find_args(s, 1, id);
@@ -1601,6 +1665,9 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
             args = 0;
           }
           e = expand_macro(id, args, s);
+          e = call_the_macro_at_the_end(e, id, s, &macro_additional_lines);     /* swig4ada */
+          if (macro_level == 0)
+            take_the_marks_off(e);
           if (e) {
             Append(ns, e);
           }
@@ -1668,29 +1735,16 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
       Delete(fn);
     } else if ((m = Getattr(symbols, id))) {
       /* Yes.  There is a macro here */
-      /* If it expects arguments, they must come from `line_file` */
-      DOH *args = 0;
-      DOH *e;
-      int macro_additional_lines = 0;
-      /* See if the macro expects arguments */
-      if (Getattr(m, kpp_args) && line_file) {
-        /* Yep.  We need to go find the arguments and do a substitution */
-        int line = Getline(line_file);
-        args = find_args(line_file, 1, id);
-        macro_additional_lines = Getline(line_file) - line;
-        assert(macro_additional_lines >= 0);
-      } else {
-        args = 0;
-      }
-      e = expand_macro(id, args, s);
+      /* swig4ada: if it expects arguments, they are in what follows the macro whose text this is, and are found there
+         once this is expanded ('call_the_macro_at_the_end'). Upstream takes them from `line_file` here, where that
+         macro is not expanded within them. */
+      DOH *e = expand_macro(id, 0, s);
+      if (macro_level == 0)
+        take_the_marks_off(e);
       if (e) {
         Append(ns, e);
       }
-      while (macro_additional_lines--) {
-        Putc('\n', ns);
-      }
       Delete(e);
-      Delete(args);
     } else {
       Append(ns, id);
     }
