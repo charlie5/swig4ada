@@ -187,15 +187,133 @@ static void copy_location(const DOH *s1, DOH *s2) {
 extern String *Swig_include_next(const_String_or_char_ptr name, const_String_or_char_ptr current);
 static String *include_next_of = 0;
 
-static String *cpp_include(const_String_or_char_ptr fn, int sysfile) {
-  String *s = include_next_of ? Swig_include_next(fn, include_next_of) : sysfile ? Swig_include_sys(fn) : Swig_include(fn);	/* swig4ada */
-  if (s && single_include) {
-    String *file = Getfile(s);
-    if (Getattr(included_files, file)) {
-      Delete(s);
+/* swig4ada: a header which is included twice is read twice, as C reads it ('-includeall'), unless it is guarded against that.
+   Upstream reads each file once, so a list which a program includes with another macro each time ('#define X(a) ...', '#include
+   "list.def"') gave what it gives the first time alone, and nothing was said. A file which the interface itself names ('%include')
+   is read once, as ever, whichever way it is named again.
+
+   'guard_of_a_header' gives the macro by which the text guards itself ('#ifndef X', or '#if !defined (X)', ahead of all else, whose
+   '#endif' is the last of the text), "" for one which is read once whatever is defined ('#pragma once'), and null for one which has
+   no guard. A header whose guard is of another form is read again, and gives nothing. */
+
+static String *kpp_symbols;                       /* Which is made below. */
+static int is_included = 0;                       /* An '#include' is being followed, and no '%include'. */
+static int include_depth = 0;                     /* How many files deep it is. */
+#define DEEPEST_INCLUDE 200                       /* As GCC has it. */
+
+static const char *end_of_a_line(const char *c, String *line) {     /* The next line, less its comments and joined to what goes on it. */
+  for (; *c && *c != '\n'; c++) {
+    if (c[0] == '\\' && c[1] == '\n') {
+      c++;
+    } else if (c[0] == '/' && c[1] == '*') {
+      const char *end = strstr(c + 2, "*/");
+      if (!end)
+        return c + strlen(c);
+      c = end + 1;
+      Putc(' ', line);
+    } else if (c[0] == '/' && c[1] == '/') {
+      while (c[1] && c[1] != '\n')
+        c++;
+    } else if (*c == '"' || *c == '\'') {
+      char quote = *c;
+      Putc(*c, line);
+      while (c[1] && c[1] != '\n' && c[1] != quote) {
+        if (c[1] == '\\' && c[2] && c[2] != '\n')
+          c++;
+        c++;
+      }
+      if (c[1] == quote)
+        c++;
+    } else {
+      Putc(*c, line);
+    }
+  }
+  return *c ? c + 1 : c;
+}
+
+static String *guard_of_a_header(const String *text) {
+  const char *c = Char(text);
+  String *guard = 0;
+  int depth = 0;
+  int is_ended = 0;     /* The '#endif' of the guard is passed. */
+  int is_first = 1;
+
+  while (*c) {
+    String *line = NewStringEmpty();
+    char word[16], name[256], rest[4];
+    const char *l;
+    c = end_of_a_line(c, line);
+    for (l = Char(line); isspace((int)*l); l++)
+      ;
+    if (*l && is_ended) {     /* Something follows the guard. */
+      Delete(line);
+      Delete(guard);
       return 0;
     }
-    Setattr(included_files, file, file);
+    if (*l == '#' && sscanf(l + 1, " %15[a-z]", word) == 1) {
+      if (strcmp(word, "pragma") == 0 && sscanf(l + 1, " pragma %255s", name) == 1 && strcmp(name, "once") == 0 && depth == (guard ? 1 : 0)) {
+        Delete(line);
+        Delete(guard);
+        return NewStringEmpty();
+      }
+      if (is_first
+          && (sscanf(l + 1, " ifndef %255[A-Za-z0-9_$] %3s", name, rest) == 1 || sscanf(l + 1, " if ! defined ( %255[A-Za-z0-9_$] ) %3s", name, rest) == 1
+              || sscanf(l + 1, " if ! defined %255[A-Za-z0-9_$] %3s", name, rest) == 1)) {
+        guard = NewString(name);
+      }
+      if (strncmp(word, "if", 2) == 0) {
+        depth++;
+      } else if (strcmp(word, "endif") == 0) {
+        depth--;
+        is_ended = guard && depth == 0;
+      } else if (strncmp(word, "el", 2) == 0 && depth == 1 && guard) {
+        Delete(line);
+        Delete(guard);
+        return 0;
+      }
+    }
+    if (*l)
+      is_first = 0;
+    Delete(line);
+  }
+  if (!is_ended) {
+    Delete(guard);
+    guard = 0;
+  }
+  return guard;
+}
+
+static String *cpp_include(const_String_or_char_ptr fn, int sysfile) {
+  String *s = include_next_of ? Swig_include_next(fn, include_next_of) : sysfile ? Swig_include_sys(fn) : Swig_include(fn);	/* swig4ada */
+  int is_read_again = 0;                                                                                                  	/* swig4ada */
+  if (s && single_include) {
+    String *file = Getfile(s);
+    Hash *known = Getattr(included_files, file);
+    if (known) {
+      String *guard = Getattr(known, "guard");
+      if (!is_included || GetFlag(known, "named") || (guard && (!Len(guard) || Getattr(Getattr(cpp, kpp_symbols), guard)))) {
+        Delete(s);
+        return 0;
+      }
+      if (include_depth >= DEEPEST_INCLUDE) {
+        Swig_warning(WARN_PP_MISSING_FILE, Getfile(fn), Getline(fn), "The file '%s' is not read again, as files include each other %d deep.\n", fn, DEEPEST_INCLUDE);
+        Delete(s);
+        return 0;
+      }
+      is_read_again = 1;
+    } else {
+      known = NewHash();
+      if (is_included) {
+        String *guard = guard_of_a_header(s);
+        if (guard)
+          Setattr(known, "guard", guard);
+        Delete(guard);
+      } else {
+        SetFlag(known, "named");
+      }
+      Setattr(included_files, file, known);
+      Delete(known);
+    }
   }
   if (!s) {
     if (ignore_missing) {
@@ -209,9 +327,11 @@ static String *cpp_include(const_String_or_char_ptr fn, int sysfile) {
     if (!dependencies) {
       dependencies = NewList();
     }
-    lf = Copy(Swig_last_file());
-    Append(dependencies, lf);
-    Delete(lf);
+    if (!is_read_again) {
+      lf = Copy(Swig_last_file());
+      Append(dependencies, lf);
+      Delete(lf);
+    }
   }
   return s;
 }
@@ -1933,30 +2053,34 @@ static int begins_an_operand(int c) {
       || (c == SWIG_TOKEN_NOT) || (c == SWIG_TOKEN_LNOT) || is_a_value_token(c);
 }
 
-/* swig4ada: where the tokens from 'at' are the size of a type ('sizeof (char*)', 'sizeof (struct point)', 'sizeof
-   (unsigned long)', 'sizeof (std::size_t)', 'sizeof (int [4])'), the place of the bracket which ends it, and
-   otherwise 0. The operand is one name or several, with '::' between them or not, then stars, then dimensions which
-   are numbers: what the parser reads as a type, whatever else C would take there (an expression, which is left as
-   it was, as the parser might refuse it, and a syntax error ends the run). */
-static int ends_a_size_of_type(int *tokens, String **texts, int count, int at) {
-  int j = at;
-  if (!(j + 3 < count && tokens[j] == SWIG_TOKEN_ID && Equal(texts[j], "sizeof") && tokens[j + 1] == SWIG_TOKEN_LPAREN))
+/* swig4ada: where the tokens from 'at' are a size, the place of the last of them, and otherwise 0: 'sizeof' of what stands
+   in brackets, a type or an expression, which the parser takes whatever it is, or of a name or a literal with none
+   ('sizeof buffer'). What follows the brackets is no part of the operand ('sizeof (p) [0]' is left as it was, as the parser
+   might refuse it, and a syntax error ends the run). (Until 2026-12-20 only what reads as a type was taken, within brackets,
+   and a macro with any other size was dropped, with no warning.) */
+static int ends_a_size(int *tokens, String **texts, int count, int at) {
+  int j = at + 1;
+  if (!(j < count && tokens[at] == SWIG_TOKEN_ID && Equal(texts[at], "sizeof")))
     return 0;
-  j += 2;
-  if (!(j < count && tokens[j] == SWIG_TOKEN_ID && !Equal(texts[j], "sizeof")))
+  if (tokens[j] == SWIG_TOKEN_LPAREN) {
+    int depth = 0;
+    if (j + 1 < count && tokens[j + 1] == SWIG_TOKEN_RPAREN)
+      return 0;
+    for (; j < count; j++) {
+      if (tokens[j] == SWIG_TOKEN_LPAREN)
+        depth++;
+      else if (tokens[j] == SWIG_TOKEN_RPAREN && --depth == 0)
+        break;
+    }
+  } else if ((tokens[j] == SWIG_TOKEN_ID && Equal(texts[j], "sizeof")) || (tokens[j] != SWIG_TOKEN_ID && tokens[j] != SWIG_TOKEN_STRING && !is_a_value_token(tokens[j]))) {
     return 0;
-  while (j < count && (tokens[j] == SWIG_TOKEN_ID || tokens[j] == SWIG_TOKEN_DCOLON)) {
-    if (tokens[j] == SWIG_TOKEN_ID && Equal(texts[j], "sizeof"))
-      return 0;
-    if (tokens[j] == SWIG_TOKEN_DCOLON && !(j + 1 < count && tokens[j + 1] == SWIG_TOKEN_ID))
-      return 0;
-    j++;
   }
-  while (j < count && tokens[j] == SWIG_TOKEN_STAR)
-    j++;
-  while (j + 2 < count && tokens[j] == SWIG_TOKEN_LBRACKET && tokens[j + 1] == SWIG_TOKEN_INT && tokens[j + 2] == SWIG_TOKEN_RBRACKET)
-    j += 3;
-  return (j < count && tokens[j] == SWIG_TOKEN_RPAREN) ? j : 0;
+  if (j >= count)
+    return 0;
+  if (j + 1 < count && (tokens[j + 1] == SWIG_TOKEN_ID || tokens[j + 1] == SWIG_TOKEN_LPAREN || tokens[j + 1] == SWIG_TOKEN_LBRACKET
+                        || tokens[j + 1] == SWIG_TOKEN_PERIOD || tokens[j + 1] == SWIG_TOKEN_ARROW || tokens[j + 1] == SWIG_TOKEN_DCOLON))
+    return 0;
+  return j;
 }
 
 static int checkpp_id(DOH *s) {
@@ -2001,14 +2125,14 @@ static int checkpp_id(DOH *s) {
       while (j < count && tokens[j] == SWIG_TOKEN_ID && is_cast_type_word(texts[j]))
         j++;
       if (j > i + 1 && j + 1 < count && tokens[j] == SWIG_TOKEN_RPAREN
-          && (begins_an_operand(tokens[j + 1]) || (for_ada && ends_a_size_of_type(tokens, texts, count, j + 1))))
+          && (begins_an_operand(tokens[j + 1]) || (for_ada && ends_a_size(tokens, texts, count, j + 1))))
         i = j;          /* The cast, which is passed over. */
     } else if (tokens[i] == SWIG_TOKEN_ID) {
-      /* swig4ada: the size of a type is no unresolved identifier ('#define MAXCONDLEN_1 (MAXCONDLEN - sizeof(char*))',
+      /* swig4ada: a size is no unresolved identifier ('#define MAXCONDLEN_1 (MAXCONDLEN - sizeof(char*))',
          of hunspell): the macro is a constant, as it is in C, which the Ada module works out where it knows the size,
          and leaves out, with a warning, where it does not. Upstream drops each such macro, with no warning. It is so
          for the Ada module alone, which defines 'SWIGADA'. */
-      int end = for_ada ? ends_a_size_of_type(tokens, texts, count, i) : 0;
+      int end = for_ada ? ends_a_size(tokens, texts, count, i) : 0;
       if (end)
         i = end;
       else
@@ -2101,6 +2225,23 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
     before_that = before;
     before = last;
     last = c;
+    /* swig4ada: the size of what stands in brackets is an operand ('(COUNT * sizeof (int))'). */
+    if (wants_operand && c == SWIG_TOKEN_ID && Equal(Scanner_text(scan), "sizeof")) {
+      int within = 0;
+      do {
+        c = Scanner_token(scan);
+        if (c == SWIG_TOKEN_LPAREN)
+          within++;
+        else if (c == SWIG_TOKEN_RPAREN)
+          within--;
+      } while (c && within > 0);
+      if (c != SWIG_TOKEN_RPAREN)
+        ok = 0;
+      wants_operand = 0;
+      before_that = before = SWIG_TOKEN_DCOLON;
+      last = c;
+      continue;
+    }
     if (wants_operand) {
       if (c == SWIG_TOKEN_ID) {
         if (Equal(Scanner_text(scan), own_name) || is_a_reserved_word(Scanner_text(scan)))
@@ -2200,16 +2341,42 @@ static int parse_depth = 0;
 
 static const char *deferred_mark = "__swig4ada_deferred_constant_";
 
+/* The value with each name which 'sizeof' has no brackets for within them ('sizeof buffer', which the parser does not read). */
+
+static String *sizes_in_brackets(String *value) {
+  String *result = NewStringEmpty();
+  const char *c = Char(value);
+  const char *start = c;
+  while (*c) {
+    const char *name;
+    if (strncmp(c, "sizeof", 6) || (c > start && (isalnum((unsigned char) c[-1]) || c[-1] == '_')) || !isspace((unsigned char) c[6])) {
+      Putc(*c++, result);
+      continue;
+    }
+    Append(result, "sizeof ");
+    for (c += 6; isspace((unsigned char) *c); c++);
+    name = c;
+    if (!isalpha((unsigned char) *c) && *c != '_')
+      continue;
+    while (isalnum((unsigned char) *c) || *c == '_')
+      c++;
+    Printf(result, "(%.*s)", (int) (c - name), name);
+  }
+  return result;
+}
+
 /* The line by which the value of a macro is handed on to the parser, less its end, or null where the value is no
    constant; 'of_numbers' says whether it is one of numbers alone, and no expression of names. */
 
 static String *constant_of_a_macro(const_String_or_char_ptr name, String *replaced, String *comment, int *of_numbers) {
   *of_numbers = 0;
   if (!checkpp_id(replaced)) {
+    String *value = Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") ? sizes_in_brackets(replaced) : Copy(replaced);
+    String *line = Len(comment) == 0 ? NewStringf("%%constant %s = %s;", name, value)
+				     : NewStringf("%%constant %s = %s; /*%s*/", name, value, comment);
     *of_numbers = 1;
-    if (Len(comment) == 0)
-      return NewStringf("%%constant %s = %s;", name, replaced);
-    return NewStringf("%%constant %s = %s; /*%s*/", name, replaced, comment);
+    Delete(value);
+    return line;
   }
   if (Getattr(Getattr(cpp, kpp_symbols), "SWIGADA") && is_an_expression_of_names(replaced, (String *) name)) {
     /* swig4ada: a macro whose value is an expression of names ('#define CURLVERSION_NOW
@@ -2330,6 +2497,99 @@ static void write_the_deferred_constants(String *ns) {
  *           included inline (with all preprocessor directives included).
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: the brackets which are open in a text. An '#include' is handed on as '%includefile "x" %beginfile ... %endoffile', which the
+   grammar takes only where a declaration may stand: a list which is included within an enumeration, a structure, an initialiser or
+   the brackets of a call ('enum ops { #include "ops.def" };', as LLVM has it) was a syntax error, which ended the run, in upstream
+   too. Where the '#include' stands within such a body, and where the file does not close what it opens (one which begins a
+   namespace, beside another which ends it), its text is put in its place, as C has it, between the marks of a place which a macro
+   has too ('@SWIG'): a warning of it names the line of the '#include'.
+
+   A text is read on from where it was read to before, as it is only ever added to. */
+
+#define DEEPEST_BRACKET 256
+
+typedef struct {
+  int read;                          /* How much of the text is read. */
+  int begun;                         /* Where what stands ahead of the next bracket begins: a '{' belongs to what is said there. */
+  int depth;
+  int is_closed_too_often;
+  char is_a_body[DEEPEST_BRACKET];   /* And not the braces of a namespace or of an 'extern "C"'. */
+} Brackets;
+
+static int opens_a_scope(const char *from, const char *brace) {
+  const char *c;
+  int is_extern = 0;
+  for (c = from; c < brace; c++) {
+    if (*c == '(')
+      return 0;
+    if (isalpha((int)*c) || *c == '_') {
+      const char *word = c;
+      while (c < brace && (isalnum((int)*c) || *c == '_'))
+        c++;
+      if (c - word == 9 && strncmp(word, "namespace", 9) == 0)
+        return 1;
+      if (c - word == 6 && strncmp(word, "extern", 6) == 0)
+        is_extern = 1;
+      c--;
+    }
+  }
+  return is_extern;
+}
+
+static void read_the_brackets(Brackets *b, const String *text) {
+  const char *start = Char(text);
+  const char *end = start + Len(text);
+  const char *c;
+  for (c = start + b->read; c < end; c++) {
+    if (c[0] == '/' && c[1] == '/') {
+      while (c < end && *c != '\n')
+        c++;
+    } else if (c[0] == '/' && c[1] == '*') {
+      const char *closed = strstr(c + 2, "*/");
+      c = closed ? closed + 1 : end;
+    } else if (c[0] == '"' && c > start && c[-1] == 'R') {     /* A raw string. */
+      const char *open = strchr(c, '(');
+      if (open && open - c <= 17) {
+        String *closing = NewStringf(")%.*s\"", (int)(open - c - 1), c + 1);
+        const char *closed = strstr(open, Char(closing));
+        c = closed ? closed + Len(closing) - 1 : end;
+        Delete(closing);
+      }
+    } else if (c[0] == '"' || (c[0] == '\'' && !(c > start && isdigit((int)c[-1]) && !(c > start + 1 && c[-1] == '8' && c[-2] == 'u')))) {
+      char quote = *c;
+      for (c++; c < end && *c != quote && *c != '\n'; c++)
+        if (*c == '\\')
+          c++;
+    } else if (*c == '{' || *c == '(') {
+      if (b->depth < DEEPEST_BRACKET)
+        b->is_a_body[b->depth] = *c == '(' || !opens_a_scope(start + b->begun, c);
+      b->depth++;
+      if (*c == '{')
+        b->begun = (int)(c + 1 - start);
+    } else if (*c == '}' || *c == ')') {
+      if (b->depth > 0)
+        b->depth--;
+      else
+        b->is_closed_too_often = 1;
+      if (*c == '}')
+        b->begun = (int)(c + 1 - start);
+    } else if (*c == ';') {
+      b->begun = (int)(c + 1 - start);
+    }
+  }
+  b->read = (int)(end - start);
+}
+
+static int are_those_of_a_body(const Brackets *b) {
+  int i;
+  for (i = 0; i < b->depth && i < DEEPEST_BRACKET; i++)
+    if (b->is_a_body[i])
+      return 1;
+  return 0;
+}
+
+static int included_in_a_body = 0;     /* What is being read is included within a body, however deep. */
+
 String *Preprocessor_parse(String *s) {
   String *ns; /* New string containing the preprocessed text */
   String *chunk, *decl;
@@ -2345,6 +2605,7 @@ String *Preprocessor_parse(String *s) {
   int start_level = 0;
   int cpp_lines = 0;
   int cond_lines[256];
+  Brackets brackets = {0};     /* swig4ada: of 'ns'. */
 
   /* Blow away all carriage returns */
   Replace(s, "\015", "", DOH_REPLACE_ANY);
@@ -2747,15 +3008,17 @@ state1:
           Seek(value, 0, SEEK_SET);
           fn = get_filename(value, &sysfile);
           include_next_of = Equal(id, kpp_include_next) ? Getfile(s) : 0;	/* swig4ada */
+          is_included = 1;
           s1 = cpp_include(fn, sysfile);
+          is_included = 0;
           include_next_of = 0;
           if (s1) {
-            if (include_all)
-              Printf(ns, "%%includefile \"%s\" %%beginfile\n", Swig_filename_escape(Swig_last_file()));
-            else if (import_all) {
-              Printf(ns, "%%importfile \"%s\" %%beginfile\n", Swig_filename_escape(Swig_last_file()));
+            String *its_file = Swig_filename_escape(Swig_last_file());     /* swig4ada: the text is put in once it is read. */
+            int is_in_a_body;
+            read_the_brackets(&brackets, ns);
+            is_in_a_body = included_in_a_body || are_those_of_a_body(&brackets);
+            if (!include_all && import_all)
               push_imported();
-            }
 
             /* See if the filename has a directory component */
             dirname = Swig_file_dirname(Swig_last_file());
@@ -2768,9 +3031,26 @@ state1:
               Delslice(dirname, len - 1, len); /* Kill trailing directory delimiter */
               Swig_push_directory(dirname);
             }
+            include_depth++;
+            included_in_a_body += is_in_a_body;
             s2 = Preprocessor_parse(s1);
-            addline(ns, s2, allow);
-            Append(ns, "%endoffile");
+            included_in_a_body -= is_in_a_body;
+            include_depth--;
+            if (!is_in_a_body) {
+              Brackets its_own = {0};
+              read_the_brackets(&its_own, s2);
+              is_in_a_body = its_own.depth != 0 || its_own.is_closed_too_often;
+            }
+            if (is_in_a_body) {
+              Printf(ns, "/*@SWIG:%s,1,include@*/", its_file);
+              addline(ns, s2, allow);
+              Append(ns, "/*@SWIG@*/");
+            } else {
+              Printf(ns, include_all ? "%%includefile \"%s\" %%beginfile\n" : "%%importfile \"%s\" %%beginfile\n", its_file);
+              addline(ns, s2, allow);
+              Append(ns, "%endoffile");
+            }
+            Delete(its_file);
             if (dirname) {
               Swig_pop_directory();
             }
