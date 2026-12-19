@@ -237,6 +237,29 @@ is
    --  'static constexpr' member of a private nested class was laid out as a component: 'Cord::InlineRep' of abseil.)
 
 
+   procedure add_bit_Width_to (Self : access Item;   the_Variable : in c_Variable.view;
+                                                    from_Width    : in String)
+   --
+   --  The width of a bit field. One which is not worked out ('unsigned a : three ();', 'unsigned a : sizeof (struct
+   --  point);') leaves its class one whose layout is not followed ('layout_is_not_Followed' of 'c_Type'), which C++
+   --  alone makes. It is a bit field still, so nothing asks for its address. (Until 2026-12-20 the evaluator's
+   --  'Constraint_Error' ended the run.)
+   --
+   is
+   begin
+      the_Variable.bit_Field := Integer (Value (integer_Value_of (Self, from_Width)));
+
+   exception
+      when Constraint_Error =>
+         the_Variable.bit_Field := 1;
+         Self.current_c_Class.layout_is_not_Followed;
+
+         warn (Layout,   "The width '" & from_Width & "' of the bit field '" & to_String (the_Variable.Name) & "' of class '"
+                       & to_String (Self.current_c_Class.Name) & "' is not worked out, so the layout of the class is not followed.");
+   end add_bit_Width_to;
+
+
+
    type a_known_Storage is
       record
          Kind  : c_Variable.a_kept_Storage := c_Variable.Not_kept;
@@ -3558,7 +3581,7 @@ is
 
             if bit_Field /= ""
             then
-               new_Variable.bit_Field := Integer (Value (integer_Value_of (Self, bit_Field)));
+               add_bit_Width_to (Self, new_Variable, bit_Field);
 
             elsif      Attribute (the_Node, "access") not in "private" | "protected"
               and then SwigType_isReference        (swig_Type) = 0
@@ -4721,7 +4744,7 @@ is
 
       if bit_Field /= ""
       then
-         new_Variable.bit_Field := Integer (Value (integer_Value_of (Self, bit_Field)));
+         add_bit_Width_to (Self, new_Variable, bit_Field);
       end if;
 
       new_Variable.is_Atomic :=          get_Attribute (the_Node, "ada:atomic") /= null     -- As the member handler notes it.
