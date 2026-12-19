@@ -1440,10 +1440,10 @@ is
             elsif      is_Constant
               and then value_Text /= ""
               and then new_Variable.array_Bounds.is_Empty
-              and then c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
+              and then new_Variable.my_Type.is_an_Enumeration
             then   -- (Until 2026-11-26 such a constant was left out, in C and in C++, but for a static member.)
                begin
-                  new_Variable.Value      := +enum_Value (Self, new_Variable.my_Type, value_Text);
+                  new_Variable.Value      := +enum_Value (Self, new_Variable.my_Type.less_its_Typedefs, value_Text);
                   new_Variable.value_Kind := c_Variable.a_Number;     -- That of one of its literals.
                exception
                   when others =>
@@ -1578,7 +1578,7 @@ is
                                               or else new_Variable.my_Type.is_a_Character
                                               or else new_Variable.my_Type.is_a_wide_Character
                                               or else new_Variable.my_Type.is_a_Real
-                                              or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)))
+                                              or else new_Variable.my_Type.is_an_Enumeration))
                            or else (         new_Variable.my_Type.wide_string_Element /= ""
                                     and then get_Attribute (the_Node, "stringval") /= null))
                then
@@ -3891,9 +3891,9 @@ is
                   new_Variable.Value := +wide_Value (Self, the_Node, noted_as => plain_Name (the_Node),
                                                                      of_Type  => new_Variable.my_Type);
 
-               elsif c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)
+               elsif new_Variable.my_Type.is_an_Enumeration
                then
-                  new_Variable.Value      := +enum_Value (Self, new_Variable.my_Type, value_Text);
+                  new_Variable.Value      := +enum_Value (Self, new_Variable.my_Type.less_its_Typedefs, value_Text);
                   new_Variable.value_Kind := c_Variable.a_Number;     -- That of one of its literals.
                end if;
             exception
@@ -3988,7 +3988,7 @@ is
                                            or else new_Variable.my_Type.is_a_Character
                                            or else new_Variable.my_Type.is_a_wide_Character
                                            or else new_Variable.my_Type.is_a_Real
-                                           or else c_Type."=" (new_Variable.my_Type.c_type_Kind, c_Type.Enum)))
+                                           or else new_Variable.my_Type.is_an_Enumeration))
                         or else (         new_Variable.my_Type.wide_string_Element /= ""     -- A pointer to a wide string, which Ada has no literal for.
                                  and then get_Attribute (the_Node, "stringval") /= null))
             then
@@ -11047,9 +11047,9 @@ is
       then
          the_Parameter.Default := +number_Value (Self, Text, of_Type => the_Type);     -- Of the type of the parameter, as C converts it.
 
-      elsif the_Type.c_type_Kind = c_Type.Enum
+      elsif the_Type.is_an_Enumeration
       then
-         the_Parameter.Default            := +enum_Value (Self, the_Type, Text);     -- "" where it is negative.
+         the_Parameter.Default            := +enum_Value (Self, the_Type.less_its_Typedefs, Text);     -- "" where it is negative.
          the_Parameter.default_is_Literal := the_Parameter.Default /= "";
       end if;
 

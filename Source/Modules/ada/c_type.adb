@@ -690,6 +690,19 @@ is
 
 
 
+   function is_an_Enumeration (Self : access Item) return Boolean
+   --
+   --  Whether a constant of the type has the value of a literal of an enumeration. (Until 2026-12-20 the kind of the
+   --  type itself was asked for this, so that a constant of a typedef of an enumeration was left out, and a static
+   --  member of a class which was one was imported by a symbol which it has not.)
+   --
+   is
+   begin
+      return Self.less_its_Typedefs.my.c_type_Kind = Enum;
+   end is_an_Enumeration;
+
+
+
    function is_a_String (Self : access Item) return Boolean
    --
    --  Whether a constant of the type is a string: the pointer to 'char', which Ada has as 'chars_ptr', or a typedef
