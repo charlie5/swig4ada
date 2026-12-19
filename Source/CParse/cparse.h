@@ -54,6 +54,12 @@ extern void cparse_asm_label(String *text);     /* swig4ada: notes the name whic
 extern void cparse_pragma(String *text);    /* swig4ada: the same, of '_Pragma' and '__pragma'. */
 extern void cparse_attribute(String *text, int is_alignas);     /* swig4ada: notes '__attribute__ ((...))' and 'alignas (...)' (1), and one of '[[...]]' (2). */
 extern void cparse_token_seen(int is_class_key);                /* swig4ada: the scanner tells of each token (1 the keyword of a class, 2 'enum', 3 'typedef' or 'using', 4 ';', 5 ',', 6 a 'register' which begins a declaration, 7 the brace of a function's body, 8 'namespace'). */
+/* swig4ada: what a name names, as far as it is known ('parser.y'): the sum of these, as a template may be of a type or of a function. */
+#define SWIG4ADA_VALUE    1
+#define SWIG4ADA_TYPE     2
+#define SWIG4ADA_FUNCTION 4
+#define SWIG4ADA_TEMPLATE 8
+extern int swig4ada_kind_of(const char *name);
 extern void cparse_inline(int what);                           /* swig4ada: the scanner tells of an 'inline' (1), of braces which it passes over (2) and of a declaration which it does (0), see 'parser.y'. */
 extern void cparse_atomic(int of_a_declaration);               /* swig4ada: the scanner tells of an '_Atomic', and whether it is of a declaration and not of a parameter, see 'parser.y'. */
 extern int cparse_qualifier(int is_const, int ahead);     /* swig4ada: the scanner tells of a qualifier beside the definition of a class or an enumeration, see 'parser.y'. */

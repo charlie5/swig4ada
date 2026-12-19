@@ -1234,6 +1234,8 @@ void Swig_symbol_conflict_warn(Node *n, Node *c, const String *symname, int incl
  * symbol - see symbol_lookup_qualified().
  * ----------------------------------------------------------------------------- */
 
+static int depth_of_the_lookup = 0;     /* swig4ada */
+
 static Node *_symbol_lookup(const String *name, Symtab *symtab, Node *(*checkfunc)(Node *n)) {
   Node *n;
   List *inherit;
@@ -1267,8 +1269,12 @@ static Node *_symbol_lookup(const String *name, Symtab *symtab, Node *(*checkfun
     String *dname = 0;
     Setmark(symtab, 0);
     dname = Swig_symbol_template_deftype(name, symtab);
-    if (!Equal(dname, name)) {
+    /* swig4ada: a name whose defaults and arguments are put in is the same the next time, or the time after. One which is another
+       each time was sought for ever, deeper each time, as 'V<decltype (f<int ()> ())>' was. */
+    if (!Equal(dname, name) && depth_of_the_lookup < 16) {
+      depth_of_the_lookup++;
       n = _symbol_lookup(dname, symtab, checkfunc);
+      depth_of_the_lookup--;
     }
     Delete(dname);
     if (n)

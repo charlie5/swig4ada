@@ -32,6 +32,11 @@ extern int Scanner_closes_parameters(Scanner *);
 extern void Scanner_storage_class_first(Scanner *);
 extern int Scanner_is_an_operator(Scanner *, int);
 extern int Scanner_begins_a_lambda(Scanner *);
+extern int Scanner_stands_in_a_template(Scanner *, int outside);
+extern int Scanner_stands_in_arguments(Scanner *);
+extern int Scanner_stands_in_a_declaration(Scanner *);
+extern int Scanner_brackets_hold(Scanner *, String *name, int *follows);
+extern int Scanner_calls_a_name_in_brackets(Scanner *);
 extern int Scanner_words_end_with(Scanner *, const char *word);	/* swig4ada */
 extern void Scanner_skip_line(Scanner *);
 extern int Scanner_skip_balanced(Scanner *, int startchar, int endchar);
@@ -45,6 +50,17 @@ extern String *Scanner_errmsg(Scanner *);
 extern int Scanner_errline(Scanner *);
 extern int Scanner_isoperator(int tokval);
 extern void Scanner_locator(Scanner *, String *loc);
+
+/* swig4ada: what round brackets hold, and what follows them (Scanner_brackets_hold). */
+#define SWIG_BRACKETS_EMPTY       0
+#define SWIG_BRACKETS_NAMES       1
+#define SWIG_BRACKETS_VALUES      2
+#define SWIG_BRACKETS_PARAMETERS  3
+
+#define SWIG_BRACKETS_END         0
+#define SWIG_BRACKETS_OPERATOR    1
+#define SWIG_BRACKETS_ELLIPSIS    2
+#define SWIG_BRACKETS_OF_A_TYPE   3
 
 /* Note: Tokens in range 100+ are for C/C++ operators */
 

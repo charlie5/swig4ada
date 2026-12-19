@@ -22,7 +22,7 @@
    you really have no choice but to do it, make sure you clearly document each
    new conflict in this file.
  */
-%expect 9
+%expect 11
 
 /* Make the internal token numbers the same as the external token numbers
  * which saves Bison generating a lookup table to map between them, giving
@@ -152,6 +152,27 @@ static void swig4ada_work_out_types(Node *instance) {
   Delattr(instance, "ada:types");
 }
 
+/* A parameter which is a pack of templates ('template <class> class... Rest') is a pack as any other is, whose type begins with
+   its mark. Upstream has it after the 'template <...>' ('template< class > v.class Rest'), where nothing finds it. */
+static void swig4ada_pack_of_templates(Parm *p) {
+  String *type = Getattr(p, "type");
+  const char *mark = strstr(Char(type), "> v.");
+  if (mark) {
+    int at = (int)(mark - Char(type)) + 2;
+    Delslice(type, at, at + 2);
+    SwigType_add_variadic(type);
+  }
+}
+
+/* Adds 'noexcept' to the qualifiers which begin the type of a function, beside 'const' and below a '&': 'r.q(const noexcept).'. */
+static void swig4ada_add_noexcept(SwigType *type) {
+  SwigType *reference = SwigType_isreference(type) || SwigType_isrvalue_reference(type) ? SwigType_pop(type) : 0;
+  SwigType_add_qualifier(type, "noexcept");
+  if (reference)
+    SwigType_push(type, reference);
+  Delete(reference);
+}
+
 static int swig4ada_is_a_parameter(const String *name) {
   Parm *p;
   for (p = template_parameters; p; p = nextSibling(p))
@@ -159,6 +180,93 @@ static int swig4ada_is_a_parameter(const String *name) {
       return 1;
   return 0;
 }
+
+/* What a name names ('cparse.h'), for the scanner, which tells a comparison from the arguments of a template by it, and a call
+   from the type of a function. 'ns::X<>::value' has no arguments, and is sought as 'ns::X::value'. A member of a parameter which
+   is a type is a value, as C++ has it, unless 'typename' or 'template' stands ahead of it. */
+static int kind_of_a_parameter(Parm *p, const char *name) {
+  const char *end = strstr(name, "::");
+  size_t length = end ? (size_t)(end - name) : strlen(name);
+  for (; p; p = nextSibling(p)) {
+    const char *its_name = GetChar(p, "name");
+    if (its_name && strlen(its_name) == length && strncmp(its_name, name, length) == 0) {
+      const char *type = GetChar(p, "type");
+      if (type && strncmp(type, "v.", 2) == 0)
+	type += 2;
+      if (type && strncmp(type, "template", 8) == 0)
+	return end ? SWIG4ADA_VALUE : SWIG4ADA_TYPE | SWIG4ADA_TEMPLATE;
+      if (type && (strcmp(type, "typename") == 0 || strcmp(type, "class") == 0) && !GetFlag(p, "constraint:unresolved"))
+	return end ? SWIG4ADA_VALUE : SWIG4ADA_TYPE;
+      return SWIG4ADA_VALUE;     /* A type which is not known is taken for a concept ('std::size_t N'). */
+    }
+  }
+  return 0;
+}
+
+/* Takes any: a lookup which has a check gives no warning of a 'using' declaration which names what is not known. */
+static Node *any_symbol(Node *n) {
+  return n;
+}
+
+int swig4ada_kind_of(const char *name) {
+  String *plain;
+  Node *n;
+  int kind;
+  if (!*name)
+    return 0;
+  kind = kind_of_a_parameter(template_parameters, name);
+  if (!kind && currentOuterClass)
+    kind = kind_of_a_parameter(Getattr(currentOuterClass, "template_parameters"), name);
+  if (kind)
+    return kind;
+  plain = NewString(name);
+  Replaceall(plain, "<>", "");
+  for (n = Swig_symbol_clookup_check(plain, 0, any_symbol); n; n = Getattr(n, "csym:nextSibling")) {
+    String *type = nodeType(n);
+    int is_template = Equal(type, "template");
+    if (is_template) {
+      kind |= SWIG4ADA_TEMPLATE;
+      type = Getattr(n, "templatetype");
+    }
+    if (Equal(type, "enumitem"))
+      kind |= SWIG4ADA_VALUE;
+    else if (Equal(type, "class") || Equal(type, "classforward") || Equal(type, "enum"))
+      kind |= SWIG4ADA_TYPE;
+    else if (Equal(type, "cdecl"))
+      kind |= Equal(Getattr(n, "storage"), "typedef") ? SWIG4ADA_TYPE : SwigType_isfunction(Getattr(n, "decl")) ? SWIG4ADA_FUNCTION : SWIG4ADA_VALUE;
+  }
+  Delete(plain);
+  return kind;
+}
+
+/* swig4ada: the text of a C++ expression is kept as it is written, and may stand in the name of an instance, whose arguments are
+   between '<(' and ')>'. So neither may be in it: 'decltype (f<int ()> ())' within 'V<...>' ended the name at its ')>', and
+   the lookup of it never ended, as it was another name each time. What a literal holds is left as it is. */
+static void swig4ada_part_the_brackets(String *text) {
+  const char *c = Char(text);
+  String *parted;
+  char quote = 0;
+  if (!strstr(c, "<(") && !strstr(c, ")>"))
+    return;
+  parted = NewStringEmpty();
+  for (; *c; c++) {
+    Putc(*c, parted);
+    if (quote) {
+      if (*c == '\\' && c[1])
+	Putc(*++c, parted);
+      else if (*c == quote)
+	quote = 0;
+    } else if (*c == '"' || (*c == '\'' && !(c > Char(text) && isalnum((unsigned char) c[-1])))) {
+      quote = *c;
+    } else if ((*c == '<' && c[1] == '(') || (*c == ')' && c[1] == '>')) {
+      Putc(' ', parted);
+    }
+  }
+  Clear(text);
+  Append(text, parted);
+  Delete(parted);
+}
+
 static int      extendmode   = 0;
 static int      compact_default_args = 0;
 static int      template_reduce = 0;
@@ -3076,9 +3184,12 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 /* swig4ada: those which are operators, as the scanner tells, where the grammar would have a bracket or a declarator. */
 %token LESSTHAN_OPERATOR GREATERTHAN_OPERATOR LAND_OPERATOR AND_OPERATOR STAR_OPERATOR
 %token <id> LAMBDA         /* swig4ada: the whole text of one. */
+/* swig4ada: the '(' of a call or a cast, where the type of a function could stand; that of the value of a variable; and that of the name
+   of a function which is called. And the '=' after which a type stands. */
+%token CALL_LPAREN VALUE_LPAREN NAME_LPAREN TYPE_EQUAL
 %token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
-%token ARROW
+%token ARROW ARROWSTAR     /* swig4ada: the second. */
 %token QUESTIONMARK
 %token TYPES PARMS
 %token NONID DSTAR DCNOT
@@ -3105,6 +3216,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %left  LSHIFT RSHIFT
 %left  PLUS MINUS
 %left  STAR SLASH MODULO STAR_OPERATOR
+%left  ARROWSTAR
 %precedence UMINUS NOT LNOT CAST
 %token DCOLON
 
@@ -3135,7 +3247,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 
 /* Misc */
 %type <id>       identifier;
-%type <dtype>    initializer cpp_const exception_specification cv_ref_qualifier qualifiers_exception_specification;
+%type <dtype>    initializer cpp_const exception_specification cv_ref_qualifier qualifiers_of_a_type qualifiers_exception_specification;
 %type <str>      storage_class;
 %type <intvalue> storage_class_raw storage_class_list;
 %type <pl>       parms rawparms varargs_parms ;
@@ -3148,11 +3260,11 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type            classkey classkeyopt;
 %type <id>       access_specifier;
 %type <node>     base_specifier;
-%type <intvalue> variadic_opt;
-%type <type>     type rawtype type_right anon_bitfield_type decltype decltypeexpr cpp_alternate_rettype cpp_trailing_rettype cpp_trailing_declarator;
+%type <intvalue> variadic_opt noexcept_of_a_type;
+%type <type>     type rawtype type_right anon_bitfield_type decltype decltype_alone decltypeexpr cpp_alternate_rettype cpp_trailing_rettype cpp_trailing_declarator;
 %type <bases>    base_list inherit raw_inherit;
 %type <dtype>    definetype def_args etype default_delete deleted_definition explicit_default;
-%type <dtype>    expr exprnum exprsimple exprcompound valexpr exprmem;
+%type <dtype>    value_in_brackets expr exprnum exprsimple exprcompound valexpr exprmem;
 %type <id>       ename ;
 %type <str>      less_valparms_greater;
 %type <str>      type_qualifier auto_type;
@@ -3422,6 +3534,7 @@ static Node *new_auto_variable(String *storage, String *qualifiers, const struct
 
 // Append scanner_ccode to expr.  Some cleaning up of the code may be done.
 static void append_expr_from_scanner(String *expr) {
+  swig4ada_part_the_brackets(scanner_ccode);     /* swig4ada */
   if (Strchr(scanner_ccode, '"') == NULL) {
     // Append scanner_ccode, changing any whitespace character to a space.
     int len = Len(scanner_ccode);
@@ -4902,7 +5015,10 @@ c_declaration   : c_decl {
 		  swig4ada_take_typedef_alignment($$, Getattr($$,"storage"));     /* swig4ada: what an attribute of the alias states. */
 		  add_symbols($$);
 		}
-                | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING idcolon EQUAL type plain_declarator SEMI {
+                | TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING {
+		  template_parameters = $template_parms;     /* swig4ada: as in 'cpp_template_decl'. */
+		} idcolon EQUAL type plain_declarator SEMI {
+		  template_parameters = currentOuterClass ? Getattr(currentOuterClass, "template_parameters") : 0;
 		  /* Convert alias template to a "template" typedef statement */
 		  $$ = new_node("template");
 		  Setattr($$,"type",$type);
@@ -5469,7 +5585,34 @@ c_decl_tail    : SEMI {
                }
               ;
 
+/* swig4ada: the value of a variable in round brackets ('const int size (10);', 'T x ((y));'), which was a syntax error. One which
+   is of more than one part is of a class, and is not kept. */
+value_in_brackets : expr RPAREN
+	      | error {
+		$$ = default_dtype;
+		$$.type = T_UNKNOWN;
+		if (yychar != COMMA)
+		  $$.val = Copy($<str>-1);     /* An expression which the grammar has not, by its text. */
+		if (skip_to_bracket_depth($<intvalue>0) < 0) Exit(EXIT_FAILURE);
+		yyclearin;
+		yyerrok;
+	      }
+	      ;
+
 initializer   : def_args
+	      | VALUE_LPAREN <str>{
+		$$ = get_raw_text_balanced('(', ')');
+		if (!$$) {
+		  Swig_error(cparse_file, cparse_line, "Missing ')'. Reached end of input.\n");
+		  Exit(EXIT_FAILURE);
+		}
+		swig4ada_part_the_brackets($$);
+	      }[text] <intvalue>{
+		$$ = bracket_depth();
+	      } value_in_brackets {
+		$$ = $value_in_brackets;
+		Delete($text);
+	      }
 	      | COLON expr {
 		$$ = default_dtype;
 		$$.bitfield = $expr.val;
@@ -6523,6 +6666,14 @@ cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause
 			    int specialization_parms_len = Len(tlist);
 			    /* swig4ada: a pack of the primary template takes any number of arguments, or none. Upstream counts it as one. */
 			    int has_pack = ParmList_variadic_parm(primary_templateparms) != 0;
+			    if (specialization_parms_len < ParmList_numrequired(primary_templateparms) - has_pack) {
+			      /* swig4ada: as where a declaration of the template which gives its defaults was not read. Upstream has it an
+				 error, which ended the run, where it reads a full specialization ('template <> struct X<int>') of as few. */
+			      SWIG_WARN_NODE_BEGIN($$);
+			      Swig_warning(WARN_PARSE_TEMPLATE_SP_UNDEF, Getfile($$), Getline($$), "Specialization '%s' has fewer arguments than the template, whose defaults are not known. Ignored.\n", SwigType_namestr(tname));
+			      SWIG_WARN_NODE_END($$);
+			      error = 1;
+			    }
 			    if (!Getattr($$,"sym:weak")) {
 			      Setattr($$,"sym:typename","1");
 			    }
@@ -6534,9 +6685,7 @@ cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause
 			    if (!has_pack && specialization_parms_len > ParmList_len(primary_templateparms)) {
 			      Swig_error(Getfile($$), Getline($$), "Template partial specialization has more arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
 			      
-			    } else if (specialization_parms_len < ParmList_numrequired(primary_templateparms) - has_pack) {
-			      Swig_error(Getfile($$), Getline($$), "Template partial specialization has fewer arguments than primary template %d %d.\n", specialization_parms_len, ParmList_len(primary_templateparms));
-			    } else {
+			    } else if (!error) {
 			      /* Create a specialized name with template parameters replaced with $ variables, such as, X<(T1,p.T2) => X<($1,p.$2)> */
 			      Parm *p = $template_parms;
 			      String *fname = NewString(tname);
@@ -6801,6 +6950,7 @@ templateparameter : templcpptype def_args {
 		  }
 		  | TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype idcolon def_args {
 		    $$ = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s %s", ParmList_str_defaultargs($template_parms), $cpptype, $idcolon), $idcolon);
+		    swig4ada_pack_of_templates($$);     /* swig4ada: and in the next. */
 		    Setfile($$, cparse_file);
 		    Setline($$, cparse_line);
 		    if ($def_args.val) {
@@ -6809,6 +6959,7 @@ templateparameter : templcpptype def_args {
 		  }
 		  | TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype def_args {
 		    $$ = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s", ParmList_str_defaultargs($template_parms), $cpptype), 0);
+		    swig4ada_pack_of_templates($$);
 		    Setfile($$, cparse_file);
 		    Setline($$, cparse_line);
 		    if ($def_args.val) {
@@ -7816,6 +7967,19 @@ valparm        : parm {
 def_args       : EQUAL definetype { 
                  $$ = $definetype;
                }
+	       | TYPE_EQUAL type {
+		 /* swig4ada: the default of a parameter which is a type, with whatever a declarator adds to one ('class P = T *').
+		    Upstream reads an expression there, so that a '*' or an '&' was a syntax error. */
+		 $$ = default_dtype;
+		 $$.val = $type;
+		 $$.type = T_UNKNOWN;
+	       }
+	       | TYPE_EQUAL type unnamed_declarator {
+		 $$ = default_dtype;
+		 SwigType_push($type, $unnamed_declarator.type);
+		 $$.val = $type;
+		 $$.type = T_UNKNOWN;
+	       }
 	       | EQUAL definetype LBRACKET {
 		 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
 		 $$ = default_dtype;
@@ -7864,7 +8028,7 @@ parameter_declarator : declarator def_args {
 	      if ($qualifiers_exception_specification.qualifier)
 		SwigType_push(t, $qualifiers_exception_specification.qualifier);
 	      if ($qualifiers_exception_specification.nexcept)
-		SwigType_add_qualifier(t, "noexcept");
+		swig4ada_add_noexcept(t);
 	      if (!$$.have_parms) {
 		$$.parms = $parms;
 		$$.have_parms = 1;
@@ -8227,11 +8391,44 @@ notso_direct_declarator : idcolon {
 		    }
 		    $$.type = $pointer;
                   }
-                  | LPAREN idcolon DSTAR notso_direct_declarator[in] RPAREN {
+                  | LPAREN idcolon DSTAR declarator[in] RPAREN {     /* swig4ada: 'declarator', for 'int * (C::**f)'. */
 		    SwigType *t;
 		    $$ = $in;
 		    t = NewStringEmpty();
 		    SwigType_add_memberpointer(t,$idcolon);
+		    if ($$.type) {
+		      SwigType_push(t,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		    }
+                  /* swig4ada: the next three, as 'direct_declarator' has them: 'int * (C::* const *f)', 'int * (C::**)'. */
+                  | LPAREN idcolon DSTAR type_qualifier declarator[in] RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_memberpointer(t,$idcolon);
+		    SwigType_push(t, $type_qualifier);
+		    if ($$.type) {
+		      SwigType_push(t,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		    }
+                  | LPAREN idcolon DSTAR abstract_declarator[in] RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_memberpointer(t,$idcolon);
+		    if ($$.type) {
+		      SwigType_push(t,$$.type);
+		      Delete($$.type);
+		    }
+		    $$.type = t;
+		    }
+                  | LPAREN idcolon DSTAR type_qualifier abstract_declarator[in] RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_memberpointer(t,$idcolon);
+		    SwigType_push(t, $type_qualifier);
 		    if ($$.type) {
 		      SwigType_push(t,$$.type);
 		      Delete($$.type);
@@ -8602,12 +8799,12 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET {
 		      $$.have_parms = 1;
 		    }
 		  }
-                  | direct_abstract_declarator[in] LPAREN parms RPAREN cv_ref_qualifier {
+                  | direct_abstract_declarator[in] LPAREN parms RPAREN qualifiers_of_a_type {
 		    SwigType *t;
                     $$ = $in;
 		    t = NewStringEmpty();
                     SwigType_add_function(t,$parms);
-		    SwigType_push(t, $cv_ref_qualifier.qualifier);
+		    SwigType_push(t, $qualifiers_of_a_type.qualifier);
 		    if (!$$.type) {
 		      $$.type = t;
 		    } else {
@@ -8627,12 +8824,12 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET {
 		    $$.parms = $parms;
 		    $$.have_parms = 1;
                   }
-                  | LPAREN parms RPAREN cv_ref_qualifier {
+                  | LPAREN parms RPAREN qualifiers_of_a_type {
 		    /* swig4ada: the type of a member function, 'int (int) const'. */
 		    $$ = default_decl;
                     $$.type = NewStringEmpty();
                     SwigType_add_function($$.type,$parms);
-		    SwigType_push($$.type, $cv_ref_qualifier.qualifier);
+		    SwigType_push($$.type, $qualifiers_of_a_type.qualifier);
 		    $$.parms = $parms;
 		    $$.have_parms = 1;
                   }
@@ -8700,6 +8897,10 @@ member_pointer_tail : pointer
            ;
 
 unnamed_declarator : abstract_declarator
+           | direct_abstract_declarator ELLIPSIS {     /* A pack of the types of functions, 'T (int)...'. */
+	     $$ = $direct_abstract_declarator;
+	     SwigType_add_variadic($$.type);
+           }
            | idcolon DSTAR AND {     /* 'int C::*&' */
 	     $$ = default_decl;
 	     $$.type = NewStringEmpty();
@@ -8740,6 +8941,25 @@ unnamed_declarator : abstract_declarator
 	     $$.type = $further_member_pointer;
            }
            ;
+
+/* swig4ada: what follows the parameters of the type of a function, which may be 'noexcept' since C++17 ('using F = void (int)
+   noexcept (true);'): a syntax error, upstream. 'noexcept (false)' says nothing, and one of a condition is not said of the type,
+   as it is not known: a function of either kind may be given where the type has none. */
+qualifiers_of_a_type : cv_ref_qualifier
+               | noexcept_of_a_type {
+		  $$ = default_dtype;
+		  $$.qualifier = NewStringEmpty();
+		  if ($noexcept_of_a_type) swig4ada_add_noexcept($$.qualifier);
+	       }
+               | cv_ref_qualifier noexcept_of_a_type {
+		  $$ = $cv_ref_qualifier;
+		  if ($noexcept_of_a_type) swig4ada_add_noexcept($$.qualifier);
+	       }
+	       ;
+
+noexcept_of_a_type : NOEXCEPT %expect 1 { $$ = 1; }
+	       | NOEXCEPT LPAREN expr RPAREN { $$ = $expr.val && Equal($expr.val, "true"); }
+	       ;
 
 /* cv-qualifier plus C++11 ref-qualifier for non-static member functions */
 cv_ref_qualifier : type_qualifier {
@@ -8832,7 +9052,19 @@ type_right     : primitive_type
                | decltype
                ;
 
-decltype       : DECLTYPE LPAREN <str>{
+/* swig4ada: a member of the type which 'decltype' gives ('decltype (f (0))::value'): upstream read it for a type and the name which
+   is declared with it, so that it could be no operand. */
+decltype       : decltype_alone %expect 1
+               | decltype_alone NONID DCOLON idtemplatetemplate {
+		 $$ = NewStringf("%s::%s", $decltype_alone, $idtemplatetemplate);
+	       }
+               | decltype_alone NONID DCOLON idtemplatetemplate idcolontail {
+		 $$ = NewStringf("%s::%s%s", $decltype_alone, $idtemplatetemplate, $idcolontail);
+		 Delete($idcolontail);
+	       }
+	       ;
+
+decltype_alone : DECLTYPE LPAREN <str>{
 		 $$ = get_raw_text_balanced('(', ')');
 		 if (!$$) {     /* swig4ada: at the line of it, and not at the end of the input. */
 		   Swig_error(cparse_file, cparse_line, "Missing ')'. Reached end of input.\n");
@@ -8845,6 +9077,7 @@ decltype       : DECLTYPE LPAREN <str>{
 		 if ($decltypeexpr) {
 		   $$ = $decltypeexpr;
 		 } else {
+		   swig4ada_part_the_brackets(expr);     /* swig4ada */
 		   $$ = NewStringf("decltype%s", expr);
 		   /* expr includes parentheses but don't include them in the warning message. */
 		   Delitem(expr, 0);
@@ -9209,6 +9442,11 @@ expr           : valexpr
                }
 	       ;
 
+/* swig4ada: the scanner tells the second where the arguments of a template stand, as a function type could be meant there. */
+opens_a_call   : LPAREN
+               | CALL_LPAREN
+               ;
+
 /* member access expressions and function calls */
 exprmem        : idcolon ARROW ID {
 		 $$ = default_dtype;
@@ -9235,8 +9473,9 @@ exprmem        : idcolon ARROW ID {
 		 $$ = default_dtype;
 		 $$.type = T_UNKNOWN;
 		 $$.val = NewString($LAMBDA);
+		 swig4ada_part_the_brackets($$.val);
 	       }
-	       | NAMED_CAST less_valparms_greater LPAREN {
+	       | NAMED_CAST less_valparms_greater opens_a_call {
 		 /* swig4ada: upstream takes 'static_cast<int>' for a type, and in the arguments of a template, where a type may
 		  * stand, 'static_cast<int> (3)' for a function which returns it. */
 		 String *cast = NewStringf("%s%s", $NAMED_CAST, $less_valparms_greater);
@@ -9250,7 +9489,16 @@ exprmem        : idcolon ARROW ID {
 		 Delete(cast);
 		 Delete($less_valparms_greater);
 	       }
-	       | type LPAREN {
+	       | NAME_LPAREN idcolon RPAREN LPAREN {     /* swig4ada: '(L::max) ()' */
+		 SwigType *qty = Swig_symbol_type_qualify($idcolon, 0);
+		 $$ = default_dtype;
+		 $$.type = T_UNKNOWN;
+		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+		 $$.val = NewStringf("(%s)", SwigType_namestr(qty));
+		 append_expr_from_scanner($$.val);
+		 Delete(qty);
+	       }
+	       | type opens_a_call {
 		 $$ = default_dtype;
 		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 
@@ -9649,7 +9897,12 @@ exprnum        :  NUM_INT
                |  NUM_BOOL
                ;
 
-exprcompound   : expr[lhs] PLUS expr[rhs] {
+exprcompound   : expr[lhs] ARROWSTAR expr[rhs] {     /* swig4ada: upstream's scanner ends the run on a '->*'. */
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s->*%s", $lhs.val, $rhs.val);
+		 $$.type = T_UNKNOWN;
+	       }
+               | expr[lhs] PLUS expr[rhs] {
 		 $$ = default_dtype;
 		 if ($lhs.val && Char($lhs.val)[0] == '(' && $lhs.standard_type) {
 		   /* swig4ada: a standard type in brackets is a cast of the operand with its sign, of that type. */
@@ -10364,6 +10617,12 @@ idcolon        : idtemplate idcolontail {
 		 $$ = $OPERATOR;
 		 Insert($$, 0, "::");
                }
+               | NONID DCOLON OPERATOR less_valparms_greater {     /* swig4ada: and in 'idcolontail'. */
+		 $$ = $OPERATOR;
+		 Insert($$, 0, "::");
+		 Append($$, $less_valparms_greater);
+		 Delete($less_valparms_greater);
+               }
                ;
 
 idcolontail    : DCOLON idtemplatetemplate idcolontail[in] {
@@ -10376,6 +10635,12 @@ idcolontail    : DCOLON idtemplatetemplate idcolontail[in] {
                | DCOLON OPERATOR {
 		   $$ = $OPERATOR;
 		   Insert($$, 0, "::");
+               }
+               | DCOLON OPERATOR less_valparms_greater {     /* 'L::operator<< <int>' */
+		   $$ = $OPERATOR;
+		   Insert($$, 0, "::");
+		   Append($$, $less_valparms_greater);
+		   Delete($less_valparms_greater);
                }
                | DCNOT idtemplate {
 		 $$ = NewStringf("::~%s",$idtemplate);

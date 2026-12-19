@@ -1954,7 +1954,9 @@ void Scanner_storage_class_first(Scanner *s) {
    'Scanner_closes_a_template' says whether the last '>' closes a '<' which is open. 'Scanner_opens_a_template' says whether
    one closes the '<' which was read, in what follows it, ahead of the end of the declaration, of an enumerator or of the
    brackets it stands in, and gives 2 where a name or a number follows that one: no template in a value is followed so
-   ('a < 3 && b > 1'). 'Scanner_is_no_template' takes the '<' back from those which are open. 'Scanner_bracket_level'
+   ('a < 3 && b > 1'). Each '<' which is open already needs its '>' too: that of 'A<N < 4>' closes the first, and the second
+   is a comparison. A '<' after a bracket, a number or a character is one in any case, and is not counted ('A<sizeof (T) < 4>').
+   It gives 3 where one is closed only if another, after a name in what follows, is a comparison. 'Scanner_is_no_template' takes the '<' back from those which are open. 'Scanner_bracket_level'
    is greater within brackets, round ones or those of a template, than outside them. */
 int Scanner_closes_a_template(Scanner *s) {
   return s->closes_a_template;
@@ -1971,27 +1973,127 @@ void Scanner_is_no_template(Scanner *s) {
     (*count)--;
 }
 
+/* The '<' of the innermost level which are open, up to that one which begins the parameters of a template: each has its '>' ahead
+   of what ends the arguments of a template. */
+static int arguments_open(Scanner *s) {
+  int *count = brackets_count(s);
+  int n = 0;
+  while (count && n < *count && !(count[2] & brackets_bit(*count - n)))
+    n++;
+  return n;
+}
+
 int Scanner_opens_a_template(Scanner *s) {
   Scanner *ahead;
   long position;
+  int needed = arguments_open(s);     /* Those which are to be closed, this one among them. */
   int open = 1;
+  int lowest = 1;
   int depth = 0;
-  int found = 0;
+  int perhaps = 0;      /* The '<' after a name in what follows, each of which may be a comparison. */
+  int follower = 0;     /* What follows the '>' which closes this one: 1 is a name or a number, and -1 is anything else. */
+  int closers = 0;
+  int before = 0;
+  int found;
   int tok;
   if (!s->str)
     return 1;
+  if (needed < 1)
+    needed = 1;
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  while (open > 0 && depth >= 0 && (tok = Scanner_token(ahead)) > 0) {
+  while (depth >= 0 && (open > 1 - needed || (lowest == 0 && !follower)) && (tok = Scanner_token(ahead)) > 0) {
+    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
+      continue;
+    if (lowest == 0 && !follower) {     /* One '>>' may close the template which this one is an argument of too, and has none. */
+      follower = ((tok == SWIG_TOKEN_ID && !Equal(ahead->text, "const") && !Equal(ahead->text, "volatile"))
+		  || (tok >= SWIG_TOKEN_FLOAT && tok <= SWIG_TOKEN_CHAR) || tok == SWIG_TOKEN_LONGLONG || tok == SWIG_TOKEN_ULONGLONG) ? 1 : -1;
+      if (open <= 1 - needed)
+	break;
+    }
+    if (depth == 0 && before == SWIG_TOKEN_RBRACE && tok == SWIG_TOKEN_ID)
+      break;     /* The next declaration, after the body of this one. */
     if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_LBRACE)
       depth++;
     else if (tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_RBRACKET || tok == SWIG_TOKEN_RBRACE)
       depth--;
-    else if (depth > 0)
-      continue;
-    else if (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_EQUAL)
+    else if (depth == 0 && (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_EQUAL))
       break;
+    else if (depth == 0 && tok == SWIG_TOKEN_LESSTHAN && before == SWIG_TOKEN_ID) {
+      open++;
+      perhaps++;
+    } else if (depth == 0 && (tok == SWIG_TOKEN_GREATERTHAN || tok == SWIG_TOKEN_RSHIFT)) {
+      open -= tok == SWIG_TOKEN_RSHIFT ? 2 : 1;
+      closers++;
+      if (open < lowest)
+	lowest = open;
+    } else if (tok == SWIG_TOKEN_DCOLON && before == SWIG_TOKEN_GREATERTHAN && open >= lowest && perhaps) {
+      perhaps--;     /* That one was no comparison: '< rank<U>::value'. */
+    }
+    before = tok;
+  }
+  if (open <= 1 - needed)
+    found = follower == 1 ? 2 : 1;
+  else     /* As many as are not closed are comparisons, and those which follow are taken for such first. */
+    found = closers && perhaps >= lowest - (1 - needed) ? 3 : 0;
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return found;
+}
+
+/* swig4ada: whether what was read last stands in the arguments of a template (1), in its parameters (2), or in neither (0):
+   within the innermost brackets, or in those around them where 'outside' is set, as it is for a '(' which was read. And
+   whether it stands in the arguments of one at all, whatever brackets are between. */
+int Scanner_stands_in_a_template(Scanner *s, int outside) {
+  int *count = Len(s->brackets) > outside ? (int *)Data(Getitem(s->brackets, outside)) : 0;
+  return count && *count > 0 ? ((count[2] & brackets_bit(*count)) ? 2 : 1) : 0;
+}
+
+int Scanner_stands_in_arguments(Scanner *s) {
+  int i;
+  for (i = 0; i < Len(s->brackets); i++) {
+    if (Scanner_stands_in_a_template(s, i) == 1)
+      return 1;
+    if (((int *)Data(Getitem(s->brackets, i)))[1])
+      return 0;
+  }
+  return 0;
+}
+
+/* Whether a '(' which was read stands where a declaration does, and in no brackets but the braces of a class or a namespace. */
+int Scanner_stands_in_a_declaration(Scanner *s) {
+  int *count = Len(s->brackets) > 1 ? (int *)Data(Getitem(s->brackets, 1)) : 0;
+  return count && *count == 0 && (count[1] || Len(s->brackets) == 2);
+}
+
+static int is_one_of(const char *word, const char **words) {
+  for (; *words; words++)
+    if (strcmp(word, *words) == 0)
+      return 1;
+  return 0;
+}
+
+static int is_a_qualifier(const char *word) {
+  static const char *words[] = {"const", "volatile", "restrict", "__restrict", "__restrict__", "noexcept", 0};
+  return is_one_of(word, words);
+}
+
+/* Reads up to the '>' of a '<' which was read, and returns 0 where the brackets which it stands in end ahead of it. */
+static int skip_the_arguments(Scanner *ahead) {
+  int open = 1;
+  int depth = 0;
+  int tok;
+  while (open > 0 && (tok = Scanner_token(ahead)) > 0) {
+    if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_LBRACE)
+      depth++;
+    else if (tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_RBRACKET || tok == SWIG_TOKEN_RBRACE) {
+      if (--depth < 0)
+	return 0;
+    } else if (depth > 0)
+      continue;
+    else if (tok == SWIG_TOKEN_SEMI)
+      return 0;
     else if (tok == SWIG_TOKEN_LESSTHAN)
       open++;
     else if (tok == SWIG_TOKEN_GREATERTHAN)
@@ -1999,13 +2101,167 @@ int Scanner_opens_a_template(Scanner *s) {
     else if (tok == SWIG_TOKEN_RSHIFT)
       open -= 2;
   }
-  found = open <= 0;
-  if (open == 0) {     /* One '>>' may close the template which this one is an argument of too. */
+  return open <= 0;
+}
+
+/* swig4ada: what the brackets hold of which the '(' was read, as far as it shows: values, as those of a call ('g (1, x + 2)'), a
+   cast ('int (-1)') or of a variable which is given its value so ('int x (3);'), or parameters, as those of the type of a
+   function ('int (int, T &)') or of its declaration. Names alone may be either: 'name' is then the one name which there is,
+   with '<>' for its arguments, and is empty where there are more. 'follows' is said of these, and where the brackets are
+   empty: whether an operator follows them, as it follows no type, an '...', or what belongs to the type of a function. */
+int Scanner_brackets_hold(Scanner *s, String *name, int *follows) {
+  static const char *of_a_value[] = {"sizeof", "alignof", "true", "false", "nullptr", "NULL", "new", "this", "static_cast", "const_cast",
+				     "reinterpret_cast", "dynamic_cast", "noexcept", "typeid", "not", "compl", 0};
+  static const char *of_a_type[] = {"void", "bool", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "wchar_t", "char8_t",
+				    "char16_t", "char32_t", "auto", "__int8", "__int16", "__int32", "__int64", "_Bool", "_Complex", 0};
+  static const char *of_a_class[] = {"struct", "union", "enum", "class", "typename", "template", "decltype", "register", "operator", 0};
+  Scanner *ahead;
+  long position;
+  int holds = SWIG_BRACKETS_EMPTY;
+  int depth = 1;
+  int begins = 1;        /* No token of the parameter, or of the value, has been read. */
+  int one_name = 1;
+  int after_a_type = 0;  /* The token before is a word of the language which is a type. */
+  int before = 0;
+  int tok = 0;
+  *follows = SWIG_BRACKETS_END;
+  if (!s->str)
+    return SWIG_BRACKETS_PARAMETERS;
+  position = Tell(s->str);
+  ahead = NewScanner();
+  Scanner_push(ahead, s->str);
+  while ((holds == SWIG_BRACKETS_EMPTY || holds == SWIG_BRACKETS_NAMES) && depth > 0 && (tok = Scanner_token(ahead)) > 0) {
+    const char *word = tok == SWIG_TOKEN_ID ? Char(ahead->text) : 0;
+    int is_a_sign = before == SWIG_TOKEN_STAR || before == SWIG_TOKEN_AND || before == SWIG_TOKEN_LAND;     /* Of a pointer or a reference, or an operator. */
+    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
+      continue;
+    if (tok == SWIG_TOKEN_RPAREN && --depth == 0) {
+      if (is_a_sign || after_a_type)
+	holds = SWIG_BRACKETS_PARAMETERS;
+      break;
+    }
+    holds = SWIG_BRACKETS_NAMES;
+    if (depth == 1 && after_a_type && tok != SWIG_TOKEN_LPAREN && tok != SWIG_TOKEN_LBRACE) {
+      holds = SWIG_BRACKETS_PARAMETERS;
+    } else if (is_a_sign && begins == 2 && (tok == SWIG_TOKEN_DCOLON || tok == SWIG_TOKEN_LPAREN || (word && !is_a_qualifier(word)))) {
+      holds = SWIG_BRACKETS_VALUES;     /* '&name' and '*name': a parameter begins with its type. */
+    } else if (is_a_sign && !(begins == 2 && tok == SWIG_TOKEN_STAR)
+	       && (tok == SWIG_TOKEN_COMMA || tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_STAR || tok == SWIG_TOKEN_AND || tok == SWIG_TOKEN_LAND
+		   || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_ELLIPSIS || (word && is_a_qualifier(word)))) {
+      holds = SWIG_BRACKETS_PARAMETERS;
+    } else if (word) {
+      if (is_one_of(word, of_a_value))
+	holds = SWIG_BRACKETS_VALUES;
+      else if (is_a_qualifier(word) || is_one_of(word, of_a_class) || (depth == 1 && (before == SWIG_TOKEN_ID || before == SWIG_TOKEN_GREATERTHAN)))
+	holds = SWIG_BRACKETS_PARAMETERS;     /* Two words in a row are a type and a name. */
+      else if (before == SWIG_TOKEN_DCOLON || begins)
+	Printf(name, "%s", word);
+    } else if (tok == SWIG_TOKEN_DCOLON) {
+      Printf(name, "::");
+    } else if (tok == SWIG_TOKEN_LESSTHAN && before == SWIG_TOKEN_ID) {
+      if (!skip_the_arguments(ahead))
+	holds = SWIG_BRACKETS_VALUES;     /* It is a comparison. */
+      Printf(name, "<>");
+      tok = SWIG_TOKEN_GREATERTHAN;
+    } else if ((tok >= SWIG_TOKEN_FLOAT && tok <= SWIG_TOKEN_PERIOD) || tok == SWIG_TOKEN_LONGLONG || tok == SWIG_TOKEN_ULONGLONG || tok == SWIG_TOKEN_STRING
+	       || tok == SWIG_TOKEN_BOOL || tok == SWIG_TOKEN_WSTRING || tok == SWIG_TOKEN_WCHAR || tok == SWIG_TOKEN_QUESTION
+	       || (Scanner_isoperator(tok) && tok != SWIG_TOKEN_EQUAL && tok != SWIG_TOKEN_COMMA && tok != SWIG_TOKEN_STAR && tok != SWIG_TOKEN_AND
+		   && tok != SWIG_TOKEN_LAND)) {
+      holds = SWIG_BRACKETS_VALUES;
+    } else if (tok == SWIG_TOKEN_EQUAL || tok == SWIG_TOKEN_DCOLONSTAR || (tok == SWIG_TOKEN_ELLIPSIS && begins)) {
+      holds = SWIG_BRACKETS_PARAMETERS;     /* A default, a pointer to a member, or any number of them. */
+    } else if (tok == SWIG_TOKEN_LBRACE || ((tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET) && begins && depth == 1)) {
+      holds = SWIG_BRACKETS_VALUES;
+    } else if (tok == SWIG_TOKEN_LPAREN) {
+      depth++;
+      one_name = 0;
+    } else if (tok == SWIG_TOKEN_LBRACKET) {
+      one_name = 0;
+      if (Scanner_skip_balanced(ahead, '[', ']') < 0)
+	break;
+      tok = SWIG_TOKEN_RBRACKET;
+    } else if (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_RBRACE) {
+      break;     /* The brackets are not closed. */
+    } else {
+      one_name = 0;
+    }
+    after_a_type = word && is_one_of(word, of_a_type);
+    if (after_a_type)
+      one_name = 0;
+    begins = tok == SWIG_TOKEN_COMMA && depth == 1 ? 1 : (begins && (tok == SWIG_TOKEN_STAR || tok == SWIG_TOKEN_AND || tok == SWIG_TOKEN_LAND)) ? 2 : 0;
+    before = tok;
+  }
+  if (holds == SWIG_BRACKETS_EMPTY || holds == SWIG_BRACKETS_NAMES) {
     do {
       tok = Scanner_token(ahead);
     } while (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT);
-    found = ((tok == SWIG_TOKEN_ID && !Equal(ahead->text, "const") && !Equal(ahead->text, "volatile"))
-	     || (tok >= SWIG_TOKEN_FLOAT && tok <= SWIG_TOKEN_CHAR) || tok == SWIG_TOKEN_LONGLONG || tok == SWIG_TOKEN_ULONGLONG) ? 2 : 1;
+    if (tok == SWIG_TOKEN_ELLIPSIS) {
+      *follows = SWIG_BRACKETS_ELLIPSIS;
+    } else if (tok == SWIG_TOKEN_AND || tok == SWIG_TOKEN_LAND) {
+      do {
+	tok = Scanner_token(ahead);
+      } while (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT);
+      *follows = tok == SWIG_TOKEN_GREATERTHAN || tok == SWIG_TOKEN_RSHIFT || tok == SWIG_TOKEN_COMMA || tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_ELLIPSIS
+	|| (tok == SWIG_TOKEN_ID && is_a_qualifier(Char(ahead->text))) ? SWIG_BRACKETS_OF_A_TYPE : SWIG_BRACKETS_OPERATOR;
+    } else if (tok == SWIG_TOKEN_ID) {
+      *follows = is_a_qualifier(Char(ahead->text)) ? SWIG_BRACKETS_OF_A_TYPE : SWIG_BRACKETS_END;
+    } else if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_QUESTION || tok == SWIG_TOKEN_COLON || tok == SWIG_TOKEN_PERIOD
+	       || (Scanner_isoperator(tok) && tok != SWIG_TOKEN_COMMA && tok != SWIG_TOKEN_GREATERTHAN && tok != SWIG_TOKEN_RSHIFT && tok != SWIG_TOKEN_EQUAL)) {
+      *follows = SWIG_BRACKETS_OPERATOR;
+    }
+  }
+  if (!one_name || holds != SWIG_BRACKETS_NAMES)
+    Clear(name);
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return holds;
+}
+
+/* swig4ada: whether the brackets of which the '(' was read hold the name of a function, which is called: '(L::max) ()', by which a
+   header keeps a macro 'max' from being expanded. Where the call has one argument it may be a cast, and is read as one. */
+int Scanner_calls_a_name_in_brackets(Scanner *s) {
+  Scanner *ahead;
+  long position;
+  int before = SWIG_TOKEN_DCOLON;
+  int found = 0;
+  int tok;
+  if (!s->str)
+    return 0;
+  position = Tell(s->str);
+  ahead = NewScanner();
+  Scanner_push(ahead, s->str);
+  while ((tok = Scanner_token(ahead)) > 0) {
+    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
+      continue;
+    if (tok == SWIG_TOKEN_LESSTHAN && before == SWIG_TOKEN_ID && skip_the_arguments(ahead))
+      tok = SWIG_TOKEN_GREATERTHAN;
+    else if (!((tok == SWIG_TOKEN_ID && before == SWIG_TOKEN_DCOLON) || (tok == SWIG_TOKEN_DCOLON && (before != SWIG_TOKEN_DCOLON || !found))))
+      break;
+    found = 1;     /* Something of a name. */
+    before = tok;
+  }
+  found = 0;
+  if (tok == SWIG_TOKEN_RPAREN && before != SWIG_TOKEN_DCOLON) {
+    int depth = 0;
+    int arguments = 0;
+    while (!found && (tok = Scanner_token(ahead)) > 0 && tok != SWIG_TOKEN_SEMI) {
+      if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
+	continue;
+      if (depth == 0 && tok != SWIG_TOKEN_LPAREN)
+	break;     /* No call follows the brackets. */
+      if (tok == SWIG_TOKEN_RPAREN && depth == 1) {
+	found = !arguments;
+	break;
+      }
+      if (depth > 0)
+	arguments = 1;
+      if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_LBRACE)
+	depth++;
+      else if (tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_RBRACKET || tok == SWIG_TOKEN_RBRACE)
+	depth--;
+      else if (tok == SWIG_TOKEN_COMMA && depth == 1)
+	found = 1;
+    }
   }
   DelScanner(ahead);
   Seek(s->str, position, SEEK_SET);

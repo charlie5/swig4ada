@@ -164,44 +164,49 @@ extern int yydebug;
     AND_OPERATOR = 110,            /* AND_OPERATOR  */
     STAR_OPERATOR = 111,           /* STAR_OPERATOR  */
     LAMBDA = 112,                  /* LAMBDA  */
-    NAMED_CAST = 113,              /* NAMED_CAST  */
-    LESSTHANOREQUALTO = 114,       /* LESSTHANOREQUALTO  */
-    GREATERTHANOREQUALTO = 115,    /* GREATERTHANOREQUALTO  */
-    EQUALTO = 116,                 /* EQUALTO  */
-    NOTEQUALTO = 117,              /* NOTEQUALTO  */
-    LESSEQUALGREATER = 118,        /* LESSEQUALGREATER  */
-    ARROW = 119,                   /* ARROW  */
-    QUESTIONMARK = 120,            /* QUESTIONMARK  */
-    TYPES = 121,                   /* TYPES  */
-    PARMS = 122,                   /* PARMS  */
-    NONID = 123,                   /* NONID  */
-    DSTAR = 124,                   /* DSTAR  */
-    DCNOT = 125,                   /* DCNOT  */
-    TEMPLATE = 126,                /* TEMPLATE  */
-    OPERATOR = 127,                /* OPERATOR  */
-    CONVERSIONOPERATOR = 128,      /* CONVERSIONOPERATOR  */
-    PARSETYPE = 129,               /* PARSETYPE  */
-    PARSEPARM = 130,               /* PARSEPARM  */
-    PARSEPARMS = 131,              /* PARSEPARMS  */
-    DOXYGENSTRING = 132,           /* DOXYGENSTRING  */
-    DOXYGENPOSTSTRING = 133,       /* DOXYGENPOSTSTRING  */
-    LOR = 134,                     /* LOR  */
-    LAND = 135,                    /* LAND  */
-    OR = 136,                      /* OR  */
-    XOR = 137,                     /* XOR  */
-    AND = 138,                     /* AND  */
-    LSHIFT = 139,                  /* LSHIFT  */
-    RSHIFT = 140,                  /* RSHIFT  */
-    PLUS = 141,                    /* PLUS  */
-    MINUS = 142,                   /* MINUS  */
-    STAR = 143,                    /* STAR  */
-    SLASH = 144,                   /* SLASH  */
-    MODULO = 145,                  /* MODULO  */
-    UMINUS = 146,                  /* UMINUS  */
-    NOT = 147,                     /* NOT  */
-    LNOT = 148,                    /* LNOT  */
-    CAST = 149,                    /* CAST  */
-    DCOLON = 150                   /* DCOLON  */
+    CALL_LPAREN = 113,             /* CALL_LPAREN  */
+    VALUE_LPAREN = 114,            /* VALUE_LPAREN  */
+    NAME_LPAREN = 115,             /* NAME_LPAREN  */
+    TYPE_EQUAL = 116,              /* TYPE_EQUAL  */
+    NAMED_CAST = 117,              /* NAMED_CAST  */
+    LESSTHANOREQUALTO = 118,       /* LESSTHANOREQUALTO  */
+    GREATERTHANOREQUALTO = 119,    /* GREATERTHANOREQUALTO  */
+    EQUALTO = 120,                 /* EQUALTO  */
+    NOTEQUALTO = 121,              /* NOTEQUALTO  */
+    LESSEQUALGREATER = 122,        /* LESSEQUALGREATER  */
+    ARROW = 123,                   /* ARROW  */
+    ARROWSTAR = 124,               /* ARROWSTAR  */
+    QUESTIONMARK = 125,            /* QUESTIONMARK  */
+    TYPES = 126,                   /* TYPES  */
+    PARMS = 127,                   /* PARMS  */
+    NONID = 128,                   /* NONID  */
+    DSTAR = 129,                   /* DSTAR  */
+    DCNOT = 130,                   /* DCNOT  */
+    TEMPLATE = 131,                /* TEMPLATE  */
+    OPERATOR = 132,                /* OPERATOR  */
+    CONVERSIONOPERATOR = 133,      /* CONVERSIONOPERATOR  */
+    PARSETYPE = 134,               /* PARSETYPE  */
+    PARSEPARM = 135,               /* PARSEPARM  */
+    PARSEPARMS = 136,              /* PARSEPARMS  */
+    DOXYGENSTRING = 137,           /* DOXYGENSTRING  */
+    DOXYGENPOSTSTRING = 138,       /* DOXYGENPOSTSTRING  */
+    LOR = 139,                     /* LOR  */
+    LAND = 140,                    /* LAND  */
+    OR = 141,                      /* OR  */
+    XOR = 142,                     /* XOR  */
+    AND = 143,                     /* AND  */
+    LSHIFT = 144,                  /* LSHIFT  */
+    RSHIFT = 145,                  /* RSHIFT  */
+    PLUS = 146,                    /* PLUS  */
+    MINUS = 147,                   /* MINUS  */
+    STAR = 148,                    /* STAR  */
+    SLASH = 149,                   /* SLASH  */
+    MODULO = 150,                  /* MODULO  */
+    UMINUS = 151,                  /* UMINUS  */
+    NOT = 152,                     /* NOT  */
+    LNOT = 153,                    /* LNOT  */
+    CAST = 154,                    /* CAST  */
+    DCOLON = 155                   /* DCOLON  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -210,7 +215,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 2891 "CParse/parser.y"
+#line 2999 "CParse/parser.y"
 
   const char  *id;
   List  *bases;
@@ -367,7 +372,7 @@ union YYSTYPE
     Node       *last;
   } nodebuilder;
 
-#line 371 "CParse/parser.h"
+#line 376 "CParse/parser.h"
 
 };
 typedef union YYSTYPE YYSTYPE;
