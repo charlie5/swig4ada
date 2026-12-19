@@ -103,4 +103,11 @@ is
    -- A function of the type 'pn_adder_t', whose first parameter is a pointer to a typedef of an array of no length, and
    -- so to the first element of the array: it gives the sum of the elements, each weighing twice what the next does.
 
+
+   function mix_Modes (Bits : in c_library.tg_mode_2;   Mode : in c_library.tg_mode) return c_library.tg_mode_2
+     with Convention => C;
+   --
+   -- A function of the type 'tg_hook_t', whose parameters are a typedef of a number and the enumeration whose tag has its
+   -- name: it gives the number, and one more where the enumeration is 'TG_FAST'.
+
 end Callbacks;

@@ -1750,6 +1750,20 @@ the package by a suffix (<tt>thing_2</tt>).
 </p>
 
 <p>
+In C a typedef may have the name of a tag too, and be of another type:
+<tt>enum mode { SLOW, FAST };  typedef uint64_t mode;</tt>, or
+<tt>typedef struct node *node;</tt>, by which many a library names the pointer to a
+structure.
+Each is bound as a type of its own, and the later of the two is given a suffix:
+<tt>mode</tt> is the enumeration and <tt>mode_2</tt> the number, and of a structure
+<tt>node</tt> which is declared first <tt>node.Item</tt> is the structure and
+<tt>node_2.Item</tt> the pointer to it.
+A member or a parameter has the type which C gives it: <tt>enum mode m;</tt> is of
+<tt>mode</tt>, and <tt>mode m;</tt> of <tt>mode_2</tt>.
+The usual <tt>typedef struct node node;</tt> is one type.
+</p>
+
+<p>
 A friend function which is defined in a class is a function of
 <tt>shapes.Binding</tt>, like any function which is no member.
 A typedef which a class declares, of a number or an enumeration, is a subtype in the

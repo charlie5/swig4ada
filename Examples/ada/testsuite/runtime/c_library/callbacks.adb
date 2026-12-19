@@ -117,4 +117,15 @@ is
       return Total;
    end weigh_Nums;
 
+
+
+   function mix_Modes (Bits : in c_library.tg_mode_2;   Mode : in c_library.tg_mode) return c_library.tg_mode_2
+   is
+      use type c_library.tg_mode,
+               c_library.tg_mode_2;
+   begin
+      return (if Mode = c_library.TG_FAST then Bits + 1
+                                          else Bits);
+   end mix_Modes;
+
 end Callbacks;

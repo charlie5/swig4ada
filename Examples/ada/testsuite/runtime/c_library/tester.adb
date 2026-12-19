@@ -176,6 +176,13 @@ with
      c_library.pp_table,
      c_library.pn_spot,
      c_library.pn_holds,
+     c_library.tg_option,
+     c_library.tg_option_2,
+     c_library.tg_later,
+     c_library.tg_word,
+     c_library.tg_node,
+     c_library.tg_node_2,
+     c_library.tg_all,
 
      Callbacks,
 
@@ -2447,6 +2454,80 @@ begin
       check (pn_held_sum (my_Holds'unchecked_Access) = 2 + 50 + 100 + 3000 + 5,
                                                                      "and what Ada sets in a record of its own, C follows");
    end Pointers_to_Arrays_of_no_Length;
+
+
+   --  A tag and a typedef of one name are two types. The later of the two is suffixed.
+   --
+   Tags_and_Typedefs_of_one_Name :
+   declare
+      use type interfaces.C.int,
+               interfaces.C.short,
+               interfaces.C.long,
+               c_library.tg_mode,
+               c_library.tg_mode_2,
+               c_library.tg_option.Pointer;
+
+      my_All   : aliased tg_all.Item;
+      my_Last  : aliased tg_option.Item := (name => <>, value => 4, next => null);
+      my_First : aliased tg_option.Item := (name => <>, value => 3, next => my_Last'unchecked_Access);
+      my_Copy  :         tg_option.Item;
+      my_Upper : aliased tg_later .Item;
+      my_Lower : aliased tg_later .Item;
+      my_Word  : aliased tg_word  .Item;
+      my_Node  : aliased tg_node_2.Item := (number => 3);
+      my_Mode  : aliased c_library.tg_mode   := c_library.TG_SLOW;
+      my_Bits  : aliased c_library.tg_mode_2 := 0;
+   begin
+      check (    tg_place (1)  = my_All.mode  'Position
+             and tg_place (2)  = my_All.bits  'Position
+             and tg_place (3)  = my_All.option'Position
+             and tg_place (4)  = my_All.first 'Position
+             and tg_place (5)  = my_All.number'Position
+             and tg_place (6)  = my_All.word  'Position
+             and tg_place (7)  = my_All.ahead 'Position
+             and tg_place (8)  = my_All.span  'Position
+             and tg_place (9)  = my_All.hidden'Position
+             and tg_place (10) = my_All.modes 'Position
+             and tg_place (11) = my_All.masks 'Position
+             and tg_place (12) = my_All.after 'Position
+             and tg_place (0)  = tg_all.Item'Object_Size / 8,        "a structure with members of tags and of typedefs of the same names has each where C has it");
+      check (    tg_mixed      (16#5_0000_0001#, c_library.TG_FAST) = 16#A_0000_0009#
+             and tg_other_mode (c_library.TG_FAST)                  = c_library.TG_SLOW
+             and tg_other_mode (c_library.TG_SLOW)                  = c_library.TG_FAST,
+                                                                     "a function takes and returns an enumeration, and a wider number of its name");
+      tg_mode_set (my_Mode'unchecked_Access, my_Bits'unchecked_Access);
+      check (    my_Mode = c_library.TG_FAST
+             and my_Bits = 16#5_0000_0001#,                          "and a pointer to each");
+      check (    Integer (c_library.TG_TAG_BYTES)  = 4
+             and Integer (c_library.TG_TYPE_BYTES) = 8,              "'sizeof' is told the one from the other by the keyword");
+
+      my_Copy := tg_option_copy (my_First'unchecked_Access);
+      check (    tg_option_sum (my_First'unchecked_Access, my_Last'unchecked_Access) = 34
+             and my_Copy.value      = 4
+             and my_Copy.next.value = 3,                             "a structure, and the pointer to it which has its name, are taken and returned");
+
+      my_Upper := (depth => 1, below => my_Lower'unchecked_Access, above => null);
+      my_Lower := (depth => 2, below => null,                      above => my_Upper'unchecked_Access);
+      check (tg_depth_below (my_Upper'unchecked_Access) = 21,        "so are those of one whose pointer is declared first");
+
+      my_Word.whole := 5.0;
+      check (    tg_word_half (8, my_Word'unchecked_Access) = 9
+             and tg_span_of   (c_library.TG_FAR, 6)         = 64,    "a union and a number, and an enumeration whose name a number had first");
+      check (tg_hidden_kept (tg_hidden_made (12)) = 12,              "and a pointer to a structure which is never shown");
+      check (tg_node_sum ((first => 1, second => 2), my_Node'unchecked_Access) = 123,
+                                                                     "so is a structure with no tag, beside the one whose tag is its name");
+      check (tg_called (Callbacks.mix_Modes'Access) = 16#7_0000_0001#,
+                                                                     "a function of Ada which C calls is given the one and the other");
+      my_All.bits      := 16#3_0000_0000#;
+      my_All.mode      := c_library.TG_FAST;
+      my_All.first     := my_First'unchecked_Access;
+      my_All.number    := 2;
+      my_All.ahead     := c_library.TG_NEAR;
+      my_All.masks (1) := 2 ** 40;
+      my_All.after     := 4;
+      check (tg_all_sum (my_All'unchecked_Access) = 3 + 70 + 300 + 2_000 + 30_000 + 100_000 + 4,
+                                                                     "and what Ada sets of each, C follows");
+   end Tags_and_Typedefs_of_one_Name;
 
    finish;
 end Tester;

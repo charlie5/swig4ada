@@ -2008,3 +2008,92 @@ static int         pn_rows_sum    (const pn_rows_t *rows, int count)   { int i, 
 static int         pn_spots_sum   (pn_spots_t *spots, int count)       { int i, total = 0;   for (i = 0; i < count; i++) total += (*spots) [i].x;   return total; }
 static int         pn_added       (pn_adder_t adder)                   { return adder (&pn_numbers, 3); }
 static int         pn_held_sum    (const struct pn_holds *h)           { return (*h->nums) [1] + 10 * (*h->spots) [1].x + 100 * (**h->deeper) [0] + 1000 * (*h->pair [0]) [2] + h->after; }
+
+
+/* C keeps the names of tags apart from those of typedefs, so one name may be two types: an enumeration and a number, as
+   libpathrs has them, a structure and the pointer to it, as popt has them, a union and a number; either declared first;
+   and a structure which is never shown. Each is a type of its own. (Until 2026-12-19 the two were one type, that which
+   came first: a member of the other was not of its size, a function took the one for the other, and 'typedef struct
+   tg_later *tg_later;' ahead of its structure ended the run.) */
+enum tg_mode { TG_SLOW, TG_FAST = 7 };
+typedef unsigned long long tg_mode;
+
+struct tg_option { const char *name;   int value;   struct tg_option *next; };
+typedef struct tg_option *tg_option;
+
+typedef struct tg_later *tg_later;
+struct tg_later { int depth;   tg_later below;   struct tg_later *above; };
+
+union tg_word { double whole;   char parts [8]; };
+typedef short tg_word;
+
+typedef long tg_ahead;
+enum tg_ahead { TG_NEAR = 3, TG_FAR };
+
+typedef struct tg_hidden *tg_hidden;
+#ifndef SWIG
+struct tg_hidden { int kept; };
+#endif
+
+struct tg_node { long first;   long second; };     /* And a structure with no tag, whose typedef has the name of a tag. */
+typedef struct { int number; } tg_node;
+
+typedef tg_mode (*tg_hook_t) (tg_mode bits, enum tg_mode mode);
+
+struct tg_all
+{
+  char              c;
+  enum tg_mode      mode;
+  tg_mode           bits;
+  struct tg_option  option;
+  tg_option         first;
+  tg_word           number;
+  union tg_word     word;
+  enum tg_ahead     ahead;
+  tg_ahead          span;
+  tg_hidden         hidden;
+  enum tg_mode      modes [3];
+  tg_mode           masks [2];
+  int               after;
+};
+
+#define TG_TAG_BYTES    sizeof (enum tg_mode)
+#define TG_TYPE_BYTES   sizeof (tg_mode)
+
+static size_t tg_place (int which)
+{
+  switch (which)
+  {
+    case 1:  return offsetof (struct tg_all, mode);
+    case 2:  return offsetof (struct tg_all, bits);
+    case 3:  return offsetof (struct tg_all, option);
+    case 4:  return offsetof (struct tg_all, first);
+    case 5:  return offsetof (struct tg_all, number);
+    case 6:  return offsetof (struct tg_all, word);
+    case 7:  return offsetof (struct tg_all, ahead);
+    case 8:  return offsetof (struct tg_all, span);
+    case 9:  return offsetof (struct tg_all, hidden);
+    case 10: return offsetof (struct tg_all, modes);
+    case 11: return offsetof (struct tg_all, masks);
+    case 12: return offsetof (struct tg_all, after);
+    default: return sizeof   (struct tg_all);
+  }
+}
+
+static tg_mode          tg_mixed       (tg_mode bits, enum tg_mode mode)               { return bits * 2 + (tg_mode) mode; }
+static enum tg_mode     tg_other_mode  (enum tg_mode mode)                             { return mode == TG_FAST ? TG_SLOW : TG_FAST; }
+static void             tg_mode_set    (enum tg_mode *mode, tg_mode *bits)             { *mode = TG_FAST;   *bits = 0x500000001ULL; }
+static int              tg_option_sum  (tg_option first, const struct tg_option *last) { return first->value * 10 + last->value; }
+static struct tg_option tg_option_copy (tg_option from)                                { struct tg_option o = *from;   o.value++;   o.next = from;   return o; }
+static int              tg_depth_below (tg_later from)                                 { return from->below->depth * 10 + from->below->above->depth; }
+static tg_ahead         tg_span_of     (enum tg_ahead ahead, tg_ahead span)            { return span * 10 + ahead; }
+static tg_word          tg_word_half   (tg_word number, const union tg_word *word)     { return (tg_word) (number / 2 + (int) word->whole); }
+static tg_hidden        tg_hidden_made (int kept)                                      { static struct tg_hidden h;   h.kept = kept;   return &h; }
+static int              tg_hidden_kept (tg_hidden hidden)                              { return hidden->kept; }
+static int              tg_node_sum    (struct tg_node one, const tg_node *other)      { return (int) (one.first * 100 + one.second * 10) + other->number; }
+static tg_mode          tg_called      (tg_hook_t hook)                                { return hook (0x700000000ULL, TG_FAST); }
+
+static int tg_all_sum (const struct tg_all *a)
+{
+  return (int) (a->bits >> 32) + 10 * (int) a->mode + 100 * a->first->value + 1000 * a->number + 10000 * (int) a->ahead + 100000 * (int) (a->masks [1] >> 40) + a->after;
+}
