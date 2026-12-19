@@ -15,6 +15,7 @@
 #include "swig.h"
 #include "cparse.h"
 #include <ctype.h>
+#include <limits.h>	/* swig4ada */
 
 /* -----------------------------------------------------------------------------
  * Synopsis
@@ -595,6 +596,62 @@ static void without_the_keyword_of_a_tagless_enum(String *written, const SwigTyp
     Delslice(written, 0, 5);
 }
 
+/* swig4ada: the next two are of upstream since 4.5.1, as are the uses of the second below: the qualifiers of the type of a function
+   follow its parameters, 'const & noexcept', and one which is no member may have a 'noexcept' ('p.q(noexcept).f(int).int'). */
+
+/* Return a qualifier element with the qualifiers of the qualifier element q, such as 'q(const noexcept).', that are 'noexcept'
+   if is_noexcept is set or those that are not if it is not set, or NULL if there are none. */
+static SwigType *qualifier_noexcept_part(const SwigType *q, int is_noexcept) {
+  SwigType *result = 0;
+  String *qualifier_list = SwigType_parm(q);
+  List *words = Split(qualifier_list, ' ', INT_MAX);
+  Iterator word;
+  for (word = First(words); word.item; word = Next(word)) {
+    if (!!Equal(word.item, "noexcept") == !!is_noexcept) {
+      if (!result)
+        result = NewStringEmpty();
+      SwigType_add_qualifier(result, word.item);
+    }
+  }
+  Delete(words);
+  Delete(qualifier_list);
+  return result;
+}
+
+/* Return the qualifiers of a function type, such as 'r.q(const noexcept).', as the text that follows its parameter list. */
+static String *function_qualifiers_str(const SwigType *qualifiers) {
+  String *result = NewStringEmpty();
+  const char *refqualifier = 0;
+  int is_noexcept = 0;
+  List *elements = SwigType_split(qualifiers);
+  Iterator element;
+  for (element = First(elements); element.item; element = Next(element)) {
+    if (SwigType_isqualifier(element.item)) {
+      SwigType *cv_qualifier = qualifier_noexcept_part(element.item, 0);
+      SwigType *noexcept_qualifier = qualifier_noexcept_part(element.item, 1);
+      if (cv_qualifier) {
+        String *cv_qualifiers = SwigType_parm(cv_qualifier);
+        Printv(result, Len(result) ? " " : "", cv_qualifiers, NIL);
+        Delete(cv_qualifiers);
+      }
+      if (noexcept_qualifier)
+        is_noexcept = 1;
+      Delete(cv_qualifier);
+      Delete(noexcept_qualifier);
+    } else if (SwigType_isreference(element.item)) {
+      refqualifier = "&";
+    } else if (SwigType_isrvalue_reference(element.item)) {
+      refqualifier = "&&";
+    }
+  }
+  if (refqualifier)
+    Printv(result, Len(result) ? " " : "", refqualifier, NIL);
+  if (is_noexcept)
+    Printv(result, Len(result) ? " " : "", "noexcept", NIL);
+  Delete(elements);
+  return result;
+}
+
 /* -----------------------------------------------------------------------------
  * SwigType_str()
  *
@@ -652,7 +709,9 @@ String *SwigType_str(const SwigType *s, const_String_or_char_ptr id) {
       forwardelement = 0;
     }
     if (SwigType_isqualifier(element)) {
-      if (!member_function_qualifiers) {
+      if (!member_function_qualifiers && nextelement && SwigType_isfunction(nextelement)) {
+        member_function_qualifiers = Copy(element);     /* swig4ada: as upstream has it since. */
+      } else if (!member_function_qualifiers) {
         DOH *q = 0;
         q = SwigType_parm(element);
         Insert(result, 0, " ");
@@ -730,7 +789,7 @@ String *SwigType_str(const SwigType *s, const_String_or_char_ptr id) {
       }
       Append(result, ")");
       if (member_function_qualifiers) {
-        String *p = SwigType_str(member_function_qualifiers, 0);
+        String *p = function_qualifiers_str(member_function_qualifiers);
         Append(result, " ");
         Append(result, p);
         Delete(p);
@@ -983,7 +1042,9 @@ String *SwigType_rcaststr(const SwigType *s, const_String_or_char_ptr name) {
       forwardelement = 0;
     }
     if (SwigType_isqualifier(element)) {
-      if (!member_function_qualifiers) {
+      if (!member_function_qualifiers && nextelement && SwigType_isfunction(nextelement)) {
+        member_function_qualifiers = Copy(element);     /* swig4ada: as in 'SwigType_str'. */
+      } else if (!member_function_qualifiers) {
         DOH *q = 0;
         q = SwigType_parm(element);
         Insert(result, 0, " ");
@@ -1069,7 +1130,7 @@ String *SwigType_rcaststr(const SwigType *s, const_String_or_char_ptr name) {
       Append(result, ")");
       Delete(parms);
       if (member_function_qualifiers) {
-        String *p = SwigType_str(member_function_qualifiers, 0);
+        String *p = function_qualifiers_str(member_function_qualifiers);
         Append(result, " ");
         Append(result, p);
         Delete(p);

@@ -46,6 +46,10 @@ is
          declare
             raw_swigType           : constant doh_SwigType := doh_Copy     (Doh_Pointer (Pad));
             the_Function           : constant doh_SwigType := doh_SwigType (SwigType_pop_function (SwigType_Pointer (raw_swigType)));
+            its_Qualifiers         : constant SwigType_Pointer := SwigType_pop_function_Qualifiers (SwigType_Pointer (the_Function)) with Unreferenced;
+            --
+            --  'noexcept', of which the core would take the parameters ('p.q(noexcept).f(int).int'). (Until 2026-12-19 no such pointer was bound.)
+
             function_return_Type   : constant doh_SwigType := doh_Copy     (raw_swigType);
             function_Parameters    : constant doh_ParmList := doh_ParmList (SwigType_function_parms (SwigType_Pointer (the_Function),
                                                                             null));

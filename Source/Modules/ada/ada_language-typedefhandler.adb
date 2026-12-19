@@ -563,6 +563,7 @@ begin
             declare
                raw_swigType         : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_doh_swigType)));
                the_Function         : constant SwigType_Pointer := SwigType_pop_Function (raw_swigType);
+               its_Qualifiers       : constant SwigType_Pointer := SwigType_pop_function_Qualifiers (the_Function) with Unreferenced;     -- 'noexcept'.
                the_return_Type      :          doh_Item         := doh_Copy (doh_Item (raw_swigType));
                function_Parameters  : constant doh_ParmList     := doh_ParmList (SwigType_function_parms (the_Function, the_Node));
 
