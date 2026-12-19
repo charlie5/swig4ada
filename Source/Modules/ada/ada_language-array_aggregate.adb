@@ -24,6 +24,11 @@ function array_Aggregate (Self : access Item;   the_Node : in Node_Pointer;   th
 --  its type, and of the arrays which the elements of that are in turn, and the value is of that type. (Until
 --  2026-12-11 such a constant was left out, with a warning.)
 --
+--  Where that typedef gives no length ('typedef int nums_t [];  static const nums_t numbers = {1, 2, 3};'), the constant
+--  takes the length of its value, as one which is written as the array itself does, and is then declared with its bounds
+--  ('nums_t (0 .. 2)'). (Until 2026-12-19 it was left out, with a warning, and a member of a class was imported with no
+--  bounds.) One whose typedef has a length which is not worked out is left out still, as its value need not fill it.
+--
 --  An array of wide characters ('const wchar_t marks [3] = {L'a', L'b', L'c'};', and one of 'char16_t' or of
 --  'char32_t') is given its value too, each element by its position, as a constant of the type is ('wide_Value').
 --  (Until later on 2026-12-11 it was left out, with a warning.)
@@ -42,6 +47,7 @@ is
    is_by_Typedef : constant Boolean := the_Variable.array_Bounds.is_Empty;
 
    the_Bounds    : c_Variable.array_Bounds_Vectors.Vector := the_Variable.array_Bounds;     -- Of each dimension: -1 where the length is not given.
+   own_Bounds    : c_Variable.array_Bounds_Vectors.Vector;                                  -- Those of a typedef which gives no length to its first.
 
 
    function element_of_the_Array return c_Type.view
@@ -74,13 +80,20 @@ is
 
          for Each of the_Type.array_Dimensions_upper_Bound
          loop
-            if Each < 0     -- A typedef of an array of no given length.
+            if         Each < 0                                      -- A typedef of an array of no given length, which the
+              and then (        not the_Bounds.is_Empty              -- value gives to the first dimension of all alone.
+                        or else the_Type.length_is_not_Known)
             then
                return null;
             end if;
 
             the_Bounds.append (Each);
          end loop;
+
+         if own_Bounds.is_Empty
+         then
+            own_Bounds := the_Bounds;
+         end if;
 
          the_Type := the_Type.element_Type;
       end loop;
@@ -98,7 +111,12 @@ is
    begin
       the_Bounds.replace_Element (Dimension, To);
 
-      if Dimension <= Natural (the_Variable.array_Bounds.Length)
+      if is_by_Typedef     -- The bounds of its type, of which the first was not given.
+      then
+         own_Bounds.replace_Element (Dimension, To);
+         the_Variable.array_Bounds := own_Bounds;
+
+      elsif Dimension <= Natural (the_Variable.array_Bounds.Length)
       then
          the_Variable.array_Bounds.replace_Element (Dimension, To);
       end if;

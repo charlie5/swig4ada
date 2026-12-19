@@ -3856,8 +3856,14 @@ is
             --  type of its elements with a bound for each dimension, 'swig.unsigned_char_Array (0 ..
             --  interfaces.C.size_t'Last,0 .. 7)', which is of one dimension: the spec did not compile.)
             --
+            --  But not for one of a typedef which has as many dimensions, and no length ('typedef int rows_t [][3];  static
+            --  const rows_t rows = {{1, 2, 3}};'), which is of that type and states the bounds which it has not.
+            --
             is (         Natural (Length (the_Variable.array_Bounds)) > 1
                 and then the_Variable.my_Type.all in ada_Type.composite.an_array.item'Class
+                and then not (         is_an_Array_with_no_Bounds (the_Variable.my_Type)
+                              and then an_Array_view (the_Variable.my_Type.resolved_Type).array_Dimensions_upper_Bound'Length
+                                       = Natural (Length (the_Variable.array_Bounds)))
                 and then (for all Each in 1 .. Integer (Length (the_Variable.array_Bounds))
                           => Element (the_Variable.array_Bounds, Each) >= (if Each = 1 then -1 else 0)));
 
