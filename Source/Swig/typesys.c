@@ -690,6 +690,23 @@ static SwigType *typedef_resolve(Typetab *s, String *base) {
  * ----------------------------------------------------------------------------- */
 
 /* #define SWIG_DEBUG */
+/* swig4ada: whether a type is the text of an expression, as an argument of a template may be ('sizeof (E::A)', 'static_cast<
+ * int > (E::A)'), by a bracket which is not among the arguments of a template. It is no typedef, and nor is what stands ahead
+ * of a '::' in its brackets: upstream resolves 'sizeof (E' for ever ("Recursive typedef detected"). */
+static int is_an_expression(const SwigType *t) {
+  const char *c = Char(t);
+  int level = 0;
+  for (; *c; c++) {
+    if (*c == '<')
+      level++;
+    else if (*c == '>')
+      level--;
+    else if (*c == '(' && level == 0)
+      return 1;
+  }
+  return 0;
+}
+
 SwigType *SwigType_typedef_resolve(const SwigType *t) {
   String *base;
   String *type = 0;
@@ -718,6 +735,12 @@ SwigType *SwigType_typedef_resolve(const SwigType *t) {
 #ifdef SWIG_DEBUG
   Printf(stdout, "base = '%s' t='%s'\n", base, t);
 #endif
+
+  if (SwigType_issimple(base) && is_an_expression(base)) {
+    Delete(base);     /* swig4ada */
+    r = 0;
+    goto return_result;
+  }
 
   if (SwigType_issimple(base)) {
     s = current_scope;

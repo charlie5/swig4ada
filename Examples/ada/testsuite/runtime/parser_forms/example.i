@@ -15,3 +15,4 @@ Base  make_base () { Base b = { 5 };  return b; }
 %template (Chosen_int)    Chosen<int>;
 %template (Boxed_int)     Boxed<int>;
 %template (Boxed_twice)   Boxed<Boxed<int>>;
+%template (Number_3)      Number<3>;

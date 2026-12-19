@@ -9,6 +9,7 @@ with
      parser_forms.Chosen_int,
      parser_forms.Boxed_int,
      parser_forms.Boxed_twice,
+     parser_forms.Number_3,
 
      swig.Pointers,
      interfaces.C,
@@ -88,6 +89,16 @@ begin
       check (Boxed_twice.Item'Size = Boxed_int.Item'Size and Boxed_twice.Item'Size = 32, "and so does that of their instances");
       check (a_number = 3,                                                               "and what is declared between them is bound");
    end two_which_one_Token_closes;
+
+
+   a_Cast_with_a_Name :
+   declare
+      Number : Number_3.Item;
+   begin
+      check (Number_3.value = 3   and Number_3.twice (Number) = 6,                       "a template of which a cast is an argument");
+      check (cast_default   = 4   and cast_default (9)        = 9,                       "one which is a default argument");
+      check (CAST_VALUE     = 7,                                                         "and one which is the value of a constant");
+   end a_Cast_with_a_Name;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

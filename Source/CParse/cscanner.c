@@ -1092,6 +1092,12 @@ static int swig4ada_keyword(const char *word) {
   String *text;
 
   if (word[0] != '_') {
+    if (cparse_cplusplus && Scanner_peek(scan) == '<'
+	&& (strcmp(word, "static_cast") == 0 || strcmp(word, "const_cast") == 0 || strcmp(word, "dynamic_cast") == 0
+	    || strcmp(word, "reinterpret_cast") == 0)) {
+      yylval.id = Swig_copy_string(word);
+      return NAMED_CAST;
+    }
     if (strcmp(word, "unsigned") == 0)
       return swig4ada_signedness(1);
     if (strcmp(word, "signed") == 0)

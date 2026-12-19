@@ -3019,6 +3019,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %token TYPEMAP ECHO APPLY CLEAR SWIGTEMPLATE FRAGMENT
 %token WARN 
 %token LESSTHAN GREATERTHAN DELETE_KW DEFAULT
+%token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
 %token ARROW
 %token QUESTIONMARK
@@ -9039,6 +9040,20 @@ exprmem        : idcolon ARROW ID {
 		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		 $$ = $in;
 		 append_expr_from_scanner($$.val);
+	       }
+	       | NAMED_CAST less_valparms_greater LPAREN {
+		 /* swig4ada: upstream takes 'static_cast<int>' for a type, and in the arguments of a template, where a type may
+		  * stand, 'static_cast<int> (3)' for a function which returns it. */
+		 String *cast = NewStringf("%s%s", $NAMED_CAST, $less_valparms_greater);
+		 String *qty = Swig_symbol_type_qualify(cast, 0);
+		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
+		 $$ = default_dtype;
+		 $$.type = T_UNKNOWN;
+		 $$.val = SwigType_namestr(qty);
+		 append_expr_from_scanner($$.val);
+		 Delete(qty);
+		 Delete(cast);
+		 Delete($less_valparms_greater);
 	       }
 	       | type LPAREN {
 		 $$ = default_dtype;

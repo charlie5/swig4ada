@@ -60,6 +60,16 @@ template <typename T>                struct Boxed  { T content; };
 inline int  content_of (Boxed<Boxed<decltype (a_number ())>> *box)  { return box ? box->content.content : -1; }
 
 
+/* A cast with a name, in the arguments of a template, as those of a function and as a constant. */
+
+template <int N> struct Number { static const int value = N;  int twice () { return N * 2; } };
+typedef Number<static_cast<int> (3)>  Three;
+
+inline int  twice_three  (Three *three)                       { return three->twice (); }
+inline int  cast_default (int value = static_cast<int> (4.5)) { return value; }
+const int   CAST_VALUE = static_cast<int> (7.9);
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }
