@@ -3112,7 +3112,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type <decl>     declarator direct_declarator notso_direct_declarator parameter_declarator plain_declarator;
 %type <decl>     abstract_declarator direct_abstract_declarator ctor_end;
 %type <tmap>     typemap_type;
-%type <str>      idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
+%type <str>      base_name idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
 %type <str>      using_conversion using_scope;
 %type <str>      string stringnum wstring;
 %type <tparms>   template_parms;
@@ -9768,16 +9768,16 @@ base_list      : base_specifier {
 
 base_specifier : opt_virtual <intvalue>{
 		 $$ = cparse_line;
-	       }[line] idcolon variadic_opt {
+	       }[line] base_name variadic_opt {
 		 $$ = NewHash();
 		 Setfile($$, cparse_file);
 		 Setline($$, $line);
-		 Setattr($$, "name", $idcolon);
-		 Setfile($idcolon, cparse_file);
-		 Setline($idcolon, $line);
+		 Setattr($$, "name", $base_name);
+		 Setfile($base_name, cparse_file);
+		 Setline($base_name, $line);
                  if (last_cpptype && (Strcmp(last_cpptype,"struct") != 0)) {
 		   Setattr($$,"access","private");
-		   Swig_warning(WARN_PARSE_NO_ACCESS, Getfile($$), Getline($$), "No access specifier given for base class '%s' (ignored).\n", SwigType_namestr($idcolon));
+		   Swig_warning(WARN_PARSE_NO_ACCESS, Getfile($$), Getline($$), "No access specifier given for base class '%s' (ignored).\n", SwigType_namestr($base_name));
                  } else {
 		   Setattr($$,"access","public");
 		 }
@@ -9791,16 +9791,16 @@ base_specifier : opt_virtual <intvalue>{
                }
 	       | opt_virtual access_specifier <intvalue>{
 		 $$ = cparse_line;
-	       }[line] opt_virtual idcolon variadic_opt {
+	       }[line] opt_virtual base_name variadic_opt {
 		 $$ = NewHash();
 		 Setfile($$, cparse_file);
 		 Setline($$, $line);
-		 Setattr($$, "name", $idcolon);
-		 Setfile($idcolon, cparse_file);
-		 Setline($idcolon, $line);
+		 Setattr($$, "name", $base_name);
+		 Setfile($base_name, cparse_file);
+		 Setline($base_name, $line);
 		 Setattr($$, "access", $access_specifier);
 		 if (Strcmp($access_specifier, "public") != 0) {
-		   Swig_warning(WARN_PARSE_PRIVATE_INHERIT, Getfile($$), Getline($$), "%s inheritance from base '%s' (ignored).\n", $access_specifier, SwigType_namestr($idcolon));
+		   Swig_warning(WARN_PARSE_PRIVATE_INHERIT, Getfile($$), Getline($$), "%s inheritance from base '%s' (ignored).\n", $access_specifier, SwigType_namestr($base_name));
 		 }
 		 if ($variadic_opt) {
 		   SwigType_add_variadic(Getattr($$, "name"));
@@ -9810,6 +9810,13 @@ base_specifier : opt_virtual <intvalue>{
 		   this_base_virtual = 0;
 		 }
                }
+               ;
+
+/* swig4ada: a base class may be the type which a 'decltype' gives. */
+base_name      : idcolon
+               | decltype {
+		 $$ = $decltype;
+	       }
                ;
 
 access_specifier :  PUBLIC { $$ = "public"; }

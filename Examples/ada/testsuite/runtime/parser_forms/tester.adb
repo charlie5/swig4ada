@@ -3,6 +3,9 @@ with
      parser_forms.Held,
      parser_forms.Held_member,
      parser_forms.Owner,
+     parser_forms.Base,
+     parser_forms.From_a_variable,
+     parser_forms.From_a_call,
 
      swig.Pointers,
      interfaces.C,
@@ -50,6 +53,24 @@ begin
    begin
       check (Owner.held (the_Owner) = 12,                                                "a class with a conversion to a 'decltype' has the members after it");
    end a_Conversion_to_a_Decltype;
+
+
+   a_Base_of_a_Decltype :
+   declare
+      use type From_a_call.Pointer;
+
+      Derived : From_a_variable.Item;
+      Called  : From_a_call.Pointer := From_a_call.new_Item;
+   begin
+      Derived.Base.b := 9;
+      Derived.d      := 2;
+
+      check (From_a_variable.Item'Size = 64,                                             "a class whose base is the 'decltype' of a variable has that base");
+      check (Base.twice_b (Derived.Base) = 18,                                           "which is an object of its class");
+      check (Base.twice_b (the_base)     = 42   and make_base.b = 5,                     "as the variable is");
+      check (From_a_call.sum (Called.all) = 7,                                           "one whose base is not known is an object which C++ makes");
+      From_a_call.delete (Called);
+   end a_Base_of_a_Decltype;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

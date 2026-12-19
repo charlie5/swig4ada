@@ -38,6 +38,16 @@ private:
 };
 
 
+/* A base class which a 'decltype' gives: that of a variable, which is known, and that of a call, which is not. */
+
+struct Base { int b;  int twice_b () { return b * 2; } };
+extern Base  the_base;
+Base         make_base ();
+
+struct From_a_variable : decltype (the_base)      { int d; };
+struct From_a_call     : decltype (make_base ())  { int d;  From_a_call () { b = 3; d = 4; }  int sum () { return b + d; } };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

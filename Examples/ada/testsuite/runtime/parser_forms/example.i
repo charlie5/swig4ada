@@ -4,6 +4,9 @@
 
 %{
 #include "example.h"
+
+Base  the_base = { 21 };
+Base  make_base () { Base b = { 5 };  return b; }
 %}
 
 %include "example.h"
