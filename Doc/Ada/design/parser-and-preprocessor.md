@@ -155,3 +155,13 @@ The sweep of 3,392 headers finds none worse, and three which are read whole and 
 - A second name of a declaration, and one whose type follows an arrow, had the qualifier put on the pointer and not on the function (`int (C::*a) () const, (C::*b) () const;`, of which `b` was a constant pointer to a function which is not constant). It is put on the function now.
 - What is bound is as for a pointer to a function which is not constant: a static member is imported by its symbol, a function returns one, and a static variable of a file is left out with warning 861, as it has no symbol outside of it.
 - Checked by a block of `runtime/parser_forms_4`, whose tester has C++ call through each pointer. The sweep of 3,392 headers of `/usr/include` gives the same for each, as none has the form.
+
+## 12. A parameter which is `auto` with a qualifier after the word
+
+`void f (auto const& a);` was a syntax error, which ended the reading of the header, where `const auto& a` was read. So it was in upstream's 4.5.1; its 4.6.0 reads both. It was found on 2026-12-19, by the trials of `const auto`, and mended on 2026-12-20.
+
+- The grammar had a rule of a parameter for each spelling of the word: alone, after a qualifier, after a concept, after both, and two for a pack. None had a qualifier after it. One rule, `auto_parameter_type`, gives the type of every spelling now, and a parameter is that with its declarator, or with `...` and its declarator. So 4.6.0 has it too (`auto_type_holder`), and its rule is to be taken when the core is moved to it.
+- What is read by it: `auto const`, `auto volatile`, `const auto volatile`, each with `&`, `&&`, `*` or nothing after it; the same after a concept (`Counted auto const& n`); a pack of any of them (`auto const... a`), and one which a concept constrains (`Counted auto... a`), which was refused as well; and a parameter of a template (`template <auto const N>`). They stand in a function, a member, a static member, a constructor and a lambda.
+- The two orders of the words give one type, so one binding: the function is a template, of which `%template (sum_int) sum<int>;` makes an instance. The output of a header with `const auto` is as it was.
+- A constructor with such a parameter is left out with warning 861, in either order, as it was with `const auto`.
+- Checked by a block of `runtime/parser_forms_4`, whose header has each form. None of the 3,392 headers of `/usr/include` which are swept changes.

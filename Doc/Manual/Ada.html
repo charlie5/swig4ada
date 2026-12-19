@@ -211,8 +211,10 @@ default argument or another value, a
 specialisation of a template which has a pack, a pack which is expanded within an expression
 (<tt>Sum&lt;(N + 1)...&gt;</tt>, <tt>sizeof... (N)</tt>), a storage class after a type
 (<tt>const unsigned static int</tt>), <tt>asm ("label")</tt>, a name in round brackets
-(<tt>static int (max) ()</tt>), an explicit instantiation of any function, and a pack of
-<tt>auto</tt> (<tt>template &lt;auto... A&gt;</tt>).
+(<tt>static int (max) ()</tt>), an explicit instantiation of any function, a pack of
+<tt>auto</tt> (<tt>template &lt;auto... A&gt;</tt>), and a parameter which is <tt>auto</tt> with
+a qualifier on either side of the word (<tt>int sum (auto const &amp;a)</tt>), whose function is a
+template, as C++ has it.
 What has no counterpart in Ada, or a type which cannot be deduced (<tt>decltype (auto)</tt>),
 is left out with warning 861, and what follows it is bound.
 A specialisation of a template which has fewer arguments than the template, as where the header
