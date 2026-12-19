@@ -3351,7 +3351,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <dtype>    value_in_brackets expr exprnum exprsimple exprcompound exprcomma valexpr exprmem;
 %type <id>       ename ;
 %type <str>      less_valparms_greater;
-%type <str>      type_qualifier auto_type;
+%type <str>      type_qualifier auto_type auto_parameter_type;
 %type <str>      ref_qualifier;
 %type <node>     requires_clause_opt;
 %type <node>     constraint constraint_or constraint_and constraint_primary;
@@ -7861,10 +7861,11 @@ parm_no_dox	: rawtype parameter_declarator {
 		   if ($parameter_declarator.numdefarg)
 		     Setattr($$, "numval", $parameter_declarator.numdefarg);
 		}
-                | AUTO parameter_declarator {
-                   /* C++14 generic lambda / C++20 abbreviated function template parm, e.g. 'auto x'.  Placed in parm_no_dox
-                    * rather than type_right so it does not collide with the 'storage_class auto_type declarator ...' rules. */
-                   SwigType *t = NewString("auto");
+                | auto_parameter_type parameter_declarator {
+                   /* C++14 generic lambda / C++20 abbreviated function template parm, in any of the spellings of the placeholder, e.g.
+                    * 'auto x', 'const auto& x', 'auto const& x', 'Numeric auto x'.  Placed in parm_no_dox rather than type_right so it
+                    * does not collide with the 'storage_class auto_type declarator ...' rules. */
+                   SwigType *t = $auto_parameter_type;
                    SwigType_push(t, $parameter_declarator.type);
                    $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
                    Setfile($$, cparse_file);
@@ -7876,69 +7877,13 @@ parm_no_dox	: rawtype parameter_declarator {
                    if ($parameter_declarator.numdefarg)
                      Setattr($$, "numval", $parameter_declarator.numdefarg);
                 }
-                | AUTO ELLIPSIS parameter_declarator {     /* swig4ada: a pack of them, 'template <auto... N>'. */
-                   SwigType *t = NewString("auto");
+                | auto_parameter_type ELLIPSIS parameter_declarator {     /* swig4ada: a pack of them, 'template <auto... N>', 'void f (auto const... a);'. */
+                   SwigType *t = $auto_parameter_type;
                    SwigType_add_variadic(t);
                    SwigType_push(t, $parameter_declarator.type);
                    $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
                    Setfile($$, cparse_file);
                    Setline($$, cparse_line);
-                }
-                | idcolon AUTO parameter_declarator {
-                   /* C++20 abbreviated function template with concept type-constraint, e.g. 'Numeric auto x'. */
-                   SwigType *t = NewStringf("c(%s)", $idcolon);
-                   SwigType_push(t, "auto.");
-                   SwigType_push(t, $parameter_declarator.type);
-                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
-                   Setfile($$, cparse_file);
-                   Setline($$, cparse_line);
-                   if ($parameter_declarator.defarg)
-                     Setattr($$, "value", $parameter_declarator.defarg);
-                   if ($parameter_declarator.stringdefarg)
-                     Setattr($$, "stringval", $parameter_declarator.stringdefarg);
-                   if ($parameter_declarator.numdefarg)
-                     Setattr($$, "numval", $parameter_declarator.numdefarg);
-                }
-                | type_qualifier AUTO parameter_declarator {
-                   /* C++20 abbreviated function template with a CV-qualifier on the auto placeholder, e.g.
-                    * 'const auto x', 'const auto& x', 'volatile auto* x'. */
-                   SwigType *t = NewString("auto");
-                   SwigType_push(t, $type_qualifier);
-                   SwigType_push(t, $parameter_declarator.type);
-                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
-                   Setfile($$, cparse_file);
-                   Setline($$, cparse_line);
-                   if ($parameter_declarator.defarg)
-                     Setattr($$, "value", $parameter_declarator.defarg);
-                   if ($parameter_declarator.stringdefarg)
-                     Setattr($$, "stringval", $parameter_declarator.stringdefarg);
-                   if ($parameter_declarator.numdefarg)
-                     Setattr($$, "numval", $parameter_declarator.numdefarg);
-                }
-                | type_qualifier AUTO ELLIPSIS parameter_declarator {     /* swig4ada: a pack of them, 'template <const auto... N>'. */
-                   SwigType *t = NewString("auto");
-                   SwigType_push(t, $type_qualifier);
-                   SwigType_add_variadic(t);
-                   SwigType_push(t, $parameter_declarator.type);
-                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
-                   Setfile($$, cparse_file);
-                   Setline($$, cparse_line);
-                }
-                | type_qualifier idcolon AUTO parameter_declarator {
-                   /* C++20 abbreviated function template with a CV-qualified type-constraint, e.g. 'const Numeric auto& x'. */
-                   SwigType *t = NewStringf("c(%s)", $idcolon);
-                   SwigType_push(t, "auto.");
-                   SwigType_push(t, $type_qualifier);
-                   SwigType_push(t, $parameter_declarator.type);
-                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
-                   Setfile($$, cparse_file);
-                   Setline($$, cparse_line);
-                   if ($parameter_declarator.defarg)
-                     Setattr($$, "value", $parameter_declarator.defarg);
-                   if ($parameter_declarator.stringdefarg)
-                     Setattr($$, "stringval", $parameter_declarator.stringdefarg);
-                   if ($parameter_declarator.numdefarg)
-                     Setattr($$, "numval", $parameter_declarator.numdefarg);
                 }
                 | ELLIPSIS {
 		  SwigType *t = NewString("v(...)");
@@ -7947,6 +7892,31 @@ parm_no_dox	: rawtype parameter_declarator {
 		  Setline($$,cparse_line);
 		}
 		;
+
+/* swig4ada: the type of a parameter which is 'auto', with the qualifiers which may stand on either side of the word ('auto const& x')
+   and the concept which may constrain it ('Numeric auto const& x').  Upstream's 4.5.1 reads a qualifier ahead of the word alone, by a
+   rule of 'parm_no_dox' for each form; its 4.6.0 has one rule for the word, as here. */
+auto_parameter_type : auto_type {
+                   $$ = NewString("auto");
+                   SwigType_push($$, $auto_type);
+                }
+                | idcolon AUTO {
+                   $$ = NewStringf("auto.c(%s)", $idcolon);
+                }
+                | idcolon AUTO type_qualifier {
+                   $$ = NewStringf("auto.c(%s)", $idcolon);
+                   SwigType_push($$, $type_qualifier);
+                }
+                | type_qualifier idcolon AUTO {
+                   $$ = NewStringf("auto.c(%s)", $idcolon);
+                   SwigType_push($$, $type_qualifier);
+                }
+                | type_qualifier[before] idcolon AUTO type_qualifier[after] {
+                   $$ = NewStringf("auto.c(%s)", $idcolon);
+                   SwigType_push($$, $after);
+                   SwigType_push($$, $before);
+                }
+                ;
 
 parm		: parm_no_dox
 		| DOXYGENSTRING parm_no_dox {
