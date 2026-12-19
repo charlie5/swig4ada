@@ -8,7 +8,7 @@ with
 
      ada.Strings.unbounded,
      ada.Characters.handling,
-     ada.Containers,
+     ada.Containers.Vectors,
      interfaces.C;
 
 
@@ -683,6 +683,199 @@ is
 
 
 
+   function is_an_empty_Class (the_Record : in ada_Type.composite.a_record.view) return Boolean
+   --
+   --  True for a class with no pointer to a table, no member and no base but such a class: it takes nothing as a base.
+   --  (Until 2026-12-20 one with an empty base of its own was not taken for one: 'class no_copy : no_assign' of oneTBB.)
+   --
+   is (         not is_Dynamic (the_Record)
+       and then (for all Each in 1 .. the_Record.component_Count =>          the_Record.Components (Each).is_base_Class
+                                                                    and then as_Record (the_Record.Components (Each).my_Type) /= null
+                                                                    and then is_an_empty_Class (as_Record (the_Record.Components (Each).my_Type))));
+
+
+
+   --  Two objects of one class never have one address, so C++ never places an empty base class where another object of that
+   --  class is: 'struct Part : no_copy { int n; };  struct Whole : no_copy { Part part; };' has 'part' four bytes from the
+   --  start, as 'no_copy' of 'Whole' is at the start, and so is that of 'Part' in it. (Until 2026-12-20 each base and member
+   --  was placed with no heed of it, and the check of the wrapper failed of such a class.)
+   --
+   type an_empty_Part is
+      record
+         the_Class : ada_Type.composite.a_record.view;
+         Offset    : Natural;                              -- In bits, from the start of the object which holds it.
+      end record;
+
+   package empty_part_Vectors is new ada.Containers.Vectors (Positive, an_empty_Part);
+   subtype empty_Parts        is empty_part_Vectors.Vector;
+
+
+   procedure add_the_empty_Classes (of_the_Class : in     ada_Type.composite.a_record.view;
+                                    Seen         : in out ada_Type.composite.a_record.Vector;
+                                    To           : in out ada_Type.composite.a_record.Vector)
+   --
+   --  Adds each empty class of which an object of the class holds one, at any depth and wherever it is, once.
+   --
+   is
+      procedure add (the_Part : in ada_Type.composite.a_record.view)
+      is
+      begin
+         if the_Part /= null
+         then
+            add_the_empty_Classes (the_Part, Seen, To);
+         end if;
+      end add;
+
+   begin
+      if Seen.contains (of_the_Class)
+      then
+         return;
+      end if;
+
+      Seen.append (of_the_Class);
+
+      if is_an_empty_Class (of_the_Class)
+      then
+         To.append (of_the_Class);
+      end if;
+
+      for Each of of_the_Class.base_Classes
+      loop
+         add (held_Record (Each));
+      end loop;
+
+      for Each in 1 .. of_the_Class.component_Count
+      loop
+         add (held_Record (of_the_Class.Components (Each).my_Type));
+      end loop;
+
+      for Each of of_the_Class.virtual_Bases
+      loop
+         add (held_Record (Each));
+      end loop;
+   end add_the_empty_Classes;
+
+
+
+   function holds_one_empty_Class_twice (the_Record : in ada_Type.composite.a_record.view) return Boolean
+   --
+   --  Whether two of the bases and members of the class hold objects of one empty class, which may then be in each other's way.
+   --
+   is
+      so_Far : ada_Type.composite.a_record.Vector;
+
+
+      function repeats (the_Part : in ada_Type.composite.a_record.view) return Boolean
+      is
+         Seen : ada_Type.composite.a_record.Vector;
+         Own  : ada_Type.composite.a_record.Vector;
+      begin
+         if the_Part = null
+         then
+            return False;
+         end if;
+
+         add_the_empty_Classes (the_Part, Seen, Own);
+
+         if (for some Each of Own => so_Far.contains (Each))
+         then
+            return True;
+         end if;
+
+         for Each of Own
+         loop
+            so_Far.append (Each);
+         end loop;
+
+         return False;
+      end repeats;
+
+   begin
+      return         not the_Record.is_Union     -- Whose members have one address, whatever they are.
+            and then (        (for some Each of the_Record.base_Classes             => repeats (held_Record (Each)))
+                      or else (for some Each in 1 .. the_Record.component_Count     => repeats (held_Record (the_Record.Components (Each).my_Type)))
+                      or else (for some Each of the_Record.virtual_Bases            =>          not so_Far.contains (held_Record (Each))
+                                                                                       and then repeats (held_Record (Each))));
+   end holds_one_empty_Class_twice;
+
+
+
+   procedure add_the_empty_Parts (the_Type : in     ada_Type.view;
+                                  Bounds   : in     ada_Variable.array_bounds_Vectors.Vector;
+                                  Offset   : in     Natural;
+                                  To       : in out empty_Parts;
+                                  Depth    : in     Positive := 1)
+   --
+   --  Adds each empty class which an object of the type holds, or is, with the place of it, where the object is at the offset.
+   --
+   --  Those which are far from the start of the object are passed over: another is placed at the start of its class, or after
+   --  all which the class has so far.
+   --
+   is
+      Furthest    : constant := 64 * 8;
+
+      the_Record  : constant ada_Type.composite.a_record.view := held_Record (the_Type);
+      whole_Size  :          Natural;
+      each_Size   :          Natural;
+      Alignment   :          Natural;
+      Unused      :          Natural with Unreferenced;
+   begin
+      if        the_Record = null
+        or else Offset > Furthest
+        or else Depth  > 16
+      then
+         return;
+      end if;
+
+      declare
+         the_Places : component_Places (1 .. the_Record.component_Count);
+         each_Place : Natural := Offset;
+      begin
+         if        not size_Known (the_Type, Bounds, whole_Size, Alignment)
+           or else not laid_Out   (the_Record, the_Places, each_Size, Alignment, Unused)
+           or else each_Size = 0
+         then
+            return;
+         end if;
+
+         while         each_Place < Offset + whole_Size     -- Each element, of an array.
+              and then each_Place <= Furthest
+         loop
+            if is_an_empty_Class (the_Record)
+            then
+               To.append (an_empty_Part'(the_Record, each_Place));
+            end if;
+
+            for Each of the_Record.base_Classes     -- The parent of a type extension.
+            loop
+               add_the_empty_Parts (Each, ada_Variable.array_bounds_Vectors.empty_Vector, each_Place, To, Depth + 1);
+            end loop;
+
+            for Each in 1 .. the_Record.component_Count
+            loop
+               declare
+                  the_Component : constant access ada_Variable.item'Class := the_Record.Components (Each);
+               begin
+                  if         the_Component.bit_Field < 0
+                    and then not the_Component.is_virtual_Base     -- Which is after all else, or shares a place.
+                  then
+                     add_the_empty_Parts (the_Component.my_Type, the_Component.array_Bounds,
+                                          each_Place + (if         the_Component.is_base_Class
+                                                          and then is_Dynamic (the_Record)
+                                                          and then is_Dynamic (held_Record (the_Component.my_Type)) then 0     -- The primary base, whose
+                                                                                                                    else the_Places (Each).First),     -- place is said less its pointer.
+                                          To, Depth + 1);
+                  end if;
+               end;
+            end loop;
+
+            each_Place := each_Place + each_Size;
+         end loop;
+      end;
+   end add_the_empty_Parts;
+
+
+
    function base_Part (the_Base  : in     ada_Type.composite.a_record.view;
                        Size      :    out Natural;
                        Alignment :    out Natural) return Boolean
@@ -702,8 +895,7 @@ is
          return False;
       end if;
 
-      if         the_Base.component_Count = 0
-        and then not is_Dynamic (the_Base)
+      if is_an_empty_Class (the_Base)
       then
          Size := 0;
 
@@ -809,6 +1001,79 @@ is
       the_Shared      :        ada_Type.composite.a_record.view;     -- A virtual base which is the primary base, and so is at the start.
 
       has_a_Part_of_no_Size : Boolean := False;
+
+      is_Crowded  : constant Boolean     := holds_one_empty_Class_twice (the_Record);
+      placed_Here :          empty_Parts;          -- Each empty class which the class has so far, where that may be in the way of another.
+      Extent      :          Natural     := 0;     -- Where what is placed ends, with the empty bases: they take no room which another part cannot use.
+
+
+      function free_Place (the_Type : in ada_Type.view;
+                           Bounds   : in ada_Variable.array_bounds_Vectors.Vector;
+                           Place    : in Natural;
+                           or_After : in Natural;
+                           Step     : in Positive) return Natural
+      --
+      --  The place, in bits, of a base or a member: the one which is given or, where an empty class which it holds would be where
+      --  another of that class is, the first after the other place, by its alignment, at which none is. It is noted as placed there.
+      --
+      is
+         its_Own : empty_Parts;
+         Result  : Natural := Place;
+
+
+         function is_in_the_Way return Boolean
+         is (for some Each of its_Own => placed_Here.contains (an_empty_Part'(Each.the_Class, Each.Offset + Result)));
+
+      begin
+         if not is_Crowded
+         then
+            return Place;
+         end if;
+
+         add_the_empty_Parts (the_Type, Bounds, 0, its_Own);
+
+         if is_in_the_Way
+         then
+            Result := rounded_Up (or_After, Step);
+
+            while is_in_the_Way
+            loop
+               Result := Result + Step;
+            end loop;
+         end if;
+
+         for Each of its_Own
+         loop
+            placed_Here.append (an_empty_Part'(Each.the_Class, Each.Offset + Result));
+         end loop;
+
+         return Result;
+      end free_Place;
+
+
+      procedure place_an_empty_Base (the_Base      : in     ada_Type.view;
+                                     its_Alignment : in     Natural;
+                                     the_Place     :    out Natural)
+      --
+      --  An empty base class is at the start of the class, whatever else is there, or after all which the class has so far where
+      --  another of its class is at the start. It takes no room, but the class is no smaller than its end.
+      --
+      is
+         full_Size  : Natural;
+         full_Align : Natural;
+      begin
+         the_Place := free_Place (the_Base, ada_Variable.array_bounds_Vectors.empty_Vector,
+                                  Place    => 0,
+                                  or_After => Position,
+                                  Step     => its_Alignment);
+
+         if size_Known (the_Base, ada_Variable.array_bounds_Vectors.empty_Vector, full_Size, full_Align)
+         then
+            Extent := Natural'Max (Extent, the_Place + full_Size);
+         end if;
+
+         Alignment := Natural'Max (Alignment, its_Alignment);
+      end place_an_empty_Base;
 
    begin
       Size      := 0;
@@ -918,6 +1183,11 @@ is
                Position  := parent_Own;                             -- The part of the parent which is not its virtual bases, whose
                Alignment := capped (parent_Aligned, the_Record);    -- places are those of this class.
             end if;
+
+            if is_Crowded
+            then
+               add_the_empty_Parts (the_Parent.all'Access, ada_Variable.array_bounds_Vectors.empty_Vector, 0, placed_Here);
+            end if;
          end;
 
       elsif is_Dynamic (the_Record)
@@ -994,7 +1264,7 @@ is
          if         the_Component.is_virtual_Base
            and then in_own_Part
          then   -- The first virtual base: what has been placed is the part of the object which is not its virtual bases.
-            own_Size    := rounded_Up (Position, 8);
+            own_Size    := rounded_Up (Natural'Max (Position, Extent), 8);
             own_Align   := Alignment;
             in_own_Part := False;
          end if;
@@ -1023,6 +1293,12 @@ is
                                     Size  => Natural'Max (component_Size, Standard'Address_Size) - Standard'Address_Size);
                   Position      := Natural'Max (component_Size, Standard'Address_Size);
                   Alignment     := Natural'Max (Alignment, component_Align);
+
+                  if is_Crowded
+                  then
+                     add_the_empty_Parts (the_Component.my_Type, the_Component.array_Bounds, 0, placed_Here);
+                  end if;
+
                   goto next_Component;
                end if;
 
@@ -1047,7 +1323,15 @@ is
                   goto next_Component;
                end if;
 
+               if is_an_empty_Class (the_Base)
+               then
+                  Places (Each).Size := 0;
+                  place_an_empty_Base (the_Component.my_Type, component_Align, Places (Each).First);
+                  goto next_Component;
+               end if;
+
                Position      := rounded_Up (Position, component_Align);
+               Position      := free_Place (the_Component.my_Type, the_Component.array_Bounds, Position, Position + component_Align, component_Align);
                Places (Each) := (First => Position, Size => component_Size);
                Position      := Position + component_Size;
                Alignment     := Natural'Max (Alignment, component_Align);
@@ -1083,6 +1367,7 @@ is
 
          else
             Position      := rounded_Up (Position, component_Align);
+            Position      := free_Place (the_Component.my_Type, the_Component.array_Bounds, Position, Position + component_Align, component_Align);
             Places (Each) := (First => Position, Size => component_Size);
             Position      := Position + component_Size;
             Alignment     := Natural'Max (Alignment, component_Align);
@@ -1097,7 +1382,7 @@ is
          --  The virtual bases of a type extension: each which the class or a base of it inherits virtually, once, after
          --  all else, but for one which a class of them shares its pointer with, which is where that class is.
          --
-         own_Size    := rounded_Up (Position, 8);
+         own_Size    := rounded_Up (Natural'Max (Position, Extent), 8);
          own_Align   := Alignment;
          in_own_Part := False;
 
@@ -1122,8 +1407,19 @@ is
                   end if;
 
                   base_Align := capped (base_Align, the_Record);
-                  Position   := rounded_Up (Position, base_Align) + base_Size;
-                  Alignment := Natural'Max (Alignment, base_Align);
+
+                  if is_an_empty_Class (the_Base)
+                  then
+                     declare
+                        Unused : Natural with Unreferenced;
+                     begin
+                        place_an_empty_Base (Each, base_Align, Unused);
+                     end;
+                  else
+                     Position  := rounded_Up (Position, base_Align);
+                     Position  := free_Place (Each, ada_Variable.array_bounds_Vectors.empty_Vector, Position, Position + base_Align, base_Align) + base_Size;
+                     Alignment := Natural'Max (Alignment, base_Align);
+                  end if;
                end if;
             end;
          end loop;
@@ -1131,7 +1427,30 @@ is
 
       if not the_Record.is_Union
       then
-         Size := Position;
+         Size := Natural'Max (Position, Extent);
+      end if;
+
+      if is_an_empty_Class (the_Record)
+      then
+         --  A class of nothing but empty bases: one of them which has a base of its own keeps its component, as it lies over no
+         --  member, unless it lies over another such base.
+         --
+         declare
+            Last       : Natural := 0;
+            full_Size  : Natural;
+            full_Align : Natural;
+         begin
+            for Each in 1 .. the_Record.component_Count
+            loop
+               if         as_Record (the_Record.Components (Each).my_Type).component_Count > 0
+                 and then Places (Each).First >= Last
+                 and then size_Known (the_Record.Components (Each).my_Type, ada_Variable.array_bounds_Vectors.empty_Vector, full_Size, full_Align)
+               then
+                  Places (Each).Size := full_Size;
+                  Last               := Places (Each).First + full_Size;
+               end if;
+            end loop;
+         end;
       end if;
 
       if         Size = 0
