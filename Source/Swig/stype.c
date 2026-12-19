@@ -1508,6 +1508,13 @@ void SwigType_typename_replace(SwigType *t, String *pat, String *rep) {
       Delete(fparms);
     } else if (SwigType_isarray(e)) {
       Replace(e, pat, rep, DOH_REPLACE_ID);
+    } else if (SwigType_ismemberpointer(e)) {
+      /* swig4ada: the class of the member, 'int T::*'. */
+      String *scope = NewStringWithSize(Char(e) + 2, Len(e) - 4);
+      SwigType_typename_replace(scope, pat, rep);
+      Clear(e);
+      Printf(e, "m(%s).", scope);
+      Delete(scope);
     }
     Append(nt, e);
   }

@@ -55,6 +55,8 @@ with
      parser_forms.Order_of_words,
      parser_forms.Has_a_lambda,
      parser_forms.Has_a_tail,
+     parser_forms.Pair,
+     parser_forms.Pair_reader,
 
      swig.Pointers,
      interfaces.C,
@@ -81,6 +83,7 @@ is
             C.signed_char,
             C.double,
             swig.bool,
+            swig.member_data_Pointer,
             swig.Pointers.int_Pointer,
             swig.Pointers.unsigned_char_Pointer;
 
@@ -398,6 +401,21 @@ begin
       check (Has_a_lambda.get (the_Object) = 2,                                           "a default argument of a member function");
       check (Has_a_tail.Item'Size = 64,                                                   "and a '[' which begins the value of a macro begins none");
    end a_Lambda_of_Statements;
+
+
+   a_Member_of_a_Parameter :
+   declare
+      the_Pair   : aliased Pair.Item       := (left => 3,   right => 4);
+      the_Reader :         Pair_reader.Item := Pair_reader.construct (the_left);
+   begin
+      check (Pair_reader.read (the_Reader, the_Pair'unchecked_Access) = 3,                "a constructor of a template takes a pointer to a member of its parameter");
+
+      Pair_reader.choose (the_Reader, the_right);
+
+      check (Pair_reader.read (the_Reader, the_Pair'unchecked_Access) = 4,                "and a member function");
+      check (Pair_reader.call (the_Reader, the_total, the_Pair'unchecked_Access) = 7,     "and one which takes a pointer to a member function");
+      check (Pair_reader.chosen (the_Reader) = the_right,                                 "and one returns such a pointer");
+   end a_Member_of_a_Parameter;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

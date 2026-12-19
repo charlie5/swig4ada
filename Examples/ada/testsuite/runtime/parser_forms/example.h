@@ -267,6 +267,26 @@ auto  an_auto_lambda = [] (int a) { int b = a;  return b; };
 struct Has_a_tail { int count;  int cells AT_LEAST_ONE; };
 
 
+/* A pointer to a member of a parameter of a template, in the parameters of its members. */
+
+template <class T> struct Reader
+{
+  int T::*member;
+
+  Reader (int T::*from) : member (from) {}
+  void      choose (int T::*other)                            { member = other; }
+  int       read   (T *from)                                  { return from->*member; }
+  int       call   (int (T::*method) () const, T *from)       { return (from->*method) (); }
+  int T::*  chosen ()                                         { return member; }
+};
+
+struct Pair { int left;  int right;  int total () const { return left + right; } };
+typedef int (Pair::*Summing) () const;
+inline int Pair::*  the_left  ()  { return &Pair::left; }
+inline int Pair::*  the_right ()  { return &Pair::right; }
+inline Summing      the_total ()  { return &Pair::total; }
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

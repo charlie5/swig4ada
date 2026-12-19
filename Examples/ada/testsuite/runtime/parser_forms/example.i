@@ -57,3 +57,4 @@ double  extern_after_its_type = 2.5;
 %template (Pointers_to_a)  Pointers_to<Point>;
 %template (Holder)         Holds_one<int, &the_held_one>;
 %template (of_an_int)      of_a_template<int>;
+%template (Pair_reader)    Reader<Pair>;
