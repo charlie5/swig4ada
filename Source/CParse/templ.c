@@ -59,6 +59,281 @@ static void add_parms(ParmList *p, List *patchlist, List *typelist, int is_patte
 }
 
 /* -----------------------------------------------------------------------------
+ * swig4ada: the packs of the instance which is being made
+ *
+ * Each is a hash with the "name" of the pack and its "elements", a list of parameters. A pattern which a '...' follows, in a type,
+ * in a value or in code, is written once for each element, whatever the pattern is: a type ('v.p.T', as the core marks it), or an
+ * expression, which is kept as text ('(N+1)...'). Upstream expands a pack of types alone, and by the type of an element, so that
+ * 'Sum<N...>' is 'Sum<(int,int)>'. As its later version does, the pack of another template, as that of a member, is left alone.
+ * ----------------------------------------------------------------------------- */
+
+static List *packs = 0;
+
+static Hash *new_pack(String *name, ParmList *elements) {
+  Hash *pack = NewHash();
+  List *list = NewList();
+  for (; elements; elements = nextSibling(elements))
+    Append(list, elements);
+  Setattr(pack, "name", name);
+  Setattr(pack, "elements", list);
+  Delete(list);
+  return pack;
+}
+
+/* The value of an argument of a template, or the type which it is. */
+static String *argument_of(Parm *p) {
+  String *value = Getattr(p, "value");
+  return value ? value : Getattr(p, "type");
+}
+
+static int is_of_a_name(int c) {
+  return isalnum(c) || c == '_';
+}
+
+/* The pack which is the first that a pattern names, 0 if it names none. */
+static Hash *pack_named_in(const char *c) {
+  while (*c) {
+    if (is_of_a_name((unsigned char)*c)) {
+      const char *start = c;
+      Iterator i;
+      while (is_of_a_name((unsigned char)*c))
+        c++;
+      for (i = First(packs); i.item; i = Next(i)) {
+        String *name = Getattr(i.item, "name");
+        if (Len(name) == c - start && strncmp(Char(name), start, c - start) == 0)
+          return i.item;
+      }
+    } else {
+      c++;
+    }
+  }
+  return 0;
+}
+
+/* The pattern for one element, the one at 'position' of each pack which it names. */
+static String *pattern_for(const String *pattern, int position, int is_code) {
+  String *result = Copy(pattern);
+  Iterator i;
+  for (i = First(packs); i.item; i = Next(i)) {
+    List *elements = Getattr(i.item, "elements");
+    if (position < Len(elements)) {
+      String *argument = argument_of(Getitem(elements, position));
+      if (is_code) {
+        String *text = SwigType_str(argument, 0);
+        if (*Char(text) == '-') {
+          Insert(text, 0, "(");
+          Append(text, ")");
+        }
+        Replaceid(result, Getattr(i.item, "name"), text);
+        Delete(text);
+      } else {
+        SwigType_parameter_replace(result, Getattr(i.item, "name"), argument);
+      }
+    }
+  }
+  return result;
+}
+
+/* Writes a pattern once for each element, in its place. Returns how many there are. */
+static int expand_pattern(String *pattern, int is_code) {
+  int i, count = Len(Getattr(pack_named_in(Char(pattern)), "elements"));
+  String *result = NewStringEmpty();
+  for (i = 0; i < count; i++) {
+    String *one = pattern_for(pattern, i, is_code);
+    Printf(result, "%s%s", i ? "," : "", one);
+    Delete(one);
+  }
+  Clear(pattern);
+  Append(pattern, result);
+  Delete(result);
+  return count;
+}
+
+/* The operator of a fold which a text begins with, or ends with: its length, 0 if there is none. */
+static int operator_at(const char *c, int length, int at_the_end) {
+  static const char *const operators[] = {"&&", "||", "==", "!=", "<=", ">=", "<<", ">>", "+", "-", "*", "/", "%", "&", "|", "^", "<", ">", 0};
+  int i;
+  for (i = 0; operators[i]; i++) {
+    int size = (int)strlen(operators[i]);
+    if (size <= length && strncmp(at_the_end ? c + length - size : c, operators[i], size) == 0)
+      return size;
+  }
+  return 0;
+}
+
+static String *trimmed(const char *c, int length) {
+  while (length && isspace((unsigned char)*c))
+    c++, length--;
+  while (length && isspace((unsigned char)c[length - 1]))
+    length--;
+  return NewStringWithSize(c, length);
+}
+
+/* A fold: 'N + ...', '... + N', 'N + ... + 5' or '5 + ... + N', whose '...' is at 'dots'. It is written out, 'a+(b+(c+5))'. One
+   with no elements is its other operand, or has the value which C++ gives it. Anything else is left as it is. */
+static void expand_fold(String *text, int dots, int is_code) {
+  String *left = trimmed(Char(text), dots);
+  String *right = trimmed(Char(text) + dots + 3, Len(text) - dots - 3);
+  int size = operator_at(Char(left), Len(left), 1);
+  int after = operator_at(Char(right), Len(right), 0);
+  String *operation = size ? NewString(Char(left) + Len(left) - size) : NewStringWithSize(Char(right), after);
+  if (Len(operation) && (!Len(left) || size) && (!Len(right) || (after && Strncmp(right, operation, Len(operation)) == 0))) {
+    String *pattern, *result;
+    int i, count, of_the_left;
+    if (Len(left))
+      Delslice(left, Len(left) - Len(operation), DOH_END);
+    if (Len(right))
+      Delslice(right, 0, Len(operation));
+    of_the_left = pack_named_in(Char(left)) != 0;
+    pattern = of_the_left ? left : right;
+    if (pack_named_in(Char(pattern))) {
+      count = Len(Getattr(pack_named_in(Char(pattern)), "elements"));
+      result = Copy(of_the_left ? right : left);
+      for (i = 0; i < count; i++) {
+        String *one = pattern_for(pattern, of_the_left ? count - 1 - i : i, is_code);
+        String *next = !Len(result) ? NewStringf("(%s)", one) :
+                       of_the_left ? NewStringf("((%s)%s%s)", one, operation, result) : NewStringf("(%s%s(%s))", result, operation, one);
+        Delete(one);
+        Delete(result);
+        result = next;
+      }
+      if (!Len(result))
+        Append(result, Equal(operation, "&&") ? "true" : Equal(operation, "||") ? "false" : Char(text));
+      Clear(text);
+      Append(text, result);
+      Delete(result);
+    }
+  }
+  Delete(operation);
+  Delete(left);
+  Delete(right);
+}
+
+/* Whether a '<' of code begins the arguments of a template, and so holds a list: it follows a name, and is closed. */
+static int opens_arguments(const char *start, const char *c) {
+  int depth = 0, angles = 0;
+  const char *before = c;
+  while (before > start && isspace((unsigned char)before[-1]))
+    before--;
+  if (before == start || !is_of_a_name((unsigned char)before[-1]))
+    return 0;
+  for (; *c && *c != ';'; c++) {
+    if (strchr("([{", *c))
+      depth++;
+    else if (strchr(")]}", *c) && depth-- == 0)
+      return 0;
+    else if (*c == '<' && !depth)
+      angles++;
+    else if (*c == '>' && !depth && --angles == 0)
+      return 1;
+  }
+  return 0;
+}
+
+/* Copies a list, up to the bracket which closes it, or the end, with the packs of each of its items expanded: those within an item
+   first, as a '...' is of the packs which no other has expanded. What names no pack is copied as it stands. */
+static const char *expand_list(const char *start, const char *c, char opener, int is_code, String *result) {
+  const char closer = opener == '(' ? ')' : opener == '[' ? ']' : opener == '{' ? '}' : opener == '<' ? '>' : 0;
+  int first = 1;
+  while (1) {
+    String *item = NewStringEmpty();
+    int dots = -1, mark = -1, is_none = 0;
+    while (*c && *c != ',' && *c != closer) {
+      if (*c == '"' || (*c == '\'' && !(c > start && isalnum((unsigned char)c[-1])))) {
+        const char quote = *c;
+        do {
+          if (*c == '\\' && c[1])
+            Putc(*c++, item);
+          Putc(*c++, item);
+        } while (*c && *c != quote);
+        if (*c)
+          Putc(*c++, item);
+      } else if (is_of_a_name((unsigned char)*c)) {
+        const char *name = c, *end;
+        while (is_of_a_name((unsigned char)*c))
+          c++;
+        end = c;
+        if (c - name == 6 && strncmp(name, "sizeof", 6) == 0) {
+          while (isspace((unsigned char)*end))
+            end++;
+          if (strncmp(end, "...", 3) == 0 && strchr(end, ')')) {
+            String *counted;
+            Hash *pack;
+            const char *of = end + 3;
+            end = strchr(end, ')') + 1;
+            counted = NewStringWithSize(of, (int)(end - of));
+            pack = pack_named_in(Char(counted));
+            Delete(counted);
+            c = end;
+            if (pack) {
+              Printf(item, "%d", Len(Getattr(pack, "elements")));
+              continue;
+            }
+          }
+        }
+        if (!is_code && mark < 0 && *c == '.' && c - name == 1 && *name == 'v')
+          mark = Len(item);     /* Of '-N...' the core marks the name alone, '-v.N'. */
+        Write(item, name, (int)(c - name));
+      } else if (strchr("([{", *c) || (is_code && *c == '<' && opens_arguments(start, c))) {
+        const char bracket = *c;
+        Putc(bracket, item);
+        c = expand_list(start, c + 1, bracket, is_code, item);
+        if (*c)
+          Putc(*c++, item);
+      } else if (strncmp(c, "...", 3) == 0) {
+        const char *next = c + 3;
+        String *pattern = trimmed(Char(item), Len(item));
+        while (isspace((unsigned char)*next))
+          next++;
+        if (opener == '(' && dots < 0 && (Len(pattern) ? operator_at(Char(pattern), Len(pattern), 1) : operator_at(next, (int)strlen(next), 0))) {
+          dots = Len(item);
+          Append(item, "...");
+        } else if (pack_named_in(Char(pattern)) && !(is_code && Strchr(pattern, ';'))) {     /* Not 'int t = 0;  // Sums N...'. */
+          is_none = !expand_pattern(item, is_code);
+        } else {
+          Append(item, "...");
+        }
+        Delete(pattern);
+        c += 3;
+      } else {
+        Putc(*c++, item);
+      }
+    }
+    if (mark >= 0 && pack_named_in(Char(item) + mark + 2)) {
+      Delslice(item, mark, mark + 2);
+      is_none = !expand_pattern(item, is_code);
+    }
+    if (dots >= 0)
+      expand_fold(item, dots, is_code);
+    if (!is_none) {
+      if (!first)
+        Putc(',', result);
+      Append(result, item);
+      first = 0;
+    }
+    Delete(item);
+    if (*c != ',')
+      return c;
+    c++;
+  }
+}
+
+static void expand_packs_within(List *texts, int is_code) {
+  Iterator i;
+  if (!Len(packs))
+    return;
+  for (i = First(texts); i.item; i = Next(i)) {
+    if (pack_named_in(Char(i.item)) && (Strstr(i.item, "...") || (!is_code && Strstr(i.item, "v.")))) {
+      String *result = NewStringEmpty();
+      expand_list(Char(i.item), Char(i.item), 0, is_code, result);
+      Clear(i.item);
+      Append(i.item, result);
+      Delete(result);
+    }
+  }
+}
+
+/* -----------------------------------------------------------------------------
  * expand_variadic_parms()
  *
  * Expand variadic parameter in the parameter list stored as attribute in n. For example:
@@ -66,8 +341,7 @@ static void add_parms(ParmList *p, List *patchlist, List *typelist, int is_patte
  *   %template(XABC) X<A,B,C>;
  * inputs for the constructor parameter list will be for attribute = "parms":
  *   Getattr(n, attribute)   : v.r.T tt
- *   unexpanded_variadic_parm: v.typename T
- *   expanded_variadic_parms : A,B,C
+ *   packs                   : T, whose elements are A,B,C
  * results in:
  *   Getattr(n, attribute)   : r.A,r.B,r.C
  * that is, template is expanded as: struct XABC : { X(A&,B&,C&); }
@@ -75,24 +349,34 @@ static void add_parms(ParmList *p, List *patchlist, List *typelist, int is_patte
  * Nothing happens if the parameter list has no variadic parameters.
  * ----------------------------------------------------------------------------- */
 
-static void expand_variadic_parms(Node *n, const char *attribute, Parm *unexpanded_variadic_parm, ParmList *expanded_variadic_parms) {
-  ParmList *p = Getattr(n, attribute);
-  if (unexpanded_variadic_parm) {
-    int variadic_pos = 0;
-    Parm *variadic = ParmList_find_variadic_parm(p, &variadic_pos);
-    if (variadic) {
-      SwigType *type = Getattr(variadic, "type");
+static void expand_variadic_parms(Node *n, const char *attribute) {
+  int variadic_pos = 0;
+  Parm *variadic = Getattr(n, attribute);
+  while (variadic) {
+    /* swig4ada: each which is of a pack of the template, and not the first alone, which may be of a member's. */
+    Hash *pack = SwigType_isvariadic(Getattr(variadic, "type")) ? pack_named_in(Char(Getattr(variadic, "type")) + 2) : 0;
+    Parm *following = nextSibling(variadic);
+    if (!pack) {
+      variadic_pos++;
+    } else {
+      SwigType *type = Copy(Getattr(variadic, "type"));
       String *name = Getattr(variadic, "name");
-      String *unexpanded_name = Getattr(unexpanded_variadic_parm, "name");
-      ParmList *expanded = CopyParmList(expanded_variadic_parms);
-      Parm *ep = expanded;
-      int i = 0;
-      while (ep) {
-        SwigType *newtype = Copy(type);
-        SwigType_del_variadic(newtype);
-        Replaceid(newtype, unexpanded_name, Getattr(ep, "type"));
+      List *elements = Getattr(pack, "elements");
+      ParmList *expanded = 0;
+      Parm *ep = 0;
+      int i;
+      SwigType_del_variadic(type);
+      for (i = 0; i < Len(elements); i++) {
+        SwigType *newtype = pattern_for(type, i, 0);
+        Parm *previous = ep;
+        ep = CopyParm(Getitem(elements, i));
+        Delattr(ep, "value");     /* The argument of the template, which is no default of the parameter. */
+        if (previous)
+          set_nextSibling(previous, ep);
+        else
+          expanded = ep;
         Setattr(ep, "type", newtype);
-        Setattr(ep, "name", name ? NewStringf("%s%d", name, ++i) : 0);
+        Setattr(ep, "name", name ? NewStringf("%s%d", name, i + 1) : 0);
         /* swig4ada: an argument of the pack has the place of the parameter which it takes the place of. It is copied
            from an argument of the template, which has none, and the core requires a place of each parameter list which
            typemaps are sought for where it reports those that are used (-debug-tmused ended on that assertion). */
@@ -100,14 +384,17 @@ static void expand_variadic_parms(Node *n, const char *attribute, Parm *unexpand
           Setfile(ep, Getfile(variadic));
           Setline(ep, Getline(variadic));
         }
-        ep = nextSibling(ep);
+        Delete(newtype);
       }
       /* Splice the expanded list into p in place of the variadic parm.  Function parameter
        * lists can hold parms after a pack when those trailing parms come from C++20 abbreviated
        * 'auto' (the trailing parms must be deducible at call time), so the splice must preserve
        * everything after the variadic. */
-      Setattr(n, attribute, ParmList_replace_at(p, variadic_pos, expanded));
+      Setattr(n, attribute, ParmList_replace_at(Getattr(n, attribute), variadic_pos, expanded));
+      variadic_pos += Len(elements);
+      Delete(type);
     }
+    variadic = following;
   }
 }
 
@@ -118,10 +405,9 @@ static void expand_variadic_parms(Node *n, const char *attribute, Parm *unexpand
  * and typelist for later template parameter substitutions.
  * ----------------------------------------------------------------------------- */
 
-static void expand_parms(Node *n, const char *attribute, Parm *unexpanded_variadic_parm, ParmList *expanded_variadic_parms, List *patchlist, List *typelist,
-                         int is_pattern) {
+static void expand_parms(Node *n, const char *attribute, List *patchlist, List *typelist, int is_pattern) {
   ParmList *p;
-  expand_variadic_parms(n, attribute, unexpanded_variadic_parm, expanded_variadic_parms);
+  expand_variadic_parms(n, attribute);
   p = Getattr(n, attribute);
   add_parms(p, patchlist, typelist, is_pattern);
 }
@@ -174,6 +460,7 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
     Append(typelist, t);
     Append(typelist, d);
     Append(patchlist, v);
+    Append(patchlist, Getattr(n, "bitfield"));     /* swig4ada: 'unsigned low : N;' */
     Append(cpatchlist, code);
     /* C++20 trailing requires-clause subtree (attribute "constraint" on the cdecl).  Recurse so the inner
        concept-id types and opaque expression text get the same T => int substitution as the cdecl's
@@ -201,8 +488,8 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
       Append(typelist, Getattr(n, "name"));
     }
 
-    expand_parms(n, "parms", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
-    expand_parms(n, "throws", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
+    expand_parms(n, "parms", patchlist, typelist, 0);
+    expand_parms(n, "throws", patchlist, typelist, 0);
 
   } else if (Equal(nodeType, "class")) {
     /* Patch base classes */
@@ -219,19 +506,21 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
               Parm *parm = NewParmWithoutFileLineInfo(name, 0);
               Node *temp_parm_node = NewHash();
               Setattr(temp_parm_node, "variadicbaseparms", parm);
-              assert(i == ilen - 1);
               Delitem(bases, i);
-              expand_variadic_parms(temp_parm_node, "variadicbaseparms", unexpanded_variadic_parm, expanded_variadic_parms);
+              expand_variadic_parms(temp_parm_node, "variadicbaseparms");
               {
+                /* swig4ada: in its place, as another base may follow it ('struct D : T..., Last'). */
                 Parm *vp = Getattr(temp_parm_node, "variadicbaseparms");
                 while (vp) {
                   String *name = Copy(Getattr(vp, "type"));
-                  Append(bases, name);
+                  Insert(bases, i++, name);
                   Append(typelist, name);
                   vp = nextSibling(vp);
                 }
               }
               Delete(temp_parm_node);
+              ilen = Len(bases);
+              i--;
             } else {
               Setitem(bases, i, name);
               Append(typelist, name);
@@ -287,8 +576,8 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
     }
     Append(cpatchlist, Getattr(n, "code"));
     Append(typelist, Getattr(n, "decl"));
-    expand_parms(n, "parms", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
-    expand_parms(n, "throws", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
+    expand_parms(n, "parms", patchlist, typelist, 0);
+    expand_parms(n, "throws", patchlist, typelist, 0);
     /* C++20 trailing requires-clause on the constructor. */
     {
       Node *cs = Getattr(n, "constraint");
@@ -442,7 +731,7 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
     }
   } else if (Equal(nodeType, "requires-expression")) {
     Node *cn;
-    expand_parms(n, "parms", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
+    expand_parms(n, "parms", patchlist, typelist, 0);
     cn = firstChild(n);
     while (cn) {
       cparse_template_expand(templnode, cn, tname, rname, templateargs, patchlist, typelist, cpatchlist, unexpanded_variadic_parm, expanded_variadic_parms);
@@ -470,10 +759,10 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
     Append(cpatchlist, Getattr(n, "code"));
     Append(typelist, Getattr(n, "type"));
     Append(typelist, Getattr(n, "decl"));
-    expand_parms(n, "parms", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
-    expand_parms(n, "kwargs", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
-    expand_parms(n, "pattern", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 1);
-    expand_parms(n, "throws", unexpanded_variadic_parm, expanded_variadic_parms, patchlist, typelist, 0);
+    expand_parms(n, "parms", patchlist, typelist, 0);
+    expand_parms(n, "kwargs", patchlist, typelist, 0);
+    expand_parms(n, "pattern", patchlist, typelist, 1);
+    expand_parms(n, "throws", patchlist, typelist, 0);
     cn = firstChild(n);
     while (cn) {
       cparse_template_expand(templnode, cn, tname, rname, templateargs, patchlist, typelist, cpatchlist, unexpanded_variadic_parm, expanded_variadic_parms);
@@ -578,9 +867,12 @@ static void cparse_postprocess_expanded_template(Node *n) {
  * ----------------------------------------------------------------------------- */
 
 static void splice_partial_slot(int index, SwigType *bound_type, ParmList **templateparms_p, ParmList *templateparmsraw) {
-  ParmList *templateparms = *templateparms_p;
-  Parm *parm = ParmList_nth_parm(templateparms, index);
-  if (!parm)
+  /* swig4ada: the parameters of the slot, which a pack ahead of it may have moved ('D<Seq<A...>, Seq<B...>>'). */
+  Parm *previous = 0;
+  Parm *parm = *templateparms_p;
+  for (; parm && GetInt(parm, "ada:slot") != index; parm = nextSibling(parm))
+    previous = parm;
+  if (!parm || GetFlag(parm, "ada:bound"))
     return;
   Parm *raw_parm = ParmList_nth_parm(templateparmsraw, index);
   int parm_is_variadic = raw_parm && SwigType_isvariadic(Getattr(raw_parm, "type"));
@@ -592,6 +884,8 @@ static void splice_partial_slot(int index, SwigType *bound_type, ParmList **temp
     for (i = 0; i < nargs; i++) {
       SwigType *argtype = Copy((SwigType *)Getitem(types, i));
       Parm *new_parm = NewParmWithoutFileLineInfo(argtype, 0);
+      SetInt(new_parm, "ada:slot", index);
+      SetFlag(new_parm, "ada:bound");
       if (!new_parms) {
         new_parms = new_parm;
       } else {
@@ -600,13 +894,10 @@ static void splice_partial_slot(int index, SwigType *bound_type, ParmList **temp
       last_new_parm = new_parm;
     }
     new_parms = ParmList_join(new_parms, nextSibling(parm));
-    if (index == 0) {
+    if (previous)
+      set_nextSibling(previous, new_parms);
+    else
       *templateparms_p = new_parms;
-    } else {
-      Parm *prev = ParmList_nth_parm(templateparms, index - 1);
-      assert(prev);
-      set_nextSibling(prev, new_parms);
-    }
     Delete(types);
   } else {
     Setattr(parm, "type", bound_type);
@@ -862,17 +1153,20 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
     Setattr(n, "templateparmsraw", templateparmsraw);
     templateparms = CopyParmList(Getattr(n, "templateparms"));
     Parm *p, *tp;
+    int slot = 0;
+    for (p = templateparms; p; p = nextSibling(p))
+      SetInt(p, "ada:slot", slot++);
     ParmList *ptargs = SwigType_function_parms(Getattr(n, "partialargs"), n);
     p = ptargs;
     tp = tparms;
     /* Adjust templateparms so that the type is expanded, eg typename => int */
     while (p) {
       SwigType *ptype = Getattr(p, "type");
-      SwigType *tptype = tp ? Getattr(tp, "type") : 0;
+      SwigType *tptype = tp ? argument_of(tp) : 0;     /* swig4ada: the value of one which is a value, 'D<10, T>'. */
       if (ptype && !nextSibling(p) && Strncmp(ptype, "v.$", 3) == 0) {     /* swig4ada: a pack takes all which are left. */
         String *rest = NewString("(");
         for (; tp; tp = nextSibling(tp)) {
-          SwigType *ty = Swig_symbol_typedef_reduce(Getattr(tp, "type"), tscope);
+          SwigType *ty = Swig_symbol_typedef_reduce(argument_of(tp), tscope);
           Printf(rest, "%s%s", ty, nextSibling(tp) ? "," : "");
           Delete(ty);
         }
@@ -906,10 +1200,45 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
   {
     int variadic_pos = 0;
     unexpanded_variadic_parm = ParmList_find_variadic_parm(templateparmsraw, &variadic_pos);
-    if (unexpanded_variadic_parm) {
-      int absorbed = ParmList_len(templateparms) - ParmList_len(templateparmsraw) + 1;
-      Parm *slice = ParmList_nth_parm(templateparms, variadic_pos);
-      expanded_variadic_parms = CopyParmListMax(slice, absorbed);
+    packs = NewList();     /* swig4ada */
+    if (unexpanded_variadic_parm && Getattr(n, "partialargs")) {
+      /* swig4ada: each pack has the parameters of its slot. */
+      Parm *raw, *p;
+      int slot = 0;
+      for (raw = templateparmsraw; raw; raw = nextSibling(raw), slot++) {
+        if (SwigType_isvariadic(Getattr(raw, "type")) && Getattr(raw, "name")) {
+          Parm *from = templateparms;
+          ParmList *elements;
+          Hash *pack;
+          int count = 0;
+          while (from && GetInt(from, "ada:slot") != slot)
+            from = nextSibling(from);
+          for (p = from; p && GetInt(p, "ada:slot") == slot && GetFlag(p, "ada:bound"); p = nextSibling(p))
+            count++;
+          elements = CopyParmListMax(from, count);
+          pack = new_pack(Getattr(raw, "name"), elements);
+          Append(packs, pack);
+          Delete(pack);
+          if (raw == unexpanded_variadic_parm)
+            expanded_variadic_parms = elements;
+          else
+            Delete(elements);
+        }
+      }
+    } else if (unexpanded_variadic_parm) {
+      /* Those which are given fill the first pack, and leave a later one empty, as upstream has it since. */
+      int absorbed = ParmList_len(templateparms);
+      Parm *raw;
+      for (raw = templateparmsraw; raw; raw = nextSibling(raw))
+        absorbed -= !SwigType_isvariadic(Getattr(raw, "type"));
+      expanded_variadic_parms = absorbed > 0 ? CopyParmListMax(ParmList_nth_parm(templateparms, variadic_pos), absorbed) : 0;
+      for (raw = unexpanded_variadic_parm; raw; raw = nextSibling(raw)) {
+        if (SwigType_isvariadic(Getattr(raw, "type")) && Getattr(raw, "name")) {
+          Hash *pack = new_pack(Getattr(raw, "name"), raw == unexpanded_variadic_parm ? expanded_variadic_parms : 0);
+          Append(packs, pack);
+          Delete(pack);
+        }
+      }
     }
   }
 
@@ -917,6 +1246,13 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
      Printf(stdout,"rname = '%s'\n", rname);
      Printf(stdout,"tname = '%s'\n", tname);  */
   cparse_template_expand(n, n, tname, rname, templateargs, patchlist, typelist, cpatchlist, unexpanded_variadic_parm, expanded_variadic_parms);
+
+  /* swig4ada: every pack, ahead of the parameters which are none. */
+  expand_packs_within(typelist, 0);
+  expand_packs_within(patchlist, 0);
+  expand_packs_within(cpatchlist, 1);
+  Delete(packs);
+  packs = 0;
 
   /* Set the name */
   {
@@ -981,8 +1317,6 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
             Node *tynode;
             String *tyname;
 
-            SwigType_variadic_replace(s, unexpanded_variadic_parm, expanded_variadic_parms);
-
             /*
               The approach of 'trivially' replacing template arguments is kind of fragile.
               In particular if types with similar name in different namespaces appear.
@@ -1026,7 +1360,6 @@ int Swig_cparse_template_expand(Node *n, String *rname, ParmList *tparms, Symtab
       sz = Len(typelist);
       for (i = 0; i < sz; i++) {
         String *s = Getitem(typelist, i);
-        SwigType_variadic_replace(s, unexpanded_variadic_parm, expanded_variadic_parms);
         SwigType_typename_replace(s, tbase, name_with_templateargs);
       }
     }
