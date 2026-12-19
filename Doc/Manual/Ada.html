@@ -549,7 +549,14 @@ A null pointer is written as the type of the parameter has it: <tt>null</tt> of 
 type, <tt>interfaces.c.strings.Null_Ptr</tt> of a <tt>char*</tt>, and
 <tt>system.null_Address</tt> of a <tt>void*</tt> or a pointer of three levels, which are
 addresses in Ada. A constant pointer which is null
-(<tt>void * const nowhere = nullptr;</tt>) is given its value in the same way.
+(<tt>void * const nowhere = nullptr;</tt>) is given its value in the same way, and so is one
+which the interface file makes (<tt>%constant int* none = 0;</tt>).
+A <tt>%constant</tt> which is another address
+(<tt>%constant void* FAILED = (void*) -1;</tt>) has it from the wrapper, as has one of C++
+whose value is an expression (<tt>%constant Node* FIRST = first_node ();</tt>), which is
+evaluated as the program starts.
+One of C whose value is not a constant address, and one which is a reference, are left out
+with a warning.
 A default which is not worked out (the name of an object, say) is given by the caller.
 Any other function of C++ with default arguments is a subprogram for each number of
 arguments which a call may give, as the wrapper of each gives its defaults.
