@@ -2683,14 +2683,12 @@ is
 
 
 
-      function ada_Name_of (the_Variable : in ada_Variable.view) return String
+      function is_the_Name_of_another (the_Name : in String) return Boolean
       --
-      --  C is case sensitive, so a variable may differ only in case from a type, an enumeration literal or a function
-      --  declared in the same package (such as 'enum E {slap} Slap;'). The variable is then prefixed.
+      --  Whether the name is one which a variable of the package may not have: that of a type, an enumeration literal, a
+      --  function or a child package of it, or of a package which the spec names by.
       --
       is
-         the_Name : constant String := to_String (to_ada_Identifier (the_Variable.Name));
-
 
          function has_a_child_Package (Among : in ada_Package.vector) return Boolean
          --
@@ -2714,24 +2712,17 @@ is
          --  So is one which has the name of the module, or of another package which the spec names by, which it would
          --  hide ('#define SHAPE 4', in a module 'shape'; 2026-12-05).
          --
-         if the_Package.hides_a_Package (the_Name)
+         if        the_Package.hides_a_Package   (the_Name)
+           or else is_a_Subprogram_of_the_Package (the_Name)
          then
-            return "the_" & the_Name;
+            return True;
          end if;
-
-         for each_Subprogram of all_Subprograms
-         loop
-            if to_Lower (to_String (each_Subprogram.Name)) = to_Lower (the_Name)
-            then
-               return "the_" & the_Name;
-            end if;
-         end loop;
 
          for each_Type of all_Types
          loop
             if to_Lower (to_String (each_Type.Name)) = to_Lower (the_Name)     -- A constant 'FLAGS' and a type 'Flags'.
             then
-               return "the_" & the_Name;
+               return True;
             end if;
 
             if each_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
@@ -2740,7 +2731,7 @@ is
                loop
                   if to_Lower (to_String (each_Literal.Name)) = to_Lower (the_Name)
                   then
-                     return "the_" & the_Name;
+                     return True;
                   end if;
                end loop;
             end if;
@@ -2751,20 +2742,22 @@ is
          --  (Until 2026-12-18 the packages of the main module alone were asked, so a module which imports another
          --  named such a variable of it otherwise than that module's own run did.)
          --
-         if has_a_child_Package (the_ada_Lang.Module_top.Ada.new_Packages)
-         then
-            return "the_" & the_Name;
-         end if;
+         return          has_a_child_Package (the_ada_Lang.Module_top.Ada.new_Packages)
+                or else (for some each_Module of the_ada_Lang.new_Modules => has_a_child_Package (each_Module.Ada.new_Packages));
+      end is_the_Name_of_another;
 
-         for each_Module of the_ada_Lang.new_Modules
-         loop
-            if has_a_child_Package (each_Module.Ada.new_Packages)
-            then
-               return "the_" & the_Name;
-            end if;
-         end loop;
 
-         return the_Name;
+
+      function ada_Name_of (the_Variable : in ada_Variable.view) return String
+      --
+      --  C is case sensitive, so a variable may differ only in case from a type, an enumeration literal or a function
+      --  declared in the same package (such as 'enum E {slap} Slap;'). The variable is then prefixed.
+      --
+      is
+         the_Name : constant String := to_String (to_ada_Identifier (the_Variable.Name));
+      begin
+         return (if is_the_Name_of_another (the_Name) then "the_" & the_Name
+                                                      else the_Name);
       end ada_Name_of;
 
 
@@ -2795,7 +2788,10 @@ is
 
          function not_yet_Taken (Name : in String) return String
          --
-         --  The name, or the first form of it with a prefix which no other variable of the package has.
+         --  The name, or the first form of it with a prefix which nothing else of the package has: no other variable, and
+         --  no literal, type or function, which may have the prefix too (the literals 'x' and 'X' of a class with the
+         --  members 'x' and 'X' are 'x' and 'the_X', so the members are 'the_the_x' and 'the_the_X_2'. Until 2026-12-20
+         --  the first of the members was 'the_x', which is the second literal to Ada, and the spec did not compile).
          --
          is
             Owner : constant String := to_String (Key_of (the_Variable));
@@ -2809,13 +2805,16 @@ is
                                                      when others => "the_" & Name & "_" & ada.Strings.fixed.Trim (Attempt'Image, ada.Strings.Left));
                   Key       : constant unbounded_String := +to_Lower (Candidate);
                begin
-                  if not name_Owners.contains (Key)
+                  if name_Owners.contains (Key)
+                  then
+                     if name_Owners.Element (Key) = Owner
+                     then
+                        return Candidate;
+                     end if;
+
+                  elsif not is_the_Name_of_another (Candidate)
                   then
                      name_Owners.insert (Key, Owner);
-                     return Candidate;
-
-                  elsif name_Owners.Element (Key) = Owner
-                  then
                      return Candidate;
                   end if;
                end;
@@ -4187,7 +4186,9 @@ is
                      --
                      --  Nor can an overload be renamed where it takes or returns, by value, a class of which this package
                      --  has only a limited view (one of a ring of classes which use each other): the renaming would
-                     --  need the whole of that class.
+                     --  need the whole of that class. So it is with a constructor, where C++ does not construct the class: it
+                     --  is a function like any other ('construct (v : in uint128.Item) return int128.Item' of abseil, whose
+                     --  two classes each take the other; until 2026-12-20 it was renamed, and the spec did not compile).
                      --
                      function is_seen_through_a_limited_View (the_Type : in ada_Type.view) return Boolean
                      is (         the_Type /= null
@@ -4196,7 +4197,8 @@ is
                          and then the_Package.Context.limited_Withs (ada_Package.view (the_Type.declaration_Package)));
 
                      uses_a_limited_View  : constant Boolean               :=          is_overloaded
-                                                                              and then not the_Subprogram.is_Constructor
+                                                                              and then not (         the_Subprogram.is_Constructor
+                                                                                            and then the_Package.models_a_constructed_cpp_Class)
                                                                               and then (        is_seen_through_a_limited_View (the_Subprogram.return_Type)
                                                                                         or else (for some Each of the_Subprogram.Parameters
                                                                                                  => is_seen_through_a_limited_View (Each.my_Type)));

@@ -1598,6 +1598,12 @@ is
                                     --  structure 'Variant' of 'PdfVariant'. (Until 2026-12-06 the literal kept its name, and
                                     --  neither spec compiled against the other.)
                                     --
+                                    --
+                                    --  Or from a literal of an enumeration which its package has already, where either of the
+                                    --  two is bound as an integer type: each literal of such a one is a constant, which can
+                                    --  overload nothing ('enum class Char { c, s }' and 'enum class CharSet { c = conv ('c'),
+                                    --  ... }', of abseil. Until 2026-12-20 both kept their names, and the spec did not compile).
+                                    --
                                     is
                                        the_Name  : constant unbounded_String := ada_Utility.to_ada_Identifier (the_Literal.Name);
                                        Prefixed  : constant unbounded_String := "the_" & the_Name;
@@ -1613,6 +1619,23 @@ is
                                                      and then to_Lower (to_String (each_Package.ada_Name)) = to_Lower (to_String (the_Name)));
                                        end has_a_Package_of_the_Name;
 
+
+                                       function is_a_Constant_or_hides_one (Name : in unbounded_String) return Boolean
+                                       --
+                                       --  Whether the name is that of a literal of an enumeration of the package, where one of
+                                       --  the two is a constant.
+                                       --
+                                       is (for some each_Type of the_declaration_Package.Types
+                                           =>          each_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+                                              and then (        the_c_Type.is_open_Enum
+                                                        or else ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).is_Open)
+                                              and then (for some each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).Literals
+                                                        => to_Lower (to_String (each_Literal.Name)) = to_Lower (to_String (Name))));
+
+                                       function is_Taken (Name : in unbounded_String) return Boolean
+                                       is (        the_Names.contains (to_Lower (to_String (Name)))
+                                           or else is_a_Constant_or_hides_one (Name));
+
                                     begin
                                        if        to_Lower (to_String (the_Name)) = to_Lower (to_String (new_ada_Enumeration.Name))
                                          or else (for some each_Type of the_declaration_Package.Types
@@ -1625,11 +1648,11 @@ is
                                           Candidate := the_Name;
                                        end if;
 
-                                       if the_Names.contains (to_Lower (to_String (Candidate)))
+                                       if is_Taken (Candidate)
                                        then
                                           Candidate := Prefixed;
 
-                                          while the_Names.contains (to_Lower (to_String (Candidate)))
+                                          while is_Taken (Candidate)
                                           loop
                                              Count     := Count + 1;
                                              Candidate := Prefixed & "_" & ada.Strings.fixed.Trim (Count'Image, ada.Strings.Left);
