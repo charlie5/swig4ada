@@ -200,14 +200,20 @@ the header that has the directive was found.
 
 <p>
 So are forms of C and C++ at which SWIG 4.5.1 itself ends with a syntax error: a comparison
-which is a value (<tt>enum { less = M &lt; Y };</tt>), a cast, an <tt>&amp;&amp;</tt>, a product or the type
-of a constant function in the arguments of a template (<tt>Holds&lt;a &amp;&amp; !b&gt;</tt>,
-<tt>Array&lt;T, Rows * Columns&gt;</tt>), a lambda in a default argument or another value, a
+which is a value (<tt>enum { less = M &lt; Y };</tt>), a comparison, a call, a cast, an
+<tt>&amp;&amp;</tt>, a product or the type of a constant function in the arguments of a template
+(<tt>Holds&lt;sizeof (T) &lt; 4&gt;</tt>, <tt>Holds&lt;is_set () || a&gt;</tt>,
+<tt>Array&lt;T, Rows * Columns&gt;</tt>), a default of a template's parameter which is a pointer or a
+reference (<tt>class P = T *</tt>), a value in round brackets (<tt>const int size (10);</tt>,
+which is a constant of Ada), <tt>noexcept</tt> after the type of a function, a lambda in a
+default argument or another value, a
 <tt>decltype</tt> of any expression, a raw string literal which holds a quote, a partial
 specialisation of a template which has a pack, a storage class after a type
 (<tt>const unsigned static int</tt>) and <tt>asm ("label")</tt>.
 What has no counterpart in Ada, or a type which cannot be deduced (<tt>decltype (auto)</tt>),
 is left out with warning 861, and what follows it is bound.
+A specialisation of a template which has fewer arguments than the template, as where the header
+which gives their defaults is not read, is left out with warning 317.
 The expansion of a macro is that of a compiler, where an argument holds the name of a
 parameter (<tt>#define SUM(a, b) ((a) + (b))</tt>, <tt>SUM (b, 1)</tt>) and where a macro
 expands to the name of another which is then called.
