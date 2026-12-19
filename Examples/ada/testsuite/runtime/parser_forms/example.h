@@ -23,6 +23,21 @@ template <class T, class M> struct Member_of
 inline Member_of<Held, int> *new_member ()  { return new Member_of<Held, int> { &Held::y }; }
 
 
+/* A conversion to a type which holds a 'decltype', whose brackets are not those of the operator. */
+
+inline void  halve (int *value)  { *value /= 2; }
+
+class Owner
+{
+public:
+  Owner (int v) : value (v) {}
+  operator decltype (halve) * ()  { return halve; }
+  int held ()                     { return value; }
+private:
+  int value;
+};
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

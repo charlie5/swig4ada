@@ -2,6 +2,7 @@ with
      parser_forms.Binding,
      parser_forms.Held,
      parser_forms.Held_member,
+     parser_forms.Owner,
 
      swig.Pointers,
      interfaces.C,
@@ -41,6 +42,14 @@ begin
       check (Held_member.size (the_Member.all) = 4,                                      "and a class which has a '.*' within a 'decltype'");
       Held_member.delete (the_Member);
    end a_Decltype_which_is_not_read;
+
+
+   a_Conversion_to_a_Decltype :
+   declare
+      the_Owner : constant Owner.Item := Owner.construct (12);
+   begin
+      check (Owner.held (the_Owner) = 12,                                                "a class with a conversion to a 'decltype' has the members after it");
+   end a_Conversion_to_a_Decltype;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

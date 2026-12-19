@@ -1524,6 +1524,9 @@ num_common:
             int needspace = (nexttok == SWIG_TOKEN_ID);
             int termtoken = 0;
             const char *termvalue = 0;
+            /* swig4ada: the bracket after 'decltype' is of the type, and not the one which the parameters begin with
+               ('operator decltype (f) * ()', 'operator own<decltype (f)> ()'). As upstream has it since 4.6.0. */
+            int after_decltype = Equal(Scanner_text(scan), "decltype");
 
             Append(s, Scanner_text(scan));
             while (1) {
@@ -1531,6 +1534,15 @@ num_common:
               nexttok = Scanner_token(scan);
               if (nexttok <= 0) {
                 Swig_error(Scanner_file(scan), Scanner_line(scan), "Syntax error. Bad operator name.\n");
+                break;     /* swig4ada: upstream goes on for ever. */
+              }
+              if (nexttok == SWIG_TOKEN_LPAREN && after_decltype) {
+                if (Scanner_skip_balanced(scan, '(', ')') < 0)
+                  continue;
+                Append(s, Scanner_text(scan));
+                needspace = 1;
+                after_decltype = 0;
+                continue;
               }
               if (nexttok == SWIG_TOKEN_LPAREN) {
                 termtoken = SWIG_TOKEN_LPAREN;
@@ -1556,6 +1568,7 @@ num_common:
                 if (needspace) {
                   Append(s, " ");
                 }
+                after_decltype = Equal(Scanner_text(scan), "decltype");     /* swig4ada */
                 Append(s, Scanner_text(scan));
               } else if (nexttok == SWIG_TOKEN_ENDLINE) {
               } else if (nexttok == SWIG_TOKEN_COMMENT) {
