@@ -290,6 +290,14 @@ begin
    end Const_ahead_of_Static;
 
 
+   a_Label :
+   begin
+      check (labelled = 17,                                                              "a variable is imported by the symbol which its label names");
+      labelled := 20;
+      check (labelled_function (2) = 22,                                                 "and a function with one is called");
+   end a_Label;
+
+
    check (after_them_all = 99,                                                           "what follows them all is bound");
    Checks.finish;
 end Tester;

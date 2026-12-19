@@ -183,6 +183,12 @@ struct Has_statics { const static int n = 5;  const inline static int m = 6;  in
 const extern int  const_extern;
 
 
+/* A label, which names the symbol of a variable or of a function. */
+
+extern "C" int  labelled asm ("the_label_of_it");
+int  labelled_function (int) asm ("the_label_of_a_function");
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

@@ -12,6 +12,9 @@ static unsigned const char  the_id [4] = { 250, 251, 252, 253 };
 unsigned const char (*get_id ()) [4]  { return &the_id; }
 
 const int  const_extern = 11;
+
+int  labelled = 17;
+int  labelled_function (int value)  { return value + labelled; }
 %}
 
 %include "example.h"

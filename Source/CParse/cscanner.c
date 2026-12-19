@@ -1115,6 +1115,9 @@ static int swig4ada_qualifier(int is_const) {
 static int swig4ada_keyword(const char *word) {
   String *text;
 
+  if (strcmp(word, "asm") == 0 && Scanner_peek(scan) == '(')
+    word = "__asm__";     /* A label, 'extern char buf [] asm ("symbol")', or a statement. */
+
   if (word[0] != '_') {
     if (cparse_cplusplus && Scanner_peek(scan) == '<'
 	&& (strcmp(word, "static_cast") == 0 || strcmp(word, "const_cast") == 0 || strcmp(word, "dynamic_cast") == 0
