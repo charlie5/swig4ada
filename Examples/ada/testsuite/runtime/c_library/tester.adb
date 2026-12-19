@@ -183,6 +183,8 @@ with
      c_library.tg_node,
      c_library.tg_node_2,
      c_library.tg_all,
+     c_library.fw_early,
+     c_library.fw_all,
 
      Callbacks,
 
@@ -2528,6 +2530,50 @@ begin
       check (tg_all_sum (my_All'unchecked_Access) = 3 + 70 + 300 + 2_000 + 30_000 + 100_000 + 4,
                                                                      "and what Ada sets of each, C follows");
    end Tags_and_Typedefs_of_one_Name;
+
+
+   --  A typedef of an enumeration which is defined after it.
+   --
+   Enumerations_which_are_named_ahead :
+   declare
+      use type interfaces.C.int,
+               c_library.fw_shade,
+               c_library.fw_tone;
+
+      my_All   : aliased fw_all  .Item;
+      my_Early : aliased fw_early.Item;
+      my_Shade : aliased c_library.fw_shade  := c_library.FW_LIGHT;
+      my_Tone  : aliased c_library.fw_tone_t := c_library.FW_HIGH;
+   begin
+      check (    fw_place (1) = my_All.shade  'Position
+             and fw_place (2) = my_All.same   'Position
+             and fw_place (3) = my_All.tone   'Position
+             and fw_place (4) = my_All.tone_at'Position
+             and fw_place (5) = my_All.shades 'Position
+             and fw_place (6) = my_All.room   'Position
+             and fw_place (7) = my_All.turn   'Position
+             and fw_place (8) = my_All.after  'Position
+             and fw_place (0) = fw_all.Item'Object_Size / 8,         "a structure with members of enumerations which typedefs name ahead has each where C has it");
+      check (    fw_other (c_library.FW_DARK)  = c_library.FW_LIGHT
+             and fw_other (c_library.FW_LIGHT) = c_library.FW_DARK,  "a function takes and returns one by the name which both have");
+      check (    fw_tone_next (c_library.FW_LOW, my_Tone'unchecked_Access) = c_library.FW_MID
+             and my_Tone                                                   = c_library.FW_LOW,
+                                                                     "and one by another name, and a pointer to it");
+
+      my_Early := (shade => my_Shade'unchecked_Access, tone => my_Tone'unchecked_Access);
+      check (fw_early_sum (my_Early'unchecked_Access) = 87,          "a structure which is ahead of the definitions too points to them");
+      check (    fw_turned (Callbacks.turn_Tone'Access, c_library.FW_LOW) = c_library.FW_HIGH
+             and fw_turned (Callbacks.turn_Tone'Access, c_library.FW_MID) = c_library.FW_MID,
+                                                                     "and a function of Ada which C calls is given them");
+      my_All.shade      := c_library.FW_LIGHT;
+      my_All.same       := c_library.FW_DARK;
+      my_All.shades (2) := c_library.FW_LIGHT;
+      my_All.tone       := c_library.FW_HIGH;
+      my_All.tone_at    := my_Tone'unchecked_Access;
+      my_All.after      := 4;
+      check (fw_all_sum (my_All'unchecked_Access) = 9 + 20 + 900 + 70_000 - 3 + 4,
+                                                                     "and what Ada sets of each, C follows");
+   end Enumerations_which_are_named_ahead;
 
    finish;
 end Tester;

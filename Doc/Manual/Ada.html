@@ -1764,6 +1764,14 @@ The usual <tt>typedef struct node node;</tt> is one type.
 </p>
 
 <p>
+A typedef may name an enumeration ahead of its definition, as GNU C allows
+(<tt>typedef enum shade shade;  enum shade { DARK, LIGHT };</tt>), and as C++ and C23 do where
+the enumeration is declared with its underlying type first
+(<tt>enum grade : short;</tt>).
+The typedef is of the enumeration, and is bound as one which follows the definition is.
+</p>
+
+<p>
 A friend function which is defined in a class is a function of
 <tt>shapes.Binding</tt>, like any function which is no member.
 A typedef which a class declares, of a number or an enumeration, is a subtype in the

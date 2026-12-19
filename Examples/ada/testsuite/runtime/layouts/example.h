@@ -1614,3 +1614,40 @@ inline int pn_strip_cell  (const Pn_strip& s)    { return (*s.cells) [2] + 100 *
 #ifdef SWIG
 %template (Pn_box_short) Pn_box <short>;
 #endif
+
+
+//  A typedef of an enumeration which names its underlying type where it is declared, ahead of its definition. (Until
+//  2026-12-19 it was taken for a class which is never defined: the class which has one was made by C++ alone, and one whose
+//  typedef has its own name lost its literals.)
+//
+enum Fw_grade : short;
+typedef enum Fw_grade Fw_grade;
+enum Fw_grade : short { fw_poor = -2, fw_good = 300 };
+
+enum class Fw_reach : long long;
+typedef Fw_reach Fw_reach_t;
+enum class Fw_reach : long long { fw_near = 1, fw_far = 5000000000 };
+
+class Fw_report
+{
+public:
+   enum Kind : unsigned char;
+   typedef enum Kind Kind_t;
+   enum Kind : unsigned char { fw_draft = 1, fw_final = 200 };
+
+   char       c     = 'c';
+   Fw_grade   grade = fw_good;
+   Kind_t     kind  = fw_final;
+   Fw_reach_t reach = Fw_reach::fw_far;
+   short      after = 6;
+
+   Fw_report () {}
+   virtual ~Fw_report () {}
+   virtual Fw_grade   graded  (Fw_grade given)              { Fw_grade was = grade;   grade = given;   return was; }
+   virtual Fw_reach_t reached (const Fw_reach_t& given)     { return given == reach ? Fw_reach::fw_near : reach; }
+   Kind_t             other   (Kind given) const            { return given == fw_draft ? fw_final : fw_draft; }
+};
+
+inline int fw_report_size  ()                       { return (int) sizeof   (Fw_report); }
+inline int fw_report_place (int which)              { return (int) (which == 1 ? offsetof (Fw_report, grade) : which == 2 ? offsetof (Fw_report, kind) : which == 3 ? offsetof (Fw_report, reach) : offsetof (Fw_report, after)); }
+inline int fw_report_sum   (const Fw_report& r)     { return (int) r.grade + 1000 * (int) r.kind + 1000000 * (int) r.reach + r.after; }

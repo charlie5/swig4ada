@@ -180,6 +180,7 @@ with
      layouts.Ow_link,
      layouts.Pn_strip,
      layouts.Pn_box_short,
+     layouts.Fw_report,
      layouts.Pointers,
 
      System,
@@ -1895,6 +1896,41 @@ begin
       check (    pn_strip_cell     (the_Strip'unchecked_Access) = 712
              and Pn_box_short.last (the_Box, 3) = 6,               "and what Ada sets, C++ follows");
    end Pointers_to_Arrays_of_no_Length;
+
+
+   --  A typedef of an enumeration which is declared with its underlying type, ahead of its definition.
+   --
+   Enumerations_which_are_named_ahead :
+   declare
+      use type interfaces.C.int,
+               interfaces.C.short,
+               layouts.Fw_grade,
+               layouts.Fw_reach,
+               layouts.Fw_report.Kind;
+
+      the_Report : aliased Fw_report.Item := Fw_report.construct;
+      my_Reach   : aliased layouts.Fw_reach := layouts.fw_far;
+   begin
+      check (    Fw_report.Item'Object_Size / 8 = Integer (fw_report_size)
+             and the_Report.grade'Position      = Integer (fw_report_place (1))
+             and the_Report.kind 'Position      = Integer (fw_report_place (2))
+             and the_Report.reach'Position      = Integer (fw_report_place (3))
+             and the_Report.after'Position      = Integer (fw_report_place (4)),
+                                                                   "a class with members of enumerations which typedefs name ahead is laid out as C++ has it");
+      check (    the_Report.grade = layouts.fw_good
+             and the_Report.kind  = Fw_report.fw_final
+             and the_Report.reach = layouts.fw_far
+             and the_Report.after = 6,                             "and each is read");
+      check (    Fw_report.graded  (the_Report'Access, layouts.fw_poor)            = layouts.fw_good
+             and the_Report.grade                                                  = layouts.fw_poor
+             and Fw_report.reached (the_Report'Access, my_Reach'unchecked_Access) = layouts.fw_near
+             and Fw_report.other   (the_Report'Access, Fw_report.fw_draft)         = Fw_report.fw_final,
+                                                                   "its functions take and return them, of two bytes, of eight and of one");
+      the_Report.kind  := Fw_report.fw_draft;
+      the_Report.reach := layouts.fw_near;
+      check (fw_report_sum (the_Report'unchecked_Access) = -2 + 1_000 + 1_000_000 + 6,
+                                                                   "and what Ada sets, C++ follows");
+   end Enumerations_which_are_named_ahead;
 
    finish;
 end Tester;

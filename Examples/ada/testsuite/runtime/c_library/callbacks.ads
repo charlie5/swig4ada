@@ -110,4 +110,11 @@ is
    -- A function of the type 'tg_hook_t', whose parameters are a typedef of a number and the enumeration whose tag has its
    -- name: it gives the number, and one more where the enumeration is 'TG_FAST'.
 
+
+   function turn_Tone (Tone : in c_library.fw_tone;   By : in c_library.Pointers.fw_tone_Pointer) return c_library.fw_tone
+     with Convention => C;
+   --
+   -- A function of the type 'fw_turn_t', whose enumeration is defined after the type: it gives what 'By' points to, where
+   -- 'Tone' is the lowest, and 'Tone' otherwise.
+
 end Callbacks;

@@ -2097,3 +2097,51 @@ static int tg_all_sum (const struct tg_all *a)
 {
   return (int) (a->bits >> 32) + 10 * (int) a->mode + 100 * a->first->value + 1000 * a->number + 10000 * (int) a->ahead + 100000 * (int) (a->masks [1] >> 40) + a->after;
 }
+
+
+/* GNU C allows a typedef of an enumeration ahead of its definition, by the name of its tag or by another, and a pointer to
+   one. Each is the enumeration. (Until 2026-12-19 it was taken for a structure which is never defined: a structure with a
+   member of one was made by C alone, the literals of the first were lost, and the pointer was an address.) */
+typedef enum fw_shade fw_shade;
+typedef enum fw_tone  fw_tone_t, *fw_tone_at;
+typedef enum fw_tone  (*fw_turn_t) (enum fw_tone tone, const enum fw_tone *by);
+
+struct fw_early { fw_shade *shade;   enum fw_tone *tone; };     /* Which are named ahead of their definitions too. */
+
+enum fw_shade { FW_DARK = 2, FW_LIGHT = 9 };
+enum fw_tone  { FW_LOW = -3, FW_MID, FW_HIGH = 70000 };
+
+struct fw_all
+{
+  char            c;
+  fw_shade        shade;
+  enum fw_shade   same;
+  fw_tone_t       tone;
+  fw_tone_at      tone_at;
+  fw_shade        shades [3];
+  char            room [sizeof (fw_tone_t)];
+  fw_turn_t       turn;
+  int             after;
+};
+
+static size_t fw_place (int which)
+{
+  switch (which)
+  {
+    case 1:  return offsetof (struct fw_all, shade);
+    case 2:  return offsetof (struct fw_all, same);
+    case 3:  return offsetof (struct fw_all, tone);
+    case 4:  return offsetof (struct fw_all, tone_at);
+    case 5:  return offsetof (struct fw_all, shades);
+    case 6:  return offsetof (struct fw_all, room);
+    case 7:  return offsetof (struct fw_all, turn);
+    case 8:  return offsetof (struct fw_all, after);
+    default: return sizeof   (struct fw_all);
+  }
+}
+
+static fw_shade     fw_other     (enum fw_shade shade)                         { return shade == FW_DARK ? FW_LIGHT : FW_DARK; }
+static enum fw_tone fw_tone_next (fw_tone_t tone, fw_tone_at kept)             { *kept = tone;   return tone == FW_LOW ? FW_MID : FW_HIGH; }
+static int          fw_early_sum (const struct fw_early *e)                    { return (int) *e->shade * 10 + (int) *e->tone; }
+static fw_tone_t    fw_turned    (fw_turn_t turn, fw_tone_t tone)              { const fw_tone_t by = FW_HIGH;   return turn (tone, &by); }
+static int          fw_all_sum   (const struct fw_all *a)                      { return (int) a->shade + 10 * (int) a->same + 100 * (int) a->shades [2] + (int) a->tone + (int) *a->tone_at + a->after; }

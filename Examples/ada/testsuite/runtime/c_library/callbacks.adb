@@ -128,4 +128,14 @@ is
                                           else Bits);
    end mix_Modes;
 
+
+
+   function turn_Tone (Tone : in c_library.fw_tone;   By : in c_library.Pointers.fw_tone_Pointer) return c_library.fw_tone
+   is
+      use type c_library.fw_tone;
+   begin
+      return (if Tone = c_library.FW_LOW then By.all
+                                         else Tone);
+   end turn_Tone;
+
 end Callbacks;
