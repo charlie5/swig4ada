@@ -470,6 +470,53 @@ is
 
 
 
+   function is_an_Array_with_no_Bounds (the_Type : in ada_Type.view) return Boolean
+   --
+   --  True for an array type of which a dimension has no length ('typedef char name_t [];'), as it is named or through
+   --  a subtype ('typedef name_t again_t;'): Ada declares it with no bounds, so an object of it must state them.
+   --
+   is (         the_Type /= null
+       and then the_Type.resolved_Type /= null
+       and then the_Type.resolved_Type.all in an_Array_class
+       and then an_Array_view (the_Type.resolved_Type).is_Unconstrained);
+
+
+
+   function Bounds_for (the_Type    : in ada_Type.view;
+                        first_Range : in String) return String
+   --
+   --  The bounds, in their parentheses, with which an object of an array type that has none of its own is declared, and
+   --  nothing for any other type. C allows the first dimension alone to have no length: the range which that is given
+   --  depends on what the object is. Any other with none is one of no elements ('[3][0]', which GCC allows).
+   --
+   is
+      the_Bounds : unbounded_String;
+      is_First   : Boolean         := True;
+   begin
+      if not is_an_Array_with_no_Bounds (the_Type)
+      then
+         return "";
+      end if;
+
+      for Bound of an_Array_view (the_Type.resolved_Type).array_Dimensions_upper_Bound
+      loop
+         append (the_Bounds, (if is_First then "" else ", "));
+
+         if Bound /= ada_Type.composite.an_array.unConstrained
+         then
+            append (the_Bounds, "0 .." & Integer'Image (Bound));
+         else
+            append (the_Bounds, (if is_First then first_Range else "1 .. 0"));
+         end if;
+
+         is_First := False;
+      end loop;
+
+      return " (" & to_String (the_Bounds) & ")";
+   end Bounds_for;
+
+
+
    function by_Number (the_Type : in ada_Type.view) return String
    --
    --  The attribute which gives a value of an enumeration by its number: ''Enum_Val', by its representation, or
@@ -1089,6 +1136,14 @@ is
                         end loop;
 
                         append (the_Source, ")");
+
+                     elsif not the_Component.is_raw_Storage
+                     then
+                        --  One of a typedef of an array of no length ('typedef char name_t [];') has no bounds, and nor
+                        --  has its type: it is an array of no elements, as one which is written as the array itself is.
+                        --  (Until 2026-12-19 it was declared with none, and the spec did not compile.)
+                        --
+                        append (the_Source, Bounds_for (the_Component.my_Type, first_Range => "1 .. 0"));
                      end if;
 
 
@@ -2079,6 +2134,10 @@ is
          begin
             append (the_Source,  "   type " & my.Name & " is array (");
 
+            --  Ada has the bounds of each dimension in the type, or those of none: a type with a dimension of no length
+            --  ('typedef int rows_t [][3];') states no bounds, and what is declared of it states them all (see
+            --  'Bounds_for'). (Until 2026-12-19 the other dimensions had theirs, and the spec did not compile.)
+            --
             for Each in 1 .. my.array_dimension_Count
             loop
                if Each > 1
@@ -2086,7 +2145,7 @@ is
                   append (the_Source,  ",");
                end if;
 
-               if my.array_Dimensions_upper_Bound (Each)  =  -1
+               if my.is_Unconstrained
                then
                   append (the_Source,  "interfaces.C.Size_t range <>");
                else
@@ -2459,9 +2518,8 @@ is
             declare
                the_accessed_Type : constant ada_Type.view := ic_Pointer_view (subType_view (the_Type).base_Type).accessed_Type;
             begin
-               return        (         the_accessed_Type.all in an_Array_class
-                              and then an_Array_view (the_accessed_Type).is_Unconstrained)
-                     or else is_unusable_Array (the_accessed_Type);
+               return        is_an_Array_with_no_Bounds (the_accessed_Type)
+                     or else is_unusable_Array          (the_accessed_Type);
             end;
 
          elsif the_Type.all in subType_class
@@ -2476,9 +2534,8 @@ is
                return        (         the_element_Type.resolved_Type.all in a_Record_class
                               and then (        a_Record_view (the_element_Type.resolved_Type).is_Abstract
                                         or else a_Record_view (the_element_Type.resolved_Type).is_Opaque))     -- Which C++ alone makes.
-                     or else (         the_element_Type.all in an_Array_class
-                              and then an_Array_view (the_element_Type).is_Unconstrained)
-                     or else is_unusable_Array (the_element_Type);
+                     or else is_an_Array_with_no_Bounds (the_element_Type)     -- Or through a second name of it, since 2026-12-19.
+                     or else is_unusable_Array          (the_element_Type);
             end;
          end if;
 
@@ -3769,6 +3826,14 @@ is
                   end loop;
 
                   append (spec_Source, ")");
+
+               elsif not (the_Variable.is_Constant and then the_Variable.Value /= "")     -- Else its value gives its bounds.
+               then
+                  --  One of a typedef of an array of no length ('extern name_t the_name;'), whose length is not known,
+                  --  as that of one which is written as the array itself is not. (Until 2026-12-19 it had no bounds,
+                  --  and the spec did not compile.)
+                  --
+                  append (spec_Source, Bounds_for (the_Variable.my_Type, first_Range => "0 .. interfaces.C.size_t'Last"));
                end if;
             end if;
 
