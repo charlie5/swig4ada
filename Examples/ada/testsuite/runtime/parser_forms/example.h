@@ -189,6 +189,13 @@ extern "C" int  labelled asm ("the_label_of_it");
 int  labelled_function (int) asm ("the_label_of_a_function");
 
 
+/* A default argument, and that of a member, which is a list in braces after the name of a class. */
+
+struct Order { int by;  int then; };
+inline int  sorted (int value, Order order = Order {1, 2}, int rest = int {3})  { return value * 100 + order.by * 10 + order.then + rest; }
+struct Has_an_order { Order order = Order {6, 7};  int after = int {8}; };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

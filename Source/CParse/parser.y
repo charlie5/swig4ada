@@ -22,7 +22,7 @@
    you really have no choice but to do it, make sure you clearly document each
    new conflict in this file.
  */
-%expect 8
+%expect 9
 
 /* Make the internal token numbers the same as the external token numbers
  * which saves Bison generating a lookup table to map between them, giving
@@ -9052,7 +9052,7 @@ etype            : expr {
 /* Arithmetic expressions.  Used for constants, C++ templates, and other cool stuff. */
 
 expr           : valexpr
-               | type {
+               | type %expect 1 {
 		 Node *n;
 		 $$ = default_dtype;
 		 $$.val = $type;
@@ -9143,6 +9143,22 @@ exprmem        : idcolon ARROW ID {
 		 if ($$.type == T_USER) $$.type = T_UNKNOWN;
 		 $$.unary_arg_type = 0;
 
+		 $$.val = qty;
+		 append_expr_from_scanner($$.val);
+	       }
+	       | type LBRACE {
+		 /* swig4ada: 'Cmp {}', 'long {3}'. As upstream has it since 4.6.0. */
+		 String *qty;
+		 if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
+		 $$ = default_dtype;
+		 qty = Swig_symbol_type_qualify($type, 0);
+		 if (SwigType_istemplate(qty)) {
+		   String *nstr = SwigType_namestr(qty);
+		   Delete(qty);
+		   qty = nstr;
+		 }
+		 $$.type = SwigType_type(qty);
+		 if ($$.type == T_USER) $$.type = T_UNKNOWN;
 		 $$.val = qty;
 		 append_expr_from_scanner($$.val);
 	       }

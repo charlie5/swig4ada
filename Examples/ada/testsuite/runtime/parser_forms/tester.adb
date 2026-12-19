@@ -37,6 +37,8 @@ with
      parser_forms.Identity,
      parser_forms.Civil,
      parser_forms.Has_statics,
+     parser_forms.Order,
+     parser_forms.Has_an_order,
 
      swig.Pointers,
      interfaces.C,
@@ -296,6 +298,17 @@ begin
       labelled := 20;
       check (labelled_function (2) = 22,                                                 "and a function with one is called");
    end a_Label;
+
+
+   a_List_in_Braces :
+   declare
+      the_Object : constant Has_an_order.Item := Has_an_order.construct;
+   begin
+      check (sorted (4)                             = 415,                               "default arguments which are lists in braces");
+      check (sorted (4, (by => 2, the_then => 0))   = 423,                               "of which one is given");
+      check (sorted (4, (by => 2, the_then => 0), 1) = 421,                              "and all");
+      check (the_Object.order.by = 6   and the_Object.after = 8,                         "and the values of members");
+   end a_List_in_Braces;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");
