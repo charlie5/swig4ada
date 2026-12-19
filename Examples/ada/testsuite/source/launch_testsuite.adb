@@ -2470,6 +2470,7 @@ begin
       run ("arrays");              -- Arrays and pointers, the other standard types, and variables.
       run ("constants");           -- Constants and enumerations of every kind.
       run ("static_members");      -- Static member variables of classes, and protected static functions.
+      run ("template_arguments");  -- Arguments of a template which are values, in every way of writing one.
       run ("layouts");             -- Unions, bit-fields and structures within structures.
       run ("strings");             -- Strings of the C++ standard library.
       run ("directives");          -- Directives which change a binding.
@@ -3001,6 +3002,12 @@ begin
       --  were otherwise than the compiler has them, with no warning, and a header chose its types by them.)
       --
       run_Step ("that a conditional is worked out as the compiler works it out", "./check_conditionals");
+
+      --  An instance of a template is named by the values of its arguments, which the module works out for the core. One
+      --  which is worked out otherwise than C++ has it names another class, and nothing else would say so.
+      --  './check_template_values' holds them against the compiler's, over expressions which a script makes.
+      --
+      run_Step ("that an argument of a template is worked out as the compiler works it out", "./check_template_values");
 
       --  The tool is itself a class of Ada which is derived from one of C++ ('Language'), by a binding which it made.
       --  The order of the virtual functions of that binding is checked as that of any other is (see './check_vtables'):

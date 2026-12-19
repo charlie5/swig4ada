@@ -1,0 +1,2 @@
+example.h:120: Warning 861: Unable to bind the type 'Num<(1+twice(1))>', which is not known.
+example.h:120: Warning 861: Unable to bind the function 'by_a_call', as its result type 'Num<(1+twice(1))>*' is not known.

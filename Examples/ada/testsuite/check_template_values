@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+#
+#  Checks that an argument of a template which is a value is worked out as the compiler works it out.
+#
+#  An instance of a template is known by its arguments, and the tool names it by their values ('Arr<double, 2 * 3>' is
+#  'Arr<(double,6)>'). A value which is worked out otherwise than C++ has it names another class, and where the interface
+#  has an instance of that class the binding is wrong at run time with nothing said. One which is not worked out is left
+#  as it is written, and what is declared with it is left out, with a warning.
+#
+#  A script makes constant expressions of every operator, of literals of each base and suffix, of constants, literals of
+#  enumerations, casts, sizes and calls, some of them within a template, of its parameters, where a constant outside it
+#  has the name of one. Each is an argument of a template, whose parameter is of one of eight types, or 'auto'. The
+#  compiler says the value of each, and its type for one of 'auto'; the tool says it in its warning, as the interface
+#  makes no instance of any.
+#  (Until 2026-12-19 nothing but the name of a constant was worked out. The first form of what does it passed every case
+#  of the suite, and this found that it took the call of a function for a cast, a literal for an 'int' where another of
+#  its enumeration has no sign, and the ':' of a conditional for that of a scope: 'Doc/Ada/design/types-and-templates-4.md'.)
+#
+#  An expression which the compiler does not take (a division by zero, a number which its parameter does not hold) is
+#  left out of the check.
+#
+#  Usage:  ./check_template_values [<seeds> [<expressions of each seed>]]        (8 seeds, of 400 each).
+#
+#  Writes what it finds to 'unit-build/template_values/report.txt', and exits with a failure status where a value is
+#  otherwise than the compiler has it, where the tool refuses an expression, or where it works out fewer than half.
+#
+
+import os, random, re, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
+
+from the_cases import Here, Root
+
+Tool  = os.path.join (Root, "ada-build", "swig4ada")
+Build = os.path.join (Here, "unit-build", "template_values")
+Seeds = int (sys.argv [1]) if len (sys.argv) > 1 else 8
+Count = int (sys.argv [2]) if len (sys.argv) > 2 else 400
+
+#  What the expressions name. 'A', 'B', 'Own', 'Lit' and 'T' are hidden by the parameters and the members of the templates.
+#
+Known = """typedef unsigned char  Byte;
+typedef signed char    Small;
+typedef Byte           Octet;
+typedef unsigned short Word;
+typedef bool           Truth;
+typedef long           T;
+constexpr int           twice (int i) { return 2 * i; }
+constexpr unsigned char low   (int i) { return (unsigned char) i; }
+struct Id { int v;  constexpr Id (int i) : v (i + 1) {}  constexpr operator int () const { return v * 2; } };
+const int   A = 1234, B = 77, Own = 4321, Lit = 99;
+const int   SEVEN = 7, TWO = 2, MINUS = -3;
+const unsigned           UNS    = 5;
+const Byte               BYTE   = 300 - 56;
+const Small              SMALL  = -100;
+const short              SHORT  = 1000;
+const long               LONG   = 100000L;
+const unsigned long long HUGE_ONE = 18446744073709551615ULL;
+const bool               YES    = true, NO = false;
+const char               LETTER = 'b';
+const auto               AUTO   = 3u;
+constexpr long           CE     = SEVEN * TWO - 1;
+enum Hue                   { Red, Green = 4, Blue, Last = Blue * 2 };
+enum Based : unsigned char { BA = 250, BB };
+enum Mask                  { None, Some = 5, All = 0xFFFFFFFF };
+enum Far                   { Near = 1, Away = 0x1FFFFFFFFF, Further };
+enum Both                  { Below = -1, Above = 0x80000000 };
+enum Within                { WU = 1u, WB = (WU - 2) > 0, WC = 'a', WD, WE = sizeof (WC), WF = WU - 1 - 1 < 1 };
+enum class Plain           { P0 = 7, P1 };
+enum class Level : short   { Low = -2, Mid, High = Mid + 9 };
+const Hue  BEST = Blue;
+const auto HUE  = Green;
+const Mask MASK = None;
+namespace ns
+{
+  typedef int Byte;
+  const int SEVEN = 70, TWENTY = SEVEN / 2 - 15;
+  enum { NE = TWENTY + 1 };
+  namespace in { const int SEVEN = 700;  const int X = SEVEN + ns::SEVEN + ::SEVEN; }
+}
+struct Lim
+{
+  static const int     six = 6;
+  static constexpr int TWO = 20;
+  enum { E1 = TWO + 1, E2 };
+  static const int     more = six * TWO;
+  typedef signed char  Tiny;
+};
+template <int N>            struct Val  { static const int value = N * 3;  enum { next = N + 1, A = N - 2 }; };
+template <int N>            struct Num  {};
+template <unsigned char N>  struct Uch  {};
+template <unsigned N>       struct Uns  {};
+template <long long N>      struct Ll   {};
+template <bool B>           struct Flag {};
+template <char C>           struct Chr  {};
+template <Word N>           struct Wrd  {};
+template <auto V>           struct Any  {};
+template <int I, class C>   struct At   {};     // Of each expression, so that each is of a type of its own.
+"""
+
+Types = ["int", "unsigned", "unsigned char", "signed char", "char", "short", "unsigned short", "long", "unsigned long", "long long",
+         "unsigned long long", "const int", "bool", "Byte", "Small", "Octet", "Word", "Truth", "ns::Byte", "::Byte", "Lim::Tiny",
+         "::Lim::Tiny", "Hue", "Mask", "Far", "Both", "Based", "Level", "Id"]
+Names = [each for each in Types if " " not in each]
+
+Operands = ["0", "1", "2", "3", "5", "8", "9", "31", "0x1F", "017", "0b101", "255", "256", "65536", "1'000", "2147483647", "4294967295",
+            "0xFFFFFFFF", "1u", "2U", "3L", "4ul", "5LL", "6ull", "'a'", "'0'", "'\\n'", "'\\x41'", "true", "false",
+            "SEVEN", "TWO", "MINUS", "UNS", "BYTE", "SMALL", "SHORT", "LONG", "HUGE_ONE", "YES", "NO", "LETTER", "AUTO", "CE",
+            "Red", "Green", "Blue", "Last", "BA", "BB", "None", "Some", "All", "Near", "Further", "Below", "Above",
+            "WU", "WB", "WC", "WD", "WE", "WF", "BEST", "HUE", "MASK",
+            "ns::SEVEN", "ns::TWENTY", "ns::NE", "ns::in::X", "ns::in::SEVEN", "::SEVEN",
+            "Lim::six", "Lim::TWO", "Lim::E1", "Lim::E2", "Lim::more",
+            "Val<3>::value", "Val<3>::next", "Val<1 + 2>::A", "Val<-1>::value", "Val<(SEVEN - 8)>::next"]
+
+Within_a_Template = ["A", "B", "T(A)", "(T) B", "sizeof (T)", "Own", "Lit", "Val<(A * 0 + 3)>::value", "::A", "::Own"]
+
+Of_two     = ["+", "-", "*", "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", "==", "!=", "<", ">", "<=", ">=", "&&", "||"]
+Parameters = {"Num": "int", "Uch": "unsigned char", "Uns": "unsigned", "Ll": "long long", "Flag": "bool", "Chr": "char", "Wrd": "Word",
+              "Any": "auto"}
+
+#  The type which a literal has by its suffix, as the compiler names it ('typeid'), for a parameter which is 'auto'.
+#
+Type_of_Suffix = {"": "i", "U": "j", "L": "l", "UL": "m", "LL": "x", "ULL": "y"}
+
+
+def an_Expression (Any, Depth, is_Within):
+    """One of the depth, of 'Any', a generator of random numbers."""
+    Kind = Any.random ()
+
+    def Next ():
+        return an_Expression (Any, Depth - 1, is_Within)
+
+    if Depth == 0 or Kind < 0.16:
+        return Any.choice (Within_a_Template) if is_Within and Any.random () < 0.6 else Any.choice (Operands)
+
+    if Kind < 0.62:
+        Operator = Any.choice (Of_two)
+        Right    = Any.choice (["1", "2", "3", "TWO"]) if Operator in ("<<", ">>") else Next ()
+        Result   = Next () + " " + Operator + " " + Right
+
+        #  With no brackets at times, so that the order of the operators is tried. A '<' or a '>' needs them here.
+        #
+        return Result if "<" not in Operator and ">" not in Operator and Any.random () < 0.25 else "(" + Result + ")"
+
+    if Kind < 0.72: return Any.choice (["-", "~", "!", "+"]) + "(" + Next () + ")"
+    if Kind < 0.80: return "(" + Next () + " ? " + Next () + " : " + Next () + ")"
+    if Kind < 0.87: return "(" + Any.choice (Types) + ") (" + Next () + ")"
+    if Kind < 0.91: return "static_cast<" + Any.choice (Types) + "> (" + Next () + ")"
+    if Kind < 0.94: return Any.choice (Names) + " (" + Next () + ")"
+    if Kind < 0.965: return "sizeof (" + Any.choice (Types + ["SEVEN", "SHORT", "'a'", "1 + 1L"]) + ")"
+    if Kind < 0.985: return Any.choice (["twice", "low", "::twice"]) + " (" + Next () + ")"
+
+    return "(int) " + Any.choice (["Level::Low", "Level::Mid", "Level::High", "Plain::P0", "Plain::P1"])
+
+
+class a_Form:
+    """An expression as an argument of a template, which is the result of a function: one of a class of a template, or none."""
+
+    def __init__ (Self, Any, Index):
+        Self.Index      = Index
+        Self.Parameter  = Any.choice (["Num", "Num", "Num", "Any", "Any", "Uch", "Uns", "Ll", "Flag", "Chr", "Wrd"])
+        Self.is_Within  = Any.random () < 0.4
+        Self.Expression = "(" + an_Expression (Any, Any.choice ([1, 2, 2, 3]), Self.is_Within) + ")"
+        Self.Instance   = ""
+
+        Function = "At<%d, %s<%s> > *f%d () { return 0; }" % (Index, Self.Parameter, Self.Expression, Index)
+
+        if Self.is_Within:
+            Self.Text     = ("template <class T, int A, int B> struct D%d { static const int Own = A * 2 + B;  enum { Lit = B - A };  %s };"
+                             % (Index, Function))
+            Self.Instance = "D%d<%s, %d, %d>" % (Index, Any.choice (["int", "short", "unsigned char", "Byte", "unsigned"]),
+                                                 Any.choice ([3, -2, 0, 7, -1, 200]), Any.choice ([2, -5, 1, 9]))
+        else:
+            Self.Text = "inline " + Function
+
+
+def the_Truth (Forms, Folder):
+    """Those of the forms which the compiler takes, and by the index of each its value and its type."""
+    Source  = os.path.join (Folder, "truth.cpp")
+    Program = os.path.join (Folder, "truth")
+
+    while Forms:     # Each form is of one line, so that an error says which is not taken.
+        with open (Source, "w") as the_File:
+            the_File.write (Known)
+
+            for Each in Forms:
+                Call = "((%s *) 0)->f%d ()" % (Each.Instance, Each.Index) if Each.is_Within else "f%d ()" % Each.Index
+                the_File.write (Each.Text + (" template struct %s;" % Each.Instance if Each.is_Within else "")
+                                + " typedef decltype (%s) r%d;\n" % (Call, Each.Index))
+
+            the_File.write ("#include <cstdio>\n#include <typeinfo>\n")
+
+            for Name, its_Type in Parameters.items ():
+                the_File.write ('template <int I, %s V> void say (At<I, %s<V> > *) { printf ("%%d %%lld %%s\\n", I, (long long) V, typeid (V).name ()); }\n'
+                                % (its_Type, Name))
+
+            the_File.write ("int main ()\n{\n" + "".join ("  say ((r%d) 0);\n" % Each.Index for Each in Forms) + "}\n")
+
+        Done = subprocess.run (["g++", "-std=c++20", "-O0", "-fmax-errors=0", Source, "-o", Program], capture_output = True, text = True)
+
+        if Done.returncode == 0:
+            Lines = [Each.split () for Each in subprocess.run ([Program], capture_output = True, text = True).stdout.splitlines ()]
+            return Forms, {int (Index): (int (Value), its_Type) for Index, Value, its_Type in Lines}
+
+        First   = Known.count ("\n") + 1
+        Refused = {int (Each) - First for Each in re.findall (r"truth\.cpp:(\d+):\d+: error", Done.stderr)}
+        Taken   = [Each for Place, Each in enumerate (Forms) if Place not in Refused]
+
+        if len (Taken) == len (Forms):
+            raise RuntimeError ("The compiler does not take the expressions:\n" + Done.stderr [:2000])
+
+        Forms = Taken
+
+    return [], {}
+
+
+def the_Values (Forms, Folder, Refused):
+    """What the tool writes each argument as, by its index. One which it cannot read is added to 'Refused'."""
+    for Name, Text in (("known.h", Known), ("forms.h", "".join (Each.Text + "\n" for Each in Forms))):
+        with open (os.path.join (Folder, Name), "w") as the_File:
+            the_File.write (Text)
+
+    with open (os.path.join (Folder, "values.i"), "w") as the_File:
+        the_File.write ('%module values\n%include "known.h"\n%template (Val_3) Val<3>;\n%template (Val_m) Val<-1>;\n%include "forms.h"\n')
+        the_File.write ("".join ("%%template (D%d_i) %s;\n" % (Each.Index, Each.Instance) for Each in Forms if Each.is_Within))
+
+    Environment = dict (os.environ, SWIG_LIB = os.path.join (Root, "Lib"))
+    Environment.pop ("SWIG4ADA_DEBUG", None)
+
+    Done = subprocess.run ([Tool, "-ada", "-c++", "-outdir", ".", "-o", "values_wrap.cxx", "values.i"],
+                           capture_output = True, text = True, env = Environment, cwd = Folder)
+    Said = Done.stdout + Done.stderr
+
+    if Done.returncode != 0 or "Error:" in Said:
+        if len (Forms) == 1:
+            Refused.append ("'%s' is refused: %s" % (Forms [0].Expression, (re.findall (r"Error:.*|raised.*", Said) + ["?"]) [0]))
+            return {}
+
+        Half = len (Forms) // 2
+        return {**the_Values (Forms [:Half], Folder, Refused), **the_Values (Forms [Half:], Folder, Refused)}
+
+    return {int (Index): Text for Index, Text in re.findall (r"Unable to bind the type 'At<\((\d+),\w+<\((.*)\)>\)>', which", Said)}
+
+
+def as_a_Value (Text):
+    """The value and the type of an argument which is worked out, or 'None' for one which is left as it is written."""
+    if Text in ("true", "false"):
+        return int (Text == "true"), "b"
+
+    if re.fullmatch (r"'.'", Text):
+        return ord (Text [1]), "c"
+
+    Number = re.fullmatch (r"(-?\d+)(U?L?L?)", Text)
+
+    if not Number:
+        return None
+
+    Value = int (Number.group (1))     # The program prints each as a 'long long'.
+    return Value - 2 ** 64 if Value >= 2 ** 63 else Value, Type_of_Suffix [Number.group (2)]
+
+
+def check (Seed):
+    """How many expressions of the seed the compiler takes, how many the tool works out, what is wrong and what is refused."""
+    Folder = os.path.join (Build, "seed_%d" % Seed)
+    os.makedirs (Folder)
+
+    Any          = random.Random (Seed)
+    Forms, Truth = the_Truth ([a_Form (Any, Index) for Index in range (Count)], Folder)
+    Refused      = []
+    Values       = the_Values (Forms, Folder, Refused)
+    Worked       = 0
+    Wrong        = []
+
+    for Each in Forms:
+        Found = as_a_Value (Values.get (Each.Index, ""))
+
+        if Found is None:
+            continue
+
+        Worked          += 1
+        Value, its_Type  = Truth [Each.Index]
+
+        if Found [0] != Value or (Each.Parameter == "Any" and Found [1] != its_Type):
+            Wrong.append ("seed %d: '%s<%s>'%s is of %d (%s) to the compiler, and of %s to the tool."
+                          % (Seed, Each.Parameter, Each.Expression, " in '" + Each.Instance + "'" if Each.is_Within else "",
+                             Value, its_Type, Values [Each.Index]))
+
+    return len (Forms), Worked, Wrong, Refused
+
+
+shutil.rmtree (Build, ignore_errors = True)
+os.makedirs   (Build)
+
+with ThreadPoolExecutor (4) as Workers:
+    Results = list (Workers.map (check, range (1, Seeds + 1)))
+
+Total   = sum (Each [0] for Each in Results)
+Worked  = sum (Each [1] for Each in Results)
+Wrong   = [Line for Each in Results for Line in Each [2]]
+Refused = [Line for Each in Results for Line in Each [3]]
+Summary = ("Arguments which the compiler takes: %d\n" % Total
+           + "Worked out by the tool:             %d\n" % Worked
+           + "Refused by the tool:                %d\n" % len (Refused)
+           + "Otherwise than the compiler has it: %d"   % len (Wrong))
+
+with open (os.path.join (Build, "report.txt"), "w") as the_Report:
+    the_Report.write (Summary + "\n" + "".join ("   " + Each + "\n" for Each in Wrong + Refused))
+
+print (Summary)
+
+for Each in (Wrong + Refused) [:20]:
+    print ("   " + Each)
+
+if 2 * Worked < Total:
+    print ("   Fewer than half are worked out.")
+
+sys.exit (1 if Wrong or Refused or 2 * Worked < Total else 0)
