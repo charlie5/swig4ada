@@ -14,7 +14,7 @@ Each is laid out otherwise than C has it, which the checks of layout of the wrap
 
 ## 2. Specs which do not compile
 
-- **A pointer to a typedef of an array of no length is of a type which is not declared** (`typedef char name_t [];  name_t *give (void);  void take_where (name_t *where);`): the function is written with `m.Pointers.name_t_Pointer`, and the package of pointers has none, as `interfaces.C.Pointers` requires an element which has its bounds (`"name_t_Pointer" not declared in "Pointers"`). So it is of two dimensions (`typedef int rows_t [][3];`). A member which is such a pointer is bound (`where : access m.name_t;`), and a typedef of an array with a length (`typedef char fixed_t [4];`) has its pointer. No header is known to have one. Found on 2026-12-19, by the trials of such a typedef (`generated-output-3.md`).
+None is known since 2026-12-19, when the last of them, a pointer to a typedef of an array of no length, went (`generated-output-3.md`).
 
 The four which were here until 2026-12-18 are fixed, and described in `generated-output-2.md`: a member whose function took a name of the package of its class, the result of a pointer to a function which points to a class that C++ constructs, and two rings of specs through the profile of a pointer to a function.
 

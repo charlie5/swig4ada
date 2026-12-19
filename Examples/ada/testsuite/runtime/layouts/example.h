@@ -1570,3 +1570,47 @@ public:
 inline Ow_link* ow_new_link    (int weight)              { return new Ow_link (weight); }
 inline int      ow_links_weigh (Ow_link::links_t links)  { return links [0]->weight () + 10 * links [1]->weight (); }
 inline int      ow_next_weight (const Ow_link& link)     { return link.links [1]->weight (); }
+
+// A pointer and a reference to a typedef of an array of no length, which a class declares, and one of a template: each is a
+// pointer to the first element of the array. (Until 2026-12-19 a member was an access to an array with no bounds, of two
+// addresses, so that the record was not laid out as the class is, and the specs of the functions did not compile.)
+//
+class Pn_strip
+{
+public:
+   typedef int cells_t [];
+
+   Pn_strip (int first);
+   virtual ~Pn_strip () {}
+
+   virtual cells_t* given  ()                               { return cells; }
+   virtual int      second (const cells_t& of) const        { return of [1]; }
+   cells_t&         same   (cells_t& of)                    { return of; }
+
+   int      own [3];
+   cells_t* cells;
+   int      after;
+};
+
+inline Pn_strip::Pn_strip (int first) : own {first, first + 1, first + 2}, cells (reinterpret_cast <cells_t*> (&own)), after (first * 2) {}
+
+template <class T> struct Pn_box
+{
+   typedef T items_t [];
+
+   char     tag;
+   items_t* items;
+   int      after;
+
+   int last (int count) const   { return static_cast <int> ((*items) [count - 1]); }
+};
+
+inline int pn_strip_size  ()                     { return (int) sizeof (Pn_strip); }
+inline int pn_strip_after ()                     { return (int) offsetof (Pn_strip, after); }
+inline int pn_box_size    ()                     { return (int) sizeof (Pn_box <short>); }
+inline int pn_box_after   ()                     { return (int) offsetof (Pn_box <short>, after); }
+inline int pn_strip_cell  (const Pn_strip& s)    { return (*s.cells) [2] + 100 * s.after; }
+
+#ifdef SWIG
+%template (Pn_box_short) Pn_box <short>;
+#endif

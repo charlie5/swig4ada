@@ -1922,3 +1922,89 @@ static struct pp_table* pp_table_made (void)
 }
 
 static int pp_sum (const struct pp_table* t)   { return **t->rows [0] + 10 * **t->grid [0][1] + 100 * (*t->spots [1])->x + t->after; }
+
+
+/* A pointer to a typedef of an array of no length, or to a second name of one, is a pointer to the first element of that
+   array, as a pointer to an array which is written as one is. (Until 2026-12-19 a function which took or returned one was
+   of a type which was not declared, and a member was an access to an array with no bounds, which is of two addresses: it
+   and each member after it were not where C has them, and nothing said so.) */
+typedef int        pn_nums_t [];
+typedef pn_nums_t  pn_more_t;
+typedef pn_nums_t *pn_nums_p;
+typedef char       pn_text_t [];
+typedef int        pn_rows_t [][3];
+struct pn_spot { int x; };
+typedef struct pn_spot pn_spots_t [];
+typedef int      (*pn_adder_t) (pn_nums_t *nums, int count);
+
+struct pn_holds
+{
+  char              tag;
+  pn_text_t        *text;
+  pn_nums_t        *nums;
+  const pn_more_t  *more;
+  pn_rows_t        *rows;
+  pn_spots_t       *spots;
+  pn_nums_p         again;
+  pn_nums_t       **deeper;
+  pn_nums_t        *pair [2];
+  pn_adder_t        adder;
+  int               after;
+};
+
+extern pn_nums_t *pn_current;
+#ifndef SWIG
+static int            pn_numbers [3]    = {11, 22, 33};
+static int            pn_table   [2][3] = { {1, 2, 3}, {4, 5, 6} };
+static struct pn_spot pn_places  [2]    = { {7}, {8} };
+static char           pn_word    []     = "word";
+pn_nums_t            *pn_current        = &pn_numbers;
+#endif
+
+static size_t pn_place (int which)
+{
+  switch (which)
+  {
+    case 1:  return offsetof (struct pn_holds, text);
+    case 2:  return offsetof (struct pn_holds, nums);
+    case 3:  return offsetof (struct pn_holds, more);
+    case 4:  return offsetof (struct pn_holds, rows);
+    case 5:  return offsetof (struct pn_holds, spots);
+    case 6:  return offsetof (struct pn_holds, again);
+    case 7:  return offsetof (struct pn_holds, deeper);
+    case 8:  return offsetof (struct pn_holds, pair);
+    case 9:  return offsetof (struct pn_holds, adder);
+    case 10: return offsetof (struct pn_holds, after);
+    default: return sizeof   (struct pn_holds);
+  }
+}
+
+static int pn_sum (pn_nums_t *nums, int count)   { int i, total = 0;   for (i = 0; i < count; i++) total += (*nums) [i];   return total; }
+
+static struct pn_holds* pn_holds_made (void)
+{
+  static struct pn_holds holds;
+
+  holds.tag      = 'h';
+  holds.text     = &pn_word;
+  holds.nums     = &pn_numbers;
+  holds.more     = &pn_numbers;
+  holds.rows     = &pn_table;
+  holds.spots    = &pn_places;
+  holds.again    = &pn_numbers;
+  holds.deeper   = &pn_current;
+  holds.pair [1] = &pn_numbers;
+  holds.adder    = pn_sum;
+  holds.after    = 44;
+
+  return &holds;
+}
+
+static pn_text_t*  pn_text_given  (void)                               { return &pn_word; }
+static pn_nums_t*  pn_nums_given  (void)                               { return &pn_numbers; }
+static pn_rows_t*  pn_rows_given  (void)                               { return &pn_table; }
+static pn_spots_t* pn_spots_given (void)                               { return &pn_places; }
+static int         pn_rows_sum    (const pn_rows_t *rows, int count)   { int i, total = 0;   for (i = 0; i < count * 3; i++) total += (*rows) [i / 3][i % 3];   return total; }
+static int         pn_spots_sum   (pn_spots_t *spots, int count)       { int i, total = 0;   for (i = 0; i < count; i++) total += (*spots) [i].x;   return total; }
+static int         pn_added       (pn_adder_t adder)                   { return adder (&pn_numbers, 3); }
+static int         pn_held_sum    (const struct pn_holds *h)           { return (*h->nums) [1] + 10 * (*h->spots) [1].x + 100 * (**h->deeper) [0] + 1000 * (*h->pair [0]) [2] + h->after; }

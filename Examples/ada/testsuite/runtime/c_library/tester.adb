@@ -174,6 +174,8 @@ with
      c_library.ow_stem,
      c_library.pp_spot,
      c_library.pp_table,
+     c_library.pn_spot,
+     c_library.pn_holds,
 
      Callbacks,
 
@@ -2382,6 +2384,69 @@ begin
 
       check (pp_sum (my_Table'unchecked_Access) = 5 + 50 + 600 + 7,  "and what Ada sets in a record of its own, C follows");
    end Arrays_of_Pointers_to_Pointers;
+
+
+   --  A pointer to a typedef of an array of no length is one to the first element of the array.
+   --
+   Pointers_to_Arrays_of_no_Length :
+   declare
+      use type interfaces.C.int;
+
+      the_Holds : constant pn_holds.Pointer := pn_holds_made;
+      my_Holds  : aliased  pn_holds.Item;
+
+      my_Nums  : aliased swig.int_Array     := (0 => 1, 1 => 2, 2 => 3);
+      my_Rows  : aliased pn_rows_t          := ((1, 2, 3), (4, 5, 7));
+      my_Spots : aliased pn_spot.Item_Array := (0 => (x => 4), 1 => (x => 5));
+      my_First : aliased swig.Pointers.int_Pointer := my_Nums (0)'unchecked_Access;
+
+      the_Nums  : swig.int_Array     (0 .. 2)         with Import, Address => pn_nums_given .all'Address;
+      the_Rows  : pn_rows_t          (0 .. 1, 0 .. 2) with Import, Address => pn_rows_given .all'Address;
+      the_Spots : pn_spot.Item_Array (0 .. 1)         with Import, Address => pn_spots_given.all'Address;
+
+   begin
+      check (    pn_place (1)  = the_Holds.text  'Position
+             and pn_place (2)  = the_Holds.nums  'Position
+             and pn_place (3)  = the_Holds.more  'Position
+             and pn_place (4)  = the_Holds.rows  'Position
+             and pn_place (5)  = the_Holds.spots 'Position
+             and pn_place (6)  = the_Holds.again 'Position
+             and pn_place (7)  = the_Holds.deeper'Position
+             and pn_place (8)  = the_Holds.pair  'Position
+             and pn_place (9)  = the_Holds.adder 'Position
+             and pn_place (10) = the_Holds.after 'Position
+             and pn_place (0)  = pn_holds.Item'Object_Size / 8,      "a structure with pointers to typedefs of arrays of no length has each where C has it, and is of its size");
+      check (    the_Holds.tag          = 'h'
+             and String'(interfaces.C.Strings.Value (the_Holds.text)) = "word"
+             and the_Holds.nums .all    = 11
+             and the_Holds.more .all    = 11
+             and the_Holds.rows .all    = 1
+             and the_Holds.spots.x      = 7
+             and the_Holds.again.all    = 11
+             and the_Holds.deeper.all.all = 11
+             and the_Holds.pair (1).all = 11
+             and the_Holds.after        = 44,                        "each such member points to the first element of its array");
+      check (    String'(interfaces.C.Strings.Value (pn_text_given)) = "word"
+             and the_Nums  (2)    = 33
+             and the_Rows  (1, 2) = 6
+             and the_Spots (1).x  = 8
+             and pn_current.all   = 11,                              "so does what a function returns, of numbers, characters, rows and structures, and a variable");
+      check (    pn_sum       (my_Nums  (0)   'unchecked_Access, 3) = 6
+             and pn_rows_sum  (my_Rows  (0, 0)'unchecked_Access, 2) = 22
+             and pn_spots_sum (my_Spots (0)   'unchecked_Access, 2) = 9,
+                                                                     "and a function takes the first element of an array of Ada");
+      check (pn_added (Callbacks.weigh_Nums'Access) = 4 * 11 + 2 * 22 + 33,
+                                                                     "a function of Ada which C calls is given one");
+
+      my_Holds.nums     := my_Nums  (0)'unchecked_Access;
+      my_Holds.spots    := my_Spots (0)'unchecked_Access;
+      my_Holds.deeper   := my_First    'unchecked_Access;
+      my_Holds.pair (0) := my_First;
+      my_Holds.after    := 5;
+
+      check (pn_held_sum (my_Holds'unchecked_Access) = 2 + 50 + 100 + 3000 + 5,
+                                                                     "and what Ada sets in a record of its own, C follows");
+   end Pointers_to_Arrays_of_no_Length;
 
    finish;
 end Tester;

@@ -178,6 +178,8 @@ with
      layouts.Ow_crew,
      layouts.Ow_shift,
      layouts.Ow_link,
+     layouts.Pn_strip,
+     layouts.Pn_box_short,
      layouts.Pointers,
 
      System,
@@ -1861,6 +1863,38 @@ begin
       Ow_link.delete (the_First);
       Ow_link.delete (the_Second);
    end Arrays_of_Pointers_to_their_own_virtual_Class;
+
+
+   --  A pointer and a reference to a typedef of an array of no length are pointers to the first element of the array.
+   --
+   Pointers_to_Arrays_of_no_Length :
+   declare
+      use type interfaces.C.int,
+               interfaces.C.short;
+
+      the_Strip : aliased Pn_strip.Item     := Pn_strip.construct (5);
+      the_Box   : aliased Pn_box_short.Item;
+      my_Cells  : aliased swig.int_Array    := (0 => 8, 1 => 9, 2 => 12);
+      my_Items  : aliased swig.short_Array  := (0 => 3, 1 => 4, 2 => 6);
+   begin
+      check (    Pn_strip.Item'Object_Size     / 8 = Integer (pn_strip_size)
+             and the_Strip.after'Position          = Integer (pn_strip_after)
+             and Pn_box_short.Item'Object_Size / 8 = Integer (pn_box_size)
+             and the_Box.after'Position            = Integer (pn_box_after),
+                                                                   "a class with a pointer to a typedef of an array of no length, and an instance of a template, are laid out as C++ has them");
+      check (    the_Strip.cells.all = 5
+             and the_Strip.after     = 10
+             and Pn_strip.given (the_Strip'Access).all = 5,        "such a member points to the first element, and so does what a virtual function returns");
+      check (    Pn_strip.second (the_Strip'Access, my_Cells (0)'unchecked_Access) = 9
+             and Pn_strip.same   (the_Strip'Access, my_Cells (1)'unchecked_Access).all = 9,
+                                                                   "a reference to one is taken and returned as that pointer is");
+
+      the_Strip.cells := my_Cells (0)'unchecked_Access;
+      the_Strip.after := 7;
+      the_Box.items   := my_Items (0)'unchecked_Access;
+      check (    pn_strip_cell     (the_Strip'unchecked_Access) = 712
+             and Pn_box_short.last (the_Box, 3) = 6,               "and what Ada sets, C++ follows");
+   end Pointers_to_Arrays_of_no_Length;
 
    finish;
 end Tester;

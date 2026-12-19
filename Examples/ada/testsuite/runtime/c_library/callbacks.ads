@@ -10,7 +10,7 @@ with
      c_library.Ring_ref,
      c_library.Pointers,
 
-     swig,
+     swig.Pointers,
      interfaces.C,
      System;
 
@@ -95,5 +95,12 @@ is
    --
    -- A function of the type 'plot_hook', whose profile points to a structure of a longer ring of packages: it gives
    -- the points of the plot, 'By' times.
+
+
+   function weigh_Nums (Nums : in swig.Pointers.int_Pointer;   Count : in int) return int
+     with Convention => C;
+   --
+   -- A function of the type 'pn_adder_t', whose first parameter is a pointer to a typedef of an array of no length, and
+   -- so to the first element of the array: it gives the sum of the elements, each weighing twice what the next does.
 
 end Callbacks;

@@ -102,4 +102,19 @@ is
       return By * c_library.plot_t.points (c_library.plot_t.Pointer (the_Plot)).all;
    end plot_it;
 
+
+
+   function weigh_Nums (Nums : in swig.Pointers.int_Pointer;   Count : in int) return int
+   is
+      the_Nums : swig.int_Array (1 .. size_t (Count)) with Import, Address => Nums.all'Address;
+      Total    : int := 0;
+   begin
+      for Each of the_Nums
+      loop
+         Total := 2 * Total + Each;
+      end loop;
+
+      return Total;
+   end weigh_Nums;
+
 end Callbacks;
