@@ -2288,6 +2288,16 @@ void Scanner_skip_to_semicolon(Scanner *s) {
     Scanner_pushtoken(s, tok, ";");
 }
 
+/* swig4ada: the text of what is left of a declaration, passed over likewise. */
+String *Scanner_text_to_semicolon(Scanner *s) {
+  String *from = s->str;
+  long position = from ? Tell(from) : 0;
+  Scanner_skip_to_semicolon(s);
+  if (!from || s->str != from || Tell(from) <= position)
+    return NewStringEmpty();
+  return NewStringWithSize(Char(from) + position, (int) (Tell(from) - position - 1));
+}
+
 /* swig4ada: whether the brackets of which the '(' was read hold the name of a function, which is called: '(L::max) ()', by which a
    header keeps a macro 'max' from being expanded. Where the call has one argument it may be a cast, and is read as one. */
 int Scanner_calls_a_name_in_brackets(Scanner *s) {

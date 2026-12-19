@@ -41,6 +41,7 @@ extern int Scanner_brackets_hold(Scanner *, String *name, int *follows);
 extern int Scanner_calls_a_name_in_brackets(Scanner *);
 extern int Scanner_declares_a_name_in_brackets(Scanner *);
 extern void Scanner_skip_to_semicolon(Scanner *);
+extern String *Scanner_text_to_semicolon(Scanner *);
 extern int Scanner_words_end_with(Scanner *, const char *word);	/* swig4ada */
 extern void Scanner_skip_line(Scanner *);
 extern int Scanner_skip_balanced(Scanner *, int startchar, int endchar);

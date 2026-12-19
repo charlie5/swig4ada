@@ -1483,6 +1483,11 @@ static char *swig4ada_lambda(void) {
   return id;
 }
 
+/* swig4ada: the text up to the ';' which ends the declaration, which is the next token. */
+String *swig4ada_text_to_semicolon(void) {
+  return Scanner_text_to_semicolon(scan);
+}
+
 /* swig4ada: the scanner is upstream's, 'yylex_of_upstream', which was 'yylex'. The parser is told of each token
    which it is handed, so that it knows which class an attribute that the scanner passes over belongs to (see
    'cparse_attribute' of 'parser.y'). */

@@ -1679,6 +1679,35 @@ static int classify_template_param_type(const SwigType *type) {
   return verdict;
 }
 
+/* swig4ada: the declarator in brackets declares what is of the type 'outer' ('p.', 'm(C).', 'r.'), which follows what it has. */
+static void swig4ada_declares(SwigType **type, SwigType *outer) {
+  if (*type) {
+    SwigType_push(outer, *type);
+    Delete(*type);
+  }
+  *type = outer;
+}
+
+/* swig4ada: and where it is a function which has a qualifier within the brackets, that is put on the function. */
+static void swig4ada_qualified_function_returns(SwigType **type, SwigType *qualifier, SwigType *outer) {
+  if (*type)
+    SwigType_push(*type, qualifier);
+  swig4ada_declares(type, outer);
+}
+
+/* swig4ada: the declarator of a parameter which points to a function takes the parameters of that function, and its own default. */
+#define swig4ada_takes_qualified_parameters(declared, taken, default_args) \
+  do { \
+    (declared).defarg = (default_args).val;     /* '= &Funcs::member', a syntax error, upstream. */ \
+    (declared).stringdefarg = (default_args).stringval; \
+    (declared).numdefarg = (default_args).numval; \
+    if (!(declared).have_parms) { \
+      (declared).parms = (taken).parms; \
+      (declared).have_parms = 1; \
+    } \
+    swig4ada_declares(&(declared).type, (taken).type); \
+  } while (0)
+
 /* If the cdecl 'n' has any parameter whose type is 'auto' or 'Concept auto' (a C++20 abbreviated function template) replace
  * each such parm with an invented type template parameter (named '__dummy_auto_<N>__') and convert 'n' to a template node
  * carrying those typenames as templateparms.  When a concept type-constraint is present, attach it as a 'constraint' attribute
@@ -1713,7 +1742,12 @@ static int promote_abbreviated_template(Node *n) {
       continue;
     {
       String *invented_name = NewStringf("__dummy_auto_%d__", auto_cnt++);
-      Parm *tp = NewParmWithoutFileLineInfo(NewString("typename"), invented_name);
+      SwigType *invented_type = NewString("typename");
+      Parm *tp;
+      /* swig4ada: the parameter of a pack ('auto const&... a') is a pack itself, as upstream has it since its 4.6.0. */
+      if (SwigType_isvariadic(ty))
+	SwigType_add_variadic(invented_type);
+      tp = NewParmWithoutFileLineInfo(invented_type, invented_name);
       Setfile(tp, Getfile(n));
       Setline(tp, Getline(n));
       SetFlag(tp, "abbreviated_auto");
@@ -3317,7 +3351,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <node>     c_declaration c_decl c_decl_tail c_enum_decl c_enum_forward_decl c_constructor_decl deduction_guide;
 %type <type>     c_enum_inherit;
 %type <node>     enumlist enumlist_item edecl_with_dox edecl;
-%type <id>       c_enum_key;
+%type <id>       c_enum_key fold_operator;
 
 /* C++ declarations */
 %type <node>     cpp_declaration cpp_class_decl cpp_forward_class_decl cpp_template_decl;
@@ -3363,7 +3397,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <str>      pragma_arg;
 %type <includetype> includetype;
 %type <type>     pointer further_member_pointer member_pointer_tail primitive_type;
-%type <decl>     declarator direct_declarator notso_direct_declarator parameter_declarator plain_declarator;
+%type <decl>     declarator direct_declarator notso_direct_declarator parameter_declarator qualified_parameters plain_declarator;
 %type <decl>     abstract_declarator unnamed_declarator direct_abstract_declarator ctor_end;
 %type <tmap>     typemap_type;
 %type <str>      base_name idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
@@ -5546,6 +5580,19 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	   /* C++20 abbreviated function template with a constrained auto return type,
 	    * declaration form, e.g. 'Numeric auto fn(int x);'.  Inherits the same warn and ignore
 	    * behaviour as the plain 'auto fn(...)' declaration above. */
+	   /* swig4ada: 'auto operator<=> (const S&) const = default;', of C++20, a syntax error, upstream. Its type is deduced, so it is
+	      left out as any such function is. */
+	   | storage_class auto_type declarator qualifiers_exception_specification EQUAL default_delete SEMI {
+	      $$ = new_node("cdecl");
+	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$qualifiers_exception_specification.qualifier, &$qualifiers_exception_specification.refqualifier);
+	      Setattr($$, "type", NewString("auto"));
+	      Setattr($$, "storage", $storage_class);
+	      Setattr($$, "name", $declarator.id);
+	      Setattr($$, "decl", $declarator.type);
+	      Setattr($$, "parms", $declarator.parms);
+	      Setattr($$, "value", $default_delete.val);
+	      Delete($storage_class);
+	   }
 	   | storage_class idcolon AUTO declarator cpp_const SEMI {
 	      Node *atom;
 	      $$ = new_node("cdecl");
@@ -5754,13 +5801,13 @@ cpp_trailing_declarator : pointer {
    auto myFunc = [](int x, int y) throw() -> int { return x+y; };
    auto six = [](int x, int y) { return x+y; }(4, 2);
    ------------------------------------------------------------ */
-cpp_lambda_decl : storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN cpp_const lambda_body lambda_tail {
+cpp_lambda_decl : storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN lambda_constexpr cpp_const lambda_body lambda_tail {
 		  $$ = new_node("lambda");
 		  Setattr($$,"name",$declarator.id);
 		  Delete($storage_class);
 		  add_symbols($$);
 	        }
-                | storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN cpp_const ARROW type requires_clause_opt lambda_body lambda_tail {
+                | storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN lambda_constexpr cpp_const ARROW type requires_clause_opt lambda_body lambda_tail {
 		  $$ = new_node("lambda");
 		  Setattr($$,"name",$declarator.id);
 		  Delete($storage_class);
@@ -5773,6 +5820,10 @@ cpp_lambda_decl : storage_class auto_type declarator EQUAL lambda_introducer lam
 		  add_symbols($$);
 		}
                 ;
+
+lambda_constexpr : CONSTEXPR     /* swig4ada: '[] (int a) constexpr { ... }'. The scanner passes 'mutable' over. */
+		| %empty
+		;
 
 lambda_introducer : LBRACKET {
 		  if (skip_balanced('[',']') < 0) Exit(EXIT_FAILURE);
@@ -6924,6 +6975,10 @@ cpp_template_possible:  c_decl
                 | cpp_template_decl {
 		  $$ = 0;
                 }
+                | cpp_lambda_decl {     /* swig4ada: 'template <class T> auto f = [] (T a) { ... };', which is passed over as one of no template is. */
+		  Swig_warning(WARN_CPP11_LAMBDA, cparse_file, cparse_line, "Lambda expressions and closures are not fully supported yet.\n");
+		  $$ = 0;
+                }
                 | cpp_forward_class_decl
                 | cpp_conversion_operator
                 | cpp_concept_decl
@@ -6937,7 +6992,15 @@ cpp_template_possible:  c_decl
    "template" node with templatetype "concept", and registers it in the symbol
    table.  The constraint subtree is stored in the "constraint" attribute.
    ------------------------------------------------------------ */
-cpp_concept_decl : CONCEPT idcolon EQUAL constraint SEMI {
+/* swig4ada: the constraint of a concept is any expression of a logical 'or' ('!A<T> && sizeof (T) > 1', 'true'), where that of a
+   requires-clause is one of primaries, which is all that the rules of 'constraint' read. Nothing evaluates it, so it is kept as its
+   text. (Upstream: 'CONCEPT idcolon EQUAL constraint SEMI', for which the others were syntax errors.) */
+cpp_concept_decl : CONCEPT idcolon EQUAL <node>{
+                  String *text = swig4ada_text_to_semicolon();
+                  $$ = Constraint_new_atom("expression");
+                  Setattr($$, "value", text);
+                  Delete(text);
+                }[constraint] SEMI {
                   $$ = new_node("concept");
                   Setattr($$, "name", $idcolon);
                   Setattr($$, "type", NewString("bool"));
@@ -7135,6 +7198,31 @@ using_declarators : USING using_declarator {
 
 cpp_using_decl : using_declarators SEMI {
                   $$ = $using_declarators.node;
+             }
+             | USING ENUM idcolon SEMI {     /* swig4ada: 'using enum n::colour;', of C++20: a using declaration of each of its literals. */
+                  Node *n = Swig_symbol_clookup_resolve_typedef($idcolon, 0);
+                  Node *last = 0;
+                  $$ = 0;
+                  if (!n || !Equal(nodeType(n), "enum")) {
+                    Swig_warning(WARN_PARSE_USING_UNDEF, cparse_file, cparse_line, "Nothing known about '%s'.\n", SwigType_namestr($idcolon));
+                  } else {
+                    for (n = firstChild(n); n; n = nextSibling(n)) {
+                      String *scope = Swig_symbol_qualified(n);     /* That of the enumeration itself where it has one of its own. */
+                      Node *each = new_node("using");
+                      String *uname = Len(scope) ? NewStringf("%s::%s", scope, Getattr(n, "name")) : Copy(Getattr(n, "name"));
+                      Setattr(each, "uname", uname);
+                      Setattr(each, "name", Getattr(n, "name"));
+                      add_symbols(each);
+                      if (last) {
+                        set_nextSibling(last, each);
+                        set_previousSibling(each, last);
+                      } else
+                        $$ = each;
+                      last = each;
+                      Delete(uname);
+                      Delete(scope);
+                    }
+                  }
              }
              | USING NAMESPACE idcolon SEMI {
 	       Node *n = Swig_symbol_clookup($idcolon,0);
@@ -8036,6 +8124,19 @@ def_args       : EQUAL definetype {
                }
                ;
 
+/* swig4ada: the parameters of a function to which a parameter points, with the qualifiers after them. */
+qualified_parameters : LPAREN parms RPAREN qualifiers_exception_specification {
+	      $$ = default_decl;
+	      $$.parms = $parms;
+	      $$.type = NewStringEmpty();
+	      SwigType_add_function($$.type, $parms);
+	      if ($qualifiers_exception_specification.qualifier)
+		SwigType_push($$.type, $qualifiers_exception_specification.qualifier);
+	      if ($qualifiers_exception_specification.nexcept)
+		swig4ada_add_noexcept($$.type);
+	    }
+            ;
+
 parameter_declarator : declarator def_args {
                  $$ = $declarator;
 		 $$.defarg = $def_args.val;
@@ -8055,30 +8156,30 @@ parameter_declarator : declarator def_args {
 	      $$.numdefarg = $def_args.numval;
             }
 	    /* Member function pointers with qualifiers. eg.
-	      int f(short (Funcs::*parm)(bool) const); */
-	    | direct_declarator LPAREN parms RPAREN qualifiers_exception_specification def_args {
-	      SwigType *t;
+	      int f(short (Funcs::*parm)(bool) const);
+	      swig4ada: and of a function which returns a pointer or a reference ('const char *(Funcs::*parm) () const'), where upstream
+	      has the first rule alone, and took the others for syntax errors. */
+	    | direct_declarator qualified_parameters def_args {
 	      $$ = $direct_declarator;
-	      $$.defarg = $def_args.val;     /* swig4ada: '= &Funcs::member', a syntax error, upstream. */
-	      $$.stringdefarg = $def_args.stringval;
-	      $$.numdefarg = $def_args.numval;
-	      t = NewStringEmpty();
-	      SwigType_add_function(t,$parms);
-	      if ($qualifiers_exception_specification.qualifier)
-		SwigType_push(t, $qualifiers_exception_specification.qualifier);
-	      if ($qualifiers_exception_specification.nexcept)
-		swig4ada_add_noexcept(t);
-	      if (!$$.have_parms) {
-		$$.parms = $parms;
-		$$.have_parms = 1;
-	      }
-	      if (!$$.type) {
-		$$.type = t;
-	      } else {
-		SwigType_push(t, $$.type);
-		Delete($$.type);
-		$$.type = t;
-	      }
+	      swig4ada_takes_qualified_parameters($$, $qualified_parameters, $def_args);
+	    }
+	    | pointer notso_direct_declarator qualified_parameters def_args {
+	      $$ = $notso_direct_declarator;
+	      swig4ada_takes_qualified_parameters($$, $qualified_parameters, $def_args);
+	      swig4ada_declares(&$$.type, $pointer);
+	    }
+	    | pointer AND notso_direct_declarator qualified_parameters def_args {
+	      $$ = $notso_direct_declarator;
+	      swig4ada_takes_qualified_parameters($$, $qualified_parameters, $def_args);
+	      SwigType_add_reference($pointer);
+	      swig4ada_declares(&$$.type, $pointer);
+	    }
+	    | AND notso_direct_declarator qualified_parameters def_args {
+	      SwigType *t = NewStringEmpty();
+	      $$ = $notso_direct_declarator;
+	      swig4ada_takes_qualified_parameters($$, $qualified_parameters, $def_args);
+	      SwigType_add_reference(t);
+	      swig4ada_declares(&$$.type, t);
 	    }
             ;
 
@@ -8430,6 +8531,42 @@ notso_direct_declarator : idcolon {
 		    }
 		    $$.type = $pointer;
                   }
+                  /* swig4ada: the next six, as 'direct_declarator' has them: a function which is qualified and returns a pointer to
+                     another ('int *(*f () const) ()', 'int *(C::*f () const) ()'), and a reference to a function which returns a
+                     pointer ('int *(&f) (int)'). */
+                  | LPAREN pointer notso_direct_declarator[in] type_qualifier RPAREN {
+		    $$ = $in;
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, $pointer);
+                  }
+                  | LPAREN idcolon DSTAR direct_declarator[in] type_qualifier RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_memberpointer(t, $idcolon);
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, t);
+                  }
+                  | LPAREN AND notso_direct_declarator[in] RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_reference(t);
+		    swig4ada_declares(&$$.type, t);
+                  }
+                  | LPAREN AND notso_direct_declarator[in] type_qualifier RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_reference(t);
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, t);
+                  }
+                  | LPAREN LAND notso_direct_declarator[in] RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_rvalue_reference(t);
+		    swig4ada_declares(&$$.type, t);
+                  }
+                  | LPAREN pointer AND notso_direct_declarator[in] RPAREN {
+		    $$ = $in;
+		    SwigType_add_reference($pointer);
+		    swig4ada_declares(&$$.type, $pointer);
+                  }
                   | LPAREN idcolon DSTAR declarator[in] RPAREN {     /* swig4ada: 'declarator', for 'int * (C::**f)'. */
 		    SwigType *t;
 		    $$ = $in;
@@ -8548,26 +8685,37 @@ direct_declarator : idcolon {
                      qualifier is put on the function, as it is after a declarator ('q(const).f().p.a(3).'). */
                   | LPAREN pointer direct_declarator[in] type_qualifier RPAREN {
 		    $$ = $in;
-		    if ($$.type) {
-		      SwigType_push($$.type,$type_qualifier);
-		      SwigType_push($pointer,$$.type);
-		      Delete($$.type);
-		    }
-		    $$.type = $pointer;
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, $pointer);
                   }
-                  | LPAREN AND direct_declarator[in] RPAREN {
-                    $$ = $in;
-		    if (!$$.type) {
-		      $$.type = NewStringEmpty();
-		    }
-		    SwigType_add_reference($$.type);
+                  /* And one which returns a pointer to a member function ('bool (A::*own () const) () const;'). */
+                  | LPAREN idcolon DSTAR direct_declarator[in] type_qualifier RPAREN {
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_memberpointer(t, $idcolon);
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, t);
                   }
-                  | LPAREN LAND direct_declarator[in] RPAREN {
+                  | LPAREN AND direct_declarator[in] RPAREN {     /* swig4ada: a function in the brackets returns the reference ('int (&f ()) [3];'). */
+		    SwigType *t = NewStringEmpty();
                     $$ = $in;
-		    if (!$$.type) {
-		      $$.type = NewStringEmpty();
-		    }
-		    SwigType_add_rvalue_reference($$.type);
+		    SwigType_add_reference(t);
+		    swig4ada_declares(&$$.type, t);
+                  }
+                  | LPAREN pointer AND direct_declarator[in] RPAREN {     /* swig4ada: 'int (*&r) (int)'. */
+		    $$ = $in;
+		    SwigType_add_reference($pointer);
+		    swig4ada_declares(&$$.type, $pointer);
+                  }
+                  | LPAREN AND direct_declarator[in] type_qualifier RPAREN {     /* swig4ada: 'int (&f () const) [3];'. */
+		    SwigType *t = NewStringEmpty();
+		    $$ = $in;
+		    SwigType_add_reference(t);
+		    swig4ada_qualified_function_returns(&$$.type, $type_qualifier, t);
+                  }
+                  | LPAREN LAND direct_declarator[in] RPAREN {     /* swig4ada: a function in the brackets returns the reference ('int (&f ()) [3];'). */
+		    SwigType *t = NewStringEmpty();
+                    $$ = $in;
+		    SwigType_add_rvalue_reference(t);
+		    swig4ada_declares(&$$.type, t);
                   }
                   | LPAREN idcolon DSTAR declarator RPAREN {
 		    SwigType *t;
@@ -9641,6 +9789,10 @@ constraint_primary : idcolon {
                  }[atom] {
                     $$ = $atom;
                  }
+               | NUM_BOOL {     /* swig4ada: 'requires true', as upstream has it since its 4.6.0. */
+                    $$ = Constraint_new_atom("expression");
+                    Setattr($$, "value", $NUM_BOOL.val);
+                 }
                | requires_expression {
                     $$ = Constraint_new_atom("requires-expression");
                     appendChild($$, $requires_expression);
@@ -10128,6 +10280,12 @@ exprcompound   : expr[lhs] ASSIGNMENT expr[rhs] {     /* swig4ada: likewise not 
 	       // these operators in expressions at all!):
 	       //
 	       // = += -= *= /= %= ^= &= |= <<= >>= , .* ->*.
+	       /* swig4ada: the fold whose pack is on its right, with no other operand, which C++ has in brackets alone ('(... + N)'). */
+	       | LPAREN ELLIPSIS fold_operator expr[rhs] RPAREN %prec CAST {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("(...%s%s)", $fold_operator, $rhs.val);
+		 $$.type = !strcmp($fold_operator, "&&") || !strcmp($fold_operator, "||") ? (cparse_cplusplus ? T_BOOL : T_INT) : promote_type($rhs.type);
+	       }
 	       | expr[lhs] PLUS ELLIPSIS {
 		 $$ = default_dtype;
 		 $$.val = NewStringf("%s+...", $lhs.val);
@@ -10308,6 +10466,18 @@ exprcompound   : expr[lhs] ASSIGNMENT expr[rhs] {     /* swig4ada: likewise not 
 		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
                ;
+
+fold_operator : PLUS { $$ = "+"; }
+              | MINUS { $$ = "-"; }
+              | STAR { $$ = "*"; }
+              | AND { $$ = "&"; }
+              | OR { $$ = "|"; }
+              | XOR { $$ = "^"; }
+              | LAND { $$ = "&&"; }
+              | LOR { $$ = "||"; }
+              | LSHIFT { $$ = "<<"; }
+              | RSHIFT { $$ = ">>"; }
+              ;
 
 variadic_opt  : ELLIPSIS {
 		$$ = 1;
