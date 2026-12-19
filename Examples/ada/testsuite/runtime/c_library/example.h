@@ -2312,3 +2312,46 @@ static int        sum_through (no_tag_ptr_ptr p)      { return (*p)->left + (*p)
 #define NAMED_LEFT       "sec."
 #define NAMED_RIGHT      "b\x41\101\n"
 #define LENGTH_OF_BOTH   (sizeof (NAMED_LEFT NAMED_RIGHT) - 1)
+
+
+/* An enumeration which is named ahead of its definition, and is of eight bytes: each function takes and returns it whole. (Until 2026-12-20 a
+   function which is declared ahead of the definition took the half of it.) */
+
+enum far_span;
+static enum far_span widest_of (enum far_span given);
+enum far_span { NEAR_SPAN, FAR_OFF_SPAN = 5000000000 };
+
+static enum far_span widest_of  (enum far_span given)     { return given == FAR_OFF_SPAN ? NEAR_SPAN : FAR_OFF_SPAN; }
+static int            is_far_off (enum far_span given)     { return given == FAR_OFF_SPAN; }
+
+
+/* A structure with no tag whose typedef has the name of the tag of another, with a typedef of a pointer beside it. */
+
+struct peg { int a; };
+typedef struct { long b;   int c; } peg, *peg_ptr;
+
+static long b_of_peg (peg_ptr p)                            { return p->b + p->c; }
+static int  a_of_peg (struct peg *p)                        { return p->a; }
+
+
+/* Sizes of elements and of members of objects. */
+
+struct sized_cell { double width;   char label [12];   struct sized_cell *next;   unsigned short flags [3]; };
+
+static const struct sized_cell  sized_cells [2]  = { { 1.0, "a", 0, { 1, 2, 3 } }, { 2.0, "b", 0, { 1, 2, 3 } } };
+static struct sized_cell       *first_cell       = 0;
+static float                    sized_rows [5][7];
+
+#define SIZE_OF_A_WIDTH    sizeof (sized_cells [0].width)
+#define SIZE_OF_A_LABEL    sizeof (sized_cells [0].label)
+#define SIZE_OF_A_NEXT     sizeof (first_cell->next)
+#define SIZE_OF_A_FLAG     sizeof (first_cell->flags [0])
+#define SIZE_OF_THE_FLAGS  sizeof (first_cell->next->flags)
+#define SIZE_OF_A_ROW      sizeof (sized_rows) [0]
+#define COUNT_OF_ROWS      (sizeof (sized_rows) / sizeof ((sized_rows) [0]))
+
+static int sizes_agree (int width, int label, int next, int flag, int flags, int row, int rows)
+{
+   return    width == SIZE_OF_A_WIDTH && label == SIZE_OF_A_LABEL   && next == SIZE_OF_A_NEXT
+          && flag  == SIZE_OF_A_FLAG  && flags == SIZE_OF_THE_FLAGS && row  == SIZE_OF_A_ROW && rows == COUNT_OF_ROWS;
+}

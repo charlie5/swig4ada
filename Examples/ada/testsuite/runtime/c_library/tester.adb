@@ -185,6 +185,7 @@ with
      c_library.tg_all,
      c_library.fw_early,
      c_library.fw_all,
+     c_library.peg,
 
      Callbacks,
 
@@ -2724,6 +2725,38 @@ begin
    check (c_library.SIZE_OF_A_LONG = 8 and c_library.SIZE_OF_A_TEXT = 4,
                                                                      "a macro which is the size of a number, or of a text");
    check (c_library.LENGTH_OF_BOTH = 8,                              "and of two texts side by side, which C makes one");
+
+   Enumeration_which_is_named_ahead :
+   declare
+      use type c_library.far_span;
+   begin
+      check (        c_library.Binding.widest_of (c_library.NEAR_SPAN)    = c_library.FAR_OFF_SPAN
+             and     c_library.Binding.widest_of (c_library.FAR_OFF_SPAN) = c_library.NEAR_SPAN,
+                                                                     "an enumeration of eight bytes, by a function which is declared ahead of it");
+      check (c_library.Binding.is_far_off (c_library.FAR_OFF_SPAN) = 1,
+                                                                     "and as C has it");
+   end Enumeration_which_is_named_ahead;
+
+
+   Typedef_of_the_name_of_a_tag :
+   declare
+      use type interfaces.C.long;
+
+      the_Peg : aliased c_library.peg.Item := (a => 5);
+   begin
+      check (c_library.Binding.a_of_peg (the_Peg'unchecked_Access) = 5,
+                                                                     "a structure whose tag a typedef of another structure has for its name");
+   end Typedef_of_the_name_of_a_tag;
+
+
+   check (c_library.Binding.sizes_agree (int (c_library.SIZE_OF_A_WIDTH),
+                                         int (c_library.SIZE_OF_A_LABEL),
+                                         int (c_library.SIZE_OF_A_NEXT),
+                                         int (c_library.SIZE_OF_A_FLAG),
+                                         int (c_library.SIZE_OF_THE_FLAGS),
+                                         int (c_library.SIZE_OF_A_ROW),
+                                         int (c_library.COUNT_OF_ROWS)) = 1,
+                                                                     "the sizes of elements and of members of objects");
 
    finish;
 end Tester;

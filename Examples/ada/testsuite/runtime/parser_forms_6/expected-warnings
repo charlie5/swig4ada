@@ -1,0 +1,5 @@
+example.h:353: Warning 863: Unable to evaluate the value '"\302\247"[1]=='\247'' of the enumeration literal 'is_utf_8'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
+example.h:353: Warning 863: Unable to evaluate the value '"abc"[1]' of the enumeration literal 'second_letter'. Its enumeration is bound as an integer type, and each literal as a constant of it, which has its value from the wrapper where it cannot be worked out.
+example.h:59: Warning 861: Unable to bind the type 'float _Complex', which is not known.
+example.h:60: Warning 861: Unable to bind the type 'complex_float', which is not known.
+example.h:59: Warning 861: Unable to bind the function 'casing', as its result type 'float _Complex' is not known.

@@ -17,6 +17,9 @@ example.h:2265: Warning 861: Unable to bind the structure which the typedef 'nt_
 example.h:2286: Warning 861: Unable to bind the variable 'a_late_name', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
 example.h:2304: Warning 861: Unable to bind the structure which the typedef 'no_tag_ptr' points to, as it has no name: the typedef is an address, and no member is reached.
 example.h:2304: Warning 861: Unable to bind the structure which the typedef 'no_tag_ptr_ptr' points to, as it has no name: the typedef is an address, and no member is reached.
+example.h:2341: Warning 861: Unable to bind the variable 'sized_cells', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
+example.h:2342: Warning 861: Unable to bind the variable 'first_cell', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
+example.h:2343: Warning 861: Unable to bind the variable 'sized_rows', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
 example.i:104: Warning 861: Unable to bind the constant 'LATE_NAME', as its value (a_late_name) is not one which Ada can state.
