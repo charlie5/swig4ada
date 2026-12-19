@@ -208,7 +208,8 @@ reference (<tt>class P = T *</tt>), a value in round brackets (<tt>const int siz
 which is a constant of Ada), <tt>noexcept</tt> after the type of a function, a lambda in a
 default argument or another value, a
 <tt>decltype</tt> of any expression, a raw string literal which holds a quote, a partial
-specialisation of a template which has a pack, a storage class after a type
+specialisation of a template which has a pack, a pack which is expanded within an expression
+(<tt>Sum&lt;(N + 1)...&gt;</tt>, <tt>sizeof... (N)</tt>), a storage class after a type
 (<tt>const unsigned static int</tt>) and <tt>asm ("label")</tt>.
 What has no counterpart in Ada, or a type which cannot be deduced (<tt>decltype (auto)</tt>),
 is left out with warning 861, and what follows it is bound.
