@@ -858,18 +858,74 @@ is
 
 
 
-   function is_evaluated_by_the_Wrapper return Boolean
+   function names_what_the_Wrapper_knows (the_Text : in String) return Boolean
    --
-   --  True where the constant is one of an enumeration which a directive of an interface to C++ makes, and whose value is
-   --  not worked out ('%constant Hue first = the_first_Hue ();', or the name of a variable): the value is an expression of
-   --  C++, which the wrapper evaluates as the program starts. It names what the outermost scope knows, so a constant of a
-   --  namespace or of a class is none, and nor is one of C, whose initial value must be a constant. (Until 2026-12-20 the
-   --  expression was written into the spec as it is.)
+   --  Whether an expression has a name in it, and each is one which the header or the interface file declares to C++. A
+   --  name of a '%constant' is none, nor is one which is not known, as the wrapper may not know it either; and an
+   --  expression of numbers alone which is not worked out has no value in C++ (a division by zero).
    --
    is
+      Cursor   : Positive := the_Text'First;
+      has_Name : Boolean  := False;
    begin
-      if        not the_Type.is_an_Enumeration
-        or else not Self.in_cpp_Mode
+      if (for some Each of the_Text => Each in '"' | ''')     -- What stands within a literal is no name.
+      then
+         return False;
+      end if;
+
+      while Cursor <= the_Text'Last
+      loop
+         if the_Text (Cursor) in 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' | ':'
+         then
+            declare
+               First        : constant Positive := Cursor;
+               the_Declared :          Node_Pointer;
+            begin
+               while      Cursor <= the_Text'Last
+                 and then the_Text (Cursor) in 'a' .. 'z' | 'A' .. 'Z' | '_' | '0' .. '9' | ':'
+               loop
+                  Cursor := Cursor + 1;
+               end loop;
+
+               if the_Text (First) not in '0' .. '9' | ':'
+               then
+                  the_Declared := Declaration_of (Self, the_Text (First .. Cursor - 1));
+
+                  if        the_Declared = null
+                    or else Attribute (the_Declared, "nodeType") = "constant"
+                  then
+                     return False;
+                  end if;
+
+                  has_Name := True;
+               end if;
+            end;
+         else
+            Cursor := Cursor + 1;
+         end if;
+      end loop;
+
+      return has_Name;
+   end names_what_the_Wrapper_knows;
+
+
+
+   function is_evaluated_by_the_Wrapper return Boolean
+   --
+   --  True where the constant is one of an enumeration or of a number which a directive of an interface to C++ makes, and
+   --  whose value is not worked out ('%constant Hue first = the_first_Hue ();', '%constant int k = five ();', or the name
+   --  of a variable): the value is an expression of C++, which the wrapper evaluates as the program starts. It names what
+   --  the outermost scope knows, so a constant of a namespace or of a class is none, and nor is one of C, whose initial
+   --  value must be a constant. (Until 2026-12-20 the expression of an enumeration was written into the spec as it is, and
+   --  a number was left out, with a warning.)
+   --
+   is
+      use c_Expressions;
+
+      the_Text     : constant String         := ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both);
+      the_Declared : constant a_type_Meaning := standard_Type_of (the_Type);
+   begin
+      if        not Self.in_cpp_Mode
         or else is_a_named_Define
         or else get_Attribute (the_Node, "typefromvalue") /= null
         or else current_Scope (Self) /= ""
@@ -877,10 +933,19 @@ is
          return False;
       end if;
 
-      define_in_the_Wrapper (underlying_Type_of (the_Base),
-                             the_Value => "(" & ada.Strings.fixed.Trim (Attribute (the_Node, "value"), ada.Strings.Both) & ")",
-                             by_Macro  => False);
-      return True;
+      if the_Type.is_an_Enumeration
+      then
+         define_in_the_Wrapper (underlying_Type_of (the_Base), the_Value => "(" & the_Text & ")", by_Macro => False);
+         return True;
+
+      elsif      the_Declared.Kind = a_known_Type
+        and then names_what_the_Wrapper_knows (the_Text)
+      then
+         define_in_the_Wrapper (the_Declared.its_Type, the_Text, by_Macro => False);
+         return True;
+      end if;
+
+      return False;
    end is_evaluated_by_the_Wrapper;
 
 
