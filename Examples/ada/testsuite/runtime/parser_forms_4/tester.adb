@@ -28,6 +28,11 @@ with
      parser_forms_4.Letters,
      parser_forms_4.Wide,
      parser_forms_4.Narrow,
+     parser_forms_4.SharedFD,
+     parser_forms_4.Container,
+     parser_forms_4.Maker,
+
+     containers_4,
 
      swig,
      interfaces.C.Strings,
@@ -194,6 +199,44 @@ begin
       check (marked_end (the_other_2)      = 0   and marked_end (last) = 1,               "and those of an enumeration after them");
    end Enumerations_with_the_same_Literals;
 
+
+   Classes_which_the_Header_declares_alone :
+   declare
+      use type Pointers.UniqueFD_Pointer;
+
+      a_shared_FD : constant SharedFD.Item := SharedFD.construct;
+      a_Crate     : aliased containers_4.Crate := (Container.construct with null record);
+   begin
+      check (SharedFD.get (a_shared_FD) = 3,                                              "a class of whose functions three cannot be bound");
+      check (no_fd = null,                                                                "a pointer to a class which is only declared");
+      check (a_Crate.n = 7,                                                               "an abstract class whose result is only declared is constructed");
+      check (a_Crate.first = 1   and a_Crate.last = 9,                                    "and its functions are in their places");
+      check (use_of (a_Crate'unchecked_Access) = 1129,                                              "to C++ too, which calls that of Ada");
+   end Classes_which_the_Header_declares_alone;
+
+
+   Classes_which_the_Interface_gives_a_Typemap :
+   declare
+      function to_Pointer is new ada.unchecked_Conversion (System.Address, Pointers.Token_Pointer);
+
+      a_Maker   : constant Maker.Pointer          := new_maker (swig.bool'Val (0));
+      a_Doubler : constant Maker.Pointer          := new_maker (swig.bool'Val (1));
+      the_Plain : constant Pointers.Token_Pointer := to_Pointer (Maker.made (a_Maker,   21));
+      the_Twice : constant Pointers.Token_Pointer := to_Pointer (Maker.made (a_Doubler, 21));
+   begin
+      check (number_of (the_Plain) = 21,                                                  "a virtual function gives what the typemap says");
+      check (number_of (the_Twice) = 42,                                                  "and so does the one which overrides it");
+      check (Maker.before (a_Maker)   = 1   and Maker.after (a_Maker)   = 2,                              "the functions beside it are in their places");
+      check (Maker.before (a_Doubler) = 1   and Maker.after (a_Doubler) = 22,                            "in each class");
+
+      let_it_go    (the_Plain);
+      let_it_go    (the_Twice);
+      Maker.delete (a_Maker);
+      Maker.delete (a_Doubler);
+   end Classes_which_the_Interface_gives_a_Typemap;
+
+
+   check (held_in (cell_of (1)) = 20,                                                     "a handle which the interface file declares as a class");
 
    check (after_them_all = 99,                                                            "what follows them all is bound");
    Checks.finish;

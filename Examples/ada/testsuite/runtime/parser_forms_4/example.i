@@ -8,6 +8,16 @@
 int Letters::Y = 4;
 void *Pooled::operator new (std::size_t)  { return 0; }
 void *Pools::operator new[] (std::size_t) { return 0; }
+
+namespace alone {
+  class Token { public: Token (int n) : number (n) {} ~Token () { number = 0; } int number; double more [4]; };
+
+  Token  Maker::made   (int n) const     { return Token (n); }
+  Token  Doubler::made (int n) const     { return Token (n * 2); }
+  Maker *new_maker     (bool doubles)    { if (doubles) return new Doubler; return new Maker; }
+  int    number_of     (const Token *t)  { return t->number; }
+  void   let_it_go     (Token *t)        { delete t; }
+}
 %}
 
 %rename (to_Truth)   operator bool;
@@ -20,6 +30,13 @@ void *Pools::operator new[] (std::size_t) { return 0; }
 
 %typemap (ctype)  hidden::Float   "hidden::Float *"
 %typemap (out)    hidden::Float   %{ $result = new hidden::Float ((const hidden::Float &) $1); %}
+
+%typemap (ctype)  alone::Token    "alone::Token *"
+%typemap (out)    alone::Token    %{ $result = new alone::Token ((const alone::Token &) $1); %}
+
+/* A handle: the compiler is not given this declaration, and has 'Cell' as a pointer. */
+
+class Cell;
 
 %include "example.h"
 

@@ -9,7 +9,8 @@
 
 #  A result, by value, of a class which the tool is not shown (it is declared and not defined, or is defined in the
 #  code which the interface file inserts): the wrapper returns the class, and the spec takes an address, as the
-#  type is an address in Ada. How such a function is to be bound is not decided.
+#  type is an address in Ada. The interface file declares each of these itself, as it may declare a handle, so the
+#  function is bound. One which returns a class that a header declares is left out (2026-12-20).
 #
 cpp_typedef.Ada_Foo_bar
 cpp_typedef.Ada_Foo_sbar

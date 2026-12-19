@@ -208,4 +208,77 @@ inline unsigned long marked_two (Mark_two m)   { return (unsigned long) m; }
 inline int           marked_by  (Mark m)       { return (int) m; }
 inline int           marked_end (Mark_end m)   { return (int) m; }
 
+
+/* Classes which this header declares and never defines, returned by value: nothing can call such a function, and the rest is bound. */
+
+namespace alone {
+  class UniqueFD;
+  template <class T> class sp;
+  struct info { int x; };
+  typedef struct Engine engine_t;
+
+  UniqueFD  open_fd      (int n);
+  engine_t  start_engine (int n);
+  UniqueFD *no_fd        ();
+  inline UniqueFD *no_fd () { return 0; }
+
+  class SharedFD {
+  public:
+    SharedFD () : fd (3) {}
+    UniqueFD              dup  () const;
+    static UniqueFD       open (int n);
+    struct Named_here     here () const;
+    int                   get  () const  { return fd; }
+  private:
+    int fd;
+  };
+
+  class Container {
+  public:
+    virtual int      first    () const       { return 1; }
+    virtual sp<info> get      () const = 0;
+    virtual int      add      (int n) const = 0;
+    virtual void     put      (sp<info> i) = 0;
+    virtual UniqueFD own      () = 0;
+    virtual int      last     () const       { return 9; }
+    int n;
+  protected:
+    Container () : n (7) {}
+    ~Container () {}
+  };
+  inline int use_of (const Container *c)  { return c->first () * 1000 + c->add (5) * 10 + c->last (); }
+}
+
+
+/* A class which the header declares alone, and the wrapper's code defines: the interface file says by its typemaps what is returned. */
+
+namespace alone {
+  class Token;
+  class Maker {
+  public:
+    Maker () {}
+    virtual ~Maker () {}
+    virtual int   before ()             { return 1; }
+    virtual Token made   (int n) const;
+    virtual int   after  ()             { return 2; }
+  };
+  class Doubler : public Maker {
+  public:
+    Token made  (int n) const;
+    int   after ()                      { return 22; }
+  };
+  Maker *new_maker   (bool doubles);
+  int    number_of   (const Token *t);
+  void   let_it_go   (Token *t);
+}
+
+
+/* A type which the interface file alone declares as a class, and which is a pointer: a function which returns one is bound. */
+
+#ifndef SWIG
+typedef const int *Cell;
+#endif
+inline Cell cell_of (int n)   { static int the_cells [3] = {10, 20, 30};  return &the_cells [n]; }
+inline int  held_in (const void *c)  { return *(Cell) c; }
+
 inline int after_them_all () { return 99; }
