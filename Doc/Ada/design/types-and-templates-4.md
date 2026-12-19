@@ -62,3 +62,8 @@ What follows `types-and-templates-3.md`, which is full.
 - **`const` of a typedef of a reference says nothing** (2026-12-20; `typedef T& reference;  int put (const reference x);`), and the type pass takes it off a parameter (`normalize_parms`). The typemap of a constant pointer was taken for such a parameter, and the wrapper did not compile, in any language.
 - **The `noexcept` of a typedef of a pointer to a member function is a part of its type** (2026-12-20; `typedef int (C::*M) (int) const noexcept;`), as it is of an alias. One of a pointer to a plain function is not kept, as the wrapper converts such a pointer.
 - These are checked in `templates` (8 checks) and, where they are of C++20, in `parser_forms_5`.
+- **A pointer to a function which returns by value a class that a header declares alone is an address** (2026-12-20; `class UniqueFD;  typedef UniqueFD (*maker_t) (int);`). It was bound as a pointer to a function which returns an address, where C++ has an object of a size which is not known, and nothing was said.
+  - It has the types of Ada which `void *` has, with its array and its pointers (`bind_as_an_Address` of the transformer). So a structure with such a member has its layout, and a function takes and returns one. Left out, it would have made each such structure one which C++ alone makes.
+  - Warning 861 says so: `Unable to bind the function pointer type 'maker_t', as its result type 'UniqueFD' is not defined in the interface, so its size is not known: it is an address.`
+  - The type of such a function itself (`typedef UniqueFD maker_fn (int);`) is left out, with warning 861, and so is what takes a pointer to one.
+  - Checked by `runtime/parser_forms_4`.

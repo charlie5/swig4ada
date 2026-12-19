@@ -196,6 +196,12 @@ is in C++.
 library), is followed where an <tt>#include</tt> is (<tt>-includeall</tt>,
 <tt>-importall</tt>): the file is sought in the directories which follow the one in which
 the header that has the directive was found.
+With <tt>-includeall</tt> a header which has no guard is read each time that a header includes
+it, as C reads it, so a list may be included with another macro each time
+(<tt>#define X(a) ...</tt>, <tt>#include "list.def"</tt>), and an <tt>#include</tt> may stand
+within an enumeration, a structure, an initialiser or the brackets of a function
+(<tt>enum ops { #include "ops.def" };</tt>).
+A file which the interface file names itself, by <tt>%include</tt>, is read once.
 </p>
 
 <p>
@@ -857,6 +863,9 @@ whose value is one, or is worked out from one (<tt>#define SIZE_OF_POINT sizeof 
 point)</tt>, <tt>(sizeof (point_t) + 4)</tt>), has its value from the wrapper, and is
 imported: <tt>SIZE_OF_POINT : aliased constant interfaces.c.unsigned_long;</tt>.
 It is of the type which C gives the expression, and is no static constant of Ada.
+The operand may be an expression, with brackets or without (<tt>#define ROWS (sizeof (table) /
+sizeof (table [0]))</tt>, <tt>sizeof buffer</tt>, <tt>sizeof "abc"</tt>): the size of a variable,
+of an element of an array, of a number and of a text is worked out.
 Such a macro is left out with a warning where it names the class by a name which is known
 within a scope alone (<tt>sizeof (Deep)</tt>, written within the namespace of
 <tt>Deep</tt>), or the class is declared and not defined.
@@ -905,12 +914,12 @@ Where its value is worked out it is a constant of that value (a number, a
 <tt>bool</tt>, a <tt>char</tt>, a value of an enumeration, or the text of a constant pointer to a string literal,
 <tt>const char* const NAME = "shapes";</tt>, as for a <tt>#define</tt>, of a typedef of such a pointer too, and of a string which is empty, or a pointer, to an object
 or to a function, which is null, <tt>const Callback NONE = nullptr;</tt>, which is <tt>null</tt>).
-Where it is not, a constant of C++ which is a number, a <tt>bool</tt>, a <tt>char</tt> or a
-value of an enumeration (<tt>const int doubled = twice (21);</tt>) is a variable which has
-its value from the wrapper: it is read as any variable is, and is not static in Ada.
-So is a constant pointer to a wide string (<tt>const wchar_t* const name = L"abc";</tt>,
-which is <tt>name : aliased swig.pointers.wchar_t_Pointer;</tt>), and a static member of a
-class which is one.
+Where it is not, a constant of C++ which is a number, a <tt>bool</tt>, a <tt>char</tt>, a
+value of an enumeration (<tt>const int doubled = twice (21);</tt>) or a pointer
+(<tt>int* const cursor = &amp;table [2];</tt>, <tt>void* const FAILED = (void*) -1;</tt>, and one
+to a wide string) is a variable which has its value from the wrapper: it is read as any
+variable is, and is not static in Ada.
+So is a static member of a class which is a constant pointer to a wide string.
 Any other is left out with a warning.
 A variable of which each thread has its own (<tt>thread_local</tt>) has no one address,
 and is left out with a warning likewise, unless it is such a constant.
@@ -1396,6 +1405,11 @@ warning (862); the member itself is reached by no function.
 <p>
 A structure which is declared and never defined is an opaque type, used through its
 pointer.
+A structure with no tag, of which a typedef names a pointer alone (<tt>typedef struct { int a; }
+*handle;</tt>), has no name in C, so <tt>handle</tt> is an address (<tt>swig.void_ptr</tt>),
+with a warning (861): a function takes and returns one, and Ada reaches no member of it.
+So is a pointer to a function which returns by value a class that a header declares alone
+(<tt>typedef UniqueFD (*maker_t) (int);</tt>), as the size of what it returns is not known.
 So is one which is named by its keyword alone, as C takes that for its declaration: a
 library names so a structure whose shape it keeps to itself, and a pointer to it is the
 handle which a program is given (<tt>typedef struct png_control *png_controlp;</tt>, or a

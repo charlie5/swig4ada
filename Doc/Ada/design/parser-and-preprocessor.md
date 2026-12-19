@@ -182,7 +182,7 @@ Each was a syntax error, in upstream's 4.5.1 too, and each is of 2026-12-20. Whe
 
 **A reference to a function is the pointer to it**, as the wrapper takes the address of the function and gives one. The core's type pass took such a parameter for a function, which is a pointer where it is a parameter, so the wrapper gave C++ a pointer to a pointer, and compiled in no language. Upstream has mended it after 4.5.1 (`normalize_parms` of `typepass.cxx`), which is taken here. What returned one was left out with warning 861, and is bound since, by the step `to_a_Function` of `demand_c_Type_for`.
 
-Checked by `runtime/parser_forms_5`, which is compiled as C++20. None of the 3,392 headers of `/usr/include` which are swept changes, as they are swept as C++17.
+Checked by `runtime/parser_forms_5`, which is compiled as C++20. Of the 3,392 headers of `/usr/include` which are swept, five change (`parser-and-preprocessor-2.md`, section 16).
 
 What is refused still is in `known-faults-2.md`, section 3.
 
