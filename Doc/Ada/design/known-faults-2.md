@@ -20,7 +20,13 @@ The four which were here until 2026-12-18 are fixed, and described in `generated
 
 ## 3. What the core's parser and preprocessor refuse
 
-None is recorded. Those which were here until 2026-12-18 are read now, and described in `types-and-templates-3.md` and `wrapper-and-library-3.md`; the last was a return type which follows an arrow, which was refused in most of its forms, and not only where it names a class by its keyword ahead of a body, as was recorded.
+Those which were here until 2026-12-18 are read now, and described in `types-and-templates-3.md` and `wrapper-and-library-3.md`; so are the twenty-four which the front end reported on 2026-12-19, in `parser-and-preprocessor.md`. What was found beside those, in trying them, is here. Each is a syntax error in upstream too, unless it is said otherwise:
+
+- **A pointer to a constant pointer to a member, as an argument of a template** (`fn<int C0::* const *>`). `int C0::**` is read.
+- **A pack which is expanded within an expression with no brackets** (`ints<I * 2 ...>`). `ints<(I * 2)...>` is read.
+- **Three words, of which the qualifier is the first and the storage class the last** (`const unsigned static int cu = 4;`). `const static unsigned` and `unsigned const` are read.
+- **A default argument which is a call of a lambda with more than one statement** (`int lam (int x = [] (int a) { int b = a; return b; } (3));`).
+- **The class of a pointer to a member, in the parameters of a member of a template** (`template <class T> struct Mo { Mo (int T::*p); };`): the wrapper has the name of the parameter (`int T::* p`), and does not compile. A member variable of such a type is right.
 
 ## 4. What a user of a binding lacks
 
@@ -42,11 +48,9 @@ None is recorded. Those which were here until 2026-12-18 are read now, and descr
 - **An instance of a variable template which leaves an argument to its default ends the run** (`template <class T, bool B = true> T held;`, `%template (held_int) held<int>;`), with the error "No matching function template 'held' found". One which gives each argument is bound. Found on 2026-12-19, by the trials of the arguments of a template.
 - **A static member of a template which is a reference, and which only a specialisation defines, is imported by a symbol which no object need have** (`template <> inline int& Held<int>::first = n;`, or `Held<T*>::first`), with nothing said: the parser notes the definition of the template alone. Found on 2026-12-19, by the trials of references which are `inline`, as the next was.
 - **The second static member which one declaration defines is said not to be wrapped** (`int S::a = 1, S::b = 2;`: warning 503, "Can't wrap 'S::b' unless renamed to a valid identifier"), in upstream too. It is bound all the same: the parser drops the definition of the first name alone, and takes the next for a variable.
-- **`decltype` of an expression which the parser cannot read ends the run** (`decltype (arr [0]) v;`, `decltype (1 < 2) v;`: "Missing ')'"), in upstream too: the rule `decltypeexpr` passes over the rest of the brackets after it has read the last of them, and so over what follows. Found on 2026-12-19, by the trials of `decltype`, as the next two were.
 - **A reference to a function which returns a pointer ends the run** (`extern int* (&v) (int);`), with a syntax error, in C++. One which returns no pointer is read, and so is a pointer to either.
 - **The wrapper does not compile** where a parameter or a member has the type of a text (`decltype ("text")`, which is a reference to an array, and is taken for a pointer), where a member has that of `decltype (*ptr)`, which is a reference, and where a parameter is a constant of a typedef of a reference (`typedef int &Ref;  int f (const Ref p);`).
 - **A parameter which is `auto const` ends the run** (`void f (auto const& a);`), with a syntax error, in upstream too. `const auto& a` is read. Found on 2026-12-19, by the trials of `const auto`, as the next was.
-- **A qualifier ahead of `static` or `constexpr` ends the run** (`const static int size = 5;`, `const constexpr int size = 5;`, whatever the type is), with a syntax error, in upstream too. `static const` and `constexpr const` are read.
 - **A second declarator of a structure with no tag, whose first has the name of the tag of another structure, in C** (`struct node { ... };  typedef struct { ... } node, *node_ptr;`): `node_ptr` points to the structure with the tag, as the parser writes its type as `struct node`, and nothing is said. The two structures themselves are right, and so is what is declared of either by its own name. Found on 2026-12-19 in trying the forms of a tag and a typedef of one name (`generated-output-3.md`). No header is known to have one.
 
 ## 5. What the front end reads

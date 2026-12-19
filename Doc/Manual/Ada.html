@@ -198,6 +198,20 @@ library), is followed where an <tt>#include</tt> is (<tt>-includeall</tt>,
 the header that has the directive was found.
 </p>
 
+<p>
+So are forms of C and C++ at which SWIG 4.5.1 itself ends with a syntax error: a comparison
+which is a value (<tt>enum { less = M &lt; Y };</tt>), a cast, an <tt>&amp;&amp;</tt> or the type
+of a constant function in the arguments of a template (<tt>Holds&lt;a &amp;&amp; !b&gt;</tt>), a
+<tt>decltype</tt> of any expression, a raw string literal which holds a quote, a partial
+specialisation of a template which has a pack, <tt>const static</tt> and <tt>asm
+("label")</tt>.
+What has no counterpart in Ada, or a type which cannot be deduced (<tt>decltype (auto)</tt>),
+is left out with warning 861, and what follows it is bound.
+The expansion of a macro is that of a compiler, where an argument holds the name of a
+parameter (<tt>#define SUM(a, b) ((a) + (b))</tt>, <tt>SUM (b, 1)</tt>) and where a macro
+expands to the name of another which is then called.
+</p>
+
 <H3><a name="Ada_commandline">41.2.2 Command line options</a></H3>
 
 
