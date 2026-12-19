@@ -111,10 +111,31 @@ is
       loop
          bounds_Start := Index (stripped_swig_Type,  "a(");
          exit when bounds_Start = 0;                              -- Loop until there are no more array bounds left.
-         bounds_End   := Index (stripped_swig_Type,  ")",
-                                from  => Index (stripped_swig_Type, ".", from => bounds_Start),
-                                going => backward);
+         bounds_End   := 0;
 
+         --  The bracket which closes the bounds, which may have brackets and points of their own ('a(sizeof...(N)).int').
+         --
+         declare
+            Depth : Natural := 0;
+         begin
+            for i in bounds_Start + 1 .. Length (stripped_swig_Type)
+            loop
+               case Element (stripped_swig_Type, i)
+               is
+                  when '('    =>   Depth := Depth + 1;
+                  when ')'    =>   Depth := Depth - 1;
+                  when others =>   null;
+               end case;
+
+               if Depth = 0
+               then
+                  bounds_End := i;
+                  exit;
+               end if;
+            end loop;
+         end;
+
+         exit when bounds_End = 0;
          delete (stripped_swig_Type, bounds_Start + 1,
                                      bounds_End);
       end loop;
