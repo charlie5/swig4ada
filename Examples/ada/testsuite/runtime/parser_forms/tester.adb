@@ -33,6 +33,7 @@ with
      parser_forms.One_holds,
      parser_forms.Counts,
      parser_forms.Forwards_int,
+     parser_forms.Counted_out,
 
      swig.Pointers,
      interfaces.C,
@@ -238,6 +239,21 @@ begin
       One_holds.delete (One);
       Counts   .delete (Third);
    end a_Conjunction;
+
+
+   a_Destructor_on_two_Lines :
+   declare
+      Count : aliased C.int := 0;
+   begin
+      declare
+         the_Object : Counted_out.Item := Counted_out.Item (Counted_out.construct (Count'unchecked_Access));
+      begin
+         check (the_Object.total.all = 0,                                                "a class whose destructor has its '::' at the end of a line");
+         Counted_out.destruct_0 (the_Object);
+      end;
+
+      check (Count = 1,                                                                  "which is called");
+   end a_Destructor_on_two_Lines;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

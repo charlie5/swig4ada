@@ -142,6 +142,20 @@ inline int  both (Constant<YES && !NO> *c)        { return c->as_int (); }
 template <class T> struct Forwards { typedef Constant<sizeof (T &&) == 1> type;  int which () { return 5; } };
 
 
+/* A destructor whose '::' ends a line. */
+
+class Counted_out
+{
+public:
+  Counted_out (int *count) : total (count) {}
+  virtual ~Counted_out ();
+  int *total;
+};
+
+inline Counted_out::
+~Counted_out () { ++*total; }
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

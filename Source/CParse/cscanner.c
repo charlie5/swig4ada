@@ -589,6 +589,8 @@ static int yylook(void) {
     case SWIG_TOKEN_DCOLON:
       {
         int nexttok = Scanner_token(scan);
+        while (nexttok == SWIG_TOKEN_ENDLINE)     /* swig4ada: 'X::' may end a line, and '~X ()' begin the next. */
+          nexttok = Scanner_token(scan);
         if (nexttok == SWIG_TOKEN_STAR) {
           return DSTAR;
         } else if (nexttok == SWIG_TOKEN_NOT) {
