@@ -142,6 +142,20 @@ class TypePass : private Dispatcher {
     while (p) {
       SwigType *ty = Getattr(p, "type");
       normalize_type(ty);
+      /* swig4ada: 'const' of a typedef of a reference says nothing in C++ ('typedef int &Ref;  int f (const Ref p);'), and is taken off:
+         the typemap of a constant pointer was taken for the parameter, and the wrapper did not compile, in every language. */
+      if (CPlusPlus && SwigType_isqualifier(ty)) {
+        SwigType *plain = Copy(ty);
+        SwigType *resolved;
+        Delete(SwigType_pop(plain));
+        resolved = SwigType_typedef_resolve_all(plain);
+        if ((SwigType_isreference(resolved) || SwigType_isrvalue_reference(resolved)) && !SwigType_isreference(plain) && !SwigType_isrvalue_reference(plain)) {
+          Clear(ty);
+          Append(ty, plain);
+        }
+        Delete(resolved);
+        Delete(plain);
+      }
       /* This is a check for a function type.
          swig4ada: a parameter of function type is a pointer to the function, but a reference to one ('int (&f)(int)') is none, as
          upstream has it after 4.5.1: the wrapper gave the function a pointer to a pointer, and did not compile, in every language. */
