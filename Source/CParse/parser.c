@@ -3874,7 +3874,7 @@ union yyalloc
 /* YYNNTS -- Number of nonterminals.  */
 #define YYNNTS  202
 /* YYNRULES -- Number of rules.  */
-#define YYNRULES  704
+#define YYNRULES  705
 /* YYNSTATES -- Number of states.  */
 #define YYNSTATES  1284
 
@@ -3957,10 +3957,10 @@ static const yytype_int16 yyrline[] =
    10065, 10071, 10077, 10091, 10092, 10095, 10096, 10097, 10098, 10101,
    10113, 10119, 10128, 10129, 10130, 10133, 10134, 10135, 10138, 10139,
    10142, 10146, 10150, 10153, 10156, 10159, 10164, 10170, 10174, 10177,
-   10181, 10187, 10190, 10197, 10198, 10206, 10210, 10214, 10217, 10220,
-   10223, 10229, 10233, 10236, 10240, 10246, 10253, 10255, 10261, 10267,
-   10273, 10276, 10277, 10281, 10284, 10297, 10301, 10306, 10313, 10322,
-   10327, 10334, 10339, 10348, 10349
+   10181, 10187, 10190, 10197, 10198, 10202, 10210, 10214, 10218, 10221,
+   10224, 10227, 10233, 10237, 10240, 10244, 10250, 10257, 10259, 10265,
+   10271, 10277, 10280, 10281, 10285, 10288, 10301, 10305, 10310, 10317,
+   10326, 10331, 10338, 10343, 10352, 10353
 };
 #endif
 
@@ -4218,11 +4218,11 @@ static const yytype_int16 yydefact[] =
      165,   586,   586,     0,   330,   653,   654,     0,   664,     0,
        0,   318,     0,     0,   420,   330,   427,   438,   432,   444,
      445,   604,     0,   671,   436,   662,     6,     0,     8,   311,
-       1,    17,    62,    58,    59,     0,   298,    16,   295,   695,
-       0,    78,    79,   695,    74,     0,     0,   297,   299,   300,
+       1,    17,    62,    58,    59,     0,   298,    16,   295,   696,
+       0,    78,    79,   696,    74,     0,     0,   297,   299,   300,
        0,   301,     0,   302,   303,     0,     0,     0,     0,     0,
        0,     0,     0,     0,     0,     0,     0,     0,    10,    11,
-       9,    13,    20,    21,    22,    23,    24,    25,    26,   695,
+       9,    13,    20,    21,    22,    23,    24,    25,    26,   696,
       27,    28,    29,    30,    31,    32,     0,    33,    34,    35,
       36,    37,    38,    14,   105,   111,   107,   106,    18,   108,
       15,   177,   178,   179,   180,   181,   182,   114,     0,   291,
@@ -4231,14 +4231,14 @@ static const yytype_int16 yydefact[] =
      393,   586,   373,     0,   321,   665,   319,   435,     3,   330,
      421,   426,   436,   431,   312,   429,   428,   446,   437,   672,
      330,     0,     0,   660,     5,     0,   304,   305,    19,     0,
-     686,     0,   296,     0,     0,     0,     0,     0,   425,   671,
+     687,     0,   296,     0,     0,     0,     0,     0,   425,   671,
      436,   611,     0,     0,     0,   311,   311,   269,     0,     0,
        0,     0,     0,   662,   227,   671,     0,     0,    60,    61,
        0,    48,    49,   311,     0,   340,     0,    96,    97,   659,
        0,   104,   311,   147,   146,     0,   210,     0,     0,   154,
      145,     0,   149,     0,     0,     0,     0,     0,   344,     0,
      373,   125,     0,   468,     0,     0,   590,   436,   295,   294,
-     440,   311,   586,   586,     0,     0,   586,   436,   690,   514,
+     440,   311,   586,   586,     0,     0,   586,   436,   691,   514,
      515,   533,   534,   535,   536,   537,   538,   539,   540,   541,
      542,     0,   329,     0,     0,     0,   508,   465,   466,     0,
        0,     0,     0,     0,     0,     0,   489,   327,   462,   463,
@@ -4249,7 +4249,7 @@ static const yytype_int16 yydefact[] =
      365,   398,     0,   666,   673,   663,   324,     0,   320,   322,
      425,     0,   488,   436,   315,   430,   330,   314,   670,   669,
      668,     0,   311,   307,   306,   656,   655,     0,   657,     0,
-       0,   685,   109,   699,     0,   696,    66,    47,    46,     0,
+       0,   686,   109,   700,     0,   697,    66,    47,    46,     0,
      330,   344,     0,   608,   609,   607,   610,     0,     0,    70,
       88,     0,     0,    90,     0,     0,     0,   218,     0,   217,
        0,     0,   224,    12,     0,   225,     0,     0,    95,     0,
@@ -4264,12 +4264,12 @@ static const yytype_int16 yydefact[] =
      311,     0,     0,   531,   582,   581,   532,   583,   584,   496,
      328,     0,     0,     0,     0,     0,     0,     0,     0,     0,
        0,     0,     0,     0,     0,     0,     0,     0,     0,   494,
-       0,     0,     0,     0,   689,   688,   687,   405,   311,   586,
+       0,     0,     0,     0,   690,   689,   688,   405,   311,   586,
      436,   358,   366,   311,     0,   357,     0,   383,     0,     0,
      402,     0,   354,   585,   343,   392,   390,   585,   342,   391,
-     389,   411,   400,     0,     0,     0,   348,   330,   399,     0,
+     389,   411,   400,     0,     0,     0,   348,   330,   399,   674,
      661,   651,     0,   326,   316,   667,     7,   311,   308,   311,
-       0,     0,   197,    12,     0,   694,     0,     0,   311,     0,
+       0,     0,   197,    12,     0,   695,     0,     0,   311,     0,
        0,    73,     0,     0,     0,     0,     0,     0,   220,     0,
      222,   223,   219,   340,     0,     0,    12,   292,     0,   100,
        0,   311,   365,   398,    98,     0,     0,     0,     0,     0,
@@ -4286,12 +4286,12 @@ static const yytype_int16 yydefact[] =
      563,   545,   564,   546,   565,   547,   493,   491,   492,   490,
        0,     0,   365,   367,   398,     0,   370,     0,   385,   384,
      407,   403,   356,   355,     0,     0,     0,   349,   401,   330,
-       0,   359,     0,     0,   353,   331,   347,   350,   674,   323,
-     310,   309,    64,    65,    63,   311,     0,   701,   704,   703,
-     697,   700,    44,     0,    43,    39,    72,    69,    71,     0,
-     703,    88,     0,    91,   636,   268,   221,     0,   228,   229,
-       0,     0,     0,   311,    41,     0,   400,     0,   679,   677,
-       0,    55,     0,     0,   693,    85,   692,     0,   102,   691,
+       0,   359,     0,     0,   353,   331,   347,   350,   675,   323,
+     310,   309,    64,    65,    63,   311,     0,   702,   705,   704,
+     698,   701,    44,     0,    43,    39,    72,    69,    71,     0,
+     704,    88,     0,    91,   636,   268,   221,     0,   228,   229,
+       0,     0,     0,   311,    41,     0,   400,     0,   680,   678,
+       0,    55,     0,     0,   694,    85,   693,     0,   102,   692,
       84,     0,     0,   192,   212,     0,    12,     0,   636,     0,
        0,   385,     0,   158,   160,     0,   311,     0,   628,   617,
      616,   503,   635,   497,   498,   500,   505,   502,   632,   416,
@@ -4302,7 +4302,7 @@ static const yytype_int16 yydefact[] =
      386,   368,     0,   372,   371,   336,   408,   360,     0,     0,
      352,   332,   351,   364,   363,     0,   110,     0,   385,     0,
        0,     0,     0,    82,   636,     0,   112,   226,     0,   671,
-      93,     0,    92,     0,   385,     0,     0,     0,   675,   321,
+      93,     0,    92,     0,   385,     0,     0,     0,   676,   321,
        0,    50,   311,     0,   620,     0,   292,     0,     0,     0,
       77,   124,   159,   621,   123,     0,     0,   504,     0,     0,
      634,   619,   136,   472,   311,     0,     0,   631,   644,   175,
@@ -4313,9 +4313,9 @@ static const yytype_int16 yydefact[] =
        0,   292,   256,   235,   238,   239,   242,   248,   240,   241,
      252,     0,   183,   122,   120,     0,   380,   382,   575,   557,
      528,   527,   526,     0,     0,   576,   558,   519,   580,   369,
-     362,   361,     0,   702,   698,   330,     0,   703,    88,     0,
-       0,    89,     0,    67,     0,   101,   339,   680,   678,   684,
-     683,   682,     0,    53,    54,     0,   330,     0,   295,     0,
+     362,   361,     0,   703,   699,   330,     0,   704,    88,     0,
+       0,    89,     0,    67,     0,   101,   339,   681,   679,   685,
+     684,   683,     0,    53,    54,     0,   330,     0,   295,     0,
        0,   200,   207,   201,   204,   203,   193,   206,   202,   205,
        0,   195,     0,    57,    76,     0,   624,   629,   499,   501,
      618,   330,   142,   141,   137,   143,   138,   469,   471,   481,
@@ -4323,7 +4323,7 @@ static const yytype_int16 yydefact[] =
      592,   598,   586,   597,   613,   259,   271,   270,   272,   257,
      187,   292,   236,   258,   434,   433,     0,     0,     0,     0,
      432,   436,     0,   619,   530,   529,   198,     0,     0,    40,
-      87,    83,   636,    80,    68,    94,   676,   681,     0,     0,
+      87,    83,   636,    80,    68,    94,   677,   682,     0,     0,
      215,   330,     0,     0,   210,     0,   196,   311,   161,     0,
      627,     0,   140,   139,   144,   470,     0,   472,   483,   485,
      171,   472,   477,   476,     0,   641,     0,     0,   643,   645,
@@ -6619,10 +6619,10 @@ static const yytype_int16 yyr1[] =
      326,   326,   326,   327,   327,   328,   328,   328,   328,   329,
      329,   330,   331,   331,   331,   332,   332,   332,   333,   333,
      334,   334,   334,   334,   334,   334,   334,   335,   335,   335,
-     335,   336,   336,   337,   337,   338,   338,   338,   338,   338,
-     338,   339,   339,   339,   339,   340,   340,   341,   341,   341,
-     341,   342,   342,   342,   343,   343,   344,   345,   345,   345,
-     345,   345,   345,   346,   346
+     335,   336,   336,   337,   337,   337,   338,   338,   338,   338,
+     338,   338,   339,   339,   339,   339,   340,   340,   341,   341,
+     341,   341,   342,   342,   342,   343,   343,   344,   345,   345,
+     345,   345,   345,   345,   346,   346
 };
 
 /* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
@@ -6695,10 +6695,10 @@ static const yytype_int8 yyr2[] =
        4,     3,     4,     2,     0,     1,     3,     2,     4,     2,
        2,     3,     1,     1,     1,     1,     1,     1,     1,     0,
        2,     4,     1,     3,     1,     2,     3,     3,     2,     2,
-       2,     1,     2,     1,     3,     2,     4,     1,     3,     1,
-       3,     3,     2,     2,     2,     2,     1,     2,     2,     2,
-       1,     1,     1,     1,     3,     0,     1,     3,     5,     1,
-       3,     3,     5,     1,     1
+       2,     1,     2,     1,     2,     3,     2,     4,     1,     3,
+       1,     3,     3,     2,     2,     2,     2,     1,     2,     2,
+       2,     1,     1,     1,     1,     3,     0,     1,     3,     5,
+       1,     3,     3,     5,     1,     1
 };
 
 
@@ -15664,103 +15664,112 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 #line 15665 "CParse/parser.c"
     break;
 
-  case 674: /* idtemplatetemplate: TEMPLATE identifier less_valparms_greater  */
+  case 674: /* idtemplatetemplate: TEMPLATE identifier  */
 #line 10198 "CParse/parser.y"
+                                    {
+		/* swig4ada: a template which is an argument of another, 'apply<Q::template fn>'. */
+		(yyval.str) = NewString((yyvsp[0].id));
+	      }
+#line 15674 "CParse/parser.c"
+    break;
+
+  case 675: /* idtemplatetemplate: TEMPLATE identifier less_valparms_greater  */
+#line 10202 "CParse/parser.y"
                                                           {
 		(yyval.str) = NewString((yyvsp[-1].id));
 		Append((yyval.str), (yyvsp[0].str));
 		Delete((yyvsp[0].str));
 	      }
-#line 15675 "CParse/parser.c"
+#line 15684 "CParse/parser.c"
     break;
 
-  case 675: /* idcolonnt: identifier idcolontailnt  */
-#line 10206 "CParse/parser.y"
+  case 676: /* idcolonnt: identifier idcolontailnt  */
+#line 10210 "CParse/parser.y"
                                          {
 		 (yyval.str) = NewStringf("%s%s", (yyvsp[-1].id), (yyvsp[0].str));
 		 Delete((yyvsp[0].str));
                }
-#line 15684 "CParse/parser.c"
+#line 15693 "CParse/parser.c"
     break;
 
-  case 676: /* idcolonnt: NONID DCOLON identifier idcolontailnt  */
-#line 10210 "CParse/parser.y"
+  case 677: /* idcolonnt: NONID DCOLON identifier idcolontailnt  */
+#line 10214 "CParse/parser.y"
                                                        {
 		 (yyval.str) = NewStringf("::%s%s",(yyvsp[-1].id),(yyvsp[0].str));
                  Delete((yyvsp[0].str));
                }
-#line 15693 "CParse/parser.c"
+#line 15702 "CParse/parser.c"
     break;
 
-  case 677: /* idcolonnt: identifier  */
-#line 10214 "CParse/parser.y"
+  case 678: /* idcolonnt: identifier  */
+#line 10218 "CParse/parser.y"
                             {
 		 (yyval.str) = NewString((yyvsp[0].id));
    	       }
-#line 15701 "CParse/parser.c"
+#line 15710 "CParse/parser.c"
     break;
 
-  case 678: /* idcolonnt: NONID DCOLON identifier  */
-#line 10217 "CParse/parser.y"
+  case 679: /* idcolonnt: NONID DCOLON identifier  */
+#line 10221 "CParse/parser.y"
                                          {
 		 (yyval.str) = NewStringf("::%s",(yyvsp[0].id));
                }
-#line 15709 "CParse/parser.c"
+#line 15718 "CParse/parser.c"
     break;
 
-  case 679: /* idcolonnt: OPERATOR  */
-#line 10220 "CParse/parser.y"
+  case 680: /* idcolonnt: OPERATOR  */
+#line 10224 "CParse/parser.y"
                           {
 		 (yyval.str) = (yyvsp[0].str);
 	       }
-#line 15717 "CParse/parser.c"
+#line 15726 "CParse/parser.c"
     break;
 
-  case 680: /* idcolonnt: NONID DCOLON OPERATOR  */
-#line 10223 "CParse/parser.y"
+  case 681: /* idcolonnt: NONID DCOLON OPERATOR  */
+#line 10227 "CParse/parser.y"
                                        {
 		 (yyval.str) = (yyvsp[0].str);
 		 Insert((yyval.str), 0, "::");
                }
-#line 15726 "CParse/parser.c"
+#line 15735 "CParse/parser.c"
     break;
 
-  case 681: /* idcolontailnt: DCOLON identifier idcolontailnt  */
-#line 10229 "CParse/parser.y"
+  case 682: /* idcolontailnt: DCOLON identifier idcolontailnt  */
+#line 10233 "CParse/parser.y"
                                                       {
                    (yyval.str) = NewStringf("::%s%s",(yyvsp[-1].id),(yyvsp[0].str));
 		   Delete((yyvsp[0].str));
                }
-#line 15735 "CParse/parser.c"
+#line 15744 "CParse/parser.c"
     break;
 
-  case 682: /* idcolontailnt: DCOLON identifier  */
-#line 10233 "CParse/parser.y"
+  case 683: /* idcolontailnt: DCOLON identifier  */
+#line 10237 "CParse/parser.y"
                                    {
                    (yyval.str) = NewStringf("::%s",(yyvsp[0].id));
-               }
-#line 15743 "CParse/parser.c"
-    break;
-
-  case 683: /* idcolontailnt: DCOLON OPERATOR  */
-#line 10236 "CParse/parser.y"
-                                 {
-		   (yyval.str) = (yyvsp[0].str);
-		   Insert((yyval.str), 0, "::");
                }
 #line 15752 "CParse/parser.c"
     break;
 
-  case 684: /* idcolontailnt: DCNOT identifier  */
+  case 684: /* idcolontailnt: DCOLON OPERATOR  */
 #line 10240 "CParse/parser.y"
+                                 {
+		   (yyval.str) = (yyvsp[0].str);
+		   Insert((yyval.str), 0, "::");
+               }
+#line 15761 "CParse/parser.c"
+    break;
+
+  case 685: /* idcolontailnt: DCNOT identifier  */
+#line 10244 "CParse/parser.y"
                                   {
 		 (yyval.str) = NewStringf("::~%s",(yyvsp[0].id));
                }
-#line 15760 "CParse/parser.c"
+#line 15769 "CParse/parser.c"
     break;
 
-  case 685: /* string: string STRING  */
-#line 10246 "CParse/parser.y"
+  case 686: /* string: string STRING  */
+#line 10250 "CParse/parser.y"
                                    { 
 		   (yyval.str) = (yyvsp[-1].str);
 		   /* swig4ada: the whole is of the prefix which a part of it has ('"a" u"b"'). */
@@ -15768,53 +15777,53 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 15772 "CParse/parser.c"
+#line 15781 "CParse/parser.c"
     break;
 
-  case 687: /* wstring: wstring WSTRING  */
-#line 10255 "CParse/parser.y"
+  case 688: /* wstring: wstring WSTRING  */
+#line 10259 "CParse/parser.y"
                                      {
 		   // Concatenated wide strings: L"str1" L"str2"
 		   (yyval.str) = (yyvsp[-1].str);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 15783 "CParse/parser.c"
+#line 15792 "CParse/parser.c"
     break;
 
-  case 688: /* wstring: wstring STRING  */
-#line 10261 "CParse/parser.y"
+  case 689: /* wstring: wstring STRING  */
+#line 10265 "CParse/parser.y"
                                     {
 		   // Concatenated wide string and normal string literal: L"str1" "str2" (C++11).
 		   (yyval.str) = (yyvsp[-1].str);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 15794 "CParse/parser.c"
+#line 15803 "CParse/parser.c"
     break;
 
-  case 689: /* wstring: string WSTRING  */
-#line 10267 "CParse/parser.y"
+  case 690: /* wstring: string WSTRING  */
+#line 10271 "CParse/parser.y"
                                     {
 		   // Concatenated normal string and wide string literal: "str1" L"str2" (C++11).
 		   (yyval.str) = (yyvsp[-1].str);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 15805 "CParse/parser.c"
+#line 15814 "CParse/parser.c"
     break;
 
-  case 692: /* stringbrace: LBRACE  */
-#line 10277 "CParse/parser.y"
+  case 693: /* stringbrace: LBRACE  */
+#line 10281 "CParse/parser.y"
                         {
 		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		  (yyval.str) = NewString(scanner_ccode);
                }
-#line 15814 "CParse/parser.c"
+#line 15823 "CParse/parser.c"
     break;
 
-  case 694: /* options: LPAREN kwargs RPAREN  */
-#line 10284 "CParse/parser.y"
+  case 695: /* options: LPAREN kwargs RPAREN  */
+#line 10288 "CParse/parser.y"
                                       {
                   Hash *n;
                   (yyval.node) = NewHash();
@@ -15828,25 +15837,25 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     n = nextSibling(n);
 		  }
                }
-#line 15832 "CParse/parser.c"
+#line 15841 "CParse/parser.c"
     break;
 
-  case 695: /* options: %empty  */
-#line 10297 "CParse/parser.y"
-                        { (yyval.node) = 0; }
-#line 15838 "CParse/parser.c"
-    break;
-
-  case 696: /* kwargs: kwargs_builder  */
+  case 696: /* options: %empty  */
 #line 10301 "CParse/parser.y"
+                        { (yyval.node) = 0; }
+#line 15847 "CParse/parser.c"
+    break;
+
+  case 697: /* kwargs: kwargs_builder  */
+#line 10305 "CParse/parser.y"
                                 {
 		 (yyval.node) = (yyvsp[0].nodebuilder).node;
 	       }
-#line 15846 "CParse/parser.c"
+#line 15855 "CParse/parser.c"
     break;
 
-  case 697: /* kwargs_builder: idstring EQUAL stringnum  */
-#line 10306 "CParse/parser.y"
+  case 698: /* kwargs_builder: idstring EQUAL stringnum  */
+#line 10310 "CParse/parser.y"
                                           {
 		 Node *n = NewHash();
 		 Setattr(n, "name", (yyvsp[-2].id));
@@ -15854,11 +15863,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Delete((yyvsp[0].str));
 		 (yyval.nodebuilder).node = (yyval.nodebuilder).last = n;
 	       }
-#line 15858 "CParse/parser.c"
+#line 15867 "CParse/parser.c"
     break;
 
-  case 698: /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringnum  */
-#line 10313 "CParse/parser.y"
+  case 699: /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringnum  */
+#line 10317 "CParse/parser.y"
                                                                    {
 		 (yyval.nodebuilder) = (yyvsp[-4].nodebuilder);
 		 Node *n = NewHash();
@@ -15868,21 +15877,21 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 set_nextSibling((yyval.nodebuilder).last, n);
 		 (yyval.nodebuilder).last = n;
 	       }
-#line 15872 "CParse/parser.c"
+#line 15881 "CParse/parser.c"
     break;
 
-  case 699: /* kwargs_builder: idstring  */
-#line 10322 "CParse/parser.y"
+  case 700: /* kwargs_builder: idstring  */
+#line 10326 "CParse/parser.y"
                           {
 		 Node *n = NewHash();
 		 Setattr(n, "name", (yyvsp[0].id));
 		 (yyval.nodebuilder).node = (yyval.nodebuilder).last = n;
 	       }
-#line 15882 "CParse/parser.c"
+#line 15891 "CParse/parser.c"
     break;
 
-  case 700: /* kwargs_builder: kwargs_builder COMMA idstring  */
-#line 10327 "CParse/parser.y"
+  case 701: /* kwargs_builder: kwargs_builder COMMA idstring  */
+#line 10331 "CParse/parser.y"
                                                    {
 		 (yyval.nodebuilder) = (yyvsp[-2].nodebuilder);
 		 Node *n = NewHash();
@@ -15890,21 +15899,21 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 set_nextSibling((yyval.nodebuilder).last, n);
 		 (yyval.nodebuilder).last = n;
 	       }
-#line 15894 "CParse/parser.c"
+#line 15903 "CParse/parser.c"
     break;
 
-  case 701: /* kwargs_builder: idstring EQUAL stringtype  */
-#line 10334 "CParse/parser.y"
+  case 702: /* kwargs_builder: idstring EQUAL stringtype  */
+#line 10338 "CParse/parser.y"
                                            {
 		 Node *n = (yyvsp[0].node);
 		 Setattr(n, "name", (yyvsp[-2].id));
 		 (yyval.nodebuilder).node = (yyval.nodebuilder).last = n;
 	       }
-#line 15904 "CParse/parser.c"
+#line 15913 "CParse/parser.c"
     break;
 
-  case 702: /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringtype  */
-#line 10339 "CParse/parser.y"
+  case 703: /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringtype  */
+#line 10343 "CParse/parser.y"
                                                                     {
 		 (yyval.nodebuilder) = (yyvsp[-4].nodebuilder);
 		 Node *n = (yyvsp[0].node);
@@ -15912,19 +15921,19 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 set_nextSibling((yyval.nodebuilder).last, n);
 		 (yyval.nodebuilder).last = n;
 	       }
-#line 15916 "CParse/parser.c"
+#line 15925 "CParse/parser.c"
     break;
 
-  case 704: /* stringnum: exprnum  */
-#line 10349 "CParse/parser.y"
+  case 705: /* stringnum: exprnum  */
+#line 10353 "CParse/parser.y"
                          {
 		 (yyval.str) = (yyvsp[0].dtype).val;
                }
-#line 15924 "CParse/parser.c"
+#line 15933 "CParse/parser.c"
     break;
 
 
-#line 15928 "CParse/parser.c"
+#line 15937 "CParse/parser.c"
 
       default: break;
     }
@@ -16117,7 +16126,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 10354 "CParse/parser.y"
+#line 10358 "CParse/parser.y"
 
 
 SwigType *Swig_cparse_type(String *s) {

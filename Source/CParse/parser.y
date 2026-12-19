@@ -10195,6 +10195,10 @@ idtemplate    : identifier {
               ;
 
 idtemplatetemplate : idtemplate
+	      | TEMPLATE identifier {
+		/* swig4ada: a template which is an argument of another, 'apply<Q::template fn>'. */
+		$$ = NewString($identifier);
+	      }
 	      | TEMPLATE identifier less_valparms_greater {
 		$$ = NewString($identifier);
 		Append($$, $less_valparms_greater);

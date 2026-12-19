@@ -94,6 +94,13 @@ template <class R, class A>         struct Function_kind<R (A) const>     { int 
 template <class R, class A>         struct Function_kind<R (A) volatile>  { int which () { return 4; } };
 
 
+/* A template which is a member of a parameter, as an argument of a template. */
+
+struct Quote { template <class T> struct fn { int value () { return 8; } }; };
+template <template <class> class P> struct Apply              { P<int> applied;  int value () { return applied.value (); } };
+template <typename Q>               struct Apply_quoted : Apply<Q::template fn>  { int doubled () { return this->value () * 2; } };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

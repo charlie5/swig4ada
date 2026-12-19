@@ -23,3 +23,6 @@ Base  make_base () { Base b = { 5 };  return b; }
 %template (A_function)         Function_kind<int (int)>;
 %template (A_const_function)   Function_kind<int (int) const>;
 %template (A_volatile_one)     Function_kind<double (char) volatile>;
+%template ()              Quote::fn<int>;
+%template ()              Apply<Quote::fn>;
+%template (Quoted)        Apply_quoted<Quote>;

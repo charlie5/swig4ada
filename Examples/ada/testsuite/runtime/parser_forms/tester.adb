@@ -18,6 +18,7 @@ with
      parser_forms.A_function,
      parser_forms.A_const_function,
      parser_forms.A_volatile_one,
+     parser_forms.Quoted,
 
      swig.Pointers,
      interfaces.C,
@@ -140,6 +141,15 @@ begin
       check (A_const_function.which (Const) = 3,                                         "that of a constant one chooses another");
       check (A_volatile_one.which (Volatile) = 4,                                        "and that of a volatile one a third");
    end the_Type_of_a_constant_Function;
+
+
+   a_Template_of_a_Parameter :
+   declare
+      the_Quoted : Quoted.Pointer := Quoted.new_Item;
+   begin
+      check (Quoted.doubled (the_Quoted.all) = 16,                                       "a member template of a parameter is the argument of a template");
+      Quoted.delete (the_Quoted);
+   end a_Template_of_a_Parameter;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");
