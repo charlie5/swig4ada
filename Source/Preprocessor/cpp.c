@@ -2667,6 +2667,98 @@ static void defer_the_constant(String *ns, const_String_or_char_ptr name, String
   Delete(deferred);
 }
 
+/* The mark of a definition which stands between a closing brace and the name of what the braces declare
+
+     struct method_struct { ... }
+     #define MAXMETHODS 9
+     method [MAXMETHODS + 1];
+
+   (the 'cholmod_common' of SuiteSparse) is put after the declaration, which its constant would part: a syntax error. A '}' and a name
+   which a ';', a ',', a '[' or a '=' follows are parts of one declaration, whatever stands between the two. */
+
+static const char *after_the_mark(const char *mark) {
+  for (mark += strlen(deferred_mark); isdigit((unsigned char) *mark); mark++);
+  return strncmp(mark, "__", 2) == 0 ? mark + 2 : mark;
+}
+
+static const char *after_the_declaration(const char *c) {     /* Or null, where no such name is next. */
+  int open = 0;
+  for (;;) {
+    if (isspace((unsigned char) *c) || *c == '*') {
+      c++;
+    } else if (strncmp(c, deferred_mark, strlen(deferred_mark)) == 0) {
+      c = after_the_mark(c);
+    } else if (strncmp(c, "/*", 2) == 0 || strncmp(c, "//", 2) == 0) {
+      c = strstr(c + 2, c[1] == '*' ? "*/" : "\n");
+      if (!c)
+        return 0;
+      c += *c == '*' ? 2 : 1;
+    } else {
+      break;
+    }
+  }
+  if (!isalpha((unsigned char) *c) && *c != '_')
+    return 0;
+  for (; isalnum((unsigned char) *c) || *c == '_'; c++);
+  for (; isspace((unsigned char) *c); c++);
+  if (!*c || !strchr(";,[=", *c))
+    return 0;
+  for (; *c; c++) {
+    if (*c == ';' && open == 0)
+      return c + 1;
+    open += strchr("([{", *c) != 0;
+    open -= strchr(")]}", *c) != 0;
+    if (open < 0)
+      return 0;
+  }
+  return 0;
+}
+
+static void keep_the_declarations_whole(String *ns) {
+  String *written = NewStringEmpty();
+  String *held = NewStringEmpty();
+  const char *from = Char(ns);
+  const char *until = 0;     /* The end of the declaration which the marks that are held stand in. */
+  const char *mark;
+  int moved = 0;
+  while ((mark = strstr(from, deferred_mark)) != 0) {
+    const char *end = after_the_mark(mark);
+    if (until && mark >= until) {
+      Write(written, from, (int) (until - from));
+      Append(written, held);
+      Clear(held);
+      from = until;
+      until = 0;
+    }
+    Write(written, from, (int) (mark - from));
+    if (!until) {
+      const char *text = Char(written);
+      int last = Len(written) - 1;
+      while (last >= 0 && isspace((unsigned char) text[last]))
+        last--;
+      until = last >= 0 && text[last] == '}' ? after_the_declaration(end) : 0;
+    }
+    if (until)
+      Printf(held, " %.*s", (int) (end - mark), mark);
+    else
+      Write(written, mark, (int) (end - mark));
+    moved |= until != 0;
+    from = end;
+  }
+  if (until) {
+    Write(written, from, (int) (until - from));
+    Append(written, held);
+    from = until;
+  }
+  if (moved) {
+    Append(written, from);
+    Clear(ns);
+    Append(ns, written);
+  }
+  Delete(held);
+  Delete(written);
+}
+
 static void write_the_deferred_constants(String *ns) {
   List *lines;
   String *written;
@@ -2674,6 +2766,7 @@ static void write_the_deferred_constants(String *ns) {
   int i;
   if (!deferred_constants || Len(deferred_constants) == 0)
     return;
+  keep_the_declarations_whole(ns);
 
   /* What each writes. */
   lines = NewList();
