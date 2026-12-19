@@ -1084,9 +1084,9 @@ A function takes and returns one by value, a member of one has its place, a type
 is a subtype of the number, and a <tt>#define</tt> whose value casts to one
 (<tt>#define HALF ((_Float64) 0.5)</tt>) is a constant.
 The others (<tt>_Float16</tt>, <tt>_Float128</tt>, the decimal and the complex numbers)
-are types which are not known, and a literal with the suffix of such a type
-(<tt>1.5f32</tt>) is no number to SWIG: a <tt>#define</tt> of one is left out, with
-warning 305.
+are types which are not known.
+A number whose suffix says its size (<tt>1.5f32</tt>, <tt>2.5f64x</tt>) is of the same
+type of C.
 </p>
 
 <p>
@@ -1894,7 +1894,10 @@ The typedef is of the enumeration, and is bound as one which follows the definit
 
 <p>
 A friend function which is defined in a class is a function of
-<tt>shapes.Binding</tt>, like any function which is no member.
+<tt>shapes.Binding</tt>, like any function which is no member, and so is one which a
+class alone declares (<tt>friend void tester (void);</tt>).
+The names of an <tt>inline namespace</tt> are those of the namespace around it too, as C++
+has them.
 A typedef which a class declares, of a number or an enumeration, is a subtype in the
 package of the class.
 A typedef which names such a typedef is a subtype of it, whether or not the class is in a
@@ -2434,7 +2437,10 @@ A function whose return type follows an arrow
 (<tt>auto data () const -&gt; const char*;</tt>) is bound as one whose type stands ahead of
 it, whatever the type is.
 The type which <tt>decltype</tt> gives of a name is the one which that is declared with, be it
-a pointer, an array, a function or a reference.
+a pointer, an array, a function or a reference; that of an element, of a member and of what a
+pointer points to (<tt>decltype (*first)</tt>) is worked out too.
+A variable which is <tt>auto</tt>, with one value in braces (<tt>auto size {5};</tt>), has the
+type of the value.
 </p>
 
 <p>
