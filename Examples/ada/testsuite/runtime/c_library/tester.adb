@@ -2658,5 +2658,11 @@ begin
                                                                      "and one which is not 'static', which has a symbol in C, is read by it");
    end Arrays_whose_Typedef_is_of_Constants;
 
+
+   --  What follows a structure which has no name, as its typedef names a pointer to it first.
+   --
+   check (interfaces.C."=" (c_library.Binding.nt_follows (4), 5),    "what follows a structure which has no name is bound");
+
+
    finish;
 end Tester;

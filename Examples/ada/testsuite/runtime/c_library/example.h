@@ -2255,3 +2255,15 @@ static int ce_item (int which, int at)
     default: return ce_shared [at];
   }
 }
+
+
+/* A structure which has no name at all, as the first which its typedef gives is that of a pointer ('typedef struct { ... } *_XPrivDisplay;',
+   of Xlib), and one which holds another such: each ended the run. Neither is bound, as nothing names it, nor is what takes a pointer to it,
+   and what follows them is. */
+
+typedef struct { int first;   int last; }                  *nt_pointer;
+typedef struct { struct { int inner; } *in;   int after; } *nt_nested;
+
+static int nt_last    (nt_pointer which)   { return which ? which->last  : -1; }
+static int nt_after   (nt_nested  which)   { return which ? which->after : -2; }
+static int nt_follows (int value)          { return value + 1; }

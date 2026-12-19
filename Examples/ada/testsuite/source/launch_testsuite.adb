@@ -2507,6 +2507,7 @@ begin
            Imported => "win");
       run ("macro_forms");                  -- What the preprocessor makes of macros, where upstream's is unlike a compiler.
       run ("parser_forms");                 -- Forms of C and C++ which upstream's parser does not read.
+      run ("parser_forms_2");               -- And more of C++: comparisons, calls and casts in the arguments of a template, and what stands near them.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
