@@ -1148,6 +1148,9 @@ A typedef of an enumeration is a subtype of it (<tt>typedef enum Colour colour_t
 <tt>subtype colour_t is Colour;</tt>), and so is a typedef of that.
 A constant of a typedef has its value as one of the enumeration has (<tt>const colour_t
 first = Green;</tt> is <tt>first : aliased constant colour_t := colour_t'Enum_Val (4);</tt>).
+A constant whose value no literal has (<tt>%constant Colour none = (Colour) 3;</tt>) has it
+from the wrapper, as Ada's type has no such value: it may be given to C and compared, and
+is not static.
 An enumeration which has no tag is named after the first name which its typedef gives the
 enumeration itself, and each other name is a subtype of it, or a pointer to one:
 <tt>typedef enum { low, high } Tone, Tone_too, *Tone_at;</tt> is <tt>type Tone</tt>,
