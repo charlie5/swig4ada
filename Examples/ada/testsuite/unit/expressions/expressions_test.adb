@@ -376,16 +376,57 @@ begin
       check (Value_of ("MAX", the_Values) = 8,                                   "a name with no scope is its own");
       check (Value_of ("::MAX", the_Values, Scope => "geometry::") = 64,         "one from the outermost scope is sought as any other");
       check (Value_of ("geometry::MAX * 2", the_Values) = 128,                   "a name which is given with its scope is sought as it is written");
-      check (Value_of ("Shape::COUNT + 1", the_Values) = 13,                     "and then by its last part, as a literal is known by its own name");
-      check (Value_of ("Shape::COUNT", the_Values, Scope => "Shape::") = 12,     "within its own class too");
+      check (is_Refused ("Shape::COUNT + 1", the_Values),                        "and not by its last part, which another scope may have");
+      check (is_Refused ("Square::MAX", the_Values),                             "though the last part has a value of its own");
       check (Value_of ("(COUNT) - 1", the_Values) = 11,                          "a known value in brackets ahead of a sign is no cast");
-      check (Value_of ("(Shape::COUNT) - 1", the_Values) = 11,                   "nor one which is known by its last part");
+      check (Value_of ("(geometry::MAX) - 1", the_Values) = 63,                  "nor one which is given with its scope");
       check (Value_of ("BIG + BIG", the_Values) = 3_705_032_704,                 "a known value has its type, in which it wraps");
       check (c_Expressions.Value_of ("BIG / 2.0", the_Values).Real = 2.0e9,      "and is converted to a real number");
       check (c_Expressions.Value_of ("k * 2", the_Values, "a::").Real = 3.0,     "a real value of one name in two scopes is that of the scope which asks");
       check (c_Expressions.Value_of ("k * 2", the_Values, "b::").Real = 5.0,     "in each of them");
       check (c_Expressions.Value_of ("(k) - 1.0", the_Values, "a::").Real = 0.5, "a known real value in brackets ahead of a sign is no cast");
    end names;
+
+   declarations_which_the_User_seeks :
+   declare
+      the_Values : value_Maps.Map;
+
+      function Key_of_Name (the_Name : in String) return String
+      --
+      --  As of 'struct Square : geometry::Shape { ... };', where 'Square' has 'HIDDEN', of which no value is known.
+      --
+      is (if    the_Name in "Square::MAX" | "MAX" then "geometry::Shape::MAX"
+          elsif the_Name = "HIDDEN"               then "Square::HIDDEN"
+          else                                         "");
+
+      function Sought (Expression : in String) return Long_Long_Integer
+      is (discrete.Value (Value_of (Expression, the_Values, Scope => "Square::", Key_of_Name => Key_of_Name'Access).Whole));
+
+      function has_no_Value (Expression : in String) return Boolean
+      is
+         Unused : Long_Long_Integer;
+      begin
+         Unused := Sought (Expression);
+         return False;
+      exception
+         when Constraint_Error =>
+            return True;
+      end has_no_Value;
+
+   begin
+      the_Values.insert (+"geometry::Shape::MAX",  to_Value (32, an_int));
+      the_Values.insert (+"MAX",                   to_Value ( 8, an_int));
+      the_Values.insert (+"HIDDEN",                to_Value ( 9, an_int));
+      the_Values.insert (+"Square::SIDES",         to_Value ( 4, an_int));
+
+      check (Sought ("Square::MAX + 1") = 33,                         "a name has the value of the declaration which it stands for");
+      check (Sought ("MAX") = 32,                                     "ahead of one which is known as the name is written");
+      check (Sought ("(MAX) - 1") = 31,                               "and is a value in brackets too");
+      check (Sought ("SIDES") = 4,                                    "one of which no declaration is known is sought within the scope");
+      check (Sought ("sizeof (char [Square::MAX])") = 32,             "the length of an array is sought likewise");
+      check (has_no_Value ("HIDDEN"),                                 "a declaration whose value is not known hides another of its name");
+      check (Sought ("0 && HIDDEN") = 0,                              "which is no fault where it is not evaluated");
+   end declarations_which_the_User_seeks;
 
    types_of_a_module :
    declare

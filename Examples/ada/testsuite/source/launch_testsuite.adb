@@ -2471,6 +2471,7 @@ begin
       run ("constants");           -- Constants and enumerations of every kind.
       run ("static_members");      -- Static member variables of classes, and protected static functions.
       run ("template_arguments");  -- Arguments of a template which are values, in every way of writing one.
+      run ("named_constants");     -- Constants, lengths and casts which name what several scopes declare by one name.
       run ("layouts");             -- Unions, bit-fields and structures within structures.
       run ("strings");             -- Strings of the C++ standard library.
       run ("directives");          -- Directives which change a binding.
