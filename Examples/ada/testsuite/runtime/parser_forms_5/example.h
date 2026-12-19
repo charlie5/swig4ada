@@ -118,4 +118,49 @@ struct Packed_bits {
 };
 
 
+/* An argument of a template which is a real number, and the name of a parameter in brackets. */
+
+template <double D> struct Real_of { double tells () const { return D; } };
+
+struct Weight { double held;   double more; };
+constexpr Weight a_weight {1.5, 2.5};
+template <int N> struct Grams { int tells () const { return N; } };
+
+typedef int count_of;
+
+inline int first_of (int (a), const char *(text), int (b) [2])          { return a * 100 + text [0] + b [1]; }
+inline int asked_by (int (count_of), int (c))                           { return c; }
+
+
+/* Pointers to members of an instance, and a typedef of one to a function which is 'noexcept'. */
+
+template <class T> struct Cup {
+  T held;
+  Cup (T h) : held (h) {}
+  T    tells () const                   { return held; }
+  int  adds (int n) const noexcept      { return held + n; }
+  int Cup::*place () const              { return &Cup::held; }
+  T  (Cup::*teller () const) () const   { return &Cup::tells; }
+};
+
+typedef int (Cup<int>::*adder_t) (int) const noexcept;
+
+inline adder_t an_adder ()                                              { return &Cup<int>::adds; }
+inline int held_at (int Cup<int>::* p, const Cup<int> *c)               { return c->*p; }
+inline int told_by (int (Cup<int>::* p) () const, const Cup<int> *c)    { return (c->*p) (); }
+inline int added_by (adder_t p, const Cup<int> *c, int n)               { return (c->*p) (n); }
+
+
+/* Static members which one declaration defines. */
+
+struct Counts { static int first, second;   int own; };
+inline int Counts::first = 11, Counts::second = 12;
+
+
+/* What a constant of the interface file is worked out from, as the program starts. */
+
+inline int five_of ()                   { return 5; }
+namespace paint { inline double half_of () { return 0.5; } }
+
+
 inline int after_them_all () { return twice_it (20) + thrice_it (1); }

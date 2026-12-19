@@ -144,3 +144,27 @@ inline int  on_its_own_line (struct Not_known a);                     /* The war
 /* And all which follows is read. */
 
 inline int  after_the_macros ()  { return 99; }
+
+
+/* '#' of an argument which holds a string or a character, and a macro whose value begins on the line after its name. */
+
+#define AS_TEXT(x)          #x
+#define AS_TEXT_OF(x)       AS_TEXT (x)
+#define JOINED(a, b)        #a "/" #b
+
+#define ON_THE_NEXT_LINE \
+   list20.hpp
+#define NUMBER_ON_THE_NEXT_LINE \
+                             20
+
+inline const char *quoted_text ()       { return AS_TEXT (say ("a\n", 'b', '"', '\\')); }
+inline const char *quoted_joined ()     { return JOINED ("p", q r); }
+inline const char *header_named ()      { return AS_TEXT_OF (b/ON_THE_NEXT_LINE); }
+
+#define QUOTED_CONSTANT     AS_TEXT ("a" 'c')
+#define HEADER_CONSTANT     AS_TEXT_OF (b/ON_THE_NEXT_LINE)
+
+inline int compared_with (const char *text)
+{
+  return !__builtin_strcmp (text, QUOTED_CONSTANT) ? 1 : !__builtin_strcmp (text, HEADER_CONSTANT) ? 2 : 0;
+}

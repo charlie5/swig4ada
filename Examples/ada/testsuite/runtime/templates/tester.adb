@@ -12,6 +12,11 @@ with
      templates.Sorter,
      templates.backing_t,
      templates.Chest_of_int,
+     templates.Tail_none,
+     templates.Tail_of_two,
+     templates.Row_none,
+     templates.Shelf_with_int,
+     templates.whole_ref,
      templates.Pointers,
 
      interfaces.C,
@@ -145,6 +150,36 @@ begin
       check (held_in (a_Chest'unchecked_Access) = 9
              and held_by (a_Chest'unchecked_Access) = 5,     "and by its first one");
    end Instances_with_no_Argument;
+
+
+   Arguments_which_are_left_to_their_Defaults :
+   declare
+      six       : aliased interfaces.C.int := 6;
+      the_Tail  : aliased constant Tail_none  .item := (first => 8);
+      of_Two    : aliased constant Tail_of_two.item := (first => 9);
+      a_Row     :                  Row_none   .item;
+   begin
+      check (raised_by_3 (2.0) = 5 and raised_by_7 (2.0) = 9, "a function, whose argument is left to its default or given");
+      check (points_at_int (six'unchecked_Access) = 6,       "one whose default names the argument which is given");
+      check (kept_number = 5 and kept_nothing = 0,           "a variable");
+      check (the_Tail.first = 8 and Tail_none.rest (the_Tail) = 0,
+                                                             "a class which ends with a pack, with no argument");
+      check (of_Two.first = 9 and Tail_of_two.rest (of_Two) = 2,
+                                                             "and with each");
+      check (a_Row.held'Length = 4 and a_Row.held'Size = 64, "one with two defaults ahead of its pack");
+   end Arguments_which_are_left_to_their_Defaults;
+
+
+   Constants_of_a_Reference :
+   declare
+      four      : aliased interfaces.C.int   := 4;
+      the_Shelf : aliased Shelf_with_int.item := (held => 1);
+   begin
+      check (doubled_at (four'unchecked_Access) = 8 and four = 8,
+                                                             "a parameter which is a constant typedef of a reference is that reference");
+      check (Shelf_with_int.put (the_Shelf, four'unchecked_Access) = 8 and the_Shelf.held = 8,
+                                                             "and so is one of a template");
+   end Constants_of_a_Reference;
 
    finish;
 end Tester;

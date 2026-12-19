@@ -82,6 +82,23 @@ begin
    end Arguments_over_Lines;
 
 
+   Strings_of_Arguments :
+   declare
+      use C.Strings;
+      quoted : chars_ptr := new_String (Text (QUOTED_CONSTANT));
+      header : chars_ptr := new_String (Text (HEADER_CONSTANT));
+   begin
+      check (Text (QUOTED_CONSTANT) = """a"" 'c'" and compared_with (quoted) = 1,
+                                                                     "an argument which holds a string is made a string as C makes it");
+      check (Text (HEADER_CONSTANT) = "b/list20.hpp" and compared_with (header) = 2,
+                                                                     "and a macro whose value begins on the next line has no blank ahead of it");
+      check (NUMBER_ON_THE_NEXT_LINE = 20,                           "as a number has none");
+      check (Text (quoted_text) = "say (""a\n"", 'b', '""', '\\')",  "which is what C++ has too");
+      free (quoted);
+      free (header);
+   end Strings_of_Arguments;
+
+
    check (after_the_macros = 99,                                     "what follows them all is bound");
    Checks.finish;
 end Tester;

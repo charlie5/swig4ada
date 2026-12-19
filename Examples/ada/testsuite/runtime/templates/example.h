@@ -103,3 +103,22 @@ inline fixed_t*    new_fixed  ()                          { return new fixed_t (
 inline void        let_go_of  (fixed_t* b)                { delete b; }
 inline int         held_in    (Chest_of<>* c)             { return c->beside ? *c->beside : c->held; }
 inline int         held_by    (const Chest_of<int>& c)    { return c.held; }
+
+
+/* Arguments which are left to their defaults: those of a function, of a variable, and those ahead of a pack. */
+
+template <class T, int N = 3>              inline int  raised_by_N (T a)             { return int (a) + N; }
+template <class T, class U = T*>           inline int  points_at   (T& a)            { U at = &a;   return int (*at); }
+template <class T, bool B = true, int N = 5> int        kept_number = B ? N : 0;
+
+template <class T = int, class... R>              struct Tail_of  { T first;   int rest () const { return int (sizeof... (R)); } };
+template <int N = 4, class T = short, class... R> struct Row_of   { T held [N]; };
+
+
+/* A parameter which is a constant of a typedef of a reference, where the 'const' says nothing. */
+
+typedef int &whole_ref;
+
+template <class T> struct Shelf_with { typedef T &reference;   T held;   int put (const reference x) { held = x;   return int (held); } };
+
+inline int doubled_at (const whole_ref n)   { n *= 2;   return n; }

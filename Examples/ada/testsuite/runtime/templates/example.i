@@ -27,3 +27,15 @@
 
 %template (Backing_none)  Backing<>;          // With no argument, each with its defaults.
 %template (Chest_of_int)  Chest_of<>;
+
+%template (raised_by_3)   raised_by_N<double>;     // Each leaves an argument to its default.
+%template (raised_by_7)   raised_by_N<double, 7>;
+%template (points_at_int) points_at<int>;
+%template (kept_number)   kept_number<int>;         // By the name of the template.
+%template (kept_nothing)  kept_number<int, false>;
+
+%template (Tail_none)     Tail_of<>;               // Those ahead of a pack.
+%template (Tail_of_two)   Tail_of<long, int, char>;
+%template (Row_none)      Row_of<>;
+
+%template (Shelf_with_int) Shelf_with<int>;

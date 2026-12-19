@@ -6,6 +6,11 @@ with
      parser_forms_5.Painted,
      parser_forms_5.Ordered,
      parser_forms_5.Packed_bits,
+     parser_forms_5.Real_3,
+     parser_forms_5.Real_25,
+     parser_forms_5.Grams_3,
+     parser_forms_5.Cup_int,
+     parser_forms_5.Counts,
      parser_forms_5.p_f_int_ret_p_int,
 
      swig.Pointers,
@@ -30,7 +35,7 @@ is
 
    use type swig.bool,
             C.int,
-            C.unsigned;
+            C.double;
 
 begin
    Concepts :
@@ -125,6 +130,45 @@ begin
 
       Packed_bits.delete (the_Bits);
    end A_width_which_is_not_worked_out;
+
+
+   Arguments_with_a_point :
+   begin
+      check (Real_3 .tells (Real_3 .construct) = 3.0,                                         "an instance whose argument is a real number");
+      check (Real_25.tells (Real_25.construct) = 25.0,                                        "one with an exponent");
+      check (Grams_3.tells (Grams_3.construct) = 3,                                           "and one which names a member of an object");
+   end Arguments_with_a_point;
+
+
+   Names_in_brackets :
+   declare
+      use C.Strings;
+
+      text    :         chars_ptr := new_String ("A");
+      numbers : aliased swig.int_Array := (7, 8);
+   begin
+      check (first_of (3, text, numbers (0)'unchecked_Access) = 373,                          "parameters whose names are in brackets");
+      check (asked_by (null, 12)                               = 12,                          "where one in brackets which is a type is a function's");
+
+      free (text);
+   end Names_in_brackets;
+
+
+   Pointers_to_members_of_an_instance :
+   declare
+      the_Cup : aliased constant Cup_int.item    := Cup_int.construct (30);
+      here    :         constant Cup_int.Pointer := the_Cup'unrestricted_Access;
+   begin
+      check (held_at  (Cup_int.place  (the_Cup), here) = 30,                                  "a pointer to a data member of an instance");
+      check (told_by  (Cup_int.teller (the_Cup), here) = 30,                                  "and one to a member function of it");
+      check (added_by (an_adder, here, 4)              = 34,                                  "and a typedef of one to a function which is 'noexcept'");
+   end Pointers_to_members_of_an_instance;
+
+
+   check (Counts.first = 11 and Counts.second = 12,                                           "two static members which one declaration defines");
+
+   check (five_more = 10,                                                                     "a constant of the interface file which a function gives");
+   check (half_more = 1.5,                                                                    "and one of a real number");
 
 
    check (after_them_all = 43,                                                                "what follows them all is bound");

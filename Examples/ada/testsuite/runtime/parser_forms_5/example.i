@@ -19,3 +19,11 @@
 
 %template (Numbered_9)       Numbered<9>;
 %template (Folded_234)       Folded<2, 3, 4>;
+
+%template (Real_3)           Real_of<3.0>;
+%template (Real_25)          Real_of<2.5e1>;
+%template (Grams_3)          Grams<int (a_weight.more + 1.0)>;
+%template (Cup_int)          Cup<int>;
+
+%constant int    five_more = five_of () + 5;
+%constant double half_more = 1.0 + paint::half_of ();
