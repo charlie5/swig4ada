@@ -871,6 +871,9 @@ A variable which is <tt>inline</tt> (<tt>inline int tally = 40;</tt>, of C++17) 
 any other: the compiler defines one only in an object which uses it, so the wrapper
 refers to each variable of C++ which is declared with no <tt>extern</tt>, and holds its
 definition.
+So is a constant which is <tt>inline</tt> and whose value is not worked out
+(<tt>inline const point origin = {0, 0};</tt>): it has a symbol, which a constant of C++ that
+is neither <tt>inline</tt> nor <tt>extern</tt> has not.
 An array of such constants, of one dimension, is a constant array where each of its
 elements is worked out, whether its elements are constant as written, through a
 <tt>typedef</tt> of the element or of the array

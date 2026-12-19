@@ -1111,3 +1111,50 @@ inline double ce_item (int which, int at)
 }
 
 inline int ce_three_count ()     { return (int) (sizeof (ce_three) / sizeof (int)); }
+
+
+/* A constant which is 'inline' (C++17) has a symbol, which another constant of C++ has not: one whose value is not worked
+   out is imported by it. (Until 2026-12-19 each was left out, with warning 861, but for the two of the 'extern "C"', which
+   were imported by symbols that no object had.) */
+
+struct Iv_point { int x; int y; };
+typedef const Iv_point Iv_pair [2];
+
+inline const Iv_point     iv_origin      = {1, 2};
+inline constexpr Iv_point iv_unit        = {3, 4};
+inline const Iv_point     iv_braced      {5, 6};
+inline const Iv_point     iv_corners [2] = {{7, 8}, {9, 10}};
+inline Iv_pair            iv_ends        = {{11, 12}, {13, 14}};
+inline const char *const  iv_words [2]   = {"one", "two"};
+
+namespace iv_deep { inline const Iv_point iv_within = {15, 16}; }
+
+extern "C"
+{
+  inline const Iv_point iv_shared = {17, 18};
+  inline int            iv_tally  = 40;
+}
+
+/* What follows an 'inline' function is not 'inline': neither of these two has a symbol, and each is left out, with the
+   warning which the case expects. */
+
+inline int iv_next (int i) noexcept      { return i + 1; }
+const Iv_point iv_after = {19, 20};
+
+struct Iv_counter
+{
+  int n;
+  inline Iv_counter () : n (3)           {}
+  inline int twice () const              { return 2 * n; }
+};
+const Iv_point iv_last = {21, 22};
+
+inline int iv_sum (int which)
+{
+  const Iv_point *const the_points [] = { &iv_origin, &iv_unit, &iv_braced, &iv_corners [0], &iv_corners [1], &iv_ends [0],
+                                          &iv_ends [1], &iv_deep::iv_within, &iv_shared, &iv_after, &iv_last };
+  return 100 * the_points [which]->x + the_points [which]->y;
+}
+
+inline const void *iv_place (int which)     { return which == 0 ? (const void *) &iv_origin : which == 1 ? (const void *) iv_corners : (const void *) &iv_tally; }
+inline int         iv_tallied ()            { return iv_tally; }

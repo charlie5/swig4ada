@@ -13,6 +13,8 @@ with
      constants.Octave_holder,
      constants.Nl_holder,
      constants.Ce_holder,
+     constants.Iv_point,
+     constants.Iv_counter,
      constants.Pointers,
 
      Seers,
@@ -908,6 +910,39 @@ begin
       check ((for all i in Ce_holder.declared'Range => double (Ce_holder.declared (i)) = ce_item (8, int (i))),
                                                                       "and one which is declared alone is read by its symbol");
    end arrays_whose_Typedef_is_of_Constants;
+
+   constants_which_are_inline :
+   declare
+      use type swig.void_ptr;
+
+      function Sum (the_Point : in Iv_point.Item) return int is (100 * the_Point.x + the_Point.y);
+   begin
+      --  A constant which is 'inline', and whose value is not worked out, is imported by its symbol. (Until 2026-12-19
+      --  each was left out, with warning 861.)
+      --
+      check (    Sum (iv_origin) = 102 and Sum (iv_origin) = iv_sum (0)
+             and Sum (iv_unit)   = 304 and Sum (iv_unit)   = iv_sum (1)
+             and Sum (iv_braced) = 506 and Sum (iv_braced) = iv_sum (2),
+                                                                      "a constant structure which is 'inline' is read by its symbol, be it 'constexpr', or with no equals sign");
+      check (    Sum (iv_corners (0)) = iv_sum (3)
+             and Sum (iv_corners (1)) = iv_sum (4)
+             and Sum (iv_ends    (0)) = iv_sum (5)
+             and Sum (iv_ends    (1)) = iv_sum (6),
+                                                                      "and so is an array of them, and one of a typedef");
+      check (    interfaces.C.Strings.Value (iv_words (0)) = String'("one")
+             and interfaces.C.Strings.Value (iv_words (1)) = String'("two"),
+                                                                      "and one of pointers to text");
+      check (Sum (iv_within) = iv_sum (7),                            "and one of a namespace");
+      check (    iv_place (0) = iv_origin 'Address
+             and iv_place (1) = iv_corners'Address,                   "each is the object which C++ has");
+
+      iv_tally := iv_tally + 2;
+      check (    Sum (iv_shared) = iv_sum (8)
+             and iv_tallied      = 42
+             and iv_place (2)    = iv_tally'Address,                  "and those of an 'extern ""C""' have their symbols too, a variable among them");
+      check (iv_next (1) = 2 and iv_sum (9) = 1920 and iv_sum (10) = 2122,
+                                                                      "what follows an 'inline' function is not taken for 'inline'");
+   end constants_which_are_inline;
 
    finish;
 end Tester;
