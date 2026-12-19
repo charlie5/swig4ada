@@ -214,7 +214,13 @@ specialisation of a template which has a pack, a pack which is expanded within a
 (<tt>static int (max) ()</tt>), an explicit instantiation of any function, a pack of
 <tt>auto</tt> (<tt>template &lt;auto... A&gt;</tt>), and a parameter which is <tt>auto</tt> with
 a qualifier on either side of the word (<tt>int sum (auto const &amp;a)</tt>), whose function is a
-template, as C++ has it.
+template, as C++ has it; and, of C++17 and C++20, a concept whose constraint is any expression
+(<tt>concept Wide = sizeof (T) &gt; 1;</tt>), a fold whose pack is on its right
+(<tt>(... + N)</tt>), <tt>using enum paint::hue;</tt>, a lambda which is <tt>constexpr</tt>,
+<tt>auto operator&lt;=&gt; (const S &amp;) const = default;</tt>, which is left out with warning
+345 as its type is deduced, and a constant member function which returns a pointer to a function
+(<tt>int (*get () const) (int);</tt>).
+A reference to a function is bound as the pointer to it.
 What has no counterpart in Ada, or a type which cannot be deduced (<tt>decltype (auto)</tt>),
 is left out with warning 861, and what follows it is bound.
 A specialisation of a template which has fewer arguments than the template, as where the header
@@ -1259,6 +1265,8 @@ bits allow: <tt>char kind : 3;</tt> is <tt>kind : Interfaces.C.char range
 Interfaces.C.char'Val (0) .. Interfaces.C.char'Val (7);</tt>, and is read and set as
 <tt>Interfaces.C.char'Val (5)</tt>.
 Its bits are those of C, whether <tt>char</tt> has a sign there or not.
+A class with a bit-field whose width is not worked out
+(<tt>unsigned kind : sizeof (struct point);</tt>) is one which C++ alone makes, with warning 862.
 A structure or union with no name which is declared within another is given a type of
 its own, named <tt>&lt;outer&gt;_&lt;member&gt;</tt>.
 A member may be an array of one (<tt>struct P { struct { int a; char b; } pair [2]; };</tt>

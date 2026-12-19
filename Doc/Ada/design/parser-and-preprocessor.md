@@ -165,3 +165,23 @@ The sweep of 3,392 headers finds none worse, and three which are read whole and 
 - The two orders of the words give one type, so one binding: the function is a template, of which `%template (sum_int) sum<int>;` makes an instance. The output of a header with `const auto` is as it was.
 - A constructor with such a parameter is left out with warning 861, in either order, as it was with `const auto`.
 - Checked by a block of `runtime/parser_forms_4`, whose header has each form. None of the 3,392 headers of `/usr/include` which are swept changes.
+
+## 13. Forms of C++17 and C++20 which ended the reading of a header
+
+Each was a syntax error, in upstream's 4.5.1 too, and each is of 2026-12-20. Where its 4.6.0 reads a form, its rule was looked at first, and is to be taken when the core is moved to it (`.claude/rules/swig-core-2.md` says which).
+
+- **The constraint of a concept is any expression**, and is kept as its text: `= true`, `= !Narrow<T>`, `= sizeof (T) > 1`, `= Trait<T>::is () && ...`. Nothing of it is evaluated: which instances there are, `%template` says. A `requires` clause of a template takes a truth value too. 31 headers of `/usr/include` have a concept which begins so; each keeps it behind a test for C++20, so it is met with `-std=c++20` alone.
+- **A pack of parameters which are `auto`** (`int f (auto const&... a);`) makes a pack of the parameters of its template, so `%template (f_2) f<int, char>;` makes an instance. The type which was invented for it was no pack, and the instance was "not found".
+- **A fold whose pack is on its right, with no other operand** (`(... + N)`, `(... && B)`), with each operator which the parser has of two operands.
+- **The qualifier of a member function which returns a pointer or a reference to a function** stands within the brackets of the declarator (`bool (A::*own () const) () const;`, `int* (*get () const) (int);`), and is the function's, not what it returns. `swig4ada_qualified_function_returns` of `parser.y` puts the parts of the type together.
+- **A parameter which points to a qualified function whose result is a pointer or a reference** (`int* (A::*p) () const`, `const B& (A::*p) () const`, `int* (*p) () noexcept`), with a name, with none and with a default. Where the result is neither, it was read already.
+- **A reference to a function which returns a pointer** (`extern int* (&v) (int);`), as a variable, a parameter and a result. The type of a function which returns a reference to an array or to a function was put together in the wrong order beside it (`int (&f ()) [3];` was a reference to a function), and is right now.
+- **A lambda with `constexpr`** after its parameters, and **a template of a variable which is a lambda** (`template <class T> constexpr auto twice = [] (T a) { ... };`). Either is passed over with warning 340, as any lambda is.
+- **`using enum n::colour;`**: a using declaration of each literal, which is what C++ has it mean. The enumeration may be named through a typedef. One which is not known is warned of (315). Upstream's 4.6.0 does not read it either.
+- **`auto operator<=> (const S&) const = default;`**: its type is deduced, so the function is left out with warning 345, as any is whose type is. With no `const` it was read.
+
+**A reference to a function is the pointer to it**, as the wrapper takes the address of the function and gives one. The core's type pass took such a parameter for a function, which is a pointer where it is a parameter, so the wrapper gave C++ a pointer to a pointer, and compiled in no language. Upstream has mended it after 4.5.1 (`normalize_parms` of `typepass.cxx`), which is taken here. What returned one was left out with warning 861, and is bound since, by the step `to_a_Function` of `demand_c_Type_for`.
+
+Checked by `runtime/parser_forms_5`, which is compiled as C++20. None of the 3,392 headers of `/usr/include` which are swept changes, as they are swept as C++17.
+
+What is refused still is in `known-faults-2.md`, section 3.
