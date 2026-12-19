@@ -38,6 +38,9 @@ namespace alone {
 
 class Cell;
 
+%rename (called_with) listed::Second::operator();
+%rename (called_with) listed::Both::operator();
+
 %include "example.h"
 
 %template (contains_Row)   contains<Row>;
@@ -51,3 +54,6 @@ class Cell;
 %template (Call_by_rvalue) Call<int (&&) ()>;
 %template (Call_by_lvalue) Call<int (&) ()>;
 %template (Call_silent)    Call<int (int) && noexcept>;
+
+%template (Third_int)      listed::Third<int>;
+%template (Holder_int)     listed::Holder<int>;

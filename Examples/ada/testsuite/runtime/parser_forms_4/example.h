@@ -300,4 +300,44 @@ namespace converting {
   inline int points_to_one  ()  { return Points<int>::value; }
 }
 
+
+/* A using declaration with several names (C++17), of functions, of a variable, of operators, of types and of literals. */
+
+namespace listed {
+  struct First  { int one (int a) { return a + 1; }  int shared (int a) { return a; }  int kept;  operator int () { return 7; }
+                  First () : kept (3) {} };
+  struct Second { int two (int a) { return a + 2; }  int shared (const char *t) { return t [0]; }  int operator() (int a) { return a * 5; } };
+
+  template <class T> struct Third { typedef T kind;  T three (T a) { return a * 3; }  T four (T a) { return a * 4; } };
+
+  class Both : private First, private Second {
+  public:
+    using First::one, Second::two;
+    using First::shared, Second::shared;
+    using First::kept, First::operator int,     // The list goes on on the next line.
+          Second::operator();
+    int own (int a) { return one (a) * two (a); }
+  };
+
+  template <class T> struct Holder : private Third<T> {
+    using Third<T>::three, Third<T>::four, typename Third<T>::kind;
+    kind twelve (kind a) { return three (four (a)); }
+  };
+
+  enum tone { low = 3, high = 8 };
+  struct Spot { int x; };
+  typedef short brief;
+  inline int reach (int a)        { return a * 10; }
+  inline int reach (int a, int b) { return a * b; }
+}
+
+using listed::Spot, listed::tone, listed::low, listed::high;
+using listed::brief, ::listed::reach;
+
+inline int   moved_by  (Spot s, int by)   { return s.x + by; }
+inline tone  other_one (tone t = high)    { return t == low ? high : low; }
+inline brief cut_to    (brief b)          { return b; }
+inline int   reached   ()                 { return reach (4) + reach (2, 3); }
+
+
 inline int after_them_all () { return 99; }

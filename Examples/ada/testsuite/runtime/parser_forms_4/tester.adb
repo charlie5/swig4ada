@@ -31,6 +31,9 @@ with
      parser_forms_4.SharedFD,
      parser_forms_4.Container,
      parser_forms_4.Maker,
+     parser_forms_4.Both,
+     parser_forms_4.Holder_int,
+     parser_forms_4.Spot,
 
      containers_4,
 
@@ -239,6 +242,31 @@ begin
    check (held_in (cell_of (1)) = 20,                                                     "a handle which the interface file declares as a class");
 
    check (moves_an_int = 1   and points_to_one = 1,                                       "a conversion operator which is called within the arguments of a template");
+
+   using_Declarations_of_several_Names :
+   declare
+      use type interfaces.C.short;
+
+      the_Both   : constant Both      .Item               := Both      .construct;
+      the_Holder : constant Holder_int.Item               := Holder_int.construct;
+      a_Text     :          interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("A");
+   begin
+      check (Both.one         (the_Both, 1) = 2   and Both.two (the_Both, 1) = 3,          "a using declaration of several names: two functions");
+      check (Both.shared      (the_Both, 4) = 4   and Both.shared (the_Both, a_Text) = 65, "two of one name, of two bases");
+      check (Both.to_Number   (the_Both)    = 7,                                           "a conversion operator within the list");
+      check (Both.called_with (the_Both, 3) = 15,                                          "an operator at its end");
+      check (Both.own         (the_Both, 2) = 12,                                          "and what uses them");
+      check (Holder_int.three (the_Holder, 2) = 6   and Holder_int.four (the_Holder, 2) = 8, "the functions which an instance of a template has so");
+      check (Holder_int.twelve (the_Holder, 2) = 24,                                       "and the type beside them");
+      check (moved_by ((x => 5), 2) = 7,                                                   "a structure of a namespace");
+      check (other_one = low   and other_one (low) = high,                                 "an enumeration and its literals");
+      check (cut_to (12) = 12,                                                             "a typedef");
+      check (reached = 46   and reach (4) = 40   and reach (2, 3) = 6,                     "and the overloads of a function");
+
+      interfaces.C.Strings.free (a_Text);
+   end using_Declarations_of_several_Names;
+
+
    check (after_them_all = 99,                                                            "what follows them all is bound");
    Checks.finish;
 end Tester;
