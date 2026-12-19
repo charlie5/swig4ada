@@ -136,3 +136,12 @@ The sweep of 3,392 headers finds none worse, and three which are read whole and 
 - The bracket is taken back where it is put back into the text (`Scanner_takes_back_a_bracket`). The `;` or the brace which ends a declaration clears the count, so a class which declares such an operator was read rightly before.
 - The type which such a `decltype` gives is not worked out, as before, with the core's warning 344. Where it decides between two instances of a template, the choice is the compiler's, and not the tool's.
 - Checked by the last block of `runtime/parser_forms_4`, in a partial specialisation and in a value. The sweep of 3,392 headers of `/usr/include` gives the same for each: none of them has the form.
+
+## 10. A using declaration with several names
+
+`using A::f, B::g;`, of C++17, was a syntax error, which stopped the header, in upstream too (and in its 4.6.0). It was found on 2026-12-20, by the trials of the front end's fourth list.
+
+- Upstream has five rules for a using declaration of a name: a name, a conversion operator, a pack, and a name or a pack after `typename`. Each is now the rule of one name (`using_declarator` of `parser.y`), and a declaration is a list of them. Each name may have its own `typename` and its own `...`.
+- Each name makes a node of its own, as each declarator of `int a, b;` does, and is entered in the table of symbols as it is read, so one may name what another ahead of it brings in. What follows the parser sees as many declarations, and the binding is, byte for byte, that of the names declared one by one.
+- G++ 16 takes a `typename` for the names after it in the list too, and refuses a function there. A header which it compiles has such a name last.
+- Checked by a block of `runtime/parser_forms_4`: two functions, two of one name, two operators, the functions and the type of a template, and a structure, an enumeration, its literals, a typedef and the overloads of a function from a namespace. The sweep of 3,392 headers of `/usr/include` gives the same for each, as none which it reads has the form. Three of TensorFlow's have it (`mav.h`, `fft1d_impl.h` and `fftnd_impl.h` of its `ducc`), and are read to the end.
