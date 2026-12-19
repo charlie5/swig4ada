@@ -125,5 +125,12 @@ begin
       check (Reader.later = 9 and Later.later = 5,               "which has its own value");
    end default_Arguments;
 
+
+   Constants_of_two_Namespaces :
+   begin
+      check (near_one_LIMIT_OF = 1 and far_one_LIMIT_OF = 2,   "two constants of one name are told apart by their namespaces");
+      check (SAME_IN_BOTH = 7,                                 "and two which have one value are one");
+   end Constants_of_two_Namespaces;
+
    finish;
 end Tester;

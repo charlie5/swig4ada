@@ -164,3 +164,33 @@ namespace paint { inline double half_of () { return 0.5; } }
 
 
 inline int after_them_all () { return twice_it (20) + thrice_it (1); }
+
+
+/* An argument of a template which is a function of a type that the tool is not shown: the word in its brackets is no name. */
+
+#ifndef SWIG
+struct hidden_t { int n; };
+#endif
+
+template <class F> struct Caller { int called; };
+
+inline int asked_of (Caller<int (hidden_t)> *c) { return c->called; }
+
+
+/* A base class which is a specialisation that no '%template' names: an error, which failed the run, until 2026-12-20. */
+
+template <class T> struct Trait_of;
+template <> struct Trait_of<int> { int held; };
+
+struct Of_a_trait : Trait_of<int> { int own; };
+
+
+/* A '>>' within the brackets of a 'decltype' closes no arguments of a template, also where '::type' follows. */
+
+template <class T> T&& a_value_of ();
+template <class T> struct make_a_void { typedef void type; };
+template <class T, class U, class R = void> struct has_a_shift { static const bool value = false; };
+template <class T, class U> struct has_a_shift<T, U, typename make_a_void<decltype (a_value_of<T> () >> a_value_of<U> ())>::type>
+{ static const bool value = true; };
+
+inline int after_the_shift (int n)   { return n + (has_a_shift<int, int>::value ? 1 : 0); }

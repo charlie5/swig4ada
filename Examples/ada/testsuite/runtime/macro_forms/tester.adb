@@ -99,6 +99,19 @@ begin
    end Strings_of_Arguments;
 
 
+   Sizes_of_Expressions :
+   begin
+      check (SIZE_OF_TABLE  = size_as_compiled (0),                  "the size of a variable, with no brackets");
+      check (ROWS_OF_TABLE  = size_as_compiled (1),                  "the elements of an array, by the size of the first");
+      check (SIZE_OF_LONG   = size_as_compiled (2),                  "the size of a number");
+      check (SIZE_OF_SIZE   = size_as_compiled (3),                  "that of a size");
+      check (SIZE_OF_TEXT   = size_as_compiled (4),                  "and that of a text");
+      check (SIZES_OF_INT   = size_as_compiled (5),                  "a size among names");
+      check (SIZE_OF_POINTS = size_as_compiled (6),                  "the elements of an array of structures, which the wrapper gives");
+      check (SIZES_OF_POINT = size_as_compiled (7),                  "as it does the size of one among names");
+   end Sizes_of_Expressions;
+
+
    check (after_the_macros = 99,                                     "what follows them all is bound");
    Checks.finish;
 end Tester;

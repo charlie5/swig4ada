@@ -7,4 +7,7 @@
 #include "example.h"
 %}
 
+%rename (to_tint)  operator paint_box::Tint;
+%rename (to_level) operator int;
+
 %include "example.h"

@@ -1,5 +1,7 @@
 with
      inherited.Binding,
+     inherited.Toned,
+     inherited.Tint,
      inherited.Measure,
      inherited.Graded,
      inherited.Weighed,
@@ -265,6 +267,15 @@ begin
       check (Marked.sum (the_Marked'Access) = 1 + 70 + 300,         "and set as itself");
       Marked.destruct_0 (the_Marked);
    end A_member_whose_name_is_a_macro;
+
+
+   Conversions_which_are_brought_in :
+   declare
+      the_Toned : aliased inherited.Toned.item;
+   begin
+      check (inherited.Toned.to_level (the_Toned)       = 4,          "a conversion operator which a using declaration brings in");
+      check (inherited.Toned.to_tint  (the_Toned).level = 3,          "and one to a type with a scope");
+   end Conversions_which_are_brought_in;
 
    finish;
 end Tester;

@@ -361,3 +361,20 @@ public:
 };
 
 #define mark_lead   mark_follow
+
+
+/* Conversion operators which a using declaration brings in, one to a type with a scope. */
+
+namespace paint_box { struct Tint { int level; }; }
+
+struct Mixer
+{
+   operator paint_box::Tint () const   { paint_box::Tint t = {3};   return t; }
+   operator int             () const   { return 4; }
+};
+
+struct Toned : private Mixer
+{
+   using Mixer::operator paint_box::Tint;
+   using Mixer::operator int;
+};

@@ -2711,5 +2711,19 @@ begin
    end null_Pointers_of_the_Header;
 
 
+   Structure_with_no_Tag :
+   declare
+      the_Pointer : aliased c_library.no_tag_ptr := c_library.Binding.make_no_tag (3, 4);
+   begin
+      check (c_library.Binding.sum_no_tag (the_Pointer) = 7,         "a pointer to a structure with no tag is taken and given as an address");
+      check (c_library.Binding.sum_through (the_Pointer'unchecked_Access) = 7,
+                                                                     "and so is a pointer to one");
+   end Structure_with_no_Tag;
+
+
+   check (c_library.SIZE_OF_A_LONG = 8 and c_library.SIZE_OF_A_TEXT = 4,
+                                                                     "a macro which is the size of a number, or of a text");
+   check (c_library.LENGTH_OF_BOTH = 8,                              "and of two texts side by side, which C makes one");
+
    finish;
 end Tester;

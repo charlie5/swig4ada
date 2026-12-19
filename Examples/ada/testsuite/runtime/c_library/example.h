@@ -2297,3 +2297,18 @@ static const late_text_t   no_late_label   = 0;
 static const int *const    no_late_number  = (const int *) 0;
 
 static int is_no_name (const char *name)            { return name == 0; }
+
+
+/* A structure with no tag which a typedef names by a pointer alone: Ada has its address. And sizes of what is no type. */
+
+typedef struct { int left;   int right; } *no_tag_ptr, **no_tag_ptr_ptr;
+
+static no_tag_ptr make_no_tag (int left, int right)   { static __typeof__ (*(no_tag_ptr) 0) it;   it.left = left;   it.right = right;   return &it; }
+static int        sum_no_tag  (no_tag_ptr p)          { return p->left + p->right; }
+static int        sum_through (no_tag_ptr_ptr p)      { return (*p)->left + (*p)->right; }
+
+#define SIZE_OF_A_LONG   sizeof (1L)
+#define SIZE_OF_A_TEXT   sizeof "abc"
+#define NAMED_LEFT       "sec."
+#define NAMED_RIGHT      "b\x41\101\n"
+#define LENGTH_OF_BOTH   (sizeof (NAMED_LEFT NAMED_RIGHT) - 1)

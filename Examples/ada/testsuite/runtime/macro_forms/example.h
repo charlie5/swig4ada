@@ -168,3 +168,27 @@ inline int compared_with (const char *text)
 {
   return !__builtin_strcmp (text, QUOTED_CONSTANT) ? 1 : !__builtin_strcmp (text, HEADER_CONSTANT) ? 2 : 0;
 }
+
+
+/* Macros which are the size of an expression, of a name with no brackets, or of a text, and one among names. */
+
+struct Sized_point { int x, y; };
+
+inline short         size_table  [3][5] = {};
+inline Sized_point   size_points [4]    = {};
+enum { SIZE_COUNT = 3 };
+
+#define SIZE_OF_TABLE     sizeof size_table
+#define ROWS_OF_TABLE     (sizeof (size_table) / sizeof (size_table [0]))
+#define SIZE_OF_LONG      sizeof (1L)
+#define SIZE_OF_SIZE      sizeof (sizeof (int))
+#define SIZE_OF_TEXT      sizeof "abc"
+#define SIZES_OF_INT      (SIZE_COUNT * sizeof (int))
+#define SIZE_OF_POINTS    (sizeof size_points / sizeof (size_points [0]))
+#define SIZES_OF_POINT    (SIZE_COUNT * sizeof (struct Sized_point))
+
+inline unsigned long size_as_compiled (int which)
+{
+   const unsigned long sizes [] = {SIZE_OF_TABLE, ROWS_OF_TABLE, SIZE_OF_LONG, SIZE_OF_SIZE, SIZE_OF_TEXT, SIZES_OF_INT, SIZE_OF_POINTS, SIZES_OF_POINT};
+   return sizes [which];
+}

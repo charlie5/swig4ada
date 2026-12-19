@@ -12,7 +12,11 @@ example.h:1688: Warning 863: Unable to evaluate the array dimension '(64-sizeof(
 example.h:1688: Warning 862: The length of the member 'pad' of class 'fa_padded' is not worked out, so the layout of the class is not followed.
 example.h:1689: Warning 863: Unable to evaluate the array dimension '(64-sizeof(struct fa_head))' of 'fa_pad_t', whose length is taken to be unknown.
 example.h:1690: Warning 862: The length of the member 'pad' of class 'fa_typed' is not worked out, so the layout of the class is not followed.
+example.h:2264: Warning 861: Unable to bind the structure which the typedef 'nt_pointer' points to, as it has no name: the typedef is an address, and no member is reached.
+example.h:2265: Warning 861: Unable to bind the structure which the typedef 'nt_nested' points to, as it has no name: the typedef is an address, and no member is reached.
 example.h:2286: Warning 861: Unable to bind the variable 'a_late_name', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
+example.h:2304: Warning 861: Unable to bind the structure which the typedef 'no_tag_ptr' points to, as it has no name: the typedef is an address, and no member is reached.
+example.h:2304: Warning 861: Unable to bind the structure which the typedef 'no_tag_ptr_ptr' points to, as it has no name: the typedef is an address, and no member is reached.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
 example.i:104: Warning 861: Unable to bind the constant 'LATE_NAME', as its value (a_late_name) is not one which Ada can state.
@@ -28,8 +32,6 @@ example.h:1257: Warning 861: Unable to bind the type '__int128', which is not kn
 example.h:1575: Warning 861: Unable to bind the type 'ek_pointer_t', which leads to an enumeration whose size is not known.
 example.h:1576: Warning 861: Unable to bind the type 'ek_step_t', which leads to an enumeration whose size is not known.
 example.h:1144: Warning 861: Unable to bind the type 'hidden_part', which is not known.
-example.h:2268: Warning 861: Unable to bind the type 'nt_nested', which is not known.
-example.h:2267: Warning 861: Unable to bind the type 'nt_pointer', which is not known.
 example.h:905: Warning 861: Unable to bind the type 'unsigned __int128', which is not known.
 example.h:164: Warning 861: Unable to bind the type 'va_list', which is not known.
 example.h:1257: Warning 861: Unable to bind the type 'broad_t', which is not known.
@@ -38,8 +40,6 @@ example.h:1573: Warning 861: Unable to bind the variable 'ek_place', as its type
 example.h:1572: Warning 861: Unable to bind the variable 'ek_row', as it is of an enumeration whose size is not known.
 example.h:1571: Warning 861: Unable to bind the variable 'ek_typed_now', as it is of an enumeration whose size is not known.
 example.h:1570: Warning 861: Unable to bind the variable 'ek_current', as it is of an enumeration whose size is not known.
-example.h:2268: Warning 861: Unable to bind the function 'nt_after', as the type 'nt_nested' of its parameter 'which' is not known.
-example.h:2267: Warning 861: Unable to bind the function 'nt_last', as the type 'nt_pointer' of its parameter 'which' is not known.
 example.h:1586: Warning 861: Unable to bind the function 'ek_ask', as the type 'p.f(void).ek_opened' of its parameter 'give' leads to an enumeration whose size is not known.
 example.h:1585: Warning 861: Unable to bind the function 'ek_walk', as the type 'ek_step_t' of its parameter 'step' leads to an enumeration whose size is not known.
 example.h:1584: Warning 861: Unable to bind the function 'ek_by_typed', as the type 'ek_pointer_t' of its parameter 'where' leads to an enumeration whose size is not known.

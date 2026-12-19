@@ -398,3 +398,16 @@ template <auto const N> struct Fixed_at { int value () const { return N; } };
 inline auto const the_doubler = [] (auto const& a) { return a * 2; };
 
 inline int after_the_autos () { return the_doubler (21); }
+
+
+/* A pointer to a function which returns by value a class that is declared alone is an address: a structure which holds one has its
+   layout, and a function takes and returns one. */
+
+class Sealed_result;
+typedef Sealed_result (*sealed_maker_t) (int);
+
+struct Makers { int before;   sealed_maker_t make;   sealed_maker_t makers [2];   int after; };
+
+inline int            is_no_maker (sealed_maker_t m)      { return m == 0; }
+inline sealed_maker_t no_maker    ()                      { return 0; }
+inline int            after_the_makers (const Makers *m)  { return m->after; }

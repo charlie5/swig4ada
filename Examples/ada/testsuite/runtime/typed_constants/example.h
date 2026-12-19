@@ -892,3 +892,16 @@ enum Of_null { null_eight = sizeof (null_text), null_next };
 
 inline bool   is_a_null_text     (const char* t)    { return t == nullptr; }
 inline int    null_as_compiled   (int which)        { return which == 0 ? null_which : which == 1 ? null_size : which == 2 ? (int) null_eight : (int) null_next; }
+
+
+/* Constant pointers whose value is neither null nor a text: each has it from the wrapper. */
+
+inline int                 a_spot       = 7;
+static void* const         no_such_place = (void*) -1;
+static const char          spoken []    = "abc";
+static const char* const   spoken_too   = spoken;
+static int* const          at_the_spot  = &a_spot;
+static const char* const   in_braces    {nullptr};
+namespace gloom { static int* const spot_too = &a_spot + 1;   typedef int* spot_ptr;   static const spot_ptr by_typedef = &a_spot; }
+
+inline int which_spot (const int* p)   { return p == &a_spot ? 1 : p == &a_spot + 1 ? 2 : 0; }

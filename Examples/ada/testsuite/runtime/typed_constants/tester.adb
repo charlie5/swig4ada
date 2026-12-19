@@ -21,7 +21,7 @@ with
 
      swig.pointers,
      interfaces.C.Strings,
-     System,
+     System.storage_Elements,
 
      Checks;
 
@@ -807,6 +807,22 @@ begin
       check (Of_null'Enum_Rep (null_eight) = null_as_compiled (2) and Of_null'Enum_Rep (null_next) = null_as_compiled (3),
                                                                             "and so are the literals of an enumeration");
    end null_Pointers_of_the_Header;
+
+
+   Pointers_which_the_Wrapper_gives :
+   declare
+      package C_Strings renames interfaces.C.Strings;
+      last_Place : constant system.Address := system.storage_Elements.to_Address (system.storage_Elements.Integer_Address'Last);
+      use type system.Address,
+               C_Strings.chars_ptr;
+   begin
+      check (at_the_spot.all = 7 and which_spot (at_the_spot) = 1,          "a constant pointer of the header to a variable");
+      check (which_spot (spot_too) = 2,                                     "one of a namespace, whose value is an expression");
+      check (which_spot (by_typedef) = 1,                                   "and one of a typedef");
+      check (String'(C_Strings.Value (spoken_too)) = "abc",                          "one to the characters of another constant");
+      check (in_braces = C_Strings.Null_Ptr,                                "one which is null within braces");
+      check (no_such_place = last_Place,                                    "and an address which is a number");
+   end Pointers_which_the_Wrapper_gives;
 
    finish;
 end Tester;

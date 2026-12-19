@@ -1,0 +1,4 @@
+/* A list which is included with another macro each time: it has no guard. */
+
+NAMED (APPLE, 3)
+NAMED (PEAR,  5)

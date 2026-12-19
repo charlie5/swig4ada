@@ -15,6 +15,9 @@ with
      templates.Tail_none,
      templates.Tail_of_two,
      templates.Row_none,
+     templates.Pool_of_8,
+     templates.Reader_of,
+     templates.Held_apart_int,
      templates.Shelf_with_int,
      templates.whole_ref,
      templates.Pointers,
@@ -180,6 +183,27 @@ begin
       check (Shelf_with_int.put (the_Shelf, four'unchecked_Access) = 8 and the_Shelf.held = 8,
                                                              "and so is one of a template");
    end Constants_of_a_Reference;
+
+   Lengths_which_a_Member_gives :
+   declare
+      the_Pool   : aliased Pool_of_8.item;
+      the_Reader : aliased Reader_of.item;
+   begin
+      check (    the_Pool.more'Length = 4
+             and the_Pool.ends'Length = 9,                   "an array is of the length which an enumerator or a constant of its instance gives");
+      check (Pool_of_8.item'Object_Size / 8 = size_of_a_pool,   "so that the record is of the size of the class");
+
+      the_Reader.closed := 5;
+      check (closed_of (the_Reader'unchecked_Access) = 5,    "and so is one whose length a private constant gives");
+   end Lengths_which_a_Member_gives;
+
+
+   Definition_by_a_Specialisation :
+   begin
+      check (Held_apart_int.first.all = 1,                   "a reference which a specialisation defines is there");
+      Held_apart_int.first.all := 6;
+      check (held_now = 6,                                   "and is what C++ has");
+   end Definition_by_a_Specialisation;
 
    finish;
 end Tester;

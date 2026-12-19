@@ -172,5 +172,9 @@ begin
 
 
    check (after_them_all = 43,                                                                "what follows them all is bound");
+
+
+   check (after_the_shift (3) = 4,                           "what follows a '>>' within a 'decltype' is bound");
+
    Checks.finish;
 end Tester;

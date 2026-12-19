@@ -10,3 +10,5 @@
 %}
 
 %include "example.h"
+
+%template (kept_string) kept_text<std::string>;

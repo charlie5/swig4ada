@@ -84,3 +84,8 @@ typedef ::std::string     outer_text_t;
 inline ::std::string      outer_greet   (const ::std::string& name)    { return "hello " + name + ", from the outermost scope"; }
 inline outer_text_t       outer_shout   (const outer_text_t& text)     { return text + "!"; }
 inline int                outer_length  (::std::string text)           { return (int) text.size (); }
+
+
+/* An instance of a variable whose symbol is not made: it is left out, with a warning. */
+
+template <class T> T kept_text = T ();

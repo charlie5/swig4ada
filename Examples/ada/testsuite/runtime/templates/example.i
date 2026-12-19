@@ -39,3 +39,6 @@
 %template (Row_none)      Row_of<>;
 
 %template (Shelf_with_int) Shelf_with<int>;
+
+%template (Pool_of_8)      Pool_of<8>;
+%template (Held_apart_int) Held_apart<int>;

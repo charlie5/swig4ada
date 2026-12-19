@@ -38,6 +38,7 @@ with
      parser_forms_4.Holder_int,
      parser_forms_4.Spot,
      parser_forms_4.Gauge,
+     parser_forms_4.Makers,
      parser_forms_4.Two_of_them,
 
      containers_4,
@@ -315,5 +316,18 @@ begin
 
 
    check (after_them_all = 99,                                                            "what follows them all is bound");
+
+
+   Makers_of_what_is_declared_alone :
+   declare
+      use type system.Address;
+      the_Makers : aliased parser_forms_4.Makers.Item;
+   begin
+      the_Makers.after := 9;
+      check (after_the_makers (the_Makers'unchecked_Access) = 9,   "a structure with a pointer to a function which returns such a class has its layout");
+      check (no_maker = system.null_Address and is_no_maker (no_maker) = 1,
+                                                                   "and the pointer is taken and returned as an address");
+   end Makers_of_what_is_declared_alone;
+
    Checks.finish;
 end Tester;

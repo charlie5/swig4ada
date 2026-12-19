@@ -122,3 +122,41 @@ typedef int &whole_ref;
 template <class T> struct Shelf_with { typedef T &reference;   T held;   int put (const reference x) { held = x;   return int (held); } };
 
 inline int doubled_at (const whole_ref n)   { n *= 2;   return n; }
+
+
+/* Lengths which a member of an instance gives, or a constant which is private. */
+
+template <int N> struct Pool_of
+{
+   char               item [N];
+   enum { count = N / 2 };
+   int                more [count];
+   static const int   last = N + 1;
+   short              ends [last];
+};
+
+inline int size_of_a_pool ()   { return (int) sizeof (Pool_of<8>); }
+
+class Reader_of
+{
+public:
+   int                      opened;
+private:
+   typedef long long        offset_t;
+   static const offset_t    buffer_size = 128;
+   char                     buffer [buffer_size];
+public:
+   int                      closed;
+};
+
+inline int closed_of (const Reader_of *r)   { return r->closed; }
+
+
+/* A static member which is a reference, and which a specialisation alone defines. */
+
+template <class T> struct Held_apart { static T& first; };
+
+inline int the_held = 1;
+template <> inline int& Held_apart<int>::first = the_held;
+
+inline int held_now ()   { return Held_apart<int>::first; }

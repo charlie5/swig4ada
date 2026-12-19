@@ -5,6 +5,7 @@ example.h:203: Warning 863: Unable to evaluate the value 'bit_of('e')' of the en
 example.h:359: Warning 861: Unable to bind the variable 'the_reader', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
 example.h:359: Warning 861: Unable to bind the variable 'the_other', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
 example.h:239: Warning 861: Unable to bind the type 'alone::sp<(alone::info)>', which is not known.
+example.h:407: Warning 861: Unable to bind the function pointer type 'sealed_maker_t', as its result type 'Sealed_result' is not defined in the interface, so its size is not known: it is an address.
 example.h:228: Warning 861: Unable to bind the function 'dup' of class 'SharedFD', as its result type 'UniqueFD' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:229: Warning 861: Unable to bind the function 'open' of class 'SharedFD', as its result type 'UniqueFD' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:230: Warning 861: Unable to bind the function 'here' of class 'SharedFD', as its result type 'Named_here' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
