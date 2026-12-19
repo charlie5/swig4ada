@@ -1091,6 +1091,21 @@ is
 
 
 
+   function own_Storage_of (the_Node : in Node_Pointer) return String
+   --
+   --  The storage which a declaration has of itself ('extern', 'static constexpr', or none).
+   --
+   --  The core says of whatever stands in the braces of an 'extern "C"' that it is "externc", as it does of what is
+   --  declared 'extern "C"' by itself. The second is 'extern', and the braces make nothing so: a constant within them
+   --  has no symbol in C++, where it is not 'extern' itself. The parser keeps what the declaration has ("ada:storage").
+   --  (Until 2026-12-19 it did not: 'extern "C" { const int sizes [2] = {1, 2}; }' was imported by its name, which no
+   --  object has, with nothing said.)
+   --
+   is (if get_Attribute (the_Node, "ada:storage") /= null then Attribute (the_Node, "ada:storage")
+                                                          else Attribute (the_Node, "storage"));
+
+
+
    function is_an_Array_of_Constants (the_swig_Type : in SwigType_Pointer;
                                       the_Node      : in Node_Pointer) return Boolean
    --
@@ -1120,7 +1135,7 @@ is
          return False;
       end if;
 
-      if ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0
+      if ada.Strings.fixed.Index (own_Storage_of (the_Node), "constexpr") /= 0
       then
          return True;
       end if;
@@ -1132,6 +1147,35 @@ is
 
       return SwigType_isConst (Pad) /= 0;
    end is_an_Array_of_Constants;
+
+
+
+   function is_Volatile (the_swig_Type : in SwigType_Pointer) return Boolean
+   --
+   --  An object which is volatile, or an array of such, as it is written or through a typedef ('const volatile int
+   --  ticks [2] = {1, 2};'). A constant of C++ which is volatile has a symbol, as 'const' alone gives an object
+   --  internal linkage.
+   --
+   is
+      use type C.int;
+
+      Pad    : constant SwigType_Pointer := SwigType_typedef_resolve_all (the_swig_Type);     -- A copy.
+      Unused :          String_Pointer with Unreferenced;
+   begin
+      while        SwigType_isArray     (Pad) /= 0
+           or else SwigType_isQualifier (Pad) /= 0
+      loop
+         if         SwigType_isQualifier (Pad) /= 0
+           and then ada.Strings.fixed.Index (+DOH_Pointer (SwigType_parm (Pad)), "volatile") /= 0
+         then
+            return True;
+         end if;
+
+         Unused := String_Pointer (SwigType_pop (Pad));
+      end loop;
+
+      return False;
+   end is_Volatile;
 
 
 
@@ -1161,17 +1205,18 @@ is
       is_Pointer    : constant Boolean :=  SwigType_isPointer (the_swig_Type) /= 0;
 
       full_Name     : constant String  :=  Attribute (the_Node, "name");                           -- With its namespaces.
+      Storage       : constant String  :=  own_Storage_of (the_Node);
       is_Constant   : constant Boolean :=          SwigType_isConst (the_swig_Type) /= 0
-                                           or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0;
+                                           or else ada.Strings.fixed.Index (Storage, "constexpr") /= 0;
       value_Text    : constant String  :=  Attribute (the_Node, "value");
       type_Text     : constant String  := +DOH_Pointer (the_swig_Type);
-      Storage       : constant String  :=  Attribute (the_Node, "storage");
 
       is_constant_Array : constant Boolean := is_an_Array_of_Constants (the_swig_Type, the_Node);
 
       has_no_Symbol : constant Boolean :=         ada.Strings.fixed.Index (Storage, "static") /= 0
                                           or else (         Self.in_cpp_Mode
                                                    and then (is_Constant or is_constant_Array)
+                                                   and then not is_Volatile (the_swig_Type)
                                                    and then ada.Strings.fixed.Index (Storage, "extern") = 0);
 
       --  A constant of C++17 which is 'inline' and not 'static' has a symbol after all ('inline const point origin = {0,
@@ -1561,7 +1606,7 @@ is
            and then not has_a_Value
            and then not has_it_from_the_Wrapper
            and then (not has_no_Symbol or else is_inline_Constant)
-           and then (        ada.Strings.fixed.Index (Storage, "extern") = 0
+           and then (        ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "extern") = 0
                      or else is_Inline)
          then
             declare

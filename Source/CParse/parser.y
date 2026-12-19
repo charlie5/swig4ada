@@ -4541,6 +4541,12 @@ c_declaration   : c_decl {
 		    appendChild($$,n);
 		    while (n) {
 		      String *s = Getattr(n, "storage");
+		      /* swig4ada: the storage which the declaration itself has, or none, is kept for the Ada module, as what
+		         replaces it says neither whether it is 'extern' nor 'constexpr': a constant which is not 'extern' has no
+		         symbol in C++ ('extern "C" { const int sizes [2] = {1, 2}; }'), which the braces do not change. */
+		      String *own = s ? Copy(s) : NewStringEmpty();
+		      Setattr(n, "ada:storage", own);
+		      Delete(own);
 		      if (s) {
 			if (Strstr(s, "thread_local")) {
 			  Insert(s,0,"externc ");
