@@ -16,6 +16,8 @@ with
      constants.Iv_point,
      constants.Iv_counter,
      constants.Xc_point,
+     constants.Ca_point,
+     constants.Ca_holder,
      constants.Pointers,
 
      Seers,
@@ -969,6 +971,30 @@ begin
                                                                       "and so are a variable, and a constant which is 'extern ""C""' with no braces");
       check (xc_item (11, 0) = 10 and xc_item (11, 1) = 11,           "and a structure, which is left out, is one of the header alone");
    end constants_in_the_Braces_of_an_extern_C;
+
+   variables_which_are_auto :
+   declare
+      use type constants.Ca_tint;
+   begin
+      check (ca_limit = 5 and ca_limit = ca_item (0) and ca_ratio = 2.5 and ca_item (1) = 25,
+                                                                      "a number which is 'const auto', or 'auto const', has its value");
+      check (    String'(interfaces.C.Strings.Value (ca_name)) = "auto"
+             and ca_item (3) = interfaces.C.char'Pos (ca_letter),     "and so have a text, and a character which is 'constexpr' too");
+      check (ca_shade = constants.ca_blue and ca_item (4) = 1,                  "and a literal of an enumeration");
+      check (ca_next = 6 and ca_next = ca_item (5) and ca_depth = 11 and ca_depth = ca_item (6),
+                                                                      "and an expression, and one of a namespace");
+      check (    Ca_holder.ca_least = 1 and Ca_holder.ca_most = 10
+             and ca_item (7) = 110,                                   "and a static member");
+      check (    ca_near.x = 8 and ca_near.y = 9
+             and ca_first.all = 4 and ca_call (21) = 42,              "one which has the type of a structure, an array or a function is that, or a pointer to it");
+      ca_base := 70;
+      check (ca_seen.all = 70 and ca_item (9) = 70,                   "a reference is to what it names");
+      ca_second.all := 40;
+      ca_copy       := 50;
+      check (    ca_item (10) = 40 and ca_sizes (0) = 40
+             and ca_item (11) = 50,                                   "one which is 'auto' alone is a variable of its own type, and a copy of a constant is no constant");
+      check (ca_after = 12 and ca_after = ca_item (13),               "and what follows one whose type is not deduced is read");
+   end variables_which_are_auto;
 
    finish;
 end Tester;

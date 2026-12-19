@@ -1206,3 +1206,66 @@ inline int xc_item (int which, int at)
     default: return at == 0 ? xc_origin.x : xc_origin.y;
   }
 }
+
+
+/* A variable which is 'auto' with a qualifier beside it. (Until 2026-12-19 'const auto' was a syntax error to the parser,
+   which ended the reading of the header.) It has the type which C++ deduces, which for one that is named is not the type
+   of its declaration less the declarator: a pointer, an array and a function were each taken for an 'int' here, be the
+   'auto' alone, and a copy of a constant for a constant. */
+
+struct Ca_point { int x; int y; };
+enum   Ca_tint  { ca_red, ca_blue };
+
+int         ca_sizes [3] = {4, 5, 6};
+int         ca_base      = 7;
+Ca_point    ca_corner    = {8, 9};
+inline int  ca_twice (int i)   { return 2 * i; }
+
+const auto           ca_limit  = 5;
+auto const           ca_ratio  = 2.5;
+static const auto    ca_name   = "auto";
+constexpr const auto ca_letter = 'c';
+const auto           ca_shade  = ca_blue;
+const auto           ca_next   = ca_limit + 1;
+namespace ca_space { const auto ca_depth = 11; }
+
+struct Ca_holder
+{
+  static const     auto ca_least = 1;
+  static constexpr auto ca_most  = 10;
+};
+
+inline const auto    ca_near   = ca_corner;          /* These have symbols. */
+inline const auto    ca_first  = ca_sizes;
+inline const auto    ca_call   = ca_twice;
+const auto&          ca_seen   = ca_base;
+auto                 ca_second = ca_sizes;           /* These are 'auto' alone, */
+auto                 ca_copy   = ca_limit;           /* and this is a variable. */
+
+const auto           ca_called = ca_twice (6);       /* Whose type is not deduced, so that it is left out, */
+const auto*          ca_where  = &ca_base;           /* as this is, */
+const auto           ca_lambda = [] (int i) { return i + 1; };
+inline const auto&   ca_give ()   { return ca_base; }
+
+const int            ca_after  = 12;                 /* What follows them is read. */
+
+inline int ca_item (int which)
+{
+  switch (which)
+  {
+    case 0:  return ca_limit;
+    case 1:  return (int) (ca_ratio * 10);
+    case 2:  return ca_name [3];
+    case 3:  return ca_letter;
+    case 4:  return ca_shade;
+    case 5:  return ca_next;
+    case 6:  return ca_space::ca_depth;
+    case 7:  return Ca_holder::ca_least * 100 + Ca_holder::ca_most;
+    case 8:  return ca_near.x * 100 + ca_near.y;
+    case 9:  return ca_seen;
+    case 10: return *ca_second;
+    case 11: return ca_copy;
+    case 12: return ca_called + *ca_where + ca_lambda (1) + ca_give ();
+    default: return ca_after;
+  }
+}

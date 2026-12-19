@@ -878,6 +878,9 @@ The braces of an <tt>extern "C"</tt> make no difference to a constant: one withi
 its value, or is left out, as it is outside them.
 A variable which is <tt>extern "C"</tt> is imported by its name alone, whatever namespace it
 is in.
+A variable which is <tt>auto</tt>, with <tt>const</tt> beside it or not, has the type which C++
+deduces from a literal, an expression of numbers, or the name of a variable, a function or a
+value of an enumeration (<tt>const auto size = 5;</tt>); any other is left out with a warning.
 An array of such constants, of one dimension, is a constant array where each of its
 elements is worked out, whether its elements are constant as written, through a
 <tt>typedef</tt> of the element or of the array
