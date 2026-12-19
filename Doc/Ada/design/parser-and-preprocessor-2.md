@@ -108,3 +108,35 @@ What is left is not the tool's, or is as it was decided: an `#error`, a name or 
 - **A class which a type names by its keyword ahead of its declaration, in a namespace** (`struct heap_number *take (struct heap_number *);`, of CLN) is written with its scope (`whole_name_of_a_keyword_class` of `typepass.cxx`). One which nothing shown declares keeps its name, as it may be of a header which is not shown: `const struct iovec *iov` of `namespace snappy` is the `iovec` of `<sys/uio.h>`. (For a day it was taken for `snappy::iovec`, which the case `snappy` found.)
 
 Checked by `runtime/parser_forms_6`, and the forms of C by `c_library`.
+
+## 23. What was left of the survey, and how long a run takes
+
+2026-12-20. The faults which section 22 had left in `known-faults-2.md`, as far as they could be mended by a few lines each.
+
+### What the core reads
+
+- **The size of what an operator makes of a name** (`char room [sizeof *rows [0]];`, `sizeof !first`, `sizeof *(p)`) was a syntax error, in upstream too, and ended the reading of the header; a macro with one was dropped, with nothing said. The scanner reads the operators with the name (`swig4ada_size_of_a_name`), and the preprocessor with the operand (`ends_a_size`, `sizes_in_brackets`). One with a number behind the operator (`sizeof -1L`) is refused, as it was.
+- **What is selected of an operand in brackets** (`char a [sizeof (table) [0]];`, `sizeof (rows [0]).deep`) was a syntax error outside a macro. `swig4ada_add_what_it_selects` reads it, once the grammar has read the brackets.
+- **`[sizeof table [0]]`**: the scanner has `]]` for one token, of C++11's attributes, and `Scanner_skip_balanced` splits it, but had both brackets in its text, in upstream too: the size was `sizeof(table[0]])`, and so was not worked out.
+- **An expression of names with the size of a name** (`#define ROOM (COUNT * sizeof table)`) was dropped: the size has its brackets before the expression is looked at.
+- **A text with the word `sizeof` in it** (`#define USAGE "give sizeof buffer"`) was changed: it had brackets put into it, `"give sizeof (buffer)"`. (For a day; `sizes_in_brackets` was new in section 22.) What is in quotes is passed over.
+- **The qualifier of a member function which returns a reference to a pointer to a function** (`int (*const& get () const) (int);`) was a syntax error, in upstream too. The header is read; the function is left out with warning 861, as a reference to such a pointer is a type which is not bound.
+- **The size of a pointer in an argument of a template** (`Num<sizeof (T *)>`) is worked out: the evaluator knows it by its star, whatever it points to, ahead of asking what that is.
+
+### What the wrapper had
+
+- **A macro with no arguments which has the name of a structure, a union or an enumeration** (`#define sox_encodings_info (sox_get_encodings_info ())`, beside `struct sox_encodings_info`, of SoX): the wrapper named the type, and had what the macro gives. `put_aside_the_Macros_of_the_Tags` of `top` writes an `#undef` of each ahead of the functions of the wrapper, where the type is of a header and those functions have its name. (A module which imports the header and has no function that takes the type must have what a module of nothing has: `./check_imports` found that.) One whose value is a name alone stays (`swig4ada_is_a_macro_of_no_name`), as it may be what renames the type (`#define stat stat64`), and compiles.
+- **A function which is overloaded for an array and for a pointer to its elements** (`set (const mpz_t &)` beside `set (mpz_srcptr)`, of libqalculate): a call with the array is ambiguous to C++, and the wrapper did not compile. The function which takes the array is left out with warning 861, as any is of which C++ cannot tell a call (`is_called_as_Another`; `as_Pointer` of the argument); a pointer is taken by the other alone. Where the array is not constant and the pointer is to a constant, C++ takes the array for the better, and both are bound.
+
+### How long a run takes
+
+What a run writes is the same, byte for byte, in each of the 1,920 runs of upstream's cases as C and as C++ which were compared.
+
+- **A long chain of aliases in a class which is no template** (`using B0 = W<A0>;  using A1 = B0::type;  ...`) took twice as long for each pair: 74 seconds for twenty-one, and 0.2 now. The lookup of a name in a scope (`symbol_scope_lookup`) marks the scopes on its way, and a lookup which was cut short by such a mark was done again for each way to it; and `Swig_symbol_typedef_reduce` and `symbol_template_qualify` worked the same name out again within one question. They keep what they found until the outermost question is answered, with what was noted on the way (`keep_answer`), and nothing longer, as the symbols change while the parser runs.
+- **A name which is no typedef** was sought through every scope each time: `SwigType_typedef_resolve` keeps that too (`no_typedef_cache`), beside the typedefs which it keeps.
+- **The hash of a string** (`String_hash` of DOH) was of its first 50 characters, so that the instances of one template of Boost's MPL, whose names begin alike for thousands, were all in one place of each table. A longer string has its last 50 and its length in the hash too. One of up to 50 has the hash which it had, so the order of the tables is as it was for those.
+- **The module** asked the core for each name of a class as often as it met it (`resolved_Name` of the class handler, which keeps the answer in `resolved_Names`), compared each typedef with each type (`find_the_Classes_of_the_Typedefs` of `top`), and each name of a package with every other (`is_the_Name_of_another` of the source generator, which has them in a set).
+
+A header of `boost/gil/extension/io/tiff`, with all that it includes, takes 25 seconds where it took 73. Of the 3,392 headers of the sweep, 3,391 give what they gave, and one more is read within its 90 seconds (`boost/mqtt5/ssl.hpp`).
+
+Checked by `runtime/parser_forms_6`, and the forms of C by `c_library`.

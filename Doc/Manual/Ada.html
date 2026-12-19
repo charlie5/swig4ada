@@ -873,7 +873,7 @@ point)</tt>, <tt>(sizeof (point_t) + 4)</tt>), has its value from the wrapper, a
 imported: <tt>SIZE_OF_POINT : aliased constant interfaces.c.unsigned_long;</tt>.
 It is of the type which C gives the expression, and is no static constant of Ada.
 The operand may be an expression, with brackets or without (<tt>#define ROWS (sizeof (table) /
-sizeof (table [0]))</tt>, <tt>sizeof buffer</tt>, <tt>sizeof "abc"</tt>): the size of a variable,
+sizeof (table [0]))</tt>, <tt>sizeof buffer</tt>, <tt>sizeof *rows [0]</tt>, <tt>sizeof "abc"</tt>): the size of a variable,
 of an element of an array, of a number and of a text is worked out.
 Such a macro is left out with a warning where it names the class by a name which is known
 within a scope alone (<tt>sizeof (Deep)</tt>, written within the namespace of
@@ -2460,6 +2460,9 @@ One whose call C++ would find ambiguous is left out, as the wrapper could not ma
 argument, and there is no <tt>f</tt> with none; and of <tt>g (int a)</tt> beside
 <tt>g (int a, int b = 0)</tt> the first is left out with warning 861, as no call in C++
 means it.
+So is one which takes an array by a reference, beside one which takes a pointer to its elements
+(<tt>set (const mpz_t &amp;z)</tt> and <tt>set (mpz_srcptr z)</tt>, of GMP): the second is
+bound, and takes the same address.
 Of a virtual function with a default argument, the function of all its arguments is the
 one which dispatches and may be overridden; the others call it.
 A virtual function which is not bound (one which the interface file ignores, say, an
