@@ -48,6 +48,18 @@ struct From_a_variable : decltype (the_base)      { int d; };
 struct From_a_call     : decltype (make_base ())  { int d;  From_a_call () { b = 3; d = 4; }  int sum () { return b + d; } };
 
 
+/* A '>>' which closes two templates, after a 'decltype' in their arguments. */
+
+inline int  a_number ()  { return 3; }
+
+template <typename T>                struct Truth  { static const bool value = true; };
+template <bool V>                    struct When   {};
+template <typename T, typename = void> struct Chosen { T first;  int which () { return 1; } };
+template <typename T>                struct Chosen<T, When<Truth<decltype (a_number ())>::value>>  { int which () { return 2; } };
+template <typename T>                struct Boxed  { T content; };
+inline int  content_of (Boxed<Boxed<decltype (a_number ())>> *box)  { return box ? box->content.content : -1; }
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

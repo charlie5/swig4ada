@@ -6,6 +6,9 @@ with
      parser_forms.Base,
      parser_forms.From_a_variable,
      parser_forms.From_a_call,
+     parser_forms.Chosen_int,
+     parser_forms.Boxed_int,
+     parser_forms.Boxed_twice,
 
      swig.Pointers,
      interfaces.C,
@@ -71,6 +74,20 @@ begin
       check (From_a_call.sum (Called.all) = 7,                                           "one whose base is not known is an object which C++ makes");
       From_a_call.delete (Called);
    end a_Base_of_a_Decltype;
+
+
+   two_which_one_Token_closes :
+   declare
+      the_Chosen : Chosen_int.Item;
+      the_Twice  : Boxed_twice.Item;
+   begin
+      the_Chosen.first          := 5;
+      the_Twice.content.content := 6;
+
+      check (Chosen_int.which (the_Chosen) = 1   and the_Chosen.first = 5,               "a '>>' after a 'decltype' closes two templates");
+      check (Boxed_twice.Item'Size = Boxed_int.Item'Size and Boxed_twice.Item'Size = 32, "and so does that of their instances");
+      check (a_number = 3,                                                               "and what is declared between them is bound");
+   end two_which_one_Token_closes;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

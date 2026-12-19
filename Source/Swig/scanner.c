@@ -1849,11 +1849,17 @@ int Scanner_skip_balanced(Scanner *s, int startchar, int endchar) {
  * Returns raw text between 2 braces, does not change scanner state in any way
  * ----------------------------------------------------------------------------- */
 
-String *Scanner_get_raw_text_balanced(Scanner *s, int startchar, int endchar) {
+String *Scanner_get_raw_text_balanced(Scanner *scanner, int startchar, int endchar) {
   String *result = NULL;
-  int old_line = s->line;
-  String *old_text = Copy(s->text);
-  long position = Tell(s->str);
+  int old_line = scanner->line;
+  long position = Tell(scanner->str);
+
+  /* swig4ada: another scanner reads ahead in the same text. Upstream's 4.5.1 read with this one, and left the count of the
+     '<' which are open as it was at the end, so that the '>>' in 'H<A<decltype (f ())>>' was then a shift (4.6.0 has
+     another scanner too). */
+  Scanner *s = NewScanner();
+  Scanner_push(s, scanner->str);
+  s->line = old_line;
 
   int num_levels = 1;
   int starttok = 0;
@@ -1902,10 +1908,8 @@ String *Scanner_get_raw_text_balanced(Scanner *s, int startchar, int endchar) {
   }
 
   /* Reset the scanner state. */
-  Seek(s->str, position, SEEK_SET);
-  Delete(s->text);
-  s->text = old_text;
-  s->line = old_line;
+  DelScanner(s);
+  Seek(scanner->str, position, SEEK_SET);
 
   return result;
 }

@@ -12,3 +12,6 @@ Base  make_base () { Base b = { 5 };  return b; }
 %include "example.h"
 
 %template (Held_member)   Member_of<Held, int>;
+%template (Chosen_int)    Chosen<int>;
+%template (Boxed_int)     Boxed<int>;
+%template (Boxed_twice)   Boxed<Boxed<int>>;
