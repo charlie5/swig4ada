@@ -878,6 +878,9 @@ elements is worked out, whether its elements are constant as written, through a
 <tt>Sizes : aliased constant swig.int_Array (0 .. 2) := (1, 2, 3);</tt>, an array of no length
 taking the length of its value, and <tt>const char Name[8] = "FIX.a.a";</tt> is an array of its
 characters and the nul which ends the string.
+One of a typedef of an array of no length takes its length so too: of
+<tt>typedef int nums_t [];</tt>, <tt>const nums_t Sizes = {1, 2, 3};</tt> is
+<tt>Sizes : aliased constant nums_t (0 .. 2) := (1, 2, 3);</tt>.
 The elements may be numbers, characters, truth values or literals of an enumeration
 (<tt>const Hue Hues[2] = {green, blue};</tt> is
 <tt>(Hue'Enum_Val (5), Hue'Enum_Val (6))</tt>), and an element which the value does not

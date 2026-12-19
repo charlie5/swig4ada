@@ -2145,3 +2145,66 @@ static enum fw_tone fw_tone_next (fw_tone_t tone, fw_tone_at kept)             {
 static int          fw_early_sum (const struct fw_early *e)                    { return (int) *e->shade * 10 + (int) *e->tone; }
 static fw_tone_t    fw_turned    (fw_turn_t turn, fw_tone_t tone)              { const fw_tone_t by = FW_HIGH;   return turn (tone, &by); }
 static int          fw_all_sum   (const struct fw_all *a)                      { return (int) a->shade + 10 * (int) a->same + 100 * (int) a->shades [2] + (int) a->tone + (int) *a->tone_at + a->after; }
+
+
+/* A constant of a typedef of an array of no length takes the length of its value, as one which is written as the array
+   itself does. (Until 2026-12-19 each was left out, with warning 861.) */
+typedef int             nl_nums_t [];
+typedef nl_nums_t       nl_again_t;
+typedef const nl_nums_t nl_fixed_t;
+typedef char            nl_text_t [];
+typedef unsigned char   nl_bytes_t [];
+typedef double          nl_reals_t [];
+typedef int             nl_rows_t [][3];
+typedef int             nl_three_t [3];
+typedef nl_three_t      nl_threes_t [];
+enum nl_hue { NL_RED = 1, NL_BLUE = 5 };
+typedef enum nl_hue     nl_hues_t [];
+
+static const nl_nums_t   nl_nums   = {1, -2, 3};
+static const nl_nums_t   nl_one    = {9};
+static const nl_again_t  nl_again  = {4, 5};
+static nl_fixed_t        nl_fixed  = {6, 7, 8, 9};
+static const nl_text_t   nl_text   = "hello";
+static const nl_text_t   nl_blank  = "";
+static const nl_bytes_t  nl_bytes  = {0xff, 'a'};
+static const nl_reals_t  nl_reals  = {1.5, -2.25};
+static const nl_rows_t   nl_rows   = {{1, 2, 3}, {4}};
+static const nl_threes_t nl_threes = {{5, 6, 7}, {8}, {9, 10}};
+static const nl_hues_t   nl_hues   = {NL_BLUE, NL_RED, NL_BLUE};
+
+static int nl_count (int which)     /* The elements of each. */
+{
+  switch (which)
+  {
+    case 0:  return (int) (sizeof (nl_nums)   / sizeof (int));
+    case 1:  return (int) (sizeof (nl_one)    / sizeof (int));
+    case 2:  return (int) (sizeof (nl_again)  / sizeof (int));
+    case 3:  return (int) (sizeof (nl_fixed)  / sizeof (int));
+    case 4:  return (int)  sizeof (nl_text);
+    case 5:  return (int)  sizeof (nl_blank);
+    case 6:  return (int)  sizeof (nl_bytes);
+    case 7:  return (int) (sizeof (nl_reals)  / sizeof (double));
+    case 8:  return (int) (sizeof (nl_rows)   / sizeof (int));
+    case 9:  return (int) (sizeof (nl_threes) / sizeof (int));
+    default: return (int) (sizeof (nl_hues)   / sizeof (enum nl_hue));
+  }
+}
+
+static double nl_item (int which, int at)     /* An element of one, the rows of those of two dimensions one after another. */
+{
+  switch (which)
+  {
+    case 0:  return nl_nums  [at];
+    case 1:  return nl_one   [at];
+    case 2:  return nl_again [at];
+    case 3:  return nl_fixed [at];
+    case 4:  return nl_text  [at];
+    case 5:  return nl_blank [at];
+    case 6:  return nl_bytes [at];
+    case 7:  return nl_reals [at];
+    case 8:  return nl_rows   [at / 3] [at % 3];
+    case 9:  return nl_threes [at / 3] [at % 3];
+    default: return nl_hues  [at];
+  }
+}

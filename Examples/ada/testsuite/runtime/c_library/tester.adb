@@ -2575,5 +2575,53 @@ begin
                                                                      "and what Ada sets of each, C follows");
    end Enumerations_which_are_named_ahead;
 
+
+   --  A constant of a typedef of an array of no length, held against what C has of it.
+   --
+   Constants_of_Arrays_of_no_Length :
+   declare
+      use type interfaces.C.int,
+               interfaces.C.double,
+               interfaces.C.size_t,
+               c_library.nl_hue;
+
+      subtype int    is interfaces.C.int;
+      subtype double is interfaces.C.double;
+   begin
+      check (    c_library.nl_nums'Length = nl_count (0)
+             and (for all i in c_library.nl_nums'Range => double (c_library.nl_nums (i)) = nl_item (0, int (i))),
+                                                                     "a constant of a typedef of an array of no length has the length and the values of its value");
+      check (c_library.nl_one'Length = nl_count (1) and c_library.nl_one (0) = 9,
+                                                                     "and so has one of a single element");
+      check (    c_library.nl_again'Length = nl_count (2)
+             and c_library.nl_fixed'Length = nl_count (3)
+             and (for all i in c_library.nl_again'Range => double (c_library.nl_again (i)) = nl_item (2, int (i)))
+             and (for all i in c_library.nl_fixed'Range => double (c_library.nl_fixed (i)) = nl_item (3, int (i))),
+                                                                     "and one of a second typedef, and of one which is constant itself");
+      check (    c_library.nl_text 'Length = nl_count (4)
+             and c_library.nl_blank'Length = nl_count (5)
+             and (for all i in c_library.nl_text 'Range => double (interfaces.C.char'Pos (c_library.nl_text  (i))) = nl_item (4, int (i)))
+             and (for all i in c_library.nl_blank'Range => double (interfaces.C.char'Pos (c_library.nl_blank (i))) = nl_item (5, int (i))),
+                                                                     "a text has its characters and its nul, and an empty one its nul");
+      check (    c_library.nl_bytes'Length = nl_count (6)
+             and c_library.nl_reals'Length = nl_count (7)
+             and (for all i in c_library.nl_bytes'Range => double (c_library.nl_bytes (i)) = nl_item (6, int (i)))
+             and (for all i in c_library.nl_reals'Range =>         c_library.nl_reals (i)  = nl_item (7, int (i))),
+                                                                     "and so have bytes and real numbers");
+      check (    c_library.nl_rows'Length (1) * c_library.nl_rows'Length (2) = nl_count (8)
+             and (for all i in c_library.nl_rows'Range (1)
+                  => (for all j in c_library.nl_rows'Range (2)
+                      => double (c_library.nl_rows (i, j)) = nl_item (8, int (i * 3 + j)))),
+                                                                     "one of two dimensions takes the first from its value");
+      check (    c_library.nl_threes'Length * 3 = nl_count (9)
+             and (for all i in c_library.nl_threes'Range
+                  => (for all j in c_library.nl_threes (i)'Range
+                      => double (c_library.nl_threes (i) (j)) = nl_item (9, int (i * 3 + j)))),
+                                                                     "and so does one whose elements are arrays of a typedef");
+      check (    c_library.nl_hues'Length = nl_count (10)
+             and (for all i in c_library.nl_hues'Range => double (c_library.nl_hue'Enum_Rep (c_library.nl_hues (i))) = nl_item (10, int (i)))
+             and c_library.nl_hues (1) = c_library.NL_RED,           "and one of an enumeration");
+   end Constants_of_Arrays_of_no_Length;
+
    finish;
 end Tester;

@@ -1000,3 +1000,58 @@ inline int commas_as_the_compiler_has (int which)
   static const int the_values [] = { A_COMMA_GIVES_WHAT_FOLLOWS, A_COMMA_WITH_NO_BRACKETS };
   return the_values [which];
 }
+
+
+/* A constant of a typedef of an array of no length takes the length of its value, as one which is written as the array
+   itself does. (Until 2026-12-19 each was left out, with warning 861, and the member of a class was imported, with no
+   bounds which are known.) */
+
+typedef int Nl_nums [];
+using       Nl_reals = double [];
+
+const Nl_nums            nl_plain  = {1, 2, 3};
+constexpr Nl_nums        nl_steps  = {4, 5};
+inline constexpr Nl_nums nl_inline = {6};
+const Nl_reals           nl_halves  = {1.5, 2.5, -3.5};
+
+namespace nl_deep
+{
+  typedef short Nums [];
+  const Nums nl_shorts = {-9, 10};
+}
+
+class Nl_holder
+{
+public:
+  typedef int Own [];
+  static constexpr Own     table = {1, 2, 3, 4};
+  static constexpr Nl_nums other = {7, 8};
+};
+
+inline int nl_count (int which)
+{
+  switch (which)
+  {
+    case 0:  return (int) (sizeof (nl_plain)           / sizeof (int));
+    case 1:  return (int) (sizeof (nl_steps)           / sizeof (int));
+    case 2:  return (int) (sizeof (nl_inline)          / sizeof (int));
+    case 3:  return (int) (sizeof (nl_halves)          / sizeof (double));
+    case 4:  return (int) (sizeof (nl_deep::nl_shorts) / sizeof (short));
+    case 5:  return (int) (sizeof (Nl_holder::table)   / sizeof (int));
+    default: return (int) (sizeof (Nl_holder::other)   / sizeof (int));
+  }
+}
+
+inline double nl_item (int which, int at)
+{
+  switch (which)
+  {
+    case 0:  return nl_plain           [at];
+    case 1:  return nl_steps           [at];
+    case 2:  return nl_inline          [at];
+    case 3:  return nl_halves          [at];
+    case 4:  return nl_deep::nl_shorts [at];
+    case 5:  return Nl_holder::table   [at];
+    default: return Nl_holder::other   [at];
+  }
+}

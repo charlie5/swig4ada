@@ -11,6 +11,7 @@ with
      constants.Far_seer,
      constants.Tagless_holder,
      constants.Octave_holder,
+     constants.Nl_holder,
      constants.Pointers,
 
      Seers,
@@ -858,6 +859,31 @@ begin
       check (A_COMMA_WITH_NO_BRACKETS = 0 and A_COMMA_WITH_NO_BRACKETS = commas_as_the_compiler_has (1),
                                                                       "and so does one with no brackets");
    end commas_of_the_Preprocessor;
+
+   constants_of_Arrays_of_no_Length :
+   begin
+      --  A constant of a typedef of an array of no length, held against what C++ has of it. (Until 2026-12-19 each was
+      --  left out, and the member of a class was imported with no bounds which are known.)
+      --
+      check (    nl_plain 'Length = nl_count (0)
+             and nl_steps 'Length = nl_count (1)
+             and nl_inline'Length = nl_count (2)
+             and (for all i in nl_plain 'Range => double (nl_plain  (i)) = nl_item (0, int (i)))
+             and (for all i in nl_steps 'Range => double (nl_steps  (i)) = nl_item (1, int (i)))
+             and (for all i in nl_inline'Range => double (nl_inline (i)) = nl_item (2, int (i))),
+                                                                      "a constant of a typedef of an array of no length takes the length of its value, be it 'const' or 'constexpr'");
+      check (    nl_halves'Length = nl_count (3)
+             and (for all i in nl_halves'Range => nl_halves (i) = nl_item (3, int (i))),
+                                                                      "and so does one of an alias");
+      check (    nl_shorts'Length = nl_count (4)
+             and (for all i in nl_shorts'Range => double (nl_shorts (i)) = nl_item (4, int (i))),
+                                                                      "and one of a namespace");
+      check (    Nl_holder.table'Length = nl_count (5)
+             and Nl_holder.other'Length = nl_count (6)
+             and (for all i in Nl_holder.table'Range => double (Nl_holder.table (i)) = nl_item (5, int (i)))
+             and (for all i in Nl_holder.other'Range => double (Nl_holder.other (i)) = nl_item (6, int (i))),
+                                                                      "and a constant member of a class, of a typedef of its own or of another");
+   end constants_of_Arrays_of_no_Length;
 
    finish;
 end Tester;
