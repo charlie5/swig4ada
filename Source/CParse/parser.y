@@ -1100,6 +1100,37 @@ static char *swig4ada_name_in_brackets(char *id, SwigType *type, ParmList *parms
   return same ? Swig_copy_string(Char(taken)) : 0;
 }
 
+/* swig4ada: the types which the typemaps are for, as they are written. The table of the typemaps is filled once the parsing is done. */
+static Hash *swig4ada_types_of_typemaps = 0;
+
+static void swig4ada_note_a_typemap_for(const SwigType *type) {
+  if (!swig4ada_types_of_typemaps)
+    swig4ada_types_of_typemaps = NewHash();
+  SetFlag(swig4ada_types_of_typemaps, type);
+}
+
+/* swig4ada: a parameter whose name is in brackets, with no parameters of its own after it ('int f (int (a));', 'const char *(text)'),
+   which the grammar reads as a function which takes an 'a'. C takes the word for a type where it is the name of one, and for the
+   name of the parameter otherwise, so it is asked what the name is: one which the symbols have as a type, or which a typemap is for
+   ('size_t'), is left as it is. Upstream leaves each, and the function was not bound, or its wrapper did not compile. */
+static void swig4ada_name_a_parameter_in_brackets(SwigType *type, char **id, ParmList *parms) {
+  SwigType *taken;
+  SwigType *alone;
+  char *name;
+
+  if (*id || !type || !parms || !SwigType_isfunction(type))
+    return;
+  taken = Getattr(parms, "type");
+  alone = NewStringEmpty();
+  SwigType_add_function(alone, parms);
+  name = swig4ada_name_in_brackets(0, alone, parms);
+  if (name && Strncmp(type, alone, Len(alone)) == 0 && !(swig4ada_kind_of(name) & SWIG4ADA_TYPE) && !(swig4ada_types_of_typemaps && GetFlag(swig4ada_types_of_typemaps, taken))) {
+    Delslice(type, 0, Len(alone));
+    *id = name;
+  }
+  Delete(alone);
+}
+
 /* swig4ada: a qualifier beside the definition of a class or an enumeration, which upstream's grammar has no place
    for: ahead of the keyword ('typedef const struct _field { ... } field_t;', of S-Lang, and 'static const struct {
    ... } table [] = { ... };'), or after the closing brace ('typedef struct _g { ... } const g_t;'). Each was a syntax
@@ -3101,6 +3132,46 @@ static int declarator_qualifiers_are_own(SwigType *type) {
 
 /* swig4ada: the type of a declarator with the qualifiers after it put where they belong. Those which are not the declared
    function's are none of the declaration's: it is not refused for being 'static', and is for no rvalue alone. */
+/* What is left of the further declarators of a declaration once those are taken out which define what is declared elsewhere ('b' of
+   'int S::a = 1, S::b = 2;'), as the grammar takes out the first. Upstream keeps them, and warns that 'S::b' is no identifier. */
+static Node *swig4ada_less_definitions(Node *tail) {
+  Node *kept = 0, *last = 0, *next;
+  for (; tail; tail = next) {
+    String *name = Getattr(tail, "name");
+    String *prefix = name ? Swig_scopename_prefix(name) : 0;
+    next = nextSibling(tail);
+    if (prefix && !(Namespaceprefix && Equal(prefix, Namespaceprefix)) && !(Classprefix && Equal(prefix, Classprefix))) {
+      Delete(prefix);
+      continue;
+    }
+    if (prefix) {
+      String *alone = Swig_scopename_last(name);
+      Setattr(tail, "name", alone);
+      Delete(alone);
+      Delete(prefix);
+    }
+    set_previousSibling(tail, last);
+    if (last)
+      set_nextSibling(last, tail);
+    else
+      kept = tail;
+    last = tail;
+    set_nextSibling(tail, 0);
+  }
+  return kept;
+}
+
+/* The 'noexcept' of a typedef of a pointer to a member function is a part of its type, as C++17 has it ('typedef int (C::*M) () const
+   noexcept;'): the wrapper did not compile for a function which takes one. One of a pointer to a plain function is left out, as it is
+   of no use to a wrapper, which converts the pointer. */
+static void swig4ada_typedef_is_noexcept(const String *storage, SwigType *type, const String *nexcept, SwigType **qualifier) {
+  if (storage && Equal(storage, "typedef") && type && SwigType_ismemberpointer(type) && nexcept && Equal(nexcept, "true")) {
+    if (!*qualifier)
+      *qualifier = NewStringEmpty();
+    swig4ada_add_noexcept(*qualifier);
+  }
+}
+
 static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualifier, SwigType **refqualifier) {
   SwigType *qualified = *qualifier ? add_qualifier_to_declarator(type, *qualifier) : type;
   if (!declarator_qualifiers_are_own(type))
@@ -4718,6 +4789,7 @@ tm_list_builder: typemap_parm {
 
 typemap_parm   : type plain_declarator {
                   Parm *parm;
+		  swig4ada_note_a_typemap_for($type);     /* swig4ada */
 		  SwigType_push($type,$plain_declarator.type);
 		  $$ = new_node("typemapitem");
 		  parm = NewParmWithoutFileLineInfo($type,$plain_declarator.id);
@@ -5168,6 +5240,7 @@ c_declaration   : c_decl {
 c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      String *decl = $declarator.type;
               $$ = new_node("cdecl");
+	      swig4ada_typedef_is_noexcept($storage_class, $declarator.type, $cpp_const.nexcept, &$cpp_const.qualifier);     /* swig4ada */
 	      decl = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
 	      Setattr($$,"type",$type);
@@ -5227,6 +5300,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      swig4ada_note_definitions($$);     /* swig4ada */
 	      swig4ada_note_definitions($c_decl_tail);
 
+	      $c_decl_tail = swig4ada_less_definitions($c_decl_tail);     /* swig4ada */
 	      if ($declarator.id) {
 		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */
 		String *p = Swig_scopename_prefix($declarator.id);
@@ -7935,6 +8009,7 @@ rawparms	: parm { $$ = $parm; }
 		;
 
 parm_no_dox	: rawtype parameter_declarator {
+		   swig4ada_name_a_parameter_in_brackets($parameter_declarator.type, &$parameter_declarator.id, $parameter_declarator.parms);
                    collapse_references($rawtype,$parameter_declarator.type);
                    SwigType_push($rawtype,$parameter_declarator.type);
 		   $$ = NewParmWithoutFileLineInfo($rawtype,$parameter_declarator.id);
