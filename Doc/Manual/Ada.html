@@ -876,6 +876,8 @@ So is a constant which is <tt>inline</tt> and whose value is not worked out
 is neither <tt>inline</tt> nor <tt>extern</tt> has not.
 The braces of an <tt>extern "C"</tt> make no difference to a constant: one within them has
 its value, or is left out, as it is outside them.
+A variable which is <tt>extern "C"</tt> is imported by its name alone, whatever namespace it
+is in.
 An array of such constants, of one dimension, is a constant array where each of its
 elements is worked out, whether its elements are constant as written, through a
 <tt>typedef</tt> of the element or of the array

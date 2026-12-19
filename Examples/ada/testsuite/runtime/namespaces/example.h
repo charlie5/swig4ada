@@ -276,3 +276,57 @@ int linked::Dial::plain_marks = 22;
 extern "C" { double linked_ratio __asm__ ("linked_ratio_as_linked") = 4.5; }
 
 inline double  linked_ratio_as_compiled ()   { return linked_ratio; }
+
+
+/* A variable which is 'extern "C"' has its name alone for its symbol, whatever namespace it is in, and whether the braces
+   stand in the namespace or the namespace in the braces. (Until 2026-12-19 each was imported by the symbol which C++ would
+   make of its name, which no object has, with no warning: a program which used one did not link.) */
+
+namespace plain_c
+{
+  struct Xl_point { int x; int y; };
+
+  extern "C"
+  {
+    int                   xl_count = 1;
+    Xl_point              xl_both  = {2, 3};
+    extern const Xl_point xl_far;
+    inline const Xl_point xl_near  = {4, 5};
+    extern "C++" { int    xl_back  = 6; }          /* Which has the symbol of C++ again. */
+  }
+
+  extern "C" int xl_alone;
+  int            xl_mangled = 7;
+}
+
+int plain_c::xl_alone = 8;
+extern "C" { const plain_c::Xl_point plain_c::xl_far = {9, 10}; }
+
+extern "C"
+{
+  namespace within_c
+  {
+    int xl_inner = 11;
+    namespace deeper { int xl_deep = 12; }
+    struct Xl_dial { static int xl_marks; };       /* A member of a class has the symbol of C++. */
+  }
+}
+
+int within_c::Xl_dial::xl_marks = 13;
+
+inline int xl_item (int which)
+{
+  switch (which)
+  {
+    case 0:  return plain_c::xl_count;
+    case 1:  return 100 * plain_c::xl_both.x + plain_c::xl_both.y;
+    case 2:  return 100 * plain_c::xl_far.x  + plain_c::xl_far.y;
+    case 3:  return 100 * plain_c::xl_near.x + plain_c::xl_near.y;
+    case 4:  return plain_c::xl_back;
+    case 5:  return plain_c::xl_alone;
+    case 6:  return plain_c::xl_mangled;
+    case 7:  return within_c::xl_inner;
+    case 8:  return within_c::deeper::xl_deep;
+    default: return within_c::Xl_dial::xl_marks;
+  }
+}

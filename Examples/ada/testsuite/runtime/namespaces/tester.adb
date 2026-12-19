@@ -21,6 +21,8 @@ with
      namespaces.Label,
      namespaces.Bay,
      namespaces.outer_size_t,
+     namespaces.Xl_point,
+     namespaces.Xl_dial,
      namespaces.Pointers,
 
      interfaces.C.Strings,
@@ -280,6 +282,35 @@ begin
       check (linked_ratio = 4.5 and linked_ratio_as_compiled = 4.5,
                                                                   "a variable of an 'extern ""C""' block with a label");
    end variables_with_a_Label;
+
+
+   --  A variable which is 'extern "C"' is imported by its name alone, whatever its namespace. (Until 2026-12-19 each was
+   --  imported by the symbol which C++ would make of its name, which no object has, and this tester did not link.)
+   --
+   variables_which_are_extern_C :
+   declare
+      function Sum (the_Point : in Xl_point.Item) return int is (100 * the_Point.x + the_Point.y);
+   begin
+      check (xl_count = 1 and Sum (xl_both) = 203,                "a variable of an 'extern ""C""' within a namespace is read");
+      check (    Sum (xl_far)  = 910 and Sum (xl_far)  = xl_item (2)
+             and Sum (xl_near) = 405 and Sum (xl_near) = xl_item (3),
+                                                                  "and so is a constant, which is declared there or is 'inline'");
+      check (xl_renamed = 8,                                      "and one which is 'extern ""C""' with no braces, by another name");
+      check (xl_inner = 11 and xl_deep = 12,                      "and one of a namespace within the braces, or of one within that");
+      check (xl_back = 6 and xl_mangled = 7 and Xl_dial.xl_marks = 13,
+                                                                  "what C++ gives a symbol of its own there, or beside it, is read by that");
+      xl_count         := 21;
+      xl_both.y        := 22;
+      xl_back          := 23;
+      xl_renamed       := 24;
+      xl_mangled       := 25;
+      xl_inner         := 26;
+      xl_deep          := 27;
+      Xl_dial.xl_marks := 28;
+      check (    xl_item (0) = 21 and xl_item (1) = 222 and xl_item (4) = 23 and xl_item (5) = 24
+             and xl_item (6) = 25 and xl_item (7) = 26  and xl_item (8) = 27 and xl_item (9) = 28,
+                                                                  "and C++ reads each as Ada has left it");
+   end variables_which_are_extern_C;
 
    finish;
 end Tester;
