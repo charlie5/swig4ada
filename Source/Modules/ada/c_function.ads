@@ -36,6 +36,7 @@ is
          is_Constructor    : Boolean := False;
          is_Destructor     : Boolean := False;
          returns_an_Access : Boolean := False;
+         result_has_a_Typemap : Boolean := False;     -- The interface file says by a 'ctype' typemap what the wrapper returns, of a class which is not defined.
 
          is_to_view_Conversion    : Boolean := False;
          is_to_pointer_Conversion : Boolean := False;

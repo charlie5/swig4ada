@@ -418,6 +418,11 @@ is
 
 
 begin
+   for Each of Self.declared_by_Keyword
+   loop
+      Each.a_Class_to_the_Compiler_is (True);     -- As its keyword says. No declaration of the interface has taken it out of these.
+   end loop;
+
    find_the_not_fully_known_Types;
 
    --  A member whose type is not known is left out, so that the class itself is still bound: its record then

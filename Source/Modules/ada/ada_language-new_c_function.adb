@@ -175,6 +175,11 @@ begin
 
          new_Function.returns_an_Access := return_by_Reference or return_by_Pointer;
 
+         if the_return_Type.is_declared_and_not_Defined
+         then
+            new_Function.result_has_a_Typemap := has_a_result_Typemap (Node_Pointer (the_Node));
+         end if;
+
          if    check_Attribute (the_Node, "access", "public")
          then
             new_Function.access_Mode := public_Access;

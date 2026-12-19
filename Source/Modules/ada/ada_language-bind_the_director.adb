@@ -560,6 +560,22 @@ is
          return;
       end if;
 
+      --  Nor does Ada override one which returns, by value, a class which is declared and not defined, and which the
+      --  interface file gives a typemap: the typemap says what the function of the wrapper gives Ada, and nothing says
+      --  how C++ is to be given an object.
+      --
+      if         the_Model.return_Type /= null
+        and then the_Model.return_Type.is_a_Class_to_the_Compiler
+      then
+         if the_Model.result_has_a_Typemap     -- One with no typemap is not bound, which a warning says.
+         then
+            c_Declarable.warn (the_Model, not_Bound,   "Unable to let Ada override the function '" & to_String (Name) & "' of class '"
+                                                     & to_String (the_c_Class.Name) & "', as it returns a class which is not defined in the interface.");
+         end if;
+
+         return;
+      end if;
+
       if by_Result
         and then not has_a_default_Constructor (without_leading_Qualifiers (Result))
       then

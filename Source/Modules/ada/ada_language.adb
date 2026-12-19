@@ -155,6 +155,16 @@ is
    function  returns_by_Parameter           (Self : access Item;   the_Node : in doh_Node) return Boolean;
    procedure check_as_what_Ada_takes        (Self : access Item;   the_Parameters : in ParmList_Pointer);
 
+   function is_of_a_Header (the_Node : in Node_Pointer) return Boolean;
+   --
+   --  Whether a declaration stands in a header, which the compiler reads as the tool does, and not in an interface file,
+   --  which the tool alone reads ('.i', '.swg' or '.swig').
+
+   function has_a_result_Typemap (the_Function : in Node_Pointer) return Boolean;
+   --
+   --  Whether the interface file says what the wrapper returns, by a 'ctype' typemap which is not that of 'ada.swg' for
+   --  any class.
+
    function is_declared_Virtual (the_Node : in Node_Pointer) return Boolean
    is (ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "virtual") /= 0);
    --
@@ -967,6 +977,49 @@ is
 
 
 
+   function is_of_a_Header (the_Node : in Node_Pointer) return Boolean
+   is
+      use ada.Strings,
+          ada.Strings.fixed;
+      use type DOH_Pointer;
+
+      the_File  : constant DOH_Pointer := DohGetfile (DOH_Pointer (the_Node));
+      File_Name : constant String      := (if the_File = null then "" else +the_File);
+      Dot       : constant Natural     := Index (File_Name, ".", Backward);
+   begin
+      return          File_Name /= ""
+             and then (if Dot = 0 then True
+                                  else File_Name (Dot .. File_Name'Last) not in ".i" | ".swg" | ".swig");
+   end is_of_a_Header;
+
+
+
+   function has_a_result_Typemap (the_Function : in Node_Pointer) return Boolean
+   --
+   --  It is sought for a function of the same type and name, so that nothing is attached to the function itself.
+   --
+   is
+      the_Trial : constant Node_Pointer := Node_Pointer (DohNewHash);
+      Unused    :          String_Pointer with Unreferenced;
+   begin
+      set_Attribute (doh_Node (the_Trial), "type", Attribute (the_Function, "type"));
+
+      if Attribute (the_Function, "name") /= ""
+      then
+         set_Attribute (doh_Node (the_Trial), "name", Attribute (the_Function, "name"));
+      end if;
+
+      DohSetfile (DOH_Pointer (the_Trial), DohGetfile (DOH_Pointer (the_Function)));     -- Which the core asks of a node whose
+      DohSetline (DOH_Pointer (the_Trial), DohGetline (DOH_Pointer (the_Function)));     -- typemap it is to report ('-debug-tmused').
+
+      Unused := Swig_typemap_lookup (const_String (-"ctype"), the_Trial, const_String (-""), null);
+
+      return          Attribute (the_Trial, "tmap:ctype")        /= ""
+             and then Attribute (the_Trial, "tmap:ctype:itself")  = "";
+   end has_a_result_Typemap;
+
+
+
    overriding
    function classForwardDeclaration (Self : access Item;
                                      N    : in     Node_Pointer) return C.int
@@ -1023,6 +1076,11 @@ is
             then
                Self.declared_by_Keyword.delete (Place);     -- It is declared here, and no longer by a keyword alone.
             end if;
+
+            if is_of_a_Header (the_Node)
+            then
+               Self.swig_type_Map_of_c_type.Element (+node_Type).ultimate_base_Type.a_Class_to_the_Compiler_is (True);
+            end if;
          end;
 
          unindent_Log;
@@ -1042,6 +1100,7 @@ is
             new_c_Class.bound_Name_is (+the_bound_Name);
          end if;
 
+         new_c_Class.a_Class_to_the_Compiler_is (is_of_a_Header (the_Node));
          Self.register (new_c_Class, node_Type);
       end if;
 
@@ -9863,6 +9922,17 @@ is
          begin
             if         Found /= null
               and then Found.size_is_not_Known
+            then
+               return True;
+            end if;
+
+            --  Nor one which returns, by value, a class which is declared and not defined, where the interface file has
+            --  a typemap by which the function of the wrapper gives what Ada takes. (One with no such typemap is not
+            --  bound, and its place is held: see 'is_Bindable' of the transformer.)
+            --
+            if         Found /= null
+              and then Found.is_a_Class_to_the_Compiler
+              and then has_a_result_Typemap (the_Node)
             then
                return True;
             end if;

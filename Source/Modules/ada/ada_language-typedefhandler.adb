@@ -139,6 +139,22 @@ is
       end;
    end points_to_a_Class_which_it_declares;
 
+   function names_a_Class_by_its_Keyword return Boolean
+   --
+   --  Whether a header has a typedef which names a class by its keyword ('typedef struct engine engine_t;'): the
+   --  compiler then has the class as one. A typedef of a name alone ('typedef TSL_Code TF_Code;', of tensorflow) may
+   --  be of anything, where the interface does not show what the name is, and so may one of an interface file, which
+   --  the compiler is not given (see 'is_a_Class_to_the_Compiler' of 'c_Type').
+   --
+   is
+      the_Class : doh_Item := doh_Copy (doh_Item (get_Attribute (the_Node, "type")));
+   begin
+      swigg.Utility.strip_all_Qualifiers (the_Class);
+
+      return          is_of_a_Header  (the_Node)
+             and then Self.keyword_of (String'(+the_Class)) /= "";
+   end names_a_Class_by_its_Keyword;
+
    function names_an_Enumeration_which_follows return Boolean
    --
    --  Whether the typedef names an enumeration, or a pointer to one, which the interface defines after it ('typedef enum
@@ -733,6 +749,7 @@ begin
                         if c_Type.Vectors.has_Element (Place)     -- A typedef of a class which a keyword declared ('typedef struct node node_t;',
                         then                                      -- after a type which names 'struct node'): it is declared by this now.
                            Self.declared_by_Keyword.delete (Place);
+                           the_base_Type.a_Class_to_the_Compiler_is (is_of_a_Header (the_Node));
                         end if;
 
                         name_as_Chosen (new_c_typeDef);
@@ -795,6 +812,7 @@ begin
                   begin
                      new_c_Class := c_Type.new_opaque_Struct (Namespace => Self.current_c_nameSpace,
                                                               Name      => the_type_Name);
+                     new_c_Class.a_Class_to_the_Compiler_is (names_a_Class_by_its_Keyword);
                      name_as_Chosen (new_c_Class);
                      Self.register (new_c_Class, the_doh_type_Name);
                      Self.prior_c_Declaration := new_c_Class.all'Access;
@@ -849,6 +867,7 @@ begin
                      else
                         new_c_Class := c_Type.new_opaque_Struct (Namespace => Self.current_c_nameSpace,
                                                                  Name      => +class_Name);
+                        new_c_Class.a_Class_to_the_Compiler_is (names_a_Class_by_its_Keyword);
                         Self.register (new_c_Class, doh_SwigType (the_doh_swigType));
 
                         --  An instance of a template which nothing has made so far ('using rectf = rectangle<double>;',

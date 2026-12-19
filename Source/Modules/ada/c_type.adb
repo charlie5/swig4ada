@@ -50,6 +50,7 @@ is
                                             defining_Module        => <>,
                                             array_Form             => null,
                                             unshown_Template       => None,
+                                            is_a_Class_to_the_Compiler => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
                                             length_is_not_Known    => False,
@@ -85,6 +86,7 @@ is
                                             defining_Module        => <>,
                                             array_Form             => null,
                                             unshown_Template       => None,
+                                            is_a_Class_to_the_Compiler => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
                                             length_is_not_Known    => False,
@@ -478,6 +480,24 @@ is
    begin
       return Self.ultimate_base_Type.c_type_Kind in opaque_Struct | incomplete_Class;
    end is_declared_and_not_Defined;
+
+
+
+   procedure a_Class_to_the_Compiler_is (Self : access Item;   Now : in Boolean)
+   is
+   begin
+      Self.my.is_a_Class_to_the_Compiler := Now;
+   end a_Class_to_the_Compiler_is;
+
+
+
+   function is_a_Class_to_the_Compiler (Self : access Item) return Boolean
+   is
+      the_Base : constant c_Type.view := Self.ultimate_base_Type;
+   begin
+      return          the_Base.c_type_Kind in opaque_Struct | incomplete_Class
+             and then the_Base.my.is_a_Class_to_the_Compiler;
+   end is_a_Class_to_the_Compiler;
 
 
 

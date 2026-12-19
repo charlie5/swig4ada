@@ -575,6 +575,31 @@ is
 
 
 
+      function returns_what_is_not_Defined (the_c_Function : in c_Function.view) return Boolean
+      --
+      --  Whether the function returns, as it is and not through a pointer, a class which the interface declares and does
+      --  not define, and which the compiler has as a class ('class UniqueFD;' of a header, and 'UniqueFD dup () const;').
+      --  The type of Ada for such a class is an address, and what C++ returns is the object, of a size which is not
+      --  known: in registers, or in storage which the caller gives, of which Ada gives none. Where C++ has no
+      --  definition either, the function of the wrapper does not compile.
+      --
+      --  One which the interface file gives a 'ctype' typemap is bound, as the typemap says what the function of the
+      --  wrapper returns, but for a virtual function which Ada calls through the vtable.
+      --
+      --  A class which an interface file alone declares may be a pointer in truth ('class LISP;', of cBound's festival),
+      --  and what returns one is bound ('known-faults.md').
+      --
+      is
+         use type c_Type.view;
+      begin
+         return          the_c_Function.return_Type /= null
+                and then the_c_Function.return_Type.is_a_Class_to_the_Compiler
+                and then (        the_c_Function.is_Virtual
+                          or else not the_c_Function.result_has_a_Typemap);
+      end returns_what_is_not_Defined;
+
+
+
       function why_not_Bindable (the_c_Function : in c_Function.view) return String
       --
       --  What a warning says of a function which cannot be bound.
@@ -585,6 +610,12 @@ is
       begin
          if the_Type = null
          then
+            if returns_what_is_not_Defined (the_c_Function)
+            then
+               return   "its result type '" & to_String (the_c_Function.return_Type.Name) & "' is not defined in the interface,"
+                      & " so its size is not known: it is passed by a pointer alone";
+            end if;
+
             if defined_Constant_of (the_c_Function) /= null
             then
                return   "its type '" & to_String (defined_Constant_of (the_c_Function).Name) & "' is defined constant and has no tag,"
@@ -620,6 +651,9 @@ is
       --
       --  Nor is one bound which takes or returns, as it is, an instance of a template that the interface does not make.
       --
+      --  Nor one which returns by value a class that is declared and not defined ('returns_what_is_not_Defined'). The
+      --  type of a function which does is bound, as it always was ('known-faults.md').
+      --
       --  Nor one which takes or returns by value a type with no tag that is defined constant, of which its wrapper
       --  function can declare no object ('defined_Constant_of'). The type of a function ('is_a_Type') has no wrapper
       --  function, and is bound.
@@ -633,7 +667,8 @@ is
          end if;
 
          if         not is_a_Type
-           and then defined_Constant_of (the_c_Function) /= null
+           and then (        defined_Constant_of (the_c_Function) /= null
+                     or else returns_what_is_not_Defined (the_c_Function))
          then
             return False;
          end if;

@@ -210,6 +210,13 @@ is
    --
    --  True for such a class, and for an array of them: an object of the type holds one.
 
+   procedure a_Class_to_the_Compiler_is  (Self : access Item;   Now : in Boolean);
+   function  is_a_Class_to_the_Compiler  (Self : access Item) return Boolean;
+   --
+   --  True for a class which is declared and not defined, as it is or through its typedefs, and which the compiler reads
+   --  as a class too: a header declares it, or a type names it by its keyword. One which an interface file alone declares
+   --  ('class LISP;') may be a pointer in truth, or a number, as the compiler is not given that file.
+
    type an_unshown_Template is (None, Instance, Type_of_an_Instance);
 
    procedure unshown_Template_is         (Self : access Item;   Now : in an_unshown_Template);
@@ -611,6 +618,7 @@ private
          array_Form        :        c_Type.view;
          pointer_Form      :        c_Type.view;
          unshown_Template  :        an_unshown_Template := None;
+         is_a_Class_to_the_Compiler : Boolean := False;      -- Of a class which is declared and not defined (see the function).
          is_defined_Constant :      Boolean    := False;
          alignment_is_not_Known :   Boolean    := False;     -- A typedef states one which is not worked out.
          length_is_not_Known    :   Boolean    := False;     -- An array type of which a dimension is not worked out.

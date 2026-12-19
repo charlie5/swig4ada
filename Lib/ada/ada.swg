@@ -239,7 +239,11 @@
 
 // non primitive types
 
-%typemap (ctype)               SWIGTYPE                   "$c_classname"
+//  The attribute 'itself' says that the wrapper returns the object, so that a result of a class which is declared and
+//  not defined cannot be bound: a typemap of the interface file for such a class, which has no such attribute, says how
+//  the wrapper returns it, and the function is bound ('has_a_result_Typemap' of the module).
+//
+%typemap (ctype, itself="1")   SWIGTYPE                   "$c_classname"
 
 %typemap (ctype)               SWIGTYPE []                "void *"
 
