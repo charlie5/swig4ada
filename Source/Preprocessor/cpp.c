@@ -1008,6 +1008,13 @@ another_star:
     c = Getc(s);
   }
 unterm:
+  if (ismacro && c_macro_level > 0) {
+    /* swig4ada: within the expansion of a macro: what follows that macro may hold the rest of the call ('#define OPEN f (', 'OPEN 3)'),
+       which is then made there ('call_the_macro_at_the_end'). */
+    (void)Seek(s, pos, SEEK_SET);
+    Delete(args);
+    return 0;
+  }
   if (ismacro)
     Swig_error(Getfile(args), Getline(args), "Unterminated call invoking macro '%s'\n", macro_name);
   else
@@ -1192,6 +1199,43 @@ static String *fill_marks(String *s, List *inserted) {
 static void take_the_marks_off(String *s) {
   if (s && strchr(Char(s), NOT_A_MACRO))
     Replaceall(s, "\020", "");
+}
+
+/* swig4ada: the argument of a macro which '##' joins to another word, in the place of 'place' (where it stands among the marks of
+   '##'). The word which is made is a new one, as C has it, and is a macro where one has its name, whether or not what it is made of
+   may be one: the mark is taken off the first word of the argument where that is joined, and off the last where that is. (Boost's
+   'BOOST_PP_REPEAT', within another, asks by 'CHECK_ ## REPEAT_1 (...)' whether REPEAT_1 is in use, and was told nothing.) */
+static void put_what_is_joined(String *ns, List *inserted, String *arg, const char *place, int first, int last) {
+  String *text, *mark, *joined;
+  char *c;
+  if (!strstr(Char(ns), place))
+    return;
+  text = Copy(arg);
+  c = Char(text);
+  if (first) {
+    char *end = c;
+    while (isspace((unsigned char)*end))
+      end++;
+    while (isidchar((unsigned char)*end))
+      end++;
+    if (*end == NOT_A_MACRO)
+      Delitem(text, (int)(end - c));
+  }
+  if (last) {
+    char *end;
+    c = Char(text);
+    end = c + Len(text);
+    while (end > c && isspace((unsigned char)end[-1]))
+      end--;
+    if (end > c && end[-1] == NOT_A_MACRO)
+      Delitem(text, (int)(end - 1 - c));
+  }
+  mark = mark_for(inserted, text);
+  joined = NewStringf("%s%s%s", first ? "\002" : "", mark, last ? "\002" : "");
+  Replace(ns, place, joined, DOH_REPLACE_ANY);
+  Delete(joined);
+  Delete(mark);
+  Delete(text);
 }
 
 /* swig4ada: how many line ends are to follow the expansion 'e' of a macro of C, whose arguments went on for 'lines' lines, so that
@@ -1535,6 +1579,11 @@ static String *expand_macro(String *name, List *args, String *line_file) {
       else
         put_marks(ns, aname, mark);
       Delete(mark);
+      if (strchr(Char(arg), NOT_A_MACRO) && strchr(Char(ns), '\003')) {     /* swig4ada */
+        put_what_is_joined(ns, inserted, arg, "\002\003\002", 1, 1);
+        put_what_is_joined(ns, inserted, arg, "\002\003", 1, 0);
+        put_what_is_joined(ns, inserted, arg, "\003\002", 0, 1);
+      }
       mark = mark_for(inserted, arg);
       Replace(ns, "\003", mark, DOH_REPLACE_ANY);  /* Replace unexpanded arg */
       Delete(mark);
@@ -1614,11 +1663,93 @@ static String *expand_macro(String *name, List *args, String *line_file) {
  * in the argument of another macro: with '#define A (1 + A)', 'XID (A)' was '(1 + (1 + A))'.)
  * ----------------------------------------------------------------------------- */
 
+static char *call_which_is_open(String *text) {     /* The name of the outermost call of a macro of C which 'text' does not close, or null. */
+  char *open[64];
+  char *start = Char(text);
+  char *c;
+  int count = 0;
+  int i;
+  for (c = start; *c; c++) {
+    if (*c == '"' || (*c == '\'' && !is_digit_separator(start, c, c[1]))) {
+      char quote = *c;
+      for (c++; *c && *c != quote; c++)
+        if (*c == '\\' && c[1])
+          c++;
+      if (!*c)
+        break;
+    } else if (*c == '(') {
+      if (count < 64)
+        open[count] = c;
+      count++;
+    } else if (*c == ')' && count > 0) {
+      count--;
+    }
+  }
+  for (i = 0; i < count && i < 64; i++) {
+    char *end = open[i];
+    char *begin;
+    String *name;
+    Hash *m;
+    while (end > start && isspace((unsigned char)end[-1]))
+      end--;
+    for (begin = end; begin > start && isidchar((unsigned char)begin[-1]); begin--)
+      ;
+    if (begin == end)
+      continue;
+    name = NewStringWithSize(begin, (int)(end - begin));
+    m = Getattr(Getattr(cpp, kpp_symbols), name);
+    Delete(name);
+    if (m && Getattr(m, kpp_args) && !Getattr(m, kpp_expanded) && !Getattr(m, kpp_swigmacro))
+      return begin;
+  }
+  return 0;
+}
+
+/* The same of a macro whose expansion begins a call which it does not end: '#define OPEN f (', 'OPEN 3)' (Boost's 'BOOST_MPL_PP_IS_SEQ'
+   tells by one whether its argument is in brackets). The arguments are what stands after the bracket, and what follows the macro. */
+static String *call_the_macro_which_is_open(String *e, DOH *s, int *lines) {
+  char *c;
+  while (e && strchr(Char(e), '(') && (c = call_which_is_open(e))) {
+    int at = (int)(c - Char(e));
+    int line = Getline(s);
+    int held, passed;
+    String *name, *text, *called;
+    List *args;
+    while (isidchar((unsigned char)*c))
+      c++;
+    name = NewStringWithSize(Char(e) + at, (int)(c - Char(e)) - at);
+    text = NewString(c);
+    held = Len(text);
+    Append(text, Char(s) + Tell(s));
+    copy_location(s, text);
+    Seek(text, 0, SEEK_SET);
+    args = find_args(text, 1, name);
+    if (!args) {
+      Delete(text);
+      Delete(name);
+      break;
+    }
+    for (passed = (int)Tell(text) - held; passed > 0; passed--)
+      (void)Getc(s);
+    *lines += Getline(s) - line;
+    called = expand_macro(name, args, s);
+    Delslice(e, at, DOH_END);
+    if (called)
+      Append(e, called);
+    Delete(called);
+    Delete(args);
+    Delete(text);
+    Delete(name);
+  }
+  return e;
+}
+
 static String *call_the_macro_at_the_end(String *e, String *name, DOH *s, int *lines) {
   Hash *symbols = Getattr(cpp, kpp_symbols);
   Hash *m = Getattr(symbols, name);
   if (m && Getattr(m, kpp_swigmacro))
     return e;
+  e = call_the_macro_which_is_open(e, s, lines);
   while (e && Len(e)) {
     char *start = Char(e);
     char *c = start + Len(e);
@@ -1956,7 +2087,10 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
   if (state == 2 || state == 4) {
     /* See if this is the special "defined" operator */
     if (Equal(kpp_defined, id)) {
-      Swig_error(Getfile(s), Getline(s), "No arguments given to defined()\n");
+      if (expand_defined_operator)     /* swig4ada: elsewhere it is a word as any other ('KEYWORD (defined)'). */
+        Swig_error(Getfile(s), Getline(s), "No arguments given to defined()\n");
+      else
+        Append(ns, id);
     } else if (Equal(kpp_LINE, id)) {
       Printf(ns, "%d", macro_level > 0 ? macro_start_line : Getline(s));
     } else if (Equal(kpp_FILE, id)) {
@@ -2520,6 +2654,13 @@ static int opens_a_scope(const char *from, const char *brace) {
   const char *c;
   int is_extern = 0;
   for (c = from; c < brace; c++) {
+    if (c[0] == '/' && (c[1] == '/' || c[1] == '*')) {     /* '} // namespace one' says nothing of the braces after it. */
+      const char *closed = c[1] == '/' ? strchr(c, '\n') : strstr(c + 2, "*/");
+      if (!closed)
+        return is_extern;
+      c = c[1] == '/' ? closed : closed + 1;
+      continue;
+    }
     if (*c == '(')
       return 0;
     if (isalpha((int)*c) || *c == '_') {
