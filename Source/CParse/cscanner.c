@@ -1019,6 +1019,44 @@ static String *swig4ada_bracketed(void) {
   return Copy(Scanner_text(scan));
 }
 
+/* swig4ada: the size of a variable or a member which is named with no brackets ('char base [SIZE - sizeof type - sizeof
+   names [0]];', of ICU), whose 'sizeof' has been read: a syntax error to upstream's grammar, which has the brackets alone. The
+   name, with what it selects, is read here and handed on as 'sizeof(name)'. It returns 1 where one follows; what else does is
+   given back. */
+static int swig4ada_size_of_a_name(void) {
+  static const char *const no_names[] = {"sizeof", "alignof", "_Alignof", "__alignof__", "noexcept", "static_cast", "dynamic_cast", "const_cast",
+					 "reinterpret_cast", "typeid", "new", "delete", "defined", "this", "true", "false", "nullptr", 0};
+  String *operand = 0;
+  int tok = Scanner_token(scan);
+  while (tok == SWIG_TOKEN_ID || (operand && (tok == SWIG_TOKEN_PERIOD || tok == SWIG_TOKEN_ARROW || tok == SWIG_TOKEN_DCOLON))
+	 || (operand && tok == SWIG_TOKEN_LBRACKET && Scanner_skip_balanced(scan, '[', ']') >= 0)
+	 || (operand && tok == SWIG_TOKEN_LPAREN && Scanner_skip_balanced(scan, '(', ')') >= 0)) {
+    int is_a_name = tok == SWIG_TOKEN_ID;
+    if (!operand) {     /* A word of C begins an expression, which the grammar reads ('sizeof sizeof (x)'). */
+      int i;
+      for (i = 0; no_names[i] && !Equal(Scanner_text(scan), no_names[i]); i++) {
+      }
+      if (no_names[i])
+	break;
+    }
+    if (!operand)
+      operand = NewString("sizeof(");
+    Append(operand, Scanner_text(scan));
+    tok = Scanner_token(scan);
+    if (is_a_name && tok == SWIG_TOKEN_ID)
+      break;
+  }
+  if (tok > 0)
+    Scanner_pushtoken(scan, tok, Scanner_text(scan));
+  if (!operand)
+    return 0;
+  Append(operand, ")");
+  yylval.dtype = default_dtype;
+  yylval.dtype.type = T_ULONG;
+  yylval.dtype.val = operand;
+  return 1;
+}
+
 /* swig4ada: gives back the word which was read last, ahead of the one before it ('word'): C has the words of a declaration
    in any order, and the grammar in one. */
 static void swig4ada_swap(const char *word) {
@@ -1641,6 +1679,8 @@ int yylex(void) {
 	|| (token == LBRACKET && before != ID && before != RPAREN && before != RBRACKET && before != GREATERTHAN))
       swig4ada_in_a_value = 0;
   }
+  if (token == SEMI || token == LBRACE || token == RBRACE)
+    cparse_forget_the_parameters();
   swig4ada_note_the_name(token, before, before_that);
   if (after_parameters)
     swig4ada_after_a_type = 0;
@@ -2102,12 +2142,14 @@ num_common:
           yylval.type = NewSwigType(T_BOOL);
           return (TYPE_BOOL);
         }
-        if (strcmp(yytext, "_Complex") == 0) {
-          yylval.type = NewSwigType(T_COMPLEX);
-          return (TYPE_COMPLEX);
-        }
         if (strcmp(yytext, "restrict") == 0)
           return (yylex());
+      }
+      /* swig4ada: in C++ too, as GNU C++ has it ('extern double _Complex cacos (double _Complex);' of the C library, and the
+         typedefs of OpenBLAS). It was a syntax error there, which ends the run. */
+      if (strcmp(yytext, "_Complex") == 0) {
+        yylval.type = NewSwigType(T_COMPLEX);
+        return (TYPE_COMPLEX);
       }
 
       /* Misc keywords */
@@ -2128,13 +2170,16 @@ num_common:
       if (strcmp(yytext, "enum") == 0)
         return (ENUM);
       if (strcmp(yytext, "sizeof") == 0)
-        return (SIZEOF);
+        return swig4ada_size_of_a_name() ? NUM_ULONG : SIZEOF;     /* swig4ada */
 
       if (strcmp(yytext, "typedef") == 0) {
         /* swig4ada: the typedef by which C declares 'wchar_t' ('typedef int wchar_t;', of the compiler's <stddef.h>)
            is passed over. The name is a type of the language to this parser, in C too, so the declaration was one
            of a type 'int wchar_t' and of no name: a syntax error, which ended the run, in every language. */
-        if (!cparse_cplusplus && Scanner_words_end_with(scan, "wchar_t")) {
+        /* So is that of a real number which C names by its size ('typedef float _Float32;', by which the C library gives it to a
+           compiler which is not GCC): each is a type of its own to G++, which a pointer to a 'float' is none to. */
+        if ((!cparse_cplusplus && Scanner_words_end_with(scan, "wchar_t")) || Scanner_words_end_with(scan, "_Float32")
+            || Scanner_words_end_with(scan, "_Float64") || Scanner_words_end_with(scan, "_Float32x") || Scanner_words_end_with(scan, "_Float64x")) {
           int tok;
           do {
             tok = Scanner_token(scan);

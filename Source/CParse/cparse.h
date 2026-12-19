@@ -56,6 +56,7 @@ extern void cparse_asm_label(String *text);     /* swig4ada: notes the name whic
 extern void cparse_pragma(String *text);    /* swig4ada: the same, of '_Pragma' and '__pragma'. */
 extern void cparse_attribute(String *text, int is_alignas);     /* swig4ada: notes '__attribute__ ((...))' and 'alignas (...)' (1), and one of '[[...]]' (2). */
 extern void cparse_token_seen(int is_class_key);                /* swig4ada: the scanner tells of each token (1 the keyword of a class, 2 'enum', 3 'typedef' or 'using', 4 ';', 5 ',', 6 a 'register' which begins a declaration, 7 the brace of a function's body, 8 'namespace'). */
+extern void cparse_forget_the_parameters(void);               /* swig4ada: those of the declaration which is read: at ';' and at a brace. */
 /* swig4ada: what a name names, as far as it is known ('parser.y'): the sum of these, as a template may be of a type or of a function. */
 #define SWIG4ADA_VALUE    1
 #define SWIG4ADA_TYPE     2

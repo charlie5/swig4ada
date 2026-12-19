@@ -732,13 +732,17 @@ void Swig_symbol_cadd(const_String_or_char_ptr name, Node *n) {
 
   {
     Node *td = n;
-    while (td && ((Equal(nodeType(td), "cdecl") && Checkattr(td, "storage", "typedef")) || (Equal(nodeType(td), "using") && !Getattr(n, "namespace")))) {
+    int steps = 0;     /* swig4ada */
+    while (td && steps++ < 256 && ((Equal(nodeType(td), "cdecl") && Checkattr(td, "storage", "typedef")) || (Equal(nodeType(td), "using") && !Getattr(n, "namespace")))) {
       SwigType *type;
       Node *td1;
       int using_not_typedef = Equal(nodeType(td), "using");
       type = Copy(Getattr(td, using_not_typedef ? "uname" : "type"));
       SwigType_push(type, Getattr(td, "decl"));
-      td1 = Swig_symbol_clookup_check(type, 0, symbol_no_constructor);
+      /* swig4ada: each name is sought where the typedef which says it stands, the first in the scope which is being read. Upstream
+	 seeks them all in that scope, and went round for ever where a name of it leads back ('namespace A { typedef va_list hack; }
+	 namespace B { typedef A::hack va_list; }' of kwsys, which each header of VTK has, where no 'va_list' is shown). */
+      td1 = Swig_symbol_clookup_check(type, td == n ? 0 : Getattr(td, "sym:symtab"), symbol_no_constructor);
 
       /* Fix pathetic case #1214313:
 
@@ -1245,6 +1249,7 @@ void Swig_symbol_conflict_warn(Node *n, Node *c, const String *symname, int incl
 
 static int depth_of_the_lookup = 0;     /* swig4ada: and the next, how many lookups go on in the base classes of a scope. */
 static int lookups_in_bases = 0;
+static int lookups_by_scope = 0;     /* swig4ada: of a name with its scope ('Base::Base'). */
 
 static Node *_symbol_lookup(const String *name, Symtab *symtab, Node *(*checkfunc)(Node *n)) {
   Node *n;
@@ -1295,6 +1300,17 @@ static Node *_symbol_lookup(const String *name, Symtab *symtab, Node *(*checkfun
   inherit = Getattr(symtab, "inherit");
   if (inherit && use_inherit) {
     int i, len;
+    /* swig4ada: the name of a class stands for the class within it, ahead of what a base class has by that name ('class
+       const_iterator : public Point', where 'Point' has a typedef 'const_iterator', of Qhull: the copy constructor of the first
+       took the second). Upstream finds the one of the base. With its own scope ahead of it the name is that of the constructor
+       ('using Base::Base;'), and no type. */
+    Symtab *outer = !lookups_by_scope && Equal(Getattr(symtab, "name"), name) ? Getattr(symtab, "parentNode") : 0;
+    for (n = outer ? Getattr(Getattr(outer, "csymtab"), name) : 0; n; n = Getattr(n, "csym:nextSibling")) {
+      if (Equal(nodeType(n), "class") && Getattr(n, "symtab") == symtab && (!checkfunc || checkfunc(n) == n)) {
+        Setmark(symtab, 0);
+        return n;
+      }
+    }
     len = Len(inherit);
     for (i = 0; i < len; i++) {
       lookups_in_bases++;
@@ -1369,7 +1385,9 @@ static Node *symbol_lookup_qualified(const_String_or_char_ptr name, Symtab *symt
           Delete(qalloc);
         return st;
       }
+      lookups_by_scope++;     /* swig4ada */
       n = symbol_lookup(name, st, checkfunc);
+      lookups_by_scope--;
     }
     if (qalloc)
       Delete(qalloc);

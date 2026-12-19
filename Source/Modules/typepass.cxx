@@ -54,6 +54,30 @@ class TypePass : private Dispatcher {
   }
 
   /* -----------------------------------------------------------------------------
+   * whole_name_of_a_keyword_class()
+   *
+   * swig4ada: the name, with its scopes, of a class which a type names by its keyword and by its last name alone, or
+   * null where that is its whole name. The class may be declared after the type ('cl_N (struct cl_heap_complex *);' of
+   * CLN, ahead of the structure), when the scopes of the types do not have it yet, so the table of the symbols is asked,
+   * which is whole. One which nothing shown declares keeps its name: it is of the namespace in which the type stands, or
+   * of a header which is not shown ('const struct iovec *iov' of 'namespace snappy', after '#include <sys/uio.h>').
+   * ----------------------------------------------------------------------------- */
+
+  String *whole_name_of_a_keyword_class(const String *name) {
+    Node *found;
+    if (Strstr(name, "::"))
+      return 0;
+    found = Swig_symbol_clookup(name, 0);
+    if (found && (Equal(nodeType(found), "class") || Equal(nodeType(found), "classforward"))) {
+      String *scope = Swig_symbol_qualified(found);
+      String *whole = scope && Len(scope) && !Strstr(Getattr(found, "name"), "::") ? NewStringf("%s::%s", scope, name) : 0;
+      Delete(scope);
+      return whole;
+    }
+    return 0;
+  }
+
+  /* -----------------------------------------------------------------------------
    * note_classes_named_by_keyword()
    *
    * swig4ada: notes each class which a type names by its keyword ('struct node *next;', 'union value'), with the
@@ -62,7 +86,7 @@ class TypePass : private Dispatcher {
    * tell the class from a name which the interface never shows. The Ada module declares each as 'struct node;' would.
    * ----------------------------------------------------------------------------- */
 
-  void note_classes_named_by_keyword(const SwigType *ty) {
+  void note_classes_named_by_keyword(SwigType *ty) {
     static const char *const keywords[] = { "struct ", "union ", "class " };
     const char *text = Char(ty);
 
@@ -84,6 +108,21 @@ class TypePass : private Dispatcher {
 
         if (last > first) {
           String *name = NewStringWithSize(first, (int) (last - first));
+          String *whole = CPlusPlus ? whole_name_of_a_keyword_class(name) : 0;
+          if (whole) {
+            /* The type is changed, so what follows the name is sought again in it. */
+            String *rest = NewString(last);
+            const int place = (int) (at - text);
+            String *before = NewStringWithSize(text, place);
+            Clear(ty);
+            Printf(ty, "%s%s%s%s", before, keywords[k], whole, rest);
+            Delete(before);
+            Delete(rest);
+            Delete(name);
+            name = whole;
+            text = Char(ty);
+            at = text + place;
+          }
           String *keyword = NewStringWithSize(keywords[k], (int) length - 1);
           Setattr(named_by_keyword, name, keyword);
           Delete(name);
@@ -881,6 +920,8 @@ class TypePass : private Dispatcher {
       if (name) {
         Hash *ts = SwigType_pop_scope();
         Setattr(n, "typescope", ts);
+        if (GetFlag(n, "ada:inline_namespace"))     /* swig4ada: as a using directive does, below. */
+          SwigType_using_scope(ts);
         Delete(ts);
       }
 

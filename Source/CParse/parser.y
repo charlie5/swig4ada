@@ -22,7 +22,7 @@
    you really have no choice but to do it, make sure you clearly document each
    new conflict in this file.
  */
-%expect 11
+%expect 12
 
 /* Make the internal token numbers the same as the external token numbers
  * which saves Bison generating a lookup table to map between them, giving
@@ -44,6 +44,7 @@
  * otherwise falls back to long, which is 32 bits on 64 bit Windows and gives an MSVC C4244 warning. */
 #include <stdint.h>
 
+#include <errno.h>     /* swig4ada */
 #include "swig.h"
 #include "cparse.h"
 #include "preprocessor.h"
@@ -623,6 +624,7 @@ static int swig4ada_parm_atomic = 0;
 static int swig4ada_inline_seen = 0;
 static int swig4ada_inline_depth = 0;
 static int swig4ada_inline_braces = 0;
+static int swig4ada_inline_namespace = 0;     /* The 'namespace' which has been read last has the word ahead of it. */
 
 static void swig4ada_forget_asm_labels(void) {
   int i;
@@ -839,6 +841,8 @@ void cparse_token_seen(int is_class_key) {
     if (swig4ada_inline_seen == 1 && open_classes == swig4ada_inline_depth)
       swig4ada_inline_seen = 2;     /* See 'cparse_inline'. */
   } else if (swig4ada_inline_seen == 2 || is_class_key == 8 || (swig4ada_inline_braces && is_class_key != 5)) {
+    if (is_class_key == 8 && swig4ada_inline_seen == 1)     /* The word after an 'inline' is told of twice. */
+      swig4ada_inline_namespace = 1;
     swig4ada_inline_seen = 0;
   }
   swig4ada_inline_braces = 0;
@@ -3690,6 +3694,387 @@ static SwigType *enumeration_type(Node *n) {
   return type;
 }
 
+/* swig4ada: the parameters of the declaration which is being read, so far. A 'decltype' may name one, in the type of a later
+ * parameter or of the result ('auto f (int a) -> decltype (a)'), and a variable of that name elsewhere was taken for it. */
+static List *swig4ada_parameters = 0;
+
+void cparse_forget_the_parameters(void) {
+  if (swig4ada_parameters && Len(swig4ada_parameters))
+    Clear(swig4ada_parameters);
+}
+
+static void swig4ada_note_a_parameter(Parm *p) {
+  if (!cparse_cplusplus || !Getattr(p, "name"))
+    return;
+  if (!swig4ada_parameters)
+    swig4ada_parameters = NewList();
+  Append(swig4ada_parameters, p);
+}
+
+/* What a name stands for in an operand: a parameter, or what the scope has by it ('scope', or the current one where it is null). */
+static Node *swig4ada_parameter(const String *name) {
+  int i;
+  for (i = swig4ada_parameters ? Len(swig4ada_parameters) : 0; i > 0; i--) {
+    if (Equal(Getattr(Getitem(swig4ada_parameters, i - 1), "name"), name))
+      return Getitem(swig4ada_parameters, i - 1);
+  }
+  return 0;
+}
+
+static Node *swig4ada_named(const String *name, Symtab *scope) {
+  Node *n = scope ? 0 : swig4ada_parameter(name);
+  return n ? n : Swig_symbol_clookup(name, scope);
+}
+
+/* The type which a parameter or a variable is declared with. A parameter which is an array or a function is a pointer. */
+static SwigType *swig4ada_declared_type(Node *n) {
+  SwigType *type = declared_type(n);
+  if (type && Equal(nodeType(n), "parm")) {
+    if (SwigType_isarray(type)) {
+      SwigType_del_array(type);
+      SwigType_add_pointer(type);
+    } else if (SwigType_isfunction(type)) {
+      SwigType_add_pointer(type);
+    }
+  }
+  return type;
+}
+
+/* swig4ada: the type of an operand, which is read from its text: a name, a literal, and what '*', '&', '[]', '.' and '->' make
+ * of one, with brackets ('*p', 'table [0]', 'p->next', '(q.name)'). Each is worked out from the declaration of the name and of the
+ * members. A call, an operator of two operands, and an operator which a class may define itself are not read. */
+struct swig4ada_operand {
+  SwigType *declared;     /* That which its declaration states, of a name or a member which stands in no brackets. */
+  SwigType *type;         /* That of the expression: less a reference, and with the qualifiers of the object. */
+  int is_object;          /* An lvalue. */
+};
+
+static void qualify_type(SwigType *type, String *qualifier);
+static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_operand *o, Symtab *scope);
+
+static void swig4ada_set_operand(struct swig4ada_operand *o, SwigType *declared, SwigType *type, int is_object) {
+  Delete(o->declared);
+  Delete(o->type);
+  o->declared = declared;
+  o->type = type;
+  o->is_object = is_object;
+}
+
+static const char *swig4ada_past_blanks(const char *c) {
+  while (isspace((unsigned char) *c))
+    c++;
+  return c;
+}
+
+/* The type less its typedefs, where one of them may hide what it is, and less its qualifiers, of which it is told. */
+static SwigType *swig4ada_bare_type(const SwigType *type, Symtab *scope, int *is_constant) {
+  SwigType *bare = Copy(type);
+  int i;
+  for (i = 0; i < 2; i++) {
+    while (SwigType_isqualifier(bare)) {
+      String *qualifier = SwigType_pop(bare);
+      if (Strstr(qualifier, "const"))
+	*is_constant = 1;
+      Delete(qualifier);
+    }
+    if (i == 0 && SwigType_issimple(bare)) {
+      SwigType *reduced = Swig_symbol_typedef_reduce(bare, scope);
+      Delete(bare);
+      bare = reduced;
+    }
+  }
+  return bare;
+}
+
+/* What the operand points to, or the first of its elements: '*p' and 'table [0]'. */
+static int swig4ada_take_an_element(struct swig4ada_operand *o, Symtab *scope) {
+  int is_constant = 0;
+  SwigType *type = swig4ada_bare_type(o->type, scope, &is_constant);
+  if (SwigType_isarray(type)) {
+    SwigType_del_array(type);
+    if (is_constant)
+      SwigType_add_qualifier(type, "const");
+  } else if (SwigType_ispointer(type)) {
+    SwigType_del_pointer(type);
+  } else {
+    Delete(type);
+    return 0;
+  }
+  if (SwigType_isfunction(type) || Len(type) == 0) {
+    Delete(type);
+    return 0;
+  }
+  swig4ada_set_operand(o, 0, type, 1);
+  return 1;
+}
+
+/* A member of the object, or of what the operand points to. */
+static int swig4ada_take_a_member(struct swig4ada_operand *o, const String *name, Symtab *scope) {
+  int is_constant = 0;
+  SwigType *type = swig4ada_bare_type(o->type, scope, &is_constant);
+  Symtab *members;
+  Node *n;
+  Replaceall(type, "struct ", "");
+  Replaceall(type, "union ", "");
+  Replaceall(type, "class ", "");
+  n = SwigType_issimple(type) ? Swig_symbol_clookup(type, scope) : 0;
+  Delete(type);
+  members = n && Equal(nodeType(n), "class") ? Getattr(n, "symtab") : 0;
+  n = members ? Swig_symbol_clookup_local(name, members) : 0;
+  if (!n || !Equal(nodeType(n), "cdecl") || Checkattr(n, "storage", "typedef") || SwigType_isfunction(Getattr(n, "decl")))
+    return 0;
+  type = swig4ada_declared_type(n);
+  if (!type)
+    return 0;
+  {
+    SwigType *declared = Copy(type);
+    if (SwigType_isreference(type)) {
+      SwigType_del_reference(type);
+    } else if (SwigType_isrvalue_reference(type)) {
+      SwigType_del_rvalue_reference(type);
+    } else if (is_constant && !(Getattr(n, "storage") && (Strstr(Getattr(n, "storage"), "mutable") || Strstr(Getattr(n, "storage"), "static")))) {
+      String *qualifier = NewString("q(const).");
+      qualify_type(type, qualifier);
+      Delete(qualifier);
+    }
+    swig4ada_set_operand(o, declared, type, 1);
+  }
+  return 1;
+}
+
+/* A number, a character or a text, whose type C gives by its form. */
+static const char *swig4ada_read_a_literal(const char *c, struct swig4ada_operand *o) {
+  const char *type = 0;
+  const char *first = c;
+  if (*c == '\'' || *c == '"') {
+    const char quote = *c++;
+    int length = 0;
+    while (*c && *c != quote) {
+      if (*c == '\\' && c[1])
+	c++;
+      c++;
+      length++;
+    }
+    if (!*c)
+      return 0;
+    if (quote == '\'' && (length == 1 || first[1] == '\\'))
+      type = cparse_cplusplus ? "char" : "int";
+    if (!type)
+      return 0;
+    c++;
+  } else {
+    int is_hexadecimal = *c == '0' && (c[1] == 'x' || c[1] == 'X');
+    int is_real = 0;
+    while (isalnum((unsigned char) *c) || *c == '.' || (*c == '\'' && isxdigit((unsigned char) c[1]))
+	   || ((*c == '+' || *c == '-') && (is_hexadecimal ? strchr("pP", c[-1]) != 0 : strchr("eE", c[-1]) != 0))) {
+      if (*c == '.' || (is_hexadecimal ? strchr("pP", *c) != 0 : strchr("eE", *c) != 0))
+	is_real = 1;
+      c++;
+    }
+    if (is_real) {
+      type = !is_hexadecimal && strchr("fF", c[-1]) ? "float" : strchr("lL", c[-1]) ? "long double" : isdigit((unsigned char) c[-1]) || c[-1] == '.' ? "double" : 0;
+      if (isdigit((unsigned char) c[-1]) && memchr(first, 'f', c - first))     /* '0.5f32' */
+	type = 0;
+    } else {
+      const char *suffix = c;
+      int is_long = 0;
+      int is_unsigned = 0;
+      int is_decimal = *first != '0';
+      unsigned long long value;
+      String *digits = NewStringEmpty();
+      while (suffix > first && strchr("uUlL", suffix[-1])) {
+	suffix--;
+	if (strchr("uU", *suffix))
+	  is_unsigned++;
+	else
+	  is_long++;
+      }
+      for (; first < suffix; first++) {
+	if (*first != '\'')
+	  Putc(*first, digits);
+      }
+      {
+	const char *text = Char(digits);
+	char *rest;
+	int is_binary = text[0] == '0' && (text[1] == 'b' || text[1] == 'B');
+	errno = 0;
+	value = strtoull(is_binary ? text + 2 : text, &rest, is_binary ? 2 : 0);
+	if (*rest || errno || is_long > 2 || is_unsigned > 1)
+	  is_long = 9;
+      }
+      Delete(digits);
+      if (is_long == 9)
+	return 0;
+      if (value > 0x7fffffffULL && (is_decimal || value > 0xffffffffULL) && !is_long && !(is_unsigned && value <= 0xffffffffULL))
+	is_long = 1;
+      else if (value > 0x7fffffffULL && !is_long)
+	is_unsigned = 1;
+      if (value > 0x7fffffffffffffffULL && !is_unsigned) {
+	if (is_decimal)
+	  return 0;
+	is_unsigned = 1;
+      }
+      type = is_long == 2 ? (is_unsigned ? "unsigned long long" : "long long") : is_long ? (is_unsigned ? "unsigned long" : "long") : is_unsigned ? "unsigned int" : "int";
+    }
+    if (!type)
+      return 0;
+  }
+  swig4ada_set_operand(o, 0, NewString(type), 0);
+  return c;
+}
+
+static const char *swig4ada_read_a_name(const char *c, struct swig4ada_operand *o, Symtab *scope) {
+  String *name = NewStringEmpty();
+  Node *n;
+  while (isalnum((unsigned char) *c) || *c == '_' || (*c == ':' && c[1] == ':')) {
+    if (*c == ':')
+      Putc(*c++, name);
+    Putc(*c++, name);
+  }
+  if (cparse_cplusplus && (Equal(name, "true") || Equal(name, "false"))) {
+    swig4ada_set_operand(o, 0, NewString("bool"), 0);
+    Delete(name);
+    return c;
+  }
+  n = swig4ada_named(name, scope);
+  Delete(name);
+  if (!n)
+    return 0;
+  if (Equal(nodeType(n), "enumitem")) {
+    SwigType *type = enumeration_type(Getattr(n, "parentNode"));
+    if (!type || !cparse_cplusplus)
+      return 0;
+    swig4ada_set_operand(o, Copy(type), type, 0);
+    return c;
+  }
+  if (!(Equal(nodeType(n), "cdecl") || Equal(nodeType(n), "parm")) || Checkattr(n, "storage", "typedef"))
+    return 0;
+  {
+    SwigType *type = swig4ada_declared_type(n);
+    SwigType *declared = type ? Copy(type) : 0;
+    if (!type)
+      return 0;
+    if (SwigType_isreference(type))
+      SwigType_del_reference(type);
+    else if (SwigType_isrvalue_reference(type))
+      SwigType_del_rvalue_reference(type);
+    if (SwigType_isfunction(type) || SwigType_isvariadic(type) || Strncmp(type, "auto", 4) == 0) {
+      Delete(type);
+      Delete(declared);
+      return 0;
+    }
+    swig4ada_set_operand(o, declared, type, 1);
+  }
+  return c;
+}
+
+static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_operand *o, Symtab *scope) {
+  c = swig4ada_past_blanks(c);
+  if (*c == '*' || (*c == '&' && c[1] != '&')) {
+    const char operator = *c;
+    c = swig4ada_read_an_operand(c + 1, o, scope);
+    if (!c)
+      return 0;
+    if (operator == '*')
+      return swig4ada_take_an_element(o, scope) ? c : 0;
+    if (!o->is_object)
+      return 0;
+    {
+      SwigType *type = Copy(o->type);
+      SwigType_add_pointer(type);
+      swig4ada_set_operand(o, 0, type, 0);
+    }
+    return c;
+  }
+  if (*c == '(') {
+    c = swig4ada_read_an_operand(c + 1, o, scope);
+    if (!c)
+      return 0;
+    c = swig4ada_past_blanks(c);
+    if (*c++ != ')')
+      return 0;
+    Delete(o->declared);
+    o->declared = 0;
+  } else if (isdigit((unsigned char) *c) || (*c == '.' && isdigit((unsigned char) c[1])) || *c == '\'') {
+    c = swig4ada_read_a_literal(c, o);
+  } else if (isalpha((unsigned char) *c) || *c == '_' || (*c == ':' && c[1] == ':')) {
+    c = swig4ada_read_a_name(c, o, scope);
+  } else {
+    return 0;
+  }
+  while (c) {
+    const char *after = swig4ada_past_blanks(c);
+    if (*after == '[') {
+      int depth = 0;
+      do {
+	if (*after == '[')
+	  depth++;
+	else if (*after == ']')
+	  depth--;
+	else if (!*after || *after == '"' || *after == '\'')
+	  return 0;
+	after++;
+      } while (depth);
+      if (!swig4ada_take_an_element(o, scope))
+	return 0;
+    } else if (*after == '.' || (*after == '-' && after[1] == '>')) {
+      String *name = NewStringEmpty();
+      int is_found;
+      if (*after == '-' && !swig4ada_take_an_element(o, scope)) {
+	Delete(name);
+	return 0;
+      }
+      after = swig4ada_past_blanks(after + (*after == '-' ? 2 : 1));
+      while (isalnum((unsigned char) *after) || *after == '_')
+	Putc(*after++, name);
+      is_found = Len(name) && swig4ada_take_a_member(o, name, scope);
+      Delete(name);
+      if (!is_found)
+	return 0;
+    } else {
+      return c;
+    }
+    c = after;
+  }
+  return 0;
+}
+
+/* The type of an operand, or null: as 'decltype' gives it ('D'), as a variable which is 'auto' has it ('A'), or as 'sizeof' takes it
+ * ('S'). The caller owns the result. The Ada module asks it too. */
+SwigType *swig4ada_type_of_an_operand(const char *text, int purpose, Symtab *scope) {
+  struct swig4ada_operand o = { 0, 0, 0 };
+  const char *rest = swig4ada_read_an_operand(text, &o, scope);
+  SwigType *type = 0;
+  if (rest && !*swig4ada_past_blanks(rest)) {
+    if (purpose == 'D' && o.declared) {
+      type = Copy(o.declared);
+    } else {
+      type = Copy(o.type);
+      if (purpose == 'D' && o.is_object) {
+	SwigType_add_reference(type);
+      } else if (purpose == 'A') {
+	while (SwigType_isqualifier(type))
+	  Delete(SwigType_pop(type));
+	if (SwigType_isarray(type)) {
+	  SwigType_del_array(type);
+	  SwigType_add_pointer(type);
+	}
+      }
+    }
+  }
+  Delete(o.declared);
+  Delete(o.type);
+  return type;
+}
+
+/* What 'decltype' gives for an operand which no name alone is, from its text with the brackets. */
+static SwigType *swig4ada_type_of_decltype(const String *in_brackets) {
+  String *text = NewStringWithSize(Char(in_brackets) + 1, Len(in_brackets) - 2);
+  SwigType *type = swig4ada_type_of_an_operand(Char(text), 'D', 0);
+  Delete(text);
+  return type;
+}
+
 /* swig4ada: the type which 'decltype' gives.  That of a name is the one which it is declared with, and a name in brackets of
  * its own is a reference to what it names.  Upstream gave the "type" of the declaration alone, less its declarator, so that a
  * pointer, an array, a function and a reference were each taken for what they point to, hold, return or name; and gave that
@@ -3698,17 +4083,17 @@ static SwigType *enumeration_type(Node *n) {
 static SwigType *deduce_type(const struct Define *dtype) {
   Node *n;
   if (!dtype->val) return NULL;
-  n = Swig_symbol_clookup(dtype->val, 0);
+  n = swig4ada_named(dtype->val, 0);
   if (!n && *Char(dtype->val) == '(') {
     String *name = Copy(dtype->val);
     while (Len(name) > 2 && *Char(name) == '(' && Char(name)[Len(name) - 1] == ')') {
       Delitem(name, 0);
       Delitem(name, DOH_END);
     }
-    n = Swig_symbol_clookup(name, 0);
+    n = swig4ada_named(name, 0);
     Delete(name);
-    if (n && Equal(nodeType(n), "cdecl")) {
-      SwigType *type = declared_type(n);
+    if (n && (Equal(nodeType(n), "cdecl") || Equal(nodeType(n), "parm"))) {
+      SwigType *type = swig4ada_declared_type(n);
       if (type) {
 	if (SwigType_isrvalue_reference(type)) SwigType_del_rvalue_reference(type);
 	if (!SwigType_isreference(type)) SwigType_add_reference(type);
@@ -3725,7 +4110,7 @@ static SwigType *deduce_type(const struct Define *dtype) {
       n = Getattr(n, "parentNode");
       return enumeration_type(n);
     }
-    return declared_type(n);
+    return swig4ada_declared_type(n);
   } else if (dtype->type != T_AUTO && dtype->type != T_UNKNOWN) {
     /* Try to deduce the type from the T_* type code. */
     String *deduced_type = NewSwigType(dtype->type);
@@ -3819,6 +4204,25 @@ static void swig4ada_take_value_in_braces(Node *n, Node *tail) {
     Delattr(tail, "ada:braces");
   else
     Clear(scanner_ccode);
+}
+
+/* The type of a variable which is 'auto', with a value in braces: that of the one value, as C++17 has it. One whose type is not
+ * worked out stays 'auto', and is left out with a warning. */
+static void swig4ada_deduce_from_braces(Node *n, String *qualifiers) {
+  SwigType *type;
+  swig4ada_take_value_in_braces(n, 0);
+  type = Getattr(n, "value") && *Char(Getattr(n, "value")) != '{' ? swig4ada_type_of_an_operand(Char(Getattr(n, "value")), 'A', 0) : 0;
+  if (!type) {
+    Delattr(n, "value");
+    return;
+  }
+  if (Strstr(qualifiers, "const"))
+    SwigType_add_qualifier(type, "const");
+  if (Strstr(qualifiers, "volatile"))
+    SwigType_add_qualifier(type, "volatile");
+  Setattr(n, "type", type);
+  Setattr(n, "valuetype", type);
+  Delete(type);
 }
 
 static void settle_declaration(Node *n) {
@@ -5748,6 +6152,8 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Setattr($$, "name", $declarator.id);
 	      Setattr($$, "decl", $declarator.type);
 	      Setattr($$, "parms", $declarator.parms);
+	      if (!$declarator.have_parms && Len($declarator.type) == 0)     /* swig4ada: 'auto size {5};' */
+		swig4ada_deduce_from_braces($$, $auto_type);
 	      Setattr($$, "throws", $cpp_const.throws);
 	      Setattr($$, "throw", $cpp_const.throwf);
 	      Setattr($$, "noexcept", $cpp_const.nexcept);
@@ -6949,7 +7355,9 @@ cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit L
 		   }
 		   while (n) {
 		     Setattr(n,"storage",$storage_class);
-		     Setattr(n, "type", ty);
+		     /* swig4ada: in C a further name of the structure is one of what the typedef names, which need not be what
+			'struct name' is ('typedef struct { long b; } node, *node_ptr;' beside 'struct node { int a; };'). */
+		     Setattr(n, "type", !cparse_cplusplus && !Equal(Getattr(n, "name"), name) ? name : ty);
 		     if (!cparse_cplusplus && currentOuterClass && (!Getattr(currentOuterClass, "name"))) {
 		       SetFlag(n,"hasconsttype");
 		     }
@@ -7679,11 +8087,18 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  Namespaceprefix = Swig_symbol_qualifiedscopename(0);
 		}
 		Delete(scopes);
+		if (swig4ada_inline_namespace || swig4ada_inline_seen == 1)     /* swig4ada: 'namespace A::inline B {' has the word within. */
+		  SetFlag($$, "ada:inline_namespace");
+		swig4ada_inline_namespace = swig4ada_inline_seen = 0;
              }[node] interface RBRACE {
 		Node *n = $node;
 		Node *top_ns = 0;
 		do {
 		  Setattr(n, "symtab", Swig_symbol_popscope());
+		  /* swig4ada: the names of an inline namespace are those of the one around it too, as a using directive has them (see
+		     'namespaceDeclaration' of 'typepass.cxx', which says so of the types). */
+		  if (GetFlag(n, "ada:inline_namespace") && Getattr(n, "symtab") != Swig_symbol_current())
+		    Swig_symbol_inherit(Getattr(n, "symtab"));
 		  Delete(Namespaceprefix);
 		  Namespaceprefix = Swig_symbol_qualifiedscopename(0);
 		  add_symbols(n);
@@ -7696,6 +8111,7 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
              } 
              | NAMESPACE LBRACE <node>{
 	       Hash *h;
+	       swig4ada_inline_namespace = 0;     /* swig4ada: one with no name is seen from the scope around it as it is. */
 	       $$ = Swig_symbol_current();
 	       h = Swig_symbol_clookup("    ",0);
 	       if (h && (Strcmp(nodeType(h),"namespace") == 0)) {
@@ -8377,7 +8793,10 @@ auto_parameter_type : auto_type {
                 }
                 ;
 
-parm		: parm_no_dox
+parm		: parm_no_dox {
+		  $$ = $parm_no_dox;
+		  swig4ada_note_a_parameter($$);     /* swig4ada */
+		}
 		| DOXYGENSTRING parm_no_dox {
 		  $$ = $parm_no_dox;
 		  set_comment($parm_no_dox, $DOXYGENSTRING);
@@ -9444,9 +9863,17 @@ member_pointer_tail : pointer
 	     $$ = $pointer;
 	     SwigType_add_reference($$);
            }
+           | pointer LAND {
+	     $$ = $pointer;
+	     SwigType_add_rvalue_reference($$);
+           }
            | type_qualifier AND {
 	     $$ = $type_qualifier;
 	     SwigType_add_reference($$);
+           }
+           | type_qualifier LAND {     /* 'int C::* const &&' */
+	     $$ = $type_qualifier;
+	     SwigType_add_rvalue_reference($$);
            }
            | type_qualifier pointer {
 	     $$ = $type_qualifier;
@@ -9471,6 +9898,12 @@ unnamed_declarator : abstract_declarator
 	     $$.type = NewStringEmpty();
 	     SwigType_add_memberpointer($$.type,$idcolon);
 	     SwigType_add_reference($$.type);
+           }
+           | idcolon DSTAR LAND {     /* 'int C::*&&' */
+	     $$ = default_decl;
+	     $$.type = NewStringEmpty();
+	     SwigType_add_memberpointer($$.type,$idcolon);
+	     SwigType_add_rvalue_reference($$.type);
            }
            | pointer idcolon DSTAR AND {
 	     $$ = default_decl;
@@ -9642,6 +10075,7 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		 String *expr = $expr;
 		 if ($decltypeexpr) {
 		   $$ = $decltypeexpr;
+		 } else if (($$ = swig4ada_type_of_decltype(expr))) {     /* swig4ada: the type of '*p', 'table [0]', 'p->next'. */
 		 } else {
 		   swig4ada_part_the_brackets(expr);     /* swig4ada */
 		   $$ = NewStringf("decltype%s", expr);
@@ -10260,6 +10694,13 @@ exprsimple     : exprnum
 		  $$.stringval = $string;
 		  $$.val = NewStringf("\"%(escape)s\"", $string);
 		  $$.type = T_STRING;
+	       }
+	       | string LBRACKET {     /* swig4ada: a character of a string ('enum { is_utf8 = "\u00A7"[1] == '\xA7' };'). What is in the brackets is not read. */
+		  if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+		  $$ = default_dtype;
+		  $$.val = NewStringf("\"%(escape)s\"%s", $string, scanner_ccode);
+		  Clear(scanner_ccode);
+		  $$.type = T_UNKNOWN;
 	       }
 	       | wstring {
 		  $$ = default_dtype;
@@ -11132,6 +11573,11 @@ exception_specification : THROW LPAREN parms RPAREN {
 	       | NOEXCEPT LPAREN expr RPAREN {
 		    $$ = default_dtype;
                     $$.nexcept = $expr.val;
+	       }
+	       | NOEXCEPT LPAREN expr RPAREN virt_specifier_seq {     /* swig4ada: 'const char *what () const noexcept (true) override;', of oneTBB. */
+		    $$ = default_dtype;
+                    $$.nexcept = $expr.val;
+		    $$.final = $virt_specifier_seq;
 	       }
 	       ;	
 

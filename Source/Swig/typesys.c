@@ -597,6 +597,14 @@ static SwigType *_typedef_resolve(Typetab *s, String *base, int look_parent) {
       inherit = Getattr(s, "inherit");
       if (inherit) {
         int i, len;
+        /* swig4ada: within a class its name stands for the class, ahead of what a base class has by that name, as _symbol_lookup()
+           of symbol.c has it ('class const_iterator : public Point', whose base has a typedef 'const_iterator'). */
+        parent = Getattr(s, "parent");
+        if (parent && Equal(Getattr(s, "name"), base) && Getattr(Getattr(parent, "typetab"), base)) {
+          resolved_scope = parent;
+          Setmark(s, 0);
+          return Getattr(Getattr(parent, "typetab"), base);
+        }
         len = Len(inherit);
         for (i = 0; i < len; i++) {
           type = _typedef_resolve(Getitem(inherit, i), base, 0);
@@ -1037,6 +1045,7 @@ return_result:
 SwigType *SwigType_typedef_resolve_all(const SwigType *t) {
   SwigType *n;
   SwigType *r;
+  List *gone_through = 0;     /* swig4ada */
   int count = 0;
 
   /* Check to see if the typedef resolve has been done before by checking the cache */
@@ -1054,6 +1063,19 @@ SwigType *SwigType_typedef_resolve_all(const SwigType *t) {
   /* Recursively resolve the typedef */
   r = NewString(t);
   while ((n = SwigType_typedef_resolve(r))) {
+    /* swig4ada: a name which leads back to one which it was come by is that of what is declared nowhere: the type is what it is
+       ('namespace A { typedef va_list hack; } namespace B { typedef A::hack va_list; }', where no 'va_list' is shown, whose last
+       name was taken for that of 'B', and so on, until the error below, which stopped the run on each header of VTK). */
+    int i;
+    for (i = gone_through ? Len(gone_through) : 0; i > 0 && !Equal(Getitem(gone_through, i - 1), n); i--) {
+    }
+    if (i > 0) {
+      Delete(n);
+      break;
+    }
+    if (!gone_through)
+      gone_through = NewList();
+    Append(gone_through, r);
     Delete(r);
     r = n;
     if (++count >= 512) {
@@ -1066,6 +1088,8 @@ SwigType *SwigType_typedef_resolve_all(const SwigType *t) {
       break;
     }
   }
+
+  Delete(gone_through);
 
   /* Add the typedef to the cache for next time it is looked up */
   {

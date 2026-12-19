@@ -422,6 +422,33 @@ static int brackets_allow_shift(Scanner *s) {
  *
  * Retract n characters
  * ----------------------------------------------------------------------------- */
+/* swig4ada: what follows the 'f' of a real number, which has been read. C23 and C++23 have numbers whose suffix states a size
+   ('0.5f32', '1.0f64x'), which GCC reads in every version: the digits were taken for a number of their own, a syntax error which
+   ended the run. The suffix is kept, as the 'l' of a 'long double' is, and the token is that of the type which is the nearest. */
+static int sized_suffix(Scanner *s) {
+  static const struct {
+    const char *suffix;
+    int token;
+  } sizes[] = { { "16", SWIG_TOKEN_FLOAT }, { "32", SWIG_TOKEN_FLOAT }, { "32x", SWIG_TOKEN_DOUBLE }, { "64", SWIG_TOKEN_DOUBLE },
+		{ "64x", SWIG_TOKEN_LONGDOUBLE }, { "128", SWIG_TOKEN_LONGDOUBLE } };
+  char suffix[5];
+  int count = 0;
+  int i;
+  int c;
+  while ((c = nextchar(s)) != EOF && count < 4 && (isalnum(c) || c == '_'))
+    suffix[count++] = (char) c;
+  suffix[count] = 0;
+  if (c != EOF)
+    retract(s, 1);
+  for (i = 0; i < (int) (sizeof(sizes) / sizeof(sizes[0])); i++) {
+    if (strcmp(suffix, sizes[i].suffix) == 0)
+      return sizes[i].token;
+  }
+  if (count)
+    retract(s, count);
+  return SWIG_TOKEN_FLOAT;
+}
+
 static void retract(Scanner *s, int n) {
   int i, l;
   char *str;
@@ -1247,7 +1274,7 @@ static int look(Scanner *s) {
       } else if ((c == 'e') || (c == 'E')) {
         state = 82;
       } else if ((c == 'f') || (c == 'F')) {
-        return SWIG_TOKEN_FLOAT;
+        return sized_suffix(s);     /* swig4ada */
       } else if (isdigit(c)) {
         state = 8;
       } else if ((c == 'l') || (c == 'L')) {
@@ -1267,7 +1294,7 @@ static int look(Scanner *s) {
       else if ((c == 'e') || (c == 'E'))
         state = 820;
       else if ((c == 'f') || (c == 'F')) {
-        return SWIG_TOKEN_FLOAT;
+        return sized_suffix(s);     /* swig4ada */
       } else if ((c == 'l') || (c == 'L')) {
         /* swig4ada: the suffix is kept. Upstream takes it off ('Delitem(s->text, DOH_END);'), for the languages whose
            numbers have none: the Ada module works the value out as C does, and a 'double' in an expression with a
@@ -1410,7 +1437,7 @@ static int look(Scanner *s) {
       if (isdigit(c))
         state = 86;
       else if ((c == 'f') || (c == 'F')) {
-        return SWIG_TOKEN_FLOAT;
+        return sized_suffix(s);     /* swig4ada */
       } else if ((c == 'l') || (c == 'L')) {
         /* swig4ada: the suffix is kept. Upstream takes it off ('Delitem(s->text, DOH_END);'), for the languages whose
            numbers have none: the Ada module works the value out as C does, and a 'double' in an expression with a
