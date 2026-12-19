@@ -272,6 +272,12 @@ begin
                   Arg        : constant String           :=  makeParameterName (doh_parmList (parameter_List),
                                                                                 doh_Parm (the_Parameter),
                                                                                 Index);
+                  Resolved   : constant String           := +doh_Item (SwigType_typedef_resolve_all (swig_Type));
+
+                  --  A pointer to a member, for which Ada has a record of 'swig', or a typedef of one.
+                  --
+                  is_a_member_Pointer : constant Boolean
+                    := C."/=" (SwigType_ismemberpointer (SwigType_Pointer (to_Doh (without_leading_Qualifiers (Resolved)))), 0);
                begin
                   if genComma
                   then
@@ -286,8 +292,9 @@ begin
                   any_Argument := True;
                   append (plain_call_Args, (if plain_call_Args = "" then "" else ",   ") & Arg);
 
-                  if the_c_Type = "$c_classname"
-                  then   -- A class or structure passed by value, which Ada passes by reference.
+                  if        the_c_Type = "$c_classname"
+                    or else is_a_member_Pointer
+                  then   -- A class or structure passed by value, or a pointer to a member, which Ada passes by reference.
                      append (construct_Call,      String' (+doh_Item (SwigType_lstr (SwigType_add_Pointer (SwigType_Pointer (doh_Copy (doh_Item (swig_Type)))),
                                                                                     const_String (-Arg)))));
 

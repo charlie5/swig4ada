@@ -71,6 +71,20 @@ inline int        read      (const Pair* p, PairMember m) { return p->*m; }
 inline int        (Pair::*  summer ()) () const           { return &Pair::sum; }
 inline int        call_on   (const Pair* p, int (Pair::*f) () const)   { return (p->*f) (); }
 
+// A constructor which takes such pointers: Ada passes each by its address, as it does to any other function. (Until
+// 2026-12-19 the function which the wrapper constructs the object with took them by value.)
+//
+struct Pair_view
+{
+  PairMember  which;
+  int (Pair::*how) () const;
+
+  Pair_view (PairMember w, int (Pair::*h) () const, int Pair::* const fallback = &Pair::first)  : which (w), how (h)  { if (!which) which = fallback; }
+
+  int picked (const Pair* p) const   { return p->*which; }
+  int worked (const Pair* p) const   { return (p->*how) (); }
+};
+
 /* A virtual function which takes a pointer to a class member, which C++ takes by value: Ada calls it through its
    function of the wrapper, as it cannot through the vtable. */
 class Reader {

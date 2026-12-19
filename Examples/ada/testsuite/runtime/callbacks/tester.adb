@@ -7,6 +7,7 @@ with
      callbacks.Measure,
      callbacks.Namer,
      callbacks.Pair,
+     callbacks.Pair_view,
      callbacks.Reader,
      callbacks.Chain,
      callbacks.Link,
@@ -114,6 +115,15 @@ begin
       begin
          check (Reader.apply (the_Reader'unchecked_Access, the_Pair'unchecked_Access, pick (1)) = 40,   "given to a virtual function, which is called through the wrapper");
          Reader.destruct_0 (the_Reader);
+      end;
+
+      declare
+         the_View : constant Pair_view.Item := Pair_view.construct (pick (1), summer);
+         the_Next : constant Pair_view.Item := Pair_view.construct (pick (0), summer, pick (1));
+      begin
+         check (    Pair_view.picked (the_View, the_Pair'unchecked_Access) = 4
+                and Pair_view.picked (the_Next, the_Pair'unchecked_Access) = 3,   "given to a constructor, which keeps it");
+         check (Pair_view.worked (the_View, the_Pair'unchecked_Access) = 7,       "and one to a member function");
       end;
    end pointers_to_Members;
 
