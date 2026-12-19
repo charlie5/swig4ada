@@ -1106,6 +1106,37 @@ is
 
 
 
+   function has_C_Linkage (the_Node : in Node_Pointer) return Boolean
+   --
+   --  A variable which is 'extern "C"', by itself or as the braces of one hold it, be it in a namespace within them or in
+   --  one which they are within. Its symbol is its name alone, whatever its namespace and its type are. The nearest pair
+   --  of braces decides: those of an 'extern "C++"' within the others take it back.
+   --
+   --  It is not asked of a member of a class, which an 'extern "C"' does not change.
+   --
+   is
+      Scope : Node_Pointer := the_Node;
+   begin
+      if ada.Strings.fixed.Index (own_Storage_of (the_Node), "externc") /= 0
+      then
+         return True;
+      end if;
+
+      loop
+         Scope := Node_Pointer (get_Attribute (Scope, "parentNode"));
+         exit when Scope = null;
+
+         if Attribute (Scope, "nodeType") = "extern"
+         then
+            return Attribute (Scope, "name") = "C";
+         end if;
+      end loop;
+
+      return False;
+   end has_C_Linkage;
+
+
+
    function is_an_Array_of_Constants (the_swig_Type : in SwigType_Pointer;
                                       the_Node      : in Node_Pointer) return Boolean
    --
@@ -1531,9 +1562,21 @@ is
 
             --  A variable in a namespace is imported by its C++ symbol.
             --
+            --  But for one which is 'extern "C"' ('namespace n { extern "C" { extern int v; } }'), whose symbol is its name
+            --  less its namespaces, and has no tag of a string. (Until 2026-12-19 it was imported by the symbol which it
+            --  would have in C++, which no object has, with nothing said.)
+            --
             if has_it_from_the_Wrapper
             then
                null;
+
+            elsif      not has_a_Value
+              and then has_C_Linkage (the_Node)
+            then
+               if full_Name /= to_String (the_Name)     -- Which is another by a '%rename' too.
+               then
+                  new_Variable.link_Symbol := +plain_Name (the_Node);
+               end if;
 
             elsif      not has_a_Value
               and then ada.Strings.fixed.Index (full_Name, "::") /= 0
