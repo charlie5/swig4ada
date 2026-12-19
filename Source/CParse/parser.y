@@ -444,6 +444,45 @@ void cparse_asm_label(String *text) {
   }
 }
 
+/* Whether the declaration whose action is being done is 'inline'. */
+static int swig4ada_declares_inline(void) {
+  return swig4ada_inline_seen == 2 || (swig4ada_inline_seen == 1 && swig4ada_inline_braces);
+}
+
+/* swig4ada: a static member may have its definition outside its class ('inline int foo::n = 1;', 'template <class T>
+   int& bar<T>::r = n;'), which the rules of a declaration drop, as it declares nothing. The member is told of it first,
+   for the Ada module: it is flagged "ada:defined", and "ada:inline" where the definition is. The compiler makes such a
+   member of an instance, or one which is 'inline', only where it is used, so the wrapper must use it, and can do so
+   in every way only where there is a definition. One of a template counts where its arguments are the parameters
+   ('bar<T>'), as that of a specialisation ('bar<int>', 'bar<T*>') defines no member of the others. */
+static void swig4ada_note_definitions(Node *first) {
+  Node *each;
+  for (each = first; each; each = nextSibling(each)) {
+    String *name = Getattr(each, "name");
+    String *plain;
+    Node *member;
+    if (!name || !Swig_scopename_check(name) || SwigType_isfunction(Getattr(each, "decl")))
+      continue;
+    plain = Copy(name);
+    if (template_parameters) {
+      String *own = NewString("<(");
+      Parm *p;
+      for (p = template_parameters; p; p = nextSibling(p))
+	Printf(own, "%s%s%s", SwigType_isvariadic(Getattr(p, "type")) ? "v." : "", Getattr(p, "name"), nextSibling(p) ? "," : "");
+      Append(own, ")>");
+      Replace(plain, own, "", DOH_REPLACE_FIRST);
+      Delete(own);
+    }
+    member = SwigType_istemplate(plain) ? 0 : Swig_symbol_clookup(plain, 0);
+    if (member && Equal(nodeType(member), "cdecl") && Strstr(Getattr(member, "storage"), "static")) {
+      SetFlag(member, "ada:defined");
+      if (swig4ada_declares_inline())
+	SetFlag(member, "ada:inline");
+    }
+    Delete(plain);
+  }
+}
+
 /* Called by the action of a declaration: each name which it declares takes the label which followed it. */
 static void swig4ada_take_asm_labels(Node *first) {
   Node *each;
@@ -455,7 +494,7 @@ static void swig4ada_take_asm_labels(Node *first) {
       Setattr(each, "ada:asm", swig4ada_asm_own[name]);
     if (swig4ada_atomic_seen == 2)
       SetFlag(each, "ada:atomic");
-    if (swig4ada_inline_seen == 2 || (swig4ada_inline_seen == 1 && swig4ada_inline_braces))
+    if (swig4ada_declares_inline())
       SetFlag(each, "ada:inline");
   }
   swig4ada_forget_asm_labels();
@@ -4882,6 +4921,8 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      if ($initializer.bitfield) {
 		Setattr($$,"bitfield", $initializer.bitfield);
 	      }
+	      swig4ada_note_definitions($$);     /* swig4ada */
+	      swig4ada_note_definitions($c_decl_tail);
 
 	      if ($declarator.id) {
 		/* Ignore all scoped declarations, could be 1. out of class function definition 2. friend function declaration 3. ... */

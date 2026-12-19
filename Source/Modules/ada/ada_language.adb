@@ -1221,6 +1221,46 @@ is
 
 
 
+   function is_a_Reference (the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether the type is a reference, of either kind, as it is written or through a typedef.
+   --
+   is
+      use type C.int;
+      Resolved : constant SwigType_Pointer := SwigType_typedef_resolve_all (the_Type);
+   begin
+      return        SwigType_isReference        (Resolved) /= 0
+             or else SwigType_isrvalue_reference (Resolved) /= 0;
+   end is_a_Reference;
+
+
+
+   function pointer_for_a_Reference (Self : access Item;   cpp_Name : in String;   its_Name : in String) return unbounded_String
+   --
+   --  The symbol by which a variable or a static member which is a reference is imported, where the compiler gives its
+   --  object the definition of it only if the object uses it ('inline int& most = limit;', 'template <class T> T&
+   --  held<T>::first = n;'). The wrapper cannot use it so that it is there: C++ has no name for the reference itself,
+   --  the address of one is that of what it names, and the compiler works that out with no use of the reference. So
+   --  the wrapper has a pointer of its own to what it names, which is what a reference is to Ada. It is right
+   --  for as long as the reference is, which no program can have name another object.
+   --
+   --  (Until 2026-12-19 one was imported by its own symbol, which no object had, with nothing said.)
+   --
+   is
+      use type swig_Module.swig_Module_view;
+      its_Symbol : constant unbounded_String := wrapper_Symbol (Self, "ada_reference_" & its_Name);
+   begin
+      if Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
+      then
+         print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" { void * " & to_String (its_Symbol)
+                                             & " = " & address_in_the_Wrapper (cpp_Name) & "; }" & NL & NL);
+      end if;
+
+      return its_Symbol;
+   end pointer_for_a_Reference;
+
+
+
    overriding
    function globalVariableHandler (Self : access Item;
                                    N    : in     Node_Pointer) return C.int
@@ -1641,6 +1681,23 @@ is
          then
             new_Variable.link_Symbol := +Attribute (the_Node, "ada:asm");
             new_Variable.is_Labelled := True;
+         end if;
+
+         --  One which is a reference, and which is made only where it is used, is imported by a pointer of the wrapper.
+         --
+         if         Self.in_cpp_Mode
+           and then is_a_Reference (the_swig_Type)
+           and then not has_a_Value
+           and then not has_it_from_the_Wrapper
+           and then (not has_no_Symbol or else is_inline_Constant)
+           and then (        is_Inline
+                     or else SwigType_istemplate (SwigType_Pointer (get_Attribute (the_Node, "name"))) /= 0)
+         then
+            new_Variable.link_Symbol  := pointer_for_a_Reference (Self,
+                                                                  cpp_Name => +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name")))),
+                                                                  its_Name => full_Name);
+            new_Variable.is_Labelled  := False;
+            has_it_from_the_Wrapper   := True;
          end if;
 
          --  A variable of C++ which is declared with no 'extern' is its own definition, and where it is 'inline'
@@ -3759,6 +3816,15 @@ is
          is_constant_Array   : constant Boolean :=          not is_a_Volatile
                                                    and then is_an_Array_of_Constants (the_swig_Type, the_Node);     -- As it is written, with its qualifiers.
          by_its_own_Symbol   :          Boolean := False;                                                  -- The member is imported by the symbol which C++ gives it.
+
+         --  A member is 'inline' where it is 'constexpr', where its class says so or gives it a value, and where its
+         --  definition outside the class says so ('inline int Stock::count = 2;'), which the parser notes on it. The
+         --  compiler makes such a member, and one of an instance of a template, only where it is used.
+         --
+         is_Inline           : constant Boolean :=         value_Text /= ""
+                                                   or else Attribute (the_Node, "ada:inline") /= ""
+                                                   or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0;
+         is_of_an_Instance   : constant Boolean := SwigType_istemplate (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))) /= 0;
          is_a_standard_Array :          Boolean := False;                                        -- A 'std::array', which is bound as its array.
       begin
          new_Variable.is_Static        := True;
@@ -3940,6 +4006,18 @@ is
                new_Variable.is_Labelled := True;
                by_its_own_Symbol        := True;
 
+            elsif      is_a_Reference (the_swig_Type)
+              and then (        is_Inline
+                        or else (is_of_an_Instance and then Attribute (the_Node, "ada:defined") /= ""))
+            then
+               declare
+                  cpp_Class : constant String := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))));
+                  Member    : constant String := Attribute (the_Node, "name");
+               begin
+                  new_Variable.link_Symbol := pointer_for_a_Reference (Self, cpp_Name => cpp_Class & "::" & Member,
+                                                                             its_Name => cpp_Class & "_"  & Member);
+               end;
+
             elsif the_Symbol = ""
             then
                warn (not_Bound, "Unable to bind the static member variable '" & variable_Name & "' of class '" & class_Name
@@ -3966,7 +4044,13 @@ is
             --  the assembler, as neither an attribute nor a pragma makes the member of an instance so, and where the
             --  object file is ELF, which is all that the directive is known for.
             --
-            if         SwigType_istemplate (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name"))) /= 0
+            --  One which is a reference is not referred to so: it would be read as the program starts, from no address
+            --  where it has no definition. (Until 2026-12-19 it was, and no program could be linked with a wrapper
+            --  which had one that is declared alone.) One whose definition the parser notes has a pointer, above.
+            --
+            if         is_of_an_Instance
+              and then not is_a_Reference (the_swig_Type)
+              and then by_its_own_Symbol
               and then value_Text = ""
             then
                declare
@@ -3987,12 +4071,12 @@ is
             --  4}};'). The compiler gives an object the definition of such a member only if the object uses it, so the
             --  wrapper refers to it, as it does to a variable of no class ('globalVariableHandler'), where the wrapper
             --  is compiled as C++17 or later: before that such a member has its definition outside its class, or
-            --  none. (Until 2026-12-18 nothing referred to it, and a program which named one did not link. A constant
+            --  none. So is one which is said to be so with no value ('static inline int count;'), or where it is defined
+            --  outside its class, which the parser notes. (Until 2026-12-18 nothing referred to it, and a program which named one did not link. A constant
             --  member which is a number is not imported by its symbol, above.)
             --
             elsif      by_its_own_Symbol
-              and then (        value_Text /= ""
-                        or else ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") /= 0)
+              and then is_Inline
               and then Self.current_Module = Self.Module_top'Access     -- That of a module which is imported is in its own wrapper.
             then
                declare
