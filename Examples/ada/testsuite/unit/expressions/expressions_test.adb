@@ -152,6 +152,11 @@ is
       (+"1 ? 'a' : true",                                an_int,                +"97"),                  -- and two which differ do not.
       (+"(1 ? -1 : 1u / 0) > 0",                         a_bool,                +"1"),                   -- What is passed over has its type,
       (+"(1 ? -1 : 1ul << 99) > 0",                      a_bool,                +"1"),                   -- if no value.
+      (+"(1, 2)",                                        an_int,                +"2"),                   -- A comma has its right operand.
+      (+"(true, 'a', 5u) + 1",                           an_unsigned_int,       +"6"),
+      (+"((1, 2) ? (3, 4) : 5)",                         an_int,                +"4"),
+      (+"((void) 0, true)",                              a_bool,                +"1"),
+      (+"(unsigned) (1, 2)",                             an_unsigned_int,       +"2"),
       (+"true + true",                                   an_int,                +"2"),
       (+"true && false",                                 a_bool,                +"0"),
       (+"(int) 2.9",                                     an_int,                +"2"),

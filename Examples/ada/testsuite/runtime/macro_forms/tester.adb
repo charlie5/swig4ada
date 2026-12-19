@@ -70,6 +70,18 @@ begin
    end the_Name_of_a_Macro;
 
 
+   Arguments_over_Lines :
+   begin
+      check (chosen = 31,                                            "the name of a macro is called where the arguments which gave it go over lines");
+      check (commented = 32,                                         "and where a comment stands ahead of what it is called with");
+      check (TWICE_7 = 14   and TWICE_8 = 16,                        "as any macro is");
+      check (Text (OVER_LINES) = "one and two",                      "an argument which goes over lines is made a string of one line");
+      check (Text (text_over_lines) = "one and two",                 "in a function, too");
+      check (given_a = 2   and given_bb = 13   and given_ccc = 4,    "a sequence with an element on each line is gone through");
+      check (given_vvvvvvvvvvvvvvvvvvvvvv = 33,                      "to its end");
+   end Arguments_over_Lines;
+
+
    check (after_the_macros = 99,                                     "what follows them all is bound");
    Checks.finish;
 end Tester;

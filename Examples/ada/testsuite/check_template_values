@@ -148,6 +148,7 @@ def an_Expression (Any, Depth, is_Within):
     if Kind < 0.91: return "static_cast<" + Any.choice (Types) + "> (" + Next () + ")"
     if Kind < 0.94: return Any.choice (Names) + " (" + Next () + ")"
     if Kind < 0.965: return "sizeof (" + Any.choice (Types + ["SEVEN", "SHORT", "'a'", "1 + 1L"]) + ")"
+    if Kind < 0.975: return "(" + Any.choice (["(void) " + Any.choice (Operands), Next ()]) + ", " + Next () + ")"
     if Kind < 0.985: return Any.choice (["twice", "low", "::twice"]) + " (" + Next () + ")"
 
     return "(int) " + Any.choice (["Level::Low", "Level::Mid", "Level::High", "Plain::P0", "Plain::P1"])

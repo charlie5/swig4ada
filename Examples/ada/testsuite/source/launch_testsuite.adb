@@ -2508,6 +2508,7 @@ begin
       run ("macro_forms");                  -- What the preprocessor makes of macros, where upstream's is unlike a compiler.
       run ("parser_forms");                 -- Forms of C and C++ which upstream's parser does not read.
       run ("parser_forms_2");               -- And more of C++: comparisons, calls and casts in the arguments of a template, and what stands near them.
+      run ("parser_forms_3");               -- And more: names in brackets, instantiations, packs of 'auto'; and overloads which C++ cannot tell apart.
       run ("packs");                        -- The packs of a template, expanded within expressions, base classes and members, and the count of one.
       run ("aliases");                      -- The aliases of a template: an instance of one is the type which it stands for.
 

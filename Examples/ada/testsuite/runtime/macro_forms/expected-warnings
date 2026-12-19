@@ -1,0 +1,1 @@
+example.h:141: Warning 861: Unable to bind the function 'on_its_own_line', as the type 'Not_known' of its parameter 'a' is not defined in the interface, so its size is not known: it is passed by a pointer alone.

@@ -85,6 +85,62 @@ const int  DEFERRED_VALUE  = DEFERRED (4);
 const int  NESTED_VALUE    = THE_OTHER (THE_OTHER (THE_OTHER (1)));   /* 8 */
 
 
+/* The arguments of a call which go on over lines, or have a comment ahead of them. (The name which an expansion ends in was
+   not called, and the lines of an argument were counted again at each level of a call within another: those of the sequence
+   below, which Boost's preprocessor has the form of, were doubled by each of its elements.) */
+
+#define JOIN(a, b)     JOIN_NOW (a, b)
+#define JOIN_NOW(a, b) a##b
+#define CHOOSE(n, a)   CHOOSE_NOW (n, a)
+#define CHOOSE_NOW(n, a)  CHOOSE_##n (a)
+#define CHOOSE_1(a)    a
+#define ONE_OF(a)      1
+#define GIVE(name)     inline int given_##name () { return sizeof (#name); }  GIVE_TOO
+#define GIVE_TOO(name) inline int given_##name () { return sizeof (#name) + 10; }  GIVE
+#define GIVE_END
+#define GIVE_TOO_END
+#define GIVE_ALL(sequence)  JOIN (GIVE sequence, _END)
+
+inline CHOOSE (ONE_OF (any
+                      ), NODE_OF) (chosen) ()  { return 31; }
+inline WITHIN (NODE_OF
+              ) /* Which is the name. */
+              (commented) ()  { return 32; }
+const int  TWICE_7  = TWICE_OF  /* It is called. */  (7);
+const int  TWICE_8  = TWICE_OF  // So is it here.
+                      (8);
+#define OVER_LINES    STRING_OF (one   and \
+                                 two)
+
+inline const char *text_over_lines ()  { return STRING_OF (one
+                                                      and   two); }
+
+GIVE_ALL ((a)
+          (bb)
+          (ccc)
+          (dddd)
+          (eeeee)
+          (ffffff)
+          (ggggggg)
+          (hhhhhhhh)
+          (iiiiiiiii)
+          (jjjjjjjjjj)
+          (kkkkkkkkkkk)
+          (llllllllllll)
+          (mmmmmmmmmmmmm)
+          (nnnnnnnnnnnnnn)
+          (ooooooooooooooo)
+          (pppppppppppppppp)
+          (qqqqqqqqqqqqqqqqq)
+          (rrrrrrrrrrrrrrrrrr)
+          (sssssssssssssssssss)
+          (tttttttttttttttttttt)
+          (uuuuuuuuuuuuuuuuuuuuu)
+          (vvvvvvvvvvvvvvvvvvvvvv))
+
+inline int  on_its_own_line (struct Not_known a);                     /* The warning of this names its line. */
+
+
 /* And all which follows is read. */
 
 inline int  after_the_macros ()  { return 99; }
