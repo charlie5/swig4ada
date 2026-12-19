@@ -1703,6 +1703,9 @@ where the library defines it outside its class.
 A static member of a template instance which is declared and never defined
 (<tt>template&lt;class T&gt; struct foo { static int test; };</tt>) is bound as any other,
 and a program which does not use it is linked all the same.
+The arguments of the instance may be types, numbers, truth values, characters and literals of an
+enumeration. A static member of an instance with an argument of another kind, such as the address of
+a variable, is left out, with warning 861.
 </p>
 
 <p>

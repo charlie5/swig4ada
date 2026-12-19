@@ -15,6 +15,20 @@ with
      static_members.short_Rows,
      static_members.Stock,
      static_members.long_Bins,
+     static_members.on_Switch,
+     static_members.off_Switch,
+     static_members.Slots_4,
+     static_members.kept_Block,
+     static_members.loose_Block,
+     static_members.deep_Swatch,
+     static_members.blue_Vat,
+     static_members.Shifted_back,
+     static_members.Fixed_7,
+     static_members.Mix_of_2,
+     static_members.Mix_of_none,
+     static_members.count_Cell,
+     static_members.place_Cell,
+     static_members.block_Cell,
      static_members.Binding,
 
      interfaces.C.Strings,
@@ -221,6 +235,31 @@ begin
       check (Stock.kept = 10 and then Stock.read_kept = 10,        "is the object which C++ writes and reads");
       check (long_Bins.level = 21,                                 "and one of an instance of a template");
    end inline_Variables;
+
+
+   --  Each template defines its member with a value which its arguments make, and reads it by a function of C++. (Until
+   --  2026-12-19 none of these but 'Shifted' of a number which is not negative had the symbol of its member.)
+   --
+   members_of_templates_whose_arguments_are_values :
+   begin
+      check (on_Switch.level = 111 and then off_Switch.level = 110,
+                                                                   "a static member of a template of a truth value is that of its own instance");
+      on_Switch.level := 5;
+      check (on_Switch.read = 5 and then off_Switch.read = 110,    "and is the object which C++ reads");
+      check (Slots_4.level = 124,                                  "one of an 'unsigned int'");
+      check (kept_Block.level = 136,                               "one of a 'size_t', with an argument which is not given");
+      check (loose_Block.level = 135,                              "and with that argument");
+      check (deep_Swatch.level = 145,                              "one of an enumeration and a character");
+      check (blue_Vat.level = 101,                                 "one of a scoped enumeration, in a namespace");
+      check (Shifted_back.level = 157,                             "one of a number below zero");
+      check (Fixed_7.level = 177,                                  "one whose type is an argument itself");
+      check (Mix_of_2.level = 182 and then Mix_of_none.level = 180,
+                                                                   "one of a pack of types, and of one with none");
+      check (count_Cell.level = 194 and then place_Cell.level = 198,
+                                                                   "one of a type which a typedef names, and of a pointer to one");
+      check (block_Cell.level = 200,                               "one of an instance of another such template");
+      check (lamp_on = 201,                                        "and an instance of a variable template");
+   end members_of_templates_whose_arguments_are_values;
 
    finish;
 end Tester;

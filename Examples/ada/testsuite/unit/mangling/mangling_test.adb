@@ -82,7 +82,22 @@ is
       (+"held<(p.Shape)>",                              +"E",    +"_Z4heldIP5ShapeE"),
       (+"held<(int,3)>",                                +"E",    +"_Z4heldIiLi3EE"),
       (+"held<(geometry::Thing)>",                      +"E",    +"_Z4heldIN8geometry5ThingEE"),
-      (+"ns::held<(int)>",                              +"E",    +"_ZN2ns4heldIiEE")
+      (+"ns::held<(int)>",                              +"E",    +"_ZN2ns4heldIiEE"),
+
+      (+"Flag<((bool)1)>::n",                           +"E",    +"_ZN4FlagILb1EE1nE"),           -- Values, each of the type which is ahead of it.
+      (+"Flag<((bool)0)>::n",                           +"E",    +"_ZN4FlagILb0EE1nE"),
+      (+"Slots<((unsigned int)3)>::n",                  +"E",    +"_ZN5SlotsILj3EE1nE"),
+      (+"Block<(int,(unsigned long)4)>::n",             +"E",    +"_ZN5BlockIiLm4EE1nE"),
+      (+"Shifted<((int)-3)>::n",                        +"E",    +"_ZN7ShiftedILin3EE1nE"),
+      (+"Letter<((char)97)>::n",                        +"E",    +"_ZN6LetterILc97EE1nE"),
+      (+"Tinted<((Tint)1)>::n",                         +"E",    +"_ZN6TintedIL4Tint1EE1nE"),
+      (+"ns::Vat<((ns::Hue)4)>::n",                     +"E",    +"_ZN2ns3VatILNS_3HueE4EE1nE"),
+      (+"Cell<(Flag<((bool)1)>)>::n",                   +"E",    +"_ZN4CellI4FlagILb1EEE1nE"),
+      (+"held<((bool)1)>",                              +"E",    +"_Z4heldILb1EE"),
+      (+"Mix<({int,char})>::n",                         +"E",    +"_ZN3MixIJicEE1nE"),            -- Packs.
+      (+"Mix<({})>::n",                                 +"E",    +"_ZN3MixIJEE1nE"),
+      (+"Mix<(int,{(int)1,(int)2})>::n",                +"E",    +"_ZN3MixIiJLi1ELi2EEE1nE"),
+      (+"Cell<(char8_t)>::n",                           +"E",    +"_ZN4CellIDuE1nE")
         ];
 
    --  Names whose symbol is not made, for which nothing must be given: a wrong symbol would fail only when the program is linked.
@@ -95,6 +110,10 @@ is
          +"Source<(a(4).int)>",               -- An array.
          +"Source<(f(int).int)>",             -- A function.
          +"Source<(int)",                     -- Not well formed.
+         +"Source<((bool)true)>",             -- A value which is no number.
+         +"Source<((bool))>",
+         +"Source<((int)-)>",
+         +"Source<({int)>",
          +"operator +"];
 
 begin

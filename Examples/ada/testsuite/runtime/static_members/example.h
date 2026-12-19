@@ -1,6 +1,7 @@
 /* Static member variables of classes. */
 
 #include <array>
+#include <cstddef>
 #include <limits>
 
 struct Point { int x;  int y; };
@@ -244,3 +245,76 @@ struct Bins
 
   T held;
 };
+
+
+/* Static members of templates whose arguments are not all types. The symbol of each member has the type of the
+   parameter as well as the value ('Lb1E' of 'true', 'Lm4E' of a 'size_t'), and what is not given has its default.
+   (Until 2026-12-19 each number was taken for an 'int', and any word for a type, so that a program which named such
+   a member did not link, with nothing said.) */
+
+enum Shade { pale, deep = 3 };
+
+typedef unsigned int  a_Count;
+typedef Point         a_Place;
+
+namespace dyes
+{
+  enum class Hue { red, blue };
+
+  template <Hue The_hue>
+  struct Vat      { static int level;   static int read () { return level; }   int held; };
+
+  template <Hue The_hue>
+  int Vat<The_hue>::level = 100 + int (The_hue);
+}
+
+template <bool Is_on>
+struct Switch     { static int level;   static int read () { return level; }   int held; };
+
+template <bool Is_on>
+int Switch<Is_on>::level = Is_on ? 111 : 110;
+
+template <unsigned int Size>
+struct Slots      { static int level;   static int read () { return level; }   int held; };
+
+template <unsigned int Size>
+int Slots<Size>::level = 120 + Size;
+
+template <class T, std::size_t Size, bool Is_kept = true>
+struct Block      { static int level;   static int read () { return level; }   T held [Size]; };
+
+template <class T, std::size_t Size, bool Is_kept>
+int Block<T, Size, Is_kept>::level = 130 + Size + Is_kept;
+
+template <Shade The_shade, char Letter>
+struct Swatch     { static int level;   static int read () { return level; }   int held; };
+
+template <Shade The_shade, char Letter>
+int Swatch<The_shade, Letter>::level = 140 + The_shade + (Letter - 'a');
+
+template <int Offset>
+struct Shifted    { static int level;   static int read () { return level; }   int held; };
+
+template <int Offset>
+int Shifted<Offset>::level = 160 + Offset;
+
+template <class T, T Value>
+struct Fixed_at   { static int level;   static int read () { return level; }   int held; };
+
+template <class T, T Value>
+int Fixed_at<T, Value>::level = 170 + Value;
+
+template <class... Kinds>
+struct Mix        { static int level;   static int read () { return level; }   int held; };
+
+template <class... Kinds>
+int Mix<Kinds...>::level = 180 + sizeof... (Kinds);
+
+template <class T>
+struct Cell       { static int level;   static int read () { return level; }   int held; };
+
+template <class T>
+int Cell<T>::level = 190 + sizeof (T);
+
+template <bool Is_on>
+int lamp = Is_on ? 201 : 200;
