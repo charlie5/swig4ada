@@ -3058,7 +3058,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type <dtype>    expr exprnum exprsimple exprcompound valexpr exprmem;
 %type <id>       ename ;
 %type <str>      less_valparms_greater;
-%type <str>      type_qualifier;
+%type <str>      type_qualifier auto_type;
 %type <str>      ref_qualifier;
 %type <node>     requires_clause_opt;
 %type <node>     constraint constraint_or constraint_and constraint_primary;
@@ -3116,6 +3116,110 @@ static SwigType *deduce_type(const struct Define *dtype) {
     Delete(deduced_type);
   }
   return NULL;
+}
+
+/* swig4ada: the type of a variable which is 'auto', as C++ deduces it: for 'auto' that which a value of the initialiser
+ * has, and for 'auto &' (is_reference) that which the object has.  Upstream asked deduce_type(), which gives the "type" of
+ * a declaration alone, less its declarator, so that a pointer, an array and a function were each taken for what they point
+ * to, hold or return, and a copy of a constant for a constant.  The caller owns the result. */
+static SwigType *deduce_auto_type(const struct Define *dtype, int is_reference) {
+  Node *n;
+  if (!dtype->val) return NULL;
+  n = Swig_symbol_clookup(dtype->val, 0);
+  if (n) {
+    SwigType *type;
+    SwigType *reduced;
+    Symtab *symtab;
+    if (Strcmp(nodeType(n),"enumitem") == 0) {
+      /* For an enumitem, the "type" attribute gives us the underlying integer
+       * type - we want the "type" attribute from the enum itself, which is
+       * "parentNode".
+       */
+      n = Getattr(n, "parentNode");
+      type = Getattr(n, "type");
+      return type && !is_reference ? Copy(type) : NULL;
+    }
+    type = Getattr(n, "type");
+    if (!type || Equal(type, "auto")) return NULL;
+    type = Copy(type);
+    if (Getattr(n, "decl")) SwigType_push(type, Getattr(n, "decl"));
+    symtab = Getattr(n, "sym:symtab");
+    if (symtab) {
+      /* It may be named from another scope than its own. */
+      SwigType *qualified = Swig_symbol_type_qualify(type, symtab);
+      Delete(type);
+      type = qualified;
+    }
+
+    /* A typedef of a reference, a constant, an array or a function is seen through. */
+    reduced = Swig_symbol_typedef_reduce(type, symtab);
+    if (SwigType_isreference(reduced) || SwigType_isrvalue_reference(reduced) || SwigType_isqualifier(reduced) ||
+	SwigType_isarray(reduced) || SwigType_isfunction(reduced)) {
+      Delete(type);
+      type = reduced;
+    } else {
+      Delete(reduced);
+    }
+
+    if (SwigType_isreference(type)) {
+      SwigType_del_reference(type);
+    } else if (SwigType_isrvalue_reference(type)) {
+      SwigType_del_rvalue_reference(type);
+    }
+    if (is_reference) {
+      if (SwigType_isarray(type) || SwigType_isfunction(type)) {
+	Delete(type);
+	return NULL;
+      }
+      return type;
+    }
+    while (SwigType_isqualifier(type)) {
+      Delete(SwigType_pop(type));
+    }
+    if (SwigType_isarray(type)) {
+      SwigType_del_array(type);
+      SwigType_add_pointer(type);
+    } else if (SwigType_isfunction(type)) {
+      SwigType_add_pointer(type);
+    }
+    return type;
+  } else if (!is_reference && dtype->type != T_AUTO && dtype->type != T_UNKNOWN) {
+    /* Try to deduce the type from the T_* type code. */
+    String *deduced_type = NewSwigType(dtype->type);
+    if (Len(deduced_type) > 0) return deduced_type;
+    Delete(deduced_type);
+  }
+  return NULL;
+}
+
+/* swig4ada: the node of a variable which is declared 'auto', with the qualifiers which stand beside the 'auto'.  One whose
+ * type is not deduced, as 'dtype' is null or the declarator is neither a name alone nor a reference, has the type 'auto',
+ * by which add_symbols() leaves it out with a warning. */
+static Node *new_auto_variable(String *storage, String *qualifiers, const struct Decl *declarator, const struct Define *dtype) {
+  Node *n = new_node("cdecl");
+  SwigType *type = NULL;
+  int is_reference = declarator->type && Equal(declarator->type, "r.");
+  if (dtype && (is_reference || Len(declarator->type) == 0))
+    type = deduce_auto_type(dtype, is_reference);
+  if (type) {
+    if (Strstr(qualifiers, "const")) SwigType_add_qualifier(type, "const");
+    if (Strstr(qualifiers, "volatile")) SwigType_add_qualifier(type, "volatile");
+  } else {
+    type = NewString("auto");
+  }
+  Setattr(n, "type", type);
+  Setattr(n, "storage", storage);
+  Setattr(n, "name", declarator->id);
+  Setattr(n, "decl", declarator->type ? declarator->type : NewStringEmpty());
+  if (dtype) {
+    Setattr(n, "value", dtype->val);
+    if (dtype->stringval) Setattr(n, "stringval", dtype->stringval);
+    if (dtype->numval) Setattr(n, "numval", dtype->numval);
+  }
+  Setattr(n, "valuetype", type);
+  Delete(type);
+  swig4ada_take_asm_labels(n);     /* And whether it is 'inline'. */
+  return n;
 }
 
 // Append scanner_ccode to expr.  Some cleaning up of the code may be done.
@@ -4828,7 +4932,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
            }
            /* Alternate function syntax introduced in C++11:
               auto funcName(int x, int y) -> int; */
-           | storage_class AUTO declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
+           | storage_class auto_type declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
               $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
@@ -4895,7 +4999,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
             * with an explicit return type in the interface file for SWIG
             * to wrap.
             */
-	   | storage_class AUTO declarator cpp_const LBRACE {
+	   | storage_class auto_type declarator cpp_const LBRACE {
 	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 
               $$ = new_node("cdecl");
@@ -4988,7 +5092,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	   // definition.  A C++ compiler will deduce the return type when it
 	   // sees the corresponding definition, but SWIG may never see that
 	   // definition.
-	   | storage_class AUTO declarator cpp_const SEMI {
+	   | storage_class auto_type declarator cpp_const SEMI {
 	      $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
@@ -5072,35 +5176,29 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Delete($storage_class);
 	   }
 	   /* C++11 auto variable declaration. */
-	   | storage_class AUTO idcolon EQUAL definetype SEMI {
-	      SwigType *type = deduce_type(&$definetype);
-	      if (!type)
-		type = NewString("auto");
-	      $$ = new_node("cdecl");
-	      Setattr($$, "type", type);
-	      Setattr($$, "storage", $storage_class);
-	      Setattr($$, "name", $idcolon);
-	      Setattr($$, "decl", NewStringEmpty());
-	      Setattr($$, "value", $definetype.val);
-	      if ($definetype.stringval) Setattr($$, "stringval", $definetype.stringval);
-	      if ($definetype.numval) Setattr($$, "numval", $definetype.numval);
-	      Setattr($$, "valuetype", type);
+	   | storage_class auto_type declarator EQUAL definetype SEMI {
+	      $$ = new_auto_variable($storage_class, $auto_type, &$declarator, &$definetype);
 	      Delete($storage_class);
-	      Delete(type);
 	   }
 	   /* C++11 auto variable declaration for which we can't parse the initialiser. */
-	   | storage_class AUTO idcolon EQUAL error SEMI {
-	      SwigType *type = NewString("auto");
-	      $$ = new_node("cdecl");
-	      Setattr($$, "type", type);
-	      Setattr($$, "storage", $storage_class);
-	      Setattr($$, "name", $idcolon);
-	      Setattr($$, "decl", NewStringEmpty());
-	      Setattr($$, "valuetype", type);
+	   | storage_class auto_type declarator EQUAL error SEMI {
+	      $$ = new_auto_variable($storage_class, $auto_type, &$declarator, NULL);
 	      Delete($storage_class);
-	      Delete(type);
 	   }
 	   ;
+
+/* swig4ada: 'auto', with the qualifiers which may stand on either side of it ('const auto size = 5;').  Upstream's grammar
+   has the word alone, and took a qualifier beside it for a syntax error, which ended the reading of the header.  The value
+   is the qualifiers, which a variable has.  A function is left out where its type is to be deduced, whatever they are. */
+
+auto_type      : AUTO { $$ = NewStringEmpty(); }
+               | type_qualifier AUTO { $$ = $type_qualifier; }
+               | AUTO type_qualifier { $$ = $type_qualifier; }
+               | type_qualifier[before] AUTO type_qualifier[after] {
+		  $$ = $before;
+		  Append($$, $after);
+	       }
+               ;
 
 /* Allow lists of variables and functions to be built up */
 
@@ -5245,21 +5343,21 @@ cpp_alternate_rettype : primitive_type
    auto myFunc = [](int x, int y) throw() -> int { return x+y; };
    auto six = [](int x, int y) { return x+y; }(4, 2);
    ------------------------------------------------------------ */
-cpp_lambda_decl : storage_class AUTO idcolon EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN cpp_const lambda_body lambda_tail {
+cpp_lambda_decl : storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN cpp_const lambda_body lambda_tail {
 		  $$ = new_node("lambda");
-		  Setattr($$,"name",$idcolon);
+		  Setattr($$,"name",$declarator.id);
 		  Delete($storage_class);
 		  add_symbols($$);
 	        }
-                | storage_class AUTO idcolon EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN cpp_const ARROW type requires_clause_opt lambda_body lambda_tail {
+                | storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN cpp_const ARROW type requires_clause_opt lambda_body lambda_tail {
 		  $$ = new_node("lambda");
-		  Setattr($$,"name",$idcolon);
+		  Setattr($$,"name",$declarator.id);
 		  Delete($storage_class);
 		  add_symbols($$);
 		}
-                | storage_class AUTO idcolon EQUAL lambda_introducer lambda_template requires_clause_opt lambda_body lambda_tail {
+                | storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt lambda_body lambda_tail {
 		  $$ = new_node("lambda");
-		  Setattr($$,"name",$idcolon);
+		  Setattr($$,"name",$declarator.id);
 		  Delete($storage_class);
 		  add_symbols($$);
 		}
@@ -7337,7 +7435,7 @@ parm_no_dox	: rawtype parameter_declarator {
 		}
                 | AUTO parameter_declarator {
                    /* C++14 generic lambda / C++20 abbreviated function template parm, e.g. 'auto x'.  Placed in parm_no_dox
-                    * rather than type_right so it does not collide with the 'storage_class AUTO declarator ...' rules. */
+                    * rather than type_right so it does not collide with the 'storage_class auto_type declarator ...' rules. */
                    SwigType *t = NewString("auto");
                    SwigType_push(t, $parameter_declarator.type);
                    $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
