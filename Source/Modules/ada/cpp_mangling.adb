@@ -1,14 +1,11 @@
 with
      ada.Strings.fixed,
-     ada.Strings.unbounded,
-     ada.Containers.indefinite_Vectors;
+     ada.Strings.unbounded;
 
 
 package body cpp_Mangling
 is
    use ada.Strings.unbounded;
-
-   package String_Vectors is new ada.Containers.indefinite_Vectors (Positive, String);
 
    Unsupported : exception;
 
@@ -19,9 +16,6 @@ is
 
 
    function split (Text : in String;   Separator : in String) return String_Vectors.Vector
-   --
-   --  Splits the text at each separator which is not within the arguments of a template.
-   --
    is
       the_Parts : String_Vectors.Vector;
       Depth     : Natural  := 0;
@@ -41,6 +35,16 @@ is
          then
             Depth := Depth - 1;
             Index := Index + 2;
+
+         elsif Text (Index) = '{'
+         then
+            Depth := Depth + 1;
+            Index := Index + 1;
+
+         elsif Text (Index) = '}'
+         then
+            Depth := Depth - 1;
+            Index := Index + 1;
 
          elsif      Depth = 0
            and then Index + Separator'Length - 1 <= Text'Last
@@ -190,11 +194,61 @@ is
             end return;
          end Compound;
 
+
+         function Pack return String
+         --
+         --  The arguments of a pack ('{int,char}'), of which there may be none ('{}').
+         --
+         is
+            the_Result : unbounded_String := to_unbounded_String ("J");
+         begin
+            if the_Type (the_Type'Last) /= '}'
+            then
+               raise Unsupported;
+            end if;
+
+            if the_Type'Length > 2
+            then
+               for Each of split (the_Type (the_Type'First + 1 .. the_Type'Last - 1), ",")
+               loop
+                  append (the_Result, mangled_Type (Each));
+               end loop;
+            end if;
+
+            return to_String (the_Result) & "E";
+         end Pack;
+
+
+         function typed_Value return String
+         --
+         --  A value with its type ahead of it ('(bool)1', '(int)-3').
+         --
+         is
+            Close    : constant Natural := ada.Strings.fixed.Index (the_Type, ")");
+            is_Below : constant Boolean := Close in the_Type'First .. the_Type'Last - 1 and then the_Type (Close + 1) = '-';
+            Digit_1  : constant Natural := (if is_Below then Close + 2 else Close + 1);
+         begin
+            if        Close = 0
+              or else Digit_1 > the_Type'Last
+              or else (for some Each of the_Type (Digit_1 .. the_Type'Last) => Each not in '0' .. '9')
+            then
+               raise Unsupported;
+            end if;
+
+            return   "L" & mangled_Type (the_Type (the_Type'First + 1 .. Close - 1))
+                   & (if is_Below then "n" else "")
+                   & the_Type (Digit_1 .. the_Type'Last)
+                   & "E";
+         end typed_Value;
+
       begin
          if    the_Type'Length > 2 and then the_Type (the_Type'First .. the_Type'First + 1) = "p."          then   return Compound ("P", 2);
          elsif the_Type'Length > 2 and then the_Type (the_Type'First .. the_Type'First + 1) = "r."          then   return Compound ("R", 2);
          elsif the_Type'Length > 2 and then the_Type (the_Type'First .. the_Type'First + 1) = "z."          then   return Compound ("O", 2);
          elsif the_Type'Length > 9 and then the_Type (the_Type'First .. the_Type'First + 8) = "q(const)."   then   return Compound ("K", 9);
+
+         elsif the_Type'Length > 0 and then the_Type (the_Type'First) = '{'                                 then   return Pack;
+         elsif the_Type'Length > 0 and then the_Type (the_Type'First) = '('                                 then   return typed_Value;
 
          elsif the_Type = "void"                then   return "v";
          elsif the_Type = "bool"                then   return "b";
@@ -217,11 +271,13 @@ is
          elsif the_Type = "_Float32x"           then   return "DF32x";
          elsif the_Type = "_Float64x"           then   return "DF64x";
          elsif the_Type = "wchar_t"             then   return "w";
+         elsif the_Type = "char8_t"             then   return "Du";
          elsif the_Type = "char16_t"            then   return "Ds";
          elsif the_Type = "char32_t"            then   return "Di";
 
-         elsif (for all Each of the_Type => Each in '0' .. '9')
-         then   -- An integer, which is taken to be an argument of type 'int'.
+         elsif      the_Type /= ""
+           and then (for all Each of the_Type => Each in '0' .. '9')
+         then   -- An integer with no type, which is taken to be an 'int'.
             return "Li" & the_Type & "E";
 
          else   -- A class, or what is not dealt with, which the name is found not to be made of.

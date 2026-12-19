@@ -183,8 +183,7 @@ is
    --  its own to the compiler: by a member which must be given a value, or by a member or a base which cannot be made
    --  with no argument.
 
-   function  cpp_Symbol (qualified_Name : in String;   Suffix : in String) return String
-     renames cpp_Mangling.Symbol;
+   function  cpp_Symbol      (Self : access Item;   qualified_Name : in String;   Suffix : in String) return String;
    function  variable_Suffix (swig_Type : in String) return String;
    function  character_Value (Position  : in String) return String;
    function  enum_Value      (Self : access Item;   of_Type : in c_Type.view;   value_Text : in String) return String;
@@ -1591,7 +1590,7 @@ is
               and then (        ada.Strings.fixed.Index (full_Name, "::") /= 0
                         or else SwigType_istemplate (SwigType_Pointer (get_Attribute (the_Node, "name"))) /= 0)
             then
-               new_Variable.link_Symbol := +cpp_Symbol (full_Name, Suffix => variable_Suffix (type_Text));
+               new_Variable.link_Symbol := +cpp_Symbol (Self, full_Name, Suffix => variable_Suffix (type_Text));
 
                --  A variable of the standard library ('std::cout'), whose namespace is abbreviated.
                --
@@ -3751,7 +3750,7 @@ is
 
          --  The symbol is made from the name which C++ knows the variable by, which a '%rename' does not change.
          --
-         the_Symbol    : constant String           := cpp_Symbol (class_Name & "::" & Attribute (the_Node, "name"),
+         the_Symbol    : constant String           := cpp_Symbol (Self, class_Name & "::" & Attribute (the_Node, "name"),
                                                                   Suffix => variable_Suffix (+DOH_Pointer (the_swigType)));
 
          new_Variable  : constant c_Variable.view  := c_Variable.new_c_Variable (Name    => variable_Name,
@@ -9062,6 +9061,11 @@ is
          return the_Text;
       end;
    end enum_Value;
+
+
+
+   function cpp_Symbol (Self : access Item;   qualified_Name : in String;   Suffix : in String) return String
+   is separate;
 
 
 
