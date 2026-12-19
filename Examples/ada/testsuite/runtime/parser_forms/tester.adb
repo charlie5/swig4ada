@@ -10,6 +10,7 @@ with
      parser_forms.Boxed_int,
      parser_forms.Boxed_twice,
      parser_forms.Number_3,
+     parser_forms.Shifted_123,
 
      swig.Pointers,
      interfaces.C,
@@ -99,6 +100,14 @@ begin
       check (cast_default   = 4   and cast_default (9)        = 9,                       "one which is a default argument");
       check (CAST_VALUE     = 7,                                                         "and one which is the value of a constant");
    end a_Cast_with_a_Name;
+
+
+   the_Expansion_of_an_Expression :
+   declare
+      Shifted : Shifted_123.Item;
+   begin
+      check (Shifted_123.sum (Shifted) = 9,                                              "a pack which is expanded within an expression");
+   end the_Expansion_of_an_Expression;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

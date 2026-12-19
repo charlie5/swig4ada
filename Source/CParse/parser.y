@@ -22,7 +22,7 @@
    you really have no choice but to do it, make sure you clearly document each
    new conflict in this file.
  */
-%expect 7
+%expect 8
 
 /* Make the internal token numbers the same as the external token numbers
  * which saves Bison generating a lookup table to map between them, giving
@@ -7720,6 +7720,13 @@ valparm        : parm {
 		  if ($valexpr.stringval) Setattr($$, "stringval", $valexpr.stringval);
 		  if ($valexpr.numval) Setattr($$, "numval", $valexpr.numval);
                }
+               | valexpr ELLIPSIS {
+		  /* swig4ada: an expression which is expanded for each element of a pack, '(I + 1)...'. */
+		  $$ = NewParmWithoutFileLineInfo(0,0);
+		  Setfile($$,cparse_file);
+		  Setline($$,cparse_line);
+		  Setattr($$,"value",NewStringf("%s...", $valexpr.val));
+               }
                ;
 
 def_args       : EQUAL definetype { 
@@ -8595,7 +8602,7 @@ type_qualifier_raw :  CONST_QUAL { $$ = "const"; }
 /* Data type must be a built in type or an identifier for user-defined types
    This type can be preceded by a modifier. */
 
-type            : rawtype %expect 4 {
+type            : rawtype %expect 5 {
                    $$ = $rawtype;
                    Replace($$,"typename ","", DOH_REPLACE_ANY);
                 }

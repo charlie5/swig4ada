@@ -70,6 +70,12 @@ inline int  cast_default (int value = static_cast<int> (4.5)) { return value; }
 const int   CAST_VALUE = static_cast<int> (7.9);
 
 
+/* The expansion of a pack within an expression. */
+
+template <int... I> struct Integers  { int sum () { return (0 + ... + I); } };
+template <int... I> struct Shifted   { typedef Integers<(I + 1)...> type;  int sum () { return type ().sum (); } };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }
