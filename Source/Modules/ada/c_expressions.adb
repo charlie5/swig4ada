@@ -275,7 +275,7 @@ is
 
 
    function to_Value (From : in discrete.Integer;   of_Type : in an_integer_Type) return a_Value
-   is (its_Type => of_Type,   Whole => wrapped (From, of_Type),   Real => 0.0,   is_Ordering => False);
+   is (its_Type => of_Type,   Whole => wrapped (From, of_Type),   Real => 0.0,   others => False);
 
 
    function to_Value (From : in long_long_Integer;   of_Type : in an_integer_Type) return a_Value
@@ -283,7 +283,7 @@ is
 
 
    function to_Value (From : in C.long_double;   of_Type : in a_real_Type) return a_Value
-   is (its_Type => of_Type,   Whole => Zero,   Real => rounded (From, of_Type),   is_Ordering => False);
+   is (its_Type => of_Type,   Whole => Zero,   Real => rounded (From, of_Type),   others => False);
 
 
    function holds (the_Type : in an_integer_Type;   Whole : in discrete.Integer) return Boolean
@@ -311,6 +311,10 @@ is
       if the_Value.is_Ordering
       then
          raise Constraint_Error with "An ordering is only compared.";
+
+      elsif the_Value.is_an_Address
+      then
+         raise Constraint_Error with "An address is no number.";
       end if;
 
       if the_Value.its_Type in an_integer_Type
@@ -369,7 +373,8 @@ is
    function fits (the_Value : in a_Value;   the_Type : in a_standard_Type) return Boolean
    is
    begin
-      if the_Value.is_Ordering
+      if        the_Value.is_Ordering
+        or else the_Value.is_an_Address
       then
          return False;
 
@@ -540,7 +545,8 @@ is
                       Size_of_Type   : access function (type_Name : in String) return Natural := null;
                       Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null;
                       is_a_Function  : access function (the_Name : in String) return Boolean := null;
-                      Key_of_Name    : access function (the_Name : in String) return String  := null) return a_Value
+                      Key_of_Name    : access function (the_Name : in String) return String  := null;
+                      of_a_Pointer   : in Boolean     := False) return a_Value
    is
       Text  : constant String  := the_Expression;
       Place :          Natural := Text'First;
@@ -761,9 +767,51 @@ is
       end is_Known;
 
 
+      function as_an_Address (the_Value : in a_Value) return a_Value
+      --
+      --  The address which a number is made by a cast to a pointer, or an address as it is.
+      --
+      is
+      begin
+         if the_Value.is_an_Address
+         then
+            return the_Value;
+
+         elsif not is_Integer (the_Value)
+         then
+            return refused ("a real number is no address");
+         end if;
+
+         return Result : a_Value := converted (the_Value, an_unsigned_long)
+         do
+            Result.is_an_Address := True;
+         end return;
+      end as_an_Address;
+
+
+      function names_a_Pointer (type_Text : in String) return Boolean
+      --
+      --  Whether the text between the brackets of a cast is the type of a pointer ('int *', 'struct node *const', 'T<U> **').
+      --  It ends with a '*', which no expression does.
+      --
+      is
+         the_Text : constant String := ada.Strings.fixed.Trim (type_Text, Both);
+      begin
+         if         the_Text'Length > 5
+           and then the_Text (the_Text'Last - 4 .. the_Text'Last) = "const"
+           and then not is_name_Character (the_Text (the_Text'Last - 5))
+         then
+            return names_a_Pointer (the_Text (the_Text'First .. the_Text'Last - 5));
+         end if;
+
+         return the_Text /= "" and then the_Text (the_Text'Last) = '*';
+      end names_a_Pointer;
+
+
       function cast (the_Value : in a_Value;   To : in a_type_Meaning) return a_Value
       --
-      --  A cast to a type of which no more is known leaves the value as it is.
+      --  A cast to a type of which no more is known leaves the value as it is. Where the value of a pointer is sought, that
+      --  type may be one ('(handle_t) -1'), and the value is taken to be an address.
       --
       is
       begin
@@ -773,7 +821,7 @@ is
 
          elsif To.Kind /= a_known_Type
          then
-            return the_Value;
+            return (if of_a_Pointer then as_an_Address (the_Value) else the_Value);
          end if;
 
          return converted (the_Value, To.its_Type);
@@ -841,6 +889,11 @@ is
            and then not is_a_Comparison
          then
             return refused ("an ordering is only compared");
+
+         elsif     Left .is_an_Address
+           or else Right.is_an_Address
+         then
+            return refused ("no operator is worked out of an address");
          end if;
 
          if Operator in "<<" | ">>"
@@ -887,10 +940,11 @@ is
                   is_Less  : constant Boolean := (if the_Type in a_real_Type then L.Real < R.Real else L.Whole < R.Whole);
                   is_Equal : constant Boolean := (if the_Type in a_real_Type then L.Real = R.Real else L.Whole = R.Whole);
                begin
-                  if    Operator = "<=>" then return (its_Type    => an_int,
-                                                      Whole       => to_Integer (if is_Less then -1 elsif is_Equal then 0 else 1),
-                                                      Real        => 0.0,
-                                                      is_Ordering => True);
+                  if    Operator = "<=>" then return (its_Type      => an_int,
+                                                      Whole         => to_Integer (if is_Less then -1 elsif is_Equal then 0 else 1),
+                                                      Real          => 0.0,
+                                                      is_Ordering   => True,
+                                                      is_an_Address => False);
                   elsif Operator = "<"   then return as_Truth (is_Less);
                   elsif Operator = "<="  then return as_Truth (is_Less or else is_Equal);
                   elsif Operator = ">"   then return as_Truth (not is_Less and then not is_Equal);
@@ -1623,6 +1677,11 @@ is
             then
                return to_Value ((if the_Name = "true" then One else Zero), a_bool);
 
+            elsif      of_a_Pointer
+              and then the_Name in "nullptr" | "NULL" | "__null"
+            then
+               return to_Value (Zero, an_int);
+
             elsif the_Name = "sizeof"
             then
                return Size_of;
@@ -1655,7 +1714,12 @@ is
                      the_Meaning : constant a_type_Meaning := Meaning_of (the_Type);
                      the_Operand : constant a_Value := Bracketed;
                   begin
-                     if (for some Each of the_Type => Each in '*' | '&')
+                     if         of_a_Pointer
+                       and then names_a_Pointer (the_Type)
+                     then
+                        return as_an_Address (the_Operand);
+
+                     elsif (for some Each of the_Type => Each in '*' | '&')
                      then
                         return refused ("a cast is to a pointer or a reference");
                      end if;
@@ -1734,7 +1798,20 @@ is
          Open : constant Positive := Place;
       begin
          the_Meaning := (not_a_Type, an_int);
-         Close       := ada.Strings.fixed.Index (Text (Open .. Text'Last), ")");
+
+         if of_a_Pointer
+         then
+            Close := closing_Bracket (Open, '(', ')');
+
+            if         Close /= 0
+              and then names_a_Pointer (Text (Open + 1 .. Close - 1))
+            then
+               the_Meaning := (an_unknown_Type, an_int);
+               return True;
+            end if;
+         end if;
+
+         Close := ada.Strings.fixed.Index (Text (Open .. Text'Last), ")");
 
          if Close = 0
          then
@@ -1794,6 +1871,10 @@ is
                      if the_Operand.is_Ordering
                      then
                         return refused ("an ordering is only compared");
+
+                     elsif the_Operand.is_an_Address
+                     then
+                        return refused ("no operator is worked out of an address");
 
                      elsif Operator = '!'
                      then
@@ -2015,6 +2096,10 @@ is
             if the_Yes.is_Ordering or else the_No.is_Ordering
             then
                return refused ("an ordering is only compared");
+
+            elsif the_Yes.is_an_Address or else the_No.is_an_Address
+            then
+               return refused ("no operator is worked out of an address");
             end if;
 
             return converted ((if is_True then the_Yes else the_No),
@@ -2037,6 +2122,11 @@ is
       if the_Result.is_Ordering
       then   -- An ordering which is not compared ('a <=> b', in brackets or not), which is no number in C++.
          fail ("an ordering has no value which is a number");
+
+      elsif      the_Result.is_an_Address
+        and then not of_a_Pointer
+      then   -- A constant which is one is named where a number is sought.
+         fail ("an address is no number");
       end if;
 
       return the_Result;

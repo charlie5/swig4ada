@@ -82,10 +82,11 @@ is
 
    type a_Value is
       record
-         its_Type    : a_standard_Type := an_int;
-         Whole       : discrete.Integer;                     -- Where the type is an integer type.
-         Real        : C.long_double := 0.0;                 -- Where it is a real type, each of which this holds exactly.
-         is_Ordering : Boolean       := False;               -- The result of '<=>', which may only be compared.
+         its_Type      : a_standard_Type := an_int;
+         Whole         : discrete.Integer;                     -- Where the type is an integer type.
+         Real          : C.long_double := 0.0;                 -- Where it is a real type, each of which this holds exactly.
+         is_Ordering   : Boolean       := False;               -- The result of '<=>', which may only be compared.
+         is_an_Address : Boolean       := False;               -- That of a cast to a pointer, of which no operator is worked out.
       end record;
 
    function is_Integer (the_Value : in a_Value) return Boolean is (the_Value.its_Type in an_integer_Type);
@@ -151,7 +152,8 @@ is
                       Size_of_Type   : access function (type_Name : in String) return Natural := null;
                       Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null;
                       is_a_Function  : access function (the_Name : in String) return Boolean := null;
-                      Key_of_Name    : access function (the_Name : in String) return String  := null) return a_Value;
+                      Key_of_Name    : access function (the_Name : in String) return String  := null;
+                      of_a_Pointer   : in Boolean     := False) return a_Value;
    --
    -- The value of the expression, of the type which C gives it, or C++ where the two differ: a character is a 'char'
    -- in C++ and an 'int' in C, and a comparison gives a 'bool' in C++ and an 'int' in C. Their values are the same,
@@ -182,6 +184,11 @@ is
    -- a typedef of a pointer) is asked of 'Size_of_Type', which gives its size in bytes, or 0 where it does not know
    -- it. The type may be written with 'const' or 'volatile' ahead of it, and with lengths after it ('sizeof (octet
    -- [16])'). A size which an interface file states ('sizeof_point') is taken ahead of it.
+   --
+   -- With 'of_a_Pointer' the expression is the value of a pointer: 'nullptr' and 'NULL' are 0, and a cast to a pointer
+   -- ('(int *) 0', 'static_cast<T *> (nullptr)'), or to a type of which no more is known ('(handle_t) -1'), gives an
+   -- address, as the number which it is. No operator is worked out of an address, as C counts in what it points to. Where
+   -- the expression is not that of a pointer, such a cast is refused, and so is a known value which is an address.
 
    function sizeof_Value (expression_Type : in unbounded_String;
                           known_Values    : in value_Maps.Map;

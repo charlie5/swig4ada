@@ -597,6 +597,52 @@ begin
       check (has_no_Value ("1 + twice (3)"),                                        "nor has the call of a function");
    end names_which_the_User_seeks;
 
+   pointers :     -- The value of a pointer, which is an address: of one which is not asked for, a cast to a pointer is refused.
+   declare
+      function Type_of (type_Name : in String) return a_type_Meaning
+      is (if type_Name = "handle_t" then (an_unknown_Type, an_int) else (not_a_Type, an_int));
+
+      Values : value_Maps.Map;
+
+      function Address (Expression : in String) return String
+      is (Image (c_Expressions.Value_of (Expression, Values, "", Type_of'Access, of_a_Pointer => True)));
+
+      function has_None (Expression : in String) return Boolean
+      is
+      begin
+         return Address (Expression) = "";
+
+      exception
+         when Constraint_Error =>
+            return True;
+      end has_None;
+
+   begin
+      Values.include (+"ENDED", c_Expressions.Value_of ("(void *) -1", No_Values, of_a_Pointer => True));
+
+      check (Address ("0") = "0" and Address ("0L") = "0" and Address ("(0)") = "0",     "0 is the null pointer, with a suffix and in brackets");
+      check (Address ("nullptr") = "0" and Address ("NULL") = "0",                       "so are 'nullptr' and 'NULL'");
+      check (Address ("(int *) 0") = "0" and Address ("((void*)0)") = "0",               "and 0 which is cast to a pointer");
+      check (Address ("(const struct node *const) 0") = "0",                             "of a type of several words");
+      check (Address ("(Pair<int, (T)> **) nullptr") = "0",                              "or of an instance of a template");
+      check (Address ("static_cast<int *> (nullptr)") = "0",                             "by a cast which is named too");
+      check (Address ("(int *) 0x10") = "16",                                            "a number which is cast to a pointer is that address");
+      check (Address ("(void *) -1") = "18446744073709551615",                           "which has no sign");
+      check (Address ("(handle_t) -1") = "18446744073709551615",                         "nor has that of a cast to a type which may be a pointer");
+      check (Address ("(char *) (int *) 4") = "4",                                       "a pointer may be cast to another");
+      check (Address ("ENDED") = Address ("(int *) ENDED"),                              "and a constant which is an address is named");
+
+      check (has_None ("(int *) 4 + 1") and has_None ("1 + (int *) 4"),                  "no sum is worked out of an address, as C counts in what it points to");
+      check (has_None ("(int *) 4 == 0") and has_None ("!(int *) 4"),                    "nor any other operator");
+      check (has_None ("1 ? (int *) 4 : 0"),                                             "nor a conditional");
+      check (has_None ("(long) (int *) 4"),                                              "nor a cast to a number");
+      check (has_None ("the_list") and has_None ("first ()"),                            "a variable and a call are not worked out");
+      check (has_None ("(int *) 1.5"),                                                   "and a real number is no address");
+
+      check (is_Refused ("(int *) 0") and is_Refused ("nullptr"),                        "where a number is sought, a pointer is refused");
+      check (is_Refused ("ENDED", Values) and is_Refused ("ENDED + 1", Values),          "and so is a constant which is an address");
+   end pointers;
+
    images :
    declare
       One   : Long_Float := 1.0;     -- Variables, so that each value is worked out at run time, as C works it out.

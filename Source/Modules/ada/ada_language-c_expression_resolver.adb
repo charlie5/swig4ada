@@ -214,7 +214,8 @@ is
 
    function evaluated (Self : access Item;   the_Expression : in     String;
                                              stand_In       : in     Boolean;
-                                             stood_In       :    out Boolean) return c_Expressions.a_Value
+                                             stood_In       :    out Boolean;
+                                             of_a_Pointer   : in     Boolean := False) return c_Expressions.a_Value
    --
    --  The value of the expression, as 'Value_of' gives it. With 'stand_In', the size of a class which the model does
    --  not say is taken to be 1, and 'stood_In' says that one was: what is returned is then not the value, but it is
@@ -511,7 +512,8 @@ is
                        is_Cpp        => Self.in_cpp_Mode,
                        Size_of_Type  => Size_of_Type'Access,
                        is_a_Function => is_a_Function'Access,
-                       Key_of_Name   => Key_of_Name'Access);
+                       Key_of_Name   => Key_of_Name'Access,
+                       of_a_Pointer  => of_a_Pointer);
    end evaluated;
 
 
@@ -595,6 +597,22 @@ is
 
       return converted (Value_of (Self, the_Expression), the_Declared.its_Type);
    end Value_of;
+
+
+   function Address_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer
+   is
+      Unused    : Boolean;
+      the_Value : constant c_Expressions.a_Value := evaluated (Self, the_Expression, stand_In     => False,
+                                                                                     stood_In     => Unused,
+                                                                                     of_a_Pointer => True);
+   begin
+      if not c_Expressions.is_Integer (the_Value)
+      then
+         raise Constraint_Error with "'" & the_Expression & "' is no address.";
+      end if;
+
+      return the_Value.Whole;
+   end Address_of;
 
 
    function integer_Value_of (Self : access Item;   the_Expression : in String) return gmp.discrete.Integer
