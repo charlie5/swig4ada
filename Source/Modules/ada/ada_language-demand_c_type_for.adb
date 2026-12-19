@@ -265,6 +265,38 @@ is
 
 
 
+   function to_a_Function return c_Type.view
+   --
+   --  A reference to a function ('int (&f) (int)', 'callback_t& f') is the pointer to it: the wrapper takes the address
+   --  of the function, and gives one. (Until 2026-12-20 the wrapper of a parameter which is one did not compile, and
+   --  what returned one was left out, as its type was not known.)
+   --
+   is
+      Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (SwigType_Pointer (swig_Type)))));
+      Unused :          SwigType_Pointer with Unreferenced;
+   begin
+      if    SwigType_isreference        (Pad) /= 0 then   Unused := SwigType_del_reference        (Pad);
+      elsif SwigType_isrvalue_reference (Pad) /= 0 then   Unused := SwigType_del_rvalue_reference (Pad);
+      else
+         return null;
+      end if;
+
+      if SwigType_isfunction (SwigType_typedef_resolve_all (Pad)) = 0
+      then
+         return null;
+      end if;
+
+      declare
+         the_Function : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (SwigType_typedef_resolve_all (Pad))));
+      begin
+         Unused := SwigType_add_pointer (the_Function);
+
+         return Self.demand_c_Type_for (doh_swigType (the_Function), written_in_a_Class);
+      end;
+   end to_a_Function;
+
+
+
    function with_what_it_points_to return c_Type.view
    --
    --  A pointer or reference to, or an array of, a type which is not known yet (a class which is used ahead
@@ -595,6 +627,7 @@ is
          of_UTF_8                'Access,
          to_a_standard_Array     'Access,
          to_an_Array             'Access,
+         to_a_Function           'Access,
          with_what_it_points_to  'Access,
          as_the_Core_resolves_it 'Access,
          by_a_Name_with_Typedefs 'Access,
