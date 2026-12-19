@@ -53,6 +53,8 @@ with
      parser_forms.Holder,
      parser_forms.Start,
      parser_forms.Order_of_words,
+     parser_forms.Has_a_lambda,
+     parser_forms.Has_a_tail,
 
      swig.Pointers,
      interfaces.C,
@@ -382,6 +384,20 @@ begin
 
       Order_of_words.destruct_0 (the_Object);
    end a_Storage_Class_after_a_Type;
+
+
+   a_Lambda_of_Statements :
+   declare
+      the_Object : constant Has_a_lambda.Item := Has_a_lambda.construct;
+   begin
+      check (with_a_lambda = 34   and with_a_lambda (2) = 24   and with_a_lambda (2, 5) = 25,"a default argument which calls a lambda of two statements");
+      check (with_a_call = 5,                                                             "one which is a lambda, with brackets in its literals");
+      check (within_a_sum = 7   and within_a_sum (1) = 1,                                 "and one which is a sum with a lambda in it");
+      check (OF_A_LAMBDA = 12,                                                            "the value of a constant");
+      check (the_Object.first = 9   and the_Object.second = 8,                            "and of a member");
+      check (Has_a_lambda.get (the_Object) = 2,                                           "a default argument of a member function");
+      check (Has_a_tail.Item'Size = 64,                                                   "and a '[' which begins the value of a macro begins none");
+   end a_Lambda_of_Statements;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");

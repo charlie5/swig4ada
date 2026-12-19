@@ -253,6 +253,20 @@ int inline  after_its_type (Start *start)  { return start->x; }
 template <class T> T inline  of_a_template (T value)  { return value; }
 
 
+/* A lambda in a value, the statements of which the parser passes over. */
+
+inline int  with_a_lambda  (int value = [] (int a) { int b = a;  return b; } (3), int other = 4)  { return value * 10 + other; }
+inline int  with_a_call    (int (*f) (int) = [] (int a) { char c = ')';  const char *s = "});";  return a + (c && s); }, int other = 4)  { return f (other); }
+inline int  within_a_sum   (int value = 1 + [] (int a) -> int { for (int i = 0; i < 3; ++i) { a += i; }  return a; } (3))  { return value; }
+
+static const int  OF_A_LAMBDA = [] { int a = 12;  return a; } ();
+struct Has_a_lambda { int first = [] { int a = 9;  return a; } ();  int second = 8;  int get (int value = [] { return 2; } ()) const { return value; } };
+auto  an_auto_lambda = [] (int a) { int b = a;  return b; };
+
+#define AT_LEAST_ONE [1]     /* Which is no lambda. */
+struct Has_a_tail { int count;  int cells AT_LEAST_ONE; };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

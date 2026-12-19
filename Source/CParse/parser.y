@@ -3021,6 +3021,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %token LESSTHAN GREATERTHAN DELETE_KW DEFAULT
 /* swig4ada: those which are operators, as the scanner tells, where the grammar would have a bracket or a declarator. */
 %token LESSTHAN_OPERATOR GREATERTHAN_OPERATOR LAND_OPERATOR AND_OPERATOR STAR_OPERATOR
+%token <id> LAMBDA         /* swig4ada: the whole text of one. */
 %token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
 %token ARROW
@@ -9162,6 +9163,11 @@ exprmem        : idcolon ARROW ID {
 		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		 $$ = $in;
 		 append_expr_from_scanner($$.val);
+	       }
+	       | LAMBDA {
+		 $$ = default_dtype;
+		 $$.type = T_UNKNOWN;
+		 $$.val = NewString($LAMBDA);
 	       }
 	       | NAMED_CAST less_valparms_greater LPAREN {
 		 /* swig4ada: upstream takes 'static_cast<int>' for a type, and in the arguments of a template, where a type may

@@ -1271,12 +1271,39 @@ static int swig4ada_is_less_than(int before, const char *name) {
   return 0;
 }
 
+/* swig4ada: a lambda which stands in a value, and whose '[' has been read, is read as one token, with the whole of its text, as
+   the grammar has no statements. It returns 0 where its end is missing. The lambda which an 'auto' variable has is left to
+   the grammar, which passes over the variable. */
+static char *swig4ada_lambda(void) {
+  String *text = NewStringEmpty();
+  char *id = 0;
+  int start = '[';
+  int tok = SWIG_TOKEN_LBRACKET;
+  while (tok > 0 && tok != SWIG_TOKEN_SEMI) {
+    if (start) {
+      if (Scanner_skip_balanced(scan, start, start == '(' ? ')' : start + 2) < 0)
+	break;
+    }
+    Printf(text, "%s ", Scanner_text(scan));
+    if (start == '{') {
+      id = Swig_copy_string(Char(text));
+      cparse_inline(2);
+      break;
+    }
+    tok = Scanner_token(scan);
+    start = tok == SWIG_TOKEN_LPAREN ? '(' : tok == SWIG_TOKEN_LESSTHAN ? '<' : tok == SWIG_TOKEN_LBRACKET ? '[' : tok == SWIG_TOKEN_LBRACE ? '{' : 0;
+  }
+  Delete(text);
+  return id;
+}
+
 /* swig4ada: the scanner is upstream's, 'yylex_of_upstream', which was 'yylex'. The parser is told of each token
    which it is handed, so that it knows which class an attribute that the scanner passes over belongs to (see
    'cparse_attribute' of 'parser.y'). */
 int yylex(void) {
   static const char *name = 0;     /* The identifier which was the last token, where it stands alone. */
   static int level_of_the_value = 0;
+  static int level_of_an_auto = 0;
   static int after_parameters = 0;     /* Those of a template, which begin its declaration. */
   int before = swig4ada_last_token;
   int token;
@@ -1295,6 +1322,18 @@ int yylex(void) {
     token = token == LAND ? LAND_OPERATOR : token == STAR ? STAR_OPERATOR : AND_OPERATOR;
   } else if (token == LESSTHAN && before == TEMPLATE) {
     Scanner_opens_parameters(scan);
+  }
+  if (token == AUTO) {
+    level_of_an_auto = Scanner_bracket_level(scan);
+  } else if (token == SEMI || token == LBRACE || token == RBRACE) {
+    level_of_an_auto = 0;
+  } else if (token == LBRACKET && swig4ada_in_a_value > 0 && !(before == EQUAL && level_of_an_auto == Scanner_bracket_level(scan))
+	     && (before == EQUAL || before == LPAREN || before == COMMA || before == PLUS || before == MINUS || before == LNOT
+		 || before == QUESTIONMARK || before == COLON || before == LOR || before == LAND || before == EQUALTO)
+	     && Scanner_begins_a_lambda(scan)) {
+    if (!(yylval.id = swig4ada_lambda()))
+      return 0;
+    token = LAMBDA;
   }
   if (token == USING || token == TYPEMAP) {
     swig4ada_in_a_value = -1;     /* A type follows the '='. */

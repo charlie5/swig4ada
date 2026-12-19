@@ -2101,6 +2101,34 @@ int Scanner_is_an_operator(Scanner *s, int after_a_name) {
   return found;
 }
 
+/* swig4ada: whether a '[' which was read begins a lambda: a '{' follows its ']' ahead of the end of the value. A macro may have
+   a value which is none ('#define __flexarr [1]'). */
+int Scanner_begins_a_lambda(Scanner *s) {
+  Scanner *ahead = NewScanner();
+  long position = Tell(s->str);
+  int depth = 1;
+  int open = 0;
+  int tok;
+  Scanner_push(ahead, s->str);
+  while (depth >= 0 && (tok = Scanner_token(ahead)) > 0) {
+    if (tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_LPAREN)
+      depth++;
+    else if (tok == SWIG_TOKEN_RBRACKET || tok == SWIG_TOKEN_RPAREN)
+      depth--;
+    else if (tok == SWIG_TOKEN_LLBRACKET || tok == SWIG_TOKEN_RRBRACKET)
+      depth += tok == SWIG_TOKEN_LLBRACKET ? 2 : -2;
+    else if (depth > 0)
+      continue;
+    else if (tok == SWIG_TOKEN_LESSTHAN || tok == SWIG_TOKEN_GREATERTHAN || tok == SWIG_TOKEN_RSHIFT)
+      open += tok == SWIG_TOKEN_LESSTHAN ? 1 : tok == SWIG_TOKEN_GREATERTHAN ? -1 : -2;
+    else if (tok == SWIG_TOKEN_LBRACE || tok == SWIG_TOKEN_SEMI || (tok == SWIG_TOKEN_COMMA && open <= 0))
+      break;
+  }
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return tok == SWIG_TOKEN_LBRACE;
+}
+
 String *Scanner_get_raw_text_balanced(Scanner *scanner, int startchar, int endchar) {
   String *result = NULL;
   int old_line = scanner->line;

@@ -31,6 +31,7 @@ extern void Scanner_opens_parameters(Scanner *);
 extern int Scanner_closes_parameters(Scanner *);
 extern void Scanner_storage_class_first(Scanner *);
 extern int Scanner_is_an_operator(Scanner *, int);
+extern int Scanner_begins_a_lambda(Scanner *);
 extern int Scanner_words_end_with(Scanner *, const char *word);	/* swig4ada */
 extern void Scanner_skip_line(Scanner *);
 extern int Scanner_skip_balanced(Scanner *, int startchar, int endchar);
