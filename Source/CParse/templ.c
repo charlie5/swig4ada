@@ -1022,6 +1022,18 @@ static void resolve_partial_arglists(List *c_inner, List *pp_inner, ParmList **t
   }
 }
 
+/* swig4ada: takes the qualifiers of each of two types of a function off ('R (P...) const &'), and says whether they are the same.
+   Upstream leaves them where it takes the parameters off, which SwigType_parmlist() refuses by an assertion, so that an instance
+   for the type of a function ended the run where the template has a specialisation for such a type. */
+static int take_off_like_qualifiers(SwigType *type, SwigType *partial_type) {
+  SwigType *qualifiers = SwigType_pop_function_qualifiers(type);
+  SwigType *partial_qualifiers = SwigType_pop_function_qualifiers(partial_type);
+  int alike = qualifiers && partial_qualifiers ? Equal(qualifiers, partial_qualifiers) : !qualifiers && !partial_qualifiers;
+  Delete(qualifiers);
+  Delete(partial_qualifiers);
+  return alike;
+}
+
 /* -----------------------------------------------------------------------------
  * resolve_partial_args()
  *
@@ -1064,8 +1076,10 @@ static void resolve_partial_args(SwigType *concrete, SwigType *partialtype, Parm
   if (SwigType_isfunction(partialtype) && SwigType_isfunction(concrete)) {
     SwigType *pp_copy = Copy(partialtype);
     SwigType *c_copy = Copy(concrete);
-    SwigType *pp_fpart = SwigType_pop_function(pp_copy); /* leaves return type in pp_copy */
-    SwigType *c_fpart = SwigType_pop_function(c_copy);
+    SwigType *pp_fpart, *c_fpart;
+    take_off_like_qualifiers(c_copy, pp_copy);	/* swig4ada */
+    pp_fpart = SwigType_pop_function(pp_copy); /* leaves return type in pp_copy */
+    c_fpart = SwigType_pop_function(c_copy);
     /* Resolve return type (pp_copy may itself contain $N substitutions). */
     resolve_partial_args(c_copy, pp_copy, templateparms_p, templateparmsraw);
     /* Resolve function args. */
@@ -1777,6 +1791,7 @@ static EMatch does_parm_match(SwigType *type, SwigType *partial_parm_type, Symta
       */
       SwigType *pp_copy = Copy(partial_parm_type);
       SwigType *t_copy = Copy(ty);
+      int are_alike = take_off_like_qualifiers(t_copy, pp_copy);	/* swig4ada */
       SwigType *pp_fpart = SwigType_pop_function(pp_copy); /* leaves return type in pp_copy */
       SwigType *t_fpart = SwigType_pop_function(t_copy);
       List *pp_args = SwigType_parmlist(pp_fpart);
@@ -1784,7 +1799,7 @@ static EMatch does_parm_match(SwigType *type, SwigType *partial_parm_type, Symta
       int args_priority = 0;
       if (template_debug)
         Printf(stdout, "        function args='%s' pp_args='%s'\n", t_fpart, pp_fpart);
-      if (match_partial_parmlists(t_args, pp_args, tscope, &args_priority)) {
+      if (are_alike && match_partial_parmlists(t_args, pp_args, tscope, &args_priority)) {
         int ret_priority;
         EMatch ret_match = does_parm_match(t_copy, pp_copy, tscope, &ret_priority);
         if (ret_match >= (int)PartiallySpecializedMatch) {

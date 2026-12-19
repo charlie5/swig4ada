@@ -519,6 +519,24 @@ static int yylook(void) {
       return STAR;
     case SWIG_TOKEN_ARROWSTAR:
       return ARROWSTAR;
+    /* swig4ada: an operator which changes its operand. Upstream ends the run at one ("Unexpected token '+='."), though it may stand in
+       an expression which is not worked out, as that of a 'decltype'. */
+    case SWIG_TOKEN_PLUSPLUS:
+    case SWIG_TOKEN_MINUSMINUS:
+      yylval.id = Swig_copy_string(Char(Scanner_text(scan)));
+      return INCREMENT;
+    case SWIG_TOKEN_PLUSEQUAL:
+    case SWIG_TOKEN_MINUSEQUAL:
+    case SWIG_TOKEN_TIMESEQUAL:
+    case SWIG_TOKEN_DIVEQUAL:
+    case SWIG_TOKEN_MODEQUAL:
+    case SWIG_TOKEN_ANDEQUAL:
+    case SWIG_TOKEN_OREQUAL:
+    case SWIG_TOKEN_XOREQUAL:
+    case SWIG_TOKEN_LSEQUAL:
+    case SWIG_TOKEN_RSEQUAL:
+      yylval.id = Swig_copy_string(Char(Scanner_text(scan)));
+      return ASSIGNMENT;
     case SWIG_TOKEN_RBRACE:
       num_brace--;
       if (num_brace < 0) {
@@ -1261,7 +1279,8 @@ typedef struct {
 static swig4ada_name swig4ada_last_name;
 static swig4ada_name swig4ada_outer_names[32];
 static int swig4ada_depth_of_names = 0;
-static int swig4ada_after_a_colon = 0;     /* A ':' has been read in this declaration: the members which a constructor initialises follow. */
+static int swig4ada_after_a_colon = 0;     /* A ':' has been read in this declaration: 1 where the members which a constructor initialises
+                                              follow, and 2 where the base classes of a class do, or the width of a bit-field. */
 static int swig4ada_after_a_type = 0;      /* As 'after_a_type', of what follows. */
 
 static void swig4ada_append(const char *part) {
@@ -1275,7 +1294,8 @@ static void swig4ada_append(const char *part) {
 static int swig4ada_is_a_type_word(int token) {
   switch (token) {
   case TYPE_INT: case TYPE_UNSIGNED: case TYPE_SHORT: case TYPE_LONG: case TYPE_FLOAT: case TYPE_DOUBLE: case TYPE_CHAR: case TYPE_WCHAR:
-  case TYPE_SIGNED: case TYPE_BOOL: case TYPE_VOID:
+  case TYPE_SIGNED: case TYPE_BOOL: case TYPE_VOID: case TYPE_COMPLEX: case TYPE_NON_ISO_INT8: case TYPE_NON_ISO_INT16: case TYPE_NON_ISO_INT32:
+  case TYPE_NON_ISO_INT64:
     return 1;
   }
   return 0;
@@ -1308,14 +1328,15 @@ static void swig4ada_note_the_name(int token, int before, int before_that) {
       swig4ada_last_name = swig4ada_outer_names[swig4ada_depth_of_names];
       swig4ada_append("<>");
     }
-  } else if (token == LBRACE && swig4ada_after_a_colon && (before == ID || before == GREATERTHAN)) {
+  } else if (token == LBRACE && swig4ada_after_a_colon == 1 && (before == ID || before == GREATERTHAN)) {
     ;     /* A member which a constructor initialises with braces (': v {1, 2}, k (3)'), and not the body. */
-  } else if (token == SEMI || token == LBRACE || token == RBRACE) {
+  } else if (token == SEMI || token == LBRACE || token == RBRACE
+	     || (token == COLON && (before == PUBLIC || before == PRIVATE || before == PROTECTED))) {
     swig4ada_depth_of_names = 0;
     swig4ada_after_a_colon = 0;
     swig4ada_after_a_type = 0;
   } else if (token == COLON) {
-    swig4ada_after_a_colon = 1;
+    swig4ada_after_a_colon = before == ID || before == GREATERTHAN || before == FINAL ? 2 : 1;
   } else if (swig4ada_is_a_type_word(token) || token == AUTO || token == DECLTYPE) {
     swig4ada_after_a_type = 1;
   }
@@ -1377,7 +1398,7 @@ static int swig4ada_is_a_call(int before) {
 static int swig4ada_is_of_a_value(int before) {
   String *name;
   int holds, follows, found;
-  if (before != ID || swig4ada_in_a_value > 0 || swig4ada_after_a_colon || !swig4ada_last_name.after_a_type || !Scanner_stands_in_a_declaration(scan))
+  if (before != ID || swig4ada_in_a_value > 0 || swig4ada_after_a_colon || !swig4ada_last_name.after_a_type || !Scanner_stands_in_a_declaration(scan, 1))
     return 0;
   switch (swig4ada_last_name.before) {
   case ID: case GREATERTHAN: case STAR: case AND: case LAND: case CONST_QUAL: case VOLATILE: case AUTO: case RPAREN: case COMMA:
@@ -1411,6 +1432,30 @@ static int swig4ada_calls_a_name(int before) {
   return Scanner_calls_a_name_in_brackets(scan);
 }
 
+/* swig4ada: whether a '(' begins the name of what is declared, in brackets ('R (min) ();', and '(C) ();' of a constructor). Where no
+   parameters follow them the name of a class ahead may be that of a constructor ('C (D);'), and what cannot be one tells. */
+static int swig4ada_declares_a_name(int before, int after_a_decltype) {
+  int of_a_constructor = 0;
+  int found;
+  switch (before) {
+  case 0: case SEMI: case LBRACE: case RBRACE: case COLON: case HBLOCK: case COMMA: case ID: case GREATERTHAN: case STATIC: case EXTERN:
+  case INLINE: case VIRTUAL: case EXPLICIT: case FRIEND: case CONSTEXPR: case TYPEDEF: case THREAD_LOCAL:
+    of_a_constructor = 1;
+    break;
+  case STAR: case AND: case LAND: case CONST_QUAL: case VOLATILE: case AUTO:
+    break;
+  default:
+    if (!swig4ada_is_a_type_word(before) && !after_a_decltype)
+      return 0;
+  }
+  if (swig4ada_in_a_value > 0 || swig4ada_after_a_colon || !Scanner_stands_in_a_declaration(scan, 1))
+    return 0;
+  if (before == ID && swig4ada_last_name.after_a_type)     /* It is declared itself ('extern int ARCH (getcontext) (context *);'). */
+    return 0;
+  found = Scanner_declares_a_name_in_brackets(scan);
+  return found == 1 || (found == 2 && !of_a_constructor);
+}
+
 /* swig4ada: a lambda which stands in a value, and whose '[' has been read, is read as one token, with the whole of its text, as
    the grammar has no statements. It returns 0 where its end is missing. The lambda which an 'auto' variable has is left to
    the grammar, which passes over the variable. */
@@ -1424,7 +1469,8 @@ static char *swig4ada_lambda(void) {
       if (Scanner_skip_balanced(scan, start, start == '(' ? ')' : start + 2) < 0)
 	break;
     }
-    Printf(text, "%s ", Scanner_text(scan));
+    if (tok != SWIG_TOKEN_COMMENT)
+      Printf(text, "%s ", Scanner_text(scan));
     if (start == '{') {
       id = Swig_copy_string(Char(text));
       cparse_inline(2);
@@ -1446,12 +1492,29 @@ int yylex(void) {
   static int level_of_the_value = 0;
   static int level_of_an_auto = 0;
   static int after_parameters = 0;     /* Those of a template, which begin its declaration. */
+  static int level_passed_over = 0;    /* That of the brackets around the name of a declaration, which are passed over. */
+  static int opened_after[64];         /* The token ahead of each '(' which is open, by the level of its brackets. */
+  static int closed_after = 0;         /* That of the '(' of the last ')'. */
+  static int of_a_decltype = 0;        /* Its level, while its brackets are read, or are passed over. */
   int before = swig4ada_last_token;
   int token;
   if (after_parameters || before == 0 || before == SEMI || before == LBRACE || before == RBRACE || before == COLON || before == HBLOCK
       || before == BEGINFILE || before == ENDOFFILE)
     Scanner_storage_class_first(scan);
   token = yylex_of_upstream();
+  if (token == LPAREN
+      && swig4ada_declares_a_name(before, of_a_decltype && before != DECLTYPE && Scanner_bracket_level(scan) / 10000 == of_a_decltype)) {
+    level_passed_over = Scanner_bracket_level(scan);
+    token = yylex_of_upstream();
+  } else if (token == RPAREN && level_passed_over && Scanner_bracket_level(scan) < level_passed_over) {
+    level_passed_over = 0;
+    token = yylex_of_upstream();
+  }
+  /* An explicit instantiation of a template, of which nothing is kept, in any form ('extern template const char *f (T);'). */
+  if (token == TEMPLATE && before != DCOLON && Scanner_peek(scan) != '<' && Scanner_stands_in_a_declaration(scan, 0)) {
+    Scanner_skip_to_semicolon(scan);
+    token = TEMPLATE_INSTANCE;
+  }
   after_parameters = token == GREATERTHAN && Scanner_closes_parameters(scan);
   if (token == LESSTHAN && swig4ada_is_less_than(before)) {
     Scanner_is_no_template(scan);
@@ -1459,7 +1522,10 @@ int yylex(void) {
   } else if (token == GREATERTHAN && !Scanner_closes_a_template(scan)) {
     token = GREATERTHAN_OPERATOR;
   } else if ((token == LAND || ((token == STAR || token == AND) && (before == ID || before == GREATERTHAN)))
-	     && Scanner_is_an_operator(scan, before == ID || before == GREATERTHAN)) {
+	     && before != CONST_QUAL && before != VOLATILE
+	     && (Scanner_is_an_operator(scan, before == ID || before == GREATERTHAN ? 1 : before == RPAREN && closed_after ? 2 : 0)
+		 || (before == ID && swig4ada_last_name.before != TYPENAME && Scanner_is_followed_by_a_bracket(scan)
+		     && Scanner_stands_in_a_template(scan, 0) == 1 && swig4ada_kind_of(swig4ada_last_name.text) == SWIG4ADA_VALUE))) {
     token = token == LAND ? LAND_OPERATOR : token == STAR ? STAR_OPERATOR : AND_OPERATOR;
   } else if (token == LESSTHAN && before == TEMPLATE) {
     Scanner_opens_parameters(scan);
@@ -1470,6 +1536,26 @@ int yylex(void) {
       token = VALUE_LPAREN;
     else if (swig4ada_calls_a_name(before))
       token = NAME_LPAREN;
+  } else if (token == EQUAL && cparse_cplusplus && Scanner_bracket_level(scan) % 10000 == 0 && Scanner_bracket_level(scan) / 10000 < 64
+	     && opened_after[Scanner_bracket_level(scan) / 10000] == NOEXCEPT) {     /* 'noexcept (a = b)' */
+    yylval.id = Swig_copy_string("=");
+    token = ASSIGNMENT;
+  }
+  if (token == DECLTYPE)
+    of_a_decltype = Scanner_bracket_level(scan) / 10000 + 1;
+  else if (before != DECLTYPE && Scanner_bracket_level(scan) / 10000 < of_a_decltype && token != RPAREN)
+    of_a_decltype = 0;
+  if (Scanner_bracket_level(scan) / 10000 < 63) {
+    int level = Scanner_bracket_level(scan) / 10000;
+    if (token == LPAREN) {
+      opened_after[level] = before;
+    } else if (token == CALL_LPAREN || token == VALUE_LPAREN || token == NAME_LPAREN || token == LBRACE) {
+      opened_after[level] = 0;
+    } else if (token == RPAREN) {     /* Those which may hold parameters follow a type, or the brackets of a declarator. */
+      int opener = opened_after[level + 1];
+      closed_after = opener == ID || opener == GREATERTHAN || opener == STAR || opener == AND || opener == LAND || opener == RPAREN
+	|| opener == CONST_QUAL || opener == VOLATILE || opener == AUTO || swig4ada_is_a_type_word(opener);
+    }
   }
   /* The '=' of a parameter which is a type has a type after it, of any form ('template <class T, class P = T *>'). */
   if (Scanner_stands_in_a_template(scan, 0) == 2 && (token == COMMA || (token == LESSTHAN && before == TEMPLATE)))

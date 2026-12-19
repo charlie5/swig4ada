@@ -3232,6 +3232,8 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 /* swig4ada: the '(' of a call or a cast, where the type of a function could stand; that of the value of a variable; and that of the name
    of a function which is called. And the '=' after which a type stands. */
 %token CALL_LPAREN VALUE_LPAREN NAME_LPAREN TYPE_EQUAL
+%token TEMPLATE_INSTANCE   /* swig4ada: the whole of an explicit instantiation, less its ';'. */
+%token <id> INCREMENT ASSIGNMENT     /* swig4ada: '++' and '--'; '+=' and its like, and a '=' which is an operator. */
 %token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
 %token ARROW ARROWSTAR     /* swig4ada: the second. */
@@ -3246,6 +3248,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %token <str> DOXYGENSTRING
 %token <str> DOXYGENPOSTSTRING
 
+%right ASSIGNMENT
 %left  QUESTIONMARK
 %left  LOR
 %left  LAND LAND_OPERATOR
@@ -3263,6 +3266,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %left  STAR SLASH MODULO STAR_OPERATOR
 %left  ARROWSTAR
 %precedence UMINUS NOT LNOT CAST
+%left  INCREMENT
 %token DCOLON
 
 %type <node>     program interface declaration swig_directive ;
@@ -3306,10 +3310,10 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type <id>       access_specifier;
 %type <node>     base_specifier;
 %type <intvalue> variadic_opt noexcept_of_a_type;
-%type <type>     type rawtype type_right anon_bitfield_type decltype decltype_alone decltypeexpr cpp_alternate_rettype cpp_trailing_rettype cpp_trailing_declarator;
+%type <type>     type rawtype type_right anon_bitfield_type decltype decltype_alone decltypeexpr cpp_trailing_rettype cpp_trailing_declarator;
 %type <bases>    base_list inherit raw_inherit;
 %type <dtype>    definetype def_args etype default_delete deleted_definition explicit_default;
-%type <dtype>    value_in_brackets expr exprnum exprsimple exprcompound valexpr exprmem;
+%type <dtype>    value_in_brackets expr exprnum exprsimple exprcompound exprcomma valexpr exprmem;
 %type <id>       ename ;
 %type <str>      less_valparms_greater;
 %type <str>      type_qualifier auto_type;
@@ -3324,7 +3328,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %type <str>      pragma_arg;
 %type <includetype> includetype;
 %type <type>     pointer further_member_pointer member_pointer_tail primitive_type;
-%type <decl>     auto_declarator declarator direct_declarator notso_direct_declarator parameter_declarator plain_declarator;
+%type <decl>     declarator direct_declarator notso_direct_declarator parameter_declarator plain_declarator;
 %type <decl>     abstract_declarator unnamed_declarator direct_abstract_declarator ctor_end;
 %type <tmap>     typemap_type;
 %type <str>      base_name idcolon idcolontail idcolonnt idcolontailnt idtemplate idtemplatetemplate stringbrace stringbracesemi;
@@ -5307,7 +5311,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
            }
            /* Alternate function syntax introduced in C++11:
               auto funcName(int x, int y) -> int; */
-           | storage_class auto_type auto_declarator[declarator] cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
+           | storage_class auto_type declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
               $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
@@ -5374,7 +5378,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
             * with an explicit return type in the interface file for SWIG
             * to wrap.
             */
-	   | storage_class auto_type auto_declarator[declarator] cpp_const LBRACE {
+	   | storage_class auto_type declarator cpp_const LBRACE {
 	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 
               $$ = new_node("cdecl");
@@ -5467,7 +5471,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	   // definition.  A C++ compiler will deduce the return type when it
 	   // sees the corresponding definition, but SWIG may never see that
 	   // definition.
-	   | storage_class auto_type auto_declarator[declarator] cpp_const SEMI {
+	   | storage_class auto_type declarator cpp_const SEMI {
 	      $$ = new_node("cdecl");
 	      if ($cpp_const.qualifier) SwigType_push($declarator.type, $cpp_const.qualifier);
 	      Setattr($$, "refqualifier", $cpp_const.refqualifier);
@@ -5565,18 +5569,6 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 /* swig4ada: 'auto', with the qualifiers which may stand on either side of it ('const auto size = 5;').  Upstream's grammar
    has the word alone, and took a qualifier beside it for a syntax error, which ended the reading of the header.  The value
    is the qualifiers, which a variable has.  A function is left out where its type is to be deduced, whatever they are. */
-
-/* swig4ada: a function whose name stands in brackets, so that no macro of that name is called: 'auto (max) () -> int'. */
-auto_declarator : declarator
-               | LPAREN idcolon RPAREN LPAREN parms RPAREN {
-		 $$ = default_decl;
-		 $$.id = Char($idcolon);
-		 $$.type = NewStringEmpty();
-		 SwigType_add_function($$.type, $parms);
-		 $$.parms = $parms;
-		 $$.have_parms = 1;
-	       }
-	       ;
 
 auto_type      : AUTO { $$ = NewStringEmpty(); }
                | type_qualifier AUTO { $$ = $type_qualifier; }
@@ -5720,35 +5712,6 @@ cpp_trailing_declarator : pointer {
 		Delete($direct_abstract_declarator.type);
 	      }
 	      ;
-
-cpp_alternate_rettype : primitive_type
-              | TYPE_BOOL
-              | TYPE_VOID
-	      | c_enum_key idcolon {
-		$$ = $idcolon;
-		Insert($$, 0, "enum ");
-	      }
-              | idcolon { $$ = $idcolon; }
-              | idcolon AND {
-                $$ = $idcolon;
-                SwigType_add_reference($$);
-              }
-              | idcolon LAND {
-                $$ = $idcolon;
-                SwigType_add_rvalue_reference($$);
-              }
-              | CONST_QUAL idcolon AND {
-                $$ = $idcolon;
-                SwigType_add_qualifier($$, "const");
-                SwigType_add_reference($$);
-              }
-              | CONST_QUAL idcolon LAND {
-                $$ = $idcolon;
-                SwigType_add_qualifier($$, "const");
-                SwigType_add_rvalue_reference($$);
-              }
-              | decltype
-              ;
 
 /* ------------------------------------------------------------
    Lambda functions and expressions, such as:
@@ -6907,41 +6870,19 @@ cpp_template_decl : TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause
 			parsing_template_declaration = 0;
                 }
 
-		/* Class template explicit instantiation definition */
-                | TEMPLATE cpptype idcolon {
+		/* Explicit instantiation definition, of a template of a class or of a function. */
+		/* swig4ada: nothing is kept of one, so the scanner passes over it, whatever its form. Upstream's rules have a class,
+		   and a function which returns one word and is not qualified. The semicolon is read as an empty declaration. */
+                | TEMPLATE_INSTANCE {
 		  Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
                   $$ = 0; 
 		}
 
-		/* Function template explicit instantiation definition */
-		/* swig4ada: the function may be a member which is qualified ('template bool Variant::value (bool *ok) const;',
-		   of TagLib), which upstream's rule took for a syntax error. Each form takes the semicolon, which upstream's left
-		   to be read as an empty declaration, so that the parser need not choose until it is reached. */
-		| TEMPLATE cpp_alternate_rettype idcolon LPAREN parms RPAREN SEMI {
-			Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
-                  $$ = 0; 
-		}
-		| TEMPLATE cpp_alternate_rettype idcolon LPAREN parms RPAREN cv_ref_qualifier SEMI {
-			Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
-                  $$ = 0; 
-		}
-
-		/* Class template explicit instantiation declaration (extern template) */
-		| EXTERN TEMPLATE cpptype idcolon {
+		/* Explicit instantiation declaration (extern template) */
+		| EXTERN TEMPLATE_INSTANCE {
 		  Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
                   $$ = 0; 
                 }
-
-		/* Function template explicit instantiation declaration (extern template) */
-		/* swig4ada: likewise. */
-		| EXTERN TEMPLATE cpp_alternate_rettype idcolon LPAREN parms RPAREN SEMI {
-			Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
-                  $$ = 0; 
-		}
-		| EXTERN TEMPLATE cpp_alternate_rettype idcolon LPAREN parms RPAREN cv_ref_qualifier SEMI {
-			Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
-                  $$ = 0; 
-		}
 		;
 
 cpp_template_possible:  c_decl
@@ -7491,7 +7432,11 @@ cpp_destructor_decl : storage_class NOT idtemplate LPAREN parms RPAREN cpp_vend 
 	       Setattr($$, "final", $cpp_vend.final);
 	       if ($cpp_vend.val) {
 		 if (Equal($cpp_vend.val, "0")) {
-		   if (!Strstr($storage_class, "virtual"))
+		   /* swig4ada: one whose class has a base is virtual where that of the base is, with the word or without it
+		      ('~D () override = 0;'), and C++ allows it nowhere else. */
+		   if (!$storage_class && currentOuterClass && Getattr(currentOuterClass, "baselist"))
+		     Setattr($$, "storage", "virtual");
+		   else if (!Strstr($storage_class, "virtual"))
 		     Swig_error(cparse_file, cparse_line, "Destructor %s uses a pure specifier but is not virtual.\n", Swig_name_decl($$));
 		 } else if (!(Equal($cpp_vend.val, "delete") || Equal($cpp_vend.val, "default"))) {
 		   Swig_error(cparse_file, cparse_line, "Destructor %s has an invalid pure specifier, only = 0 is allowed.\n", Swig_name_decl($$));
@@ -7880,6 +7825,14 @@ parm_no_dox	: rawtype parameter_declarator {
                    if ($parameter_declarator.numdefarg)
                      Setattr($$, "numval", $parameter_declarator.numdefarg);
                 }
+                | AUTO ELLIPSIS parameter_declarator {     /* swig4ada: a pack of them, 'template <auto... N>'. */
+                   SwigType *t = NewString("auto");
+                   SwigType_add_variadic(t);
+                   SwigType_push(t, $parameter_declarator.type);
+                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
+                   Setfile($$, cparse_file);
+                   Setline($$, cparse_line);
+                }
                 | idcolon AUTO parameter_declarator {
                    /* C++20 abbreviated function template with concept type-constraint, e.g. 'Numeric auto x'. */
                    SwigType *t = NewStringf("c(%s)", $idcolon);
@@ -7910,6 +7863,15 @@ parm_no_dox	: rawtype parameter_declarator {
                      Setattr($$, "stringval", $parameter_declarator.stringdefarg);
                    if ($parameter_declarator.numdefarg)
                      Setattr($$, "numval", $parameter_declarator.numdefarg);
+                }
+                | type_qualifier AUTO ELLIPSIS parameter_declarator {     /* swig4ada: a pack of them, 'template <const auto... N>'. */
+                   SwigType *t = NewString("auto");
+                   SwigType_push(t, $type_qualifier);
+                   SwigType_add_variadic(t);
+                   SwigType_push(t, $parameter_declarator.type);
+                   $$ = NewParmWithoutFileLineInfo(t, $parameter_declarator.id);
+                   Setfile($$, cparse_file);
+                   Setline($$, cparse_line);
                 }
                 | type_qualifier idcolon AUTO parameter_declarator {
                    /* C++20 abbreviated function template with a CV-qualified type-constraint, e.g. 'const Numeric auto& x'. */
@@ -9103,6 +9065,7 @@ type_right     : primitive_type
 		 $$ = NewStringf("%s %s", $cpptype, $idcolon);
                }
                | decltype
+               | TYPENAME decltype { $$ = $decltype; }     /* swig4ada: 'typename decltype (f (0))::type' */
                ;
 
 /* swig4ada: a member of the type which 'decltype' gives ('decltype (f (0))::value'): upstream read it for a type and the name which
@@ -9791,6 +9754,24 @@ valexpr        : exprsimple
 		    Delete($requires_expression);
 	       }
 
+/* swig4ada: an operator which changes its operand: its value is not worked out. */
+               | INCREMENT expr %prec UMINUS {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s%s", $INCREMENT, $expr.val);
+		 $$.type = T_UNKNOWN;
+	       }
+               | expr[in] INCREMENT {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s%s", $in.val, $INCREMENT);
+		 $$.type = T_UNKNOWN;
+	       }
+
+/* swig4ada: the comma operator, which stands in brackets: '((void) T::is_small, true)'. */
+               | LPAREN exprcomma RPAREN %prec CAST {
+		 $$ = $exprcomma;
+		 $$.val = NewStringf("(%s)", $exprcomma.val);
+	       }
+
 /* grouping */
                |  LPAREN expr RPAREN %prec CAST {
 	            $$ = default_dtype;
@@ -9950,7 +9931,25 @@ exprnum        :  NUM_INT
                |  NUM_BOOL
                ;
 
-exprcompound   : expr[lhs] ARROWSTAR expr[rhs] {     /* swig4ada: upstream's scanner ends the run on a '->*'. */
+/* swig4ada: the value and the type are those of the last. */
+exprcomma      : expr[lhs] COMMA expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s,%s", $lhs.val, $rhs.val);
+		 $$.type = $rhs.type;
+	       }
+               | exprcomma[lhs] COMMA expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s,%s", $lhs.val, $rhs.val);
+		 $$.type = $rhs.type;
+	       }
+	       ;
+
+exprcompound   : expr[lhs] ASSIGNMENT expr[rhs] {     /* swig4ada: likewise not worked out. */
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s%s%s", $lhs.val, $ASSIGNMENT, $rhs.val);
+		 $$.type = T_UNKNOWN;
+	       }
+               | expr[lhs] ARROWSTAR expr[rhs] {     /* swig4ada: upstream's scanner ends the run on a '->*'. */
 		 $$ = default_dtype;
 		 $$.val = NewStringf("%s->*%s", $lhs.val, $rhs.val);
 		 $$.type = T_UNKNOWN;

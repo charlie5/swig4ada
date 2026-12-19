@@ -1973,6 +1973,15 @@ void Scanner_is_no_template(Scanner *s) {
     (*count)--;
 }
 
+/* The next token in what is read ahead. The end of a line and a comment are tokens too, and say nothing here. */
+static int token_ahead(Scanner *s) {
+  int tok;
+  do {
+    tok = Scanner_token(s);
+  } while (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT);
+  return tok;
+}
+
 /* The '<' of the innermost level which are open, up to that one which begins the parameters of a template: each has its '>' ahead
    of what ends the arguments of a template. */
 static int arguments_open(Scanner *s) {
@@ -2003,9 +2012,7 @@ int Scanner_opens_a_template(Scanner *s) {
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  while (depth >= 0 && (open > 1 - needed || (lowest == 0 && !follower)) && (tok = Scanner_token(ahead)) > 0) {
-    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
-      continue;
+  while (depth >= 0 && (open > 1 - needed || (lowest == 0 && !follower)) && (tok = token_ahead(ahead)) > 0) {
     if (lowest == 0 && !follower) {     /* One '>>' may close the template which this one is an argument of too, and has none. */
       follower = ((tok == SWIG_TOKEN_ID && !Equal(ahead->text, "const") && !Equal(ahead->text, "volatile"))
 		  || (tok >= SWIG_TOKEN_FLOAT && tok <= SWIG_TOKEN_CHAR) || tok == SWIG_TOKEN_LONGLONG || tok == SWIG_TOKEN_ULONGLONG) ? 1 : -1;
@@ -2061,10 +2068,11 @@ int Scanner_stands_in_arguments(Scanner *s) {
   return 0;
 }
 
-/* Whether a '(' which was read stands where a declaration does, and in no brackets but the braces of a class or a namespace. */
-int Scanner_stands_in_a_declaration(Scanner *s) {
-  int *count = Len(s->brackets) > 1 ? (int *)Data(Getitem(s->brackets, 1)) : 0;
-  return count && *count == 0 && (count[1] || Len(s->brackets) == 2);
+/* Whether what was read last stands where a declaration does, and in no brackets but the braces of a class or a namespace. 'outside' is
+   set for a '(', as above. */
+int Scanner_stands_in_a_declaration(Scanner *s, int outside) {
+  int *count = Len(s->brackets) > outside ? (int *)Data(Getitem(s->brackets, outside)) : 0;
+  return count && *count == 0 && (count[1] || Len(s->brackets) == 1 + outside);
 }
 
 static int is_one_of(const char *word, const char **words) {
@@ -2079,12 +2087,19 @@ static int is_a_qualifier(const char *word) {
   return is_one_of(word, words);
 }
 
+/* swig4ada: the words of the language which are types. */
+static int is_a_word_of_a_type(const char *word) {
+  static const char *words[] = {"void", "bool", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "wchar_t", "char8_t",
+				"char16_t", "char32_t", "auto", "__int8", "__int16", "__int32", "__int64", "_Bool", "_Complex", 0};
+  return is_one_of(word, words);
+}
+
 /* Reads up to the '>' of a '<' which was read, and returns 0 where the brackets which it stands in end ahead of it. */
 static int skip_the_arguments(Scanner *ahead) {
   int open = 1;
   int depth = 0;
   int tok;
-  while (open > 0 && (tok = Scanner_token(ahead)) > 0) {
+  while (open > 0 && (tok = token_ahead(ahead)) > 0) {
     if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_LBRACE)
       depth++;
     else if (tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_RBRACKET || tok == SWIG_TOKEN_RBRACE) {
@@ -2112,8 +2127,6 @@ static int skip_the_arguments(Scanner *ahead) {
 int Scanner_brackets_hold(Scanner *s, String *name, int *follows) {
   static const char *of_a_value[] = {"sizeof", "alignof", "true", "false", "nullptr", "NULL", "new", "this", "static_cast", "const_cast",
 				     "reinterpret_cast", "dynamic_cast", "noexcept", "typeid", "not", "compl", 0};
-  static const char *of_a_type[] = {"void", "bool", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "wchar_t", "char8_t",
-				    "char16_t", "char32_t", "auto", "__int8", "__int16", "__int32", "__int64", "_Bool", "_Complex", 0};
   static const char *of_a_class[] = {"struct", "union", "enum", "class", "typename", "template", "decltype", "register", "operator", 0};
   Scanner *ahead;
   long position;
@@ -2130,11 +2143,9 @@ int Scanner_brackets_hold(Scanner *s, String *name, int *follows) {
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  while ((holds == SWIG_BRACKETS_EMPTY || holds == SWIG_BRACKETS_NAMES) && depth > 0 && (tok = Scanner_token(ahead)) > 0) {
+  while ((holds == SWIG_BRACKETS_EMPTY || holds == SWIG_BRACKETS_NAMES) && depth > 0 && (tok = token_ahead(ahead)) > 0) {
     const char *word = tok == SWIG_TOKEN_ID ? Char(ahead->text) : 0;
     int is_a_sign = before == SWIG_TOKEN_STAR || before == SWIG_TOKEN_AND || before == SWIG_TOKEN_LAND;     /* Of a pointer or a reference, or an operator. */
-    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
-      continue;
     if (tok == SWIG_TOKEN_RPAREN && --depth == 0) {
       if (is_a_sign || after_a_type)
 	holds = SWIG_BRACKETS_PARAMETERS;
@@ -2185,22 +2196,18 @@ int Scanner_brackets_hold(Scanner *s, String *name, int *follows) {
     } else {
       one_name = 0;
     }
-    after_a_type = word && is_one_of(word, of_a_type);
+    after_a_type = word && is_a_word_of_a_type(word);
     if (after_a_type)
       one_name = 0;
     begins = tok == SWIG_TOKEN_COMMA && depth == 1 ? 1 : (begins && (tok == SWIG_TOKEN_STAR || tok == SWIG_TOKEN_AND || tok == SWIG_TOKEN_LAND)) ? 2 : 0;
     before = tok;
   }
   if (holds == SWIG_BRACKETS_EMPTY || holds == SWIG_BRACKETS_NAMES) {
-    do {
-      tok = Scanner_token(ahead);
-    } while (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT);
+    tok = token_ahead(ahead);
     if (tok == SWIG_TOKEN_ELLIPSIS) {
       *follows = SWIG_BRACKETS_ELLIPSIS;
     } else if (tok == SWIG_TOKEN_AND || tok == SWIG_TOKEN_LAND) {
-      do {
-	tok = Scanner_token(ahead);
-      } while (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT);
+      tok = token_ahead(ahead);
       *follows = tok == SWIG_TOKEN_GREATERTHAN || tok == SWIG_TOKEN_RSHIFT || tok == SWIG_TOKEN_COMMA || tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_ELLIPSIS
 	|| (tok == SWIG_TOKEN_ID && is_a_qualifier(Char(ahead->text))) ? SWIG_BRACKETS_OF_A_TYPE : SWIG_BRACKETS_OPERATOR;
     } else if (tok == SWIG_TOKEN_ID) {
@@ -2217,36 +2224,82 @@ int Scanner_brackets_hold(Scanner *s, String *name, int *follows) {
   return holds;
 }
 
+/* swig4ada: reads a name, with what qualifies it, and the ')' after it: whether round brackets which were opened hold that alone.
+   'begins' is the token which it begins with: a '::', or the first word of it. */
+static int skip_a_name_in_brackets(Scanner *ahead, int *begins) {
+  int before = SWIG_TOKEN_DCOLON;
+  int tok;
+  *begins = 0;
+  while ((tok = token_ahead(ahead)) > 0) {
+    if (tok == SWIG_TOKEN_LESSTHAN && before == SWIG_TOKEN_ID && skip_the_arguments(ahead))
+      tok = SWIG_TOKEN_GREATERTHAN;
+    else if (!((tok == SWIG_TOKEN_ID && before == SWIG_TOKEN_DCOLON && !is_a_word_of_a_type(Char(ahead->text)))
+	       || (tok == SWIG_TOKEN_DCOLON && (before != SWIG_TOKEN_DCOLON || !*begins))))
+      break;
+    if (!*begins)
+      *begins = tok;
+    before = tok;
+  }
+  return tok == SWIG_TOKEN_RPAREN && before != SWIG_TOKEN_DCOLON;
+}
+
+/* swig4ada: whether the brackets of which the '(' was read hold the name of what is declared: 1 where its parameters follow ('R (min)
+   ()'), and 2 where nothing but the rest of a variable does ('int (a);', 'int (a) [3];'), as may follow the parameter of a constructor
+   too. The brackets keep a macro 'min' from being expanded, and say nothing. Those ahead of a '::' are needed ('R (::min) ()'). */
+int Scanner_declares_a_name_in_brackets(Scanner *s) {
+  Scanner *ahead;
+  long position;
+  int found = 0;
+  int begins;
+  if (!s->str)
+    return 0;
+  position = Tell(s->str);
+  ahead = NewScanner();
+  Scanner_push(ahead, s->str);
+  if (skip_a_name_in_brackets(ahead, &begins) && begins == SWIG_TOKEN_ID) {
+    int tok = token_ahead(ahead);
+    if (tok == SWIG_TOKEN_LPAREN)
+      found = 1;
+    else if (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_COMMA || tok == SWIG_TOKEN_EQUAL || tok == SWIG_TOKEN_COLON)
+      found = 2;
+  }
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return found;
+}
+
+/* swig4ada: passes over what is left of a declaration, up to the ';' which ends it, which is yet to be read. */
+void Scanner_skip_to_semicolon(Scanner *s) {
+  int depth = 0;
+  int tok = token_ahead(s);
+  while (tok > 0 && !(tok == SWIG_TOKEN_SEMI && depth <= 0)) {
+    if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACE)
+      depth++;
+    else if (tok == SWIG_TOKEN_RPAREN || tok == SWIG_TOKEN_RBRACE)
+      depth--;
+    tok = token_ahead(s);
+  }
+  if (tok == SWIG_TOKEN_SEMI)
+    Scanner_pushtoken(s, tok, ";");
+}
+
 /* swig4ada: whether the brackets of which the '(' was read hold the name of a function, which is called: '(L::max) ()', by which a
    header keeps a macro 'max' from being expanded. Where the call has one argument it may be a cast, and is read as one. */
 int Scanner_calls_a_name_in_brackets(Scanner *s) {
   Scanner *ahead;
   long position;
-  int before = SWIG_TOKEN_DCOLON;
   int found = 0;
+  int begins;
   int tok;
   if (!s->str)
     return 0;
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  while ((tok = Scanner_token(ahead)) > 0) {
-    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
-      continue;
-    if (tok == SWIG_TOKEN_LESSTHAN && before == SWIG_TOKEN_ID && skip_the_arguments(ahead))
-      tok = SWIG_TOKEN_GREATERTHAN;
-    else if (!((tok == SWIG_TOKEN_ID && before == SWIG_TOKEN_DCOLON) || (tok == SWIG_TOKEN_DCOLON && (before != SWIG_TOKEN_DCOLON || !found))))
-      break;
-    found = 1;     /* Something of a name. */
-    before = tok;
-  }
-  found = 0;
-  if (tok == SWIG_TOKEN_RPAREN && before != SWIG_TOKEN_DCOLON) {
+  if (skip_a_name_in_brackets(ahead, &begins)) {
     int depth = 0;
     int arguments = 0;
-    while (!found && (tok = Scanner_token(ahead)) > 0 && tok != SWIG_TOKEN_SEMI) {
-      if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
-	continue;
+    while (!found && (tok = token_ahead(ahead)) > 0 && tok != SWIG_TOKEN_SEMI) {
       if (depth == 0 && tok != SWIG_TOKEN_LPAREN)
 	break;     /* No call follows the brackets. */
       if (tok == SWIG_TOKEN_RPAREN && depth == 1) {
@@ -2288,12 +2341,12 @@ int Scanner_closes_parameters(Scanner *s) {     /* Whether the last '>' did. */
 static int is_followed_by_a_name(Scanner *s) {
   const char *word;
   int open = 0;
-  int tok = Scanner_token(s);
+  int tok = token_ahead(s);
   word = tok == SWIG_TOKEN_ID ? Char(s->text) : "__";
   if (strncmp(word, "__", 2) == 0 || strcmp(word, "const") == 0 || strcmp(word, "volatile") == 0 || strcmp(word, "restrict") == 0)
     return 0;
   do {
-    tok = Scanner_token(s);
+    tok = token_ahead(s);
     if (tok == SWIG_TOKEN_LESSTHAN)
       open++;
     else if (tok == SWIG_TOKEN_GREATERTHAN)
@@ -2304,7 +2357,9 @@ static int is_followed_by_a_name(Scanner *s) {
   return tok != SWIG_TOKEN_DCOLONSTAR;
 }
 
-int Scanner_is_an_operator(Scanner *s, int after_a_name) {
+/* 'after' is 1 where a name stands ahead of it, and 2 where the parameters of a function do: a 'noexcept' after it is then of the
+   type ('R (P...) && noexcept (false)'), and else begins an operand. */
+int Scanner_is_an_operator(Scanner *s, int after) {
   int *count = brackets_count(s);
   Scanner *ahead;
   long position;
@@ -2319,13 +2374,16 @@ int Scanner_is_an_operator(Scanner *s, int after_a_name) {
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  if (after_a_name && !(count[2] & brackets_bit(*count))) {
+  if (after == 1 && !(count[2] & brackets_bit(*count))) {
     found = is_followed_by_a_name(ahead);
     Seek(s->str, position, SEEK_SET);
+  } else if (after == 2) {
+    if (token_ahead(ahead) == SWIG_TOKEN_ID && Equal(ahead->text, "noexcept"))
+      depth = -1;
+    else
+      Seek(s->str, position, SEEK_SET);
   }
-  while (!found && depth >= 0 && open >= 0 && (tok = Scanner_token(ahead)) > 0) {
-    if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
-      continue;
+  while (!found && depth >= 0 && open >= 0 && (tok = token_ahead(ahead)) > 0) {
     if (tok == SWIG_TOKEN_LBRACKET)
       squares++;
     else if (tok == SWIG_TOKEN_RBRACKET)
@@ -2336,6 +2394,11 @@ int Scanner_is_an_operator(Scanner *s, int after_a_name) {
       depth++;
     else if (tok == SWIG_TOKEN_RPAREN)
       depth--;
+    else if (depth > 0 && tok == SWIG_TOKEN_LESSTHAN) {     /* Within round brackets one which nothing closes there is a comparison. */
+      found = before != SWIG_TOKEN_ID || !skip_the_arguments(ahead);
+      tok = SWIG_TOKEN_GREATERTHAN;
+    } else if (depth > 0 && (tok == SWIG_TOKEN_GREATERTHAN || tok == SWIG_TOKEN_RSHIFT))
+      found = 1;
     else if (tok == SWIG_TOKEN_LESSTHAN)
       open++;
     else if (tok == SWIG_TOKEN_GREATERTHAN)
@@ -2348,7 +2411,8 @@ int Scanner_is_an_operator(Scanner *s, int after_a_name) {
     else if (open == 0)
       found = tok == SWIG_TOKEN_LNOT || tok == SWIG_TOKEN_EQUALTO || tok == SWIG_TOKEN_NOTEQUAL || tok == SWIG_TOKEN_LOR || tok == SWIG_TOKEN_PLUS
 	|| tok == SWIG_TOKEN_MINUS || tok == SWIG_TOKEN_SLASH || tok == SWIG_TOKEN_PERCENT || tok == SWIG_TOKEN_QUESTION || tok == SWIG_TOKEN_LTEQUAL
-	|| tok == SWIG_TOKEN_GTEQUAL || (tok >= SWIG_TOKEN_INT && tok <= SWIG_TOKEN_BOOL) || tok == SWIG_TOKEN_CHAR
+	|| tok == SWIG_TOKEN_GTEQUAL || tok == SWIG_TOKEN_LSHIFT || tok == SWIG_TOKEN_OR || tok == SWIG_TOKEN_XOR || tok == SWIG_TOKEN_NOT
+	|| (tok >= SWIG_TOKEN_INT && tok <= SWIG_TOKEN_BOOL) || tok == SWIG_TOKEN_CHAR
 	|| (tok == SWIG_TOKEN_LAND && before == SWIG_TOKEN_ID);
     before = tok;
   }
@@ -2357,14 +2421,34 @@ int Scanner_is_an_operator(Scanner *s, int after_a_name) {
   return found;
 }
 
+/* swig4ada: whether a '(' is the next token. */
+int Scanner_is_followed_by_a_bracket(Scanner *s) {
+  long position;
+  Scanner *ahead;
+  int found;
+  if (!s->str)
+    return 0;
+  position = Tell(s->str);
+  ahead = NewScanner();
+  Scanner_push(ahead, s->str);
+  found = token_ahead(ahead) == SWIG_TOKEN_LPAREN;
+  DelScanner(ahead);
+  Seek(s->str, position, SEEK_SET);
+  return found;
+}
+
 /* swig4ada: whether a '[' which was read begins a lambda: a '{' follows its ']' ahead of the end of the value. A macro may have
    a value which is none ('#define __flexarr [1]'). */
 int Scanner_begins_a_lambda(Scanner *s) {
-  Scanner *ahead = NewScanner();
-  long position = Tell(s->str);
+  Scanner *ahead;
+  long position;
   int depth = 1;
   int open = 0;
   int tok;
+  if (!s->str)
+    return 0;
+  ahead = NewScanner();
+  position = Tell(s->str);
   Scanner_push(ahead, s->str);
   while (depth >= 0 && (tok = Scanner_token(ahead)) > 0) {
     if (tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_LPAREN)

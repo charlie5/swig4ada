@@ -30,13 +30,16 @@ extern void Scanner_is_no_template(Scanner *);
 extern void Scanner_opens_parameters(Scanner *);
 extern int Scanner_closes_parameters(Scanner *);
 extern void Scanner_storage_class_first(Scanner *);
+extern int Scanner_is_followed_by_a_bracket(Scanner *s);
 extern int Scanner_is_an_operator(Scanner *, int);
 extern int Scanner_begins_a_lambda(Scanner *);
 extern int Scanner_stands_in_a_template(Scanner *, int outside);
 extern int Scanner_stands_in_arguments(Scanner *);
-extern int Scanner_stands_in_a_declaration(Scanner *);
+extern int Scanner_stands_in_a_declaration(Scanner *, int outside);
 extern int Scanner_brackets_hold(Scanner *, String *name, int *follows);
 extern int Scanner_calls_a_name_in_brackets(Scanner *);
+extern int Scanner_declares_a_name_in_brackets(Scanner *);
+extern void Scanner_skip_to_semicolon(Scanner *);
 extern int Scanner_words_end_with(Scanner *, const char *word);	/* swig4ada */
 extern void Scanner_skip_line(Scanner *);
 extern int Scanner_skip_balanced(Scanner *, int startchar, int endchar);
