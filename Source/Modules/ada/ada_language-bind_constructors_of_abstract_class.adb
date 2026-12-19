@@ -93,11 +93,70 @@ is
       return Result;
    end all_Abstracts;
 
+   function is_declared_Alone (the_Type : in Node_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+   --
+   --  Whether a type is, by value, a class or an instance of a template which a header declares and does not define
+   --  ('template <class T> class sp;' and 'sp<info>'), or which its keyword alone declares: the compiler may have no
+   --  definition of it either.
+   --
+   is
+      use type Node_Pointer;
+
+      Named : constant a_named_Type := what_it_stands_for (SwigType_Pointer (the_Type), in_Scope);
+      Found : Node_Pointer;
+   begin
+      if Named.Node /= null
+      then
+         return          Attribute (Named.Node, "templatetype") = "classforward"
+                and then is_of_a_Header (Named.Node);
+
+      elsif SwigType_issimple (Named.the_Type) = 0
+      then
+         return False;     -- A pointer, a reference, a function.
+      end if;
+
+      Found := Swig_symbol_clookup (const_String (Named.the_Type), Named.Scope);
+
+      return (if Found = null then          Self.keyword_of (+doh_Item (Named.the_Type)) /= ""
+                              else          Attribute (Found, "nodeType") = "classforward"
+                                   and then is_of_a_Header (Found));
+   end is_declared_Alone;
+
+   function names_one_declared_Alone (the_Function : in Node_Pointer) return Boolean
+   --
+   --  Whether a function takes or returns such a class. C++ lets one be declared so, and not defined.
+   --
+   is
+      use type Node_Pointer;
+
+      the_Scope     : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Function, "sym:symtab"));
+      the_Parameter :          Node_Pointer   := get_Attribute (the_Function, "parms");
+   begin
+      if is_declared_Alone (get_Attribute (the_Function, "type"), the_Scope)
+      then
+         return True;
+      end if;
+
+      while the_Parameter /= null
+      loop
+         if         get_Attribute (the_Parameter, "type") /= null
+           and then is_declared_Alone (get_Attribute (the_Parameter, "type"), the_Scope)
+         then
+            return True;
+         end if;
+
+         the_Parameter := next_Sibling (the_Parameter);
+      end loop;
+
+      return False;
+   end names_one_declared_Alone;
+
    the_Abstracts : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "abstracts"));
    the_Name      : unbounded_String     := +("ada_concrete_" & String'(+DOH_Pointer (get_Attribute (the_Class, "name"))));
    the_cpp_Class : constant String      := (if get_Attribute (the_Class, "name") = null then ""
                                             else +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Class, "name")))));
    the_Functions : unbounded_String;
+   has_one_declared_Alone : Boolean := False;     -- A function which is declared, and not defined.
    has_Constructor : Boolean := False;
    the_Child       : Node_Pointer;
    Status          : C.int with Unreferenced;
@@ -178,6 +237,19 @@ begin
             then   -- A conversion operator ('operator Other ()'), which is declared with no result type.
                append (the_Functions,   "  virtual " & Name & " ()"
                                       & Qualifier & Reference & Promise & " { abort (); }" & NL);
+
+            --  One which takes or returns, by value, a class that is declared and not defined ('virtual sp<info> get ()
+            --  const = 0;', after 'template <class T> class sp;'): C++ lets a class override it by a declaration, and
+            --  by no definition. Its place in the vtable is given what the compiler puts in that of a pure function,
+            --  which ends the program where it is called. (Until 2026-12-20 it was defined as the others are, and the
+            --  wrapper did not compile.)
+            --
+            elsif names_one_declared_Alone (the_Function)
+            then
+               has_one_declared_Alone := True;
+
+               append (the_Functions,   "  virtual " & String'(+doh_Item (SwigType_str (the_Type, const_String (-to_String (Name)))))
+                                      & Qualifier & Reference & Promise & " __asm__ (""__cxa_pure_virtual"");" & NL);
             else
                append (the_Functions,   "  virtual " & String'(+doh_Item (SwigType_str (the_Type, const_String (-to_String (Name)))))
                                       & Qualifier & Reference & Promise & " { abort (); }" & NL);
@@ -261,13 +333,28 @@ begin
 
    if Self.Shim.Functions /= ""
    then
-      print_to (DOH_Pointer (Self.f_Ada),   "class " & to_String (the_Name) & " : public " & the_cpp_Class & NL
-                                          & "{"                                                           & NL
-                                          & "public:"                                                     & NL
-                                          & to_String (Self.Shim.Constructors)
-                                          & to_String (the_Functions)
-                                          & "};"                                                          & NL & NL
-                                          & to_String (Self.Shim.Functions));
+      declare
+         --  The compiler makes the vtable of a class where the first of its virtual functions which is not defined in
+         --  the class is defined. A concrete class with a function that is declared alone, which nothing defines, has
+         --  one of its own ahead of it for that, or its vtable would be made nowhere.
+         --
+         the_Key                   : constant String := (if has_one_declared_Alone then "  virtual void swig_ada_key ();" & NL
+                                                                                   else "");
+         the_Definition_of_the_Key : constant String := (if has_one_declared_Alone
+                                                         then "void " & to_String (the_Name) & "::swig_ada_key () {}" & NL & NL
+                                                         else "");
+      begin
+         print_to (DOH_Pointer (Self.f_Ada),   "class " & to_String (the_Name) & " : public " & the_cpp_Class & NL
+                                             & "{"                                                           & NL
+                                             & "public:"                                                     & NL
+                                             & the_Key
+                                             & to_String (Self.Shim.Constructors)
+                                             & to_String (the_Functions)
+                                             & "};"                                                          & NL & NL
+                                             & the_Definition_of_the_Key
+                                             & to_String (Self.Shim.Functions));
+      end;
+
       Self.Shim.Made := the_Name;
    end if;
 
