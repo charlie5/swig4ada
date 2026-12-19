@@ -1,0 +1,28 @@
+/* Forms of C and C++ which the grammar of upstream's parser has not, or which its scanner takes for something else: each
+   ended a run with "Syntax error", or with an error of its own. Each is read, and what follows it. */
+
+
+/* A 'decltype' of an expression which the parser cannot read. What has such a type is left out with a warning, and the rest
+   is read. (Upstream passed over too much: 'decltype (a, b)' ended at the bracket which closes the parameters of what it is
+   the type of.) */
+
+struct Held { int x; int y; };
+
+inline int  counted ()  { static int count = 0;  return ++count; }
+
+inline decltype (auto)               x_of (Held &held)  { return (held.x); }
+inline decltype (counted (), true)   is_counted ()      { return true; }
+inline int                           y_of (Held &held)  { return held.y; }
+
+template <class T, class M> struct Member_of
+{
+  M T::*pointer;
+  template <class U> auto operator() (U &&u) const -> decltype (static_cast<U &&> (u).*pointer)  { return static_cast<U &&> (u).*pointer; }
+  int size () const  { return sizeof (M); }
+};
+inline Member_of<Held, int> *new_member ()  { return new Member_of<Held, int> { &Held::y }; }
+
+
+/* And all which follows is read. */
+
+inline int  after_them_all ()  { return 99; }

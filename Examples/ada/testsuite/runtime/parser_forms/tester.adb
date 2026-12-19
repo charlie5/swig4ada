@@ -1,0 +1,48 @@
+with
+     parser_forms.Binding,
+     parser_forms.Held,
+     parser_forms.Held_member,
+
+     swig.Pointers,
+     interfaces.C,
+
+     Checks;
+
+
+procedure Tester
+--
+--  Forms of C and C++ at each of which upstream's parser ended a run ("Syntax error", mostly), in headers which nobody
+--  wrote as a test. Here each is read: what it declares is bound and has the value which C++ gives it, or is left out with
+--  a warning of 'expected-warnings', and what follows it is bound. (Found by the GUI of the tool, 2026-12-19, which drafts
+--  an interface of any header of a machine: 521 of 2,000 drafts ended at one of them, or at one of 'macro_forms'.)
+--
+is
+   use parser_forms,
+       parser_forms.Binding,
+       interfaces,
+       Checks;
+
+   use type C.int,
+            C.unsigned,
+            C.unsigned_char,
+            C.signed_char,
+            C.double,
+            swig.bool,
+            swig.Pointers.int_Pointer,
+            swig.Pointers.unsigned_char_Pointer;
+
+begin
+   a_Decltype_which_is_not_read :
+   declare
+      the_Held   : aliased Held.Item           := (x => 3,   y => 4);
+      the_Member :         Held_member.Pointer := new_member;
+   begin
+      check (counted = 1                and y_of (the_Held'unchecked_Access) = 4,        "what surrounds a 'decltype (auto)', and a 'decltype' of two expressions, is bound");
+      check (Held_member.size (the_Member.all) = 4,                                      "and a class which has a '.*' within a 'decltype'");
+      Held_member.delete (the_Member);
+   end a_Decltype_which_is_not_read;
+
+
+   check (after_them_all = 99,                                                           "what follows them all is bound");
+   Checks.finish;
+end Tester;

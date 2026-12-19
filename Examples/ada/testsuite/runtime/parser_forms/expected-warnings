@@ -1,0 +1,4 @@
+example.h:13: Warning 861: Unable to bind the type 'decltype(auto)', which is not known.
+example.h:14: Warning 861: Unable to bind the type 'decltype(counted (), true)', which is not known.
+example.h:14: Warning 861: Unable to bind the function 'is_counted', as its result type 'decltype(counted (), true)' is not known.
+example.h:13: Warning 861: Unable to bind the function 'x_of', as its result type 'decltype(auto)' is not known.

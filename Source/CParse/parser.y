@@ -8643,7 +8643,13 @@ type_right     : primitive_type
 
 decltype       : DECLTYPE LPAREN <str>{
 		 $$ = get_raw_text_balanced('(', ')');
-	       }[expr] decltypeexpr {
+		 if (!$$) {     /* swig4ada: at the line of it, and not at the end of the input. */
+		   Swig_error(cparse_file, cparse_line, "Missing ')'. Reached end of input.\n");
+		   Exit(EXIT_FAILURE);
+		 }
+	       }[expr] <intvalue>{
+		 $$ = bracket_depth();     /* swig4ada */
+	       } decltypeexpr {
 		 String *expr = $expr;
 		 if ($decltypeexpr) {
 		   $$ = $decltypeexpr;
@@ -8661,16 +8667,20 @@ decltype       : DECLTYPE LPAREN <str>{
 decltypeexpr   : expr RPAREN {
 		 $$ = deduce_type(&$expr);
 	       }
-	       | error RPAREN {
+	       | error {
 		 /* Avoid a parse error if we can't parse the expression
 		  * decltype() is applied to.
 		  *
 		  * Set $$ to 0 here to trigger the decltype rule above to
 		  * issue a warning.
+		  *
+		  * swig4ada: what is passed over ends with the bracket which closes that of 'decltype', whose depth is below this
+		  * rule on the stack. Upstream read up to the next closing bracket, and then on to the one which closed another.
 		  */
 		 $$ = 0;
-		 if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
-		 Clear(scanner_ccode);
+		 if (skip_to_bracket_depth($<intvalue>0) < 0) Exit(EXIT_FAILURE);
+		 yyclearin;
+		 yyerrok;
 	       }
 	       ;
 

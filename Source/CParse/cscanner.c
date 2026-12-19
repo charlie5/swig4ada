@@ -52,6 +52,7 @@ static const struct Define default_dtype;
 /* Private vars */
 static int scan_init = 0;
 static int num_brace = 0;
+static int num_paren = 0;     /* swig4ada: the round brackets which are open, less those which are passed over. */
 static int last_id = 0;
 static int rename_active = 0;
 
@@ -169,7 +170,27 @@ int skip_balanced(int startchar, int endchar) {
   if (endchar == '}') {
     num_brace--;
     cparse_inline(2);     /* swig4ada: the body of a function, or the value of a variable. */
+  } else if (endchar == ')') {
+    num_paren--;     /* swig4ada */
   }
+  return 0;
+}
+
+/* swig4ada: 'skip_to_bracket_depth' passes over the rest of a group in round brackets, however deep within it the parser has
+   met what it cannot read, and nothing where the group has been closed. 'depth' is what 'bracket_depth' was once the first
+   bracket was read. (After upstream's function of that name, of 4.6.0. Its 4.5.1 passed over the brackets after the next
+   closing one, which was the last of the group already, or stood within another, and so over what followed the group.) */
+int bracket_depth(void) {
+  return num_paren;
+}
+
+int skip_to_bracket_depth(int depth) {
+  while (num_paren >= depth) {
+    if (skip_balanced('(', ')') < 0)
+      return -1;
+  }
+  num_paren = depth - 1;
+  Clear(scanner_ccode);
   return 0;
 }
 
@@ -485,8 +506,10 @@ static int yylook(void) {
     case SWIG_TOKEN_ID:
       return ID;
     case SWIG_TOKEN_LPAREN:
+      num_paren++;     /* swig4ada */
       return LPAREN;
     case SWIG_TOKEN_RPAREN:
+      num_paren--;     /* swig4ada */
       return RPAREN;
     case SWIG_TOKEN_SEMI:
       return SEMI;
