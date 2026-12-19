@@ -333,6 +333,11 @@ static void brackets_clear(Scanner *s) {
   brackets_push(s, 0); /* base bracket count should always be created */
 }
 
+/* swig4ada: the bit of one '<' of a level, among those which begin the parameters of a template, and not arguments. */
+static int brackets_bit(int count) {
+  return count < 31 ? 1 << count : 0;
+}
+
 /* -----------------------------------------------------------------------------
  * brackets_increment()
  *
@@ -341,8 +346,10 @@ static void brackets_clear(Scanner *s) {
  * ----------------------------------------------------------------------------- */
 static void brackets_increment(Scanner *s) {
   int *count = brackets_count(s);
-  if (count)
+  if (count) {
     (*count)++;
+    count[2] &= ~brackets_bit(*count);     /* swig4ada */
+  }
 }
 
 /* -----------------------------------------------------------------------------
@@ -365,8 +372,9 @@ static void brackets_decrement(Scanner *s) {
  * Usually called when '(' is found.
  * ----------------------------------------------------------------------------- */
 static void brackets_push(Scanner *s, int of_a_brace) {
-  int *newInt = (int *)Malloc(2 * sizeof(int));
+  int *newInt = (int *)Malloc(3 * sizeof(int));
   newInt[0] = 0;
+  newInt[2] = 0;
   newInt[1] = of_a_brace;     /* swig4ada: the level is that of a '{', and not of a '('. */
   Push(s->brackets, NewVoid(newInt, Free));
 }
@@ -1924,10 +1932,38 @@ int Scanner_opens_a_template(Scanner *s) {
   return found;
 }
 
-/* swig4ada: whether a '&&' which was read, and which stands in the arguments of a template, is an operator, and not that of a
-   reference ('A<T &&>'): it is where what follows it, up to the end of the argument, holds what no declarator has. What
-   stands in square brackets, or in the arguments of another template, says nothing. */
-int Scanner_is_a_conjunction(Scanner *s) {
+/* swig4ada: whether a '*', a '&' or a '&&' which was read, and which stands in the arguments of a template, is an operator, and
+   not that of a pointer or a reference ('A<T *>'): it is where what follows it, up to the end of the argument, holds what no
+   declarator has ('A<I * 2>'). What stands in square brackets, or in the arguments of another template, says nothing. It is
+   too, after a name, where a name follows it ('A<Rows * Columns>'), which an argument does not give a declarator. A name
+   which '::*' follows is the class of a pointer to a member. In the parameters of a template ('template <class T, T * p>'),
+   of which 'Scanner_opens_parameters' tells, a declarator has a name. */
+void Scanner_opens_parameters(Scanner *s) {
+  int *count = brackets_count(s);
+  if (count)
+    count[2] |= brackets_bit(*count);
+}
+
+static int is_followed_by_a_name(Scanner *s) {
+  const char *word;
+  int open = 0;
+  int tok = Scanner_token(s);
+  word = tok == SWIG_TOKEN_ID ? Char(s->text) : "__";
+  if (strncmp(word, "__", 2) == 0 || strcmp(word, "const") == 0 || strcmp(word, "volatile") == 0 || strcmp(word, "restrict") == 0)
+    return 0;
+  do {
+    tok = Scanner_token(s);
+    if (tok == SWIG_TOKEN_LESSTHAN)
+      open++;
+    else if (tok == SWIG_TOKEN_GREATERTHAN)
+      open--;
+    else if (tok == SWIG_TOKEN_RSHIFT)
+      open -= 2;
+  } while (tok > 0 && open >= 0 && (open > 0 || tok == SWIG_TOKEN_DCOLON || tok == SWIG_TOKEN_ID || tok == SWIG_TOKEN_GREATERTHAN || tok == SWIG_TOKEN_RSHIFT));
+  return tok != SWIG_TOKEN_DCOLONSTAR;
+}
+
+int Scanner_is_an_operator(Scanner *s, int after_a_name) {
   int *count = brackets_count(s);
   Scanner *ahead;
   long position;
@@ -1942,6 +1978,10 @@ int Scanner_is_a_conjunction(Scanner *s) {
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
+  if (after_a_name && !(count[2] & brackets_bit(*count))) {
+    found = is_followed_by_a_name(ahead);
+    Seek(s->str, position, SEEK_SET);
+  }
   while (!found && depth >= 0 && open >= 0 && (tok = Scanner_token(ahead)) > 0) {
     if (tok == SWIG_TOKEN_ENDLINE || tok == SWIG_TOKEN_COMMENT)
       continue;

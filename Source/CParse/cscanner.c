@@ -1290,8 +1290,11 @@ int yylex(void) {
     token = LESSTHAN_OPERATOR;
   } else if (token == GREATERTHAN && !Scanner_closes_a_template(scan)) {
     token = GREATERTHAN_OPERATOR;
-  } else if (token == LAND && Scanner_is_a_conjunction(scan)) {
-    token = LAND_OPERATOR;
+  } else if ((token == LAND || ((token == STAR || token == AND) && (before == ID || before == GREATERTHAN)))
+	     && Scanner_is_an_operator(scan, before == ID || before == GREATERTHAN)) {
+    token = token == LAND ? LAND_OPERATOR : token == STAR ? STAR_OPERATOR : AND_OPERATOR;
+  } else if (token == LESSTHAN && before == TEMPLATE) {
+    Scanner_opens_parameters(scan);
   }
   if (token == USING || token == TYPEMAP) {
     swig4ada_in_a_value = -1;     /* A type follows the '='. */

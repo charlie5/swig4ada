@@ -208,6 +208,25 @@ inline int  through_unnamed   (int Point::* const *, int Point::* const & = &Poi
 struct Const_selector { int Point::* const *member;  int after; };
 
 
+/* A '*' or an '&' in the arguments of a template, which is an operator: a product of two names, and a pack which is expanded
+   within an expression that no brackets stand round. And those which are not. */
+
+template <int... I> struct Doubled      { typedef Integers<I * 2 ...> type;        int sum () { return type ().sum (); } };
+template <int... I> struct Doubled_less { typedef Integers<I * 2 - 1 ..., 5> type;  int sum () { return type ().sum (); } };
+template <int... I> struct Squared      { typedef Integers<I * I ...> type;        int sum () { return type ().sum (); } };
+template <int N>    struct Extent       { static const int count = N;  int cells () { return N; } };
+template <int R, int C> struct Grid     { int cells () { return Extent<R * C> ().cells (); }  typedef Extent<R * C> extent;  typedef Extent<R & 1> odd; };
+
+const int  ROWS = 4, COLUMNS = 5;
+struct Table : Extent<ROWS * COLUMNS>        { int size () { return cells (); } };
+struct Wide_table : Extent<ROWS * (2 + 3)>   { int size () { return cells () + 1; } };
+struct Masked : Extent<ROWS & COLUMNS>       { int size () { return cells () + 2; } };
+
+template <class T, T * p> struct Holds_one   { int held () { return *p; } };
+extern int  the_held_one;
+template <class T> struct Pointers_to        { int which () { return Requirement<T *> ().which () * 10 + Requirement<int T::*> ().which (); } };
+
+
 /* And all which follows is read. */
 
 inline int  after_them_all ()  { return 99; }

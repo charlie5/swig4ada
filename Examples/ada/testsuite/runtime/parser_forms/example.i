@@ -15,6 +15,8 @@ const int  const_extern = 11;
 
 int  labelled = 17;
 int  labelled_function (int value)  { return value + labelled; }
+
+int  the_held_one = 23;
 %}
 
 %include "example.h"
@@ -46,3 +48,9 @@ int  labelled_function (int value)  { return value + labelled; }
 %template (Forwards_int)  Forwards<int>;
 %template (Member_const)     Requirement<int Point::* const *>;
 %template (Member_const_to)  Requirement<int *Point::* const *>;
+%template (Doubled_123)    Doubled<1, 2, 3>;
+%template (Doubled_less)   Doubled_less<1, 2, 3>;
+%template (Squared_123)    Squared<1, 2, 3>;
+%template (Grid_2_3)       Grid<2, 3>;
+%template (Pointers_to_a)  Pointers_to<Point>;
+%template (Holder)         Holds_one<int, &the_held_one>;

@@ -27,7 +27,8 @@ extern int Scanner_closes_a_template(Scanner *);	/* swig4ada: and the next three
 extern int Scanner_bracket_level(Scanner *);
 extern int Scanner_opens_a_template(Scanner *);
 extern void Scanner_is_no_template(Scanner *);
-extern int Scanner_is_a_conjunction(Scanner *);
+extern void Scanner_opens_parameters(Scanner *);
+extern int Scanner_is_an_operator(Scanner *, int);
 extern int Scanner_words_end_with(Scanner *, const char *word);	/* swig4ada */
 extern void Scanner_skip_line(Scanner *);
 extern int Scanner_skip_balanced(Scanner *, int startchar, int endchar);

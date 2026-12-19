@@ -3019,7 +3019,8 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %token TYPEMAP ECHO APPLY CLEAR SWIGTEMPLATE FRAGMENT
 %token WARN 
 %token LESSTHAN GREATERTHAN DELETE_KW DEFAULT
-%token LESSTHAN_OPERATOR GREATERTHAN_OPERATOR LAND_OPERATOR     /* swig4ada: those which are comparisons, as the scanner tells. */
+/* swig4ada: those which are operators, as the scanner tells, where the grammar would have a bracket or a declarator. */
+%token LESSTHAN_OPERATOR GREATERTHAN_OPERATOR LAND_OPERATOR AND_OPERATOR STAR_OPERATOR
 %token <id> NAMED_CAST     /* swig4ada: 'static_cast' and its like. */
 %token LESSTHANOREQUALTO GREATERTHANOREQUALTO EQUALTO NOTEQUALTO LESSEQUALGREATER
 %token ARROW
@@ -3039,7 +3040,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %left  LAND LAND_OPERATOR
 %left  OR
 %left  XOR
-%left  AND
+%left  AND AND_OPERATOR
 %left  EQUALTO NOTEQUALTO
 /* We don't currently allow < and > in any context where the associativity or
  * precedence matters and Bison warns about that.
@@ -3048,7 +3049,7 @@ static String *add_qualifier_to_declarator(SwigType *type, SwigType *qualifier) 
 %left  LESSEQUALGREATER
 %left  LSHIFT RSHIFT
 %left  PLUS MINUS
-%left  STAR SLASH MODULO
+%left  STAR SLASH MODULO STAR_OPERATOR
 %precedence UMINUS NOT LNOT CAST
 %token DCOLON
 
@@ -9642,7 +9643,17 @@ exprcompound   : expr[lhs] PLUS expr[rhs] {
 		 $$.val = NewStringf("%s&&%s", $lhs.val, $rhs.val);
 		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-               | expr[lhs] LAND_OPERATOR expr[rhs] {     /* swig4ada: one which may not be taken for a reference. */
+               | expr[lhs] STAR_OPERATOR expr[rhs] {     /* swig4ada: one which may not be taken for a pointer, and the next two. */
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s*%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] AND_OPERATOR expr[rhs] {
+		 $$ = default_dtype;
+		 $$.val = NewStringf("%s&%s", $lhs.val, $rhs.val);
+		 $$.type = promote($lhs.type,$rhs.type);
+	       }
+               | expr[lhs] LAND_OPERATOR expr[rhs] {
 		 $$ = default_dtype;
 		 $$.val = NewStringf("%s&&%s", $lhs.val, $rhs.val);
 		 $$.type = cparse_cplusplus ? T_BOOL : T_INT;

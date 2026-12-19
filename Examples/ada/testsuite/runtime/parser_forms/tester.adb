@@ -42,6 +42,15 @@ with
      parser_forms.Member_const,
      parser_forms.Member_const_to,
      parser_forms.Const_selector,
+     parser_forms.Doubled_123,
+     parser_forms.Doubled_less,
+     parser_forms.Squared_123,
+     parser_forms.Grid_2_3,
+     parser_forms.Pointers_to_a,
+     parser_forms.Table,
+     parser_forms.Wide_table,
+     parser_forms.Masked,
+     parser_forms.Holder,
 
      swig.Pointers,
      interfaces.C,
@@ -323,6 +332,34 @@ begin
       check (Member_const_to.which (Other) = 4,                                           "and one to a member which is a pointer");
       check (Const_selector.Item'Size = 128,                                              "and a class with a member of such a type has its layout");
    end a_Pointer_to_a_constant_Pointer_to_a_Member;
+
+
+   a_Product_in_the_Arguments_of_a_Template :
+   declare
+      Doubled   : Doubled_123  .Item;
+      Less      : Doubled_less .Item;
+      Squared   : Squared_123  .Item;
+      the_Grid  : Grid_2_3     .Item;
+      Pointers  : Pointers_to_a.Item;
+      the_Table : Table     .Pointer := Table     .new_Item;
+      Wide      : Wide_table.Pointer := Wide_table.new_Item;
+      the_Mask  : Masked    .Pointer := Masked    .new_Item;
+      the_Held  : Holder    .Item;
+   begin
+      check (Doubled_123.sum (Doubled) = 12,                                              "a pack which is expanded within a product, without brackets");
+      check (Doubled_less.sum (Less) = 14,                                                "and within more, with another argument after it");
+      check (Squared_123.sum (Squared) = 14,                                              "and within a product of two names");
+      check (Grid_2_3.cells (the_Grid) = 6,                                               "the product of two parameters");
+      check (Table.size (the_Table.all) = 20,                                             "of two constants");
+      check (Wide_table.size (Wide.all) = 21,                                             "and of a constant and what stands in brackets");
+      check (Masked.size (the_Mask.all) = 6,                                              "an '&' of two names");
+      check (Holder.held (the_Held) = 23,                                                 "and the '*' of a parameter which has a name is that of a pointer");
+      check (Pointers_to_a.which (Pointers) = 11,                                         "as is that of a pointer, and of a pointer to a member");
+
+      Table     .delete (the_Table);
+      Wide_table.delete (Wide);
+      Masked    .delete (the_Mask);
+   end a_Product_in_the_Arguments_of_a_Template;
 
 
    check (after_them_all = 99,                                                           "what follows them all is bound");
