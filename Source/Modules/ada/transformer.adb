@@ -704,6 +704,43 @@ is
                the_c_Type : constant c_Type.view := Element (Cursor);
 
 
+               type type_Form is (its_Array, its_Pointer, its_pointer_Array, its_pointer_Pointer);
+
+
+               function Form_of (the_Type : in c_Type.view;   Form : in type_Form) return c_Type.view
+               --
+               --  The array, the pointer, the array of pointers or the pointer to a pointer which was made with a type ('register').
+               --  One which has none of its own is known by its name, if at all; null where it is not.
+               --
+               --  (Until 2026-12-19 each form of a typedef of a class, and of that class, was sought by its name alone, which is
+               --  that of the first of two types of one name: 'typedef E Entry;' after a 'struct Entry' of another class found the
+               --  array of that structure, and the run ended as the array was given a second type of Ada.)
+               --
+               is
+                  the_Pointer : constant c_Type.view      := the_Type.pointer_Form;
+                  Made        : constant c_Type.view      := (case Form is
+                                                              when its_Array           => the_Type.array_Form,
+                                                              when its_Pointer         => the_Pointer,
+                                                              when its_pointer_Array   => (if the_Pointer = null then null else the_Pointer.array_Form),
+                                                              when its_pointer_Pointer => (if the_Pointer = null then null else the_Pointer.pointer_Form));
+                  its_Name    : constant unbounded_String := the_Type.Name & (case Form is
+                                                                              when its_Array           => "[]",
+                                                                              when its_Pointer         => "*",
+                                                                              when its_pointer_Array   => "*[]",
+                                                                              when its_pointer_Pointer => "**");
+               begin
+                  if    Made /= null                           then   return Made;
+                  elsif name_Map_of_c_type.contains (its_Name) then   return name_Map_of_c_type.Element (its_Name);
+                  else                                                return null;
+                  end if;
+               end Form_of;
+
+
+               function is_transformed (the_Type : in c_Type.view) return Boolean
+               is (         the_Type /= null
+                   and then c_type_Map_of_ada_type.contains (the_Type));
+
+
                procedure add_array_Type_for (the_base_ada_Type : in ada_Type.view;
                                              the_base_c_Type   : in c_Type  .view)
                is
@@ -923,41 +960,41 @@ is
                                  new_ada_Type.declaration_Package.add (new_ada_Type);
 
                                  if         the_c_Type.ultimate_base_Type.c_type_Kind = c_type.c_Class
-                                   and then name_Map_of_c_type.contains (the_c_Type.base_Type.Name & "[]")
-                                   and then name_Map_of_c_type.contains (the_c_Type.base_Type.Name & "*")
-                                   and then c_type_Map_of_ada_type.contains (name_Map_of_c_type.Element (the_c_Type.base_Type.Name & "[]"))
-                                   and then c_type_Map_of_ada_type.contains (name_Map_of_c_type.Element (the_c_Type.base_Type.Name & "*"))
+                                   and then is_transformed (Form_of (the_c_Type.base_Type, its_Array))
+                                   and then is_transformed (Form_of (the_c_Type.base_Type, its_Pointer))
                                  then   -- The array and pointer types of a typedef of a class are subtypes of those of the class, so
                                         -- that the typedef and the class may be used interchangeably, as they may in C++. A function
                                         -- with a parameter of the typedef then overrides one with a parameter of the class.
                                     declare
-                                       procedure add_Alias (Suffix : in String;   Name : in String)
+                                       procedure add_Alias (Form : in type_Form;   Name : in String)
                                        is
-                                          own_c_Name  : constant unbounded_String := the_c_Type          .Name & Suffix;
-                                          base_c_Name : constant unbounded_String := the_c_Type.base_Type.Name & Suffix;
+                                          own_Form  : constant c_Type.view := Form_of (the_c_Type,           Form);
+                                          base_Form : constant c_Type.view := Form_of (the_c_Type.base_Type, Form);
                                        begin
-                                          if         name_Map_of_c_type.contains (own_c_Name)
-                                            and then name_Map_of_c_type.contains (base_c_Name)
-                                            and then c_type_Map_of_ada_type.contains (name_Map_of_c_type.Element (base_c_Name))
+                                          if         own_Form /= null
+                                            and then is_transformed (base_Form)
                                           then
                                              declare
                                                 the_Alias : constant ada_Type.view
                                                   := ada_Type.a_subType.new_Subtype (new_ada_Package,
                                                                                      +Name,
-                                                                                     c_type_Map_of_ada_type.Element (name_Map_of_c_type.Element (base_c_Name))).all'Access;
+                                                                                     c_type_Map_of_ada_type.Element (base_Form)).all'Access;
                                              begin
                                                 the_Alias.declaration_Package.add (the_Alias);
+                                                name_Map_of_ada_type.insert (the_Alias.qualified_Name, the_Alias);
 
-                                                name_Map_of_ada_type  .insert (the_Alias.qualified_Name,                 the_Alias);
-                                                c_type_Map_of_ada_type.insert (name_Map_of_c_type.Element (own_c_Name), the_Alias);
+                                                if not is_transformed (own_Form)     -- One which is known by its name may be that of another type.
+                                                then
+                                                   c_type_Map_of_ada_type.insert (own_Form, the_Alias);
+                                                end if;
                                              end;
                                           end if;
                                        end add_Alias;
                                     begin
-                                       add_Alias ("[]",   "Item_Array");
-                                       add_Alias ("*",    "Pointer");
-                                       add_Alias ("*[]",  "Pointer_Array");
-                                       add_Alias ("**",   "Pointer_Pointer");
+                                       add_Alias (its_Array,           "Item_Array");
+                                       add_Alias (its_Pointer,         "Pointer");
+                                       add_Alias (its_pointer_Array,   "Pointer_Array");
+                                       add_Alias (its_pointer_Pointer, "Pointer_Pointer");
                                     end;
                                  else
                                     add_array_Type_for (new_ada_Type.all'Access, the_c_Type);

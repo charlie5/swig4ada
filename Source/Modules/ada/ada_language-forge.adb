@@ -29,6 +29,8 @@ is
                                    all_layout_Checks     => True,
                                    Package_namespace     => null,
                                    wrapper_Symbols       => <>,
+                                   overload_Names        => <>,
+                                   member_Functions      => <>,
                                    given_a_Passing       => <>,
                                    results_Freed         => <>,
                                    imported_Classes_defined_here => <>,

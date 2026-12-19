@@ -121,7 +121,7 @@ begin
    locate (doh_Node (the_Node));
 
    declare
-      the_Reason : constant String := what_cannot_be_given (Self, the_Node);
+      the_Reason : constant String := why_not_Callable (Self, the_Node);
    begin
       if the_Reason /= ""
       then   -- No object of the caller can be given to the constructor, so it is left out.

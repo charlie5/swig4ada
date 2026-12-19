@@ -28,7 +28,8 @@ with
      ada.Text_IO,
      ada.Exceptions,
 
-     interfaces.c.Strings;
+     interfaces.c.Strings,
+     System.Address_Image;
 
 
 package body ada_Language
@@ -869,6 +870,7 @@ is
    function  passed_by_Value            (the_Parameter : in Node_Pointer;   the_Object : in String) return String;
    procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer);
    function  what_cannot_be_given       (Self : access Item;   the_Function : in Node_Pointer) return String;
+   function  why_not_Callable           (Self : access Item;   the_Function : in Node_Pointer) return String;
    function  copies_what_cannot_be      (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean;
    procedure bind_what_frees_its_Result (Self : access Item;   the_Node : in Node_Pointer;   the_Function : in c_Function.view);
    function  c_library_Type             (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Below, ahead of 'demand_c_Type_for'.)
@@ -3040,7 +3042,7 @@ is
       --  overrides has the place of the function which it overrides, which is left out as it is, with its place.
       --
       declare
-         the_Reason : constant String := what_cannot_be_given (Self, the_Node);
+         the_Reason : constant String := why_not_Callable (Self, the_Node);
       begin
          if the_Reason /= ""
          then
@@ -3276,7 +3278,7 @@ is
       end if;
 
       declare
-         the_Reason : constant String := what_cannot_be_given (Self, the_Node);
+         the_Reason : constant String := why_not_Callable (Self, the_Node);
       begin
          if the_Reason /= ""
          then   -- No object of the caller can be given to it, so it is left out.
@@ -5794,8 +5796,6 @@ is
    end smart_Pointer;
 
 
-
-   package node_Vectors is new ada.Containers.Vectors (Positive, Node_Pointer);
 
    function class_is_constructed (Self : access Item;   the_Class    : in     Node_Pointer;
                                                         the_Instance : in     SwigType_Pointer;
@@ -8998,6 +8998,306 @@ is
 
       return "";
    end what_cannot_be_given;
+
+
+
+   function is_called_as_Another (Self : access Item;   the_Function : in Node_Pointer) return Boolean
+   --
+   --  Whether C++ cannot tell a call of a function from one of another function of its name and its scope, so that the
+   --  wrapper, which makes such a call, would not compile. It is so where the other takes the same for each argument,
+   --  and has a default for each parameter which is left:
+   --
+   --     char f (const A *a = 0);   char f (const B *b = 0);     -- 'f ()' is neither, where each can be given its argument.
+   --     void g (int a);            void g (int a, int b = 0);   -- Nor is 'g (1)', so that no call has the first.
+   --
+   --  The core makes a form of a function for each number of arguments which a call may leave to the defaults, and asks no
+   --  other function. (Until 2026-12-19 each was bound, and the wrapper did not compile: 'call of overloaded 'f()' is
+   --  ambiguous', of the 'test_is_default_arg' of Boost's math.)
+   --
+   --  The two are of one scope as C++ has it, by the name which each has there: a '%rename' tells them apart to Ada alone.
+   --
+   is
+      use type C.int;
+
+      its_Original : constant Node_Pointer := (if get_Attribute (the_Function, "defaultargs") = null then the_Function
+                                                                                                     else get_Attribute (the_Function, "defaultargs"));
+
+
+      function last_Name_of (the_Node : in Node_Pointer) return String
+      is (if Attribute (the_Node, "name") = "" then ""
+                                               else +doh_Item (Swig_scopename_last (String_Pointer (get_Attribute (the_Node, "name")))));
+
+
+      function is_a_Function (the_Node : in Node_Pointer) return Boolean
+      --
+      --  Whether a node declares a function of C++ which a call may have. A template gives way to a function which is none,
+      --  and what '%extend' adds is of the wrapper alone.
+      --
+      is (         (         Attribute (the_Node, "nodeType") = "constructor"
+                    or else (         Attribute (the_Node, "nodeType") = "cdecl"
+                             and then get_Attribute (the_Node, "decl") /= null
+                             and then Swigtype_isFunction (SwigType_Pointer (get_Attribute (the_Node, "decl"))) /= 0))
+          and then Attribute (the_Node, "template")       = ""
+          and then Attribute (the_Node, "feature:extend") = "");
+
+
+      function first_Parameter_of (the_Node : in Node_Pointer) return Node_Pointer
+      is
+         First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Node, "parms"));
+      begin
+         return (if First /= null and then Attribute (First, "type") = "void" then null
+                                                                              else First);
+      end first_Parameter_of;
+
+
+      function Qualifiers_of (the_Node : in Node_Pointer) return String
+      --
+      --  What a member function says of the object which it is called for ('const', '&').
+      --
+      is
+         Declarator     : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (get_Attribute (the_Node, "decl"))));
+         its_Qualifiers : constant SwigType_Pointer := SwigType_pop_function_Qualifiers (Declarator);
+         use type SwigType_Pointer;
+      begin
+         return (if its_Qualifiers = null then ""
+                                          else +doh_Item (its_Qualifiers));
+      end Qualifiers_of;
+
+
+      function is_Static (the_Node : in Node_Pointer) return Boolean
+      is (ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "static") /= 0);
+
+
+      type Passing is (by_Value, by_Reference, by_rvalue_Reference);
+
+      type given_Argument is
+         record
+            Passed      : Passing;
+            is_Constant : Boolean;              -- What it is a reference to.
+            is_Moved    : Boolean;              -- A class which is passed by value, as the core gives one to a function.
+            its_Type    : unbounded_String;     -- Less its reference and its own qualifiers.
+         end record;
+
+
+      function Argument_of (the_Parameter : in Node_Pointer) return given_Argument
+      is
+         the_Type : SwigType_Pointer := SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Parameter, "type")));
+         Result   : given_Argument   := (Passed => by_Value, others => <>);
+      begin
+         if SwigType_isreference (the_Type) /= 0
+         then
+            the_Type      := SwigType_del_reference (the_Type);
+            Result.Passed := by_Reference;
+
+         elsif SwigType_isrvalue_reference (the_Type) /= 0
+         then
+            the_Type      := SwigType_del_rvalue_reference (the_Type);
+            Result.Passed := by_rvalue_Reference;
+         end if;
+
+         Result.is_Constant := SwigType_isconst (the_Type) /= 0;
+
+         while SwigType_isqualifier (the_Type) /= 0     -- Those of the argument itself, and not of what it points to.
+         loop
+            the_Type := SwigType_del_qualifier (the_Type);
+         end loop;
+
+         Result.is_Moved    := Result.Passed = by_Value and SwigType_type (the_Type) = T_USER;
+         Result.its_Type    := +doh_Item (the_Type);
+
+         return Result;
+      end Argument_of;
+
+
+      function takes_the_same (Mine, Theirs : in given_Argument) return Boolean
+      --
+      --  Whether the argument which the wrapper gives is taken as well by the other: an object of the very type. One
+      --  which is passed by value is as good as a reference to it, where that takes it: a class is moved, which a
+      --  reference to one that is not constant does not take, and any other is not, which an rvalue reference does
+      --  not take. Of two references the one which is the closer is had.
+      --
+      is
+      begin
+         if Mine.its_Type /= Theirs.its_Type
+         then
+            return False;
+         end if;
+
+         if Mine.Passed = by_Value
+         then
+            return (case Theirs.Passed is
+                    when by_Value            => True,
+                    when by_Reference        => Theirs.is_Constant or not Mine.is_Moved,
+                    when by_rvalue_Reference => Mine.is_Moved);
+         end if;
+
+         return   Theirs.Passed = by_Value
+               or (Mine.Passed = Theirs.Passed and Mine.is_Constant = Theirs.is_Constant);
+      end takes_the_same;
+
+
+      function is_called_as (Other : in Node_Pointer) return Boolean
+      is
+         Mine       : Node_Pointer := first_Parameter_of (the_Function);
+         Its_Own    : Node_Pointer := first_Parameter_of (Other);
+         are_Alike  : Boolean      := the_Function = its_Original;     -- The two take the very same: they are one function, declared twice.
+
+         is_Constructor : constant Boolean := Attribute (the_Function, "nodeType") = "constructor";
+      begin
+         if         not is_Static (the_Function)
+           and then not is_Static (Other)
+           and then String' (Qualifiers_of (the_Function)) /= Qualifiers_of (Other)
+         then
+            return False;     -- One is for another object than the other, or is the better for the object.
+         end if;
+
+         while         Mine /= null
+               and then not (is_Constructor and then Attribute (Mine, "type") = "v(...)")     -- Whose wrapper gives nothing for it.
+         loop
+            if Its_Own = null
+            then
+               return False;
+            end if;
+
+            declare
+               my_Argument  : constant given_Argument := Argument_of (Mine);
+               its_Argument : constant given_Argument := Argument_of (Its_Own);
+            begin
+               if not takes_the_same (my_Argument, its_Argument)
+               then
+                  return False;
+               end if;
+
+               are_Alike := are_Alike and my_Argument.Passed = its_Argument.Passed;
+            end;
+
+            Mine    := next_Sibling (Mine);
+            Its_Own := next_Sibling (Its_Own);
+         end loop;
+
+         if Its_Own = null
+         then
+            return Mine /= null or not are_Alike;
+         end if;
+
+         while Its_Own /= null
+         loop
+            if         get_Attribute (Its_Own, "value") = null
+              and then Attribute (Its_Own, "type") /= "v(...)"
+            then
+               return False;
+            end if;
+
+            Its_Own := next_Sibling (Its_Own);
+         end loop;
+
+         return True;
+      end is_called_as;
+
+
+      the_Class : constant Node_Pointer := parent_Node (the_Function);
+      of_Class  : constant Boolean      := the_Class /= null and then Attribute (the_Class, "nodeType") = "class";
+      the_Name  : constant String       := last_Name_of (the_Function);
+
+
+      function Namesakes_in_the_Class return node_Vectors.Vector
+      --
+      --  The functions of its class which have its name, or the constructors, for one of those. The members of a class are
+      --  gathered by their names when the first of them asks, as each asks, and a class may have thousands.
+      --
+      is
+         Class_Key : constant String := System.Address_Image (the_Class.all'Address);
+
+         function Key_of (the_Node : in Node_Pointer) return unbounded_String
+         is (+(Class_Key & (if Attribute (the_Node, "nodeType") = "constructor" then " constructor "
+                                                                                else " " & last_Name_of (the_Node))));
+         Unused   : member_Maps.Cursor;
+         is_New   : Boolean;
+         Each     : Node_Pointer;
+      begin
+         Self.member_Functions.insert (+Class_Key, node_Vectors.empty_Vector, Unused, is_New);
+
+         if is_New
+         then
+            Each := first_Child (the_Class);
+
+            while Each /= null
+            loop
+               if         is_a_Function (Each)
+                 and then get_Attribute (Each, "defaultargs") = null
+               then
+                  declare
+                     Place  : member_Maps.Cursor;
+                     Unused : Boolean;
+                  begin
+                     Self.member_Functions.insert (Key_of (Each), node_Vectors.empty_Vector, Place, Unused);
+                     Self.member_Functions.Reference (Place).append (Each);
+                  end;
+               end if;
+
+               Each := next_Sibling (Each);
+            end loop;
+         end if;
+
+         return (if Self.member_Functions.contains (Key_of (the_Function)) then Self.member_Functions.Element (Key_of (the_Function))
+                                                                           else node_Vectors.empty_Vector);
+      end Namesakes_in_the_Class;
+
+
+      Other : Node_Pointer;
+   begin
+      if        not Self.in_cpp_Mode
+        or else not is_a_Function (the_Function)
+        or else check_Attribute (the_Function, "access", "private")     -- Of which no wrapper is made.
+      then
+         return False;
+      end if;
+
+      if of_Class
+      then
+         return (for some Each of Namesakes_in_the_Class =>          Each /= the_Function
+                                                            and then Each /= its_Original
+                                                            and then is_called_as (Each));
+      end if;
+
+      if get_Attribute (the_Function, "sym:symtab") /= null
+      then
+         Other := Swig_symbol_clookup_local (const_String (-the_Name), Symtab_Pointer (get_Attribute (the_Function, "sym:symtab")));
+      end if;
+
+      while Other /= null
+      loop
+         if         Other /= the_Function
+           and then Other /= its_Original
+           and then get_Attribute (Other, "defaultargs") = null
+           and then is_a_Function (Other)
+           and then Attribute (Other, "nodeType") = Attribute (the_Function, "nodeType")
+           and then last_Name_of (Other)          = the_Name
+           and then is_called_as (Other)
+         then
+            return True;
+         end if;
+
+         Other := get_Attribute (Other, "csym:nextSibling");
+      end loop;
+
+      return False;
+   end is_called_as_Another;
+
+
+
+   function why_not_Callable (Self : access Item;   the_Function : in Node_Pointer) return String
+   --
+   --  Why the wrapper cannot call a function, which is then left out, with a warning that gives this reason; "" where it
+   --  can. It is asked of the function as it is declared, ahead of what the core makes of it for its wrapper.
+   --
+   is
+      Reason : constant String := what_cannot_be_given (Self, the_Function);
+   begin
+      return (if    Reason /= ""                              then Reason
+              elsif is_called_as_Another (Self, the_Function) then "C++ cannot tell a call of it from one of another of its name"
+              else                                                 "");
+   end why_not_Callable;
 
 
 

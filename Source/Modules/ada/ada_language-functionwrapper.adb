@@ -58,9 +58,11 @@ begin
    declare
       sym_Name   : constant String       := Attribute (the_Node, "sym:name");
       swig_Type  : constant doh_swigType := doh_swigType (get_Attribute (the_Node, "type"));
-      the_Reason : constant String       := what_cannot_be_given (Self, the_Node);
+      the_Reason : constant String       := (if Self.is_wrapping_Class = 0 then why_not_Callable     (Self, the_Node)
+                                                                           else what_cannot_be_given (Self, the_Node));     -- Whose handler has asked the rest.
 
-      is_named_as_Another : Boolean := False;     -- As a declaration of another package, whose function of the wrapper has the name.
+      is_named_as_Another : Boolean := False;     -- As a declaration whose function of the wrapper has the name: one of another package, or of
+                                                  -- another namespace.
 
 
       function class_of (the_Declaration : in Node_Pointer) return Node_Pointer
@@ -152,6 +154,26 @@ begin
             then
                unindent_Log;
                return SWIG_ERROR;
+            end if;
+         end;
+
+      else
+         --  The core gives the overloads of a name their suffixes in each scope apart, so those of two namespaces have the
+         --  same ('void swap (X&, X&);' and another in 'stream_executor' and in 'stream_executor::dnn', of TensorFlow:
+         --  'swap__SWIG_0' twice). The functions of the wrapper for the later ones have names of their own. (Until
+         --  2026-12-19 each had the name of the first, and the wrapper did not compile.) A module which is imported has
+         --  a wrapper file of its own, and so names of its own.
+         --
+         declare
+            its_Name : constant unbounded_String := to_unbounded_String (get_overloaded_Name (the_Node));
+            its_Key  : constant unbounded_String := (if Self.current_Module = null then its_Name
+                                                                                   else Self.current_Module.Name & " " & its_Name);
+         begin
+            is_named_as_Another := Self.overload_Names.contains (its_Key);
+
+            if not is_named_as_Another
+            then
+               Self.overload_Names.insert (its_Key);
             end if;
          end;
       end if;

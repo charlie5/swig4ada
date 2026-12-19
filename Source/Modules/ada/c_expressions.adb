@@ -538,7 +538,8 @@ is
                       Type_of        : access function (type_Name : in String) return a_type_Meaning := null;
                       is_Cpp         : in Boolean     := True;
                       Size_of_Type   : access function (type_Name : in String) return Natural := null;
-                      Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null) return a_Value
+                      Value_of_Name  : access function (the_Name : in String;   is_Found : out Boolean) return a_Value := null;
+                      is_a_Function  : access function (the_Name : in String) return Boolean := null) return a_Value
    is
       Text  : constant String  := the_Expression;
       Place :          Natural := Text'First;
@@ -1336,16 +1337,27 @@ is
       end a_Character;
 
 
-      function Bracketed return a_Value
+      function Bracketed (is_Argument : in Boolean := False) return a_Value
       --
-      --  An expression within brackets, of which the opening one is next.
+      --  An expression within brackets, of which the opening one is next. A comma may stand there, whose value is that of
+      --  its right operand, of its own type ('((void) 0, true)', by which a template asks whether the left one is valid);
+      --  the left one must be worked out too, as it may name what is not. (Until 2026-12-19 none was read.)
+      --
+      --  In the brackets which follow the name of a type ('Point (1, 2)') a comma parts two arguments, and gives no value.
       --
       is
       begin
          Place := Place + 1;
 
-         return Result : constant a_Value := Conditional
+         return Result : a_Value := Conditional
          do
+            while         next_Character = ','
+                  and then not is_Argument
+            loop
+               Place  := Place + 1;
+               Result := Conditional;
+            end loop;
+
             if next_Character /= ')'
             then
                fail ("a bracket is not closed");
@@ -1653,7 +1665,7 @@ is
                if         Meaning_of (the_Name).Kind /= not_a_Type
                  and then not is_Known (the_Name)
                then
-                  return cast (Bracketed, Meaning_of (the_Name));
+                  return cast (Bracketed (is_Argument => True), Meaning_of (the_Name));
                end if;
 
                fail ("'" & the_Name & "' is called, which is not worked out");
@@ -1680,7 +1692,37 @@ is
       --  name in brackets which is a type and has an operand after it, or which is neither a type nor a known value
       --  and has an operand after it that begins with no sign.
       --
+      --  A function may stand in brackets too, so that no macro of its name is called ('(max) (2, 3)'). (Until 2026-12-20
+      --  '(twice) (3)' was taken for such a cast, and was 3.)
+      --
       is
+         function has_Arguments (After : in Positive) return Boolean
+         --
+         --  Whether the brackets which follow the place hold a comma, as those of a call do.
+         --
+         is
+            Open  : constant Positive := ada.Strings.fixed.Index (Text (After + 1 .. Text'Last), "(");
+            Close : constant Natural  := closing_Bracket (Open, '(', ')');
+            Depth :          Natural  := 0;
+         begin
+            for Each in Open + 1 .. Close - 1
+            loop
+               case Text (Each)
+               is
+                  when '('    => Depth := Depth + 1;
+                  when ')'    => Depth := Depth - 1;
+                  when others => null;
+               end case;
+
+               if Depth = 0 and Text (Each) = ','
+               then
+                  return True;
+               end if;
+            end loop;
+
+            return False;
+         end has_Arguments;
+
          Open : constant Positive := Place;
       begin
          the_Meaning := (not_a_Type, an_int);
@@ -1709,6 +1751,14 @@ is
             if the_Meaning.Kind /= not_a_Type
             then
                return is_name_Character (After) or else After in '.' | '(' | ''' | '-' | '+' | '~' | '!' | ':';
+            end if;
+
+            if        Value_of_Name /= null
+              or else (         After = '('
+                       and then (        (is_a_Function /= null and then is_a_Function (the_Name))
+                                 or else has_Arguments (Close)))
+            then
+               return False;
             end if;
 
             the_Meaning := (an_unknown_Type, an_int);

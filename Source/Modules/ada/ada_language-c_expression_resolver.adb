@@ -331,6 +331,26 @@ is
                                     else standard_Type_of (the_Type));
       end Type_of;
 
+      function is_a_Function (the_Name : in String) return Boolean
+      --
+      --  Whether the name is that of a function, or of a template of one, where the constant is declared.
+      --
+      is
+         use type swig_Core.Pointers.Node_Pointer,
+                  swig_Core.Pointers.Symtab_Pointer,
+                  DOHs.Pointers.DOH_Pointer,
+                  interfaces.C.int;
+
+         Within : constant Symtab_Pointer := (if Self.current_c_Node = null then null else Symbols_about (Self.current_c_Node));
+         Found  : constant Node_Pointer   := Swig_symbol_clookup (const_String (-the_Name),
+                                                                  (if Within = null then Swig_symbol_global_scope else Within));
+      begin
+         return          Found /= null
+                and then Attribute (Found, "storage") /= "typedef"
+                and then get_Attribute (Found, "decl") /= null
+                and then SwigType_isFunction (SwigType_Pointer (get_Attribute (Found, "decl"))) /= 0;
+      end is_a_Function;
+
       function Size_of_Type (type_Name : in String) return Natural
       --
       --  The size of a type of the module which is no standard type of numbers ('sizeof (colour)', of an enumeration;
@@ -364,8 +384,9 @@ is
       stood_In := False;
 
       return Value_of (the_Expression, Self.known_Values, Scope, Type_of'Access,
-                       is_Cpp       => Self.in_cpp_Mode,
-                       Size_of_Type => Size_of_Type'Access);
+                       is_Cpp        => Self.in_cpp_Mode,
+                       Size_of_Type  => Size_of_Type'Access,
+                       is_a_Function => is_a_Function'Access);
    end evaluated;
 
 

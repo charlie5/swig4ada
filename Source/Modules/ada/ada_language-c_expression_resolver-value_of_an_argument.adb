@@ -354,11 +354,17 @@ is
       --  The evaluator leaves a value as it is in a cast to a type of which it knows no more. What is worked out here
       --  says which class an instance is, so a cast to a class, or to a type which is not known, is refused: it may
       --  give any number. So is one to an enumeration with no type of its own, which C++ leaves undefined where the
-      --  number is beyond the literals.
+      --  number is beyond the literals. A cast to 'void' gives none, and only a comma may follow it ('((void) 0, true)').
       --
       is
-         Meaning : constant a_Meaning := Meaning_of (type_Name, Within, Depth + 1);
+         Meaning : constant a_Meaning := (if type_Name = "void" then (Kind => another_Type, others => <>)
+                                                                else Meaning_of (type_Name, Within, Depth + 1));
       begin
+         if type_Name = "void"
+         then
+            return (an_unknown_Type, an_int);
+         end if;
+
          case Meaning.Kind
          is
             when of_Numbers =>
