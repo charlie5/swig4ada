@@ -331,6 +331,7 @@ is
    procedure add_array_Dimension          (Self : access Item;   upper_Bound : in Integer := unConstrained);
 
    function  is_Unconstrained             (Self : access Item) return Boolean;
+   function  is_an_Array_with_no_Bounds   (Self : access Item) return Boolean;     -- Of any type: one which is, or which names, such an array.
 
    function  array_dimension_Count        (Self : access Item) return Natural;
    function  array_Dimensions_upper_Bound (Self : access Item) return array_dimension_upper_Bounds;

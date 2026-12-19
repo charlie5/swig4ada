@@ -29,7 +29,65 @@ is
         and then the_c_Type.ultimate_base_Type = Self.fetch_c_Type (+"char");
    end is_a_Typedef_of_char;
 
-   of_char : constant Boolean := is_a_Typedef_of_char;
+
+
+   function whose_Pointers_it_has return c_Type.view
+   --
+   --  The type whose pointers are those of this one, which then has none of its own. Null where it has its own.
+   --
+   --  A typedef of 'char' has those of 'char'.
+   --
+   --  An array which has no bounds ('typedef int nums_t [];', or a second name of it) has those of its first element: a
+   --  'nums_t*' is an 'int*', as a pointer to an array which is written as one is ('to_an_Array' of 'demand_c_Type_for').
+   --  The two addresses are one, and Ada has no type for the other: 'interfaces.C.Pointers' requires an element with
+   --  bounds, and an access to an array with none is of two addresses, the second that of the bounds. (Until 2026-12-19
+   --  it had its own: a function which took or returned one was of a type which was not declared, and a member was such
+   --  an access, 'access m.nums_t', so that it and each member after it were not where C has them.)
+   --
+   is
+      the_Type : c_Type.view := the_c_Type;
+   begin
+      if is_a_Typedef_of_char
+      then
+         return Self.fetch_c_Type (+"char");
+      end if;
+
+      while the_Type.is_an_Array_with_no_Bounds
+      loop
+         the_Type := the_Type.ultimate_base_Type.element_Type;
+      end loop;
+
+      return (if the_Type = the_c_Type then null
+                                       else the_Type);
+   end whose_Pointers_it_has;
+
+   the_Pointed : constant c_Type.view := whose_Pointers_it_has;
+   has_its_Own : constant Boolean     := the_Pointed = null;
+
+
+   function pointer_to (the_Type : in c_Type.view) return c_Type.view
+   --
+   --  The pointer which was made with a type, and an address where it has none (a third level of pointer).
+   --
+   is
+      the_Pointer : constant c_Type.view := pointer_of (Self, the_Type);
+   begin
+      return (if the_Pointer /= null then the_Pointer
+                                     else Self.fetch_c_Type (+"void*"));
+   end pointer_to;
+
+
+   function array_of (the_Type : in c_Type.view) return c_Type.view
+   --
+   --  The array which was made with a pointer, and one of addresses where it has none (a second level of pointer).
+   --
+   is
+   begin
+      if    the_Type.array_Form /= null                             then   return the_Type.array_Form;
+      elsif Self.name_Map_of_c_type.contains (the_Type.Name & "[]") then   return Self.name_Map_of_c_type.Element (the_Type.Name & "[]");
+      else                                                                 return Self.fetch_c_Type (+"void*[]");
+      end if;
+   end array_of;
 
    --  A type is known by its swig type and also, for convenience, by its unqualified name and the names of its
    --  array, pointer and reference types. Two types of different scopes may share such a name (an enumeration
@@ -155,9 +213,9 @@ is
       declare   -- Add associated pointer.
          pointer_swigType : constant doh_swigType := doh_swigType (swigtype_add_Pointer (SwigType_Pointer (doh_copy (the_swig_Type))));
       begin
-         if of_char
+         if not has_its_Own
          then
-            the_c_type_Pointer := Self.fetch_c_Type (+"char*");
+            the_c_type_Pointer := pointer_to (the_Pointed);
          else
             the_c_type_Pointer := c_type.new_type_Pointer (the_c_Type.nameSpace,
                                                            the_c_Type.Name & "*",
@@ -193,7 +251,7 @@ is
          end;
 
          if is_a_new_Type
-           and not of_char
+           and has_its_Own
          then
             Self.add_new_c_Type (the_c_type_Pointer);
          end if;
@@ -258,9 +316,9 @@ is
               := doh_SwigType (to_DOH ("a." & (+doh_Item (swigtype_add_Pointer (SwigType_Pointer (doh_copy (the_swig_Type)))))));
             the_c_type_pointer_Array   : c_Type.view;
          begin
-            if of_char
+            if not has_its_Own
             then
-               the_c_type_pointer_Array := Self.fetch_c_Type (+"char*[]");
+               the_c_type_pointer_Array := array_of (the_c_type_Pointer);
             else
                the_c_type_pointer_Array := c_type.new_array_Type (the_c_Type.nameSpace,
                                                                   the_c_Type.Name & "*[]",
@@ -279,15 +337,15 @@ is
             enter_Name (the_c_Type.Name & "*[]", the_c_type_pointer_Array);
 
             if is_a_new_Type
-              and not of_char
+              and has_its_Own
             then
                Self.add_new_c_Type (the_c_type_pointer_Array);
             end if;
          end;
 
-         if of_char
+         if not has_its_Own
          then
-            the_c_type_pointer_Pointer := Self.fetch_c_Type (+"char**");
+            the_c_type_pointer_Pointer := pointer_to (the_c_type_Pointer);
          else
             the_c_type_pointer_Pointer := c_type.new_type_Pointer (the_c_Type.nameSpace,
                                                                    the_c_Type.Name & "**",
@@ -337,7 +395,7 @@ is
          end;
 
          if is_a_new_Type
-           and not of_char
+           and has_its_Own
          then
             Self.add_new_c_Type (the_c_type_pointer_Pointer);
          end if;

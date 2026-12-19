@@ -1231,6 +1231,16 @@ is
 
 
 
+   function is_an_Array_with_no_Bounds (Self : access Item) return Boolean
+   is
+      the_Type : constant c_Type.view := Self.ultimate_base_Type;
+   begin
+      return     the_Type.my.c_type_Kind = array_Type
+        and then the_Type.is_Unconstrained;
+   end is_an_Array_with_no_Bounds;
+
+
+
    function array_dimension_Count (Self : access Item) return Natural
    is
    begin

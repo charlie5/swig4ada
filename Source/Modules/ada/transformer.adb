@@ -960,8 +960,12 @@ is
                                        add_Alias ("**",   "Pointer_Pointer");
                                     end;
                                  else
-                                    add_array_Type_for   (new_ada_Type.all'Access, the_c_Type);
-                                    add_type_Pointer_for (new_ada_Type.all'Access, the_c_Type);
+                                    add_array_Type_for (new_ada_Type.all'Access, the_c_Type);
+
+                                    if not the_c_Type.is_an_Array_with_no_Bounds     -- Whose pointers are those of its first element ('register').
+                                    then
+                                       add_type_Pointer_for (new_ada_Type.all'Access, the_c_Type);
+                                    end if;
                                  end if;
                               end;
 
