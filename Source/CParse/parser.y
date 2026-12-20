@@ -150,6 +150,28 @@ static void swig4ada_work_out_instance(String *name, ParmList *arguments, Symtab
   }
 }
 
+/* '%template (points) std::vector<struct point>;' of C++ makes the instance which a function names, whose type the type pass
+   has without the keyword: with it the two were two types, in upstream too, and the function was left out. */
+static void swig4ada_take_the_keywords_off(ParmList *arguments) {
+  static const char *const keywords[] = {"struct ", "class ", "union ", "enum ", 0};
+  Parm *a;
+  for (a = cparse_cplusplus ? arguments : 0; a; a = nextSibling(a)) {
+    String *type = Getattr(a, "value") ? 0 : Getattr(a, "type");
+    int i;
+    for (i = 0; type && keywords[i]; i++) {
+      char *at = strstr(Char(type), keywords[i]);
+      while (at) {
+	int place = (int) (at - Char(type));
+	if (place == 0 || strchr(".(,", at[-1]))
+	  Delslice(type, place, place + (int) strlen(keywords[i]));
+	else
+	  place++;
+	at = strstr(Char(type) + place, keywords[i]);
+      }
+    }
+  }
+}
+
 /* '%template (CrateInt) Crate<int>;', of an alias, makes the instance which the alias stands for, where there is none as yet. */
 static void swig4ada_follow_an_alias(String *name, ParmList **arguments) {
   Node *alias = Swig_symbol_clookup_check(name, 0, any_symbol);
@@ -5792,6 +5814,7 @@ template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN va
 
 		  tscope = Swig_symbol_current();          /* Get the current scope */
 
+		  swig4ada_take_the_keywords_off($valparms);     /* swig4ada */
 		  if (symname)     /* swig4ada */
 		    swig4ada_follow_an_alias($idcolonnt, &$valparms);
 
@@ -10760,6 +10783,7 @@ etype            : expr {
 		       ($$.type != T_SHORT) && ($$.type != T_USHORT) &&
 		       ($$.type != T_SCHAR) && ($$.type != T_UCHAR) &&
 		       ($$.type != T_CHAR) && ($$.type != T_BOOL) &&
+		       ($$.type != T_WCHAR) &&     /* swig4ada: 'enum { WIDE = L'a' };' is C too, and ended the run. */
 		       ($$.type != T_UNKNOWN) && ($$.type != T_USER)) {
 		     Swig_error(cparse_file,cparse_line,"Type error. Expecting an integral type\n");
 		   }
