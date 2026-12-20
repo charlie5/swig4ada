@@ -3794,16 +3794,19 @@ static SwigType *swig4ada_declared_type(Node *n) {
 }
 
 /* swig4ada: the type of an operand, which is read from its text: a name, a literal, and what '*', '&', '[]', '.' and '->' make
- * of one, with brackets ('*p', 'table [0]', 'p->next', '(q.name)'). Each is worked out from the declaration of the name and of the
- * members. A call, an operator of two operands, and an operator which a class may define itself are not read. */
+ * of one, with brackets ('*p', 'table [0]', 'p->next', '(q.name)'), and a call ('f (1)', 'q.size ()', 'the_callback (2)', 'Point (3)').
+ * Each is worked out from the declaration of the name and of the members. An operator of two operands, but for a comma, and an
+ * operator which a class may define itself are not read. */
 struct swig4ada_operand {
   SwigType *declared;     /* That which its declaration states, of a name or a member which stands in no brackets. */
   SwigType *type;         /* That of the expression: less a reference, and with the qualifiers of the object. */
-  int is_object;          /* An lvalue. */
+  int is_object;          /* 1 of an lvalue, 2 of one which is about to end ('make ().name', and what returns a 'T &&'), else 0. */
+  int is_made_of_none;    /* 'Point ()', which 'sizeof' takes for the type of a function. */
 };
 
 static void qualify_type(SwigType *type, String *qualifier);
 static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_operand *o, Symtab *scope);
+static const char *swig4ada_after_the_commas(const char *text);
 
 static void swig4ada_set_operand(struct swig4ada_operand *o, SwigType *declared, SwigType *type, int is_object) {
   Delete(o->declared);
@@ -3811,6 +3814,7 @@ static void swig4ada_set_operand(struct swig4ada_operand *o, SwigType *declared,
   o->declared = declared;
   o->type = type;
   o->is_object = is_object;
+  o->is_made_of_none = 0;
 }
 
 static const char *swig4ada_past_blanks(const char *c) {
@@ -3861,19 +3865,195 @@ static int swig4ada_take_an_element(struct swig4ada_operand *o, Symtab *scope) {
   return 1;
 }
 
-/* A member of the object, or of what the operand points to. */
-static int swig4ada_take_a_member(struct swig4ada_operand *o, const String *name, Symtab *scope) {
+/* What follows the bracket which 'c' is at, and how many arguments are within it, or -1 where a '<' leaves that open. Null where
+ * it has no end. */
+static const char *swig4ada_past_the_arguments(const char *c, int *count) {
+  int depth = 0, commas = 0, has_angle = 0, is_empty = 1;
+  do {
+    if (*c == '(' || *c == '[' || *c == '{') {
+      if (depth++)
+	is_empty = 0;
+    } else if (*c == ')' || *c == ']' || *c == '}') {
+      depth--;
+    } else if (*c == '"' || *c == '\'') {
+      const char quote = *c++;
+      while (*c && *c != quote)
+	c += *c == '\\' && c[1] ? 2 : 1;
+      is_empty = 0;
+    } else if (*c == ',' && depth == 1) {
+      commas++;
+    } else if (*c == '<') {
+      has_angle = 1;
+    } else if (!isspace((unsigned char) *c)) {
+      is_empty = 0;
+    }
+    if (!*c)
+      return 0;
+    c++;
+  } while (depth);
+  *count = has_angle && commas ? -1 : is_empty ? 0 : commas + 1;
+  return c;
+}
+
+/* The operand becomes what a function returns, whose type it takes over. */
+static int swig4ada_take_a_result(struct swig4ada_operand *o, SwigType *type, Symtab *scope) {
+  int is_object = 0;
+  if (!type || Strncmp(type, "auto", 4) == 0 || SwigType_isvariadic(type)) {
+    Delete(type);
+    return 0;
+  }
+  if (SwigType_isreference(type)) {
+    SwigType_del_reference(type);
+    is_object = 1;
+  } else if (SwigType_isrvalue_reference(type)) {
+    SwigType_del_rvalue_reference(type);
+    is_object = 2;
+  } else if (SwigType_isqualifier(type)) {     /* A number which is returned has no qualifier. */
+    int is_constant = 0;
+    SwigType *bare = swig4ada_bare_type(type, scope, &is_constant);
+    if (SwigType_type(bare) != T_USER) {
+      while (SwigType_isqualifier(type))
+	Delete(SwigType_pop(type));
+    }
+    Delete(bare);
+  }
+  swig4ada_set_operand(o, 0, type, is_object);
+  return 1;
+}
+
+/* Whether a function may be called with so many arguments (any number, of -1). */
+static int swig4ada_takes_so_many(Node *function, int count) {
+  Parm *p;
+  int least = 0, most = 0;
+  for (p = Getattr(function, "parms"); p; p = nextSibling(p)) {
+    SwigType *type = Getattr(p, "type");
+    if (!type || SwigType_isvarargs(type) || SwigType_isvariadic(type))
+      return count < 0 || count >= least;
+    if (Equal(type, "void"))
+      continue;
+    most++;
+    if (!Getattr(p, "value"))
+      least = most;
+  }
+  return count < 0 || (count >= least && count <= most);
+}
+
+/* Whether two functions have the same parameters, whatever each says of the object or returns. */
+static int swig4ada_have_the_same_parameters(Node *one, Node *other) {
+  SwigType *of_one = Copy(Getattr(one, "decl"));
+  SwigType *of_other = Copy(Getattr(other, "decl"));
+  int are_same = 0;
+  if (SwigType_isfunction(of_one) && SwigType_isfunction(of_other)) {
+    SwigType *first = SwigType_pop_function(of_one);
+    SwigType *second = SwigType_pop_function(of_other);
+    while (SwigType_isqualifier(first) || SwigType_isreference(first) || SwigType_isrvalue_reference(first))
+      Delete(SwigType_pop(first));
+    while (SwigType_isqualifier(second) || SwigType_isreference(second) || SwigType_isrvalue_reference(second))
+      Delete(SwigType_pop(second));
+    are_same = Equal(first, second);
+    Delete(first);
+    Delete(second);
+  }
+  Delete(of_one);
+  Delete(of_other);
+  return are_same;
+}
+
+/* The operand becomes what a call gives, of the function which is the first of its name. Which of several C++ chooses is not
+ * worked out: each which takes so many arguments, and may be called of the object (1, or 2 of a constant one), returns the same type,
+ * or nothing is said. */
+static int swig4ada_take_a_call(struct swig4ada_operand *o, Node *first, int count, int object, Symtab *scope) {
+  SwigType *result = 0;
+  Node *n;
+  for (n = first; n; n = Getattr(n, "csym:nextSibling")) {
+    SwigType *type;
+    if (!Equal(nodeType(n), "cdecl") || !SwigType_isfunction(Getattr(n, "decl")) || Checkattr(n, "storage", "typedef")) {
+      Delete(result);
+      return 0;
+    }
+    if (!swig4ada_takes_so_many(n, count))
+      continue;
+    if (object && !Strstr(Getattr(n, "storage") ? Getattr(n, "storage") : "", "static")) {
+      int is_constant = Strncmp(Getattr(n, "decl"), "q(const", 7) == 0;
+      Node *other = is_constant && object == 1 ? first : 0;
+      if (object == 2 && !is_constant)
+	continue;
+      while (other && (other == n || Strncmp(Getattr(other, "decl"), "q(const", 7) == 0 || !swig4ada_have_the_same_parameters(n, other)))
+	other = Getattr(other, "csym:nextSibling");
+      if (other)     /* The one for an object which is not constant is chosen. */
+	continue;
+    }
+    type = declared_type(n);
+    if (type) {
+      while (SwigType_isqualifier(type) && strchr(Char(type), '.') && !SwigType_isfunction(type))
+	Delete(SwigType_pop(type));
+      Delete(SwigType_pop_function(type));
+    }
+    if (!type || (result && !Equal(result, type))) {
+      Delete(type);
+      Delete(result);
+      return 0;
+    }
+    Delete(result);
+    result = type;
+  }
+  return result && swig4ada_take_a_result(o, result, scope);
+}
+
+/* A call through a pointer to a function, or of a name which is a typedef of one. */
+static int swig4ada_take_a_call_by_pointer(struct swig4ada_operand *o, Symtab *scope) {
   int is_constant = 0;
   SwigType *type = swig4ada_bare_type(o->type, scope, &is_constant);
-  Symtab *members;
+  if (SwigType_ispointer(type)) {
+    SwigType *pointed;
+    SwigType_del_pointer(type);
+    pointed = swig4ada_bare_type(type, scope, &is_constant);
+    Delete(type);
+    type = pointed;
+  }
+  if (!SwigType_isfunction(type)) {
+    Delete(type);
+    return 0;
+  }
+  Delete(SwigType_pop_function(type));
+  return swig4ada_take_a_result(o, type, scope);
+}
+
+/* The class which a type is, or null. */
+static Node *swig4ada_class_of(const SwigType *of_type, Symtab *scope, int *is_constant) {
+  SwigType *type = swig4ada_bare_type(of_type, scope, is_constant);
   Node *n;
   Replaceall(type, "struct ", "");
   Replaceall(type, "union ", "");
   Replaceall(type, "class ", "");
   n = SwigType_issimple(type) ? Swig_symbol_clookup(type, scope) : 0;
   Delete(type);
-  members = n && Equal(nodeType(n), "class") ? Getattr(n, "symtab") : 0;
-  n = members ? Swig_symbol_clookup_local(name, members) : 0;
+  return n && Equal(nodeType(n), "class") ? n : 0;
+}
+
+/* A member of a class, or of one of its bases. What the scopes about the class have by the name is none. */
+static Node *swig4ada_member_of(Node *the_class, const String *name) {
+  Symtab *members = Getattr(the_class, "symtab");
+  Node *n = members ? Swig_symbol_clookup_local(name, members) : 0;
+  Node *about;
+  if (n || !members)
+    return n;
+  n = Swig_symbol_clookup(name, members);
+  if (!n || !parentNode(n) || !Equal(nodeType(parentNode(n)), "class"))
+    return 0;
+  for (about = parentNode(the_class); about; about = parentNode(about)) {
+    if (about == parentNode(n))
+      return 0;
+  }
+  return n;
+}
+
+/* A member of the object, or of what the operand points to. */
+static int swig4ada_take_a_member(struct swig4ada_operand *o, const String *name, Symtab *scope) {
+  int is_constant = 0;
+  Node *n = swig4ada_class_of(o->type, scope, &is_constant);
+  SwigType *type;
+  n = n ? swig4ada_member_of(n, name) : 0;
   if (!n || !Equal(nodeType(n), "cdecl") || Checkattr(n, "storage", "typedef") || SwigType_isfunction(Getattr(n, "decl")))
     return 0;
   type = swig4ada_declared_type(n);
@@ -3881,6 +4061,7 @@ static int swig4ada_take_a_member(struct swig4ada_operand *o, const String *name
     return 0;
   {
     SwigType *declared = Copy(type);
+    int is_object = o->is_object == 1 || SwigType_isreference(type) || Strstr(Getattr(n, "storage") ? Getattr(n, "storage") : "", "static") ? 1 : 2;
     if (SwigType_isreference(type)) {
       SwigType_del_reference(type);
     } else if (SwigType_isrvalue_reference(type)) {
@@ -3890,7 +4071,7 @@ static int swig4ada_take_a_member(struct swig4ada_operand *o, const String *name
       qualify_type(type, qualifier);
       Delete(qualifier);
     }
-    swig4ada_set_operand(o, declared, type, 1);
+    swig4ada_set_operand(o, declared, type, is_object);
   }
   return 1;
 }
@@ -3989,7 +4170,25 @@ static const char *swig4ada_read_a_name(const char *c, struct swig4ada_operand *
     Delete(name);
     return c;
   }
+  if (cparse_cplusplus && Equal(name, "nullptr")) {
+    swig4ada_set_operand(o, 0, NewString("std::nullptr_t"), 0);
+    Delete(name);
+    return c;
+  }
   n = swig4ada_named(name, scope);
+  if (n && cparse_cplusplus && (*swig4ada_past_blanks(c) == '(' || *swig4ada_past_blanks(c) == '{')
+      && (Equal(nodeType(n), "class") || (Equal(nodeType(n), "cdecl") && Checkattr(n, "storage", "typedef")))) {
+    /* An object which is made: 'Point (3)', 'Point {3}'. */
+    int count;
+    SwigType *type = Swig_symbol_type_qualify(name, scope);
+    int is_bracket = *swig4ada_past_blanks(c) == '(';
+    Delete(name);
+    c = swig4ada_past_the_arguments(swig4ada_past_blanks(c), &count);
+    if (!c || !swig4ada_take_a_result(o, type, scope))
+      return 0;
+    o->is_made_of_none = is_bracket && count == 0;
+    return c;
+  }
   Delete(name);
   if (!n)
     return 0;
@@ -4002,6 +4201,11 @@ static const char *swig4ada_read_a_name(const char *c, struct swig4ada_operand *
   }
   if (!(Equal(nodeType(n), "cdecl") || Equal(nodeType(n), "parm")) || Checkattr(n, "storage", "typedef"))
     return 0;
+  if (*swig4ada_past_blanks(c) == '(' && Equal(nodeType(n), "cdecl") && SwigType_isfunction(Getattr(n, "decl"))) {
+    int count;
+    c = swig4ada_past_the_arguments(swig4ada_past_blanks(c), &count);
+    return c && swig4ada_take_a_call(o, n, count, 0, scope) ? c : 0;
+  }
   {
     SwigType *type = swig4ada_declared_type(n);
     SwigType *declared = type ? Copy(type) : 0;
@@ -4030,7 +4234,7 @@ static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_opera
       return 0;
     if (operator == '*')
       return swig4ada_take_an_element(o, scope) ? c : 0;
-    if (!o->is_object)
+    if (o->is_object != 1)
       return 0;
     {
       SwigType *type = Copy(o->type);
@@ -4040,7 +4244,7 @@ static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_opera
     return c;
   }
   if (*c == '(') {
-    c = swig4ada_read_an_operand(c + 1, o, scope);
+    c = swig4ada_read_an_operand(swig4ada_after_the_commas(c + 1), o, scope);
     if (!c)
       return 0;
     c = swig4ada_past_blanks(c);
@@ -4070,6 +4274,11 @@ static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_opera
       } while (depth);
       if (!swig4ada_take_an_element(o, scope))
 	return 0;
+    } else if (*after == '(') {
+      int count;
+      after = swig4ada_past_the_arguments(after, &count);
+      if (!after || !swig4ada_take_a_call_by_pointer(o, scope))
+	return 0;
     } else if (*after == '.' || (*after == '-' && after[1] == '>')) {
       String *name = NewStringEmpty();
       int is_found;
@@ -4081,6 +4290,13 @@ static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_opera
       while (isalnum((unsigned char) *after) || *after == '_')
 	Putc(*after++, name);
       is_found = Len(name) && swig4ada_take_a_member(o, name, scope);
+      if (Len(name) && !is_found && *swig4ada_past_blanks(after) == '(') {
+	int count, is_constant = 0;
+	Node *the_class = swig4ada_class_of(o->type, scope, &is_constant);
+	Node *function = the_class ? swig4ada_member_of(the_class, name) : 0;
+	after = swig4ada_past_the_arguments(swig4ada_past_blanks(after), &count);
+	is_found = after && function && swig4ada_take_a_call(o, function, count, is_constant ? 2 : 1, scope);
+      }
       Delete(name);
       if (!is_found)
 	return 0;
@@ -4092,18 +4308,47 @@ static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_opera
   return 0;
 }
 
-/* The type of an operand, or null: as 'decltype' gives it ('D'), as a variable which is 'auto' has it ('A'), or as 'sizeof' takes it
- * ('S'). The caller owns the result. The Ada module asks it too. */
+/* What follows the last comma of an expression which is in no brackets of its own, up to the bracket which closes what it is in, or
+ * all of it where a '<' leaves open what a comma is. */
+static const char *swig4ada_after_the_commas(const char *text) {
+  const char *last = text;
+  const char *c;
+  for (c = text; *c;) {
+    if (*c == '(' || *c == '[' || *c == '{') {
+      int count;
+      c = swig4ada_past_the_arguments(c, &count);
+      if (!c)
+	return text;
+      continue;
+    } else if (*c == '"' || *c == '\'' || *c == '<') {
+      return text;
+    } else if (*c == ',') {
+      last = c + 1;
+    } else if (*c == ')') {
+      break;
+    }
+    c++;
+  }
+  return last;
+}
+
+/* The type of an operand, or null: as 'decltype' gives it ('D'), as a variable which is 'auto' has it ('A') or one which is 'auto &'
+ * ('R'), or as 'sizeof' takes it ('S'). The caller owns the result. The Ada module asks it too. */
 SwigType *swig4ada_type_of_an_operand(const char *text, int purpose, Symtab *scope) {
-  struct swig4ada_operand o = { 0, 0, 0 };
-  const char *rest = swig4ada_read_an_operand(text, &o, scope);
+  struct swig4ada_operand o = { 0, 0, 0, 0 };
+  const char *last = swig4ada_after_the_commas(text);
+  const char *rest = swig4ada_read_an_operand(last, &o, scope);
   SwigType *type = 0;
-  if (rest && !*swig4ada_past_blanks(rest)) {
-    if (purpose == 'D' && o.declared) {
+  if (rest && !*swig4ada_past_blanks(rest) && !(purpose == 'S' && o.is_made_of_none)) {
+    if (purpose == 'D' && o.declared && last == text) {
       type = Copy(o.declared);
+    } else if (purpose == 'R') {
+      type = o.is_object == 1 && !SwigType_isarray(o.type) ? Copy(o.type) : 0;
     } else {
       type = Copy(o.type);
-      if (purpose == 'D' && o.is_object) {
+      if (purpose == 'D' && o.is_object == 2) {
+	SwigType_add_rvalue_reference(type);
+      } else if (purpose == 'D' && o.is_object) {
 	SwigType_add_reference(type);
       } else if (purpose == 'A') {
 	while (SwigType_isqualifier(type))
@@ -4395,9 +4640,15 @@ static Node *new_auto_variable(String *storage, String *qualifiers, const struct
   Node *n = new_node("cdecl");
   SwigType *type = NULL;
   int is_reference = declarator->type && Equal(declarator->type, "r.");
-  if (dtype && (is_reference || Len(declarator->type) == 0))
+  if (dtype && (is_reference || Len(declarator->type) == 0)) {
     type = deduce_auto_type(dtype, is_reference);
-  else if (dtype && swig4ada_is_of_a_pointer(declarator->type))
+    if (!type && dtype->val)     /* 'auto a = f (1);' */
+      type = swig4ada_type_of_an_operand(Char(dtype->val), is_reference ? 'R' : 'A', 0);
+    if (type && Equal(type, "void")) {
+      Delete(type);
+      type = NULL;
+    }
+  } else if (dtype && swig4ada_is_of_a_pointer(declarator->type))
     type = swig4ada_pointed_to_by(dtype->val);
   if (type) {
     if (Strstr(qualifiers, "const")) SwigType_add_qualifier(type, "const");
