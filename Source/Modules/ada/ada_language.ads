@@ -447,6 +447,7 @@ private
 
          --  C Runtime
          --
+         f_Begin    : swig_Core.Pointers.File_Pointer;     -- The wrapper file itself, which the other sections are added to at the end.
          f_Runtime  : swig_Core.Pointers.File_Pointer;
          f_Header   : swig_Core.Pointers.File_Pointer;
          f_Wrappers : swig_Core.Pointers.File_Pointer;

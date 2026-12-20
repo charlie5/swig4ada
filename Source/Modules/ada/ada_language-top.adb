@@ -1557,15 +1557,21 @@ begin
 
    --  Initialize all of the output files.
    --
-   Self.f_Runtime := new_File (Name => -Attribute (the_Node, "outfile"),
-                               Mode =>  new_String ("w"));
+   --  The text of '%begin' is written into the file as it is met, so it comes ahead of all that the tool writes but its
+   --  banner, as the manual says: a '#define' there is seen by the headers of the system which the runtime section
+   --  includes ('_GNU_SOURCE'). Each other section is kept as a text, and added to the file once it is whole. (Until
+   --  2026-12-20 the runtime section was the file, and the text of '%begin' went into it after those headers.)
+   --
+   Self.f_Begin := new_File (Name => -Attribute (the_Node, "outfile"),
+                             Mode =>  new_String ("w"));
 
-   if not exists (DOH_Pointer (Self.f_Runtime))
+   if not exists (DOH_Pointer (Self.f_Begin))
    then
       dlog (+"Unable to open " & Attribute (the_Node, "outfile") & ".");
       exit_with_Fail;
    end if;
 
+   Self.f_Runtime  := File_Pointer (-(""));
    Self.f_Init     := File_Pointer (-(""));
    Self.f_Header   := File_Pointer (-(""));
    Self.f_Wrappers := File_Pointer (-(""));
@@ -1575,7 +1581,7 @@ begin
    swig_register_FileByName (const_String (-"wrapper"),     Self.f_Wrappers);
    swig_register_FileByName (const_String (-"runtime"),     Self.f_Runtime);
    swig_register_FileByName (const_String (-"init"),        Self.f_Init);
-   swig_register_FileByName (const_String (-"begin"),       Self.f_Runtime);    -- There is no separate 'begin' section, the runtime section being the first one written.
+   swig_register_FileByName (const_String (-"begin"),       Self.f_Begin);
    swig_register_FileByName (const_String (-"ada_support"), Self.f_Ada);
 
    --  Setup the principal namespace and module package names.
@@ -1585,7 +1591,7 @@ begin
 
    --  Print the SWIG banner message.
    --
-   swig_Banner (Self.f_Runtime);
+   swig_Banner (Self.f_Begin);
 
    --  The version of swig and the symbol of the target language ('SWIGADA'), which the wrapper of each language defines.
    --
@@ -1765,11 +1771,12 @@ begin
 
    --  Generate the C runtime.
    --
-   dump                 (Self.f_Header,                Self.f_Runtime);
-   dump                 (Self.f_Wrappers,              Self.f_Runtime);
-   dump                 (Self.f_Ada,                   Self.f_Runtime);
-   Wrapper_pretty_print (String_Pointer (Self.f_Init), Self.f_Runtime);
-   close_File           (Self.f_Runtime);
+   dump                 (Self.f_Runtime,               Self.f_Begin);
+   dump                 (Self.f_Header,                Self.f_Begin);
+   dump                 (Self.f_Wrappers,              Self.f_Begin);
+   dump                 (Self.f_Ada,                   Self.f_Begin);
+   Wrapper_pretty_print (String_Pointer (Self.f_Init), Self.f_Begin);
+   close_File           (Self.f_Begin);
 
    log (+"");
    log (+"Ada binding generated.");

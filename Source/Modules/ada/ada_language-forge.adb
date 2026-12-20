@@ -116,6 +116,7 @@ is
                                    known_Values             => c_Expressions.value_Maps.empty_Map,
                                    scope_of_a_Name_alone    => <>,
 
+                                   f_begin                  => null,
                                    f_runtime                => null,
                                    f_header                 => null,
                                    f_wrappers               => null,
