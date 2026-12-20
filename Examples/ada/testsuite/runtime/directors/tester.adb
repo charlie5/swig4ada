@@ -4,6 +4,7 @@ with
      directors.Voice,
      directors.Joiner.Director,
      directors.Hider.Director,
+     directors.Bell.Director,
 
      Speakers,
 
@@ -170,6 +171,25 @@ begin
       destruct (Left);
       destruct (Right);
    end what_a_Director_met_later;
+
+   Two_Functions_which_differ_by_their_Constancy :
+   declare
+      the_Bell : aliased Bell.Director.Item;
+      the_Gong : aliased Speakers.Gong;
+   begin
+      low_of  (the_Bell'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "low",                                       "a director has the function which its class inherits");
+      high_of (the_Bell'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "high",                                      "beside one of its class which differs by its constancy alone");
+
+      low_of  (the_Gong'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "low gong",                                  "and Ada overrides the first");
+      high_of (the_Gong'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "gong",                                      "and the second");
+
+      Bell.destruct_0 (Bell.Item (the_Bell));
+      Bell.destruct_0 (Bell.Item (the_Gong));
+   end Two_Functions_which_differ_by_their_Constancy;
 
    destruct (Result);
    destruct (Word);

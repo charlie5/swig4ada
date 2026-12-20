@@ -5,3 +5,4 @@ example.h:96: Warning 861: Unable to bind the function 'clone' of class 'Pilot',
 example.h:100: Warning 861: Unable to bind the virtual function 'Flown' of class 'Pilot', as Ada cannot tell it from another of its name. 'unbound_virtual_3' holds its place.
 example.h:96: Warning 861: Unable to bind the function 'clone' of class 'PilotPtr', as one of its types is not known.
 example.h:96: Warning 861: Unable to bind the function 'clone' of class 'WatchedPtr', as one of its types is not known.
+example.h:96: Warning 861: Unable to bind the function 'clone' of class 'HeldPtr', as one of its types is not known.

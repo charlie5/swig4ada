@@ -1293,3 +1293,31 @@ protected:
 };
 
 inline int   scaled_of (Reading* r)   { return r->scaled (); }
+
+
+/* Virtual functions which C++ has beside one of a base class, and which Ada would take for an override of that one: one
+   whose name is another by its case alone, one which is constant where the other is not, and one whose parameter is of a
+   type which Ada has as the same. Each has a place of its own among those of its class, and a name of its own in Ada, by
+   which a class below overrides it. (Until 2026-12-20 each was declared by its name: it had the place of the other, and
+   each virtual function after it was called one place early.) */
+
+struct Paid                     { virtual ~Paid () {}   virtual int pay () { return 1; }   virtual int rate () const { return 2; }
+                                  virtual int owed (bool b) { return b ? 3 : 4; } };
+struct Waged     : Paid         { virtual int Pay () { return 10; }                 /* Another case, */
+                                  virtual int rate () { return 20; }                /* not constant, */
+                                  virtual int owed (unsigned char n) { return 30 + n; }     /* and a type which is 'swig.bool' in Ada. */
+                                  virtual int wage () { return 40; } };
+struct Salaried  : Waged        { int Pay () { return 11; }   int rate () { return 21; }   int owed (bool b) { return b ? 5 : 6; }
+                                  virtual int salary () { return 50; } };
+struct Due       : Paid         { virtual int Pay () = 0;   virtual int due () { return 60 + Pay (); } };          /* One which is pure, */
+struct Met       : Due          { int Pay () { return 5; }   virtual int met () { return 70; } };                  /* and what defines it. */
+struct Tipped    : Paid         { protected: virtual int tip () { return 80; }   public: virtual int tips () { return tip (); } };
+struct Rounded   : Tipped       { protected: int tip () { return 81; }   public: virtual int round () { return 82; } };     /* An override which is protected. */
+struct Wrecked                  { Wrecked () : wrecks (0) {}   virtual ~Wrecked () {}   virtual void destruct () { ++wrecks; }     /* The name which the binding gives a destructor. */
+                                  virtual int wreck () { return 90 + wrecks; }   int wrecks; };
+struct Salvaged  : Wrecked      { void destruct () { wrecks += 2; }   virtual int salvage () { return 95; } };
+
+inline int               paid_pay          (Paid* p)                      { return p->pay (); }
+inline int               waged_Pay         (Waged* w)                     { return w->Pay (); }
+inline int               waged_wage        (Waged* w)                     { return w->wage (); }
+inline int               wrecked_by        (Wrecked* w)                   { w->destruct ();   return w->wreck (); }

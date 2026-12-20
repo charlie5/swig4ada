@@ -149,4 +149,25 @@ is
       assign (Result.all, to_C ("shy"));
    end hidden;
 
+
+
+   overriding
+   procedure tone (Self   : in out Gong;
+                   Result : in     std_string_Pointer)
+   is
+      pragma Unreferenced (Self);
+   begin
+      assign (Result.all, to_C ("gong"));
+   end tone;
+
+
+   overriding
+   procedure the_tone (Self   : in out Gong;
+                       Result : in     std_string_Pointer)
+   is
+      pragma Unreferenced (Self);
+   begin
+      assign (Result.all, to_C ("low gong"));
+   end the_tone;
+
 end Speakers;

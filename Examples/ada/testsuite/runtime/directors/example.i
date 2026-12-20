@@ -11,6 +11,8 @@
 %feature ("director") Talker;
 %feature ("director") Joiner;
 %feature ("director") Hider;
+%feature ("director") Chime;
+%feature ("director") Bell;
 
 // A parcel which is passed by value is moved, as it cannot be copied: its class says so, and nothing is said here.
 %rename (times)   Joiner::operator*;

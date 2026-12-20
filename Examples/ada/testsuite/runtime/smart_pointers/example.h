@@ -140,4 +140,21 @@ public:
   virtual int closed  ()                             { return 15; }
 };
 
+/* A smart pointer which has a base class. (Until 2026-12-20 it was given no function of the class which it points to that
+   overrides another there, as it was sought among those of the base class of the smart pointer.) */
+
+class Holder {
+public:
+  virtual ~Holder () {}
+  virtual int held ()                                { return 16; }
+};
+
+class HeldPtr : public Holder {
+  Pilot* p;
+public:
+  HeldPtr (Pilot* p) : p (p) {}
+  Pilot* operator-> ()                               { return p; }
+  virtual int own ()                                 { return 17; }
+};
+
 inline int size_of_pilot_ptr ()                      { return (int) sizeof (PilotPtr); }

@@ -4,6 +4,7 @@ with
      directors.Talker.Director,
      directors.Joiner.Director,
      directors.Hider.Director,
+     directors.Bell.Director,
      directors.Label,
      directors.Parcel,
      directors.Point,
@@ -110,5 +111,19 @@ is
                      Result : in     std_string_Pointer);
 
    pragma Convention (CPP, hidden);
+
+
+
+   type Gong is new Bell.Director.Item with null record;     -- Of a class with two functions which differ by 'const' alone.
+
+   overriding
+   procedure tone     (Self   : in out Gong;
+                       Result : in     std_string_Pointer);
+   overriding
+   procedure the_tone (Self   : in out Gong;             -- That which 'Chime' declares, constant.
+                       Result : in     std_string_Pointer);
+
+   pragma Convention (CPP, tone);
+   pragma Convention (CPP, the_tone);
 
 end Speakers;

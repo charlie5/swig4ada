@@ -12,6 +12,7 @@ with
      smart_pointers.CrewmanPtr,
      smart_pointers.WatchedPtr,
      smart_pointers.LoggedPtr,
+     smart_pointers.HeldPtr,
      smart_pointers.Crewman,
 
      swig,
@@ -140,10 +141,11 @@ begin
       the_Crewman : aliased CrewmanPtr.Item := CrewmanPtr.construct (the_Pilot'unchecked_Access);
       the_Watched : aliased WatchedPtr.Item := WatchedPtr.Item (WatchedPtr.construct (the_Pilot'unchecked_Access));
       the_Logged  : aliased LoggedPtr .Item := LoggedPtr .Item (LoggedPtr .construct (the_Pilot'unchecked_Access));
+      the_Held    : aliased HeldPtr   .Item := HeldPtr   .Item (HeldPtr   .construct (the_Pilot'unchecked_Access));
    begin
       --  Until 2026-12-20 the type of 'PilotPtr' was tagged, as each function of 'Pilot' which is not bound was given
       --  a place among its virtual functions, of which it has none; 'rank' of 'CrewmanPtr' was abstract; and the places
-      --  of 'WatchedPtr' were three more than C++ has, so that each function which 'LoggedPtr' adds was another.
+      --  of 'WatchedPtr' were two more than C++ has, so that each function which 'LoggedPtr' adds was another.
       --
       check (PilotPtr.Item'Size / 8 = size_of_pilot_ptr,              "a smart pointer to a class with virtual functions has no table");
       check (PilotPtr.marked (the_Pointer) = 7,                       "its own function is called");
@@ -162,6 +164,10 @@ begin
       check (LoggedPtr.watched (the_Logged'Access) = 13,                     "a class which is derived from it overrides one");
       check (LoggedPtr.logged  (the_Logged'Access) = 14,                     "and each which it adds has the place after those of the smart pointer");
       check (LoggedPtr.closed  (the_Logged'Access) = 15,                     "as has the last");
+
+      check (HeldPtr.rank (the_Held'Access, 3) = 120,                        "a smart pointer with a base class has the functions which override in the class it points to");
+      check (         HeldPtr.Item'Class (the_Held).held = 16
+             and then HeldPtr.Item'Class (the_Held).own  = 17,               "and its own places");
    end a_smart_Pointer_to_a_Class_with_virtual_Functions;
 
    finish;

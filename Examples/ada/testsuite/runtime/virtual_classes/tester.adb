@@ -46,6 +46,13 @@ with
      virtual_classes.Unmoved,
      virtual_classes.Weighed_int,
      virtual_classes.Sketch,
+     virtual_classes.Waged,
+     virtual_classes.Salaried,
+     virtual_classes.Met,
+     virtual_classes.Rounded,
+     virtual_classes.Wrecked,
+     virtual_classes.Salvaged,
+     Wages,
      virtual_classes.Drawing,
      virtual_classes.Inked,
      virtual_classes.Penned,
@@ -1118,6 +1125,62 @@ begin
       Reading.destruct_0 (Reading.Item (the_First));
       Reading.destruct_0 (Reading.Item (the_Copy));
    end A_Copy_of_an_abstract_Parent;
+
+   Functions_which_Ada_would_take_for_an_Override :     -- Of a function which C++ has beside them, in a base class.
+   declare
+      the_Waged    : aliased Waged   .Item := Waged   .construct;
+      the_Salaried : aliased Salaried.Item := Salaried.construct;
+      the_Met      : aliased Met     .Item := Met     .construct;
+      the_Rounded  : aliased Rounded .Item := Rounded .construct;
+      the_Wrecked  : aliased Wrecked .Item := Wrecked .construct;
+      the_Salvaged : aliased Salvaged.Item := Salvaged.construct;
+      the_Wages    : aliased Wages   .Item := (Waged.construct with null record);
+   begin
+      check (         Waged.Item'Class (the_Waged).the_Pay          = 10
+             and then Waged.Item'Class (the_Waged).pay              = 1,
+                                                             "a virtual function whose name is that of an inherited one but for its case has a place of its own");
+      check (         Waged.Item'Class (the_Waged).the_rate         = 20
+             and then Waged.Item'Class (the_Waged).rate             = 2,
+                                                             "so has one which is not constant, where the inherited one is");
+      check (         Waged.Item'Class (the_Waged).the_owed (5)     = 35
+             and then Waged.Item'Class (the_Waged).owed (1)         = 3,
+                                                             "and one whose parameter is of a type which Ada has as the same");
+      check (Waged.Item'Class (the_Waged).wage                      = 40,
+                                                             "and the function after them is called at its own place");
+      check (         Salaried.Item'Class (the_Salaried).the_Pay      = 11
+             and then Salaried.Item'Class (the_Salaried).pay          = 1
+             and then Salaried.Item'Class (the_Salaried).the_rate     = 21
+             and then Salaried.Item'Class (the_Salaried).rate         = 2
+             and then Salaried.Item'Class (the_Salaried).owed (1)     = 5
+             and then Salaried.Item'Class (the_Salaried).the_owed (5) = 35
+             and then Salaried.Item'Class (the_Salaried).wage         = 40
+             and then Salaried.Item'Class (the_Salaried).salary       = 50,
+                                                             "a class below overrides each of them, and no other");
+      check (         Met.Item'Class (the_Met).the_Pay              = 5
+             and then Met.Item'Class (the_Met).pay                  = 1
+             and then Met.Item'Class (the_Met).due                  = 65
+             and then Met.Item'Class (the_Met).met                  = 70,
+                                                             "one which is pure is defined below");
+      check (         Rounded.Item'Class (the_Rounded).pay          = 1
+             and then Rounded.Item'Class (the_Rounded).tips         = 81
+             and then Rounded.Item'Class (the_Rounded).round        = 82,
+                                                             "a protected function which overrides has the place of the one which it overrides");
+
+      Wrecked.Item'Class (the_Wrecked).the_destruct;
+      check (Wrecked.Item'Class (the_Wrecked).wreck                 = 91,
+                                                             "a virtual function of the name which the binding gives a destructor is another");
+      Salvaged.Item'Class (the_Salvaged).the_destruct;
+      check (         Salvaged.Item'Class (the_Salvaged).wreck      = 92
+             and then Salvaged.Item'Class (the_Salvaged).salvage    = 95
+             and then wrecked_by (the_Salvaged'unchecked_Access)    = 94,
+                                                             "and is overridden as any other is");
+
+      check (         paid_pay   (the_Wages'unchecked_Access)       = 101
+             and then waged_Pay  (the_Wages'unchecked_Access)       = 102
+             and then waged_wage (the_Wages'unchecked_Access)       = 40,
+                                                             "C++ calls each of the two which a type of Ada overrides");
+      Waged.destruct_0 (Waged.Item (the_Wages));
+   end Functions_which_Ada_would_take_for_an_Override;
 
    finish;
 end Tester;

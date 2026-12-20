@@ -303,6 +303,11 @@ def ada_class(Spec):
 
             Others = "" if Match.group(3) == ")" else Public[Match.end():Place - 1]
             Types  = [re.sub(r"\s+", "", re.sub(r"^.*?:\s*(?:in\s+out|in|access)?", "", One, flags=re.S)).lower() for One in Others.split(";") if One.strip()]
+
+            #  Its result is the last of them: a function overrides none of another result, and no procedure.
+            #
+            Result = re.match(r"\s*return\s+([\w.']+)", Public[Place:], re.I)
+            Types.append(Result.group(1).lower() if Result else "procedure")
             Primitives.append((Match.start(), Match.group(1), tuple(Types)))
 
     #  A subprogram of the package with a parameter of the type itself which is not its 'Self', or with a result of
@@ -371,8 +376,9 @@ for Each in os.listdir(Generated):
 def may_be_same(Theirs, Ours):
     """Whether the parameters of two primitives of one name may be of the same types, though they are written
        otherwise. Two types of 'interfaces.C' which are named differently are different types ('int' and
-       'chars_ptr'), so a function of them is an overload with a place of its own, and no override."""
-    if len(Theirs) != len(Ours):
+       'chars_ptr'), so a function of them is an overload with a place of its own, and no override. So it is
+       with the result, the last of each (2026-12-20; until then a procedure was taken to override a function)."""
+    if len(Theirs) != len(Ours) or (Theirs[-1:] == ("procedure",)) != (Ours[-1:] == ("procedure",)):
         return False
 
     return not any(One != Other and One.startswith("interfaces.c.") and Other.startswith("interfaces.c.")
@@ -415,13 +421,13 @@ def same(Ada, Cpp):
         return True
     if Ada.lower().startswith("unbound_virtual"):
         return True                                           # It holds the place of whatever function is there.
-    if Ada.lower() in ("destruct_0", "destruct"):
+    if Ada.lower() in ("destruct_0", "destruct") and Cpp != Ada:
         return False                                          # The destructor of C++ is dealt with above.
-    Plain = Ada.lower()
+    Plain = re.sub(r"^(the_.*)_\d+$", r"\1", Ada.lower())     # The prefixed name is given a number where it is taken.
     if Cpp.lower().startswith("swig_ada_"):            # The function of a director for one which Ada cannot call through the vtable,
         Cpp = re.sub(r"_\d+$", "", Cpp[9:])            # which is given a number where the name is taken.
     Cpp = Cpp.lower()
-    return Plain == Cpp or Plain in ("the_" + Cpp, "a_" + Cpp, "c_" + Cpp, Cpp + "_")
+    return Cpp in (Plain, Ada.lower()) or Plain in ("the_" + Cpp, "a_" + Cpp, "c_" + Cpp, Cpp + "_") or Ada.lower() == "the_" + Cpp
 
 
 Checked, Differences, Report = 0, [], []

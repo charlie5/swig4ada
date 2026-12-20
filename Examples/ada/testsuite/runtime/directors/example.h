@@ -117,3 +117,23 @@ inline std::string join_by   (Joiner* j, std::string a, std::string b) { return 
 inline std::string weigh_by  (Joiner* j)                               { Parcel p;  return j->weigh (std::move (p)); }
 inline std::string times_by  (Joiner* j, int n)                        { return (*j) * n; }
 inline std::string hidden_of (Joiner* j)                               { return j->hidden (); }
+
+
+/* A class with a function beside one which it inherits, which differs by 'const' alone: the director declares both. (Until
+   2026-12-20 both had one name there, and the spec of the director did not compile.) */
+
+class Chime
+{
+public:
+  virtual ~Chime () {}
+  virtual std::string tone () const { return "low"; }
+};
+
+class Bell : public Chime
+{
+public:
+  virtual std::string tone () { return "high"; }
+};
+
+inline std::string low_of  (const Chime* c) { return c->tone (); }
+inline std::string high_of (Bell* b)        { return b->tone (); }
