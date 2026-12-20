@@ -5239,6 +5239,39 @@ is
 
       the_Bases    : constant c_Type.Vector := Self.current_c_Class.base_Classes;
       parent_Found :          Boolean       := False;
+
+
+      function is_Ambiguous (the_Base : in c_Type.view) return Boolean
+      --
+      --  Whether an object of the class has more than one part which is that base class ('struct E {};  struct Full : E
+      --  { int n; };  struct Both : E, Full {};'). C++ then converts no pointer to the class to one to the base. Those
+      --  which are inherited virtually are one part.
+      --
+      is
+         Parts     : Natural := 0;
+         is_Shared : Boolean := False;
+
+         procedure count_within (the_Class : in c_Type.view)
+         is
+         begin
+            for Each of the_Class.base_Classes
+            loop
+               if Each = the_Base
+               then
+                  if the_Class.is_a_virtual_Base (Each) then   is_Shared := True;
+                                                        else   Parts     := Parts + 1;
+                  end if;
+               end if;
+
+               count_within (Each);
+            end loop;
+         end count_within;
+
+      begin
+         count_within (Self.current_c_Class.all'Access);
+         return Parts + (if is_Shared then 1 else 0) > 1;
+      end is_Ambiguous;
+
    begin
       if        not Self.in_cpp_Mode
         or else not Self.is_Modelled
@@ -5284,6 +5317,11 @@ is
                   then
                      parent_Found := True;     -- The parent, which Ada reaches by a view conversion. (A base which the class
                                                -- inherits virtually is none, unless it is nearly empty: see 'c_Type.ada_Parent'.)
+
+                  elsif is_Ambiguous (the_base_Class)
+                  then
+                     warn (not_Bound, "The base class '" & base_Name & "' of class '" & to_String (Self.current_c_Class.Name) & "' is ambiguous to C++, "
+                                    & "as another of its base classes has one too, so it has no function 'as_" & base_Name & "'.");
                   else
                      declare
                         the_cpp_Base : constant String  := +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Base, "name"))));
