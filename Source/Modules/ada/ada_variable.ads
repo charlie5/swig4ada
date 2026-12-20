@@ -44,6 +44,8 @@ is
          is_anonymous_Part : Boolean := False;     -- A component which C++ has not: an anonymous union or structure, whose members are those of the class.
 
          bit_Field        : Integer                    := undefined_Bitfield;
+         is_read_Only      : Boolean                   := False;     -- A bit-field or a pointer which is not set (see 'c_Variable').
+         value_Type        : unbounded_String;                        -- Its type as C writes it.
          is_anonymous_Bits : Boolean                   := False;     -- A bit-field with no name, which only takes part in the layout of its record.
          is_base_Class     : Boolean                   := False;     -- A record component which is a base class of the class.
          is_virtual_Base   : Boolean                   := False;     -- One which is inherited virtually, and is laid out after the members.

@@ -26,6 +26,8 @@ is
                    is_Labelled      => False,
                    cpp_Name         => <>,
                    owner_Class      => null,
+                   is_read_Only      => False,
+                   value_Type        => <>,
                    is_anonymous_Bits => False,
                    is_ignored_Member => False,
                    is_anonymous_Part => False,

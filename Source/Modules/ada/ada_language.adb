@@ -260,6 +260,36 @@ is
 
 
 
+   procedure note_how_it_is_given (the_Variable : in c_Variable.view;   the_Node : in Node_Pointer)
+   --
+   --  What the wrapper asks of a member which it reads and sets for Ada by its value, where Ada has no pointer to it
+   --  ('reach_the_Members' of the source generator): its type as C writes it, and whether it may be set. A bit field has no
+   --  address, and a pointer to a pointer ('char **') has no pointer type to it in the binding.
+   --
+   is
+      use swigg.Utility;
+      use type C.int;
+
+      the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Node, "type"));
+      as_Text  : constant String           := +doh_Item (SwigType_str (the_Type, const_String (-"")));     -- With each qualifier.
+
+      --  The core has an enumeration which a structure declares within it ('enum holds::kind'), as C++ does, where C has no
+      --  such scope.
+      --
+      the_Tag  : constant String           := +DOH_Pointer (Swig_scopename_last (String_Pointer (the_Type)));
+   begin
+      the_Variable.is_read_Only :=        SwigType_isConst (the_Type) /= 0
+                                  or else SwigType_isConst (SwigType_typedef_resolve_all (the_Type)) /= 0
+                                  or else Attribute (the_Node, "feature:immutable") not in "" | "0";
+
+      the_Variable.value_Type   := +(if    get_Attribute (the_Node, "unnamed") /= null       then "int"     -- An enumeration with no tag.
+                                     elsif         SwigType_isenum (the_Type) /= 0
+                                          and then the_Tag /= String' (+DOH_Pointer (the_Type)) then "enum " & the_Tag
+                                                                                                else as_Text);
+   end note_how_it_is_given;
+
+
+
    type a_known_Storage is
       record
          Kind  : c_Variable.a_kept_Storage := c_Variable.Not_kept;
@@ -3840,11 +3870,18 @@ is
             if bit_Field /= ""
             then
                add_bit_Width_to (Self, new_Variable, bit_Field);
+            end if;
 
-            elsif      Attribute (the_Node, "access") not in "private" | "protected"
+            if        bit_Field /= ""
+              or else is_Pointer
+            then
+               note_how_it_is_given (new_Variable, the_Node);
+            end if;
+
+            if         Attribute (the_Node, "access") not in "private" | "protected"
               and then SwigType_isReference        (swig_Type) = 0
               and then SwigType_isrvalue_reference (swig_Type) = 0
-            then   -- The wrapper file can ask where the member is.
+            then   -- The wrapper file can ask where the member is, or read it, where it is a bit field.
                new_Variable.member_Name := +Attribute (the_Node, "name");
             end if;
 
@@ -5046,6 +5083,7 @@ is
       if bit_Field /= ""
       then
          add_bit_Width_to (Self, new_Variable, bit_Field);
+         note_how_it_is_given (new_Variable, the_Node);
       end if;
 
       new_Variable.is_Atomic :=          get_Attribute (the_Node, "ada:atomic") /= null     -- As the member handler notes it.
@@ -5318,12 +5356,8 @@ is
                                                                            in_Scope => in_Class,
                                                                            as_Type  => Type_of (the_Child, of_Class => the_Node));
                begin
-                  Self.seeking_Node := null;
-
-                  if Attribute (the_Child, "bitfield") = ""
-                  then
-                     the_Member.member_Name := +Attribute (the_Child, "name");
-                  end if;
+                  Self.seeking_Node      := null;
+                  the_Member.member_Name := +Attribute (the_Child, "name");
 
                   add_hidden_Members (Self, before => the_Child, of_Class => the_Node);     -- Those which come before it.
                   new_c_Class.add_Component (the_Member);
@@ -11854,6 +11888,8 @@ is
       --  The symbol of a variable is its C name, which its Ada name may differ from (a variable 'Abstract' is 'the_Abstract').
       --
       the_ada_Variable.bit_Field         := the_c_Variable.bit_Field;
+      the_ada_Variable.is_read_Only      := the_c_Variable.is_read_Only;
+      the_ada_Variable.value_Type        := the_c_Variable.value_Type;
       the_ada_Variable.member_Name       := the_c_Variable.member_Name;
 
       --  A member whose name is that of a macro by the end of the input ('#define si_pid _sifields._kill.si_pid',

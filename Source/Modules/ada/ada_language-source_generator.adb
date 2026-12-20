@@ -4958,6 +4958,15 @@ is
             end if;
          end loop;
 
+         --  A typedef of 'char' has the pointers of 'char' ('whose_Pointers_it_has' of 'register'), and none of its own.
+         --  (Until 2026-12-20 no function reached such a member: 'my_bool reconnect;' of MySQL.)
+         --
+         if         the_c_Type /= null
+           and then the_c_Type.pointer_Form = null
+         then
+            the_c_Type := the_c_Type.less_its_Typedefs;
+         end if;
+
          return (if         the_c_Type /= null
                    and then the_c_Type.pointer_Form /= null
                    and then Self.c_type_Map_of_ada_type.contains (the_c_Type.pointer_Form)
@@ -4975,8 +4984,14 @@ is
       --
       --  Each member which a class that C++ alone makes shows is reached by a function of the wrapper which returns a
       --  pointer to it, as C++ alone knows where it is: 'the_Guarded.held' is 'Guarded.held (the_Guarded).all', to
-      --  read and to write. It takes the pointer to the object, and so is no primitive of the type. A member which is
-      --  an array or a bit-field has none, nor one whose type has no pointer type in the binding.
+      --  read and to write. It takes the pointer to the object, and so is no primitive of the type. One whose type has
+      --  no pointer type in the binding has none.
+      --
+      --  That of an array returns a pointer to the first of its elements, which follow each other, those of the last
+      --  dimension first. A bit-field has no address: it has a function which gives its value, and another which sets
+      --  it ('low (the_Guarded)' and 'set_low (the_Guarded, to => 3)'), as the member of a type extension has, unless
+      --  it is constant. So has a member which is a pointer to a pointer ('char **'), as the binding has no type for a
+      --  pointer to one. (Until 2026-12-20 none of them was reached, with nothing said.)
       --
       --  So is a member which is storage alone, as Ada cannot construct its class, in any class ('only_the_Stored',
       --  for one which is laid out): it is named as the member is, and not after its component ('<member>_storage').
@@ -5005,6 +5020,29 @@ is
             is_named_as_Storage : constant Boolean          := the_Member.storage_of /= "";
             the_Name            : constant unbounded_String := (if is_Stored or else is_named_as_Storage then the_Member.storage_of
                                                                                                          else the_Member.Name);
+
+            is_an_Array         : constant Boolean          := not the_Member.array_Bounds.is_Empty;
+
+            --  What the function points to: the element, where the member is an array which is declared with its bounds.
+            --
+            function pointed_to return ada_Type.view
+            is
+               the_Type : constant ada_Type.view := (if the_Member.my_Type.resolved_Type /= null then the_Member.my_Type.resolved_Type
+                                                                                                 else the_Member.my_Type);
+            begin
+               return (if         is_an_Array
+                         and then the_Type.all in ada_Type.composite.an_array.item'Class
+                       then ada_Type.composite.an_array.view (the_Type).element_Type
+                       else the_Member.my_Type);
+            end pointed_to;
+
+            function is_by_Value return Boolean     -- It is read and set by its value, and not reached by a pointer.
+            is (        the_Member.bit_Field >= 0
+                or else (         the_Member.value_Type /= ""
+                         and then not is_an_Array
+                         and then not is_Stored
+                         and then not is_named_as_Storage
+                         and then pointer_to (the_Member.my_Type) = null));
          begin
             if the_Member.is_anonymous_Part
             then
@@ -5023,9 +5061,7 @@ is
             end if;
 
             if        the_Member.member_Name = ""
-              or else the_Member.bit_Field >= 0
               or else the_Member.is_base_Class
-              or else not the_Member.array_Bounds.is_Empty
               or else (only_the_Stored and then not is_Stored)
             then
                return;
@@ -5070,7 +5106,8 @@ is
                the_Type : constant ada_Type.view := (if the_Member.my_Type.resolved_Type /= null then the_Member.my_Type.resolved_Type
                                                      else                                              the_Member.my_Type);
             begin
-               if         the_Type.all in ada_Type.composite.an_array.item'Class
+               if         not is_an_Array
+                 and then the_Type.all in ada_Type.composite.an_array.item'Class
                  and then ada_Type.composite.an_array.view (the_Type).is_Unconstrained
                then
                   if is_Said
@@ -5083,16 +5120,31 @@ is
                end if;
             end;
 
-            if pointer_to (the_Member.my_Type) = null
+            if         not is_by_Value
+              and then pointer_to (pointed_to) = null
             then
+               if is_Said
+               then
+                  warn (not_Bound,   "The member '" & to_String (the_Name) & "' of class '" & class_Name (the_Record)
+                                   & "' is of a type which the binding has no pointer to, so no function reaches it.");
+               end if;
+
                return;
             end if;
 
             declare
-               the_Symbol   : constant String              :=   "ada_member_"
-                                                              & to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))
+               the_Stem     : constant String              :=   to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))
                                                               & "_" & to_String (the_Member.member_Name);
+               the_Symbol   : constant String              := "ada_member_"     & the_Stem;
+               set_Symbol   : constant String              := "ada_set_member_" & the_Stem;
                the_Class    : constant String              := to_String (the_Record.layout_Name);
+               by_Value     : constant Boolean             := is_by_Value;
+
+               --  The type of what is given by its value: C++ is asked for it, as it may be one of the class which is not
+               --  public, or have no name.
+               --
+               value_Type   : constant String              := (if Self.in_cpp_Mode then "decltype (object->" & to_String (the_Member.member_Name) & ")"
+                                                                                   else to_String (the_Member.value_Type));
 
                --  C is case sensitive, so a member may differ only in case from a type which is declared in the class
                --  (a member 'mode' and an enumeration 'Mode'), or have the name of a type which the package of every
@@ -5106,7 +5158,15 @@ is
                    or else the_Package.hides_a_Package (to_String (the_Name));
 
                the_ada_Name : constant unbounded_String    := (if is_Taken then "the_" & the_Name else the_Name);
-               the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_ada_Name, pointer_to (the_Member.my_Type));
+               the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_ada_Name, (if by_Value then the_Member.my_Type
+                                                                                                                           else pointer_to (pointed_to)));
+
+               --  The class may have a function of the name which the second function of such a member is given.
+               --
+               set_Name     : constant unbounded_String    := (if (for some Each of the_Package.Subprograms
+                                                                   => to_Lower (to_String (Each.Name)) = to_Lower ("set_" & to_String (the_Name)))
+                                                               then "the_set_" & the_Name
+                                                               else "set_"     & the_Name);
             begin
                the_Accessor.c_Name        := the_Name;
                the_Accessor.link_Symbol   := +the_Symbol;
@@ -5117,7 +5177,41 @@ is
                the_Package.add (the_Accessor);
                Reached := Reached + 1;
 
-               if is_Said
+               if         by_Value
+                 and then not the_Member.is_read_Only
+               then
+                  declare
+                     the_Setter : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (set_Name, Self.fetch_ada_Type (+"swig.void"));
+                  begin
+                     the_Setter.c_Name        := set_Name;
+                     the_Setter.link_Symbol   := +set_Symbol;
+                     the_Setter.is_in_Wrapper := True;
+                     the_Setter.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
+                     the_Setter.Parameters.append (ada_Parameter.new_ada_Parameter (+"to",     the_Member.my_Type));
+
+                     the_Package.add (the_Setter);
+                  end;
+               end if;
+
+               if is_Said and by_Value
+               then
+                  append (the_Allocators,   with_its_Name_kept
+                                              (the_Member.all,
+                                                 (if Self.in_cpp_Mode then "extern auto " & the_Symbol & " (" & the_Class & " * object) -> " & value_Type
+                                                                      else "extern " & value_Type & " " & the_Symbol & " (" & the_Class & " * object)") & NL
+                                               & "{"                                                                          & NL
+                                               & "  return object->" & to_String (the_Member.member_Name) & ";"               & NL
+                                               & "}"                                                                          & NL
+                                               & (if the_Member.is_read_Only
+                                                  then ""
+                                                  else   NL
+                                                       & "extern void " & set_Symbol & " (" & the_Class & " * object, " & value_Type & " to)" & NL
+                                                       & "{"                                                                  & NL
+                                                       & "  object->" & to_String (the_Member.member_Name) & " = to;"         & NL
+                                                       & "}"                                                                  & NL))
+                                          & NL);
+
+               elsif is_Said
                then
                   append (the_Allocators,   with_its_Name_kept
                                               (the_Member.all,

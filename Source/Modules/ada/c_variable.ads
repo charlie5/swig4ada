@@ -57,6 +57,8 @@ is
          owner_Class      : c_Type.view;          -- The class of a static member variable.
 
          bit_Field        : Integer := undefined_Bitfield;
+         is_read_Only      : Boolean := False;    -- A bit-field or a pointer which is constant, or which the interface marks so ('%immutable').
+         value_Type        : unbounded_String;    -- The type of either as C writes it, by which the wrapper reads and sets it.
          is_anonymous_Bits : Boolean := False;    -- A bit-field with no name, which only takes part in the layout of its class.
          member_Name       : unbounded_String;    -- The name of a public member variable in the wrapper file, for a check of its place.
          is_ignored_Member : Boolean := False;    -- A member which the interface file ignores, and which only reserves its storage.

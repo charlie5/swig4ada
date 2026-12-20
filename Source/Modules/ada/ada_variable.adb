@@ -31,6 +31,8 @@ is
                     is_anonymous_Part => False,
 
                     bit_Field        => -1,
+                    is_read_Only      => False,
+                    value_Type        => <>,
                     is_anonymous_Bits => False,
                     is_base_Class     => False,
                     is_virtual_Base   => False,
