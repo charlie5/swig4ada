@@ -74,3 +74,11 @@ What follows `types-and-templates-3.md`, which is full.
 - Where a function or a variable hides the name (`struct stat` beside the function `stat`), the core gives the type its keyword again wherever it writes it (`generated-output-2.md`), so nothing is lost.
 - The symbols of the wrapper are named after the arguments, so those of an instance whose directive has the word are changed: `ada_destruct_std__list__Fruit__`, which was `ada_destruct_std__list__enum_Fruit__`. A spec and its wrapper are made together, and no name of Ada is changed.
 - Checked by `runtime/containers` (of a structure, a pointer to a class and an enumeration) and `runtime/hidden_names`.
+
+## An alias of a type which is not shown
+
+- **An alias within a scope of a type which the tool is not shown is written in the wrapper by its own name** (2026-12-20; `namespace a { using J = inner::J;  bool load (const J &); }`, where no header which is read declares `inner`, as grpc's `json.h` has it of `experimental::Json`). The core resolves the type of a parameter wholly where it writes the call of a function (`Swig_cfunction_call`), and what the header calls `inner::J` within `a` is `a::inner::J` or `::inner::J`, which nothing tells: the wrapper, which is outside `a`, wrote `(inner::J const &)*arg1` and did not compile, in every language (`using_unknown` of the GUI's fifth round).
+- `SwigType_typedef_resolve_shown` of `typesys.c` resolves a type as far as each name which it has is one that is shown (`names_what_is_not_shown`, which asks the symbols of the outermost scope, of the arguments of a template, the parameters of a function and the class of a pointer to a member too), so the call has `(a::J const &)*arg1`. A name of `std` is taken for one which is shown, as there is one such namespace. `SwigType_alttype` asks it for the name of the value wrapper (`SwigValueWrapper< Box< a::J > >`).
+- An alias which is not public is resolved as it was, as a wrapper may not name it. So is a type none of whose names has a scope: the outermost scope is the wrapper's.
+- The types of Ada are as they were, and so is every warning. What is left is in `known-faults-2.md`: an alias which is itself a reference or an array.
+- Checked by `runtime/aliases`.

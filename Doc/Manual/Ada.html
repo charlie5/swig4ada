@@ -2607,6 +2607,8 @@ functions and the member variables of the class which it points to, called and r
 through it: a member variable <tt>x</tt> is read by <tt>x (Self)</tt> and set by
 <tt>set_x (Self, ...)</tt>, the second where the smart pointer gives a pointer which is not
 constant.
+A virtual function of that class is called through the pointer too, a pure one among them, and is
+no virtual function of the smart pointer.
 A member variable which <tt>%extend</tt> adds to that class is not among them: it is left
 out of the smart pointer with warning 861, and is read and set through the class itself.
 An assignment operator which that class declares is among them; one which it inherits from
