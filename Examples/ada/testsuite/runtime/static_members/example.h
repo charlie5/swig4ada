@@ -379,3 +379,32 @@ struct Joined         { static int& nearest;   int held; };
 
 template <class... Kinds>
 inline int& Joined<Kinds...>::nearest = limit;
+
+
+/* Variables of which each thread has its own: each is reached by a function, which points to that of the thread that calls it. */
+
+struct Th_spot { int x, y; };
+
+extern thread_local int   th_depth;
+inline thread_local int   th_shared   = 6;
+inline thread_local int   th_marks [3] = {1, 2, 3};
+
+namespace threads
+{
+  inline thread_local Th_spot       spot  = {3, 4};
+  inline thread_local const char   *title = "abc";
+  inline thread_local int          &named = th_shared;
+}
+
+struct Threaded
+{
+  static thread_local int          tally;
+  static inline thread_local double rate = 1.5;
+  static thread_local const int    fixed = 12;
+  int                              held;
+};
+
+template <class T> struct Th_holder { static thread_local T value;   int held; };
+template <class T> thread_local T Th_holder<T>::value = 9;
+
+inline int th_sum ()   { return th_depth + 10 * th_marks [1] + 100 * threads::spot.y + 1000 * Threaded::tally + 10000 * Th_holder<int>::value; }

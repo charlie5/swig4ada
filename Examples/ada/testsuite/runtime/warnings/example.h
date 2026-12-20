@@ -33,8 +33,8 @@ struct Late    : Base, Rooted  { int l; };                 // 862: C++ places th
 #define WIDE_FACE L'\x1F600'
 
 
-/* A variable of which each thread has its own has no one address, so Ada cannot import it by its name: it is left
-   out, with a warning, as is a static member which is one. A function which reads it is bound. */
+/* A variable of which each thread has its own has no one address, so Ada cannot import it by its name: a function of
+   its name reaches it, with no warning, as one does a static member which is one (see 'static_members'). */
 
 thread_local int per_thread = 3;
 

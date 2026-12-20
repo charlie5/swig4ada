@@ -901,7 +901,7 @@ struct kw_atomic { _Atomic int count;   _Atomic (long) total;   char last; };
 
 static void                       kw_atomic_fill (struct kw_atomic* a)                { a->count = 3;   a->total = 4000000000L;   a->last = 'l'; }
 
-extern _Thread_local int          kw_per_thread;                                      /* Left out: each thread has its own. */
+_Thread_local int                 kw_per_thread = 6;                                  /* Each thread has its own. */
 static unsigned __int128          kw_huge     (void)                                  { return 1; }     /* Left out: its type is not known. */
 static int                        kw_last     (void)                                  { return 99; }    /* What follows them all is read. */
 
@@ -2555,3 +2555,35 @@ static int             ne_all     (const struct ne_outer *o)       { return (int
 enum ne_wide { NE_BROAD = L'w', NE_BROADER };
 
 static int             ne_wide_is (enum ne_wide w)                 { return (int) w; }
+
+
+/* Bit-fields of an enumeration which is defined with them, and members of a structure which C alone makes that are arrays or
+   bit-fields. */
+
+struct be_many  { enum be_colour { BE_RED, BE_GREEN, BE_BLUE, BE_GREY } first : 2, : 3, second : 3, : 0, third : 2;   int after; };
+struct be_one   { enum { BE_NONE, BE_SOME } x : 2;   unsigned rest : 6; };
+
+static int be_many_sum (const struct be_many *b)   { return (int) b->first + 10 * (int) b->second + 100 * (int) b->third + 1000 * b->after; }
+static int be_one_sum  (const struct be_one *b)    { return (int) b->x + 10 * (int) b->rest; }
+
+typedef unsigned char br_byte_t;
+
+struct br_reached
+{
+   hidden_part    hidden;
+   int            counts [4];
+   enum be_colour hues   [2];
+   unsigned       low   : 3;
+   signed         high  : 5;
+   br_byte_t      tiny  : 4;
+   const int      stuck : 3;
+   enum br_shade { BR_DARK, BR_LIGHT = 3 } shade : 2;
+   enum { BR_OFF, BR_ON } state : 1;
+   const char   **texts;                       /* For which Ada has no pointer type to point with. */
+   char           flag;
+};
+
+static void br_fill  (struct br_reached *r)   { static const char *text = "text";   int i;   for (i = 0; i < 4; i++) r->counts [i] = i + 1;   r->hues [1] = BE_BLUE;   r->low = 5;
+                                                r->high = -6;   r->tiny = 9;   r->shade = BR_LIGHT;   r->state = BR_ON;   r->texts = &text; }
+static int  br_bits  (const struct br_reached *r)   { return (int) r->low + 10 * r->high + 1000 * r->tiny + 100000 * (int) r->shade + 1000000 * (int) r->state; }
+static int  br_count (const struct br_reached *r)   { return r->counts [0] + 10 * r->counts [3]; }

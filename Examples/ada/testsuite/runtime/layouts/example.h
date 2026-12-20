@@ -1713,3 +1713,69 @@ inline int on_left_size (int which)
 {
    return (int) (which == 1 ? sizeof (On_left_both) : which == 2 ? sizeof (On_left_copy) : which == 3 ? sizeof (On_left_explicit) : sizeof (On_left_template));
 }
+
+
+/* Bit-fields of an enumeration which is defined with them: each has its width, and so has one with no name which follows. */
+
+struct Be_many  { enum Colour { be_red, be_green, be_blue, be_grey } first : 2, : 3, second : 3, : 0, third : 2;   int after; };
+struct Be_mixed { char c;   enum Size { be_small, be_large } s : 1, t;   unsigned u : 4;   short end; };
+struct Be_deep  { struct { enum Level { be_low, be_mid, be_high } l : 2, : 3, m : 2;   unsigned n : 6; } in;   int end; };
+
+inline int be_many_sum  (const Be_many  &b)   { return (int) b.first + 10 * (int) b.second + 100 * (int) b.third + 1000 * b.after; }
+inline int be_mixed_sum (const Be_mixed &b)   { return (int) b.s + 10 * (int) b.t + 100 * (int) b.u + 10000 * b.end; }
+inline int be_deep_sum  (const Be_deep  &b)   { return (int) b.in.l + 10 * (int) b.in.m + 100 * (int) b.in.n + 10000 * b.end; }
+inline int be_size      (int which)           { return (int) (which == 1 ? sizeof (Be_many) : which == 2 ? sizeof (Be_mixed) : sizeof (Be_deep)); }
+
+
+/* Members of a class which C++ alone makes which are arrays, and bit-fields, which have no address. */
+
+struct Br_spot { int x, y; };
+
+typedef const unsigned br_fixed_t;
+typedef char           br_flag_t;
+
+class Br_reached
+{
+public:
+   std::mutex     lock;
+   int            counts [4];
+   char           name   [16];
+   const char    *words  [2];
+   double         grid   [2][3];
+   Br_spot        spots  [2];
+   unsigned       low  : 3;
+   signed         high : 5;
+   bool           on   : 1;
+   br_fixed_t     firm : 4;
+   enum Shade { br_dark, br_light = 3 } shade : 2, : 3, other : 2;
+   unsigned long  big  : 40;
+   union { int whole;   struct { unsigned part : 8;   unsigned rest : 24; }; };
+   br_flag_t      flag  = 'f';
+   const char   **texts = words;                   // For which Ada has no pointer type to point with.
+   Br_spot      **places;
+   int    **const kept  = nullptr;
+
+   void set_high (int to)   { high = to + 1; }     // Which has the name that the function of a bit-field would be given.
+
+   Br_reached () : counts {1, 2, 3, 4}, name ("held"), words {"one", "two"}, grid {{1, 2, 3}, {4, 5, 6}}, spots {{7, 8}, {9, 10}},
+                   low (5), high (-6), on (true), firm (9), shade (br_light), other (br_dark), big (0xFFFFFFFFFFul), whole (0x0102) {}
+protected:
+   int            shy  : 2;
+};
+
+inline long br_value (const Br_reached &r, int which)
+{
+   switch (which)
+   {
+      case 1:  return r.counts [0] + 10 * r.counts [1] + 100 * r.counts [2] + 1000 * r.counts [3];
+      case 2:  return (long) r.grid [1][2];
+      case 3:  return r.spots [1].x * 100 + r.spots [1].y;
+      case 4:  return r.low;
+      case 5:  return r.high;
+      case 6:  return r.on;
+      case 7:  return r.shade * 10 + r.other;
+      case 8:  return (long) r.big;
+      case 9:  return r.whole;
+      default: return -1;
+   }
+}

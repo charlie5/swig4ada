@@ -7,8 +7,15 @@
 
 const Stamp Stamp::first (4);
 Stamp       Stamp::spare (5);
+thread_local int th_depth = 7;
+thread_local int Threaded::tally = 8;
+
 const Token Token::none  (6);
 Token       Token::pair [2] = { Token (7), Token (8) };
+
+//  A task of Ada gives its thread a stack for signals, as AddressSanitizer does, which then ends the program as the task ends.
+//
+extern "C" const char *__asan_default_options ()   { return "use_sigaltstack=0"; }
 %}
 
 %include "example.h"
@@ -36,3 +43,4 @@ Token       Token::pair [2] = { Token (7), Token (8) };
 %template (int_held_limit) held_limit<int>;
 %template (long_Linked) Linked<long>;
 %template (Joined_2) Joined<int, char>;
+%template (int_Th_holder) Th_holder<int>;

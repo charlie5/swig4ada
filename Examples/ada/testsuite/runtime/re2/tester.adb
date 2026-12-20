@@ -265,6 +265,7 @@ begin
          check (Hooks.Resets   >= 1,                                  "and RE2 called the procedure of Ada when it emptied its automaton");
          check (Hooks.Budget    > 0,                                  "with a structure which says how much room it had");
          check (Hooks.Failures >= 1,                                  "and the other when the automaton gave up");
+         check (Hooks.is_Told,                                        "the expression is in a variable of which each thread has its own");
 
          c_RE2.destruct (the_RE);
       end;

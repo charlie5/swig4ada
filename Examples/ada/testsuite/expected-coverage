@@ -25,6 +25,7 @@ vtables-swigmod 2
 calls-swigmod 2
 
 calls-layouts
+   layouts-br_reached_anonymous_1_anonymous_1.ads
    layouts-kinded_anonymous_1.ads
    layouts-ordered_anonymous_2_inner.ads
    layouts-shaped_anonymous_1.ads

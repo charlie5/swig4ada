@@ -33,6 +33,9 @@ with
      static_members.Meter,
      static_members.long_Linked,
      static_members.Joined_2,
+     static_members.Th_spot,
+     static_members.Threaded,
+     static_members.int_Th_holder,
      static_members.Binding,
 
      interfaces.C.Strings,
@@ -297,6 +300,94 @@ begin
       check (long_Linked.nearest.all = 5,                          "names the member of its own instance");
       check (Joined_2.nearest.all = 62,                            "and one of a template with a pack");
    end references_and_members_which_are_defined_inline;
+
+
+   --  Each is reached by a function of its name, which returns a pointer to that of the thread which calls it. A task of
+   --  Ada is a thread. (Until 2026-12-20 each was left out, with warning 861.)
+   --
+   variables_of_which_each_thread_has_its_own :
+   declare
+      function marks_of_the_Caller return interfaces.C.int
+      is
+         the_Marks : array (0 .. 2) of aliased interfaces.C.int
+           with Import, Address => Binding.th_marks.all'Address;
+      begin
+         return the_Marks (0) + 10 * the_Marks (1) + 100 * the_Marks (2);
+      end marks_of_the_Caller;
+
+      protected Seen
+      is
+         procedure is_now (depth, sum, marks : in interfaces.C.int);
+         entry     get    (depth, sum, marks : out interfaces.C.int);
+      private
+         is_Known  : Boolean := False;
+         the_Depth,
+         the_Sum,
+         the_Marks : interfaces.C.int := 0;
+      end Seen;
+
+      protected body Seen
+      is
+         procedure is_now (depth, sum, marks : in interfaces.C.int)
+         is
+         begin
+            the_Depth := depth;
+            the_Sum   := sum;
+            the_Marks := marks;
+            is_Known  := True;
+         end is_now;
+
+         entry get (depth, sum, marks : out interfaces.C.int) when is_Known
+         is
+         begin
+            depth := the_Depth;
+            sum   := the_Sum;
+            marks := the_Marks;
+         end get;
+      end Seen;
+
+      the_Depth,
+      the_Sum,
+      the_Marks : interfaces.C.int;
+   begin
+      check (Binding.th_depth.all = 7 and Binding.th_shared.all = 6,
+                                                                   "a variable of which each thread has its own is reached by a function");
+      check (Binding.spot.x = 3 and Binding.spot.y = 4,            "one of a structure, in a namespace");
+      check (String' (interfaces.C.Strings.value (Binding.title.all)) = "abc",
+                                                                   "one which is a string");
+      check (marks_of_the_Caller = 321,                            "one which is an array, by its first element");
+      check (Threaded.tally.all = 8 and Threaded.rate.all = 1.5,   "and static members which are such");
+      check (Threaded.fixed = 12,                                  "one which is constant has its value");
+      check (int_Th_holder.value.all = 9,                          "one of an instance of a template");
+      check (Binding.th_sum = 98_427,                              "C++ has the same values");
+
+      Binding.th_depth.all    := 1;
+      Binding.th_marks.all    := 5;
+      Binding.spot.y          := 2;
+      Threaded.tally.all      := 3;
+      int_Th_holder.value.all := 4;
+      Binding.named.all       := 11;
+      check (Binding.th_sum = 43_221,                              "and finds what Ada writes");
+      check (Binding.th_shared.all = 11,                           "one which is a reference names its object");
+
+      declare
+         task the_Other;
+         task body the_Other
+         is
+         begin
+            Seen.is_now (depth => Binding.th_depth.all,
+                         sum   => Binding.th_sum,
+                         marks => marks_of_the_Caller);
+         end the_Other;
+      begin
+         Seen.get (the_Depth, the_Sum, the_Marks);
+      end;
+
+      check (the_Depth = 7 and the_Sum = 98_427 and the_Marks = 321,
+                                                                   "a task has its own, which are as they began");
+      check (Binding.th_depth.all = 1 and marks_of_the_Caller = 325,
+                                                                   "and those of the first are as it left them");
+   end variables_of_which_each_thread_has_its_own;
 
    finish;
 end Tester;

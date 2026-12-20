@@ -36,6 +36,12 @@ with
      layouts.Spool,
      layouts.Marked,
      layouts.Locked,
+     layouts.Be_many,
+     layouts.Be_mixed,
+     layouts.Be_deep,
+     layouts.Be_deep_in,
+     layouts.Br_reached,
+     layouts.Br_spot,
      layouts.Keeping,
      layouts.Nm_taken,
      layouts.Nm_derived,
@@ -196,7 +202,7 @@ with
 
      System,
 
-     swig,
+     swig.Pointers,
      interfaces.C.Strings,
 
      Checks;
@@ -1995,6 +2001,122 @@ begin
                                                                    "classes derived from ones whose constructors are left to the compiler are of their size");
       check (the_Both.d = 'd' and the_Template.d = 'd',            "and their members are where C++ has them");
    end Constructors_left_to_the_compiler;
+
+
+   Enumerations_which_are_defined_with_Bit_fields :
+   declare
+      the_Many  : aliased Be_many .Item;
+      the_Mixed : aliased Be_mixed.Item;
+      the_Deep  : aliased Be_deep .Item;
+   begin
+      check (    Be_many .Item'Object_Size / 8 = Integer (be_size (1))
+             and Be_mixed.Item'Object_Size / 8 = Integer (be_size (2))
+             and Be_deep .Item'Object_Size / 8 = Integer (be_size (3)),
+                                                                   "structures with bit-fields of an enumeration which is defined with them are of their size");
+      the_Many.first   := Be_many.be_blue;
+      the_Many.second  := Be_many.be_grey;
+      the_Many.third   := Be_many.be_green;
+      the_Many.after   := 4;
+      check (be_many_sum (the_Many'unchecked_Access) = 4_132,      "and each is where C++ has it, with the bits which have no name between them");
+
+      the_Mixed.s      := Be_mixed.be_large;
+      the_Mixed.t      := Be_mixed.be_large;
+      the_Mixed.u      := 7;
+      the_Mixed.a_end := 2;
+      check (be_mixed_sum (the_Mixed'unchecked_Access) = 20_711,   "so is one which no width follows");
+
+      the_Deep.the_in.l := be_mid;
+      the_Deep.the_in.m := be_high;
+      the_Deep.the_in.n := 33;
+      the_Deep.a_end   := 5;
+      check (be_deep_sum (the_Deep'unchecked_Access) = 53_321,     "and those of a structure with no name");
+   end Enumerations_which_are_defined_with_Bit_fields;
+
+
+   Members_which_are_Arrays_and_Bit_fields :
+   --
+   --  Of a class which C++ alone makes. (Until 2026-12-20 neither was reached from Ada.)
+   --
+   declare
+      use Br_reached;
+      use type Br_reached.Shade,
+               swig.bool,
+               interfaces.C.unsigned_long,
+               interfaces.C.Strings.chars_ptr,
+               swig.Pointers.chars_ptr_Pointer,
+               swig.Pointers.int_pointer_Pointer,
+               swig.Pointers.int_Pointer;
+
+      the_Object : Br_reached.Pointer := Br_reached.new_Item;
+   begin
+      check (counts (the_Object).all = 1,                          "a member which is an array is reached by a pointer to its first element");
+
+      declare
+         the_Counts : array (0 .. 3) of aliased interfaces.C.int
+           with Import, Address => counts (the_Object).all'Address;
+         the_Grid   : array (0 .. 1, 0 .. 2) of aliased interfaces.C.double
+           with Import, Address => grid (the_Object).all'Address;
+         the_Spots  : array (0 .. 1) of aliased Br_spot.Item
+           with Import, Address => spots (the_Object).all'Address;
+      begin
+         check (the_Counts (3) = 4,                                "and the others follow that");
+         the_Counts := [4, 3, 2, 1];
+         check (br_value (the_Object, 1) = 1_234,              "C++ finds what Ada writes");
+         check (the_Grid (1, 2) = 6.0,                             "one of two dimensions");
+         the_Grid (1, 2) := 60.0;
+         check (br_value (the_Object, 2) = 60,                 "is written");
+         check (the_Spots (1).x = 9,                               "one of structures");
+         the_Spots (1).y := 11;
+         check (br_value (the_Object, 3) = 911,                "is written too");
+      end;
+
+      check (String' (interfaces.C.Strings.value (name (the_Object))) = "held",
+                                                                   "one of characters is a string");
+      check (String' (interfaces.C.Strings.value (words (the_Object).all)) = "one",
+                                                                   "and one of strings points to the first of them");
+
+      check (low (the_Object) = 5 and high (the_Object) = -6,      "a bit-field is read by a function of its name");
+      set_low (the_Object, 2);
+      check (low (the_Object) = 2 and br_value (the_Object, 4) = 2,
+                                                                   "and set by another");
+      the_set_high (the_Object, 7);
+      check (br_value (the_Object, 5) = 7,                     "one whose class has a function of that name is set by its own");
+      Br_reached.set_high (the_Object.all, 7);
+      check (high (the_Object) = 8,                                "and the function of the class is as it was");
+
+      check (on (the_Object) /= swig.bool'Val (0),                            "one which is a truth value");
+      set_on (the_Object, swig.bool'Val (0));
+      check (br_value (the_Object, 6) = 0,                     "is set");
+      check (firm (the_Object) = 9,                                "one which is constant is read");
+      check (the_Shade (the_Object) = br_light and other (the_Object) = br_dark,
+                                                                   "those of an enumeration");
+      set_shade (the_Object, br_dark);
+      set_other (the_Object, br_light);
+      check (br_value (the_Object, 7) = 3,                     "are set");
+      check (big (the_Object) = 16#FF_FFFF_FFFF#,                  "one which is wider than an 'int'");
+      set_big (the_Object, 16#12_3456_789A#);
+      check (br_value (the_Object, 8) = 16#12_3456_789A#,      "is set");
+      check (part (the_Object) = 2 and rest (the_Object) = 1,      "one of a structure with no name, within a union with none");
+      set_part (the_Object, 255);
+      check (br_value (the_Object, 9) = 16#1FF#,               "is set");
+
+      check (String' (interfaces.C.Strings.value (flag (the_Object), 1)) = "f",
+                                                                   "one of a typedef of 'char' is reached as a 'char' is");
+      check (texts (the_Object).all = words (the_Object).all,            "one which is a pointer to a pointer is given by its value");
+      set_texts (the_Object, null);
+      check (texts (the_Object) = null,                            "and set");
+      check (kept (the_Object) = null,                             "one which is constant is read");
+
+      declare
+         the_Spot  : aliased Br_spot.Item    := (x => 1,   y => 2);
+         the_Place : aliased Br_spot.Pointer := the_Spot'unchecked_Access;
+      begin
+         set_places (the_Object, the_Place'unchecked_Access);
+         check (places (the_Object).all.y = 2,                     "one of a pointer to a structure");
+      end;
+
+      Br_reached.delete (the_Object);
+   end Members_which_are_Arrays_and_Bit_fields;
 
    finish;
 end Tester;

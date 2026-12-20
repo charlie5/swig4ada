@@ -23,9 +23,9 @@ begin
 
    --  'per_thread' and 'Tallied::tally' are variables of which each thread has its own. (Until 2026-11-29 each was
    --  imported by its name, as a variable of one address is, and a program which read it did not link. Found by
-   --  'hooks::context' of RE2.)
+   --  'hooks::context' of RE2. Until 2026-12-20 each was left out, with a warning.)
    --
-   check (per_thread_sum = 7,    "a function which reads a variable of each thread is bound, where the variable itself is left out");
+   check (per_thread_sum = 7 and per_thread.all = 3,    "a variable of each thread is bound by a function, and draws no warning");
 
    --  'scale_span' takes a 'Scale' which the interface does not declare, and 'Meter' has an enumeration of that name.
    --  (Until 2026-12-05 the function was bound as one which takes a pointer to that enumeration, with no warning.)

@@ -125,6 +125,9 @@ with
      c_library.packed_nest,
      c_library.frame_head,
      c_library.kw_atomic,
+     c_library.be_many,
+     c_library.be_one,
+     c_library.br_reached,
      c_library.at_packed,
      c_library.at_leading,
      c_library.at_named,
@@ -2963,6 +2966,60 @@ begin
              and then c_library.ne_wide'Enum_Rep (c_library.NE_BROAD) = 119,
                                                                      "a literal whose value is a wide character, and the one after it");
    end Enumerations_which_Structures_declare;
+
+
+   Bit_fields_and_Arrays_which_are_reached :
+   declare
+      use c_library.br_reached;
+      use type c_library.be_many.be_colour,
+               c_library.br_reached.br_shade,
+               c_library.br_reached.anonymous_enum_9;
+
+      the_Many : aliased c_library.be_many.Item;
+      the_One  : aliased c_library.be_one .Item;
+      Reached  :         c_library.br_reached.Pointer := c_library.br_reached.new_Item;
+   begin
+      the_Many.first  := c_library.be_many.BE_BLUE;
+      the_Many.second := c_library.be_many.BE_GREY;
+      the_Many.third  := c_library.be_many.BE_GREEN;
+      the_Many.after  := 4;
+      check (c_library.Binding.be_many_sum (the_Many'unchecked_Access) = 4_132,
+                                                                     "bit-fields of an enumeration which is defined with them are where C has them");
+      the_One.x    := c_library.be_one.BE_SOME;
+      the_One.rest := 33;
+      check (c_library.Binding.be_one_sum (the_One'unchecked_Access) = 331,
+                                                                     "and one of an enumeration with no tag");
+
+      c_library.Binding.br_fill (Reached);
+      declare
+         the_Counts : array (0 .. 3) of aliased interfaces.C.int
+           with Import, Address => counts (Reached).all'Address;
+      begin
+         check (the_Counts (0) = 1 and the_Counts (3) = 4,           "an array of a structure which C alone makes is reached by its first element");
+         the_Counts (3) := 7;
+         check (c_library.Binding.br_count (Reached) = 71,           "and written");
+      end;
+      hues (Reached).all := c_library.be_many.BE_GREEN;
+      check (hues (Reached).all = c_library.be_many.BE_GREEN,        "so is one of an enumeration");
+
+      check (low (Reached) = 5 and high (Reached) = -6 and tiny (Reached) = 9 and stuck (Reached) = 0,
+                                                                     "a bit-field of it is read by a function");
+      check (shade (Reached) = BR_LIGHT and c_library.br_reached.state (Reached) = BR_ON, "one of an enumeration, with a tag and with none");
+      set_low   (Reached, 2);
+      set_high  (Reached, 3);
+      set_tiny  (Reached, 4);
+      set_shade (Reached, BR_DARK);
+      set_state (Reached, BR_OFF);
+      check (c_library.Binding.br_bits (Reached) = 4_032,            "and set by another");
+      check (String' (interfaces.C.Strings.value (c_library.br_reached.texts (Reached).all)) = "text",
+                                                                     "a pointer to a pointer is given by its value");
+      set_texts (Reached, null);
+      check (swig.Pointers.c_chars_ptr_Pointers."=" (c_library.br_reached.texts (Reached), null),
+                                                                     "and set");
+      c_library.br_reached.delete (Reached);
+
+      check (c_library.Binding.kw_per_thread.all = 6,                "a variable of which each thread has its own is reached by a function");
+   end Bit_fields_and_Arrays_which_are_reached;
 
    finish;
 end Tester;
