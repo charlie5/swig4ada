@@ -67,3 +67,10 @@ What follows `types-and-templates-3.md`, which is full.
   - Warning 861 says so: `Unable to bind the function pointer type 'maker_t', as its result type 'UniqueFD' is not defined in the interface, so its size is not known: it is an address.`
   - The type of such a function itself (`typedef UniqueFD maker_fn (int);`) is left out, with warning 861, and so is what takes a pointer to one.
   - Checked by `runtime/parser_forms_4`.
+
+## The keyword of an argument which a directive gives
+
+- **`%template (points) std::vector<struct point>;` makes the instance which a function names** (2026-12-20), in C++. The directive kept the word in the name of the instance (`std::vector<(struct point)>`), where the type pass takes it off what a declaration names, so the two were two types: each function which takes a `std::vector<struct point>` was left out, with warning 861, in upstream too. `swig4ada_take_the_keywords_off` of `parser.y` takes it off each type of the arguments, also within a pointer or an instance.
+- Where a function or a variable hides the name (`struct stat` beside the function `stat`), the core gives the type its keyword again wherever it writes it (`generated-output-2.md`), so nothing is lost.
+- The symbols of the wrapper are named after the arguments, so those of an instance whose directive has the word are changed: `ada_destruct_std__list__Fruit__`, which was `ada_destruct_std__list__enum_Fruit__`. A spec and its wrapper are made together, and no name of Ada is changed.
+- Checked by `runtime/containers` (of a structure, a pointer to a class and an enumeration) and `runtime/hidden_names`.

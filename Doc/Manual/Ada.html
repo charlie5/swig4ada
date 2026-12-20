@@ -1311,6 +1311,10 @@ An enumeration which such a structure declares, in C, is a type of its package
 (<tt>struct held { struct { enum { low, high } level; int count; } part; };</tt> has
 <tt>held_part.high</tt>); the wrapper of such a structure names its type by
 <tt>__typeof__</tt>, which GCC and Clang have.
+In C++ a class with a name which such a structure declares is bound too, and is named after
+both (<tt>struct Z { struct { struct Inner { int i; } in; } now; };</tt> has the package
+<tt>Z_now_Inner</tt>), unless it has a base class, a constructor, a destructor or a virtual
+function: then the outer class is one which C++ alone makes, with warning 862.
 A member whose name is a macro by the end of the header
 (<tt>#define si_pid _sifields._kill.si_pid</tt>, which follows the structure of
 <tt>siginfo_t</tt> in the C library) is the member which the structure declares: the
@@ -1569,6 +1573,8 @@ A typedef of one (<tt>typedef char8_t unit_t;</tt>) is a subtype of
 Its values have no sign, as in C++, whether a <tt>char</tt> has one or not:
 <tt>const int HIGH = (char8_t) 200;</tt> is 200, and <tt>const char8_t TOP = 200;</tt> is
 <tt>interfaces.c.char'Val (200)</tt>.
+The character <tt>u8'\xE9'</tt> within a value is 233 where the interface is read as C++20
+or C23 (<tt>-std=c++20</tt>, <tt>-std=c23</tt>), and -23 otherwise, as in C++17.
 <tt>Interfaces.C.wchar_t</tt> and <tt>char16_t</tt> are wide characters of Ada, of which
 there are 65,536, whatever the size of a <tt>wchar_t</tt> of C: a constant of either type
 beyond them (<tt>L'\x1F600'</tt>) is left out with warning 861, and the same character as a
@@ -1920,6 +1926,8 @@ A typedef may name an enumeration ahead of its definition, as GNU C allows
 (<tt>typedef enum shade shade;  enum shade { DARK, LIGHT };</tt>), and as C++ and C23 do where
 the enumeration is declared with its underlying type first
 (<tt>enum grade : short;</tt>).
+In C the enumeration may be one which a later structure declares
+(<tt>typedef enum kind kind_t;  struct holds { enum kind { A, B } which; };</tt>).
 The typedef is of the enumeration, and is bound as one which follows the definition is.
 </p>
 
