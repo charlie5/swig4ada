@@ -882,7 +882,11 @@ imported: <tt>SIZE_OF_POINT : aliased constant interfaces.c.unsigned_long;</tt>.
 It is of the type which C gives the expression, and is no static constant of Ada.
 The operand may be an expression, with brackets or without (<tt>#define ROWS (sizeof (table) /
 sizeof (table [0]))</tt>, <tt>sizeof buffer</tt>, <tt>sizeof *rows [0]</tt>, <tt>sizeof "abc"</tt>): the size of a variable,
-of an element of an array, of a number and of a text is worked out.
+of an element of an array, of a number, of a text and of what a function returns
+(<tt>sizeof (ratio (2))</tt>) is worked out.
+The size of an expression which holds something whose type the tool does not know
+(<tt>sizeof (first + 1)</tt> of a variable <tt>first</tt>) is not: a constant of the header
+with such a value has it from the wrapper, and a <tt>#define</tt> is left out with a warning.
 Such a macro is left out with a warning where it names the class by a name which is known
 within a scope alone (<tt>sizeof (Deep)</tt>, written within the namespace of
 <tt>Deep</tt>), or the class is declared and not defined.
@@ -1023,7 +1027,7 @@ The byte of C++17, <tt>std::byte</tt>, is <tt>interfaces.C.unsigned_char</tt>: C
 as an enumeration of no literal, whose values are those of that number, and Ada has the
 number. A member of it, an array of them and a pointer to one are those of an
 <tt>unsigned_char</tt>.
-The type of the null pointer, <tt>std::nullptr_t</tt>, is an address
+The type of the null pointer, <tt>std::nullptr_t</tt> or <tt>decltype (nullptr)</tt>, is an address
 (<tt>swig.void_ptr</tt>): C++ is given <tt>nullptr</tt> whatever address is passed, as the
 type has no other value.
 A name which is written from the outermost scope (<tt>::std::size_t</tt>,
@@ -1397,8 +1401,9 @@ is aligned so (<tt>for vec4'Alignment use 16;</tt>), and an object of it which A
 declares is aligned as C expects.
 An alias of C++ states an alignment likewise (<tt>using loose = long __attribute__
 ((aligned (1)));</tt>), and the alignment may be an expression, which the tool works out
-(<tt>aligned (sizeof (short))</tt>, or a constant).
-Where it is not worked out (<tt>aligned (__alignof__ (short))</tt>) a warning says so, and
+(<tt>aligned (sizeof (short))</tt>, <tt>aligned (alignof (short))</tt>, or a constant).
+Where it is not worked out (<tt>aligned (__alignof__ (short))</tt>, or the alignment of a
+structure) a warning says so, and
 a class with a member of that type is one which C++ alone makes.
 A structure whose typedef name states an alignment (<tt>typedef struct { char c; int i; }
 T __attribute__ ((aligned (16)));</tt>) is one which C alone makes.
@@ -1633,6 +1638,11 @@ Ada of the type is declared so.
 So it does where the structure holds a pointer to a function which takes that one, or
 returns it (<tt>typedef void (*Outer) (Inner, int);</tt>, where <tt>Inner</tt> is
 <tt>void (*) (Ref)</tt> and <tt>Part</tt> has a member of the type <tt>Outer</tt>).
+An enumeration which a class declares, in the profile of a pointer to a function of which the
+class has a member (<tt>struct Op { enum status { off, on };  typedef status (*perform_t) (Op
+*);  perform_t perform; };</tt>), is named through a limited view of the package of the class
+too (<tt>return shapes.Op.status</tt>), which needs a compiler of Ada 2012. A unit which calls
+through the pointer names the package of the class in a <tt>with</tt> clause of its own.
 A member of such a structure which points to the typedef (<tt>Ref *list;</tt>) is a
 <tt>system.Address</tt>, as a pointer to the pointer of the structure is.
 So is a parameter or a result of such a profile which points to the typedef, or is a
@@ -2213,6 +2223,9 @@ smaller than the class, and C++ would write beyond it.
 Each of its constructors is a function, <tt>new_Item</tt>, which has C++ make the object
 and returns the pointer to it, and <tt>delete</tt> frees it; a structure of C is given
 storage of its size by <tt>new_Item</tt> likewise.
+A class whose <tt>operator new</tt> is deleted or private has no <tt>new_Item</tt>, as C++
+does not make one so; where its layout is known it has its <tt>construct</tt>, which makes
+the object in the storage which Ada declares.
 Each of its public members is reached by a function of its name, which takes the pointer
 to the object and returns a pointer to the member, to read and to write
 (<tt>Guarded.held (the_Guarded).all</tt>); a member which is an array or a bit-field has
@@ -2265,6 +2278,10 @@ holds (three addresses for a <tt>std::vector</tt> or a <tt>std::list</tt>, ten f
 <tt>std::deque</tt>, six for a set or a map, seven for one which is hashed), so it is
 storage of that size (<tt>items_storage</tt>, <tt>items_storage_2</tt>,
 <tt>items_storage_3</tt>), and its class is one which C++ constructs.
+So are the small values of the library (two addresses for a <tt>std::error_code</tt>, a
+<tt>std::error_condition</tt> or a <tt>std::string_view</tt>, one for a
+<tt>std::type_index</tt>), and an atomic number (<tt>std::atomic&lt;unsigned&gt;</tt>,
+<tt>std::atomic_int</tt>), which takes the room of its number.
 A pointer or a reference to a type which is not known is storage of one address.
 A member which is a <tt>std::array</tt> is no storage: it is bound as the array which it is
 laid out as (see <a href="#Ada_stl">The C++ standard library</a>).
@@ -2446,9 +2463,13 @@ A function whose return type follows an arrow
 it, whatever the type is.
 The type which <tt>decltype</tt> gives of a name is the one which that is declared with, be it
 a pointer, an array, a function or a reference; that of an element, of a member and of what a
-pointer points to (<tt>decltype (*first)</tt>) is worked out too.
-A variable which is <tt>auto</tt>, with one value in braces (<tt>auto size {5};</tt>), has the
-type of the value.
+pointer points to (<tt>decltype (*first)</tt>) is worked out too, and so is that of a call
+(<tt>decltype (ratio (1))</tt>, <tt>decltype (number.twice ().half ())</tt>) and of a comma.
+A variable which is <tt>auto</tt> has the type of its value, with one value in braces
+(<tt>auto size {5};</tt>) or a call (<tt>auto half = ratio (2);</tt>).
+Where the function which is called has overloads which take as many arguments and return
+another type, the type is not worked out, and what is declared with it is left out with a
+warning.
 </p>
 
 <p>

@@ -166,3 +166,15 @@ Checked by `runtime/parser_forms_7`, and the forms of C by `c_library`.
 ### What it changes of the headers which were read before
 
 Of the 3,392 headers of the sweep 57 have another output, and none is worse: 56 with a class which is derived from an exception of the standard library, which is one that C++ constructs now, and `boost/flyweight/detail/recursive_lw_mutex.hpp`, a class of which had a place for an empty base. Their wrappers and specs were compiled, as each tool writes them: 2,320 errors of the wrappers are 2,306 (most are of names which the compiler, reading another branch of a header, has not), and the one spec which is refused is so with both.
+
+## 25. The type of a call
+
+2026-12-20. The operand of a `decltype`, of an `auto` with one value, and of the `sizeof` which the module asks for, may be a call, a comma or an object which is made where it is named. Each was not deduced: warning 344 or 346, and what was declared with it was left out.
+
+- **A call has the type which the function returns** (`inline auto n = ratio (2);`, `decltype (number.twice ().half ())`, `sizeof (a_letter ())`): of a function, of a member function, static or not, its own or of a base class, and through a pointer to a function. A reference is kept by `decltype` and by `auto &`, and taken off by `auto`; a number which is returned as constant has no qualifier. (`swig4ada_take_a_call`, `swig4ada_take_a_result`.)
+- **Which of several overloads C++ chooses is not worked out.** Each which takes so many arguments, with those which have a default and with an ellipsis, must return the same type, or nothing is said and the declaration is left out as it was. Of two member functions with the same parameters, a constant object calls the constant one, and any other object the other.
+- **A comma has the type of its right operand** (`decltype (a, ratio (1))`), where no `<` leaves open what a comma is (`swig4ada_after_the_commas`).
+- **An object which is made where it is named** (`auto p = Num {21};`, `decltype (Point {3}.q)`) is of that class. `sizeof (Point ())` is refused, as C++ takes `Point ()` for the type of a function there.
+- A function whose result is `auto`, a template which is called with no arguments of its own, and an operator which a class defines are not deduced, as before.
+
+Checked by `runtime/parser_forms_8`, each of whose names is used as the type which G++ gives it, and by 37 forms of it whose types were held against the `decltype` of G++.
