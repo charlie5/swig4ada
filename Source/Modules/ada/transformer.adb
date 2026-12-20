@@ -1680,6 +1680,9 @@ is
                                     --  two is bound as an integer type: each literal of such a one is a constant, which can
                                     --  overload nothing ('enum class Char { c, s }' and 'enum class CharSet { c = conv ('c'),
                                     --  ... }', of abseil. Until 2026-12-20 both kept their names, and the spec did not compile).
+                                    --  So is a literal which has the value of one ahead of it in its enumeration, and is bound as
+                                    --  a constant ('enum class Flags { ..., Last, LARGEST = Last };', the name by which LLVM ends
+                                    --  each of its enumerations of bits), whatever its enumeration and the other are.
                                     --
                                     is
                                        the_Name  : constant unbounded_String := ada_Utility.to_ada_Identifier (the_Literal.Name);
@@ -1697,17 +1700,24 @@ is
                                        end has_a_Package_of_the_Name;
 
 
+                                       becomes_a_Constant : constant Boolean
+                                         :=         the_c_Type.is_open_Enum
+                                            or else the_literal_value_Map_of_literal_Name.contains (the_Literal.Value);
+
                                        function is_a_Constant_or_hides_one (Name : in unbounded_String) return Boolean
                                        --
                                        --  Whether the name is that of a literal of an enumeration of the package, where one of
-                                       --  the two is a constant.
+                                       --  the two is a constant. (A literal which has the value of another is a variable of the
+                                       --  package by now, and the variables of the interface are not made yet.)
                                        --
-                                       is (for some each_Type of the_declaration_Package.Types
-                                           =>          each_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
-                                              and then (        the_c_Type.is_open_Enum
-                                                        or else ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).is_Open)
-                                              and then (for some each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).Literals
-                                                        => to_Lower (to_String (each_Literal.Name)) = to_Lower (to_String (Name))));
+                                       is (        (for some each_Type of the_declaration_Package.Types
+                                                    =>          each_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+                                                       and then (        becomes_a_Constant
+                                                                 or else ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).is_Open)
+                                                       and then (for some each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).Literals
+                                                                 => to_Lower (to_String (each_Literal.Name)) = to_Lower (to_String (Name))))
+                                           or else (for some each_Variable of the_declaration_Package.Variables
+                                                    => to_Lower (to_String (each_Variable.Name)) = to_Lower (to_String (Name))));
 
                                        function is_Taken (Name : in unbounded_String) return Boolean
                                        is (        the_Names.contains (to_Lower (to_String (Name)))
@@ -2266,6 +2276,18 @@ is
 
                                           the_Component.Name := the_Component.Name & "_" & ada.Strings.fixed.Trim (Positive'Image (Suffix), ada.Strings.Left);
                                        end;
+                                    end if;
+
+                                    --  A member 'standard' hides what the types of the members are named from where another member
+                                    --  hides their package ('int standard;  unsigned interfaces;'). (Until 2026-12-20 such a spec
+                                    --  did not compile.)
+                                    --
+                                    if         to_Lower (the_Component.Name) = "standard"
+                                      and then (for some Other of the_c_Components
+                                                =>          to_Lower (Other.Name) /= "standard"
+                                                   and then the_ada_Record.declaration_Package.hides_a_Package (to_String (Other.Name)))
+                                    then
+                                       the_Component.Name := "the_" & the_Component.Name;
                                     end if;
 
                                     tell_apart_from_the_Components_so_far (the_Component);

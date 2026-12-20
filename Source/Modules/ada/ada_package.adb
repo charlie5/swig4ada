@@ -475,8 +475,10 @@ is
    is
       lowcase_Name    : constant String           := to_Lower (Name);
       lowcase_Type    : constant unbounded_String := Text_before_first_Dot (to_unbounded_String (to_Lower (to_String (the_type.declaration_package.qualified_Name))));
-      name_type_Clash : constant Boolean          := lowcase_Name = lowcase_Type;
-   begin
+      name_type_Clash : constant Boolean          :=          lowcase_Name  = lowcase_Type
+                                                     and then lowcase_Name /= "standard";     -- No type is named by that package, which is that of a
+   begin                                                                                      -- number: a parameter 'standard' hides none. (Until
+                                                                                              -- 2026-12-20 its own type was written with that prefix.)
 --        log ("'type_name_needs_Standard_prefix' - name: '" & lowcase_Name & "'     type: '" & lowcase_Type & "'");
 
       if name_type_Clash then
