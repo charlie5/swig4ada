@@ -145,6 +145,11 @@ is
    --- Evaluation
    --
 
+   utf_8_is_Unsigned : Boolean := False;
+   --
+   -- Whether a character of UTF-8 ('u8'\xE9'') is of a type with no sign, as it is of C++20 ('char8_t') and of C23. Until then
+   -- it is a 'char'. The module says so, of the standard which the interface is read as.
+
    function Value_of (the_Expression : in String;
                       known_Values   : in value_Maps.Map;
                       Scope          : in String      := "";

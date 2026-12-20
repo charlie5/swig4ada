@@ -1341,7 +1341,9 @@ is
          end of_UTF_8;
 
       begin
-         if    next_is ("u8'") then   Place := Place + 2;   the_Type := a_char;                -- Its prefix says its type.
+         if    next_is ("u8'") then   Place := Place + 2;                                      -- Its prefix says its type.
+                                      the_Type := (if utf_8_is_Unsigned then an_unsigned_char
+                                                                        else a_char);
          elsif next_is ("L'")  then   Place := Place + 1;   the_Type := an_int;                is_Wide := True;     -- A 'wchar_t'.
          elsif next_is ("u'")  then   Place := Place + 1;   the_Type := an_unsigned_short;     is_Wide := True;
          elsif next_is ("U'")  then   Place := Place + 1;   the_Type := an_unsigned_int;       is_Wide := True;

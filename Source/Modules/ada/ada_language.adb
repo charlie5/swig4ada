@@ -487,7 +487,12 @@ is
 
             elsif the_Command in "-std=c++20" | "-std=c++23"     -- Which the core reads too, and marks.
             then
-               Self.is_of_Cpp_20 := True;
+               Self.is_of_Cpp_20               := True;
+               c_Expressions.utf_8_is_Unsigned := True;
+
+            elsif the_Command = "-std=c23"
+            then
+               c_Expressions.utf_8_is_Unsigned := True;
 
             elsif the_Command = "-platform-macros"
             then
