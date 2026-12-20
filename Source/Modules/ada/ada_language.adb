@@ -5942,11 +5942,16 @@ is
    --  of the wrapper is written for it. It is written from the declaration in the parent, so that it takes and returns
    --  what Ada inherits, and the transformer gives the package a copy of the function of the parent which imports it.
    --
-   --  - A function which is public is called by the name of its class, as any other virtual function is.
-   --  - One which is not can be reached by a virtual call alone, of the function of the parent. So is one of a class
+   --  - One which is private can be reached by a virtual call alone, of the function of the parent. So can one of a class
    --    which is not public, one whose call C++ would find ambiguous, and one which is pure, as it has no definition to
-   --    name. (A type of Ada which overrides such a function, and calls that of its parent, calls itself with no end.
-   --    C++ refuses that call of a private function.)
+   --    name.
+   --  - One which the interface file ignores is reached so too, as the wrapper is to name nothing which is ignored: it
+   --    may be so because the library does not export it. (It was named for an hour on 2026-12-20, and a program which
+   --    had ignored such a function no longer linked.)
+   --  - Any other is called by the name of its class, as a virtual function which is bound is.
+   --
+   --  A type of Ada which overrides one that is reached by the virtual call, and which calls that of its parent, calls
+   --  itself with no end. C++ refuses that call of a private function.
    --
    --  A function which no package comes to import is taken out of the wrapper again ('top').
    --
@@ -5990,8 +5995,9 @@ is
          the_Function : constant Node_Pointer := Node_Pointer (doh_Copy (DOH_Pointer (the_Primitive)));
          its_Name     : constant String       := plain (Attribute (the_Child, "name"));
          is_Named     : constant Boolean      :=          is_Shown
-                                                 and then Attribute (the_Child, "access")  = "public"
-                                                 and then Attribute (the_Child, "value")  /= "0"
+                                                 and then Attribute (the_Child, "feature:ignore")  = ""
+                                                 and then Attribute (the_Child, "access")          = "public"
+                                                 and then Attribute (the_Child, "value")          /= "0"
                                                  and then why_not_Callable (Self, the_Child) = "";
          its_Class    : constant Node_Pointer := (if is_Named then the_Class
                                                               else parent_Node (the_Primitive));     -- By which it is called.
