@@ -1845,7 +1845,8 @@ Public data members are components of the record.
 Protected members are bound too, and private data members are present as components so
 that the record has its right size.
 A private member function is not bound: where it is virtual its place among the virtual
-functions is kept, and a call of the function which it overrides dispatches to it.
+functions is kept, and a call of the function which it overrides reaches it, whether or not
+the call dispatches.
 A static member function is a function of the package with no <tt>Self</tt>, and a
 static member variable is a variable of the package.
 A protected static function is bound as a public one is, each of its forms where it is
@@ -2587,6 +2588,14 @@ does not show SWIG, SWIG takes the class for an abstract one (it says so with it
 is none, and the class is then declared as any other is, with the function.
 A function which overrides one that a base class declares private has the place of that
 one; it is a function of the class-wide type, which C++ dispatches.
+A class may override a function of its base class by one which its package does not show, as
+it is private or as the interface file ignores it. The type inherits the function of the base
+by its name, and a call of it calls the one of the class: the package overrides it in its
+private part.
+(<tt>%ignore</tt> of a function of a class ignores that of each class below it too.)
+A type of Ada may override it in turn, and may call that of its parent where the interface
+file ignores it. Where it is private it must not, as C++ has no such call: the call would
+reach the function of Ada again, without end.
 A virtual function which returns, by value, a class that C++ constructs
 (<tt>virtual Status Put (...)</tt>), or which takes a plain structure by value, cannot be
 called through the table of virtual functions from Ada, as C++ takes its arguments

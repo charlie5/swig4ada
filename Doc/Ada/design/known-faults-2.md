@@ -6,9 +6,10 @@ These were reported on 2026-12-17 by the session which works on the front end, s
 
 Each input is a header `m.h`, beside an interface file of the lines `%module m`, `%{`, `#include "m.h"`, `%}` and `%include "m.h"`, run as `swig4ada -ada [-c++] -outdir out -o out/m_wrap.c m.i` (`m_wrap.cxx` with `-c++`). The wrapper is compiled with `gcc -c -I.` (`g++ -std=c++17 -fno-access-control` for C++), and each spec with `gcc -c -gnatc -gnat2022`.
 
-## A call which reaches the function of the base class
+## Functions which override and are not shown
 
-- **An override which is private, or which the interface file ignores, is not declared in the package of its class** (`struct X1 { virtual int peek (); };  struct X2 : X1 { private: int peek (); };`). A dispatching call of `peek` reaches it. A call of the `peek` which the type `X2.Item` inherits, with no dispatching, reaches that of `X1`, with nothing said, as the function of the wrapper names its class (so that an override of Ada can call that of its parent). C++ refuses `x2.peek ()` of the first, and calls that of the class for the second. (Found on 2026-12-20.)
+- **A type of Ada which overrides a function that its C++ class declares private, and which calls that of its parent, calls itself without end** (`struct X1 { virtual int peek (); };  struct X2 : X1 { private: int peek (); };`, and a type derived from `X2.Item` whose `peek` calls `X2.peek (X2.Item (Self.all)'Access)`). A private function is reached by the virtual call alone, which finds the function of Ada again. So it is with the definition of a pure function which is private, or which the interface file ignores, and with a function of a class which is not public. C++ refuses that call of a private function; of one which is ignored, and which defines no pure one, the call is right. (Since 2026-12-20, when a call of such a function from Ada came to reach it at all: `virtual-functions-3.md`.)
+- **An override which the interface file ignores is called by the wrapper all the same**, where it overrides a function which is bound. One which a library declares and does not export, and which was ignored for that, is then a symbol which the program does not find as it is linked. Ignoring the function of the base class too leaves both out. No library which has been bound has one.
 
 ## 1. Wrappers which do not compile
 
