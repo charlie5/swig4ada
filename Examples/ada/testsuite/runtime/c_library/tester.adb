@@ -3021,5 +3021,14 @@ begin
       check (c_library.Binding.kw_per_thread.all = 6,                "a variable of which each thread has its own is reached by a function");
    end Bit_fields_and_Arrays_which_are_reached;
 
+   what_the_Wrapper_begins_with :
+   declare
+      the_Name : interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("a.tar.gz");
+   begin
+      check (c_library.Binding.last_place_of (the_Name, Character'Pos ('.')) = 5,
+                                                                     "'%begin' is ahead of the headers which the wrapper includes");
+      interfaces.C.Strings.free (the_Name);
+   end what_the_Wrapper_begins_with;
+
    finish;
 end Tester;

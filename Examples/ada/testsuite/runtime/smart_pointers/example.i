@@ -11,6 +11,9 @@ int Engine::alive = 0;
 %rename (assign_int)  Amount::operator=;
 %rename (same)        Amount::operator==;
 
+%ignore Pilot::skipped;
+%ignore WatchedPtr::hidden;
+
 %include "example.h"
 
 %extend Amount { %template (assign_double) operator =<double>;  %template (same_int) operator ==<int>; }

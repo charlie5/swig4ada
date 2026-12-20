@@ -7,6 +7,12 @@ with
      smart_pointers.PricePtr,
      smart_pointers.Gauge,
      smart_pointers.GaugePtr,
+     smart_pointers.Pilot,
+     smart_pointers.PilotPtr,
+     smart_pointers.CrewmanPtr,
+     smart_pointers.WatchedPtr,
+     smart_pointers.LoggedPtr,
+     smart_pointers.Crewman,
 
      swig,
 
@@ -126,6 +132,37 @@ begin
 
       GaugePtr.destruct (the_Pointer);
    end a_variable_which_the_interface_Adds;
+
+   a_smart_Pointer_to_a_Class_with_virtual_Functions :
+   declare
+      the_Pilot   : aliased Pilot     .Item := Pilot     .Item (Pilot.construct (40));
+      the_Pointer : aliased PilotPtr  .Item := PilotPtr  .construct (the_Pilot'unchecked_Access);
+      the_Crewman : aliased CrewmanPtr.Item := CrewmanPtr.construct (the_Pilot'unchecked_Access);
+      the_Watched : aliased WatchedPtr.Item := WatchedPtr.Item (WatchedPtr.construct (the_Pilot'unchecked_Access));
+      the_Logged  : aliased LoggedPtr .Item := LoggedPtr .Item (LoggedPtr .construct (the_Pilot'unchecked_Access));
+   begin
+      --  Until 2026-12-20 the type of 'PilotPtr' was tagged, as each function of 'Pilot' which is not bound was given
+      --  a place among its virtual functions, of which it has none; 'rank' of 'CrewmanPtr' was abstract; and the places
+      --  of 'WatchedPtr' were three more than C++ has, so that each function which 'LoggedPtr' adds was another.
+      --
+      check (PilotPtr.Item'Size / 8 = size_of_pilot_ptr,              "a smart pointer to a class with virtual functions has no table");
+      check (PilotPtr.marked (the_Pointer) = 7,                       "its own function is called");
+      check (PilotPtr.flown  (the_Pointer) = 40,                      "and a virtual one through it");
+      check (PilotPtr.rank   (the_Pointer, 3) = 120,                  "as is one which overrides");
+      check (PilotPtr.pay    (the_Pointer) = 100,                     "and one which is inherited");
+      check (PilotPtr.the_Flown (the_Pointer) = 3,                    "and one whose name is that of another but for the case, under a name of its own");
+      check (Pilot.flown     (the_Pilot'Access) = 40,                 "the class itself has its places");
+
+      check (CrewmanPtr.rank (the_Crewman, 2) = 80,                   "a pure function is called through the pointer");
+
+      check (WatchedPtr.watches (the_Watched'Access) = 10,                   "a smart pointer with virtual functions of its own has their places");
+      check (WatchedPtr.watched (the_Watched'Access) = 12,                   "that of one after a function which is ignored among them");
+      check (WatchedPtr.flown   (the_Watched'Access) = 40,                   "and calls those of its class");
+
+      check (LoggedPtr.watched (the_Logged'Access) = 13,                     "a class which is derived from it overrides one");
+      check (LoggedPtr.logged  (the_Logged'Access) = 14,                     "and each which it adds has the place after those of the smart pointer");
+      check (LoggedPtr.closed  (the_Logged'Access) = 15,                     "as has the last");
+   end a_smart_Pointer_to_a_Class_with_virtual_Functions;
 
    finish;
 end Tester;

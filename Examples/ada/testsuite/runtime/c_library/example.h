@@ -2592,3 +2592,8 @@ static void br_fill  (struct br_reached *r)   { static const char *text = "text"
                                                 r->high = -6;   r->tiny = 9;   r->shade = BR_LIGHT;   r->state = BR_ON;   r->texts = &text; }
 static int  br_bits  (const struct br_reached *r)   { return (int) r->low + 10 * r->high + 1000 * r->tiny + 100000 * (int) r->shade + 1000000 * (int) r->state; }
 static int  br_count (const struct br_reached *r)   { return r->counts [0] + 10 * r->counts [3]; }
+
+
+/* 'memrchr' is declared by <string.h> only where '_GNU_SOURCE' is defined ahead of it, as the '%begin' of the interface file does. */
+
+static int last_place_of (const char *text, int c)   { const char *found = (const char *) memrchr (text, c, strlen (text));   return found ? (int) (found - text) : -1; }

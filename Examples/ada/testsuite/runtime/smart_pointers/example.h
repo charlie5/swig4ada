@@ -1,5 +1,7 @@
 /* A class which is used through a smart pointer. */
 
+#include <memory>
+
 class Engine {
 public:
   int power;
@@ -73,3 +75,69 @@ public:
   Gauge  held;
   Gauge* operator-> ()   { return &held; }
 };
+
+
+/* A class with virtual functions, some of which the tool does not bind, or Ada cannot tell apart, or are private, and smart
+   pointers to it. A function of the class which a smart pointer points to is no virtual function of the smart pointer, and
+   has no place there: one with no virtual function of its own has no table, and the places of one which has are its own
+   alone. A pure function is called through the pointer as any other is. */
+
+class Crewman {
+public:
+  virtual ~Crewman () {}
+  virtual int rank (int by) = 0;
+  virtual int pay  ()                                { return 100; }
+};
+
+class Pilot : public Crewman {
+public:
+  int hours;
+  Pilot (int h) : hours (h) {}
+  virtual std::unique_ptr<Pilot> clone () const      { return std::unique_ptr<Pilot> (new Pilot (hours)); }    /* Of a type which is not shown. */
+  virtual int rank (int by)                          { return hours * by; }
+  virtual int skipped ()                             { return 1; }                                             /* Which the interface file ignores. */
+  virtual int flown ()                               { return hours; }
+  virtual int Flown ()                               { return 3; }                                             /* Which Ada cannot tell from 'flown'. */
+private:
+  virtual int secret ()                              { return 2; }
+};
+
+class PilotPtr {                                                                                               /* With no table. */
+public:
+  PilotPtr (Pilot* p) : mark (7), pilot (p) {}
+  Pilot* operator-> ()                               { return pilot; }
+  int    marked ()                                   { return mark; }
+private:
+  unsigned char mark;
+  Pilot*        pilot;
+};
+
+class CrewmanPtr {
+public:
+  CrewmanPtr (Crewman* c) : crewman (c) {}
+  Crewman* operator-> ()                             { return crewman; }
+private:
+  Crewman* crewman;
+};
+
+class WatchedPtr {                                                                                             /* With a table of its own. */
+public:
+  WatchedPtr (Pilot* p) : pilot (p) {}
+  virtual ~WatchedPtr () {}
+  Pilot* operator-> ()                               { return pilot; }
+  virtual int watches ()                             { return 10; }
+  virtual int hidden  ()                             { return 11; }                                            /* Which the interface file ignores. */
+  virtual int watched ()                             { return 12; }
+private:
+  Pilot* pilot;
+};
+
+class LoggedPtr : public WatchedPtr {                                                                          /* Whose places follow those. */
+public:
+  LoggedPtr (Pilot* p) : WatchedPtr (p) {}
+  virtual int watched ()                             { return 13; }
+  virtual int logged  ()                             { return 14; }
+  virtual int closed  ()                             { return 15; }
+};
+
+inline int size_of_pilot_ptr ()                      { return (int) sizeof (PilotPtr); }

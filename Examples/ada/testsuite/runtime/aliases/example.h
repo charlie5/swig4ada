@@ -2,6 +2,7 @@
 #define EXAMPLE_H
 
 #include "templates.h"
+#include "unseen.h"
 
 
 /* What a function takes and returns. */
@@ -138,6 +139,32 @@ namespace far
   template <class T> struct Box { double d; };
   inline int look_far (Crate<int> *it)                           { return it->held + 2; }     /* And not 'far::Box<int>'. */
 }
+
+/* An alias in a namespace of a type of which the interface is shown nothing, and whose name is of that namespace: the wrapper, which is
+   outside it, can name the alias alone. */
+
+namespace plane
+{
+  using   Leaf  = within::Node;
+  typedef Leaf    Twig;
+  using   Elder = Other;
+  using   Roost = within::Node *;
+
+  inline Leaf *a_leaf    (int n)                                 { static Leaf leaf (0);  leaf.v = n;  return &leaf; }
+  inline Twig *a_twig    ()                                      { return a_leaf (4); }
+  inline int   see_leaf  (const Leaf &it)                        { return it.v; }
+  inline int   see_twig  (const Twig &it, int by = 2)            { return it.v * by; }
+  inline int   see_elder (const Elder *it, const Elder &other)   { return it == &other; }
+  inline int   see_roost (const Roost &it)                       { return it->v + 1; }
+  inline int   move_leaf (Leaf &&it)                             { return it.v + 5; }
+
+  struct Tree { static int see (const Leaf &it) { return it.v + 7; }  int grow (const Leaf &it) { return it.v + 8; } };
+
+  namespace below { inline int see_there (const Leaf &it)        { return it.v + 6; } }
+}
+
+inline int see_outside (const plane::Leaf &it)                   { return it.v + 9; }
+
 
 inline int marked  (plane::Marked<Point> *it)                    { return plane::see (it) + 1; }
 inline int shifted (plane::Shifted<2> *it)                       { return it->get (); }

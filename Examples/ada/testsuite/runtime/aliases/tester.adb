@@ -24,6 +24,7 @@ with
      aliases.Pair_int_at,
      aliases.Pair_marked,
      aliases.Parcel,
+     aliases.Pointers,
      aliases.Shape_int,
      aliases.Square,
      aliases.Stack_2,
@@ -31,6 +32,7 @@ with
      aliases.Store,
      aliases.Sum_2_3,
      aliases.Sum_none,
+     aliases.Tree,
      alias_Functions,
      interfaces.C,
      Checks;
@@ -202,6 +204,21 @@ begin
       check (Chest_int.both (the_Chest) = 405   and chest (the_Chest'unchecked_Access) = 405,                  "a '%template' which names an alias makes the instance that it stands for");
       check (Box_int.extra (Box) = 14,                                                                         "and a '%extend' is of it");
    end what_a_Directive_names;
+
+
+   an_Alias_of_what_is_not_Shown :
+   declare
+      the_Leaf : constant aliases.Pointers.Leaf_Pointer := a_leaf (4);
+   begin
+      --  The wrapper named the type as the namespace has it, 'within::Node', and did not compile until 2026-12-20.
+      --
+      check (see_leaf    (the_Leaf) = 4,                                                                       "an alias in a namespace of a type which is not shown is named by the wrapper");
+      check (see_twig    (a_twig) = 8     and see_twig (a_twig, 3) = 12,                                       "as is a typedef of one");
+      check (move_leaf   (the_Leaf) = 9,                                                                       "by a reference to what may be moved");
+      check (see_there   (the_Leaf) = 10,                                                                      "in a namespace within it");
+      check (see_outside (the_Leaf) = 13,                                                                      "and outside it");
+      check (aliases.Tree.see (the_Leaf) = 11,                                                                 "in a static function of a class");
+   end an_Alias_of_what_is_not_Shown;
 
 
    finish;

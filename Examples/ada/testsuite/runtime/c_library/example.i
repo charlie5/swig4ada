@@ -102,3 +102,9 @@ long long sunk_by (int16_t n = -2, int64_t far = -5000000000LL, intptr_t before 
 %constant struct keeper*  NO_KEEPER    = ((void*) 0);
 %constant void*           LAST_OF_THEM = (void*) -1;
 %constant const char*     LATE_NAME    = a_late_name;
+
+// The text of '%begin' is the first of the wrapper, wherever the interface file has it.
+
+%begin %{
+#define _GNU_SOURCE 1      /* Which the headers of the system must see, those which the wrapper itself includes among them. */
+%}
