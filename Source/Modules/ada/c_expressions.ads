@@ -87,6 +87,7 @@ is
          Real          : C.long_double := 0.0;                 -- Where it is a real type, each of which this holds exactly.
          is_Ordering   : Boolean       := False;               -- The result of '<=>', which may only be compared.
          is_an_Address : Boolean       := False;               -- That of a cast to a pointer, of which no operator is worked out.
+         is_Untyped    : Boolean       := False;               -- Something of it is not known, so 'its_Type' may not be that of C.
       end record;
 
    function is_Integer (the_Value : in a_Value) return Boolean is (the_Value.its_Type in an_integer_Type);

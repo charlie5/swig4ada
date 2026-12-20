@@ -560,6 +560,19 @@ is
       Nothing : constant a_Value := to_Value (Zero, an_int);     -- The value of what is not evaluated.
 
 
+      function Untyped (the_Value : in a_Value;   is_So : in Boolean := True) return a_Value
+      --
+      --  The value, whose type is not known to be the one which it has here, where 'is_So'.
+      --
+      is
+      begin
+         return Result : a_Value := the_Value
+         do
+            Result.is_Untyped := is_So;
+         end return;
+      end Untyped;
+
+
       is_Strict : constant Boolean := Value_of_Name /= null;
       --
       --  Whether an operand which is not evaluated must be of a type which is known, as the type of the whole expression
@@ -578,7 +591,7 @@ is
             raise Constraint_Error with "'" & Text & "': " & Why & ".";
          end if;
 
-         return Nothing;
+         return Untyped (Nothing);
       end refused;
 
 
@@ -811,8 +824,8 @@ is
 
       function cast (the_Value : in a_Value;   To : in a_type_Meaning) return a_Value
       --
-      --  A cast to a type of which no more is known leaves the value as it is. Where the value of a pointer is sought, that
-      --  type may be one ('(handle_t) -1'), and the value is taken to be an address.
+      --  A cast to a type of which no more is known leaves the value as it is, and says that its type is not that. Where
+      --  the value of a pointer is sought, that type may be one ('(handle_t) -1'), and the value is taken to be an address.
       --
       is
       begin
@@ -822,10 +835,10 @@ is
 
          elsif To.Kind /= a_known_Type
          then
-            return (if of_a_Pointer then as_an_Address (the_Value) else the_Value);
+            return Untyped (if of_a_Pointer then as_an_Address (the_Value) else the_Value);
          end if;
 
-         return converted (the_Value, To.its_Type);
+         return Untyped (converted (the_Value, To.its_Type), is_So => False);
 
       exception
          when Constraint_Error =>
@@ -883,6 +896,14 @@ is
       is
          is_a_Comparison : constant Boolean := Operator in "<" | ">" | "<=" | ">=" | "==" | "!=";
       begin
+         if Left.is_Untyped or else Right.is_Untyped
+         then   -- What is not known may be of a class of C++, whose operators give what they like. A truth value of C is an 'int'.
+            return Untyped (applied (Operator, Untyped (Left,  is_So => False),
+                                               Untyped (Right, is_So => False)),
+                            is_So =>        is_Cpp
+                                    or else not (is_a_Comparison or else Operator in "&&" | "||"));
+         end if;
+
          --  The three way comparison of C++20 ('4 <=> 2') is an ordering, of which -1, 0 and 1 stand for less, equal and
          --  greater, and which C++ allows only to be compared ('(4 <=> 2) > 0', which is so 1 > 0).
          --
@@ -945,7 +966,7 @@ is
                                                       Whole         => to_Integer (if is_Less then -1 elsif is_Equal then 0 else 1),
                                                       Real          => 0.0,
                                                       is_Ordering   => True,
-                                                      is_an_Address => False);
+                                                      others        => False);
                   elsif Operator = "<"   then return as_Truth (is_Less);
                   elsif Operator = "<="  then return as_Truth (is_Less or else is_Equal);
                   elsif Operator = ">"   then return as_Truth (not is_Less and then not is_Equal);
@@ -993,7 +1014,7 @@ is
                raise;
             end if;
 
-            return Nothing;
+            return Untyped (Nothing);
       end applied;
 
 
@@ -1483,7 +1504,8 @@ is
       function Size_of return a_Value
       --
       --  'sizeof', of a type in brackets or of an operand, whose type it is the size of: a 'size_t'. The operand is
-      --  not evaluated.
+      --  not evaluated. One whose type is not known is refused. (Until 2026-12-20 what is not known was taken for an 'int',
+      --  so that 'sizeof (a_pointer + 1)' and 'sizeof (Point (p))' were 4, with nothing said.)
       --
       is
          function Size_of_Operand return a_Value
@@ -1493,6 +1515,11 @@ is
             Quiet       := Quiet + 1;
             the_Operand := Unary;
             Quiet       := Quiet - 1;
+
+            if the_Operand.is_Untyped
+            then
+               return refused ("the type of an operand of 'sizeof' is not known", an_unsigned_long);
+            end if;
 
             return to_Value (long_long_Integer (Bytes (the_Operand.its_Type)), an_unsigned_long);
          end Size_of_Operand;
@@ -1735,6 +1762,42 @@ is
       end Size_of;
 
 
+      function Alignment_of return a_Value
+      --
+      --  'alignof', of a number of C or of a pointer, each of which is aligned to its size where an address is of eight
+      --  bytes: a 'size_t'. That of any other type is refused, as its size does not say it. (Until 2026-12-20 each was:
+      --  'char pad [alignof (double)]' had a length which is not known.)
+      --
+      is
+         is_Open  : constant Boolean  := next_Character = '(';     -- Which passes over the blanks ahead of the bracket.
+         Open     : constant Positive := Place;
+         Close    : constant Natural  := (if is_Open   then closing_Bracket (Open, '(', ')') else 0);
+         the_Type : constant String   := (if Close = 0 then "" else ada.Strings.fixed.Trim (Text (Open + 1 .. Close - 1), Both));
+      begin
+         if Close = 0
+         then
+            fail ("'alignof' has no type");
+         end if;
+
+         Place := Close + 1;
+
+         if         system.Address'Size = 64
+           and then the_Type /= ""
+         then
+            if the_Type (the_Type'Last) = '*'
+            then
+               return to_Value (long_long_Integer (system.Address'Size / system.storage_Unit), an_unsigned_long);
+
+            elsif Meaning_of (the_Type).Kind = a_known_Type
+            then
+               return to_Value (long_long_Integer (Bytes (Meaning_of (the_Type).its_Type)), an_unsigned_long);
+            end if;
+         end if;
+
+         return refused ("the alignment of '" & the_Type & "' is not known", an_unsigned_long);
+      end Alignment_of;
+
+
       function Named return a_Value
       --
       --  What begins with a name: a known value, 'true' or 'false', 'sizeof', or a cast which is named
@@ -1836,6 +1899,10 @@ is
             elsif the_Name = "sizeof"
             then
                return Size_of;
+
+            elsif the_Name in "alignof" | "_Alignof"
+            then
+               return Alignment_of;
 
             elsif the_Name in "static_cast" | "reinterpret_cast" | "const_cast" | "dynamic_cast"
             then
@@ -1976,7 +2043,7 @@ is
             if        the_Name = ""
               or else not (is_name_Start (the_Name (the_Name'First)) or else the_Name (the_Name'First) = ':')
               or else not (for all Each of the_Name => is_name_Character (Each) or else Each in ' ' | ':')
-              or else the_Name in "true" | "false" | "sizeof"
+              or else the_Name in "true" | "false" | "sizeof" | "alignof" | "_Alignof"
               or else is_Known (the_Name)
             then
                return False;
@@ -2029,7 +2096,8 @@ is
 
                      elsif Operator = '!'
                      then
-                        return as_Truth (is_Zero (the_Operand));
+                        return Untyped (as_Truth (is_Zero (the_Operand)),
+                                        is_So => is_Cpp and then the_Operand.is_Untyped);     -- As 'applied' has it.
 
                      elsif is_Real (the_Operand)
                      then
@@ -2038,17 +2106,19 @@ is
                            return refused ("'~' is of an integer");
                         end if;
 
-                        return to_Value ((if Operator = '-' then -the_Operand.Real else the_Operand.Real), the_Operand.its_Type);
+                        return Untyped (to_Value ((if Operator = '-' then -the_Operand.Real else the_Operand.Real), the_Operand.its_Type),
+                                        the_Operand.is_Untyped);
                      end if;
 
                      declare
                         the_Type  : constant a_standard_Type  := promoted (the_Operand.its_Type);
                         the_Whole : constant discrete.Integer := wrapped (the_Operand.Whole, the_Type);
                      begin
-                        return to_Value ((if    Operator = '-' then -the_Whole
-                                          elsif Operator = '~' then not the_Whole
-                                          else                      the_Whole),
-                                         the_Type);
+                        return Untyped (to_Value ((if    Operator = '-' then -the_Whole
+                                                   elsif Operator = '~' then not the_Whole
+                                                   else                      the_Whole),
+                                                  the_Type),
+                                        the_Operand.is_Untyped);
                      end;
                   end;
                end;
@@ -2253,11 +2323,12 @@ is
                return refused ("no operator is worked out of an address");
             end if;
 
-            return converted ((if is_True then the_Yes else the_No),
-                              (if         is_Cpp
-                                 and then the_Yes.its_Type = the_No.its_Type
-                               then the_Yes.its_Type
-                               else common_Type (the_Yes.its_Type, the_No.its_Type)));
+            return Untyped (converted ((if is_True then the_Yes else the_No),
+                                       (if         is_Cpp
+                                          and then the_Yes.its_Type = the_No.its_Type
+                                        then the_Yes.its_Type
+                                        else common_Type (the_Yes.its_Type, the_No.its_Type))),
+                            the_Yes.is_Untyped or else the_No.is_Untyped);
          end;
       end Conditional;
 
