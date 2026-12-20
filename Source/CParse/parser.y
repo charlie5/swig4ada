@@ -1433,19 +1433,36 @@ static Node *swig4ada_enumerations_of(Node *kept, Symtab *outer) {
   Node *first = 0;
   Node *last = 0;
   Node *c = firstChild(kept);
+  List *declared = Getattr(kept, "unnamed_nested:members");
   while (c) {
     Node *next = nextSibling(c);
+    Node *given = 0;
     if (swig4ada_hands_on(kept, outer, c)) {
       removeNode(c);
       Delattr(c, "sym:name");      /* It is entered again, in the scope of the outer class, where a member of its type seeks it. */
       Delattr(c, "sym:symtab");
+      given = c;
+    } else if (cparse_cplusplus && Len(declared) && Equal(nodeType(c), "class") && Getattr(c, "name")) {
+      /* Those of a class with a name, which is met by the core no more than the one which holds it is ('now_Cell_tone'). */
+      String *member = Getitem(declared, 0);
+      List *named = NewList();
+      String *both = NewStringf("%.*s_%s|", (int) (strchr(Char(member), '|') - Char(member)), Char(member), Getattr(c, "name"));
+      Append(named, both);
+      Setattr(c, "unnamed_nested:members", named);
+      given = swig4ada_enumerations_of(c, outer);
+      Delattr(c, "unnamed_nested:members");
+      Delete(both);
+      Delete(named);
+    }
+    if (given) {
       if (last) {
-	set_nextSibling(last, c);
-	set_previousSibling(c, last);
+	set_nextSibling(last, given);
+	set_previousSibling(given, last);
       } else {
-	first = c;
+	first = given;
       }
-      last = c;
+      for (last = given; nextSibling(last); last = nextSibling(last))
+	;
     }
     c = next;
   }

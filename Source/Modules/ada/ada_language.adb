@@ -303,7 +303,9 @@ is
    function  holds_what_is_not_Assigned          (the_Class : in Node_Pointer;       Depth    : in Positive := 1)  return Boolean;
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
-   procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String);
+   procedure bind_unnamed_nested_Classes         (Self : access Item;   the_Class : in Node_Pointer;   is_Hidden  : in Boolean;
+                                                                                                       outer_Name : in String;
+                                                                                                       cpp_Name   : in String);
    procedure note_what_is_said_of_its_Layout     (the_Class : in Node_Pointer;   the_c_Class : in c_Type.view);
    function  has_a_reference_Member              (the_Class : in Node_Pointer) return Boolean;
 
@@ -332,7 +334,8 @@ is
       return "::" & the_Name;
    end from_the_global_Scope;
    function  member_Variable                     (Self : access Item;   the_Node  : in Node_Pointer;   the_Name   : in String;
-                                                                         in_Scope  : in Node_Pointer := null) return c_Variable.view;
+                                                                         in_Scope  : in Node_Pointer     := null;
+                                                                         as_Type   : in SwigType_Pointer := null) return c_Variable.view;
 
    procedure register_Mirror (Self : access Item;   proxy_Name              : in unbounded_String;
                                                     the_c_Type              : in c_Type.view;
@@ -4918,7 +4921,8 @@ is
 
 
    function member_Variable (Self : access Item;   the_Node : in Node_Pointer;   the_Name : in String;
-                                                   in_Scope : in Node_Pointer := null) return c_Variable.view
+                                                   in_Scope : in Node_Pointer     := null;
+                                                   as_Type  : in SwigType_Pointer := null) return c_Variable.view
    --
    --  Makes a member variable from the node of its declaration, for a member which the core does not hand on. Its type
    --  is as it is written, which the core has not qualified, so the core is asked what the name is in the scope of the
@@ -4933,12 +4937,15 @@ is
    --  of 'First', with no warning, and the members of a structure with no name likewise, which the layout check of
    --  the wrapper then refused.)
    --
+   --  'as_Type' is its type, less its declarator, where that is not the one which is written ('bind_unnamed_nested_Classes').
+   --
    is
       use swigg.Utility;
       use type C.int;
       use type SwigType_Pointer;
 
-      the_swig_Type :          SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (get_Attribute (the_Node, "type"))));
+      the_swig_Type :          SwigType_Pointer := SwigType_Pointer (doh_Copy (if as_Type /= null then DOH_Pointer (as_Type)
+                                                                                                  else DOH_Pointer (get_Attribute (the_Node, "type"))));
       bit_Field     : constant String           := Attribute (the_Node, "bitfield");
       new_Variable  :          c_Variable.view;
 
@@ -5103,7 +5110,9 @@ is
 
 
 
-   procedure bind_unnamed_nested_Classes (Self : access Item;   the_Class : in Node_Pointer;   outer_Name : in String;   cpp_Name : in String)
+   procedure bind_unnamed_nested_Classes (Self : access Item;   the_Class : in Node_Pointer;   is_Hidden  : in Boolean;     -- Whether the class is not public.
+                                                                                               outer_Name : in String;
+                                                                                               cpp_Name   : in String)
    --
    --  A nested class or union with no name ('union { long l; double d; } val;') is left out by the core, in C++, and its
    --  members with it. The parser keeps each on the node of the outer class, with the names of the members which are
@@ -5118,8 +5127,197 @@ is
    --
    --  This is called before the outer class is made the current class, so that the new class is declared beside it.
    --
+   --  A class of C++ which such a class declares, and which has a name ('struct { struct Inner { int i; } in; } now;'), is
+   --  met by the core no more than the class is. It is bound here likewise, ahead of the members which are of it, and is
+   --  named after both ('<outer>_now_Inner'). (Until 2026-12-20 it was a type which is not known, so that C++ alone made the
+   --  outer class.) One which is more than its member variables (it has a base class, a virtual function, a constructor or
+   --  a destructor) is a type which is not known still.
+   --
    is
       use type C.int;
+
+      procedure bind (the_Node : in Node_Pointer;   within_Hidden : in Boolean;                -- Whether it is within a class which is not public.
+                                                    the_Name      : in String;
+                                                    the_cpp_Name  : in String;                 -- By which C++ names the class, or "" where it does not.
+                                                    in_Class      : in Node_Pointer);          -- In whose scope the types of its members are sought.
+
+
+      function is_made_of_its_Members (the_Named : in Node_Pointer) return Boolean
+      --
+      --  Whether a class with a name is no more than the variables which it declares.
+      --
+      is
+         the_Child : Node_Pointer := first_Child (the_Named);
+      begin
+         if get_Attribute (the_Named, "baselist") /= null
+         then
+            return False;
+         end if;
+
+         while the_Child /= null
+         loop
+            if        Attribute (the_Child, "nodeType") in "constructor" | "destructor" | "using" | "template"
+              or else ada.Strings.fixed.Index (Attribute (the_Child, "storage"), "virtual") /= 0
+            then
+               return False;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         return True;
+      end is_made_of_its_Members;
+
+
+      procedure bind_those_with_a_Name (within : in Node_Pointer;   is_Hidden : in Boolean;
+                                                                    its_Name  : in String;
+                                                                    cpp_Name  : in String)
+      is
+         the_Child : Node_Pointer := first_Child (within);
+      begin
+         if not Self.in_cpp_Mode     -- C has each of them beside the outer class.
+         then
+            return;
+         end if;
+
+         while the_Child /= null
+         loop
+            if         Attribute (the_Child, "nodeType")    = "class"
+              and then Attribute (the_Child, "name")       /= ""
+              and then Attribute (the_Child, "templatetype") = ""
+              and then is_made_of_its_Members (the_Child)
+            then
+               bind (the_Child,
+                     within_Hidden => is_Hidden,
+                     the_Name      => its_Name & "_" & Attribute (the_Child, "name"),
+                     the_cpp_Name  => (if cpp_Name = "" then "" else cpp_Name & "::" & Attribute (the_Child, "name")),
+                     in_Class      => the_Child);
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+      end bind_those_with_a_Name;
+
+
+      function Type_of (the_Member : in Node_Pointer;   of_Class : in Node_Pointer) return SwigType_Pointer
+      --
+      --  The type of a member, less its declarator, where it is of a class with a name which is bound here, by the name which
+      --  that is known by, and null where it is not.
+      --
+      is
+         its_Type : doh_Item := doh_Copy (doh_Item (get_Attribute (the_Member, "type")));
+         Found    : Node_Pointer;
+      begin
+         if        not Self.in_cpp_Mode
+           or else get_Attribute (of_Class, "symtab") = null
+         then
+            return null;
+         end if;
+
+         swigg.Utility.strip_all_Qualifiers (its_Type);     -- Of which its keyword is one.
+
+         if SwigType_issimple (SwigType_Pointer (its_Type)) = 0
+         then
+            return null;
+         end if;
+
+         Found := Swig_symbol_clookup (const_String (its_Type), Symtab_Pointer (get_Attribute (of_Class, "symtab")));
+
+         return (if         Found /= null
+                   and then Attribute (Found, "nodeType")       = "class"
+                   and then Attribute (Found, "name")          /= ""
+                   and then Attribute (Found, "ada:type_name") /= "" then SwigType_Pointer (to_Doh (Attribute (Found, "ada:type_name")))
+                                                                     else null);
+      end Type_of;
+
+
+      procedure bind (the_Node : in Node_Pointer;   within_Hidden : in Boolean;
+                                                    the_Name      : in String;
+                                                    the_cpp_Name  : in String;
+                                                    in_Class      : in Node_Pointer)
+      is
+         is_not_Public : constant Boolean := within_Hidden or else Attribute (the_Node, "access") in "private" | "protected";
+         new_c_Class   :          c_Type.view;
+         the_Child     :          Node_Pointer := first_Child (the_Node);
+      begin
+         if Self.name_Map_of_c_type.contains (+the_Name)
+         then
+            return;
+         end if;
+
+         bind_those_with_a_Name      (      the_Node, is_not_Public, the_Name, the_cpp_Name);
+         bind_unnamed_nested_Classes (Self, the_Node, is_not_Public, the_Name, the_cpp_Name);     -- Those within it.
+
+         new_c_Class := c_Type.new_c_Class (Namespace => Self.current_c_Namespace,
+                                            Name      => +the_Name);
+         Self.register (new_c_Class,
+                        doh_SwigType (to_Doh (the_Name)));
+
+         if Attribute (the_Node, "kind") = "union"
+         then
+            new_c_Class.is_Union;
+         end if;
+
+         note_what_is_said_of_its_Layout (the_Node, new_c_Class);
+         new_c_Class.nameSpace.models_cpp_class_Type (new_c_Class);
+
+         if         Self.in_cpp_Mode
+           and then the_cpp_Name /= ""
+         then
+            new_c_Class.cpp_Name_is (+from_the_global_Scope (the_cpp_Name));
+
+            if not is_not_Public     -- Else the wrapper file cannot say it.
+            then
+               new_c_Class.layout_Name_is (+the_cpp_Name);
+            end if;
+         end if;
+
+         set_Attribute (doh_Node (the_Node), "ada:type_name", the_Name);     -- By which a member of it may point to it.
+
+         --  Its members, with those of the classes with no name which are nested in it, in the order of their
+         --  declarations. (Until 2026-12-17 the latter came after the member variables, whatever their places:
+         --  'struct { union { char c; int i; } u; short s; } inner;' had 's' ahead of 'u'.)
+         --
+         Self.c_class_Stack.append (new_c_Class);
+
+         while the_Child /= null
+         loop
+            if         Attribute (the_Child, "nodeType") = "cdecl"
+              and then Attribute (the_Child, "name")    /= ""
+              and then is_held_by_an_Object (the_Child)
+              and then (        get_Attribute (the_Child, "decl") = null
+                        or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
+            then
+               --  From which the names of its length are sought. (Until 2026-12-20 they were sought from where the
+               --  outer class is declared, so 'union { unsigned char bytes [size_]; };', whose length is a constant
+               --  of the outer class, had a length which is not known, as Boost's 'error_category' did.)
+               --
+               Self.seeking_Node := the_Child;
+
+               declare
+                  the_Member : constant c_Variable.view := member_Variable (Self, the_Child, Attribute (the_Child, "name"),
+                                                                           in_Scope => in_Class,
+                                                                           as_Type  => Type_of (the_Child, of_Class => the_Node));
+               begin
+                  Self.seeking_Node := null;
+
+                  if Attribute (the_Child, "bitfield") = ""
+                  then
+                     the_Member.member_Name := +Attribute (the_Child, "name");
+                  end if;
+
+                  add_hidden_Members (Self, before => the_Child, of_Class => the_Node);     -- Those which come before it.
+                  new_c_Class.add_Component (the_Member);
+               end;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         add_hidden_Members (Self, before => null, of_Class => the_Node);
+         Self.c_class_Stack.delete_Last;
+      end bind;
+
    begin
       if get_Attribute (the_Class, "unnamed_nested") = null
       then
@@ -5137,86 +5335,17 @@ is
                first_Member : constant String       := (if DohLen (the_Declared) > 0 then +DohGetitem (the_Declared, 0) else "");
                member_Name  : constant String       := (if first_Member = "" then ""
                                                         else first_Member (first_Member'First .. ada.Strings.fixed.Index (first_Member, "|") - 1));
-               the_Name     : constant String       := (if member_Name = "" then outer_Name & "_anonymous_" & unnamed_Number (the_Node, i)
-                                                                            else outer_Name & "_" & member_Name);
-               the_cpp_Name : constant String       := (if member_Name = "" or else cpp_Name = "" then ""
-                                                        else "decltype (" & cpp_Name & "::" & member_Name & ")");
-               new_c_Class  :          c_Type.view;
-               the_Child    :          Node_Pointer := first_Child (the_Node);
             begin
-               if not Self.name_Map_of_c_type.contains (+the_Name)
-               then
-                  bind_unnamed_nested_Classes (Self, the_Node, the_Name, the_cpp_Name);     -- Those within it.
-
-                  new_c_Class := c_Type.new_c_Class (Namespace => Self.current_c_Namespace,
-                                                     Name      => +the_Name);
-                  Self.register (new_c_Class,
-                                 doh_SwigType (to_Doh (the_Name)));
-
-                  if Attribute (the_Node, "kind") = "union"
-                  then
-                     new_c_Class.is_Union;
-                  end if;
-
-                  note_what_is_said_of_its_Layout (the_Node, new_c_Class);
-                  new_c_Class.nameSpace.models_cpp_class_Type (new_c_Class);
-
-                  if         Self.in_cpp_Mode
-                    and then the_cpp_Name /= ""
-                    and then first_Member (first_Member'Last) = '|'     -- The member is of the class itself, not a pointer to it or an array of it.
-                  then
-                     new_c_Class.cpp_Name_is (+from_the_global_Scope (the_cpp_Name));
-
-                     if Attribute (the_Node, "access") not in "private" | "protected"     -- Else the wrapper file cannot say it.
-                     then
-                        new_c_Class.layout_Name_is (+the_cpp_Name);
-                     end if;
-                  end if;
-
-                  --  Its members, with those of the classes with no name which are nested in it, in the order of their
-                  --  declarations. (Until 2026-12-17 the latter came after the member variables, whatever their places:
-                  --  'struct { union { char c; int i; } u; short s; } inner;' had 's' ahead of 'u'.)
-                  --
-                  Self.c_class_Stack.append (new_c_Class);
-
-                  while the_Child /= null
-                  loop
-                     if         Attribute (the_Child, "nodeType") = "cdecl"
-                       and then Attribute (the_Child, "name")    /= ""
-                       and then is_held_by_an_Object (the_Child)
-                       and then (        get_Attribute (the_Child, "decl") = null
-                                 or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
-                     then
-                        --  From which the names of its length are sought. (Until 2026-12-20 they were sought from where the
-                        --  outer class is declared, so 'union { unsigned char bytes [size_]; };', whose length is a constant
-                        --  of the outer class, had a length which is not known, as Boost's 'error_category' did.)
-                        --
-                        Self.seeking_Node := the_Child;
-
-                        declare
-                           the_Member : constant c_Variable.view := member_Variable (Self, the_Child, Attribute (the_Child, "name"),
-                                                                                    in_Scope => the_Class);
-                        begin
-                           Self.seeking_Node := null;
-
-                           if Attribute (the_Child, "bitfield") = ""
-                           then
-                              the_Member.member_Name := +Attribute (the_Child, "name");
-                           end if;
-
-                           add_hidden_Members (Self, before => the_Child, of_Class => the_Node);     -- Those which come before it.
-                           new_c_Class.add_Component (the_Member);
-                        end;
-                     end if;
-
-                     the_Child := next_Sibling (the_Child);
-                  end loop;
-
-                  add_hidden_Members (Self, before => null, of_Class => the_Node);
-                  Self.c_class_Stack.delete_Last;
-
-                  set_Attribute (doh_Node (the_Node), "ada:type_name", the_Name);
-               end if;
+               bind (the_Node,
+                     within_Hidden => is_Hidden,
+                     the_Name      => (if member_Name = "" then outer_Name & "_anonymous_" & unnamed_Number (the_Node, i)
+                                                           else outer_Name & "_" & member_Name),
+                     the_cpp_Name  => (if         member_Name /= ""
+                                         and then cpp_Name    /= ""
+                                         and then first_Member (first_Member'Last) = '|'     -- The member is of the class itself, not a pointer to it or
+                                       then "decltype (" & cpp_Name & "::" & member_Name & ")"              -- an array of it.
+                                       else ""),
+                     in_Class      => the_Class);
             end;
          end loop;
       end;

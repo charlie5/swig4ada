@@ -786,6 +786,7 @@ begin
    note_whether_it_is_a_plain_Structure;
 
    bind_unnamed_nested_Classes (Self, the_Node,
+                                is_Hidden  => Attribute (the_Node, "access") in "private" | "protected",
                                 outer_Name => class_Name,
                                 cpp_Name   => (if Self.in_cpp_Mode then +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Node, "name"))))
                                                                    else ""));     -- C has no name for the type of a member.

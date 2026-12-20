@@ -312,11 +312,17 @@ begin
                         the_Bar   : constant Natural := ada.Strings.fixed.Index (the_Entry, "|");
                         the_Name  : constant String  := the_Entry (the_Entry'First .. the_Bar - 1);
                         the_Decl  : constant String  := the_Entry (the_Bar + 1 .. the_Entry'Last);
+
+                        --  By which the wrapper checks its place and reaches it: that of a public member alone, as of any other.
+                        --  (Until 2026-12-20 a class of C++ which C++ alone makes had a function for one which is private.)
+                        --
+                        its_wrapper_Name : constant unbounded_String
+                          := +(if Attribute (the_Member.the_Node, "access") in "private" | "protected" then "" else the_Name);
                      begin
                         if the_Decl = ""
                         then
                            new_Variable := c_Variable.new_c_Variable (+the_Name, Self.name_Map_of_c_type.Element (+the_type_Name));
-                           new_Variable.member_Name := +the_Name;
+                           new_Variable.member_Name := its_wrapper_Name;
                            Self.current_c_Class.add_Component (new_Variable);
 
                         elsif      the_Decl = "p."
@@ -324,7 +330,7 @@ begin
                         then
                            new_Variable := c_Variable.new_c_Variable (+the_Name, Self.name_Map_of_c_type.Element (+(the_type_Name & "*")));
                            new_Variable.is_class_Pointer := True;
-                           new_Variable.member_Name      := +the_Name;
+                           new_Variable.member_Name      := its_wrapper_Name;
                            Self.current_c_Class.add_Component (new_Variable);
 
                         elsif      the_Decl'Length > 2
@@ -334,7 +340,7 @@ begin
                         then
                            new_Variable := c_Variable.new_c_Variable (+the_Name, Self.name_Map_of_c_type.Element (+(the_type_Name & "[]")));
                            Self.add_array_Bounds_to (new_Variable, doh_SwigType (to_Doh (the_Decl & the_type_Name)));
-                           new_Variable.member_Name := +the_Name;
+                           new_Variable.member_Name := its_wrapper_Name;
                            Self.current_c_Class.add_Component (new_Variable);
                         else
                            warn (Layout, "Unable to bind the member '" & the_Name & "' of class '" & Self.current_c_Class.Name
