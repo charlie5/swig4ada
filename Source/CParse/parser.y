@@ -383,11 +383,13 @@ static void swig4ada_number_member(Node *member) {
 }
 
 /* swig4ada: notes a bit-field with no name on its class: it takes part in the layout of that, so its line, width and type are noted
-   for a language module which lays the class out itself, and the number of its place among the members. */
+   for a language module which lays the class out itself, and the number of its place among the members. In C++ the name of an
+   enumeration stands for it with no keyword, which the core's own search for a name does not read. */
 static void swig4ada_note_bits(const String *width, const SwigType *type, int line, int place) {
   if (currentOuterClass) {
     List *fields = Getattr(currentOuterClass, "anonymous_bitfields");
-    String *field = NewStringf("%d|%s|%s|%d", line, width, type, place);
+    int keyword = (cparse_cplusplus && Strncmp(type, "enum ", 5) == 0 && Char(type)[5] != '$') ? 5 : 0;
+    String *field = NewStringf("%d|%s|%s|%d", line, width, Char(type) + keyword, place);
     if (!fields) {
       fields = NewList();
       Setattr(currentOuterClass, "anonymous_bitfields", fields);
@@ -7131,6 +7133,9 @@ c_enum_decl :  storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened 
 		 Setattr(n,"decl",$declarator.type);
 		 Setattr(n,"parms",$declarator.parms);
 		 Setattr(n,"unnamed",unnamed);
+		 /* swig4ada: what follows the first declarator, which upstream drops ('enum kind { A, B } is_a : 2;' took an int). */
+		 if ($initializer.bitfield) Setattr(n, "bitfield", $initializer.bitfield);
+		 $c_decl_tail = swig4ada_less_unnamed_bits($c_decl_tail, ty, 0);
 
                  if (unnamedinstance) {
 		   SwigType *cty = NewString("enum ");

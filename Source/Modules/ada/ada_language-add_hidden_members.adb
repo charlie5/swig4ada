@@ -266,9 +266,16 @@ begin
       is
          when Bits =>
             declare
+               --  Its type is as it is written, so it is sought from within the class, which may declare it ('enum colour { red,
+               --  green } first : 3, : 2;'). (Until 2026-12-20 it was sought by its name alone, and the class lost its layout.)
+               --
+               Written      : constant SwigType_Pointer := SwigType_Pointer (to_Doh (to_String (the_Member.the_Type)));
                new_Variable : constant c_Variable.view
                  := c_Variable.new_c_Variable (+("anonymous_bits_" & ada.Strings.fixed.Trim (Natural'Image (the_Member.Index), ada.Strings.Left)),
-                                               Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (the_Member.the_Type)))));
+                                               Self.demand_c_Type_for
+                                                 (doh_swigType (if   get_Attribute (the_Class, "symtab") = null
+                                                                then Written
+                                                                else Swig_symbol_type_qualify (Written, Symtab_Pointer (get_Attribute (the_Class, "symtab"))))));
             begin
                new_Variable.is_anonymous_Bits := True;
                add_bit_Width_to (Self, new_Variable, to_String (the_Member.Width));
