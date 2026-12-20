@@ -3705,7 +3705,7 @@ int Dispatcher::abstractClassTest(Node *n) {
   /* check for non public operator new */
   if (GetFlag(n, "feature:notabstract"))
     return 0;
-  if (Getattr(n, "allocate:nonew"))
+  if (Getattr(n, "allocate:nonew") && !protected_and_private_members_mode)	/* swig4ada: Ada constructs an object in its place, which asks no 'operator new'. */
     return 1;
 
   // A class cannot be instantiated if one of its bases has a private destructor

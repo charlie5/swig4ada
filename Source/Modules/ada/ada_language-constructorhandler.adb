@@ -397,6 +397,106 @@ begin
 
 
 
+      function is_made_by_New return Boolean
+      --
+      --  Whether 'new' makes an object of the class, so that 'new_Item' may be bound for one which C++ alone makes. The
+      --  'operator new' which C++ finds is that of the class, or else that of a base class; one which is deleted or not
+      --  public, or which takes more than the size (that which places an object, and hides the global one), makes none.
+      --  Every other object is constructed where it is, for which C++ asks no 'operator new'.
+      --
+      --  (Until 2026-12-20 this was not asked, and the wrapper of a class whose base deletes the operator, as V8's
+      --  'TracedReference' does, did not compile.)
+      --
+      is
+         type a_Finding is (None, Open, Closed);
+
+
+         function takes_the_Size_alone (the_Operator : in Node_Pointer) return Boolean
+         is
+            the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Operator, "parms"));
+            the_Next  : constant Node_Pointer := (if the_First = null then null else next_Sibling (the_First));
+         begin
+            return          the_First /= null
+                   and then (        the_Next = null
+                             or else Attribute (the_Next, "value") /= "");
+         end takes_the_Size_alone;
+
+
+         function found_in (the_Class : in Node_Pointer;   Depth : in Positive) return a_Finding
+         --
+         --  A base is sought by its name, as the core leaves out one which is an instance that no '%template' names: its
+         --  template then tells of it.
+         --
+         is
+            use type C.int;
+            use type DOH_Pointer;
+
+            the_Child : Node_Pointer := first_Child (the_Class);
+            Result    : a_Finding    := None;
+         begin
+            while the_Child /= null
+            loop
+               if Attribute (the_Child, "name") = "operator new"
+               then
+                  if         Attribute (the_Child, "access") not in "private" | "protected"
+                    and then Attribute (the_Child, "value")  /= "delete"
+                    and then takes_the_Size_alone (the_Child)
+                  then
+                     return Open;
+                  end if;
+
+                  Result := Closed;
+               end if;
+
+               the_Child := next_Sibling (the_Child);
+            end loop;
+
+            if        Result /= None     -- That of the class hides those of its bases.
+              or else Depth   > 32
+            then
+               return Result;
+            end if;
+
+            for Each of the_base_Lists
+            loop
+               declare
+                  the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+               begin
+                  if the_Bases /= null
+                  then
+                     for i in 0 .. DohLen (the_Bases) - 1
+                     loop
+                        declare
+                           the_Base : constant Node_Pointer := class_Node_of (SwigType_Pointer (DohGetitem (the_Bases, i)),
+                                                                              Symtab_Pointer (get_Attribute (the_Class, "sym:symtab")));
+                        begin
+                           case (if the_Base = null then None else found_in (the_Base, Depth + 1))
+                           is
+                              when None   =>   null;
+                              when Closed =>   return Closed;
+                              when Open   =>
+                                 if Each /= "baselist"     -- A member of a base which is not inherited publicly is not public.
+                                 then
+                                    return Closed;
+                                 end if;
+
+                                 Result := Open;
+                           end case;
+                        end;
+                     end loop;
+                  end if;
+               end;
+            end loop;
+
+            return Result;
+         end found_in;
+
+      begin
+         return found_in (Self.getCurrentClass, Depth => 1) /= Closed;
+      end is_made_by_New;
+
+
+
       procedure add_to_the_Model
       --
       --  Makes the 'construct' function of the C model.
@@ -430,7 +530,10 @@ begin
             the_Constructor.construction_Code       := ignored_Code;
             the_Constructor.construction_is_Added   := extend_Function /= "";
             the_Constructor.construction_Function   := extend_Function;
-            the_Constructor.construction_Class      := Self.current_lStr;
+            the_Constructor.construction_Class      := (if         extend_Function = ""     -- What '%extend' adds makes its object itself.
+                                                          and then not is_made_by_New
+                                                        then +""
+                                                        else Self.current_lStr);
          end;
       end add_to_the_Model;
 

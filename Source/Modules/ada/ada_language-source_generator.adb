@@ -4269,6 +4269,31 @@ is
                                                                                       and then the_Package.models_a_virtual_cpp_Class
                                                                                       and then not the_Subprogram.is_Constructor)
                                                                               or else uses_a_limited_View;
+
+                     function next_twin_Name return unbounded_String
+                     --
+                     --  The name of the twin by which this overload is imported, the next of 'make_v1', 'make_v2' and so on which
+                     --  nothing else of the package has. (Until 2026-12-20 nothing was asked, so the spec of a header which declares
+                     --  'make_v2' beside three functions 'make', as Boost.Asio does 'make_address_v4' beside 'make_address', did not
+                     --  compile where the two were of one profile.)
+                     --
+                     is
+                     begin
+                        loop
+                           the_Name.used_Count := the_Name.used_Count + 1;
+
+                           declare
+                              Candidate : constant String := to_String (the_Subprogram.Name) & "_v" & Image (the_Name.used_Count);
+                           begin
+                              if         not is_the_Name_of_another (Candidate)
+                                and then not name_Owners.contains (+to_Lower (Candidate))     -- A variable.
+                              then
+                                 return +Candidate;
+                              end if;
+                           end;
+                        end loop;
+                     end next_twin_Name;
+
                   begin
                      if         the_Subprogram.access_Mode /= ada_subProgram.private_Access
                        and not (         the_Subprogram.is_Destructor
@@ -4276,8 +4301,7 @@ is
                      then
                         if is_overloaded
                         then
-                           the_name.used_Count  := the_name.used_Count + 1;
-                           unique_function_Name := the_Subprogram.Name & "_v" & Image (the_Name.used_Count);
+                           unique_function_Name := next_twin_Name;
                         else
                            unique_function_Name := the_Subprogram.Name;
                         end if;
