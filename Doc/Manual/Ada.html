@@ -503,10 +503,13 @@ An underscore where Ada allows none, at the start or the end of a name or after 
 is given an <tt>a</tt> beside it: <tt>_lead</tt> is <tt>a_lead</tt>, zlib's
 <tt>deflateInit_</tt> is <tt>deflateInit_a</tt>, and FLAC's <tt>FLAC__int32</tt> is
 <tt>FLAC_a_int32</tt>.
-A virtual function keeps its name; one which Ada cannot then tell from another of its class
-is left out, with a warning, and its place among the virtual functions is kept.
-A class which defines such a function has that place for it: the function is one of the
-class-wide type there, which C++ dispatches.
+So is the later of two virtual functions of one class whose names differ so
+(<tt>virtual int pitch ();</tt> and <tt>virtual int Pitch ();</tt> are <tt>pitch</tt> and
+<tt>the_Pitch</tt>), and a function which overrides it has that name in each class below.
+Two virtual functions of one class which have the same name, and which Ada cannot tell
+apart (one is constant and the other is not, or they take a <tt>bool</tt> and an
+<tt>unsigned char</tt>), share it: the later is left out, with a warning, and its place among
+the virtual functions is kept.
 A function of the class-wide type which has the name of a virtual function that its class
 inherits, but for its case, and the same parameters, is prefixed (<tt>the_Peek</tt>, beside
 the <tt>peek</tt> of a base class): Ada could not tell a call of one from a call of the

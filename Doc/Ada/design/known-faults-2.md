@@ -8,7 +8,7 @@ Each input is a header `m.h`, beside an interface file of the lines `%module m`,
 
 ## A call which reaches the function of the base class
 
-- **An override of a virtual function which follows, in its class, one of its name but for the case and of another result** (`struct Odd { int Peek ();  virtual void peek (); };  struct Odd2 : Odd { void peek (); };`) is bound as `the_peek`, which is no primitive, as `follows_one_of_its_Name` of the handler compares the parameters and not the results. `the_peek` of `Odd2` and a dispatching call of `peek` are right. A call of the `peek` which the type `Odd2.Item` inherits, with no dispatching, calls that of `Odd`. (Found on 2026-12-20.)
+- **An override which is private, or which the interface file ignores, is not declared in the package of its class** (`struct X1 { virtual int peek (); };  struct X2 : X1 { private: int peek (); };`). A dispatching call of `peek` reaches it. A call of the `peek` which the type `X2.Item` inherits, with no dispatching, reaches that of `X1`, with nothing said, as the function of the wrapper names its class (so that an override of Ada can call that of its parent). C++ refuses `x2.peek ()` of the first, and calls that of the class for the second. (Found on 2026-12-20.)
 
 ## 1. Wrappers which do not compile
 
