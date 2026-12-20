@@ -1581,6 +1581,60 @@ is
 
 
 
+   procedure reach_that_of_the_Thread (Self : access Item;   Named    : in unbounded_String;
+                                                             cpp_Name : in String;
+                                                             the_Type : in SwigType_Pointer)
+   --
+   --  A variable or a static member of which each thread has its own ('thread_local int depth;') has no one address, so
+   --  Ada cannot import it: a program which read one by its name did not link ('TLS definition ... mismatches non-TLS
+   --  reference'). It is bound as a function of its name, which returns a pointer to that of the thread which calls it,
+   --  to read and to write ('shapes.Binding.depth.all'): the pointer to the first element, where it is an array, and to what
+   --  it names, where it is a reference. The pointer is good for as long as that thread is, and a task of Ada is a thread.
+   --
+   --  (Until 2026-12-20 it was left out, with warning 861, and until 2026-11-29 it was imported as any other variable is.)
+   --
+   is
+      use type C.int;
+
+      to_Type    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (if is_a_Reference (the_Type) then SwigType_typedef_resolve_all (the_Type)
+                                                                                                                       else the_Type)));
+      Unused     :          SwigType_Pointer with Unreferenced;
+      the_Symbol : constant unbounded_String := wrapper_Symbol (Self, "ada_thread_" & cpp_Name);
+      in_Class   : constant Boolean          := Self.is_wrapping_Class /= 0;
+   begin
+      if    SwigType_isReference        (to_Type) /= 0 then   Unused := SwigType_del_reference        (to_Type);
+      elsif SwigType_isrvalue_reference (to_Type) /= 0 then   Unused := SwigType_del_rvalue_reference (to_Type);
+      elsif SwigType_isArray            (to_Type) /= 0 then   Unused := SwigType_pop_arrays           (to_Type);
+      end if;
+
+      Unused := SwigType_add_pointer (to_Type);
+
+      declare
+         the_Function : constant c_Function.view := c_Function.new_c_Function (Named, Self.demand_c_Type_for (doh_swigType (to_Type)));
+      begin
+         print_to (DOH_Pointer (Self.f_Ada),   (if Self.in_cpp_Mode then "extern ""C"" " else "")
+                                             & "void * " & to_String (the_Symbol) & " (void)"                     & NL
+                                             & "{"                                                                & NL
+                                             & "  return " & (if Self.in_cpp_Mode then address_in_the_Wrapper (cpp_Name)
+                                                                                  else "(void *) &" & cpp_Name) & ";" & NL
+                                             & "}"                                                                & NL & NL);
+
+         the_Function.link_Symbol   := the_Symbol;
+         the_Function.is_in_Wrapper := True;
+         the_Function.is_Static     := True;
+
+         if in_Class
+         then
+            Self.current_c_Class.nameSpace.add (the_Function.all'Access);
+         else
+            Self.current_Module.C.new_c_Functions   .append (the_Function);
+            Self.current_Module.C.new_c_Declarations.append (the_Function.all'Access);
+         end if;
+      end;
+   end reach_that_of_the_Thread;
+
+
+
    overriding
    function globalVariableHandler (Self : access Item;
                                    N    : in     Node_Pointer) return C.int
@@ -1839,17 +1893,16 @@ is
 
          end if;
 
-         --  A variable of which each thread has its own ('thread_local') has no one address, so it cannot be imported
-         --  by its name: a program which read one did not link ('TLS definition ... mismatches non-TLS reference').
-         --  A constant of the kind which is given its value has no need of the symbol. (Until 2026-11-29 it was
-         --  imported as any other variable is: 'hooks::context' of RE2, and the seven of upstream's
-         --  'cpp11_thread_local', which no tester read.)
+         --  A variable of which each thread has its own ('thread_local') is reached by a function of the wrapper. A
+         --  constant of the kind which is given its value has no need of one, and one which is 'static' is of its file
+         --  alone, so it is left out below as any other is.
          --
          if         not has_a_Value
+           and then not has_no_Symbol
            and then ada.Strings.fixed.Index (Storage, "thread_local") /= 0
          then
-            warn (not_Bound,   "Unable to bind the variable '" & to_String (the_Name)
-                             & "', of which each thread has its own ('thread_local'): it has no one address which Ada can import.");
+            reach_that_of_the_Thread (Self, the_Name, cpp_Name => full_Name,
+                                                      the_Type => the_swig_Type);
             unindent_Log;
             return SWIG_OK;
          end if;
@@ -4350,8 +4403,10 @@ is
 
             if ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "thread_local") /= 0
             then   -- Of which each thread has its own, and which has no one address (see 'globalVariableHandler').
-               warn (not_Bound,   "Unable to bind the static member variable '" & variable_Name & "' of class '" & class_Name
-                                & "', of which each thread has its own ('thread_local'): it has no one address which Ada can import.");
+               reach_that_of_the_Thread (Self, variable_Name,
+                                         cpp_Name =>   String' (+doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (Self.getCurrentClass, "name")))))
+                                                     & "::" & Attribute (the_Node, "name"),
+                                         the_Type => the_swig_Type);
                unindent_Log;
                return SWIG_OK;
             end if;
