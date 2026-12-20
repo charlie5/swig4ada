@@ -3439,6 +3439,17 @@ is
 
       through_its_Wrapper : constant Boolean := is_called_through_its_Wrapper (Self, the_Node);
 
+      --  Whether the function is a virtual one of the class which is being bound, which may have a place among its
+      --  virtual functions. One which a smart pointer is given is a function of the class which it points to, and is
+      --  called through the pointer: the smart pointer has no place for it, and no table where it has no virtual
+      --  function of its own. (Until 2026-12-20 one which cannot be bound, or which is private, was given a place
+      --  holder of the smart pointer. Its type was tagged where C++ has no table, which the check of its layout
+      --  refused; and where it has one, each virtual function of a class derived from it was called one place late,
+      --  with nothing said.)
+      --
+      is_one_of_its_Virtuals : constant Boolean :=          is_declared_Virtual (the_Node)
+                                                   and then C."=" (Self.is_smart_Pointer, 0);
+
       --  A function whose place a base holds is no primitive, and is called for any object of its class: its
       --  function of the wrapper makes the virtual call, and so names no class.
       --
@@ -3482,7 +3493,8 @@ is
          return SWIG_OK;
       end if;
 
-      if not Self.following_a_using_Declaration     -- Whose functions are no members of the class, and have no place among them.
+      if         not Self.following_a_using_Declaration     -- Whose functions are no members of the class, and have no place among them.
+        and then C."=" (Self.is_smart_Pointer, 0)           -- Nor are those of the class which a smart pointer points to.
       then
          add_hidden_Virtuals (Self, before => the_Node);
       end if;
@@ -3502,7 +3514,7 @@ is
                                 & "', as " & the_Reason & ".");
             end if;
 
-            if         is_declared_Virtual (the_Node)
+            if         is_one_of_its_Virtuals
               and then get_Attribute (the_Node, "defaultargs") = null     -- C++ has one virtual function, that of all its arguments.
               and then Attribute (the_Node, "feature:extend")  = ""
               and then not Self.following_a_using_Declaration
@@ -3546,7 +3558,7 @@ is
          --
          --  The core does not say of a private function that it overrides, so the base classes are looked through.
          --
-         if         is_declared_Virtual (the_Node)
+         if         is_one_of_its_Virtuals
            and then get_Attribute (the_Node, "defaultargs") = null
            and then Attribute (the_Node, "feature:extend")  = ""
          then
@@ -3638,6 +3650,7 @@ is
          end if;
 
          if         through_its_Wrapper
+           and then is_one_of_its_Virtuals
            and then not Self.current_c_Class.has_an_unknown_Base      -- Whose places are not known, so none can be held.
            and then not is_Overriding                                 -- One which overrides a function of the parent of the Ada type has its place.
            and then not overrides_in_the_Parents                      -- The core does not say so of a function which is not public.
@@ -3664,7 +3677,7 @@ is
          then
             Self.prior_c_Declaration := the_new_Function.all'Access;
 
-         elsif      is_declared_Virtual (the_Node)
+         elsif      is_one_of_its_Virtuals
            and then not is_Overriding          -- One which overrides a function of the parent of the Ada type has its place.
            and then get_Attribute (the_Node, "defaultargs") = null
            and then Attribute (the_Node, "feature:extend")  = ""

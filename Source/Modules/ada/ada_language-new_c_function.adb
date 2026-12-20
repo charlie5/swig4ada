@@ -215,6 +215,7 @@ begin
                                         and then not is_called_through_its_Wrapper (Self, Node_Pointer (the_Node));     -- One which Ada cannot call through the vtable is no primitive.
 
             new_Function.is_Abstract :=          check_Attribute (the_Node, "abstract", "1")
+                                        and then C."=" (Self.is_smart_Pointer, 0)      -- A smart pointer calls the function which defines it.
                                         and then get_Attribute (the_Node, "defaultargs") = null
                                         and then not Self.following_a_using_Declaration
                                         and then not is_called_through_its_Wrapper (Self, Node_Pointer (the_Node));
