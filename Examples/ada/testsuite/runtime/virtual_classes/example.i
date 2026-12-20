@@ -41,6 +41,12 @@ int Arena::lined   = 0;
 %feature ("notabstract") Brimmed;                // Its definition of 'fill' is not shown: the interface says that it has one.
 %warnfilter (SWIGWARN_TYPE_ABSTRACT) Brimmed;
 
+%ignore Hooded::glow;        // Functions which override those of a base: the package of the class overrides them in its private part.
+%rename ("%s") Relit::glow;  // (It ignores that of each class below too, but for one which is named again.)
+%ignore Hooded::spread;
+%ignore Snuffed::glow;
+%ignore Smoky::ember;
+
 %include "example.h"
 
 %extend Spanned { int reach () { return 20 + $self->width; } }     // A function of the name of a virtual one of its base, which it hides.

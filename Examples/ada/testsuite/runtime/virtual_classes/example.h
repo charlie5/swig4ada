@@ -1337,3 +1337,34 @@ struct Muted                    { virtual ~Muted () {}   private: int Tone () { 
 struct Loud      : Muted        { int tone () { return 4; }   virtual int boom () { return 5; } };
 struct Weighty                  { virtual ~Weighty () {}   int Weigh (weight_t n) { return n; }   virtual int weigh (int n) { return 10 * n; }   virtual int mass () { return 6; } };
 struct Heavy     : Weighty      { int weigh (int n) { return 100 * n; }   virtual int bulk () { return 7; } };
+
+
+/* A class may override a function by one which its package does not declare: one which is private, or which the interface
+   file ignores. Ada inherits the function of the base, and a call of it with no dispatching reaches the one which overrides
+   it, as the package overrides it in its private part. (Until 2026-12-20 such a call reached the function of the base, with
+   nothing said, and one of a private definition of a pure function did not link.) */
+
+#ifndef SWIG
+struct Ember;
+#endif
+
+struct Flame                    { virtual ~Flame () {}   virtual int hue () { return 7; } };
+struct Lantern                  { virtual ~Lantern () {}   virtual int glow () { return 1; }   virtual int glow (int n) const { return n; }
+                                  virtual int spread (int a, int b = 2) { return a + b; }   virtual Flame *lit () { return &flame; }
+                                  virtual int wick () { return 10; }   Flame flame; };
+struct Shaded    : Lantern      { virtual int shade () { return 20; }                     /* Private, the overload which is constant too, */
+                                  private: int glow () { return 2; }   int glow (int n) const { return 10 * n; } };
+struct Dimmed    : Shaded       { virtual int dim () { return 30; } };                    /* inherited further below, */
+struct Hooded    : Lantern      { int glow () { return 3; }   int spread (int a, int b) { return 10 * (a + b); }   virtual int hood () { return 40; } };     /* ignored, */
+struct Capped    : Hooded       { int glow () { return 9; } };                            /* as that of a class below is with it, */
+struct Relit     : Hooded       { int glow () { return 4; } };                            /* unless it is shown again. */
+struct Snuffed   : Lantern      { int glow () = 0;   virtual int snuff () { return 50; } };    /* Pure again, and ignored. */
+struct Rekindled : Snuffed      { int glow () { return 5; } };
+struct Hearth                   { virtual ~Hearth () {}   virtual int warm () = 0;   virtual int soot () { return 60; } };
+struct Stoked    : Hearth       { private: int warm () { return 6; } };                   /* The definition of a pure one. */
+#ifndef SWIG
+struct Ember     : Flame        { int hue () { return 8; } };
+#endif
+struct Smoky     : Lantern      { Ember *lit () { return &ember (); }   static Ember &ember () { static Ember it;   return it; } };     /* It returns a class which is not known here. */
+
+inline int               lantern_glow      (Lantern* l)                  { return l->glow (); }

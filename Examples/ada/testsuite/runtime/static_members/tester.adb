@@ -36,6 +36,9 @@ with
      static_members.Th_spot,
      static_members.Threaded,
      static_members.int_Th_holder,
+     static_members.Torch,
+     static_members.Beacon,
+     static_members.Flare,
      static_members.Binding,
 
      interfaces.C.Strings,
@@ -388,6 +391,25 @@ begin
       check (Binding.th_depth.all = 1 and marks_of_the_Caller = 325,
                                                                    "and those of the first are as it left them");
    end variables_of_which_each_thread_has_its_own;
+
+   objects_of_a_derived_Class_within_it :
+   declare
+      the_Beacon : aliased Beacon.Item := Beacon.construct (5);
+      the_Flare  : aliased Flare .Item := Flare .construct;
+   begin
+      check (         Beacon.ray (Beacon.chief'Access)            = 9
+             and then Beacon.chief.sparks                         = 9
+             and then Torch.Item'Class (Beacon.chief).ray         = 9,
+                                                                   "a static member of its own class, which is derived from another, is an object of it");
+      check (         Beacon.ray (the_Beacon'Access)              = 5
+             and then Beacon.Item'Class (the_Beacon).mast         = 20
+             and then Beacon.mast (the_Beacon'Access, 4)          = 4,
+                                                                   "as is one which Ada declares");
+      check (         Flare.ray (Flare.last'Access)               = 8
+             and then Flare.ray (the_Flare 'Access)               = 8
+             and then Flare.Item'Class (the_Flare).fuse           = 30,
+                                                                   "and a function which the class overrides and does not show is called for each");
+   end objects_of_a_derived_Class_within_it;
 
    finish;
 end Tester;

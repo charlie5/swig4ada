@@ -408,3 +408,13 @@ template <class T> struct Th_holder { static thread_local T value;   int held; }
 template <class T> thread_local T Th_holder<T>::value = 9;
 
 inline int th_sum ()   { return th_depth + 10 * th_marks [1] + 100 * threads::spot.y + 1000 * Threaded::tally + 10000 * Th_holder<int>::value; }
+
+
+/* A static member which is an object of its own class, where that is derived from another with virtual functions: the object
+   freezes the type of Ada, by when each of its primitives must be imported. (Until 2026-12-20 the spec did not compile.) The
+   'ray' of 'Flare' is ignored: the package overrides that of its base ahead of the object. */
+
+struct Torch                    { virtual ~Torch () {}   virtual int ray () { return 1; }   virtual int grip () { return 10; } };
+struct Beacon : Torch           { static Beacon chief;   int sparks;   Beacon () : sparks (7) {}   Beacon (int s) : sparks (s) {}
+                                  int ray () { return sparks; }   virtual int mast () { return 20; }   int mast (int tall) { return tall; } };
+struct Flare  : Torch           { static Flare last;   int sparks;   Flare () : sparks (8) {}   int ray () { return sparks; }   virtual int fuse () { return 30; } };

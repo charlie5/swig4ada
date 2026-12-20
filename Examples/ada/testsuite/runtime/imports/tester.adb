@@ -16,6 +16,8 @@ with
      imports.Sentry,
      imports.Board,
      imports.Ledger,
+     imports.Mule,
+     imports.Donkey,
 
      imports_base.Binding,
      imports_base.Animal,
@@ -354,6 +356,21 @@ begin
       Dial .destruct_0 (the_Dial);
       Gauge.destruct_0 (the_Gauge);
    end Types_of_a_File_which_is_imported_with_no_Module_name;
+
+   Functions_which_override_an_imported_one_and_are_not_shown :
+   declare
+      the_Mule   : aliased Mule  .Item := Mule  .construct;
+      the_Donkey : aliased Donkey.Item := Donkey.construct;
+   begin
+      check (         Mule.speed (the_Mule'Access)                 = 5
+             and then speed_of   (the_Mule'unchecked_Access)       = 5,
+                                                           "a private function which overrides one of an imported class is the one which is called");
+      check (         Donkey.speed (the_Donkey'Access)             = 6
+             and then speed_of     (the_Donkey'unchecked_Access)   = 6,
+                                                           "and so is one which the interface file ignores");
+      Mule  .destruct_0 (the_Mule);
+      Donkey.destruct_0 (the_Donkey);
+   end Functions_which_override_an_imported_one_and_are_not_shown;
 
    finish;
 end Tester;

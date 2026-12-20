@@ -56,8 +56,19 @@ with
      virtual_classes.Gaze,
      virtual_classes.Loud,
      virtual_classes.Heavy,
+     virtual_classes.Flame,
+     virtual_classes.Lantern,
+     virtual_classes.Shaded,
+     virtual_classes.Dimmed,
+     virtual_classes.Hooded,
+     virtual_classes.Capped,
+     virtual_classes.Relit,
+     virtual_classes.Rekindled,
+     virtual_classes.Stoked,
+     virtual_classes.Smoky,
      Wages,
      Tunings,
+     Lamps,
      virtual_classes.Drawing,
      virtual_classes.Inked,
      virtual_classes.Penned,
@@ -1217,6 +1228,69 @@ begin
                                                              "a type of Ada defines a pure function which follows another of its name, and C++ calls it");
       Tuned.destruct_0 (Tuned.Item (the_Tuning));
    end Functions_whose_Name_is_anothers_but_for_its_Case;
+
+   Functions_which_override_and_are_not_shown :     -- Each call of 'glow' is one with no dispatching, but where 'Class says otherwise.
+   declare
+      use type Flame.Pointer;
+
+      the_Shaded    : aliased Shaded   .Item   := Shaded   .construct;
+      the_Dimmed    : aliased Dimmed   .Item   := Dimmed   .construct;
+      the_Hooded    : aliased Hooded   .Item   := Hooded   .construct;
+      the_Capped    : aliased Capped   .Item   := Capped   .construct;
+      the_Relit     : aliased Relit    .Item   := Relit    .construct;
+      the_Rekindled : aliased Rekindled.Item   := Rekindled.construct;
+      the_Stoked    : aliased Stoked   .Item   := Stoked   .construct;
+      the_Smoky     : aliased Smoky    .Item   := Smoky    .construct;
+      the_Lamp      : aliased Lamps    .Item   := (Hooded.construct with null record);
+      the_Plain     : aliased Lamps    .Plain  := (Hooded.construct with null record);
+      the_Bright    : aliased Lamps    .Bright := (Shaded.construct with null record);
+   begin
+      check (         Shaded.glow (the_Shaded'Access)                = 2
+             and then Shaded.glow (the_Shaded'Access, 3)             = 30,
+                                                             "a private function which overrides is the one which is called, and so is its overload");
+      check (         Lantern.Item'Class (the_Shaded).glow           = 2
+             and then Lantern.Item'Class (the_Shaded).glow (3)       = 30
+             and then Lantern.Item'Class (the_Shaded).wick           = 10
+             and then Shaded .Item'Class (the_Shaded).shade          = 20,
+                                                             "a call which dispatches finds them too, and the functions after them");
+      check (         Dimmed.glow (the_Dimmed'Access)                = 2
+             and then Dimmed.Item'Class (the_Dimmed).dim             = 30,
+                                                             "a class below inherits them");
+      check (         Hooded.glow   (the_Hooded'Access)              = 3
+             and then Hooded.spread (the_Hooded'Access, 1, 4)        = 50
+             and then Lantern.Item'Class (the_Hooded).glow           = 3
+             and then Hooded .Item'Class (the_Hooded).hood           = 40,
+                                                             "so it is with functions which the interface file ignores");
+      check (Hooded.glow (the_Hooded'Access, 3)                      = 3,
+                                                             "and an overload which the class does not override is that of the base");
+      check (         Capped.glow (the_Capped'Access)                = 9
+             and then Capped.Item'Class (the_Capped).hood            = 40,
+                                                             "that of a class below is ignored with it, and is called too");
+      check (         Relit.glow (the_Relit'Access)                  = 4
+             and then Relit.Item'Class (the_Relit).hood              = 40,
+                                                             "or is shown again");
+      check (         Rekindled.glow (the_Rekindled'Access)          = 5
+             and then Rekindled.Item'Class (the_Rekindled).snuff     = 50,
+                                                             "one which is made pure again is defined below");
+      check (         Stoked.warm (the_Stoked'Access)                = 6
+             and then Stoked.Item'Class (the_Stoked).soot            = 60,
+                                                             "a private definition of a pure function is called");
+      check (         Flame.Item'Class (Smoky.lit (the_Smoky'Access).all).hue   = 8
+             and then Smoky.lit (the_Smoky'Access)                             /= the_Smoky.flame'unchecked_Access,
+                                                             "so is one which returns a class that is not known");
+      check (         Lamps.glow   (the_Lamp'Access)                 = 103
+             and then lantern_glow (the_Lamp'unchecked_Access)       = 103,
+                                                             "a type of Ada overrides one which is ignored, and calls that of its parent");
+      check (         Lamps.glow   (the_Plain'Access)                = 3
+             and then lantern_glow (the_Plain'unchecked_Access)      = 3,
+                                                             "and inherits it, where it does not");
+      check (         Lamps.glow   (the_Bright'Access)               = 200
+             and then lantern_glow (the_Bright'unchecked_Access)     = 200,
+                                                             "a type of Ada overrides one which is private, and C++ calls it");
+      Hooded.destruct_0 (Hooded.Item (the_Lamp));
+      Hooded.destruct_0 (Hooded.Item (the_Plain));
+      Shaded.destruct_0 (Shaded.Item (the_Bright));
+   end Functions_which_override_and_are_not_shown;
 
    finish;
 end Tester;

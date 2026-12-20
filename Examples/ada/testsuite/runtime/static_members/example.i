@@ -7,6 +7,8 @@
 
 const Stamp Stamp::first (4);
 Stamp       Stamp::spare (5);
+Beacon      Beacon::chief (9);
+Flare       Flare::last;
 thread_local int th_depth = 7;
 thread_local int Threaded::tally = 8;
 
@@ -17,6 +19,8 @@ Token       Token::pair [2] = { Token (7), Token (8) };
 //
 extern "C" const char *__asan_default_options ()   { return "use_sigaltstack=0"; }
 %}
+
+%ignore Flare::ray;
 
 %include "example.h"
 

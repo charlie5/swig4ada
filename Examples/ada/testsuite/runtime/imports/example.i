@@ -14,6 +14,8 @@
 
 %import "plain.h"
 
+%ignore Donkey::speed;
+
 %feature ("compactdefaultargs") spanned;     // Whose defaults are then those of its parameters in Ada.
 
 %{

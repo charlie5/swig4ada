@@ -159,3 +159,20 @@ public:
 
 inline long logged_sum (const Logged& l)     { return l.mark + l.reading.unit + l.reading.value + (long) l.scale + l.after; }
 inline int  shown_by   (const Gauge& g)      { return g.shown (); }
+
+
+/* Classes which override a function of a class of the imported module by one that their packages do not show: one which is
+   private, and one which the interface file ignores. */
+
+class Mule : public Animal {
+public:
+  Mule () : Animal (4)        {}
+private:
+  virtual int speed ()        { return 5; }
+};
+
+class Donkey : public Animal {
+public:
+  Donkey () : Animal (4)      {}
+  virtual int speed ()        { return 6; }
+};
