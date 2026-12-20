@@ -116,6 +116,19 @@ is
    -- 'visit_t'. (Until 2026-12-18 each of the three had the whole of the next, and none compiled. Found by
    -- libconfuse, in C: the members of a structure whose layout is not known are reached by functions.)
 
+   function enumeration_which_leads_back (Self : in out Item;   the_Type : in ada_Type.view;
+                                                                To       : in ada_Package.view) return ada_Type.view;
+   --
+   -- The enumeration which a type is, less its typedefs, where the class of a package declares it and that package
+   -- needs the whole of 'To', the package of a pointer to a function ('names_a_Callback_of'), and null otherwise:
+   -- 'struct Op { enum status { off, on };  typedef status (*perform_t) (Op *);  perform_t perform; };'. The package
+   -- of the pointer asks it of each type which its profile names, and takes a limited view of the class, through which
+   -- Ada 2012 lets a profile name the enumeration. (Until 2026-12-20 each of the two had the whole of the other, and
+   -- neither compiled. Found by the 'reactor_op' of Boost.Asio.)
+   --
+   -- It is asked of no class which is passed by value: GNAT 16 compiles such a profile, and passes the address of the
+   -- object where C takes the object.
+
 
 
 private

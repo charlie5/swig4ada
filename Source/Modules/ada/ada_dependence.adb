@@ -1,6 +1,7 @@
 with
      ada_Type.composite.a_record,
      ada_Type.composite.an_array,
+     ada_Type.elementary.scalar.discrete.enumeration,
      ada_Type.elementary.an_access.to_Type,
      ada_Type.elementary.an_access.to_subProgram,
      ada_Type.a_subType,
@@ -879,5 +880,24 @@ is
 
       return False;
    end names_a_Callback_of;
+
+
+
+   function enumeration_which_leads_back (Self : in out Item;   the_Type : in ada_Type.view;
+                                                                To       : in ada_Package.view) return ada_Type.view
+   is
+      the_Enumeration : constant ada_Type.view := (if the_Type = null then null else the_Type.resolved_Type);
+   begin
+      if         the_Enumeration                                    /= null
+        and then the_Enumeration.all                                in ada_Type.elementary.scalar.discrete.enumeration.item'Class
+        and then the_Enumeration.declaration_Package                /= null
+        and then the_Enumeration.declaration_Package.cpp_class_Type /= null
+        and then names_a_Callback_of (Self, ada_Package.view (the_Enumeration.declaration_Package), Another => To)
+      then
+         return the_Enumeration;
+      end if;
+
+      return null;
+   end enumeration_which_leads_back;
 
 end ada_Dependence;

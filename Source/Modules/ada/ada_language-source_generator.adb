@@ -2051,6 +2051,10 @@ is
                   then
                      append (the_Source,  the_Director);
 
+                  elsif the_Dependence.enumeration_which_leads_back (the_Parameter.my_Type,  To => ada_Package.view (declaration_Package)) /= null
+                  then
+                     append (the_Source,  the_Parameter.my_Type.resolved_Type.qualified_Name);     -- A limited view shows no subtype of it.
+
                   else
                      if limited_Pointer_base_Type = null
                      then
@@ -2216,6 +2220,10 @@ is
               and then Self.is_Constructor
             then
                append (the_Source,  the_Director);
+
+            elsif the_Dependence.enumeration_which_leads_back (Self.return_Type,  To => ada_Package.view (declaration_Package)) /= null
+            then
+               append (the_Source,  Self.return_Type.resolved_Type.qualified_Name);
             else
                append (the_Source,
                        qualified_Name (Self.return_Type)); -- .resolved_Type));
@@ -2949,6 +2957,20 @@ is
 
       emit_Withs :
       declare
+         function is_of_Strings_in_several_Dimensions (the_Variable : access ada_Variable.item'Class) return Boolean
+         --
+         --  Whether a variable or a member is an array of C strings with more than one dimension ('const char *words
+         --  [2][4]'). An array type of its own is declared for it, which names the type of its elements, where one of a
+         --  single dimension is of the array type of 'swig'. (Until 2026-12-20 the package of the elements was not asked
+         --  for, and the spec did not compile: 'missing "with Interfaces.C.Strings;"'.)
+         --
+         is (         the_Variable.array_Bounds.Length > 1
+             and then the_Variable.my_Type.resolved_Type /= null
+             and then the_Variable.my_Type.resolved_Type.all in an_Array_class
+             and then an_Array_view (the_Variable.my_Type.resolved_Type).element_Type /= null
+             and then to_Lower (an_Array_view (the_Variable.my_Type.resolved_Type).element_Type.qualified_Name) = "interfaces.c.strings.chars_ptr");
+
+
          the_Context                              :          ada_Context.item renames the_Package.Context.all;
          with_of_swig_Required                    :          Boolean          := False;        -- Used for special case where variable of i.c.char_Array is transformed to a Swig.indefinate_char_Array.
          with_of_interfaces_c_extensions_Required : constant Boolean          := False;        -- Ditto, but for opaque stucts and incomplete classes.
@@ -3064,6 +3086,11 @@ is
             begin
                the_Context.add (the_Variable.my_Type);
 
+               if is_of_Strings_in_several_Dimensions (the_Variable)
+               then
+                  the_Context.add (an_Array_view (the_Variable.my_Type.resolved_Type).element_Type);
+               end if;
+
                if names_its_sized_Type (the_Variable)
                then
                   the_Context.add (the_Variable.sized_Type);
@@ -3109,6 +3136,11 @@ is
                         the_Component : constant access ada_Variable.item'Class := a_Record_view (the_Type).Components (Each);
                         the_Parts     : constant array_Parts                    := Parts_of (the_Component.my_Type, the_Component.array_Bounds);
                      begin
+                        if is_of_Strings_in_several_Dimensions (the_Component)
+                        then
+                           the_Context.add (an_Array_view (the_Component.my_Type.resolved_Type).element_Type);
+                        end if;
+
                         if        the_Parts.Class = the_Type
                           or else (         the_Parts.Class /= null
                                    and then not the_Parts.is_Direct
@@ -3240,12 +3272,20 @@ is
                   for each_Type of the_Type.context_required_Types
                   loop
                      declare
-                        the_Structure : constant ada_Type.view
-                          := ada_Dependence.structure_which_leads_back (each_Type, To => ada_Package.view (the_Package));
+                        the_Structure   : constant ada_Type.view
+                          := ada_Dependence.structure_which_leads_back   (each_Type, To => ada_Package.view (the_Package));
+                        the_Enumeration : constant ada_Type.view
+                          := the_Dependence.enumeration_which_leads_back (each_Type, To => ada_Package.view (the_Package));
                      begin
                         if the_Structure /= null
                         then
                            the_Context.add (the_Structure,
+                                            is_access => True,
+                                            in_a_Ring => True);
+
+                        elsif the_Enumeration /= null
+                        then
+                           the_Context.add (the_Enumeration,
                                             is_access => True,
                                             in_a_Ring => True);
                         else
