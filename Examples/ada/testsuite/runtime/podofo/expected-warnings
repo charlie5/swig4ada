@@ -175,21 +175,17 @@ PdfFunctionDefinition.h: Warning 861: Unable to bind the type 'tcb::span<(q(cons
 PdfFontMetrics.h: Warning 861: Unable to bind the type 'tcb::span<(q(const).std::string_view,tcb::dynamic_extent)>', which is not known.
 StreamDeviceBase.h: Warning 861: Unable to bind the function 'Seek' of class 'StreamDeviceBase', as one of its types is not known.
 StreamDeviceBase.h: Warning 861: Unable to bind the virtual function 'seek' of class 'StreamDeviceBase', as one of its types is not known. 'unbound_virtual_1' holds its place.
-StreamDeviceBase.h: Warning 861: Unable to bind the virtual function 'close' of class 'StreamDeviceBase', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
-OutputStream.h: Warning 861: Unable to bind the virtual function 'flush' of class 'OutputStream', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
-InputDevice.h: Warning 861: Unable to bind the virtual function 'peek' of class 'InputStreamDevice', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
-OutputDevice.h: Warning 861: Unable to bind the virtual function 'truncate' of class 'OutputStreamDevice', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
 StreamDevice.h: Warning 862: The base class 'OutputStreamDevice' of class 'StreamDevice' is ignored, as multiple inheritance is not supported.
 StreamDevice.h: Warning 861: Unable to bind the function 'SeekPosition' of class 'StreamDevice', as one of its types is not known.
 StreamDevice.h: Warning 861: Unable to bind the function 'construct' of class 'StandardStreamDevice', as one of its types is not known.
 StreamDevice.h: Warning 861: Unable to bind the function 'construct' of class 'StandardStreamDevice', as one of its types is not known.
 StreamDevice.h: Warning 861: Unable to bind the function 'construct' of class 'StandardStreamDevice', as one of its types is not known.
-StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'StandardStreamDevice', as one of its types is not known. 'unbound_virtual_2' holds its place.
+StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'StandardStreamDevice', as one of its types is not known. 'unbound_virtual_1' holds its place.
 StreamDevice.h: Warning 861: Unable to bind the function 'GetStream' of class 'StandardStreamDevice', as one of its types is not known.
-StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'FileStreamDevice', as one of its types is not known. 'unbound_virtual_2' holds its place.
-StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'SpanStreamDevice', as one of its types is not known. 'unbound_virtual_2' holds its place.
-StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'NullStreamDevice', as one of its types is not known. 'unbound_virtual_2' holds its place.
-StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'PoDoFo::StringStreamDevice', as one of its types is not known. 'unbound_virtual_2' holds its place.
+StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'FileStreamDevice', as one of its types is not known. 'unbound_virtual_1' holds its place.
+StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'SpanStreamDevice', as one of its types is not known. 'unbound_virtual_1' holds its place.
+StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'NullStreamDevice', as one of its types is not known. 'unbound_virtual_1' holds its place.
+StreamDevice.h: Warning 861: Unable to bind the virtual function 'seek' of class 'PoDoFo::StringStreamDevice', as one of its types is not known. 'unbound_virtual_1' holds its place.
 Matrix.h: Warning 861: Unable to bind the function 'ToArray' of class 'Matrix', as Ada cannot tell it from another of its name.
 PdfBaseDataTypes.h: Warning 861: Unable to bind the function 'ToString' of class 'Provider_of_Container', as Ada cannot tell it from another of its name.
 PdfArray.h: Warning 861: Unable to bind the function 'FromBools' of class 'PdfArray', as one of its types is not known.
@@ -198,9 +194,6 @@ PdfArray.h: Warning 861: Unable to bind the function 'rbegin' of class 'PdfArray
 PdfArray.h: Warning 861: Unable to bind the function 'rend' of class 'PdfArray', as one of its types is not known.
 Rect.h: Warning 861: Unable to bind the function 'ToArray' of class 'Rect', as Ada cannot tell it from another of its name.
 Corners.h: Warning 861: Unable to bind the function 'ToArray' of class 'Corners', as Ada cannot tell it from another of its name.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getContentsObject' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getResources' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
-PdfCanvas.h: Warning 861: Unable to bind the virtual function 'getElement' of class 'PdfCanvas', as Ada cannot tell it from another of its name. 'unbound_virtual_3' holds its place.
 PdfPage.h: Warning 862: The base class 'PdfCanvas' of class 'PdfPage' is ignored, as multiple inheritance is not supported.
 PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
 PdfPage.h: Warning 861: Unable to bind the function 'ExtractTextTo' of class 'PdfPage', as one of its types is not known.
@@ -222,8 +215,6 @@ PdfDictionary.h: Warning 861: Unable to bind the function 'begin' of class 'PdfD
 PdfDictionary.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfDictionary', as one of its types is not known.
 PdfVariant.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfVariant', as Ada cannot tell it from another of its name.
 PdfObject.h: Warning 861: Unable to bind the function 'ToString' of class 'PdfObject', as Ada cannot tell it from another of its name.
-PdfObject.h: Warning 861: Unable to bind the virtual function 'delayedLoad' of class 'PdfObject', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
-PdfObject.h: Warning 861: Unable to bind the virtual function 'delayedLoadStream' of class 'PdfObject', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
 PdfEncrypt.h: Warning 861: Unable to bind the function 'Create' of class 'PdfEncrypt', as one of its types is not known.
 PdfEncrypt.h: Warning 861: Unable to bind the function 'Create' of class 'PdfEncrypt', as one of its types is not known.
 PdfEncrypt.h: Warning 861: Unable to bind the function 'Create' of class 'PdfEncrypt', as one of its types is not known.
@@ -257,8 +248,6 @@ PdfDocument.h: Warning 861: Unable to bind the function 'GetPdfExtensions' of cl
 PdfDocument.h: Warning 861: Unable to bind the function 'GetFieldsIterator' of class 'PdfDocument', as its type 'PoDoFo::PdfDocumentFieldIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
 PdfDocument.h: Warning 861: Unable to bind the function 'SetTrailer' of class 'PdfDocument', as one of its types is not known.
 PdfDocument.h: Warning 861: Unable to bind the function 'SetEntryPoints' of class 'PdfDocument', as one of its types is not known.
-PdfDocument.h: Warning 861: Unable to bind the virtual function 'reset' of class 'PdfDocument', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
-PdfDocument.h: Warning 861: Unable to bind the virtual function 'clear' of class 'PdfDocument', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
 PdfResourceOperations.h: Warning 861: Unable to bind the virtual function 'GetResourceIterator' of class 'PdfResourceOperations', as its type 'PoDoFo::PdfDictionaryIndirectIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one). 'unbound_virtual_3' holds its place.
 PdfResourceOperations.h: Warning 861: Unable to bind the virtual function 'GetResourceIterator' of class 'PdfResourceOperations', as its type 'PoDoFo::PdfDictionaryIndirectIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one). 'unbound_virtual_7' holds its place.
 PdfFont.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfFont', as one of its types is not known.
@@ -266,7 +255,6 @@ PdfFont.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of cla
 PdfFont.h: Warning 861: Unable to bind the function 'TryScanEncodedString' of class 'PdfFont', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the function 'TryGetSubstituteCIDEncoding' of class 'PdfFont', as one of its types is not known.
 PdfFont.h: Warning 861: Unable to bind the function 'GetCharGIDInfos' of class 'PdfFont', as one of its types is not known.
-PdfFont.h: Warning 861: Unable to bind the virtual function 'getDescendantFontObject' of class 'PdfFont', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
 PdfResources.h: Warning 862: The base class 'PdfResourceOperations' of class 'PdfResources' is ignored, as multiple inheritance is not supported.
 PdfResources.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfResources', as one of its types is not known.
 PdfResources.h: Warning 861: Unable to bind the virtual function 'GetResourceIterator' of class 'PdfResources', as its type 'PoDoFo::PdfDictionaryIndirectIterable' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one). 'unbound_virtual_2' holds its place.
@@ -408,7 +396,6 @@ PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetNextCharCode' 
 PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetNextCID' of class 'PdfEncodingMap', as one of its types is not known.
 PdfEncodingMap.h: Warning 861: Unable to bind the function 'TryGetNextCodePoints' of class 'PdfEncodingMap', as one of its types is not known.
 PdfEncodingMap.h: Warning 861: Unable to bind the virtual function 'tryGetNextCharCode' of class 'PdfEncodingMap', as one of its types is not known. 'unbound_virtual_1' holds its place.
-PdfEncodingMap.h: Warning 861: Unable to bind the virtual function 'tryGetCharCode' of class 'PdfEncodingMap', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
 PdfEncodingMap.h: Warning 861: Unable to bind the function 'tryGetNextCharCode' of class 'PdfEncodingMapBase', as one of its types is not known.
 PdfEncoding.h: Warning 861: Unable to bind the function 'construct' of class 'PdfEncoding', as its type 'PoDoFo::PdfEncodingMapConstPtr' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
 PdfEncoding.h: Warning 861: Unable to bind the function 'construct' of class 'PdfEncoding', as its type 'PoDoFo::PdfEncodingMapConstPtr' is an instance of a template of which the interface makes none, so its size is not known ('%template' makes one).
@@ -440,7 +427,6 @@ PdfAction.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of c
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetBorderColor' of class 'PdfAppearanceCharacteristics', as one of its types is not known.
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the function 'SetBackgroundColor' of class 'PdfAppearanceCharacteristics', as one of its types is not known.
 PdfField.h: Warning 861: Unable to bind the function 'TryCreateFromObject' of class 'PdfField', as one of its types is not known.
-PdfField.h: Warning 861: Unable to bind the virtual function 'getValueObject' of class 'PdfField', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
 PdfFieldChildrenCollection.h: Warning 861: Unable to bind the function 'begin' of class 'PdfFieldChildrenCollectionBase', as one of its types is not known.
 PdfFieldChildrenCollection.h: Warning 861: Unable to bind the function 'a_end' of class 'PdfFieldChildrenCollectionBase', as one of its types is not known.
 PdfAcroForm.h: Warning 861: Unable to bind the function 'begin' of class 'PdfAcroForm', as one of its types is not known.
@@ -517,7 +503,7 @@ PdfSigningContext.h: Warning 861: Unable to bind the function 'GetSigner' of cla
 PdfSigningContext.h: Warning 861: Unable to bind the function 'GetSignerReferences' of class 'PdfSigningContext', as one of its types is not known.
 PdfSigningContext.h: Warning 862: The member 'Contents_storage' of class 'SignerContext' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfFontCID.h: Warning 861: Unable to bind the function 'createWidths' of class 'PdfFontCID', as one of its types is not known.
-PdfFontCID.h: Warning 861: Unable to bind the virtual function 'embedFontFileSubset' of class 'PdfFontCID', as one of its types is not known. 'unbound_virtual_2' holds its place.
+PdfFontCID.h: Warning 861: Unable to bind the virtual function 'embedFontFileSubset' of class 'PdfFontCID', as one of its types is not known. 'unbound_virtual_1' holds its place.
 PdfFontCIDTrueType.h: Warning 861: Unable to bind the function 'embedFontFileSubset' of class 'PdfFontCIDTrueType', as one of its types is not known.
 PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
 PdfFontMetricsStandard14.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsStandard14', as one of its types is not known.
@@ -527,31 +513,23 @@ PdfFontMetricsFreetype.h: Warning 861: Unable to bind the function 'CreateToUnic
 PdfFontMetricsObject.h: Warning 861: Unable to bind the function 'Create' of class 'PdfFontMetricsObject', as one of its types is not known.
 PdfFontMetricsObject.h: Warning 861: Unable to bind the function 'ExportType3GlyphData' of class 'PdfFontMetricsObject', as one of its types is not known.
 PdfStringStream.h: Warning 862: The member 'm_temp' of class 'PdfStringStream' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'B_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_1' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'BStar_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_2' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'S_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_3' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'Q_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_4' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'TD_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_5' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'd_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_6' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'CS_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_7' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'CS_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_8' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'sc_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_9' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'SC_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_10' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'scn_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_11' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'SCN_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_12' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'scn_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_13' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'SCN_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_14' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'SCN_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_15' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'g_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_16' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'rg_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_17' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'k_Operator' of class 'PdfContentStreamOperators', as Ada cannot tell it from another of its name. 'unbound_virtual_18' holds its place.
-PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'Extension_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_19' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'd_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_1' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'sc_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_2' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'SC_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_3' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'scn_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_4' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'SCN_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_5' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'scn_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_6' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'SCN_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_7' holds its place.
+PdfContentStreamOperators.h: Warning 861: Unable to bind the virtual function 'Extension_Operator' of class 'PdfContentStreamOperators', as one of its types is not known. 'unbound_virtual_8' holds its place.
 PdfPainter.h: Warning 862: The member 'm_StateStack' of class 'PdfPainter' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 PdfPainter.h: Warning 861: Unable to bind the function 'SetStrokeStyle' of class 'PdfPainter', as one of its types is not known.
 PdfPainter.h: Warning 861: Unable to bind the function 'd_Operator' of class 'PdfPainter', as one of its types is not known.
 PdfPainter.h: Warning 861: Unable to bind the function 'sc_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'SC_Operator' of class 'PdfPainter', as one of its types is not known.
 PdfPainter.h: Warning 861: Unable to bind the function 'scn_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'SCN_Operator' of class 'PdfPainter', as one of its types is not known.
 PdfPainter.h: Warning 861: Unable to bind the function 'scn_Operator' of class 'PdfPainter', as one of its types is not known.
+PdfPainter.h: Warning 861: Unable to bind the function 'SCN_Operator' of class 'PdfPainter', as one of its types is not known.
 PdfPainter.h: Warning 861: Unable to bind the function 'Extension_Operator' of class 'PdfPainter', as one of its types is not known.
 PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.
 PdfStreamedDocument.h: Warning 861: Unable to bind the function 'construct' of class 'PdfStreamedDocument', as one of its types is not known.

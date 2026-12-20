@@ -190,10 +190,10 @@ public:
 };
 
 
-/* A virtual function which Ada cannot tell from another of its class, as the two differ by case alone ('bool Peek
-   (char&) const;' and 'virtual bool peek (char&) const = 0;' of PoDoFo's 'InputStreamDevice'), has a place holder.
-   A class which defines it has that place, and none of its own: the function is no primitive there, and the virtual
-   function which the class declares after it has the place which C++ gives it. */
+/* A virtual function whose name is that of another of its class but for the case ('bool Peek (char&) const;' and
+   'virtual bool peek (char&) const = 0;' of PoDoFo's 'InputStreamDevice') has a name and a place of its own. A class
+   which defines it overrides it, and the virtual function which the class declares after it has the place which C++
+   gives it. (Until 2026-12-20 a place holder had its place, and what defines it was no primitive.) */
 
 class Reader
 {
@@ -246,7 +246,7 @@ public:
 };
 
 
-/* So has a virtual function which differs from the other of its name by what it returns too, where Ada has one type
+/* So has a virtual function which differs from the other of its name by what it returns too, though Ada has one type
    for both, a reference and a pointer to a class ('PdfObject& GetDescendantFontObject ();' and 'virtual PdfObject*
    getDescendantFontObject ();' of PoDoFo's 'PdfFont'). (What a function returns was taken for a part of its
    parameters, so the two were not seen to be one profile of Ada: 'Composite' declared 'getGlyph' a new virtual

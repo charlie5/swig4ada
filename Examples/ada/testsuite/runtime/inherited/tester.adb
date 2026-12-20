@@ -174,13 +174,13 @@ begin
    declare
       the_Span : aliased Span.Item := Span.construct;
    begin
-      --  'Reader' declares 'Peek' and, after it, the virtual 'peek', which Ada cannot tell from it: the place of the
-      --  second is held. 'Span' defines 'peek'. (Until 2026-12-06 that was declared a new virtual function, beyond the
+      --  'Reader' declares 'Peek' and, after it, the virtual 'peek', which is 'the_peek', as Ada could not tell it from
+      --  the first. 'Span' defines 'peek'. (Until 2026-12-06 that was declared a new virtual function, beyond the
       --  places which C++ has, and the virtual function which 'Span' declares after it was one place on: a call of
       --  either was a call of whatever lies there. Found by the devices of PoDoFo.)
       --
-      check (Span.length (the_Span'Access) = 3,                     "a virtual function which follows one whose place a name holds has its own place");
-      check (Span.peek (the_Span'Access) = 4 and Reader.Peek (the_Span'Access) = 4,
+      check (Span.length (the_Span'Access) = 3,                     "a virtual function which follows one whose name is another's but for the case has its own place");
+      check (Span.the_peek (the_Span'Access) = 4 and Reader.Peek (the_Span'Access) = 4,
                                                                     "and the function which has that place is called, by Ada and by C++");
       Span.destruct_0 (the_Span);
    end a_Place_which_a_Name_holds;
@@ -204,14 +204,14 @@ begin
       the_Composite : aliased Composite.Item := Composite.construct;
    begin
       --  'Font' declares 'GetGlyph', which returns a reference, and after it the virtual 'getGlyph', which returns a
-      --  pointer: Ada has one type for both results, and cannot tell the two apart. 'Composite' defines 'getGlyph'.
+      --  pointer: Ada has one type for both results, so the second is 'the_getGlyph'. 'Composite' defines 'getGlyph'.
       --  (Until 2026-12-11 what a function returns was taken for a part of its parameters, the two were not seen to
       --  be one profile, and 'getGlyph' of 'Composite' was declared a new virtual function, beyond the places which
       --  C++ has. Found by the fonts of PoDoFo 1.1.3.)
       --
-      check (Composite.count (the_Composite'Access) = 30,           "a virtual function which follows one whose place a name holds, with another result in C++, has its own place");
-      check (         Composite.getGlyph (the_Composite'Access).width = 20
-             and then Font.GetGlyph      (the_Composite'Access).width = 20,
+      check (Composite.count (the_Composite'Access) = 30,           "a virtual function which follows one whose name is another's but for the case, with another result in C++, has its own place");
+      check (         Composite.the_getGlyph (the_Composite'Access).width = 20
+             and then Font.GetGlyph          (the_Composite'Access).width = 20,
                                                                     "and the function which has that place is called, by Ada and by C++");
       Composite.destruct_0 (the_Composite);
    end a_Place_which_a_Name_holds_by_another_Result;

@@ -77,7 +77,7 @@ public:
 };
 
 
-/* A class with virtual functions, some of which the tool does not bind, or Ada cannot tell apart, or are private, and smart
+/* A class with virtual functions, some of which the tool does not bind, or differ by case alone, or are private, and smart
    pointers to it. A function of the class which a smart pointer points to is no virtual function of the smart pointer, and
    has no place there: one with no virtual function of its own has no table, and the places of one which has are its own
    alone. A pure function is called through the pointer as any other is. */
@@ -97,7 +97,7 @@ public:
   virtual int rank (int by)                          { return hours * by; }
   virtual int skipped ()                             { return 1; }                                             /* Which the interface file ignores. */
   virtual int flown ()                               { return hours; }
-  virtual int Flown ()                               { return 3; }                                             /* Which Ada cannot tell from 'flown'. */
+  virtual int Flown ()                               { return 3; }                                             /* Which is 'the_Flown', beside 'flown'. */
 private:
   virtual int secret ()                              { return 2; }
 };

@@ -52,7 +52,12 @@ with
      virtual_classes.Rounded,
      virtual_classes.Wrecked,
      virtual_classes.Salvaged,
+     virtual_classes.Glance,
+     virtual_classes.Gaze,
+     virtual_classes.Loud,
+     virtual_classes.Heavy,
      Wages,
+     Tunings,
      virtual_classes.Drawing,
      virtual_classes.Inked,
      virtual_classes.Penned,
@@ -1181,6 +1186,37 @@ begin
                                                              "C++ calls each of the two which a type of Ada overrides");
       Waged.destruct_0 (Waged.Item (the_Wages));
    end Functions_which_Ada_would_take_for_an_Override;
+
+   Functions_whose_Name_is_anothers_but_for_its_Case :     -- Of one class.
+   declare
+      the_Gaze   : aliased Gaze   .Item := Gaze .construct;
+      the_Loud   : aliased Loud   .Item := Loud .construct;
+      the_Heavy  : aliased Heavy  .Item := Heavy.construct;
+      the_Tuning : aliased Tunings.Item;
+   begin
+      Gaze.peek (the_Gaze);
+      check (Glance.Peek (the_Gaze'Access)                        = 5,
+                                                             "an override of one whose result tells it from the other is called with no dispatching");
+      Glance.peek (Glance.Item'Class (the_Gaze));
+      check (         Glance.Peek (the_Gaze'Access)               = 10
+             and then Gaze.Item'Class (the_Gaze).seen             = 20
+             and then Gaze.Item'Class (the_Gaze).gazed            = 20,
+                                                             "and with it, and each function after it is at its own place");
+      check (         Loud.tone (the_Loud'Access)                 = 4
+             and then Loud.Item'Class (the_Loud).tone             = 4
+             and then Loud.Item'Class (the_Loud).hum              = 3
+             and then Loud.Item'Class (the_Loud).boom             = 5,
+                                                             "so is an override of one beside which the other is private");
+      check (         Heavy.the_weigh (the_Heavy'Access, 2)       = 200
+             and then Heavy.Item'Class (the_Heavy).the_weigh (2)  = 200
+             and then Heavy.Item'Class (the_Heavy).mass           = 6
+             and then Heavy.Item'Class (the_Heavy).bulk           = 7,
+                                                             "and one whose parameter is named by a typedef in the other");
+      check (         upper_pitch_of (the_Tuning'unchecked_Access) = 103
+             and then lower_pitch_of (the_Tuning'unchecked_Access) = 1,
+                                                             "a type of Ada defines a pure function which follows another of its name, and C++ calls it");
+      Tuned.destruct_0 (Tuned.Item (the_Tuning));
+   end Functions_whose_Name_is_anothers_but_for_its_Case;
 
    finish;
 end Tester;

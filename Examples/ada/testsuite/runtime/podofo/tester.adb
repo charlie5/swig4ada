@@ -406,7 +406,7 @@ begin
    end;
 
    --  A painter is a class which is final, and which defines each pure virtual function of its base, some of them
-   --  with a name which Ada cannot tell from another of its class ('SC_Operator' beside 'sc_Operator'), and with
+   --  with a name which is that of another of its class but for the case ('SC_Operator' beside 'sc_Operator'), and with
    --  parameters which cannot be bound. C++ constructs it, so the library makes one for Ada. (Until 2026-12-12 its
    --  type was abstract, as the place holders of three of those functions stayed so, and nothing made one.)
    --
@@ -419,7 +419,7 @@ begin
       the_Painter  : constant PdfPainter.Pointer     := PdfPainter.new_Item;
    begin
       check (         the_Painter /= null
-             and then PdfPage.GetContents (the_Page) = null,        "a class which defines each pure function of its base, some by a name which Ada cannot tell apart, is made by the library");
+             and then PdfPage.GetContents (the_Page) = null,        "a class which defines each pure function of its base, some by a name which is another's but for the case, is made by the library");
 
       PdfPainter.SetCanvas     (the_Painter.all, PdfPage.as_PdfCanvas (the_Page));
       PdfPainter.DrawLine      (the_Painter.all, 10.0, 10.0, 100.0, 100.0);

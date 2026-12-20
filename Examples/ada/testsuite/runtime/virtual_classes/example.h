@@ -665,9 +665,8 @@ inline int corners_of (Drawing* d)            { return d->corners (); }
 
 
 /* A class which defines two pure virtual functions that differ by case alone, and which cannot be bound, is a class
-   which C++ constructs. The second is no primitive of Ada, which cannot tell it from the first, and is left out.
-   (Until 2026-12-12 its place holder stayed abstract, and the class was an abstract type of Ada: so was the painter
-   of PoDoFo, which nothing made.) */
+   which C++ constructs. (Until 2026-12-12 the place holder of the second stayed abstract, and the class was an
+   abstract type of Ada: so was the painter of PoDoFo, which nothing made.) */
 
 template <class T> struct Span { T* at; };      /* Of which the interface file names no instance. */
 
@@ -1321,3 +1320,20 @@ inline int               paid_pay          (Paid* p)                      { retu
 inline int               waged_Pay         (Waged* w)                     { return w->Pay (); }
 inline int               waged_wage        (Waged* w)                     { return w->wage (); }
 inline int               wrecked_by        (Wrecked* w)                   { w->destruct ();   return w->wreck (); }
+
+
+/* A virtual function which follows, in its own class, another of its name but for the case: it is a primitive of a name and a
+   place of its own too, and what a class below declares overrides it. (Until 2026-12-20 it had a place holder, and what
+   overrides it was no primitive. Where Ada can tell the two apart, by their results, or as the first is private and so is not
+   bound, the function below was no primitive all the same: a call of the 'peek' which 'Gaze' inherits reached that of
+   'Glance'. One whose parameter the two classes name otherwise was left out.) */
+
+typedef int weight_t;
+
+struct Glance                   { Glance () : peeks (0) {}   virtual ~Glance () {}   int Peek () { return peeks; }   virtual void peek () { ++peeks; }
+                                  virtual int seen () { return 10 + peeks; }   int peeks; };
+struct Gaze      : Glance       { void peek () { peeks += 5; }   virtual int gazed () { return 20; } };
+struct Muted                    { virtual ~Muted () {}   private: int Tone () { return 1; }   public: virtual int tone () { return Tone () + 1; }   virtual int hum () { return 3; } };
+struct Loud      : Muted        { int tone () { return 4; }   virtual int boom () { return 5; } };
+struct Weighty                  { virtual ~Weighty () {}   int Weigh (weight_t n) { return n; }   virtual int weigh (int n) { return 10 * n; }   virtual int mass () { return 6; } };
+struct Heavy     : Weighty      { int weigh (int n) { return 100 * n; }   virtual int bulk () { return 7; } };

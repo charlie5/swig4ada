@@ -153,7 +153,8 @@ begin
       check (PilotPtr.rank   (the_Pointer, 3) = 120,                  "as is one which overrides");
       check (PilotPtr.pay    (the_Pointer) = 100,                     "and one which is inherited");
       check (PilotPtr.the_Flown (the_Pointer) = 3,                    "and one whose name is that of another but for the case, under a name of its own");
-      check (Pilot.flown     (the_Pilot'Access) = 40,                 "the class itself has its places");
+      check (         Pilot.flown     (the_Pilot'Access) = 40
+             and then Pilot.the_Flown (the_Pilot'Access) = 3,         "the class itself has its places, and the same names");
 
       check (CrewmanPtr.rank (the_Crewman, 2) = 80,                   "a pure function is called through the pointer");
 
