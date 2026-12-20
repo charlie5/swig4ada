@@ -11,6 +11,7 @@ with
      ada_Type.composite.a_record,
      ada_Layout,
      ada_Dependence,
+     ada_Rings,
      ada_Utility,
      Logger,
      GMP.discrete;
@@ -30,6 +31,7 @@ with a_Namespace,
      ada.Characters.handling,
      ada.Containers.indefinite_hashed_Maps,
      ada.Containers.indefinite_hashed_Sets,
+     ada.Containers.hashed_Sets,
      ada.Containers.Vectors,
      ada.Strings.unbounded.Hash,
      ada.Strings.Hash,
@@ -157,8 +159,9 @@ is
 
 
    Generated : ada_Package.Vector;     -- The packages whose specs are made, or are being made (see 'generate').
-   Surveyed  : ada_Package.Vector;     -- The packages of imported modules whose specs are made and not written, for what they
-   Unmade    : ada_Package.Vector;     -- say of their neighbours (see 'origin_Package'), and those of them which could not be made.
+   Surveyed  : ada_Package.Vector;     -- The packages of imported modules whose specs are made and not written, for the suite to see.
+   Imported  : ada_Package.Vector;     -- The packages of imported modules whose contexts are known, for what they say of their
+                                       -- neighbours (see 'origin_Package').
 
    the_Language   : access ada_Language.item;     -- That whose specs are being generated (see 'generate').
 
@@ -313,6 +316,11 @@ is
         or else the_Type.resolved_Type = null
       then
          return False;
+
+      elsif the_Dependence.is_an_Address_across_a_Cut (From     => the_Package.all'Access,
+                                                       the_Type => the_Type)
+      then   -- The package is cut from that of the type, for a ring which was left (see 'ada_Rings').
+         return True;
       end if;
 
       declare
@@ -324,6 +332,30 @@ is
                           or else the_Package.Context.limited_Withs (the_Structure.declaration_Package.all'Access));
       end;
    end is_an_Address_in;
+
+
+
+   function is_through_its_Class (the_Package : access ada_Package.item'Class;   the_Type : in ada_Type.view) return Boolean
+   --
+   --  Whether a package names a pointer type as an access to its class, as it has no more than a limited view of the package
+   --  of the class, or is cut from the package of the type (see 'ada_Rings').
+   --
+   is (        the_Package.Context.limited_Withs (the_Type.resolved_Type.declaration_Package.all'Access)
+       or else the_Dependence.is_Cut (From => the_Package.all'Access,
+                                      To   => the_Type.declaration_Package.all'Access));
+
+
+
+   function is_bound_as_an_Address (the_Type : in ada_Type.view) return Boolean
+   --
+   --  Whether a type is a pointer to a function which is written as an address, as its profile has a class by value whose
+   --  package needs the whole of its own (see 'class_by_Value_which_leads_back'). C has such a pointer as an address is,
+   --  so that whatever takes one, returns one or holds one is as it was.
+   --
+   is (         the_Type /= null
+       and then the_Type.resolved_Type /= null
+       and then the_Type.resolved_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
+       and then the_Dependence.class_by_Value_which_leads_back (the_Type.resolved_Type) /= null);
 
 
 
@@ -1028,6 +1060,11 @@ is
                             -- or to the pointer of a structure whose package is seen through a limited view.
                         type_Modifier := null_unbounded_String;
                         type_Name     := to_unbounded_String ("system.Address");
+
+                     elsif the_Dependence.is_an_Address_across_a_Cut (From     => Self.declaration_Package.all'Access,
+                                                                      the_Type => the_Component.my_Type)
+                     then   -- A pointer to a function, whose package this one is cut from.
+                        type_Name := to_unbounded_String ("system.Address");
                      end if;
 
                      if the_Component.is_raw_Storage
@@ -1681,13 +1718,6 @@ is
 
 
 
-   procedure survey (the_Package : in ada_Package.view;   with_IC_Pointers : in Boolean := True);
-   --
-   --  Makes the spec of a package of an imported module, once, for the context which that gives the package, and does
-   --  not write it (the body is below, after the procedures which make a spec).
-
-
-
    function origin_Package (the_Subprogram : access ada_Subprogram.item'Class) return ada_Package.view
    --
    --  The package of the function which the subprogram overrides, at the root of what overrides what, where its spec
@@ -1698,9 +1728,9 @@ is
    --  that one. (Until 2026-11-25 each package chose for itself, and the specs of tinyxml2's nodes did not compile.)
    --
    --  The origin may be a function of a class of an imported module, whose spec is not made in this run: it was made
-   --  when its own module was generated. Its spec is then made here too, and not written ('survey'), so that the
+   --  when its own module was generated. Its context is then worked out here too ('cut_the_Rings'), so that the
    --  package says of its neighbours what it said then: this run has the model of an imported module which its own
-   --  run had (see 'begin_the_Model_alone' of the module body), so the spec is the same. (Until 2026-11-28 the origin
+   --  run had (see 'begin_the_Model_alone' of the module body), so the context is the same. (Until 2026-11-28 the origin
    --  of such an override was not known, the override chose its own view, and where that was another the spec of a
    --  class which overrides a function of an imported base class did not compile.)
    --
@@ -1721,21 +1751,9 @@ is
       declare
          the_Package : constant ada_Package.view := ada_Package.view (the_Origin.Parameters.first_Element.my_Type.declaration_Package);
       begin
-         if Generated.contains (the_Package)
-         then
-            return the_Package;
-         end if;
-
-         if        the_Language = null
-           or else the_Package.cpp_class_Type = null
-           or else the_Language.Module_top.Ada.new_Packages.contains (the_Package)     -- One of this module, whose spec is yet to be made.
-         then
-            return null;
-         end if;
-
-         survey (the_Package);
-
-         return (if Unmade.contains (the_Package) then null else the_Package);
+         return (if        Generated.contains (the_Package)
+                   or else Imported .contains (the_Package) then the_Package
+                                                            else null);     -- One whose spec is yet to be made.
       end;
    end origin_Package;
 
@@ -1777,8 +1795,9 @@ is
    --  True for a type which is an address in Ada ('swig.void_ptr', which a 'void*' and a pointer of three levels are
    --  bound as, and the other subtypes of 'system.Address').
    --
-   is (         the_Type /= null
-       and then the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"system.Address"));
+   is (        is_bound_as_an_Address (the_Type)
+       or else (         the_Type /= null
+                and then the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"system.Address")));
 
 
 
@@ -1898,7 +1917,7 @@ is
                     :=          the_Parameter.my_Type.resolved_Type.all in ada_type.elementary.an_Access.to_Subprogram.item'Class
                        and then to_Lower (the_Parameter.my_Type.resolved_Type.qualified_Name) /= "interfaces.c.strings.chars_ptr";
 
-                  Type_is_from_limited_With : constant Boolean := context_Package.Context.limited_Withs (parameter_type_Package);
+                  Type_is_from_limited_With : constant Boolean := is_through_its_Class (context_Package, the_Parameter.my_Type);
                   limited_Pointer_base_Type : ada_Type.view;
                   type_First                : Positive;     -- Where the type of the parameter begins, in what is written.
                   is_an_Address             : constant Boolean := is_an_Address_in (context_Package, the_Parameter.my_Type);
@@ -1944,6 +1963,16 @@ is
                   then
                      the_name.used_Count := the_name.used_Count + 1;
                      append (the_parameter_Name,  "_" & Image (the_name.used_Count));
+
+                  --  A parameter 'standard' hides what the types are named from where another parameter hides their package
+                  --  ('int interfaces, int standard, unsigned n'). (Until 2026-12-20 such a spec did not compile.)
+                  --
+                  elsif      to_Lower (to_String (the_parameter_Name)) = "standard"
+                    and then (for some Each of all_Parameters
+                              =>          to_Lower (to_String (Each.Name)) /= "standard"
+                                 and then ada_Package.view (declaration_Package).hides_a_Package (to_String (Each.Name)))
+                  then
+                     the_parameter_Name := "the_" & the_parameter_Name;
                   end if;
 
                   append (the_Source,  to_ada_Identifier (the_parameter_Name) & " : ");
@@ -2106,6 +2135,11 @@ is
                                             & by_Number (the_Parameter.my_Type) & " (" & the_Parameter.Default & ")");
 
                      elsif the_Parameter.default_is_Null
+                       and then is_an_Address
+                     then
+                        append (the_Source,  " := system.null_Address");
+
+                     elsif the_Parameter.default_is_Null
                      then   -- As the type of the parameter has it. One which has no null is given no default.
                         if null_of (the_Parameter.my_Type, the_ada_Lang) /= ""
                         then
@@ -2199,14 +2233,16 @@ is
                append (the_Source,  "system.Address");
 
             elsif      sibling_Pointer (Self.return_Type) /= ""
-              and then context_Package.Context.limited_Withs
-                         (ada_Type.elementary.an_access.to_Type.view (Self.return_Type.resolved_Type).accessed_Type.declaration_Package.all'Access)
+              and then (        is_through_its_Class (context_Package, Self.return_Type)
+                        or else context_Package.Context.limited_Withs
+                                  (ada_Type.elementary.an_access.to_Type.view (Self.return_Type.resolved_Type).accessed_Type.declaration_Package.all'Access))
             then   -- The pointer type of the class is declared beside it (see 'pointer_Package').
                append (the_Source,  sibling_Pointer (Self.return_Type) & ".Pointer");
 
             elsif      Self.return_Type.resolved_Type.all in ada_Type.elementary.an_access.to_Type.item'Class
-              and then context_Package.Context.limited_Withs
-                         (ada_Type.elementary.an_access.to_Type.view (Self.return_Type.resolved_Type).accessed_Type.declaration_Package.all'Access)
+              and then (        is_through_its_Class (context_Package, Self.return_Type)
+                        or else context_Package.Context.limited_Withs
+                                  (ada_Type.elementary.an_access.to_Type.view (Self.return_Type.resolved_Type).accessed_Type.declaration_Package.all'Access))
             then   -- Only a limited view of the package of the accessed type is had, in which its pointer type cannot be seen.
                append (the_Source,
                        "access " & name_in (declaration_Package, ada_Type.elementary.an_access.to_Type.view (Self.return_Type.resolved_Type).accessed_Type));
@@ -2259,6 +2295,17 @@ is
       if    Self.all in ic_Pointer_Class
       then
          return "";
+
+      elsif is_bound_as_an_Address (Self)
+      then
+         declare
+            the_Class : constant ada_Type.view := the_Dependence.class_by_Value_which_leads_back (Self);
+         begin
+            warn (not_Bound, "The pointer to a function '" & Self.qualified_Name & "' takes or returns the class '" & the_Class.qualified_Name
+                           & "' by value, whose package needs that of the pointer, so it is bound as an address.");
+
+            append (the_Source,  "   subtype " & Self.Name & " is swig.void_ptr;");
+         end;
 
       elsif Self.all in ada_Type.elementary.an_Access.to_subProgram.item'Class
       then
@@ -2387,7 +2434,10 @@ is
                   is_Limited         :          Boolean := False;
                   is_Tagged          :          Boolean := False;
                begin
-                  if    resolved_Type.all in ada_Type.elementary.an_access.item'Class  -- ada_Type.elementary.an_access.item'Class
+                  if    is_bound_as_an_Address (resolved_Type)
+                  then
+                     default_Terminator := +"system.null_Address";
+                  elsif resolved_Type.all in ada_Type.elementary.an_access.item'Class  -- ada_Type.elementary.an_access.item'Class
                   then
                      default_Terminator := +"null";
                   elsif resolved_Type.all in ada_Type.composite.a_record.item'Class
@@ -2551,6 +2601,71 @@ is
       lowcase_Name     : unbounded_String := for_Package;
       the_File         : ada.Text_IO.File_type;
 
+
+      function with_no_Line_too_long (the_Text : in String) return String
+      --
+      --  GNAT reads no line of more than 32,766 characters, and the value of an array is written on one ('static const
+      --  char32_t many [] = { ... };', of the tables of Unicode of Boost.Parser). A line which is longer than a compiler
+      --  may read is divided, after a comma, or within a string by a concatenation. Any other line is as it was. (Until
+      --  2026-12-20 none was divided, and no spec which names such a package compiled.)
+      --
+      is
+         Longest   : constant := 32_000;
+         Wanted    : constant := 120;
+         the_Lines :          unbounded_String;
+         First     :          Positive := the_Text'First;
+
+         procedure add_divided (the_Line : in String)
+         is
+            Begun         : Positive := the_Line'First;     -- Where what is not yet added begins.
+            is_in_Strings : Boolean  := False;
+         begin
+            for Each in the_Line'Range
+            loop
+               if         the_Line (Each) = '"'
+                 and then not (         Each > the_Line'First      and then the_Line (Each - 1) = '''     -- The character itself ('"').
+                               and then Each < the_Line'Last       and then the_Line (Each + 1) = ''')
+               then
+                  is_in_Strings := not is_in_Strings;
+
+               elsif      not is_in_Strings
+                 and then the_Line (Each) = ','
+                 and then Each - Begun >= Wanted
+                 and then Each < the_Line'Last
+                 and then the_Line (Each + 1) = ' '
+               then
+                  append (the_Lines,  the_Line (Begun .. Each) & NL & "     ");
+                  Begun := Each + 1;
+
+               elsif      is_in_Strings
+                 and then Each - Begun >= Longest - 100
+                 and then the_Line (Each - 1) /= '"'
+               then
+                  append (the_Lines,  the_Line (Begun .. Each - 1) & """" & NL & "      & """);
+                  Begun := Each;
+               end if;
+            end loop;
+
+            append (the_Lines,  the_Line (Begun .. the_Line'Last));
+         end add_divided;
+
+      begin
+         for Each in the_Text'Range
+         loop
+            if        the_Text (Each) = ASCII.LF
+              or else Each = the_Text'Last
+            then
+               if Each - First > Longest then   add_divided        (the_Text (First .. Each));
+                                         else   append (the_Lines,  the_Text (First .. Each));
+               end if;
+
+               First := Each + 1;
+            end if;
+         end loop;
+
+         return to_String (the_Lines);
+      end with_no_Line_too_long;
+
    begin
       if         is_Surveying
         and then survey_Folder = ""
@@ -2570,7 +2685,7 @@ is
          file_Name : constant String := to_String (output_Directory & "/" & lowcase_Name & ".ads");
       begin
          create (the_File,  out_File,  file_Name);
-         put    (the_File,  to_String (Source));
+         put    (the_File,  with_no_Line_too_long (to_String (Source)));
          close  (the_File);
 
       exception
@@ -2590,7 +2705,12 @@ is
    procedure emit_Spec (the_Package      : access ada_Package.item'Class;
                         in_cpp_Mode      : in     Boolean;
                         with_IC_Pointers : in     Boolean;
-                        the_ada_Lang     : access ada_Language.item)
+                        the_ada_Lang     : access ada_Language.item;
+                        Context_alone    : in     Boolean := False)
+   --
+   --  Makes the spec of a package. 'Context_alone' has it work out no more than the context of the package, and write
+   --  nothing (see 'cut_the_Rings').
+   --
    is
       use ada_subprogram.Vectors,
           ada_Type      .Vectors,
@@ -2917,9 +3037,12 @@ is
       end unique_Name_of;
 
    begin
-      dlog ("");
-      log  ("Creating package '"            & to_String (the_Package.qualified_Name) & "'");
-      dlog ("'emit_Spec' - package name: '" & to_String (the_Package.qualified_Name) & "'");
+      if not Context_alone
+      then
+         dlog ("");
+         log  ("Creating package '"            & to_String (the_Package.qualified_Name) & "'");
+         dlog ("'emit_Spec' - package name: '" & to_String (the_Package.qualified_Name) & "'");
+      end if;
 
       if   the_Package.is_Core
         or (        declaration_Count = 0
@@ -2979,6 +3102,8 @@ is
 
          the_Subprogram                           :          ada_Subprogram.view;
       begin
+         the_Context.clear;     -- It was worked out already, for the rings (see 'cut_the_Rings').
+
          for Each in 1 .. Natural (Length (all_Subprograms))
          loop
             the_Subprogram := Element (all_Subprograms,  Each);
@@ -3255,6 +3380,11 @@ is
                      with_of_interfaces_c_Required := True;     -- For class array index type.
                   end;
 
+               elsif is_bound_as_an_Address (the_Type)
+               then
+                  with_of_swig_Required   := True;     -- For 'swig.void_ptr', and the null address which ends an array of them.
+                  with_of_system_Required := True;
+
                elsif the_Type.all in ada_Type.elementary.an_access.to_subProgram.item'Class
                then
                   --  A pointer to a function needs the package of each type which its profile names. A typedef of a
@@ -3273,7 +3403,7 @@ is
                   loop
                      declare
                         the_Structure   : constant ada_Type.view
-                          := ada_Dependence.structure_which_leads_back   (each_Type, To => ada_Package.view (the_Package));
+                          := the_Dependence.structure_which_leads_back   (each_Type, To => ada_Package.view (the_Package));
                         the_Enumeration : constant ada_Type.view
                           := the_Dependence.enumeration_which_leads_back (each_Type, To => ada_Package.view (the_Package));
                      begin
@@ -3376,8 +3506,9 @@ is
                   return "";
                end if;
 
-               return (if context_Package.Context.limited_Withs
-                            (ada_Type.elementary.an_access.to_Type.view (the_Type.resolved_Type).accessed_Type.declaration_Package.all'Access)
+               return (if        is_through_its_Class (context_Package, the_Type)
+                         or else context_Package.Context.limited_Withs
+                                   (ada_Type.elementary.an_access.to_Type.view (the_Type.resolved_Type).accessed_Type.declaration_Package.all'Access)
                        then sibling_Pointer (the_Type)
                        else "");
             end through_a_limited_View;
@@ -3509,6 +3640,11 @@ is
          end if;
 
       end emit_Withs;
+
+      if Context_alone
+      then
+         return;
+      end if;
 
 
       -- Emit package specification.
@@ -3977,6 +4113,15 @@ is
                    -- null ('const Fn NoFn = nullptr;', 2026-11-27), which has no value to name one.
                warn (not_Bound, "Unable to bind the constant '" & the_Variable.Name & "', whose value '" & the_Variable.Value
                               & "' does not name a function of its package.");
+               goto next_Variable;
+
+            elsif      the_Variable.is_Constant
+              and then the_Variable.Value /= ""
+              and then not the_Variable.is_null_Pointer
+              and then is_bound_as_an_Address (the_Variable.my_Type)
+            then
+               warn (not_Bound, "Unable to bind the constant '" & the_Variable.Name & "', whose value '" & the_Variable.Value
+                              & "' is a function, as its type is bound as an address.");
                goto next_Variable;
             end if;
 
@@ -5475,11 +5620,120 @@ is
       when Error : others =>
          is_Surveying := was_Surveying;
          Logger.be_Silent (False);
-         Unmade.append (the_Package);     -- Nothing is known of it, and an override of one of its functions chooses for itself.
 
          dlog (  "'survey': the spec of '" & to_String (the_Package.qualified_Name)
                & "' could not be made: " & ada.Exceptions.Exception_Information (Error));
    end survey;
+
+
+
+   function Bases_first (the_Packages : in ada_Package.Vector) return ada_Package.Vector
+   --
+   --  Packages in an order in which that of a class follows those of its base classes, as far as these are among them, so
+   --  that an override is written with the view of the other packages which the function which it overrides has (see
+   --  'origin_Package').
+   --
+   is
+      Ordered : ada_Package.Vector;
+
+      package package_Sets is new ada.Containers.hashed_Sets (ada_Package.view, to_Hash, ada_Package."=");
+
+      Wanted  : package_Sets.Set;
+      Placed  : package_Sets.Set;
+
+      procedure place_after_its_Bases (the_Package : in ada_Package.view)
+      is
+      begin
+         if Placed.contains (the_Package)
+         then
+            return;
+         end if;
+
+         Placed.insert (the_Package);     -- Before its bases, so that each is placed once.
+
+         if the_Package.cpp_class_Type /= null
+         then
+            for each_Base of the_Package.cpp_class_Type.base_Classes
+            loop
+               if Wanted.contains (ada_Package.view (each_Base.declaration_Package))
+               then
+                  place_after_its_Bases (ada_Package.view (each_Base.declaration_Package));
+               end if;
+            end loop;
+         end if;
+
+         Ordered.append (the_Package);
+      end place_after_its_Bases;
+
+   begin
+      for Each of the_Packages
+      loop
+         Wanted.include (Each);
+      end loop;
+
+      for Each of the_Packages
+      loop
+         place_after_its_Bases (Each);
+      end loop;
+
+      return Ordered;
+   end Bases_first;
+
+
+
+   procedure cut_the_Rings (the_Module : in out swig_Module.item'Class;   Also : in ada_Package.Vector)
+   --
+   --  Works out the contexts of the packages of a module, and of those 'Also' which are made with them, and cuts the rings
+   --  which are left in them (see 'ada_Rings'), until there are none, or none which can be cut. Nothing is written, and
+   --  nothing is said. What is cut is known to the dependence, so that each spec is then made once, with the context that
+   --  it is to have. (Since 2026-12-20. Until then a ring which no rule of the dependence had foreseen was written, and none
+   --  of its specs compiled.)
+   --
+   --  It is done for an imported module too, whose packages were cut so in its own run, and whose contexts an override of a
+   --  function of one of its classes asks for.
+   --
+   is
+      Quiet         : Logger.Silence (Wanted => True) with Unreferenced;
+      was_Surveying : constant Boolean            := is_Surveying;
+      the_Packages  :          ada_Package.Vector := Bases_first (the_Module.Ada.new_Packages);
+      Cuts          :          Natural;
+   begin
+      is_Surveying := True;
+
+      the_Packages.prepend (the_Module.Ada.Package_pointer_pointers);
+      the_Packages.prepend (the_Module.Ada.Package_pointers);
+      the_Packages.prepend (the_Module.Ada.Package_binding);
+      the_Packages.prepend (the_Module.Ada.Package_top);
+
+      for Each of Also
+      loop
+         the_Packages.append (Each);
+      end loop;
+
+      loop
+         Generated.clear;
+
+         for Each of the_Packages
+         loop
+            Generated.append (Each);
+
+            begin
+               emit_Spec (Each,  the_Language.in_cpp_Mode,  with_IC_Pointers => True,  the_ada_Lang => the_Language,  Context_alone => True);
+            exception
+               when Error : others =>     -- An override of one of its functions chooses for itself, and the making of the spec says what is wrong.
+                  Generated.delete_Last;
+                  dlog (  "'cut_the_Rings': the context of '" & to_String (Each.qualified_Name)
+                        & "' could not be worked out: " & ada.Exceptions.Exception_Information (Error));
+            end;
+         end loop;
+
+         ada_Rings.cut (Generated, the_Dependence, Cuts);
+
+         exit when Cuts = 0;
+      end loop;
+
+      is_Surveying := was_Surveying;
+   end cut_the_Rings;
 
 
 
@@ -5503,53 +5757,43 @@ is
 
       make_the_unsized_Classes_opaque (Self);
 
+      for each_Module of Self.new_Modules
+      loop
+         cut_the_Rings (each_Module.all,  Also => ada_Package.Vectors.empty_Vector);
+
+         for Each of Generated
+         loop
+            Imported.append (Each);
+         end loop;
+      end loop;
+
+      declare
+         the_imported_Classes : ada_Package.Vector;
+      begin
+         for Each of Self.imported_Classes_defined_here
+         loop
+            the_imported_Classes.append (Self.c_namespace_Map_of_ada_Package.Element (Each.nameSpace.all'Access));
+         end loop;
+
+         cut_the_Rings (Self.Module_top,  Also => the_imported_Classes);
+      end;
+
+      Generated.clear;
+
       emit_Spec (Self.Module_top.Ada.Package_top,              Self.in_cpp_Mode,  with_IC_Pointers => False, the_ada_Lang => Self);
       emit_Spec (Self.Module_top.Ada.Package_binding,          Self.in_cpp_Mode,  with_IC_Pointers => False, the_ada_Lang => Self);
       emit_Spec (Self.Module_top.Ada.Package_pointers,         Self.in_cpp_Mode,  with_IC_Pointers => True,  the_ada_Lang => Self);
       emit_Spec (Self.Module_top.Ada.Package_pointer_pointers, Self.in_cpp_Mode,  with_IC_Pointers => True,  the_ada_Lang => Self);
 
-      --  The package of a class is made after those of its base classes, so that an override is written with the view
-      --  of the other packages which the function which it overrides has (see 'origin_Package').
-      --
-      declare
-         procedure emit_after_its_Bases (the_Package : in ada_Package.view)
-         is
-         begin
-            if Generated.contains (the_Package)
-            then
-               return;
-            end if;
+      for each_Package of Bases_first (Self.Module_top.Ada.new_Packages)
+      loop
+         Generated.append (each_Package);
 
-            Generated.append (the_Package);     -- Before its bases, so that each is made once.
-
-            if the_Package.cpp_class_Type /= null
-            then
-               for each_Base of the_Package.cpp_class_Type.base_Classes
-               loop
-                  declare
-                     the_base_Package : constant ada_Package.view := ada_Package.view (each_Base.declaration_Package);
-                  begin
-                     if         Self.Module_top.Ada.new_Packages.contains (the_base_Package)
-                       and then not Generated.contains (the_base_Package)
-                     then
-                        emit_after_its_Bases (the_base_Package);
-                     end if;
-                  end;
-               end loop;
-            end if;
-
-            emit_Spec          (the_Package,  Self.in_cpp_Mode,  with_IC_Pointers => True, the_ada_Lang => Self);
-            emit_pointer_Spec  (the_Package);
-            emit_guard_Spec    (the_Package);
-            emit_director_Spec (the_Package,  the_ada_Lang => Self);
-         end emit_after_its_Bases;
-
-      begin
-         for each_Package of Self.Module_top.Ada.new_Packages
-         loop
-            emit_after_its_Bases (each_Package);
-         end loop;
-      end;
+         emit_Spec          (each_Package,  Self.in_cpp_Mode,  with_IC_Pointers => True, the_ada_Lang => Self);
+         emit_pointer_Spec  (each_Package);
+         emit_guard_Spec    (each_Package);
+         emit_director_Spec (each_Package,  the_ada_Lang => Self);
+      end loop;
 
       for Each of Self.imported_Classes_defined_here
       loop

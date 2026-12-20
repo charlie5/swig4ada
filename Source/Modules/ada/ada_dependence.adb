@@ -27,6 +27,7 @@ is
       Self.Needed  .clear;
       Self.Reached .clear;
       Self.Made_of .clear;
+      Self.Cuts    .clear;
    end clear;
 
 
@@ -43,6 +44,74 @@ is
          return null;
       end if;
    end accessed_Package;
+
+
+
+   procedure cut (Self : in out Item;   From : in ada_Package.view;
+                                        To   : in ada_Package.view)
+   is
+   begin
+      if not Self.Cuts.contains (From)
+      then
+         Self.Cuts.insert (From, package_Sets.empty_Set);
+      end if;
+
+      Self.Cuts.Reference (From).include (To);
+   end cut;
+
+
+
+   function is_Cut (Self : in Item;   From : in ada_Package.view;
+                                      To   : in ada_Package.view) return Boolean
+   is (         not Self.Cuts.is_Empty
+       and then Self.Cuts.contains (From)
+       and then Self.Cuts.constant_Reference (From).contains (To));
+
+
+
+   function class_which_is_pointed_to (the_Type : in ada_Type.view) return ada_Type.view
+   is
+   begin
+      if        the_Type = null
+        or else the_Type.resolved_Type = null
+        or else the_Type.resolved_Type.all not in ada_Type.elementary.an_access.to_Type.item'Class
+      then
+         return null;
+      end if;
+
+      declare
+         the_Accessed : constant ada_Type.view := ada_Type.elementary.an_access.to_Type.view (the_Type.resolved_Type).accessed_Type;
+      begin
+         return (if         the_Accessed /= null
+                   and then the_Accessed.all in ada_Type.composite.a_record.item'Class then the_Accessed
+                                                                                        else null);
+      end;
+   end class_which_is_pointed_to;
+
+
+
+   function is_an_Address_across_a_Cut (Self : in Item;   From     : in ada_Package.view;
+                                                          the_Type : in ada_Type.view) return Boolean
+   is
+   begin
+      if        Self.Cuts.is_Empty
+        or else the_Type = null
+        or else the_Type.resolved_Type = null
+        or else the_Type.resolved_Type.all not in ada_Type.elementary.an_access.item'Class
+        or else class_which_is_pointed_to (the_Type) /= null
+      then
+         return False;
+      end if;
+
+      if Self.is_Cut (From, To => ada_Package.view (the_Type.declaration_Package))
+      then
+         return True;
+      end if;
+
+      return          the_Type.resolved_Type.all in ada_Type.elementary.an_access.to_Type.item'Class
+             and then ada_Type.elementary.an_access.to_Type.view (the_Type.resolved_Type).accessed_Type /= null
+             and then Self.is_Cut (From, To => accessed_Package (the_Type));
+   end is_an_Address_across_a_Cut;
 
 
 
@@ -356,8 +425,8 @@ is
 
 
 
-   function structure_which_leads_back (the_Type : in ada_Type.view;
-                                        To       : in ada_Package.view) return ada_Type.view
+   function structure_which_leads_back (Self : in out Item;   the_Type : in ada_Type.view;
+                                                              To       : in ada_Package.view) return ada_Type.view
    is
       package Pointers renames ada_Type.elementary.an_access.to_Type;
    begin
@@ -376,7 +445,8 @@ is
            and then the_Pointed.all in ada_Type.composite.a_record.item'Class
            and then the_Pointed.declaration_Package /= null
            and then ada_Package.view (the_Pointed.declaration_Package) /= To
-           and then holds_a_Type_of (ada_Package.view (the_Pointed.declaration_Package), To)
+           and then (        holds_a_Type_of           (ada_Package.view (the_Pointed.declaration_Package), To)
+                     or else names_a_Callback_of (Self, ada_Package.view (the_Pointed.declaration_Package), To))
          then
             return the_Pointed;
          end if;
@@ -899,5 +969,48 @@ is
 
       return null;
    end enumeration_which_leads_back;
+
+
+
+   function class_by_Value_which_leads_back (Self : in out Item;   the_Callback : in ada_Type.view) return ada_Type.view
+   is
+      function leads_back (the_Type : in ada_Type.view) return Boolean
+      is (         the_Type                                   /= null
+          and then the_Type.resolved_Type                     /= null
+          and then the_Type.resolved_Type.all                 in ada_Type.composite.a_record.item'Class
+          and then the_Type.resolved_Type.declaration_Package /= null
+          and then names_a_Callback_of (Self, ada_Package.view (the_Type.resolved_Type.declaration_Package),
+                                              Another => ada_Package.view (the_Callback.declaration_Package)));
+   begin
+      if        the_Callback = null
+        or else the_Callback.all not in a_Callback_class
+        or else the_Callback.declaration_Package = null
+      then
+         return null;
+      end if;
+
+      declare
+         the_Profile : constant ada_Subprogram.view := ada_Type.elementary.an_access.to_subProgram.view (the_Callback).accessed_subProgram;
+      begin
+         if the_Profile = null
+         then
+            return null;
+
+         elsif leads_back (the_Profile.return_Type)
+         then
+            return the_Profile.return_Type.resolved_Type;
+         end if;
+
+         for each_Parameter of the_Profile.Parameters
+         loop
+            if leads_back (each_Parameter.my_Type)
+            then
+               return each_Parameter.my_Type.resolved_Type;
+            end if;
+         end loop;
+      end;
+
+      return null;
+   end class_by_Value_which_leads_back;
 
 end ada_Dependence;

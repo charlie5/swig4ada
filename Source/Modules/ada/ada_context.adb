@@ -151,6 +151,28 @@ is
          loop
             the_type_Info := Element (Cursor);
 
+            --  What a package names of one which it is cut from (see 'ada_Rings'), it names through the class which the
+            --  type points to, of which a limited view serves, or as an address, which asks for nothing.
+            --
+            if         the_Dependence.is_Cut (From => own_Package,
+                                              To   => ada_Package.view (the_type_Info.my_Type.declaration_Package))
+              and then the_type_Info.my_Type.resolved_Type /= null
+              and then the_type_Info.my_Type.resolved_Type.all in ada_type.elementary.an_access.item'Class
+            then
+               declare
+                  the_Class : constant ada_Type.view := ada_Dependence.class_which_is_pointed_to (the_type_Info.my_Type);
+               begin
+                  if the_Class = null
+                  then
+                     goto next_Type;
+                  end if;
+
+                  the_type_Info := (my_Type     => the_Class,
+                                    is_accessed => True,
+                                    in_a_Ring   => True);
+               end;
+            end if;
+
             --  A pointer to a typedef of a pointer to a structure ('Ref *', where 'typedef struct Rec *Ref;'), or a
             --  typedef of such a pointer ('typedef Ref *RefList;'), is a type of the package of a typedef, which needs
             --  the whole of the package of the structure. Where the structure needs the whole of this package in its
@@ -168,8 +190,10 @@ is
                  and then ada_Package.view (the_Structure.declaration_Package) /= own_Package
                  and then (        the_Dependence.leads_to (From => ada_Package.view (the_Structure.declaration_Package),
                                                             To   => own_Package)
-                           or else ada_Dependence.holds_a_Type_of (ada_Package.view (the_Structure.declaration_Package),
-                                                                   own_Package))
+                           or else ada_Dependence.holds_a_Type_of     (ada_Package.view (the_Structure.declaration_Package),
+                                                                       own_Package)
+                           or else the_Dependence.names_a_Callback_of (ada_Package.view (the_Structure.declaration_Package),
+                                                                       own_Package))
                then
                   the_type_Info := (my_Type     => the_Structure,
                                     is_accessed => True,
@@ -196,8 +220,10 @@ is
                end if;
 
 
-               if not the_withing_Requirements.normal_With_is_required
-               then   -- No need to check, when 'normal With' already required.
+               if         not the_withing_Requirements.normal_With_is_required     -- No need to check, when 'normal With' already required.
+                 and then not the_Dependence.is_Cut (From => own_Package,
+                                                     To   => ada_Package.view (the_type_Info.my_Type.declaration_Package))
+               then
 --                    log ("the_type_Info.my_Type.declaration_Package is " & the_type_Info.my_Type.declaration_Package.qualified_Name);
 --                    log (+Boolean'Image (the_type_Info.my_Type.declaration_Package.depends_on (own_Package, depth => 0)));
 
@@ -225,8 +251,10 @@ is
                     or else (         points_to_the_Pointer_of_a_Structure (the_type_Info.my_Type)
                              and then not the_Dependence.leads_to (From => ada_Package.view (the_type_Info.my_Type.declaration_Package),
                                                                    To   => own_Package)
-                             and then not ada_Dependence.holds_a_Type_of (ada_Package.view (the_type_Info.my_Type.declaration_Package),
-                                                                          own_Package))
+                             and then not ada_Dependence.holds_a_Type_of     (ada_Package.view (the_type_Info.my_Type.declaration_Package),
+                                                                              own_Package)
+                             and then not the_Dependence.names_a_Callback_of (ada_Package.view (the_type_Info.my_Type.declaration_Package),
+                                                                              own_Package))
                   then
                      the_withing_Requirements.normal_With_is_required := True;
                   end if;
@@ -238,6 +266,7 @@ is
                                                                the_withing_Requirements);
             end if;
 
+            <<next_Type>>
             next (Cursor);
          end loop;
       end;
@@ -371,9 +400,33 @@ is
 
 
 
+   procedure for_each_Whole (Self : in Item;   act_on : not null access procedure (the_Package : in ada_Package.view))
+   is
+      use package_to_withing_requirements_Maps;
+   begin
+      for Each in Self.State.package_withing_requirements_Map.iterate
+      loop
+         if Element (Each).normal_With_is_required
+         then
+            act_on (Key (Each));
+         end if;
+      end loop;
+   end for_each_Whole;
+
+
+
 
    --  Operations
    --
+
+   procedure clear (Self : in out Item)
+   is
+   begin
+      Self.a_required_Types                      .clear;
+      Self.State.package_withing_requirements_Map.clear;
+   end clear;
+
+
 
    procedure add (Self          : in out Item;   required_Type : in ada_Type.view)
 --                    is_Parameter   : in Boolean)

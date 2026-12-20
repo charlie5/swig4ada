@@ -34,6 +34,11 @@ is
    function limited_Withs (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;
    function Withs         (Self : in Item;   the_Package      : in ada_Package.view) return Boolean;     -- Once 'to_Source' has been called.
 
+   procedure for_each_Whole (Self : in Item;   act_on : not null access procedure (the_Package : in ada_Package.view));
+   --
+   --  Calls 'act_on' with each package which the package of the context has the whole of, in no order, once 'to_Source' has
+   --  been called.
+
 
    function structure_behind_the_Pointer (the_Type : in ada_Type.view) return ada_Type.view;
    --
@@ -50,6 +55,10 @@ is
 
    --  Operations
    --
+   procedure clear (Self : in out Item);
+   --
+   --  Forgets what has been added and worked out, for a context which is worked out again.
+
    procedure add (Self : in out Item;   required_Type  : in ada_Type.view);
    procedure add (Self : in out Item;   required_Types : in ada_Type.views);
    procedure add (Self : in out Item;   required_Type  : in ada_Type.view;

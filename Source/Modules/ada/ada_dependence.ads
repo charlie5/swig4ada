@@ -42,12 +42,17 @@ is
    -- (*clone) (struct Ops**); }' has a member of the type of that package), which 'leads_to' does not follow, as it
    -- asks of the packages of classes alone.
 
-   function structure_which_leads_back (the_Type : in ada_Type.view;
-                                        To       : in ada_Package.view) return ada_Type.view;
+   function structure_which_leads_back (Self : in out Item;   the_Type : in ada_Type.view;
+                                                              To       : in ada_Package.view) return ada_Type.view;
    --
    -- The structure which a type points to, where the type is a typedef of a pointer to a structure ('typedef struct
-   -- _WidgetClassRec *WidgetClass;') and that structure holds a type of the package 'To' ('holds_a_Type_of'), and
-   -- null otherwise. The package of a pointer to a function asks it of each type which its profile names ('typedef
+   -- _WidgetClassRec *WidgetClass;') and that structure holds a type of the package 'To' ('holds_a_Type_of'), or needs
+   -- the whole of that package through its functions ('names_a_Callback_of'), as one does whose layout is not known, and
+   -- null otherwise. (Until 2026-12-20 its members alone were asked of: each handle of Berkeley DB, 'typedef struct
+   -- __db_site DB_SITE;', has members which point to functions that take it, reached by functions where its layout is not
+   -- known, and 280 of the 361 specs of 'db.h' did not compile.)
+   --
+   -- The package of a pointer to a function asks it of each type which its profile names ('typedef
    -- void (*ClassProc) (WidgetClass);', where a structure which '_WidgetClassRec' holds has a member that is a
    -- 'ClassProc'). The typedef is a subtype of the pointer type of the structure, declared in a package of its own,
    -- which so needs the whole of the package of the structure, as that one needs the whole of the package which
@@ -129,6 +134,37 @@ is
    -- It is asked of no class which is passed by value: GNAT 16 compiles such a profile, and passes the address of the
    -- object where C takes the object.
 
+   function class_by_Value_which_leads_back (Self : in out Item;   the_Callback : in ada_Type.view) return ada_Type.view;
+   --
+   -- The class which the profile of a pointer to a function takes or returns by value, where the package of that class
+   -- needs the whole of the package of the pointer ('names_a_Callback_of'), and null otherwise: 'class tribool;  typedef
+   -- bool (*keyword_t) (tribool, int);  class tribool { public: tribool (keyword_t); };', of Boost. Neither a limited view
+   -- nor a 'with' serves such a profile, so the source generator binds the pointer as an address. (Until 2026-12-20 each
+   -- of the two packages had the whole of the other, and neither compiled.)
+
+
+   -- Cuts
+   --
+   -- A ring of packages which the questions above do not see is found in the contexts which they give ('ada_Rings'), and is
+   -- cut: the one package then has no more than a limited view of the other.
+
+   procedure cut (Self : in out Item;   From : in ada_Package.view;
+                                        To   : in ada_Package.view);
+
+   function is_Cut (Self : in Item;   From : in ada_Package.view;
+                                      To   : in ada_Package.view) return Boolean;
+
+   function class_which_is_pointed_to (the_Type : in ada_Type.view) return ada_Type.view;
+   --
+   -- The class or structure which a pointer type points to, itself or through its typedefs, and null for any other type. A
+   -- package names such a pointer across a cut as an access to the class.
+
+   function is_an_Address_across_a_Cut (Self : in Item;   From     : in ada_Package.view;
+                                                          the_Type : in ada_Type.view) return Boolean;
+   --
+   -- Whether a package names a type as an address, as it is cut from the package of the type, or of what that points to, and
+   -- a limited view shows nothing to name it by: a pointer to a function, and a pointer to what is no class.
+
 
 
 private
@@ -163,6 +199,7 @@ private
          Reached  : set_Maps   .Map;     -- Those which a package leads to, through those which it needs.
 
          Made_of  : set_Maps   .Map;     -- Those of the types which the declarations of a package are made of, to any depth.
+         Cuts     : set_Maps   .Map;     -- Those which a package is cut from.
       end record;
 
 end ada_Dependence;
