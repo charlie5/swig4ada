@@ -157,8 +157,7 @@ begin
         and then Attribute (the_Child, "ada:placed")      = ""
         and then Attribute (the_Child, "name")           /= ""
         and then is_held_by_an_Object (the_Child)
-        and then (        get_Attribute (the_Child, "decl") = null
-                  or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
+        and then not declares_a_Function (the_Child)
       then
          if Place_of (the_Child) = no_Place
          then

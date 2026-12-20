@@ -525,6 +525,14 @@ is
                new_c_Class.is_not_layout_Pod;
             end if;
 
+            --  It holds a reference ('int &r;', 'int (&f) (int);'). (Until 2026-12-20 it was not asked, and the layout of a class
+            --  which is derived from such a class and has a member in its tail failed the check of the wrapper.)
+            --
+            if has_a_reference_Member (the_Node)
+            then
+               new_c_Class.is_not_layout_Pod;
+            end if;
+
             while the_Child /= null
             loop
                declare

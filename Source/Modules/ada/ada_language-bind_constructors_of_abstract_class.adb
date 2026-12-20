@@ -169,6 +169,12 @@ begin
      or else not Self.is_Modelled
      or else get_Attribute (the_Class, "allocate:private_destructor") /= null
      or else get_Attribute (the_Class, "feature:notabstract")         /= null     -- The core has given it its constructors.
+     or else Self.current_c_Class.has_an_unknown_Base
+     --
+     --  Its base may have pure functions of its own, of which nothing is known, and a concrete class which defines none of them
+     --  is abstract too. No constructor of such a class is bound, as its layout is not known either, so nothing is lost by it.
+     --  (Until 2026-12-20 the concrete class was written, for no use, and the wrapper did not compile where the base has such a
+     --  function: 'UnstartedCallDestination' of gRPC, of 'DualRefCounted<UnstartedCallDestination>'.)
    then
       return;
    end if;

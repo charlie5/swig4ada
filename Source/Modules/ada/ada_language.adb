@@ -150,7 +150,8 @@ is
    --- Utility
    --
 
-   function  is_a_function_Pointer (swig_Type : in doh_swigType) return Boolean;
+   function  is_a_function_Pointer   (swig_Type : in doh_swigType)     return Boolean;
+   function  is_a_function_Reference (the_Type  : in SwigType_Pointer) return Boolean;
    function  returns_a_cpp_constructed_Type (Self : access Item;   the_Node : in doh_Node) return Boolean;
    function  returns_a_standard_Array       (Self : access Item;   the_Node : in doh_Node) return Boolean;
    function  returns_by_Parameter           (Self : access Item;   the_Node : in doh_Node) return Boolean;
@@ -236,6 +237,45 @@ is
    --  Whether each object of a class holds the member which is given, as its storage class says. The storage may name more
    --  than one word ('static constexpr'), so it is not compared with any. (Until 2026-12-20 four places did, and a
    --  'static constexpr' member of a private nested class was laid out as a component: 'Cord::InlineRep' of abseil.)
+
+
+   function declares_a_Function (the_Node : in Node_Pointer) return Boolean
+   --
+   --  Whether the declarator of a node is that of a function, and not that of a reference to one ('int (&held) (int);'), of which
+   --  each object holds the address. The core writes the two alike ('r.f(int).'): a function which is of an lvalue alone
+   --  ('int go (int) &;') is told by its qualifier, which the parser keeps. (Until 2026-12-20 the two were not told apart: the
+   --  record of a class with such a member had no room for it, and the check of its layout failed in the wrapper.)
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+
+      the_Declarator : constant String := Attribute (the_Node, "decl");
+   begin
+      return          get_Attribute (the_Node, "decl") /= null
+             and then SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Node, "decl"))) /= 0
+             and then (        Attribute (the_Node, "refqualifier") /= ""
+                       or else the_Declarator'Length < 4
+                       or else the_Declarator (the_Declarator'First .. the_Declarator'First + 3) not in "r.f(" | "z.f(");
+   end declares_a_Function;
+
+
+   function refers_to_a_Function (the_Node : in Node_Pointer) return Boolean
+   --
+   --  Whether a member variable is a reference to a function, written as one or through a typedef ('fn_t &held;').
+   --
+   is
+      use type DOH_Pointer;
+
+      the_Type : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "type"))));
+   begin
+      if get_Attribute (the_Node, "decl") /= null
+      then
+         SwigType_push (the_Type, String_Pointer (doh_Copy (doh_Item (get_Attribute (the_Node, "decl")))));
+      end if;
+
+      return is_a_function_Reference (SwigType_typedef_resolve_all (the_Type));
+   end refers_to_a_Function;
 
 
    procedure add_bit_Width_to (Self : access Item;   the_Variable : in c_Variable.view;
@@ -332,6 +372,7 @@ is
    function  as_a_Type                           (Self : access Item;   the_Class : in String) return String;
    function  without_all_Qualifiers              (swig_Type : in String) return String;
    function  is_seen_not_to_be_Copied            (the_Type  : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean;
+   function  without_its_Dimensions              (the_Type  : in SwigType_Pointer)                                 return SwigType_Pointer;
    function  holds_what_is_not_Assigned          (the_Class : in Node_Pointer;       Depth    : in Positive := 1)  return Boolean;
    function  pointer_of                          (Self : access Item;   the_Type  : in c_Type.view) return c_Type.view;
    function  c_Type_behind                       (Self : access Item;   the_Type  : in String) return c_Type.view;
@@ -1118,6 +1159,20 @@ is
       the_Name : constant String := Attribute (the_Node, "name");
 
 
+      function Declarator_of (the_Function : in Node_Pointer) return String
+      --
+      --  With each type by its whole name. The core gives that of a later declaration of a function as it is written. (Until
+      --  2026-12-20 the two were compared as they are: 'fg (detail::color_type)' of fmt, which its namespace declares after the
+      --  class that names it a friend, was declared again, and not as its header does where 'constexpr' is hidden by a macro.)
+      --
+      is
+         the_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Function, "sym:symtab"));
+      begin
+         return (if Attribute (the_Function, "decl") = "" then ""
+                 else +doh_Item (SwigType_typedef_resolve_all (Swig_symbol_type_qualify (SwigType_Pointer (get_Attribute (the_Function, "decl")), the_Scope))));
+      end Declarator_of;
+
+
       function is_declared_Elsewhere return Boolean
       is
          Each : Node_Pointer := Swig_symbol_clookup (const_String (-the_Name), Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
@@ -1126,7 +1181,7 @@ is
          loop
             if         Each /= the_Node
               and then ada.Strings.fixed.Index (Attribute (Each, "storage"), "friend") = 0
-              and then Attribute (Each, "decl") = Attribute (the_Node, "decl")
+              and then Declarator_of (Each) = Declarator_of (the_Node)
             then
                return True;
             end if;
@@ -4115,15 +4170,16 @@ is
                --  and never defined, and a program did not link.
                --
                declare
-                  Resolved  : constant SwigType_Pointer := SwigType_typedef_resolve_all (swig_Type);
+                  Resolved  : constant SwigType_Pointer := without_its_Dimensions (SwigType_typedef_resolve_all (swig_Type));     -- An array is assigned by its elements.
                   the_Class : constant Node_Pointer     := (if SwigType_type (Resolved) = T_USER
                                                             then Swig_symbol_clookup (DOHs.const_String_or_char_ptr.Item (Resolved), null)
                                                             else null);
                begin
-                  if         the_Class /= null
-                    and then Attribute (the_Class, "nodeType") = "class"
-                    and then (        Attribute (the_Class, "allocate:noassign") /= ""
-                              or else holds_what_is_not_Assigned (the_Class))     -- Which the core does not see.
+                  if        is_a_function_Reference (Resolved)     -- Through which nothing is assigned.
+                    or else (         the_Class /= null
+                             and then Attribute (the_Class, "nodeType") = "class"
+                             and then (        Attribute (the_Class, "allocate:noassign") /= ""
+                                       or else holds_what_is_not_Assigned (the_Class)))     -- Which the core does not see.
                   then
                      set_Attribute (the_Node, "feature:immutable", "1");
                   end if;
@@ -4854,8 +4910,7 @@ is
             --  of the core. (Until 2026-11-24 it was taken to begin 'f(', and a constant function was passed over.)
             --
             if         Attribute (the_Child, "nodeType") = "cdecl"
-              and then get_Attribute (the_Child, "decl") /= null
-              and then SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) /= 0
+              and then declares_a_Function (the_Child)
               and then Attribute (the_Child, "feature:ignore") = ""
             then
                declare
@@ -5492,8 +5547,7 @@ is
             if         Attribute (the_Child, "nodeType") = "cdecl"
               and then Attribute (the_Child, "name")    /= ""
               and then is_held_by_an_Object (the_Child)
-              and then (        get_Attribute (the_Child, "decl") = null
-                        or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
+              and then not declares_a_Function (the_Child)
             then
                --  From which the names of its length are sought. (Until 2026-12-20 they were sought from where the
                --  outer class is declared, so 'union { unsigned char bytes [size_]; };', whose length is a constant
@@ -5507,7 +5561,8 @@ is
                                                                            as_Type  => Type_of (the_Child, of_Class => the_Node));
                begin
                   Self.seeking_Node      := null;
-                  the_Member.member_Name := +Attribute (the_Child, "name");
+                  the_Member.member_Name := (if refers_to_a_Function (the_Child) then +""     -- G++ takes no 'offsetof' of it.
+                                                                                 else +Attribute (the_Child, "name"));
 
                   add_hidden_Members (Self, before => the_Child, of_Class => the_Node);     -- Those which come before it.
                   new_c_Class.add_Component (the_Member);
@@ -5980,8 +6035,7 @@ is
                 and then Attribute (the_Member, "feature:extend") = ""
                 and then Attribute (the_Member, "delete")         = ""
                 and then get_Attribute (the_Member, "defaultargs") = null
-                and then get_Attribute (the_Member, "decl")       /= null
-                and then SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Member, "decl"))) /= 0
+                and then declares_a_Function (the_Member)
                 and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "static")  = 0
                 and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "friend")  = 0
                 and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "typedef") = 0;
@@ -6332,8 +6386,7 @@ is
             and then Attribute (the_Child, "feature:extend") = ""
             and then get_Attribute (the_Child, "type") /= null
             and then is_held_by_an_Object (the_Child)
-            and then (        get_Attribute (the_Child, "decl") = null
-                      or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
+            and then not declares_a_Function (the_Child)
             and then is_a_Reference (the_Child)
          then
             return True;
@@ -6874,8 +6927,7 @@ is
              and then Attribute (the_Node, "feature:extend") = ""
              and then get_Attribute (the_Node, "type") /= null
              and then is_held_by_an_Object (the_Node)
-             and then (        get_Attribute (the_Node, "decl") = null
-                       or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Node, "decl"))) = 0);
+             and then not declares_a_Function (the_Node);
    end is_a_data_Member;
 
 
@@ -7636,7 +7688,8 @@ is
    --    - a member with no initial value which is an object of a class, or an array of them, that cannot be made
    --      with no argument ('is_made_with_no_Argument'): one whose constructors all take an argument, or whose own
    --      default constructor is deleted, by what it declares or by what it holds in turn;
-   --    - a base class which cannot be so made, or a virtual base of a base, at any depth, which cannot.
+   --    - a base class which cannot be so made, or a virtual base of a base, at any depth, which cannot;
+   --    - a base class of which nothing is known, whose constructors the class takes.
    --
    --  A union is made as none of its members is, so C++ deletes its default constructor otherwise: where a member
    --  is an object whose own default constructor is not trivial ('has_a_trivial_Default': one which the class of the
@@ -8087,6 +8140,42 @@ is
          return a_virtual_Base_below_deletes_it (the_Class, Level => 1);
       end a_Base_deletes_it;
 
+
+      function inherits_those_of_an_unknown_Base return Boolean
+      --
+      --  Whether the class takes the constructors of a base of which nothing is known ('using RangeBase::RangeBase;', where the
+      --  base is of a header that the interface does not include). It has the default constructor which C++ gives it only where
+      --  the base has one, and a class takes the constructors of another for those which have an argument: so it is not taken
+      --  to have one. A base which the interface shows, as a class or as a template with no instance, is asked of as any other is.
+      --  (Until 2026-12-20 the wrapper called one, and did not compile: 'OperandRange' of MLIR.)
+      --
+      is
+         the_Child : Node_Pointer := first_Child (the_Class);
+      begin
+         while the_Child /= null
+         loop
+            if         Attribute (the_Child, "nodeType") = "using"
+              and then Attribute (the_Child, "usingctor") not in "" | "0"
+              and then first_Child (the_Child) = null
+              and then get_Attribute (the_Child, "uname") /= null
+            then
+               declare
+                  its_Base : constant SwigType_Pointer := SwigType_Pointer (Swig_scopename_prefix (String_Pointer (get_Attribute (the_Child, "uname"))));
+               begin
+                  if         its_Base /= null
+                    and then what_it_stands_for (its_Base, Symtab_Pointer (get_Attribute (the_Class, "symtab"))).Node = null
+                  then
+                     return True;
+                  end if;
+               end;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         return False;
+      end inherits_those_of_an_unknown_Base;
+
    begin
       if Noted /= ""
       then
@@ -8103,6 +8192,7 @@ is
 
       return Deleted : constant Boolean :=        a_Member_deletes_it (of_Class => the_Class)
                                           or else a_Base_deletes_it
+                                          or else inherits_those_of_an_unknown_Base
       do
          set_Attribute (doh_Node (the_Class), the_deleted_default_Mark, (if Deleted then "1" else "0"));
       end return;
@@ -9595,9 +9685,93 @@ is
 
 
 
+   function deletes_its_Assignment (the_Class : in Node_Pointer) return Boolean
+   --
+   --  Whether C++ gives a class no assignment of one object to another, as it declares how an object of it is moved (a
+   --  constructor or an assignment, whatever its value) and no assignment which copies one. An assignment which takes the object
+   --  by value copies one where the class says how it is copied. One of another type ('Foo &operator= (int)') is none of these,
+   --  nor is a template.
+   --
+   --  (Until 2026-12-20 it was not asked: a member of such a class, in a class whose members are reached by functions, was given
+   --  one which sets it, and the wrapper did not compile: 'interfaceMap' of MLIR's 'OperationName::Impl'.)
+   --
+   is
+      the_Child       : Node_Pointer := first_Child (the_Class);
+
+      declares_a_Move : Boolean := False;
+      copies_one      : Boolean := False;     -- By a constructor,
+      assigns_one     : Boolean := False;     -- or by an assignment,
+      takes_one       : Boolean := False;     -- or by one which takes the object by its value.
+
+
+      function plain (Name : in String) return String     -- The name of a member less its scope ('Foo::operator =').
+      is
+         Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
+      begin
+         return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
+      end plain;
+
+   begin
+      while the_Child /= null
+      loop
+         declare
+            Kind      : constant String       := Attribute (the_Child, "nodeType");
+            the_First : constant Node_Pointer := Node_Pointer (get_Attribute (the_Child, "parms"));
+         begin
+            if         the_First /= null
+              and then next_Sibling (the_First) = null
+              and then get_Attribute (the_Child, "template")   = null
+              and then Attribute (the_Child, "feature:extend") = ""
+            then
+               if Kind = "constructor"
+               then
+                  declares_a_Move := declares_a_Move or else refers_to_its_Class (the_First, the_Class, by => "z.");
+                  copies_one      := copies_one      or else (         refers_to_its_Class (the_First, the_Class, by => "r.")
+                                                              and then Attribute (the_Child, "value") /= "delete");
+               elsif      Kind = "cdecl"
+                 and then plain (Attribute (the_Child, "name")) = "operator ="
+               then
+                  declares_a_Move := declares_a_Move or else refers_to_its_Class (the_First, the_Class, by => "z.");
+                  assigns_one     := assigns_one     or else refers_to_its_Class (the_First, the_Class, by => "r.");
+                  takes_one       := takes_one       or else refers_to_its_Class (the_First, the_Class, by => "");
+               end if;
+            end if;
+         end;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      return          declares_a_Move
+             and then not assigns_one     -- Of one which is deleted or private the core says so ('allocate:noassign').
+             and then not (takes_one and copies_one);
+   end deletes_its_Assignment;
+
+
+
+   function without_its_Dimensions (the_Type : in SwigType_Pointer) return SwigType_Pointer
+   --
+   --  The type of the elements of an array, of any number of dimensions, or the type itself where it is none.
+   --
+   is
+      use type C.int;
+
+      Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Type)));
+      Unused :          SwigType_Pointer with Unreferenced;
+   begin
+      while SwigType_isArray (Pad) /= 0
+      loop
+         Unused := SwigType_del_array (Pad);
+      end loop;
+
+      return Pad;
+   end without_its_Dimensions;
+
+
+
    function holds_what_is_not_Assigned (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean
    --
-   --  Whether C++ deletes the assignment of a class of the interface for what the class holds, where the core does
+   --  Whether C++ deletes the assignment of a class of the interface for how the class says that an object of it is moved
+   --  ('deletes_its_Assignment'), or for what the class holds, where the core does
    --  not see it: an object of a type of the standard library which is not copied ('is_seen_not_to_be_Copied': a
    --  'std::mutex', a 'std::unique_ptr'), as a member or as a base, or one of a class of the interface which holds
    --  such an object. The core says so of a class which holds a constant, a reference or an object of a class whose
@@ -9639,6 +9813,12 @@ is
       end is_not_Assigned;
 
    begin
+      if         Depth <= 32
+        and then deletes_its_Assignment (the_Class)
+      then
+         return True;
+      end if;
+
       if        Depth > 32
         or else Attribute (the_Class, "allocate:has_assign") /= ""
       then
@@ -10266,8 +10446,7 @@ is
       --
       is (         (         Attribute (the_Node, "nodeType") = "constructor"
                     or else (         Attribute (the_Node, "nodeType") = "cdecl"
-                             and then get_Attribute (the_Node, "decl") /= null
-                             and then Swigtype_isFunction (SwigType_Pointer (get_Attribute (the_Node, "decl"))) /= 0))
+                             and then declares_a_Function (the_Node)))
           and then Attribute (the_Node, "template")       = ""
           and then Attribute (the_Node, "feature:extend") = "");
 
@@ -11222,6 +11401,25 @@ is
       return     SwigType_isPointer  (the_swig_Type)                        /= 0
         and then SwigType_isFunction (SwigType_del_Pointer (the_swig_Type)) /= 0;
    end is_a_function_Pointer;
+
+
+
+   function is_a_function_Reference (the_Type : in SwigType_Pointer) return Boolean
+   is
+      use type C.int;
+
+      Pad    : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_Type)));
+      Unused :          SwigType_Pointer with Unreferenced;
+   begin
+      if    SwigType_isreference        (Pad) /= 0 then   Unused := SwigType_del_reference        (Pad);
+      elsif SwigType_isrvalue_reference (Pad) /= 0 then   Unused := SwigType_del_rvalue_reference (Pad);
+      else
+         return False;
+      end if;
+
+      return          SwigType_isfunction  (Pad) /= 0
+             and then SwigType_isqualifier (Pad) =  0;     -- Which a function for an lvalue alone has, as a type ('r.q().f(int).int').
+   end is_a_function_Reference;
 
 
 

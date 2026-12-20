@@ -583,10 +583,20 @@ begin
                end if;
             end;
 
-         elsif is_a_function_Pointer (doh_Item (the_doh_swigType))
+         --  A reference to a function ('typedef int (&visit_t) (int x);') is bound as the pointer to it, as a parameter which is
+         --  one is ('to_a_Function' of 'demand_c_Type_for'): the two are one address. The core's 'SwigType_isfunction' is true of it
+         --  ('r.f(int).int'), so it is asked for ahead of a function. (Until 2026-12-20 it was taken for a function which is of an
+         --  lvalue alone, whose parameters the core could not read, which ended the run: each matcher of clang declares one.)
+         --
+         elsif     is_a_function_Pointer   (doh_Item (the_doh_swigType))
+           or else is_a_function_Reference (the_doh_swigType)
          then
             dlog (+"function pointer found");
-            Pad := SwigType_del_pointer (the_doh_swigType);
+
+            if    SwigType_isreference        (the_doh_swigType) /= 0 then Pad := SwigType_del_reference        (the_doh_swigType);
+            elsif SwigType_isrvalue_reference (the_doh_swigType) /= 0 then Pad := SwigType_del_rvalue_reference (the_doh_swigType);
+            else                                                           Pad := SwigType_del_pointer          (the_doh_swigType);
+            end if;
 
             declare
                raw_swigType         : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (the_doh_swigType)));
