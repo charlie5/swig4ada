@@ -15,6 +15,8 @@
 #include "swig.h"
 #include "cparse.h"
 
+extern SwigType *SwigType_typedef_resolve_shown(const SwigType *t);     /* swig4ada: typesys.c */
+
 extern int UseWrapperSuffix;
 
 static const char *cresult_variable_name = "result";
@@ -234,7 +236,7 @@ int Swig_cargs(Wrapper *w, ParmList *p) {
 
       /* When using compactdefaultargs, the code generated initialises a variable via a constructor call that accepts the
        * default value as a parameter. The default constructor is not called and therefore SwigValueWrapper is not needed. */
-      SwigType *altty = pvalue ? 0 : SwigType_alttype(type, 0);
+      SwigType *altty = pvalue ? 0 : SwigType_alttype(pt, 0);     /* swig4ada: of the type as it is named, which that resolves itself. */
 
       int tycode = SwigType_type(type);
       if (tycode == T_REFERENCE) {
@@ -393,7 +395,7 @@ String *Swig_cfunction_call(const_String_or_char_ptr name, ParmList *parms) {
   while (p) {
     SwigType *pt = Getattr(p, "type");
     if ((SwigType_type(pt) != T_VOID)) {
-      SwigType *rpt = SwigType_typedef_resolve_all(pt);
+      SwigType *rpt = SwigType_typedef_resolve_shown(pt);     /* swig4ada: resolved as far as the wrapper can name it. */
       String *pname = Swig_cparm_name(p, i);
       String *rcaststr = SwigType_rcaststr(rpt, pname);
       /* swig4ada: a parameter of C whose declaration has '_Atomic' ("ada:atomic", which the parser notes, see

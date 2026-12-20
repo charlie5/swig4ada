@@ -16,6 +16,7 @@
 
 #include "swig.h"
 #include "cparse.h"
+#include <ctype.h>     /* swig4ada */
 
 /* -----------------------------------------------------------------------------
  * Synopsis
@@ -1124,6 +1125,77 @@ SwigType *SwigType_typedef_resolve_all(const SwigType *t) {
 }
 
 /* -----------------------------------------------------------------------------
+ * SwigType_typedef_resolve_shown()
+ *
+ * swig4ada: as SwigType_typedef_resolve_all(), for a type which is to be written into a C++ wrapper. An alias within a scope may
+ * stand for a type of which nothing is shown ('namespace a { using J = inner::J; }', of a header which is not read). The scope of
+ * such a target is not known ('a::inner::J' or '::inner::J'), and the wrapper, which is outside 'a', cannot name it as 'a' does: the
+ * type is resolved no further than the alias, which the wrapper can name. One which is not public is, as a wrapper may not name it.
+ * ----------------------------------------------------------------------------- */
+
+static int names_what_is_not_shown(const SwigType *t) {
+  List *parts = SwigType_split(t);
+  int found = 0;
+  int i, j;
+  for (i = 0; i < Len(parts) && !found; i++) {
+    String *part = Getitem(parts, i);
+    List *within = 0;
+    if (SwigType_isfunction(part)) {
+      within = SwigType_parmlist(part);
+    } else if (SwigType_ismemberpointer(part)) {
+      String *of_class = SwigType_parm(part);
+      found = names_what_is_not_shown(of_class);
+      Delete(of_class);
+    } else if (SwigType_issimple(part) && !is_an_expression(part)) {
+      String *name = SwigType_istemplate(part) ? SwigType_templateprefix(part) : Copy(part);
+      const char *c = Char(name);
+      if (SwigType_istemplate(part))
+        within = SwigType_parmlist(part);
+      if (strncmp(c, "enum ", 5) == 0)
+        c += 5;
+      if (strncmp(c, "::", 2) == 0)
+        c += 2;
+      /* A number is no name, and 'std' is one namespace, whether it is shown or not. */
+      if ((isalpha((int)*c) || *c == '_') && strncmp(c, "std::", 5) != 0 && SwigType_type(name) == T_USER)
+        found = !Swig_symbol_clookup(c, Swig_symbol_global_scope());
+      Delete(name);
+    }
+    for (j = 0; within && j < Len(within) && !found; j++)
+      found = names_what_is_not_shown(Getitem(within, j));
+    Delete(within);
+  }
+  Delete(parts);
+  return found;
+}
+
+SwigType *SwigType_typedef_resolve_shown(const SwigType *t) {
+  SwigType *all = SwigType_typedef_resolve_all(t);
+  SwigType *r, *n;
+  int count = 0;
+  if (!cparse_cplusplus || !Strstr(t, "::") || Equal(t, all) || !names_what_is_not_shown(all) || names_what_is_not_shown(t))
+    return all;
+  r = NewString(t);
+  while ((n = SwigType_typedef_resolve(r)) && ++count < 512) {
+    if (names_what_is_not_shown(n)) {
+      String *base = SwigType_base(r);
+      Node *alias = Swig_symbol_clookup(base, Swig_symbol_global_scope());
+      int is_hidden = alias && Getattr(alias, "access") && !Equal(Getattr(alias, "access"), "public");
+      Delete(base);
+      Delete(n);
+      if (is_hidden) {
+        Delete(r);
+        return all;
+      }
+      break;
+    }
+    Delete(r);
+    r = n;
+  }
+  Delete(all);
+  return r;
+}
+
+/* -----------------------------------------------------------------------------
  * SwigType_scopename_is_suffix()
  *
  * Return 1 if 'sub' is a trailing component-wise part of 'full', for example
@@ -1715,6 +1787,10 @@ SwigType *SwigType_alttype(const SwigType *t, int local_tmap) {
   }
 
   if (use_wrapper) {
+    SwigType *shown = SwigType_typedef_resolve_shown(t);     /* swig4ada */
+    Delete(td);
+    td = SwigType_strip_qualifiers(shown);
+    Delete(shown);
     w = NewStringf("SwigValueWrapper<(%s)>", td);
   }
   Delete(td);
