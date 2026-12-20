@@ -931,3 +931,18 @@ const char* const   long_text = LT_8192 LT_8192 LT_8192 LT_8192 LT_8192;
 inline unsigned  long_number_at (int i)   { return long_numbers [i]; }
 inline unsigned  long_mark_at   (int i)   { return (unsigned) long_marks [i]; }
 inline bool      is_long_text   (const char* t)   { const char* e = long_text;   while (*t && *t == *e) { ++t;  ++e; }   return *t == *e; }
+
+
+/* A character of UTF-8 is a 'char' in C++17, as which this is compiled, and has its sign ('parser_forms_7' has it of C++20). */
+
+const int   high_of_8   = u8'\xE9';
+
+inline int  high_of_8_is ()   { return high_of_8; }
+
+
+/* Literals of an enumeration whose values are wide characters. (Until 2026-12-20 each ended the run: 'Type error. Expecting an
+   integral type'.) */
+
+enum kinds_of_mark { PLAIN_KIND = 'a', WIDE_KIND = L'b', EURO_KIND = u'\u20AC', FACE_KIND = U'\U0001F600', BYTE_KIND = u8'c', SUM_KIND = L'a' + 10, AFTER_KIND };
+
+inline int  wide_mark_is (kinds_of_mark m)   { return m; }

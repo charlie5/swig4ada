@@ -15,6 +15,7 @@
 // file adds to the instance names the structure too.
 
 %template (Points) std::vector<point>;
+%template (point_Crowd) Crowd<struct point>;
 
 // Instances of the templates of functions which hide a type of their name.
 

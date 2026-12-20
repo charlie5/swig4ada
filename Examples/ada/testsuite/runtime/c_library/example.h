@@ -2524,3 +2524,34 @@ struct st_both  { int standard;   unsigned interfaces;   void *place; };
 
 static struct st_both st_made    (int standard, unsigned interfaces)      { struct st_both s = {standard, interfaces, 0};   return s; }
 static int            st_summed  (const struct st_both *s, const struct st_alone *a)   { return s->standard + 10 * (int) s->interfaces + 100 * a->standard; }
+
+
+/* Enumerations which structures declare. C has each beside the structure and not within it, so a typedef may name one ahead of
+   the structure, and a function names it by its tag alone. */
+
+typedef enum ne_kind  ne_kind_t;
+typedef enum ne_same  ne_same;
+typedef enum ne_deep  ne_deep_t, *ne_deep_ptr;
+typedef ne_deep_t     ne_again_t;
+typedef ne_kind_t   (*ne_step_t) (ne_kind_t from);
+
+struct ne_holds { enum ne_kind { NE_A, NE_B, NE_C = 7 } which;   int n; };
+struct ne_outer { enum ne_same { NE_S0, NE_S1 = 4 } same;
+                  struct { enum ne_deep   { NE_D0, NE_D1 = 9 } d; } un;
+                  union  { enum ne_shared { NE_U0, NE_U1 = 3 } s;   int raw; }; };
+
+static ne_kind_t       ne_next    (ne_kind_t k)                    { return k == NE_A ? NE_B : NE_C; }
+static ne_kind_t       ne_stepped (ne_step_t by, ne_kind_t k)      { return by (k); }
+static int             ne_which   (const struct ne_holds *h)       { return (int) h->which * 10 + h->n; }
+static ne_same         ne_other   (ne_same s)                      { return s == NE_S0 ? NE_S1 : NE_S0; }
+static ne_deep_t       ne_deepest (void)                           { return NE_D1; }
+static int             ne_deep_at (ne_deep_ptr p, ne_again_t a)    { return (int) *p * 10 + (int) a; }
+static enum ne_shared  ne_sharing (int n)                          { return n ? NE_U1 : NE_U0; }
+static int             ne_all     (const struct ne_outer *o)       { return (int) o->same * 100 + (int) o->un.d * 10 + (int) o->s; }
+
+
+/* A literal of an enumeration whose value is a wide character. */
+
+enum ne_wide { NE_BROAD = L'w', NE_BROADER };
+
+static int             ne_wide_is (enum ne_wide w)                 { return (int) w; }

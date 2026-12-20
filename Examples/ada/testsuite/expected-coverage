@@ -31,6 +31,10 @@ calls-layouts
    layouts-shaped_anonymous_2_anonymous_1.ads
    layouts-untold_within_anonymous_1.ads
 
+calls-nested
+   nested-panel_slots.ads
+   nested-panel_slots_in.ads
+
 calls-podofo
    podofo-codepointspan_anonymous_1_m_array.ads
    podofo-codepointspan_anonymous_1_m_block.ads

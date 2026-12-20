@@ -41,6 +41,11 @@ with
      c_library.arr_grid,
      c_library.arr_deep,
      c_library.etag_owner,
+     c_library.ne_holds,
+     c_library.ne_outer,
+     c_library.ne_kind_t,
+     c_library.ne_deep_t,
+     c_library.ne_step_t,
      c_library.etag_user,
      c_library.etag_row,
      c_library.etag_either,
@@ -2917,6 +2922,47 @@ begin
                                                                      "and C has each in its place");
       interfaces.C.Strings.free (the_Text);
    end Names_which_are_that_of_Standard;
+
+
+   Enumerations_which_Structures_declare :
+   declare
+      use type c_library.ne_holds.ne_kind,
+               c_library.ne_outer.ne_same,
+               c_library.ne_outer_ne_shared,
+               c_library.ne_deep_t.Item;
+
+      function ne_next (From : in c_library.ne_kind_t.Item) return c_library.ne_kind_t.Item;
+      pragma Import (C, ne_next, "Ada_ne_next");
+
+      the_Holder : aliased c_library.ne_holds.Item := (which => c_library.ne_holds.NE_C,   n => 5);
+      the_Outer  : aliased c_library.ne_outer.Item;
+      the_Deep   : aliased c_library.ne_deep_t.Item := c_library.Binding.ne_deepest;
+   begin
+      check (        c_library.Binding.ne_next (c_library.ne_holds.NE_A) = c_library.ne_holds.NE_B
+             and then c_library.Binding.ne_next (c_library.ne_holds.NE_B) = c_library.ne_holds.NE_C,
+                                                                     "a typedef of an enumeration which a later structure declares is the enumeration, by value");
+      check (c_library.Binding.ne_stepped (ne_next'unrestricted_Access, c_library.ne_holds.NE_B) = c_library.ne_holds.NE_C,
+                                                                     "and so it is within the type of a pointer to a function");
+      check (c_library.Binding.ne_which (the_Holder'unchecked_Access) = 75,
+                                                                     "a member of the structure is of it too");
+      check (c_library.Binding.ne_other (c_library.ne_outer.NE_S0) = c_library.ne_outer.NE_S1,
+                                                                     "so is a typedef which has the name of the tag");
+      check (        c_library.ne_deep_t.Item'Enum_Rep (the_Deep) = 9
+             and then c_library.Binding.ne_deep_at (the_Deep'unchecked_Access, the_Deep) = 99,
+                                                                     "and those of an enumeration of a structure with no name: of it, of a pointer to it and of a typedef");
+      check (        c_library.Binding.ne_sharing (1) = c_library.NE_U1
+             and then c_library.Binding.ne_sharing (0) = c_library.NE_U0,
+                                                                     "an enumeration which a union with no name declares is returned by its tag");
+
+      the_Outer.same := c_library.ne_outer.NE_S1;
+      the_Outer.un.d := the_Deep;
+      the_Outer.anonymous_2 := (union_Variant => <>,   s => c_library.NE_U1);
+      check (c_library.Binding.ne_all (the_Outer'unchecked_Access) = 493,
+                                                                     "and each is where C has it");
+      check (        c_library.Binding.ne_wide_is (c_library.NE_BROADER) = 120
+             and then c_library.ne_wide'Enum_Rep (c_library.NE_BROAD) = 119,
+                                                                     "a literal whose value is a wide character, and the one after it");
+   end Enumerations_which_Structures_declare;
 
    finish;
 end Tester;

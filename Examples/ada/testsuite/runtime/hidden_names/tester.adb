@@ -9,6 +9,7 @@ with
      hidden_names.clock,
      hidden_names.point,
      hidden_names.Points,
+     hidden_names.point_Crowd,
      hidden_names.gauge,
      hidden_names.span,
      hidden_names.Holder,
@@ -303,6 +304,21 @@ begin
              and then the_Loom.warps                                                   = 2,
                                                                     "and with a structure and an enumerator of a class");
    end Enumerators_which_hide_a_Type;
+
+
+   An_Argument_which_takes_its_Keyword :
+   declare
+      the_Point : aliased  hidden_names.point.Item       := hidden_names.point.construct;
+      the_Crowd : aliased  hidden_names.point_Crowd.Item := hidden_names.point_Crowd.construct;
+   begin
+      the_Point.x     := 4;
+      the_Point.y     := 5;
+      the_Crowd.one   := the_Point;
+      the_Crowd.other := the_Point'unchecked_Access;
+      check (hidden_names.Binding.crowd_sum (the_Crowd'unchecked_Access) = 45,
+                                                                    "an instance whose argument is a structure which a function hides");
+      check (hidden_names.point_Crowd.first (the_Crowd).x = 4,      "and a function of it, which returns one");
+   end An_Argument_which_takes_its_Keyword;
 
    finish;
 end Tester;

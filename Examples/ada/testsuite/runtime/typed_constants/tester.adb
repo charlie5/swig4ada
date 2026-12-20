@@ -839,5 +839,23 @@ begin
                                                                             "and a text of thirty-eight thousand characters");
    end Values_longer_than_a_Line_may_be;
 
+
+   A_Character_of_UTF_8 :
+   begin
+      check (high_of_8 = -23 and high_of_8_is = -23,                        "a character of UTF-8 has the sign of a 'char' in C++17");
+   end A_Character_of_UTF_8;
+
+   Literals_which_are_wide_Characters :
+   begin
+      check (         wide_mark_is (WIDE_KIND) = 98       and then kinds_of_mark'Enum_Rep (WIDE_KIND) = 98
+             and then wide_mark_is (EURO_KIND) = 8364     and then kinds_of_mark'Enum_Rep (EURO_KIND) = 8364
+             and then wide_mark_is (FACE_KIND) = 128512   and then kinds_of_mark'Enum_Rep (FACE_KIND) = 128512
+             and then wide_mark_is (BYTE_KIND) = 99       and then kinds_of_mark'Enum_Rep (BYTE_KIND) = 99,
+                                                                            "literals of an enumeration whose values are wide characters");
+      check (         kinds_of_mark'Enum_Rep (SUM_KIND)   = 107
+             and then kinds_of_mark'Enum_Rep (AFTER_KIND) = wide_mark_is (AFTER_KIND)
+             and then wide_mark_is (AFTER_KIND)        = 108,              "and one which is worked out of such a one, and the one after it");
+   end Literals_which_are_wide_Characters;
+
    finish;
 end Tester;

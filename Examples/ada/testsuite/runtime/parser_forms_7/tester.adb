@@ -201,5 +201,16 @@ begin
    end Constructors_left_to_the_compiler;
 
 
+
+   Characters_of_UTF_8 :
+   begin
+      check (high_of_8 = 233 and high_of_8_is = 233,             "a character of UTF-8 has no sign in C++20");
+      check (octet_of_8 = 255,                                   "nor has one which is the value of a number with none");
+      check (of_marks'Enum_Rep (NEXT_MARK) = next_mark_is and next_mark_is = 241,
+                                                                 "nor the value of a literal, and of the one after it");
+      check (U8_HAS_NO_SIGN = 1,                                 "nor one in a conditional");
+   end Characters_of_UTF_8;
+
+
    Checks.finish;
 end Tester;

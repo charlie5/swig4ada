@@ -9,6 +9,12 @@ with
      containers.colour_Vector,
      containers.Palette,
      containers.outer_ints_t,
+     containers.spot,
+     containers.crate,
+     containers.spot_Vector,
+     containers.crate_Vector,
+     containers.spot_Twin,
+     containers.shade_Twin,
 
      swig,
      interfaces.C,
@@ -202,6 +208,37 @@ begin
 
       int_Vector.destruct (V);
    end named_from_the_outermost_Scope;
+
+   with_the_Keyword_of_its_Argument :     -- 'std::vector<struct spot>', here and in the interface file.
+   declare
+      the_Spots     : aliased spot_Vector .Item := spot_Vector .construct;
+      the_Crates    : aliased crate_Vector.Item := crate_Vector.construct;
+      the_Crate     : aliased crate.Item        := crate.construct;
+      crate_Pointer : aliased crate.Pointer     := the_Crate'unchecked_Access;
+      the_Twin      : aliased spot_Twin .Item   := spot_Twin .construct;
+      the_Shades    : aliased shade_Twin.Item   := shade_Twin.construct;
+      the_Spot      : aliased spot.Item         := spot.construct;
+   begin
+      the_Spot.x := 3;   the_Spot.y := 4;
+      spot_Vector.add (the_Spots, the_Spot'unchecked_Access);
+      spot_Vector.add (the_Spots, the_Spot'unchecked_Access);
+      check (spot_sum (the_Spots'unchecked_Access) = 68,             "an instance whose argument has its keyword is the one which a function names");
+
+      the_Crate.weight := 12;
+      crate_Vector.add (the_Crates, crate_Pointer'unchecked_Access);
+      check (crate_sum (the_Crates'unchecked_Access) = 12,           "so it is with that of a pointer to a class");
+
+      the_Twin.one.x := 6;
+      the_Twin.two.y := 7;
+      check (twin_sum (the_Twin'unchecked_Access) = 67,              "and with an instance of a template of the interface");
+
+      the_Shades.one := containers.LIGHT;
+      the_Shades.two := containers.LIGHT;
+      check (shade_sum (the_Shades'unchecked_Access) = 55,           "and with an enumeration");
+
+      spot_Vector .destruct (the_Spots);
+      crate_Vector.destruct (the_Crates);
+   end with_the_Keyword_of_its_Argument;
 
    finish;
 end Tester;

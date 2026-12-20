@@ -23,3 +23,7 @@
 %include "example.h"
 
 %template (colour_Vector)  std::vector<Palette::colour>;
+%template (spot_Vector)    std::vector<struct spot>;
+%template (crate_Vector)   std::vector<class crate *>;
+%template (spot_Twin)      Twin<struct spot>;
+%template (shade_Twin)     Twin<enum shade>;

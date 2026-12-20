@@ -268,3 +268,10 @@ struct Loom                                                                     
 
   int warps = 2;
 };
+
+
+/* An instance whose argument is a structure which a function hides: it takes the keyword here, and in the interface file. */
+
+template <class T> struct Crowd { T one;   T* other;   T first () const { return one; } };
+
+inline int crowd_sum (const Crowd<struct point>& c)      { return c.one.x * 10 + c.other->y; }

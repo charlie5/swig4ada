@@ -243,4 +243,18 @@ struct On_not_copied : Not_copied  { char d = 'e'; };
 
 inline int size_on_both ()  { return (int) (100 * sizeof (On_left_to_it) + sizeof (On_not_copied)); }
 
+
+/* A character of UTF-8 has no sign in C++20, where it is a 'char8_t' ('typed_constants' has it of C++17, where it is a 'char'). */
+
+const int            high_of_8   = u8'\xE9';
+const unsigned char  octet_of_8  = u8'\xFF';
+enum                 of_marks    { HIGH_MARK = u8'\xF0', NEXT_MARK };
+
+#if u8'\xE9' > 0
+   #define U8_HAS_NO_SIGN  1
+#endif
+
+inline int high_of_8_is ()   { return high_of_8; }
+inline int next_mark_is ()   { return NEXT_MARK; }
+
 #endif

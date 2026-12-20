@@ -23,6 +23,11 @@ with
      nested.Events,
      nested.Watched,
      nested.Kept_to_itself,
+     nested.Panel,
+     nested.Panel_now_Cell,
+     nested.Panel_now_Word,
+     nested.Panel_kept,
+     nested.Pointers,
 
      swig,
 
@@ -304,6 +309,42 @@ begin
    begin
       check (the_Kept.after = 5 and nested.Kept_to_itself.told (the_Kept) = 391,   "a class with enumerations of no tag which are private");
    end Enumerations_which_are_not_public;
+
+
+
+   Classes_with_a_Name_within_one_with_none :
+   declare
+      the_Panel : aliased nested.Panel.Item := nested.Panel.construct;
+      the_Cell  : aliased nested.Panel_now_Cell.Item;
+   begin
+      the_Cell.level                  := 4;
+      the_Panel.now.first.level       := 3;
+      the_Panel.now.first.tone        := nested.LIGHT;
+      the_Panel.now.first.next        := the_Cell'unchecked_Access;
+      the_Panel.now.first.parts.r     := 5.0;
+      the_Panel.now.held              := the_Panel.now.rows (1)'unchecked_Access;
+      the_Panel.now.rows (1).level    := 20;
+      the_Panel.now.word              := (union_Variant => nested.Panel_now_Word.bytes_variant,   bytes => (7, 0, 0, 0));
+      the_Panel.now.leaf.veins (2).n  := 8;
+      the_Panel.before.one.c          := interfaces.C.nul;
+      the_Panel.slots (1)             := (the_in => (a => 1,   b => 2),   c => 3);
+      the_Panel.last                  := 9;
+
+      check (nested.Binding.panel_first (the_Panel'unchecked_Access) = 365,   "a structure with a name, which one with no name declares, and its enumeration");
+      check (nested.Binding.panel_next  (the_Panel'unchecked_Access) = 24,    "pointers to it, of its own and of the structure");
+      check (nested.Binding.panel_rest  (the_Panel'unchecked_Access) = 789,   "a union and a structure which holds an array of another");
+      check (nested.Binding.panel_slots (the_Panel'unchecked_Access) = 123,   "and an array of a structure with no name, which holds another");
+   end Classes_with_a_Name_within_one_with_none;
+
+
+   One_which_is_more_than_its_Members :
+   declare
+      the_Kept : constant nested.Panel_kept.Pointer := nested.Panel_kept.new_Item;
+   begin
+      check (nested.Panel_kept.told (the_Kept.all) = 43,                      "a class whose nested one has a constructor is made by C++");
+      check (nested.Panel_kept.after (the_Kept).all = 5,                      "which reaches what is public of it");
+      nested.Panel_kept.delete (the_Kept);
+   end One_which_is_more_than_its_Members;
 
 
    finish;

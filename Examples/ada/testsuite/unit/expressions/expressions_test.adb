@@ -683,5 +683,19 @@ begin
       check (Image (c_Expressions.Value_of ("7 / 2", No_Values)) = "3",             "an integer is given in digits");
    end images;
 
+
+   characters_of_UTF_8 :
+   begin
+      check (        c_Expressions.Value_of ("u8'\xE9'", No_Values).its_Type = a_char
+             and then Image (c_Expressions.Value_of ("u8'\xE9'", No_Values)) = "-23",   "a character of UTF-8 is a 'char', which has a sign");
+
+      utf_8_is_Unsigned := True;
+      check (        c_Expressions.Value_of ("u8'\xE9'", No_Values).its_Type = an_unsigned_char
+             and then Image (c_Expressions.Value_of ("u8'\xE9'", No_Values)) = "233",   "and in C++20 and C23 it is of a type with none");
+      check (Image (c_Expressions.Value_of ("u8'\xE9' + 1", No_Values)) = "234",        "so it is within an expression");
+      check (Image (c_Expressions.Value_of ("'\xE9'",      No_Values)) = "-23",         "and a plain one is as it was");
+      utf_8_is_Unsigned := False;
+   end characters_of_UTF_8;
+
    finish;
 end expressions_Test;

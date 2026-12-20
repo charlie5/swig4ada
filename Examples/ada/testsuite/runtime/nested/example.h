@@ -362,3 +362,43 @@ public:
    Kept_to_itself () : how (COOKED), after (5) { inner.speed = decltype (inner)::FAST;   inner.value = 1; }
    int told () const   { return how * 100 + inner.speed * 10 + inner.value; }
 };
+
+
+/* Classes with a name which nested classes with no name declare, and an array of a class with no name which holds another. */
+
+struct Panel
+{
+   struct
+   {
+      struct Cell { int level;   enum Tone { DARK, LIGHT = 6 } tone;   Cell *next;   struct { char c;   double r; } parts; } first, rows [2];
+      union  Word { int whole;   unsigned char bytes [4]; }                                                                  word;
+      struct Leaf { struct Vein { short n; } veins [3]; };
+
+      Leaf               leaf;
+      const struct Cell *held;
+   } now;
+
+   struct { struct Cell { char c; } one; }                          before;        // Of the name of another.
+   struct { struct { int a;   short b; } in;   int c; }             slots [2];
+
+   int last;
+};
+
+inline int panel_first (const Panel *p)   { return p->now.first.level * 100 + p->now.first.tone * 10 + (int) p->now.first.parts.r; }
+inline int panel_next  (const Panel *p)   { return p->now.first.next->level + p->now.held->level; }
+inline int panel_rest  (const Panel *p)   { return p->now.word.bytes [0] * 100 + p->now.leaf.veins [2].n * 10 + p->last; }
+inline int panel_slots (const Panel *p)   { return p->slots [1].in.a * 100 + p->slots [1].in.b * 10 + p->slots [1].c + p->before.one.c; }
+
+
+class Panel_kept                                                                   // The wrapper may not name what is private here,
+{
+   struct { struct Inner { int n; } in; } own;
+
+public:
+   struct { struct Guard { Guard () : v (3) {}   int v; } one; } other;            // and one which is more than its members is left out.
+
+   int after;
+
+   Panel_kept () : after (5) { own.in.n = 4; }
+   int told () const   { return own.in.n * 10 + other.one.v; }
+};

@@ -51,3 +51,18 @@ typedef ::std::vector<int>   outer_ints_t;
 inline int    outer_sum    (const ::std::vector<int>& v)    { int s = 0;  for (size_t i = 0; i < v.size (); i++) s += v [i];  return s; }
 inline void   outer_fill   (outer_ints_t& v, int count)     { for (int i = 1; i <= count; i++) v.push_back (i); }
 inline int    outer_count  (const outer_ints_t* v)          { return (int) v->size (); }
+
+
+/* Instances whose argument is written with its keyword, here and in the interface file. (Until 2026-12-20 the instance which
+   '%template (spot_Vector) std::vector<struct spot>;' makes was another type than the one which a function names.) */
+
+struct spot   { int x, y; };
+class  crate  { public: int weight; };
+enum   shade  { DARK, LIGHT = 5 };
+
+template <class T> struct Twin { T one, two; };
+
+inline int    spot_sum      (const std::vector<struct spot>& v)         { int s = 0;  for (const spot& each : v) s += 10 * each.x + each.y;  return s; }
+inline int    crate_sum     (const std::vector<class crate*>& v)        { int s = 0;  for (const crate* each : v) s += each->weight;  return s; }
+inline int    twin_sum      (const Twin<struct spot>& t)                { return t.one.x * 10 + t.two.y; }
+inline int    shade_sum     (const Twin<enum shade>& t)                 { return t.one * 10 + t.two; }
