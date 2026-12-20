@@ -991,7 +991,11 @@ int Language::cDeclaration(Node *n) {
   ty = NewString(type);
   SwigType_push(ty, decl);
   fullty = SwigType_typedef_resolve_all(ty);
-  if (SwigType_isfunction(fullty)) {
+  /* swig4ada: a member which is a reference to a function ('fn_t &held;') is held by each object, as any other reference is, and is
+     no function of the class. One with an '&' of its own ('int go (int) &;') is written as it is, and has a "refqualifier". */
+  int is_a_held_reference = CurrentClass && !Swig_storage_isstatic(n) && !Getattr(n, "refqualifier") &&
+    (Strncmp(fullty, "r.f(", 4) == 0 || Strncmp(fullty, "z.f(", 4) == 0);
+  if (SwigType_isfunction(fullty) && !is_a_held_reference) {
     if (!SwigType_isfunction(ty)) {
       Delete(ty);
       ty = fullty;

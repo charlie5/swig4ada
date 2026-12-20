@@ -1005,7 +1005,16 @@ int SwigType_isfunction(const SwigType *t) {
 /* Create a list of parameters from the type t, using the file_line_node Node for
  * file and line numbering for the parameters */
 ParmList *SwigType_function_parms(const SwigType *t, Node *file_line_node) {
-  List *l = SwigType_parmlist(t);
+  /* swig4ada: less a reference ('f_Fn &held;', which the caller has as 'r.f(int).int') and the qualifiers of the function, of which
+     the first ended the run on an assertion and the others were read for its parameters. */
+  const char *c = Char(t);
+  if (strncmp(c, "r.", 2) == 0 || strncmp(c, "z.", 2) == 0)
+    c += 2;
+  if (strncmp(c, "q(", 2) == 0 && strchr(c, '.'))
+    c = strchr(c, '.') + 1;
+  String *function = NewString(c);
+  List *l = SwigType_parmlist(function);
+  Delete(function);
   Hash *p, *pp = 0, *firstp = 0;
   Iterator o;
 

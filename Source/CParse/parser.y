@@ -2167,7 +2167,7 @@ static void add_symbols(Node *n) {
       continue;
     }
     decl = Getattr(n,"decl");
-    if (!SwigType_isfunction(decl)) {
+    if (!SwigType_isfunction(decl) || (inclass && iscdecl && !Getattr(n, "refqualifier") && (Strncmp(decl, "r.f(", 4) == 0 || Strncmp(decl, "z.f(", 4) == 0))) {     /* swig4ada: a member which is a reference to a function is no function. */
       String *name = Getattr(n,"name");
       String *makename = Getattr(n,"parser:makename");
       if (iscdecl) {	
@@ -3608,6 +3608,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %token INCLUDE IMPORT INSERT
 %token <str> CHARCONST WCHARCONST
 %token <str> USER_LITERAL     /* swig4ada: a literal with a suffix which a program defines. */
+%token TYPE_NAMED     /* swig4ada: see 'swig4ada_is_the_name_of_a_type'. */
 %token END_OF_BRACES BRACES_AND_MORE     /* swig4ada: see 'cparse_end_of_braces'. */
 %token <dtype> NUM_INT NUM_DOUBLE NUM_FLOAT NUM_LONGDOUBLE NUM_UNSIGNED NUM_LONG NUM_ULONG NUM_LONGLONG NUM_ULONGLONG NUM_BOOL
 %token TYPEDEF
@@ -4412,6 +4413,66 @@ static SwigType *swig4ada_type_of_decltype(const String *in_brackets) {
   SwigType *type = swig4ada_type_of_an_operand(Char(text), 'D', 0);
   Delete(text);
   return type;
+}
+
+/* Whether what 'typeof' or '__typeof__' is given in its brackets is the name of a type, and no expression: 'char **', 'struct s *',
+ * 'list_t', 'int (*) (int)', 'const char [3]'. It is read from the text, as a name alone does not tell the grammar which of the two
+ * it begins. What is not seen to be one is left to be read as an expression ('T (3)', 'T {}', 'T::value'). */
+static int swig4ada_is_the_name_of_a_type(const String *in_brackets) {
+  static const char *qualifiers[] = {"const", "volatile", "restrict", "__const", "__const__", "__volatile", "__volatile__", "__restrict", "__restrict__", 0};
+  static const char *words[] = {"void", "char", "short", "int", "long", "float", "double", "signed", "unsigned", "__signed", "__signed__", "_Bool", "_Complex", 0};
+  static const char *keys[] = {"struct", "union", "enum", "class", "typename", 0};
+  const char *c = Char(in_brackets) + 1;
+  int is_one = 0;         /* Whether what has been read names a type, */
+  int is_of_a_key = 0;    /* and whether the name of a tag is to come. */
+  int is_declared = 0;    /* Within what follows the name: '*', '&'. */
+  while (1) {
+    String *word;
+    int i, is_qualifier = 0, is_word = 0, is_key = 0;
+    c = swig4ada_past_blanks(c);
+    if (!(isalpha((unsigned char) *c) || *c == '_' || (*c == ':' && c[1] == ':'))) {
+      if (is_of_a_key || !is_one)
+	return 0;
+      if (*c == '*' || (*c == '&' && cparse_cplusplus)) {
+	is_declared = 1;
+	c++;
+	continue;
+      }
+      return *c == '[' || (*c == ')' && !c[1]) || (*c == '(' && strchr("*&", *swig4ada_past_blanks(c + 1)) && *swig4ada_past_blanks(c + 1));
+    }
+    word = NewStringEmpty();
+    while (isalnum((unsigned char) *c) || *c == '_' || (*c == ':' && c[1] == ':')) {
+      if (*c == ':')
+	Putc(*c++, word);
+      Putc(*c++, word);
+    }
+    for (i = 0; qualifiers[i]; i++)
+      is_qualifier |= Equal(word, qualifiers[i]);
+    for (i = 0; words[i]; i++)
+      is_word |= Equal(word, words[i]);
+    for (i = 0; keys[i]; i++)
+      is_key |= Equal(word, keys[i]);
+    if (cparse_cplusplus && (Equal(word, "bool") || Equal(word, "wchar_t")))
+      is_word = 1;
+    if (is_of_a_key) {
+      is_of_a_key = 0;
+      is_one = 1;
+    } else if (is_qualifier) {
+      ;
+    } else if (is_declared || (is_one && !is_word)) {
+      is_one = -1;
+    } else if (is_word) {
+      is_one = 1;
+    } else if (is_key) {
+      is_of_a_key = 1;
+    } else {
+      /* A name which is a type, and no value or template beside it ('struct stat' and the function 'stat'). */
+      is_one = !swig4ada_parameter(word) && swig4ada_kind_of(Char(word)) == SWIG4ADA_TYPE ? 1 : -1;
+    }
+    Delete(word);
+    if (is_one < 0)
+      return 0;
+  }
 }
 
 /* swig4ada: the type which 'decltype' gives.  That of a name is the one which it is declared with, and a name in brackets of
@@ -10471,6 +10532,8 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		 }
 	       }[expr] <intvalue>{
 		 $$ = bracket_depth();     /* swig4ada */
+		 if (swig4ada_is_the_name_of_a_type($expr))
+		   scanner_next_token(TYPE_NAMED);
 	       } decltypeexpr {
 		 String *expr = $expr;
 		 if ($decltypeexpr) {
@@ -10478,7 +10541,7 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		 } else if (($$ = swig4ada_type_of_decltype(expr))) {     /* swig4ada: the type of '*p', 'table [0]', 'p->next'. */
 		 } else {
 		   swig4ada_part_the_brackets(expr);     /* swig4ada */
-		   $$ = NewStringf("decltype%s", expr);
+		   $$ = NewStringf(cparse_cplusplus ? "decltype%s" : "__typeof__%s", expr);     /* swig4ada: C has no 'decltype'. */
 		   /* expr includes parentheses but don't include them in the warning message. */
 		   Delitem(expr, 0);
 		   Delitem(expr, DOH_END);
@@ -10495,6 +10558,11 @@ decltypeexpr   : expr RPAREN {
 		   $$ = NewStringf("r.a(%d).q(const).char", Len($expr.stringval) + 1);
 		 else
 		   $$ = deduce_type(&$expr);     /* The address of a character is a T_STRING too. */
+	       }
+	       | TYPE_NAMED rawtype parameter_declarator RPAREN {     /* swig4ada: 'typeof (char **)', which upstream does not read. */
+		 $$ = Copy($rawtype);
+		 collapse_references($$, $parameter_declarator.type);
+		 SwigType_push($$, $parameter_declarator.type);
 	       }
 	       | error {
 		 /* Avoid a parse error if we can't parse the expression

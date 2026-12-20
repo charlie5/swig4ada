@@ -1618,7 +1618,7 @@ int yylex(void) {
   unsigned handed_before = handed_on;
   int before = swig4ada_last_token;
   int token;
-  if (next_token == END_OF_BRACES || next_token == BRACES_AND_MORE)     /* Of no text: it tells the parser alone, and nothing is noted of it. */
+  if (next_token == END_OF_BRACES || next_token == BRACES_AND_MORE || next_token == TYPE_NAMED)     /* Of no text: it tells the parser alone, and nothing is noted of it. */
     return yylex_of_upstream();
   if (after_parameters || before == 0 || before == SEMI || before == LBRACE || before == RBRACE || before == COLON || before == HBLOCK
       || before == BEGINFILE || before == ENDOFFILE)
