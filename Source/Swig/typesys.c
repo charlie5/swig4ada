@@ -1133,7 +1133,7 @@ SwigType *SwigType_typedef_resolve_all(const SwigType *t) {
  * type is resolved no further than the alias, which the wrapper can name. One which is not public is, as a wrapper may not name it.
  * ----------------------------------------------------------------------------- */
 
-static int names_what_is_not_shown(const SwigType *t) {
+int SwigType_names_what_is_not_shown(const SwigType *t) {     /* The Ada module asks too, of the types of a concrete class. */
   List *parts = SwigType_split(t);
   int found = 0;
   int i, j;
@@ -1144,7 +1144,7 @@ static int names_what_is_not_shown(const SwigType *t) {
       within = SwigType_parmlist(part);
     } else if (SwigType_ismemberpointer(part)) {
       String *of_class = SwigType_parm(part);
-      found = names_what_is_not_shown(of_class);
+      found = SwigType_names_what_is_not_shown(of_class);
       Delete(of_class);
     } else if (SwigType_issimple(part) && !is_an_expression(part)) {
       String *name = SwigType_istemplate(part) ? SwigType_templateprefix(part) : Copy(part);
@@ -1161,7 +1161,7 @@ static int names_what_is_not_shown(const SwigType *t) {
       Delete(name);
     }
     for (j = 0; within && j < Len(within) && !found; j++)
-      found = names_what_is_not_shown(Getitem(within, j));
+      found = SwigType_names_what_is_not_shown(Getitem(within, j));
     Delete(within);
   }
   Delete(parts);
@@ -1172,11 +1172,11 @@ SwigType *SwigType_typedef_resolve_shown(const SwigType *t) {
   SwigType *all = SwigType_typedef_resolve_all(t);
   SwigType *r, *n;
   int count = 0;
-  if (!cparse_cplusplus || !Strstr(t, "::") || Equal(t, all) || !names_what_is_not_shown(all) || names_what_is_not_shown(t))
+  if (!cparse_cplusplus || !Strstr(t, "::") || Equal(t, all) || !SwigType_names_what_is_not_shown(all) || SwigType_names_what_is_not_shown(t))
     return all;
   r = NewString(t);
   while ((n = SwigType_typedef_resolve(r)) && ++count < 512) {
-    if (names_what_is_not_shown(n)) {
+    if (SwigType_names_what_is_not_shown(n)) {
       String *base = SwigType_base(r);
       Node *alias = Swig_symbol_clookup(base, Swig_symbol_global_scope());
       int is_hidden = alias && Getattr(alias, "access") && !Equal(Getattr(alias, "access"), "public");

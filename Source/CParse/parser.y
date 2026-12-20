@@ -52,6 +52,7 @@
 
 #define YYMALLOC Malloc
 #define YYFREE Free
+#define YYMAXDEPTH 1000000     /* swig4ada: a list of literals is as deep as it is long, and Bison's 10,000 stopped one of some 3,000. */
 
 /* -----------------------------------------------------------------------------
  *                               Externals

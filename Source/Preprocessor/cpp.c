@@ -2867,6 +2867,7 @@ typedef struct {
   int depth;
   int is_closed_too_often;
   char is_a_body[DEEPEST_BRACKET];   /* And not the braces of a namespace or of an 'extern "C"'. */
+  char is_a_type[DEEPEST_BRACKET];   /* Those of a class, a structure or a union (OF_A_CLASS), or of an enumeration. */
 } Brackets;
 
 static int opens_a_scope(const char *from, const char *brace) {
@@ -2896,6 +2897,56 @@ static int opens_a_scope(const char *from, const char *brace) {
   return is_extern;
 }
 
+/* Whether a brace is that of a class, a structure, a union or an enumeration: one of those words stands ahead of it, outside any
+   brackets ('template <class T> void f () {'), and neither the parameters of a function ('struct S f (int) {') nor an '=' ('struct S
+   s = {') follow it. What follows a ':' is a list of bases, or an underlying type. */
+#define OF_A_CLASS 1
+#define OF_AN_ENUMERATION 2
+
+static int opens_a_type(const char *from, const char *brace) {
+  const char *c;
+  int is_type = 0;
+  int nested = 0;
+  int is_attribute = 0;
+  for (c = from; c < brace; c++) {
+    if (c[0] == '/' && (c[1] == '/' || c[1] == '*')) {
+      const char *closed = c[1] == '/' ? strchr(c, '\n') : strstr(c + 2, "*/");
+      if (!closed || closed >= brace)
+        return 0;
+      c = c[1] == '/' ? closed : closed + 1;
+    } else if (*c == '<' || *c == '(' || *c == '[') {
+      if (*c == '(' && !nested && is_type && !is_attribute)
+        return 0;
+      nested++;
+    } else if (*c == '>' || *c == ')' || *c == ']') {
+      nested--;
+    } else if (*c == ':' && c[1] == ':') {
+      c++;
+    } else if (*c == ':' && !nested && is_type) {
+      return is_type;
+    } else if (*c == '=' && !nested) {
+      return 0;
+    } else if (isalpha((int)*c) || *c == '_') {
+      const char *word = c;
+      int length;
+      while (c < brace && (isalnum((int)*c) || *c == '_'))
+        c++;
+      length = (int)(c - word);
+      c--;
+      if (nested)
+        continue;
+      is_attribute = (length == 13 && strncmp(word, "__attribute__", 13) == 0) || (length == 7 && strncmp(word, "alignas", 7) == 0) ||
+                     (length == 10 && strncmp(word, "__declspec", 10) == 0);
+      if (length == 4 && strncmp(word, "enum", 4) == 0)
+        is_type = OF_AN_ENUMERATION;
+      else if (!is_type && ((length == 5 && strncmp(word, "class", 5) == 0) || (length == 6 && strncmp(word, "struct", 6) == 0) ||
+                            (length == 5 && strncmp(word, "union", 5) == 0)))
+        is_type = OF_A_CLASS;
+    }
+  }
+  return is_type;
+}
+
 static void read_the_brackets(Brackets *b, const String *text) {
   const char *start = Char(text);
   const char *end = start + Len(text);
@@ -2921,8 +2972,10 @@ static void read_the_brackets(Brackets *b, const String *text) {
         if (*c == '\\')
           c++;
     } else if (*c == '{' || *c == '(') {
-      if (b->depth < DEEPEST_BRACKET)
+      if (b->depth < DEEPEST_BRACKET) {
         b->is_a_body[b->depth] = *c == '(' || !opens_a_scope(start + b->begun, c);
+        b->is_a_type[b->depth] = *c == '{' ? opens_a_type(start + b->begun, c) : 0;
+      }
       b->depth++;
       if (*c == '{')
         b->begun = (int)(c + 1 - start);
@@ -2948,6 +3001,75 @@ static int are_those_of_a_body(const Brackets *b) {
   return 0;
 }
 
+/* Whether what is read next stands within the braces of a class, and in no function: a list of its members, or of the literals of an
+   enumeration, may be in a file of its own ('#define OPT(Name, Bits) unsigned Name : Bits;' and '#include "Options.def"', as clang's
+   DiagnosticOptions has it). The file is a part of the declaration, so it is read for the Ada module without '-includeall' too:
+   upstream passes it over, and the class has not those members. */
+static int are_those_of_a_type(const Brackets *b) {
+  int i;
+  for (i = 0; i < b->depth && i < DEEPEST_BRACKET; i++)
+    if (b->is_a_body[i] && !b->is_a_type[i])
+      return 0;
+  return b->depth > 0 && b->depth <= DEEPEST_BRACKET ? b->is_a_type[b->depth - 1] : 0;
+}
+
+/* The name of a macro which what is read for a class still holds, as no file which is read defines it, or 0: a literal of an enumeration
+   which brackets follow ('LLVM_MAKE_OPT_ID(prefix, name),'), or a name in capitals which has brackets and then a word ahead of a member
+   ('LLVM_PREFERRED_TYPE(bool) unsigned quiet : 1;'). The parser would end the run at it, and the file was passed over until it was
+   read for the class, so it still is, with a warning. */
+static String *macro_which_is_not_known(const String *text, int of_what) {
+  const char *c = Char(text);
+  int begins = 1;
+  int nested = 0;
+  for (; *c; c++) {
+    if (c[0] == '/' && c[1] == '/') {
+      c = strchr(c, '\n');
+    } else if (c[0] == '/' && c[1] == '*') {
+      c = strstr(c + 2, "*/");
+      if (c)
+        c++;
+    } else if (*c == '"' || *c == '\'') {
+      const char quote = *c;
+      for (c++; *c && *c != quote; c++)
+        if (*c == '\\' && c[1])
+          c++;
+      begins = 0;
+    } else if (*c == '(' || *c == '{' || *c == '[') {
+      nested++;
+      begins = 0;
+    } else if (*c == ')' || *c == '}' || *c == ']') {
+      nested--;
+      begins = *c == '}' && !nested;
+    } else if (!nested && (*c == ';' || *c == (of_what == OF_AN_ENUMERATION ? ',' : ':'))) {
+      begins = 1;
+    } else if (isalpha((int)*c) || *c == '_') {
+      const char *word = c;
+      const char *rest;
+      int is_in_capitals = 1;
+      for (; isalnum((int)*c) || *c == '_'; c++)
+        is_in_capitals = is_in_capitals && !islower((int)*c);
+      for (rest = c; isspace((int)*rest); rest++);
+      if (begins && !nested && *rest == '(' && (of_what == OF_AN_ENUMERATION || is_in_capitals)) {
+        int depth = 0;
+        for (; *rest && (depth || *rest == '('); rest++)
+          depth += *rest == '(' ? 1 : *rest == ')' ? -1 : 0;
+        while (isspace((int)*rest))
+          rest++;
+        if (of_what == OF_AN_ENUMERATION || isalpha((int)*rest) || *rest == '_')
+          return NewStringWithSize(word, (int)(c - word));
+      }
+      begins = 0;
+      c--;
+    } else if (!isspace((int)*c)) {
+      begins = 0;
+    }
+    if (!c || !*c)
+      break;
+  }
+  return 0;
+}
+
+static int included_in_a_type = 0;     /* What is being read is included within a class, which alone asks for it: of which kind. */
 static int included_in_a_body = 0;     /* What is being read is included within a body, however deep. */
 
 String *Preprocessor_parse(String *s) {
@@ -3357,7 +3479,14 @@ state1:
         }
       } else if (Equal(id, kpp_line)) {
       } else if (Equal(id, kpp_include) || Equal(id, kpp_include_next)) {	/* swig4ada: '#include_next', of GNU C, which upstream does not know. */
-        if (((include_all) || (import_all)) && (allow)) {
+        int is_in_a_type = 0;     /* swig4ada */
+        if (allow && !include_all && !import_all && Getattr(Getattr(cpp, kpp_symbols), "SWIGADA")) {
+          read_the_brackets(&brackets, ns);
+          is_in_a_type = are_those_of_a_type(&brackets);
+          if (!is_in_a_type)
+            is_in_a_type = included_in_a_type;
+        }
+        if (((include_all) || (import_all) || is_in_a_type) && (allow)) {
           String *s1, *s2, *fn;
           String *dirname;
           int sysfile = 0;
@@ -3369,12 +3498,29 @@ state1:
           fn = get_filename(value, &sysfile);
           include_next_of = Equal(id, kpp_include_next) ? Getfile(s) : 0;	/* swig4ada */
           is_included = 1;
-          s1 = cpp_include(fn, sysfile);
+          if (is_in_a_type) {     /* swig4ada: one which is not found is warned of, as it was passed over. */
+            int was_missed = ignore_missing;
+            ignore_missing = 1;
+            s1 = cpp_include(fn, sysfile);
+            ignore_missing = was_missed;
+            if (s1 && included_in_a_type) {     /* A header which such a file includes in its turn, and which is guarded, was read before the class. */
+              String *guard = guard_of_a_header(s1);
+              Seek(s1, 0, SEEK_SET);
+              if (guard) {
+                Delete(guard);
+                Delete(s1);
+                s1 = 0;
+              }
+            }
+          } else {
+            s1 = cpp_include(fn, sysfile);
+          }
           is_included = 0;
           include_next_of = 0;
           if (s1) {
             String *its_file = Swig_filename_escape(Swig_last_file());     /* swig4ada: the text is put in once it is read. */
             int is_in_a_body;
+            int was_in_a_type = included_in_a_type;
             read_the_brackets(&brackets, ns);
             is_in_a_body = included_in_a_body || are_those_of_a_body(&brackets);
             if (!include_all && import_all)
@@ -3396,7 +3542,19 @@ state1:
             }
             include_depth++;
             included_in_a_body += is_in_a_body;
+            included_in_a_type = is_in_a_type;
             s2 = Preprocessor_parse(s1);
+            included_in_a_type = was_in_a_type;
+            if (is_in_a_type) {
+              String *macro = macro_which_is_not_known(s2, is_in_a_type);
+              if (macro) {
+                Swig_warning(WARN_PP_MISSING_FILE, Getfile(s), Getline(id), "'%s' is not read for the %s which includes it, as the macro '%s' is not known: %s.\n",
+                             fn, is_in_a_type == OF_AN_ENUMERATION ? "enumeration" : "class", macro,
+                             is_in_a_type == OF_AN_ENUMERATION ? "the literals which follow it may have other values" : "the class has not its members");
+                Clear(s2);
+                Delete(macro);
+              }
+            }
             included_in_a_body -= is_in_a_body;
             include_depth--;
             if (!is_in_a_body) {
