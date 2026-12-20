@@ -45,3 +45,27 @@ The specs of the 3,392 headers of the sweeps had been made and never compiled, u
   - A typedef of the typedef, of a pointer to it, and of a pointer to a function which takes it are right by that.
 - **One which a union with no name declares is known by its tag** (`struct outer { union { enum shared { S0, S1 } s; int raw; }; };  enum shared give (void);`). It was made by its scope, as such a union is bound ahead of it, and was not known by its tag, so each function which names it was left out, with warning 861. `less_the_Scope_of_its_Structure` of `demand_c_Type_for` takes the scope off a name whose last part is such a tag, in C alone.
 - Checked by `runtime/c_library` (`ne_...`, each form against C).
+
+## How long a run takes
+
+2026-12-21, of the seventh round of the GUI's faults: the time of a run grew as the square of the number of classes. 1,000 small classes took 15 seconds, 2,000 took 68 and 4,000 took 311. What the tool writes is the same, byte for byte.
+
+- **Nothing walks every type, every name or every package for each declaration.** Each place which did asks an index, or a set, now:
+  - the names by which a type is entered: `enter_the_Type` of the module body is the one place which enters a type by a name, and keeps what the core resolves each name to (`resolved_Names`), by which `Names_which_resolve_to` gives the names of a class. The class handler and `demand_c_Type_for` had walked all of them;
+  - whether a package declares a name: `declares_a_Type`, `declares_a_Literal`, `declares_a_Variable` and `Subprograms_named` of `ada_Package`, which take in what was added since they were last asked. The transformer asks them in telling names apart, and had walked the types of the package;
+  - whether a type is one of those which are not known: `is_not_fully_Known` of the prune step, and `depends_directly_on_one` of `c_Type`, which asks once of each part of a type, where each type was asked of each of those which are not known;
+  - the children of a package (`the_Children` of the source generator), the packages of a namespace (`a_Namespace`, a map), what one package was found to lead to (`Callback` of `ada_Dependence`), and which type has a subtype in a context (`ada_Context`).
+- **The sort of the types of a package begins again where it swapped a pair**, and no more at the first type (`sort_Types_by_dependence`). The order is the same.
+- A set which is hashed by an address is asked, and never walked, as its order differs from run to run; a map by names is walked in the order which the names alone give.
+- The time grows with the number of classes now (seconds, on the machine on which the rest of this record was measured; `-python` of upstream takes 6, 12 and 24 for the first three):
+
+  | Header | before | now |
+  |---|---|---|
+  | 1,000 small classes | 15.4 | 5.1 |
+  | 2,000 | 67.9 | 10.6 |
+  | 4,000 | 311 | 24.3 |
+  | 1,000 structures of C with their functions | 43.6 | 6.4 |
+  | 1,000 classes with bases and instances of templates | 50.3 | 11.9 |
+
+- **A change of this is measured by instructions, and not by seconds**, which another program on the machine changes: `valgrind --tool=callgrind` of a header and of one twice as long. 1,000 small classes take 29.0 thousand million, and 2,000 take 61.5. A function whose count grows fourfold between the two is one which walks everything.
+- What is left is upstream's: the core holds each overload of a name against every other (`clean_overloaded` of `overload.c`), which tells where a thousand classes each declare one operator.

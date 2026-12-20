@@ -203,6 +203,11 @@ it, as C reads it, so a list may be included with another macro each time
 within an enumeration, a structure, an initialiser or the brackets of a function
 (<tt>enum ops { #include "ops.def" };</tt>).
 A file which the interface file names itself, by <tt>%include</tt>, is read once.
+A file which is included within the braces of a class, a structure, a union or an enumeration
+is a part of the declaration, and is read without <tt>-includeall</tt> too.
+Where it is not found, or uses a macro which nothing that is read defines, it is passed over
+with warning 201, and the class or the enumeration has not what it declares: give the tool the
+macro, by the header which defines it or by <tt>-D</tt>.
 </p>
 
 <p>
@@ -2290,6 +2295,11 @@ smaller than the class, and C++ would write beyond it.
 Each of its constructors is a function, <tt>new_Item</tt>, which has C++ make the object
 and returns the pointer to it, and <tt>delete</tt> frees it; a structure of C is given
 storage of its size by <tt>new_Item</tt> likewise.
+Where a class is derived from a class which the interface does not show, or holds one, and
+leaves its default constructor to the compiler, the compiler alone knows whether it has one.
+Its <tt>new_Item</tt> makes the object where it has; where it has none, <tt>new_Item</tt>
+returns a null pointer and leaves an exception pending, which <tt>swig.Exceptions.check</tt>
+raises.
 A class whose <tt>operator new</tt> is deleted or private has no <tt>new_Item</tt>, as C++
 does not make one so; where its layout is known it has its <tt>construct</tt>, which makes
 the object in the storage which Ada declares.
