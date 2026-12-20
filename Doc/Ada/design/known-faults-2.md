@@ -14,7 +14,7 @@ Each is laid out otherwise than C has it, which the checks of layout of the wrap
 
 ## 2. Specs which do not compile
 
-- **A class which holds a pointer to a function that takes or returns the class by value** (`struct Op { typedef Op (*make_t) (int);  make_t make; };`): the package of each needs the whole of the other (`circular unit dependency`). An enumeration of the class is named through a limited view (`generated-output-4.md`), and a class by value must not be: GNAT 16 compiles that, and passes the address of the object where C takes the object. The member would be an address, or be left out with its storage kept. Found on 2026-12-20, in trying the forms near that of the enumeration; no header of the surveys has it.
+None is known. (A class which holds a pointer to a function that takes or returns the class by value, which was here, went on 2026-12-20: the pointer is an address, in `generated-output-4.md`. It said that no header of the surveys has it, which was wrong: `boost/safe_numerics/checked_integer.hpp` has, by `boost::logic::tribool`.)
 
 A pointer to a typedef of an array of no length, which was here, went on 2026-12-19 (`generated-output-3.md`).
 

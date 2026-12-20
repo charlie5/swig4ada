@@ -443,6 +443,11 @@ have the whole of the other, and one of them has a limited view
 A package which only points to a class of such a pair, and which neither of the two uses,
 has the whole of the package of that class, and names its pointer type
 (<tt>shapes.Circle.Pointer</tt>).
+Where more than two packages would each have the whole of the next, one of them is given a
+limited view of the next, or none.
+It then writes a pointer which that view does not show, as one to a typedef of a pointer or to
+a function, as a <tt>system.Address</tt> (<tt>typedef struct sig *sig_t;</tt>, where a
+function of the package of <tt>sig</tt> returns a <tt>sig_t *</tt>).
 The packages which a specification uses are named in the order of their names, those of
 a limited view after the others, and the same input gives the same files on every run.
 </p>
@@ -1401,9 +1406,8 @@ is aligned so (<tt>for vec4'Alignment use 16;</tt>), and an object of it which A
 declares is aligned as C expects.
 An alias of C++ states an alignment likewise (<tt>using loose = long __attribute__
 ((aligned (1)));</tt>), and the alignment may be an expression, which the tool works out
-(<tt>aligned (sizeof (short))</tt>, <tt>aligned (alignof (short))</tt>, or a constant).
-Where it is not worked out (<tt>aligned (__alignof__ (short))</tt>, or the alignment of a
-structure) a warning says so, and
+(<tt>aligned (sizeof (short))</tt>, <tt>aligned (__alignof__ (short))</tt>, or a constant).
+Where it is not worked out (the alignment of a structure) a warning says so, and
 a class with a member of that type is one which C++ alone makes.
 A structure whose typedef name states an alignment (<tt>typedef struct { char c; int i; }
 T __attribute__ ((aligned (16)));</tt>) is one which C alone makes.
@@ -1655,6 +1659,15 @@ they lead to: <tt>typedef int (*visit_t) (Hive *);</tt>, where <tt>Hive</tt> has
 which returns a <tt>Comb *</tt>, and <tt>Comb</tt> one which returns a <tt>visit_t</tt>.
 So it is in C for two structures whose layout is not known, the members of which are
 reached by functions.
+</p>
+
+<p>
+A pointer to a function which takes or returns a class by value, where that class itself uses
+the pointer (<tt>class Tristate;  typedef bool (*Keyword) (Tristate, int);  class Tristate {
+public: Tristate (Keyword); };</tt>), has no profile in Ada, as neither package can be compiled
+ahead of the other.
+The type is an address (<tt>swig.void_ptr</tt>), with warning 861: a program passes on what C++
+gives it, or the address of a function.
 </p>
 
 <div class="code"><pre>
@@ -2193,6 +2206,9 @@ which returns a pointer to that part of the object.
 A class with no virtual function has each base class as a component, named after it.
 The functions of such a base are therefore called on the base:
 <tt>Base.width (Derived.as_Base (the_Object).all)</tt>.
+A base class of which an object has two parts (<tt>struct Both : E, Full</tt>, where
+<tt>Full</tt> is derived from <tt>E</tt> too) has no such function, with warning 861, as C++
+cannot tell which is meant.
 One which the derived class names with a <tt>using</tt> declaration
 (<tt>using Base::width;</tt>) is a function of the derived class as well, as it is in C++:
 <tt>Derived.width (the_Object)</tt>.
