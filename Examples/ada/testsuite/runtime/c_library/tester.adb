@@ -128,6 +128,8 @@ with
      c_library.be_many,
      c_library.be_one,
      c_library.br_reached,
+     c_library.ty_made,
+     c_library.ty_pair,
      c_library.at_packed,
      c_library.at_leading,
      c_library.at_named,
@@ -3029,6 +3031,29 @@ begin
                                                                      "'%begin' is ahead of the headers which the wrapper includes");
       interfaces.C.Strings.free (the_Name);
    end what_the_Wrapper_begins_with;
+
+   what_typeof_gives_of_a_type :
+   declare
+      use      c_library.Binding;
+      use type swig.unsigned_long_Long;
+
+      the_Made  : aliased c_library.ty_made.Item;
+      the_Pair  : aliased c_library.ty_pair.Item := (a => 1, b => 2);
+      the_Text  : aliased interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("AB");
+   begin
+      ty_fill (the_Made'unchecked_Access);
+
+      check (interfaces.C.unsigned (c_library.ty_made.Item'Object_Size / 8) = ty_size,
+                                                                     "a structure whose members are of what '__typeof__' gives of a type is of the size of C's");
+      check (    the_Made.byte = 200 and the_Made.list (2) = 6 and the_Made.call (21) = 42
+             and the_Made.pair.b = 9 and the_Made.wide = 5_000_000_000,
+                                                                     "and each member has its place and its type");
+      check (c_library."=" (the_Made.again, c_library.TY_ON) and c_library."=" (the_Made.mode, c_library.TY_OFF),
+                                                                     "an enumeration among them, by its tag and by the typedef of that name");
+      check (ty_number (3_000_000_000, 5) = 3_000_000_005,           "a function takes a number of such a type");
+      check (ty_called (3) = 7,                                      "and one whose type '__typeof__' gives of an expression is as it was");
+      interfaces.C.Strings.free (the_Text);
+   end what_typeof_gives_of_a_type;
 
    finish;
 end Tester;

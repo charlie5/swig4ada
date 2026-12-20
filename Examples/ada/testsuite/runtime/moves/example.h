@@ -330,3 +330,39 @@ public:
 inline int   token_value  (Token t)     { return t.value (); }       // Takes one by value, which is a copy:
 inline long  token_shared (Token t)     { return t.holders (); }     // two hold the number while the copy lives.
 inline Token token_of     (int value)   { return Token (value); }
+
+
+/* Members of classes which are not assigned, for what each declares: a move constructor or a move assignment, of whatever value, and
+   no copy assignment. 'Assembly' is a type extension, whose members are reached by functions: each has one which reads it, and those
+   alone which C++ can assign have one which sets it. (Until 2026-12-20 each had both, and the wrapper did not compile.) */
+
+struct Mv_constructed   { int v = 1;   Mv_constructed () = default;   Mv_constructed (Mv_constructed &&) = default; };
+struct Mv_assigned      { int v = 2;   Mv_assigned () = default;      Mv_assigned &operator= (Mv_assigned &&) { return *this; } };
+struct Mv_deleted       { int v = 3;   Mv_deleted () = default;       Mv_deleted (Mv_deleted &&) = delete; };
+struct Mv_from_a_number { int v = 4;   Mv_from_a_number () = default;
+                          Mv_from_a_number (Mv_from_a_number &&) = default;   Mv_from_a_number &operator= (int n) { v = n;   return *this; } };
+struct Mv_by_value      { int v = 5;   Mv_by_value () = default;      Mv_by_value (Mv_by_value &&) = default;   Mv_by_value &operator= (Mv_by_value) { return *this; } };
+struct Mv_held          { Mv_constructed held; };
+struct Mv_below         : Mv_assigned { };
+template <class T> struct Mv_made { T v;   Mv_made () : v (6) {}   Mv_made (Mv_made &&) = default;   Mv_made &operator= (Mv_made &&) = default; };
+typedef Mv_constructed Mv_named;
+#ifdef SWIG
+%template (Mv_made_int) Mv_made<int>;
+#endif
+
+struct Cp_assigned      { int v = 7;   Cp_assigned () = default;      Cp_assigned (Cp_assigned &&) = default;   Cp_assigned &operator= (const Cp_assigned &) = default; };
+struct Cp_by_value      { int v = 8;   Cp_by_value () = default;      Cp_by_value (const Cp_by_value &) = default;   Cp_by_value (Cp_by_value &&) = default;
+                          Cp_by_value &operator= (Cp_by_value o) { v = o.v;   return *this; } };
+struct Cp_from_a_number { int v = 9;   Cp_from_a_number &operator= (int n) { v = n;   return *this; } };
+
+class Assembly_base     { public:  virtual ~Assembly_base () {}   virtual int parts () = 0; };
+class Assembly          : public Assembly_base
+{
+public:
+  int parts () { return 13; }
+
+  Mv_constructed constructed;   Mv_assigned assigned;   Mv_deleted deleted;   Mv_from_a_number from_a_number;   Mv_by_value by_value;
+  Mv_held holding;   Mv_below below;   Mv_made<int> made;   Mv_named named;   Mv_constructed several [2];
+
+  Cp_assigned copied;   Cp_by_value copied_by_value;   Cp_from_a_number copied_plainly;
+};

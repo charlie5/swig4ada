@@ -23,6 +23,8 @@ with
      namespaces.outer_size_t,
      namespaces.Xl_point,
      namespaces.Xl_dial,
+     namespaces.fr_shade,
+     namespaces.fr_style,
      namespaces.Pointers,
 
      interfaces.C.Strings,
@@ -311,6 +313,14 @@ begin
              and xl_item (6) = 25 and xl_item (7) = 26  and xl_item (8) = 27 and xl_item (9) = 28,
                                                                   "and C++ reads each as Ada has left it");
    end variables_which_are_extern_C;
+
+   Friends_which_are_declared_again :
+   declare
+      the_Style : aliased fr_style.Item := fr_of ((value => 21));
+   begin
+      check (the_Style.level = 42,                                "a friend which its namespace declares again, with a parameter written otherwise");
+      check (fr_hidden (the_Style'unchecked_Access) = 43,         "and one which the class alone declares");
+   end Friends_which_are_declared_again;
 
    finish;
 end Tester;

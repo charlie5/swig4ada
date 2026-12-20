@@ -2597,3 +2597,33 @@ static int  br_count (const struct br_reached *r)   { return r->counts [0] + 10 
 /* 'memrchr' is declared by <string.h> only where '_GNU_SOURCE' is defined ahead of it, as the '%begin' of the interface file does. */
 
 static int last_place_of (const char *text, int c)   { const char *found = (const char *) memrchr (text, c, strlen (text));   return found ? (int) (found - text) : -1; }
+
+
+/* '__typeof__' and 'typeof' of a type, and not of an expression: the type itself. (Until 2026-12-20 C alone had such a type taken for
+   one which is not known, with warning 344, and what names one was left out. 'SPA_DEFINE_AUTO_CLEANUP' of PipeWire has them.) */
+
+typedef struct ty_pair { int a, b; } ty_pair;
+typedef enum ty_mode   { TY_OFF, TY_ON = 4 } ty_mode;
+typedef __typeof__ (char **)        ty_texts;
+typedef __typeof__ (const ty_pair)  ty_fixed;
+
+struct ty_made
+{
+   __typeof__ (unsigned char)        byte;
+   __typeof__ (int [3])              list;
+   __typeof__ (int (*) (int))        call;
+   __typeof__ (struct ty_pair)       pair;
+   __typeof__ (ty_pair *)            further;
+   __typeof__ (unsigned long long)   wide;
+   __typeof__ (int)                 *ptr;
+   __typeof__ (enum ty_mode)         mode;
+   __typeof__ (ty_mode)              again;
+};
+
+static int          ty_two       (int n)                                                        { return 2 * n; }
+static int          ty_letters   (ty_texts t, __typeof__ (char **) *u)                          { return t [0][0] + (*u) [0][0]; }
+static unsigned     ty_number    (__typeof__ (unsigned int) n, __typeof__ (short) m)            { return n + m; }
+static __typeof__ (struct ty_pair *) ty_second (__typeof__ (struct ty_pair) *p, const ty_fixed *q)   { p->a = q->b;   return p; }
+static void         ty_fill      (struct ty_made *m)   { memset (m, 0, sizeof *m);   m->byte = 200;   m->list [2] = 6;   m->call = ty_two;   m->pair.b = 9;   m->wide = 5000000000ULL;   m->again = TY_ON; }
+static unsigned     ty_size      (void)                { return sizeof (struct ty_made); }
+static __typeof__ (ty_two (1))       ty_called (int n)                                          { return n + 4; }      /* Of an expression, as before. */

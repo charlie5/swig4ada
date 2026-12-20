@@ -27,6 +27,9 @@ with
      inherited.Operations,
      inherited.Trees,
      inherited.Marked,
+     inherited.Unseen_below,
+     inherited.Unseen_declared,
+     inherited.Shown_below,
 
      Grades,
 
@@ -276,6 +279,19 @@ begin
       check (inherited.Toned.to_level (the_Toned)       = 4,          "a conversion operator which a using declaration brings in");
       check (inherited.Toned.to_tint  (the_Toned).level = 3,          "and one to a type with a scope");
    end Conversions_which_are_brought_in;
+
+   Constructors_of_a_base_which_is_not_shown :
+   declare
+      the_Declared : constant inherited.Unseen_declared.Pointer := inherited.Unseen_declared.new_Item;
+      the_Shown    : constant inherited.Shown_below    .Pointer := inherited.Shown_below    .new_Item;
+   begin
+      check (inherited.Unseen_below   .twice (inherited.Binding.unseen_below.all) = 42,     "a class which takes the constructors of a base that is not shown is bound, with none of its own");
+      check (inherited.Unseen_declared.twice (the_Declared.all) = 22,     "one which declares a default constructor has that");
+      check (inherited.Shown_below    .twice (the_Shown   .all) = 6,      "and one whose base is shown has the one which C++ gives it");
+
+      inherited.Unseen_declared.delete (the_Declared);
+      inherited.Shown_below    .delete (the_Shown);
+   end Constructors_of_a_base_which_is_not_shown;
 
    finish;
 end Tester;

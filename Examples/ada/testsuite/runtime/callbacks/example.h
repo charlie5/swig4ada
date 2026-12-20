@@ -249,3 +249,46 @@ inline Tristate tristate_made          (int n)                 { Tristate t;   t
 inline tristate_maker_t   Tristate::maker () const             { return tristate_made; }
 inline tristate_keyword_t tristate_keyword ()                  { return tristate_indeterminate; }
 inline int                tristate_of (tristate_maker_t make = 0)    { return make ? make (6).state : -1; }
+
+
+/* References to functions, each of which is the pointer to the function in Ada: a typedef of one, and a member which is one, written
+   as one or through a typedef of a function. Such a member has its place in each object, and cannot be assigned; a function which is
+   of an lvalue alone ('go') is a function still. (Until 2026-12-20 such a typedef, and a member through a typedef, ended the run on
+   an assertion, and the record of a class with a member which is written as one had no room for it.) */
+
+typedef int   step_fn   (int n);
+typedef int (&step_ref) (int n);
+
+struct Stepper
+{
+   int       before;
+   step_fn  &step;
+   int     (&also) (int);
+   int       after;
+
+   Stepper (step_fn &f, step_ref g) : before (1), step (f), also (g), after (2)   {}
+
+   int go (int n) &   { return also (step (n)); }
+};
+
+struct Stepper_below : Stepper      /* Its member is in the tail of its base, as a class with a reference is no plain structure. */
+{
+   int last;
+   Stepper_below (step_fn &f) : Stepper (f, f), last (3)   {}
+};
+
+struct Counted_ref              { int &counted;   int after; };
+struct Counted_below : Counted_ref   { int last; };
+
+struct Stepped_base             { virtual ~Stepped_base () {}   virtual int kind () { return 7; } };
+struct Stepped : Stepped_base   { int before;   step_fn &step;   Stepped (step_fn &f) : before (4), step (f) {} };      /* A type extension, whose members are reached by functions. */
+struct Stepper_within           { struct { int (&step) (int);   int after; } in; };                                        /* Within a class with no name. */
+
+inline int             step_twice      (int n)                   { return 2 * n; }
+inline int             step_on         (int n)                   { return n + 1; }
+inline int             stepped_by      (step_ref f, int n)       { return f (n); }
+inline step_ref        step_of         (int which)               { return which ? step_twice : step_on; }
+inline int             stepper_sum     (const Stepper *s)        { return s->before + 10 * s->after + 100 * s->step (1) + 1000 * s->also (1); }
+inline int             below_last      (const Stepper_below *s)  { return s->last + 10 * stepper_sum (s); }
+inline Counted_below  *counted_below   ()                        { static int n = 5;   static Counted_below it = {{n, 6}, 7};   return &it; }
+inline Stepper_within *stepper_within  ()                        { static Stepper_within it = {{step_twice, 8}};   return &it; }

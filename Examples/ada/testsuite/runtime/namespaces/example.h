@@ -330,3 +330,31 @@ inline int xl_item (int which)
     default: return within_c::Xl_dial::xl_marks;
   }
 }
+
+
+/* A friend whose namespace declares it again, after the class, with its parameter written otherwise: 'detail::shade' there, and by
+   its whole name in the core's text of the friend. The wrapper declares a friend which a class alone declares, and no other: its
+   declaration of this one, with no 'constexpr', was refused, as that of the header has one which a macro hides from the tool. (On
+   2026-12-20, as fmt's 'fg (detail::color_type)'.) */
+
+#if defined (__GNUC__)
+#  define FR_CONSTEXPR constexpr
+#else
+#  define FR_CONSTEXPR
+#endif
+
+namespace fr_outer {
+inline namespace fr_inner {
+
+namespace detail { struct fr_shade { int value; }; }
+
+struct fr_style
+{
+   int level;
+   friend FR_CONSTEXPR fr_style fr_of     (detail::fr_shade shade) noexcept;
+   friend int                   fr_hidden (const fr_style *s)      { return s->level + 1; }      /* Which the class alone declares. */
+};
+
+constexpr inline fr_style fr_of (detail::fr_shade shade) noexcept   { return fr_style {shade.value * 2}; }
+
+}}

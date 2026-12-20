@@ -23,6 +23,14 @@ with
      moves.Vice,
      moves.Labelled,
      moves.Token,
+     moves.Assembly,
+     moves.Mv_constructed,
+     moves.Mv_assigned,
+     moves.Mv_below,
+     moves.Mv_held,
+     moves.Cp_assigned,
+     moves.Cp_by_value,
+     moves.Cp_from_a_number,
 
      swig,
      interfaces.C,
@@ -355,6 +363,35 @@ begin
       Token.destruct (Made);
       Token.destruct (the_Token);
    end what_a_Base_declares_protected;
+
+   Members_which_are_not_assigned :
+   declare
+      the_Assembly : aliased  Assembly        .Item := Assembly.construct;
+      Plain        : aliased  Cp_assigned     .Item := Cp_assigned.construct;
+      by_Value     : aliased  Cp_by_value     .Item := Cp_by_value.construct;
+      Numbered     : aliased  Cp_from_a_number.Item := Cp_from_a_number.construct;
+   begin
+      check (    Assembly.constructed   (the_Assembly'Access).v  = 1 and Assembly.assigned (the_Assembly'Access).v = 2
+             and Assembly.deleted       (the_Assembly'Access).v  = 3 and Assembly.named    (the_Assembly'Access).v = 1
+             and Assembly.from_a_number (the_Assembly'Access).v  = 4 and Assembly.by_value (the_Assembly'Access).v = 5
+             and Assembly.made          (the_Assembly'Access).v  = 6 and Assembly.several  (the_Assembly'Access).v = 1,
+                                                          "a member of a class which declares how it is moved, and not how it is copied, is read");
+      check (    Assembly.holding (the_Assembly'Access).held.v          = 1
+             and Mv_below.as_Mv_assigned (Assembly.below (the_Assembly'Access).all).v = 2,
+                                                          "and so is one of a class which holds, or is derived from, such a class");
+      Plain   .v := 70;
+      by_Value.v := 80;
+      Numbered.v := 90;
+      Assembly.set_copied          (the_Assembly, Plain   'unchecked_Access);
+      Assembly.set_copied_by_value (the_Assembly, by_Value'unchecked_Access);
+      Assembly.set_copied_plainly  (the_Assembly, Numbered'unchecked_Access);
+
+      check (    Assembly.copied          (the_Assembly'Access).v = 70
+             and Assembly.copied_by_value (the_Assembly'Access).v = 80
+             and Assembly.copied_plainly  (the_Assembly'Access).v = 90,
+                                                          "and one of a class which C++ assigns is written too");
+      Assembly.destruct_0 (the_Assembly);
+   end Members_which_are_not_assigned;
 
    finish;
 end Tester;

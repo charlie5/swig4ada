@@ -1375,3 +1375,17 @@ struct Unnamed_one : Lantern    { __attribute__ ((error ("the wrapper calls an i
 #endif
 
 inline int               lantern_glow      (Lantern* l)                  { return l->glow (); }
+
+
+/* An abstract class whose base is an instance of a template which no '%template' names. The base has a pure function of its own, of
+   which the tool knows nothing, so the concrete class of the wrapper, which defines the pure functions of the class, is abstract too.
+   No constructor of the class is bound, as its layout is not known, so the wrapper has no such class. (Until 2026-12-20 it had one,
+   for no use, and did not compile.) */
+
+template <class T> struct Orphaned       { virtual ~Orphaned () {}   virtual int orphans () = 0; };
+struct Destination  : Orphaned<Destination>   { virtual int start (int at) = 0;   int twice (int n) { return 2 * n; } };
+#ifndef SWIG
+struct Arrival      : Destination        { int orphans () { return 1; }   int start (int at) { return at + 3; } };
+#endif
+
+inline Destination *a_destination    ()  { static Arrival it;   return &it; }

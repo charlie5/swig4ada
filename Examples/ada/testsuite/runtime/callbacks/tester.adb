@@ -22,6 +22,11 @@ with
      callbacks.Teller,
      callbacks.Adder,
      callbacks.Trigger,
+     callbacks.Stepper,
+     callbacks.Stepper_below,
+     callbacks.Counted_below,
+     callbacks.Stepped,
+     callbacks.Stepper_within,
 
      ada_Functions,
 
@@ -326,6 +331,30 @@ begin
       check (the_Made.state = 5,                                        "so it is with one which returns the class by value");
       check (tristate_of (maker (the_State)) = 7 and tristate_of = -1,  "and the default of a parameter of one is the null address");
    end Pointers_to_Functions_whose_Class_is_made_of_them;
+
+   References_to_Functions :
+   declare
+      the_Stepper : aliased Stepper      .Item       := Stepper.construct (ada_Functions.twice'Access, step_of (0));
+      the_Below   : aliased Stepper_below.Item       := Stepper_below.construct (ada_Functions.twice'Access);
+      the_Stepped : aliased Stepped      .Item       := Stepped.construct (ada_Functions.twice'Access);
+   begin
+      check (stepped_by (ada_Functions.twice'Access, 6) = 12 and stepped_by (step_of (0), 6) = 7,
+                                                                        "a typedef of a reference to a function is the pointer to it");
+      check (step_of (1).all (4) = 8,                                   "which a function of C++ returns, and Ada calls");
+      check (    the_Stepper.before   = 1  and the_Stepper.after    = 2
+             and the_Stepper.step (5) = 10 and the_Stepper.also (5) = 6,
+                                                                        "a member which is a reference to a function has its place in the record, and is called through it");
+      check (stepper_sum (the_Stepper'unchecked_Access) = 2_221,        "as C++ has it, where Ada gave one of the two");
+      check (Stepper.go (the_Stepper, 5) = 11,                          "and a function for an lvalue alone is a function still");
+      check (the_Below.last = 3 and below_last (the_Below'unchecked_Access) = 22_213,
+                                                                        "a class which is derived from such a class has its member in the tail of it");
+      check (Binding.counted_below.last = 7,                                    "and so has one whose base has a reference to a number");
+      check (    Stepped.before (the_Stepped'Access) = 4
+             and Stepped.step   (the_Stepped'Access).all (9) = 18,      "a function reads such a member of a class with virtual functions");
+      check (Binding.stepper_within.the_in.step (7) = 14 and Binding.stepper_within.the_in.after = 8,
+                                                                        "and such a member of a class with no name has its place");
+      Stepped.destruct_0 (the_Stepped);
+   end References_to_Functions;
 
    finish;
 end Tester;

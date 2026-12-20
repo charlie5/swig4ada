@@ -43,6 +43,7 @@ with
      virtual_classes.Summed,
      virtual_classes.Termed,
      virtual_classes.Reserved,
+     virtual_classes.Destination,
      virtual_classes.Unmoved,
      virtual_classes.Weighed_int,
      virtual_classes.Sketch,
@@ -1301,6 +1302,12 @@ begin
       Shaded.destruct_0 (Shaded.Item (the_Bright));
       Smoky .destruct_0 (Smoky .Item (the_Sooty));
    end Functions_which_override_and_are_not_shown;
+
+   An_abstract_class_whose_base_is_not_known :
+   begin
+      check (    Destination.start (a_destination, 4) = 7
+             and Destination.twice (a_destination, 4) = 8,   "an abstract class whose base is an instance which nothing names is bound, and its functions are called");
+   end An_abstract_class_whose_base_is_not_known;
 
    finish;
 end Tester;

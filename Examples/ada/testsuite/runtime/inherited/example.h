@@ -378,3 +378,25 @@ struct Toned : private Mixer
    using Mixer::operator paint_box::Tint;
    using Mixer::operator int;
 };
+
+
+/* The constructors which a class takes from a base that the interface does not show, as a header which is not included has it. The
+   base may have no default constructor, and then the class has none, so it is given none: 'Unseen_below', whose other constructors
+   are not known either, is made by C++ alone. One which declares a default constructor has that, and one whose base is shown has what
+   C++ gives it. (Until 2026-12-20 each was given one, and the wrapper did not compile.) */
+
+#ifndef SWIG
+template <class T> struct Unseen   { T kept;   Unseen (T first, int second) : kept (first + second) {} };
+#endif
+
+struct Unseen_below     : Unseen<int>   { using Unseen<int>::Unseen;   int twice () const { return 2 * kept; } };
+struct Unseen_defaulted : Unseen<int>   { using Unseen<int>::Unseen;   Unseen_defaulted () = default;   int twice () const { return 2 * kept; } };
+struct Unseen_declared  : Unseen<int>   { using Unseen<int>::Unseen;   Unseen_declared () : Unseen<int> (5, 6) {}   int twice () const { return 2 * kept; } };
+struct Unseen_held                      { Unseen_below held;   int after; };
+struct Unseen_further   : Unseen_below  { };
+
+template <class T> struct Shown_made  { T kept;   Shown_made () : kept (3) {}   Shown_made (T first) : kept (first) {} };
+struct Shown_below      : Shown_made<int>   { using Shown_made<int>::Shown_made;   int twice () const { return 2 * kept; } };
+
+inline Unseen_below *unseen_below ()    { static Unseen_below it (20, 1);   return &it; }
+inline Shown_below  *shown_below  ()    { return new Shown_below; }
