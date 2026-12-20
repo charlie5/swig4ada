@@ -137,3 +137,27 @@ public:
 
 inline std::string low_of  (const Chime* c) { return c->tone (); }
 inline std::string high_of (Bell* b)        { return b->tone (); }
+
+
+/* A class with virtual functions which take and return what the interface does not show: they are not bound, and the director leaves them
+   alone, its own and those which the class inherits, also where the function takes a class by value, for which the director has an override.
+   (Until 2026-12-21 that override named its types as the header does, and the wrapper did not compile; and one which a class inherits
+   ended the run.) */
+
+#ifndef SWIG
+namespace lodge { namespace inner { struct Scope { int n; }; }   struct Plain { int p; }; }
+#endif
+
+namespace lodge
+{
+   struct Key             { int teeth; };
+   struct Lodger          { virtual ~Lodger () {}
+                            virtual int          told  (const inner::Scope &scope)  { return scope.n; }
+                            virtual int          plain (const Plain &of, Key key)   { return of.p + key.teeth; }
+                            virtual inner::Scope given ()                           { return inner::Scope {3}; }
+                            virtual std::string  name  ()                           { return "lodger"; } };
+   struct Tenant : Lodger { virtual std::string  room  ()                           { return "room"; } };
+
+   inline std::string name_of (Lodger *l)   { return l->name (); }
+   inline std::string room_of (Tenant *t)   { return t->room () + " of " + t->name (); }
+}

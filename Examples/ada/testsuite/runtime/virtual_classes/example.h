@@ -1389,3 +1389,32 @@ struct Arrival      : Destination        { int orphans () { return 1; }   int st
 #endif
 
 inline Destination *a_destination    ()  { static Arrival it;   return &it; }
+
+
+/* An abstract class whose pure functions take and return what the interface does not show, each named as the header names it, within its
+   namespace. The concrete class of the wrapper, which stands in no namespace, defines those functions too. (Until 2026-12-21 it named
+   each such type as the header does, and the wrapper did not compile. Found by gRPC.) */
+
+#ifndef SWIG
+namespace plugs { namespace inner { struct Scope { int n; };   enum class Kind { few, many };   template <class T> struct Box { T t; }; }
+                  struct Plain { int p; }; }
+#endif
+
+namespace plugs
+{
+   struct Plugin  { virtual ~Plugin () {}
+                    virtual int          enabled (const inner::Scope &scope) const = 0;
+                    virtual inner::Scope widened (Plain *by, inner::Kind kind) = 0;
+                    virtual const Plain *listed  (inner::Box<inner::Scope> (&all) [2], void (*told) (const inner::Scope &, Plain)) const = 0;
+                    virtual int          after   (int v) = 0;     /* Whose place is the fourth of them. */
+                    int                  twice   (int v) { return 2 * after (v); } };
+#ifndef SWIG
+   struct Plugged : Plugin
+                  { int          enabled (const inner::Scope &scope) const { return scope.n; }
+                    inner::Scope widened (Plain *by, inner::Kind)          { return inner::Scope {by->p}; }
+                    const Plain *listed  (inner::Box<inner::Scope> (&) [2], void (*) (const inner::Scope &, Plain)) const { return nullptr; }
+                    int          after   (int v)                           { return v + 4; } };
+#endif
+
+   inline Plugin *a_plugin ()  { static Plugged it;   return &it; }
+}

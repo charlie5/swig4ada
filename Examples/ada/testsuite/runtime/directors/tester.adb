@@ -5,6 +5,8 @@ with
      directors.Joiner.Director,
      directors.Hider.Director,
      directors.Bell.Director,
+     directors.Lodger.Director,
+     directors.Tenant.Director,
 
      Speakers,
 
@@ -190,6 +192,20 @@ begin
       Bell.destruct_0 (Bell.Item (the_Bell));
       Bell.destruct_0 (Bell.Item (the_Gong));
    end Two_Functions_which_differ_by_their_Constancy;
+
+   Functions_which_take_what_is_not_shown :
+   declare
+      the_Lodger : aliased Lodger.Director.Item;
+      the_Tenant : aliased Tenant.Director.Item;
+   begin
+      name_of (the_Lodger'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "lodger",                                    "a class has its director where a function of it takes what is not shown");
+      room_of (the_Tenant'unchecked_Access, Result'unchecked_Access);
+      check (to_Ada (Result) = "room of lodger",                            "and one which inherits such a function");
+
+      Lodger.destruct_0 (Lodger.Item (the_Lodger));
+      Tenant.destruct_0 (Tenant.Item (the_Tenant));
+   end Functions_which_take_what_is_not_shown;
 
    destruct (Result);
    destruct (Word);

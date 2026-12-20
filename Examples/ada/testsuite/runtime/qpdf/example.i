@@ -100,6 +100,7 @@
 //
 %rename ("$ignore", regextarget=1, fullname=1) "^qpdf::BaseHandle::(?!obj$)[a-z_]+$";
 
+%ignore QPDFJob::Config::jsonOutput ();     // Declared within its class by a file which 'QPDFJob.hh' includes there.
 %ignore InputSource::read (std::string& str, size_t count, qpdf_offset_t at = -1);     // With its default, so that each of its forms is ignored.
 %ignore InputSource::read (size_t count, qpdf_offset_t at = -1);
 %ignore InputSource::read_line;

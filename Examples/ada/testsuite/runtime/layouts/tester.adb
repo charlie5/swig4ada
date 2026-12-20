@@ -42,6 +42,8 @@ with
      layouts.Be_deep_in,
      layouts.Br_reached,
      layouts.Br_spot,
+     layouts.In_parts,
+     layouts.In_two_parts,
      layouts.Keeping,
      layouts.Nm_taken,
      layouts.Nm_derived,
@@ -2117,6 +2119,31 @@ begin
 
       Br_reached.delete (the_Object);
    end Members_which_are_Arrays_and_Bit_fields;
+
+   Members_which_an_included_file_gives :
+   declare
+      use layouts.In_parts;
+      the_Object : aliased In_parts.Item := (quiet => 1,   depth => 4_000,   width => 1_000_000,   level => 7,   others => <>);
+   begin
+      the_Object.anonymous_1.in_quiet := 12;     -- Which lies over 'in_width'.
+
+      check (         in_parts_value (the_Object'unchecked_Access, 1) = 1
+             and then in_parts_value (the_Object'unchecked_Access, 2) = 4_000
+             and then in_parts_value (the_Object'unchecked_Access, 3) = 1_000_000,
+                                                                   "the bit-fields of a file which is included within a class are its members");
+      check (in_parts_value (the_Object'unchecked_Access, 4) = 7,  "and the member which follows them is at its place");
+      check (in_parts_value (the_Object'unchecked_Access, 5) = 12, "so are those of a union within it");
+      check (Which'Pos (which_none) = in_parts_value (the_Object'unchecked_Access, 6),
+                                                                   "and the literals of an enumeration");
+
+      check (by_value (by_last) = 20,                              "an enumeration is bound where such a file uses a macro that is not known");
+      declare
+         the_Parts : aliased In_two_parts.Item := (others => <>);
+      begin
+         the_Parts.first := 2;
+         check (In_two_parts.sum (the_Parts) = 35, "and so is a class");
+      end;
+   end Members_which_an_included_file_gives;
 
    finish;
 end Tester;

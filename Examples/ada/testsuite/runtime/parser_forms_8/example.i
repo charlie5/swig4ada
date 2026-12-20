@@ -6,4 +6,6 @@
 #include "example.h"
 %}
 
+%ignore Ten_thousand;     // Which the parser reads all the same.
+
 %include "example.h"

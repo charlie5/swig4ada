@@ -4,3 +4,8 @@ example.h:104: Warning 861: Unable to let Ada override the function 'spent' of c
 example.h:105: Warning 861: Unable to let Ada override the conversion operator 'operator std::string' of class 'Joiner', which is given no director.
 example.h:104: Warning 861: Unable to let Ada override the function 'spent' of class 'Hider', which is declared for an rvalue alone ('&&') and is not bound.
 example.h:105: Warning 861: Unable to let Ada override the conversion operator 'operator std::string' of class 'Hider', which is given no director.
+example.h:156: Warning 861: Unable to bind the type 'Plain', which is not known.
+example.h:155: Warning 861: Unable to bind the type 'inner::Scope', which is not known.
+example.h:155: Warning 861: Unable to bind the virtual function 'told' of class 'Lodger', as one of its types is not known. 'unbound_virtual_1' holds its place.
+example.h:156: Warning 861: Unable to bind the function 'plain' of class 'Lodger', as one of its types is not known.
+example.h:157: Warning 861: Unable to bind the virtual function 'given' of class 'Lodger', as one of its types is not known. 'unbound_virtual_3' holds its place.

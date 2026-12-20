@@ -381,12 +381,15 @@ struct Toned : private Mixer
 
 
 /* The constructors which a class takes from a base that the interface does not show, as a header which is not included has it. The
-   base may have no default constructor, and then the class has none, so it is given none: 'Unseen_below', whose other constructors
-   are not known either, is made by C++ alone. One which declares a default constructor has that, and one whose base is shown has what
-   C++ gives it. (Until 2026-12-20 each was given one, and the wrapper did not compile.) */
+   base may have no default constructor, and then the class has none: 'new_Item' of 'Unseen_below' makes no object, and leaves an
+   exception pending. Where the base has one, so has the class, 'Unseen_with', which says so of itself, and 'Unseen_left'. The
+   compiler alone knows which it is. One which declares a default constructor has that, and one whose base is shown has what C++ gives
+   it. (Until 2026-12-20 the wrapper named a constructor which C++ did not give, and did not compile; and on that day no such class was
+   given a 'new_Item', nor was one which says that it has the compiler's, 'Unseen_defaulted' and 'Unseen_with'.) */
 
 #ifndef SWIG
 template <class T> struct Unseen   { T kept;   Unseen (T first, int second) : kept (first + second) {} };
+template <class T> struct Unseen_1 { T kept;   Unseen_1 () : kept (7) {}   Unseen_1 (T first, int second) : kept (first * second) {} };
 #endif
 
 struct Unseen_below     : Unseen<int>   { using Unseen<int>::Unseen;   int twice () const { return 2 * kept; } };
@@ -394,9 +397,14 @@ struct Unseen_defaulted : Unseen<int>   { using Unseen<int>::Unseen;   Unseen_de
 struct Unseen_declared  : Unseen<int>   { using Unseen<int>::Unseen;   Unseen_declared () : Unseen<int> (5, 6) {}   int twice () const { return 2 * kept; } };
 struct Unseen_held                      { Unseen_below held;   int after; };
 struct Unseen_further   : Unseen_below  { };
+struct Unseen_with      : Unseen_1<int> { using Unseen_1<int>::Unseen_1;   Unseen_with () = default;   int twice () const { return 2 * kept; } };
+struct Unseen_left      : Unseen_1<int> { using Unseen_1<int>::Unseen_1;   int twice () const { return 2 * kept; } };
+struct Unseen_within                    { Unseen_with held;   int after;   int sum () const { return held.kept + after; } };
 
 template <class T> struct Shown_made  { T kept;   Shown_made () : kept (3) {}   Shown_made (T first) : kept (first) {} };
 struct Shown_below      : Shown_made<int>   { using Shown_made<int>::Shown_made;   int twice () const { return 2 * kept; } };
 
 inline Unseen_below *unseen_below ()    { static Unseen_below it (20, 1);   return &it; }
 inline Shown_below  *shown_below  ()    { return new Shown_below; }
+inline Unseen_below  unseen_given (int v)                  { return Unseen_below (v, 1); }     /* Not bound, as its layout is not known. */
+inline int           unseen_taken (Unseen_defaulted it)    { return it.kept; }                 /* The wrapper holds an object which it cannot make. */

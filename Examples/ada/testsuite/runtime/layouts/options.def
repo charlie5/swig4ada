@@ -1,0 +1,7 @@
+/* The options of 'In_parts', each by a macro which what includes this file defines, as LLVM keeps its lists. */
+
+#include "options_base.h"
+
+OPT (quiet, 1)
+OPT (depth, 12)
+OPT (width, 20)

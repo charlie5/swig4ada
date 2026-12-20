@@ -1779,3 +1779,78 @@ inline long br_value (const Br_reached &r, int which)
       default: return -1;
    }
 }
+
+
+/* Members and literals which a file gives that is included within the braces of a class or an enumeration. (Until 2026-12-21 such a file
+   was not read, as no other that is included is, and the members were left out, with nothing said but by the check of the layout. Found by
+   Clang's 'DiagnosticOptions'.) */
+
+#include "options_base.h"
+
+struct In_parts
+{
+#define OPT(Name, Bits)   unsigned Name : Bits;
+#include "options.def"
+#undef OPT
+
+   int level;
+
+   enum Which
+   {
+#define OPT(Name, Bits)   which_##Name,
+#include "options.def"
+#undef OPT
+      which_none
+   };
+
+   union
+   {
+#define OPT(Name, Bits)   int in_##Name;
+#include "options.def"
+#undef OPT
+   };
+};
+
+/* One whose macro no file that is read defines is passed over, with a warning, and what follows it is bound. (The parser would end the
+   run at it. Found by Clang's 'Options.h'.) */
+
+#ifndef SWIG
+#define MADE_ELSEWHERE(Name)         Name
+#define SAID_ELSEWHERE(Type)
+#endif
+
+enum By_a_macro
+{
+   by_first = 10,
+#define OPT(Name, Bits)   MADE_ELSEWHERE (by_##Name),
+#include "options.def"
+#undef OPT
+   by_last  = 20
+};
+
+class In_two_parts
+{
+public:
+   int first;
+   int sum () const   { return first + hidden_quiet + hidden_depth + hidden_width; }
+private:
+   static const int hidden_base = 1;
+#define OPT(Name, Bits)   SAID_ELSEWHERE (bool) static const int hidden_##Name = Bits;
+#include "options.def"
+#undef OPT
+};
+
+inline int by_value (By_a_macro it)   { return it; }
+
+inline int in_parts_value (const In_parts &p, int which)
+{
+   switch (which)
+   {
+      case 1:  return p.quiet;
+      case 2:  return p.depth;
+      case 3:  return p.width;
+      case 4:  return p.level;
+      case 5:  return p.in_width;
+      default: return In_parts::which_none;
+   }
+}

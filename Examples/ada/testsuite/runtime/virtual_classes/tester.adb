@@ -1,4 +1,5 @@
 with
+     virtual_classes.Plugin,
      virtual_classes.Binding,
      virtual_classes.Shape,
      virtual_classes.Reading,
@@ -1308,6 +1309,13 @@ begin
       check (    Destination.start (a_destination, 4) = 7
              and Destination.twice (a_destination, 4) = 8,   "an abstract class whose base is an instance which nothing names is bound, and its functions are called");
    end An_abstract_class_whose_base_is_not_known;
+
+   An_abstract_class_whose_functions_take_what_is_not_shown :
+   begin
+      check (    virtual_classes.Plugin.Item'Class (a_plugin.all).after (3) = 7
+             and virtual_classes.Plugin.twice (a_plugin, 3)                 = 14,
+                                                             "an abstract class whose pure functions take what is not shown is bound, and the one which follows them is at its place");
+   end An_abstract_class_whose_functions_take_what_is_not_shown;
 
    finish;
 end Tester;

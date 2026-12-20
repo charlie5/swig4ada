@@ -87,5 +87,7 @@ begin
 
    check (after_the_three = 10,                           "what follows an attribute ahead of a template function whose name is in brackets is bound");
 
+   check (how_many = 10_000,                              "an enumeration of ten thousand literals is read");
+
    Checks.finish;
 end Tester;

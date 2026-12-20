@@ -28,12 +28,17 @@ with
      inherited.Trees,
      inherited.Marked,
      inherited.Unseen_below,
+     inherited.Unseen_defaulted,
      inherited.Unseen_declared,
+     inherited.Unseen_held,
+     inherited.Unseen_with,
+     inherited.Unseen_left,
+     inherited.Unseen_within,
      inherited.Shown_below,
 
      Grades,
 
-     swig,
+     swig.Exceptions,
      interfaces.C,
 
      Checks;
@@ -285,13 +290,48 @@ begin
       the_Declared : constant inherited.Unseen_declared.Pointer := inherited.Unseen_declared.new_Item;
       the_Shown    : constant inherited.Shown_below    .Pointer := inherited.Shown_below    .new_Item;
    begin
-      check (inherited.Unseen_below   .twice (inherited.Binding.unseen_below.all) = 42,     "a class which takes the constructors of a base that is not shown is bound, with none of its own");
+      check (inherited.Unseen_below   .twice (inherited.Binding.unseen_below.all) = 42,     "a class which takes the constructors of a base that is not shown is bound");
       check (inherited.Unseen_declared.twice (the_Declared.all) = 22,     "one which declares a default constructor has that");
       check (inherited.Shown_below    .twice (the_Shown   .all) = 6,      "and one whose base is shown has the one which C++ gives it");
 
       inherited.Unseen_declared.delete (the_Declared);
       inherited.Shown_below    .delete (the_Shown);
    end Constructors_of_a_base_which_is_not_shown;
+
+
+   Default_constructors_of_which_the_compiler_alone_knows :
+   declare
+      use type inherited.Unseen_below    .Pointer,
+               inherited.Unseen_defaulted.Pointer,
+               inherited.Unseen_held     .Pointer;
+
+      the_With   : constant inherited.Unseen_with  .Pointer := inherited.Unseen_with  .new_Item;
+      the_Left   : constant inherited.Unseen_left  .Pointer := inherited.Unseen_left  .new_Item;
+      the_Within : constant inherited.Unseen_within.Pointer := inherited.Unseen_within.new_Item;
+   begin
+      check (not swig.Exceptions.is_Pending,                      "each of them is made");
+      check (inherited.Unseen_with.twice (the_With.all) = 14,     "a class which says that it has the default constructor of the compiler is made, where its base has one");
+      check (inherited.Unseen_left.twice (the_Left.all) = 14,     "and one which says nothing of it");
+
+      inherited.Unseen_within.after (the_Within).all := 5;
+      check (inherited.Unseen_within.sum (the_Within.all) = 12,   "and what holds such a class");
+
+      check (inherited.Unseen_below.new_Item = null,              "a class whose base has no default constructor is not made");
+      check (swig.Exceptions.is_Pending,                          "and an exception is pending");
+      swig.Exceptions.clear;
+
+      check (         inherited.Unseen_defaulted.new_Item = null
+             and then swig.Exceptions.is_Pending,                 "nor is one which says that it has that of the compiler");
+      swig.Exceptions.clear;
+
+      check (         inherited.Unseen_held.new_Item = null
+             and then swig.Exceptions.is_Pending,                 "nor what holds such a class");
+      swig.Exceptions.clear;
+
+      inherited.Unseen_with  .delete (the_With);
+      inherited.Unseen_left  .delete (the_Left);
+      inherited.Unseen_within.delete (the_Within);
+   end Default_constructors_of_which_the_compiler_alone_knows;
 
    finish;
 end Tester;

@@ -140,4 +140,23 @@ inline int the_size (int which)
    }
 }
 
+
+/* An enumeration of ten thousand literals. The grammar has a list of them which is as deep as it is long, and the parser ended the run
+   at some five thousand (until 2026-12-21: 'Parser exceeded stack depth or ran out of memory'. Found by Clang's 'TargetBuiltins.h'). */
+
+#define TEN(Make, P)         Make (P##0) Make (P##1) Make (P##2) Make (P##3) Make (P##4) Make (P##5) Make (P##6) Make (P##7) Make (P##8) Make (P##9)
+#define TEN_OF_THEM(P)       P##0, P##1, P##2, P##3, P##4, P##5, P##6, P##7, P##8, P##9,
+#define HUNDRED_OF_THEM(P)   TEN_OF_THEM (P##0) TEN_OF_THEM (P##1) TEN_OF_THEM (P##2) TEN_OF_THEM (P##3) TEN_OF_THEM (P##4) \
+                             TEN_OF_THEM (P##5) TEN_OF_THEM (P##6) TEN_OF_THEM (P##7) TEN_OF_THEM (P##8) TEN_OF_THEM (P##9)
+
+enum Ten_thousand
+{
+   TEN (HUNDRED_OF_THEM, lit_0)   TEN (HUNDRED_OF_THEM, lit_1)   TEN (HUNDRED_OF_THEM, lit_2)   TEN (HUNDRED_OF_THEM, lit_3)
+   TEN (HUNDRED_OF_THEM, lit_4)   TEN (HUNDRED_OF_THEM, lit_5)   TEN (HUNDRED_OF_THEM, lit_6)   TEN (HUNDRED_OF_THEM, lit_7)
+   TEN (HUNDRED_OF_THEM, lit_8)   TEN (HUNDRED_OF_THEM, lit_9)
+   of_them
+};
+
+const int how_many = of_them;
+
 #endif
