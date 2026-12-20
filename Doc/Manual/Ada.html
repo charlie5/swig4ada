@@ -2593,9 +2593,9 @@ it is private or as the interface file ignores it. The type inherits the functio
 by its name, and a call of it calls the one of the class: the package overrides it in its
 private part.
 (<tt>%ignore</tt> of a function of a class ignores that of each class below it too.)
-A type of Ada may override it in turn, and may call that of its parent where the interface
-file ignores it. Where it is private it must not, as C++ has no such call: the call would
-reach the function of Ada again, without end.
+A type of Ada may override it in turn, but must not call that of its parent, as it may with
+any other function: the wrapper reaches a function which is not shown by the virtual call
+alone, which would reach the function of Ada again, without end.
 A virtual function which returns, by value, a class that C++ constructs
 (<tt>virtual Status Put (...)</tt>), or which takes a plain structure by value, cannot be
 called through the table of virtual functions from Ada, as C++ takes its arguments
