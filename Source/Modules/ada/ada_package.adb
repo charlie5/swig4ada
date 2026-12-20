@@ -1,5 +1,6 @@
 with
      ada_Utility,
+     ada_Type.elementary.scalar.discrete.enumeration,
      ada.Characters.handling;
 
 
@@ -38,12 +39,78 @@ is
                        a_Directed       => ada_subprogram.vectors.empty_Vector,
                        a_Variables      => ada_variable.Vectors.empty_Vector,
                        a_Types          => ada_type.vectors.empty_Vector,
+                       the_Names        => <>,
                        a_cpp_class_Type => null);
    end new_ada_Package;
 
 
    --  Attributes
    --
+
+   procedure forget_the_Names (Self : access Item)
+   is
+   begin
+      Self.the_Names := (others => <>);
+   end forget_the_Names;
+
+
+   procedure note_the_Names (Self : access Item)
+   --
+   --  Notes the names of the types, the variables and the subprograms which have been added since this was last done. The
+   --  name of each is settled when it is added, and the literals of an enumeration are whole.
+   --
+   is
+      Names : declared_Names renames Self.the_Names;
+   begin
+      while Names.Types_seen < Natural (Self.a_Types.Length)
+      loop
+         Names.Types_seen := Names.Types_seen + 1;
+
+         declare
+            use ada_Type.elementary.scalar.discrete;
+            the_Type : constant ada_Type.view := Self.a_Types.Element (Names.Types_seen);
+         begin
+            Names.Types.include (to_Lower (to_String (the_Type.Name)));
+
+            if the_Type.all in enumeration.item'Class
+            then
+               for Each of enumeration.view (the_Type).Literals
+               loop
+                  Names.Literals.include (to_Lower (to_String (Each.Name)));
+
+                  if enumeration.view (the_Type).is_Open
+                  then
+                     Names.Constants.include (to_Lower (to_String (Each.Name)));
+                  end if;
+               end loop;
+            end if;
+         end;
+      end loop;
+
+      while Names.Variables_seen < Natural (Self.a_Variables.Length)
+      loop
+         Names.Variables_seen := Names.Variables_seen + 1;
+         Names.Variables.include (to_Lower (to_String (Self.a_Variables.Element (Names.Variables_seen).Name)));
+      end loop;
+
+      while Names.Subprograms_seen < Natural (Self.a_Subprograms.Length)
+      loop
+         Names.Subprograms_seen := Names.Subprograms_seen + 1;
+
+         declare
+            the_Subprogram : constant ada_Subprogram.view := Self.a_Subprograms.Element (Names.Subprograms_seen);
+            Name           : constant String              := to_Lower (to_String (the_Subprogram.Name));
+         begin
+            if not Names.Subprograms.contains (Name)
+            then
+               Names.Subprograms.insert (Name, ada_Subprogram.Vectors.empty_Vector);
+            end if;
+
+            Names.Subprograms.Reference (Name).append (the_Subprogram);
+         end;
+      end loop;
+   end note_the_Names;
+
 
    function Kind (Self : access Item) return a_Kind
    is
@@ -259,6 +326,7 @@ is
       use ada_type.Vectors;
    begin
       Self.a_Types.delete (Self.a_Types.find_Index (the_Type));
+      forget_the_Names (Self);
    end rid;
 
 
@@ -269,6 +337,7 @@ is
       use ada_Subprogram.Vectors;
    begin
       Self.a_Subprograms.delete (Self.a_Subprograms.find_Index (the_Subprogram));
+      forget_the_Names (Self);
    end rid;
 
 
@@ -279,6 +348,7 @@ is
       use ada_Variable.Vectors;
    begin
       Self.a_Variables.delete (Self.a_Variables.find_Index (the_Variable));
+      forget_the_Names (Self);
    end rid;
 
 
@@ -450,6 +520,7 @@ is
       use ada_Type.Vectors;
    begin
       Self.a_Name := to_ada_Identifier (Self.a_Name);
+      forget_the_Names (Self);     -- As that of a type may be changed below.
 
       for Each in 1 .. Natural (Length (Self.a_Types))
       loop -- Verify contained types.
@@ -469,6 +540,45 @@ is
 
 
 
+   function declares_a_Type (Self : access Item;   Name : in String) return Boolean
+   is
+   begin
+      note_the_Names (Self);
+      return Self.the_Names.Types.contains (to_Lower (Name));
+   end declares_a_Type;
+
+
+
+   function declares_a_Literal (Self : access Item;   Name          : in String;
+                                                      as_a_Constant : in Boolean := False) return Boolean
+   is
+   begin
+      note_the_Names (Self);
+      return (if as_a_Constant then Self.the_Names.Constants.contains (to_Lower (Name))
+                               else Self.the_Names.Literals .contains (to_Lower (Name)));
+   end declares_a_Literal;
+
+
+
+   function declares_a_Variable (Self : access Item;   Name : in String) return Boolean
+   is
+   begin
+      note_the_Names (Self);
+      return Self.the_Names.Variables.contains (to_Lower (Name));
+   end declares_a_Variable;
+
+
+
+   function Subprograms_named (Self : access Item;   Name : in String) return ada_Subprogram.Vector
+   is
+   begin
+      note_the_Names (Self);
+      return (if Self.the_Names.Subprograms.contains (to_Lower (Name)) then Self.the_Names.Subprograms.Element (to_Lower (Name))
+                                                                       else ada_Subprogram.Vectors.empty_Vector);
+   end Subprograms_named;
+
+
+
    function type_name_needs_Standard_prefix (Self     : access Item'class;
                                              Name     : in     String;
                                              the_Type : in     ada_Type.view) return Boolean
@@ -485,15 +595,7 @@ is
          return True;
       end if;
 
-      for Each in 1 .. Natural (Length (Self.a_Variables))
-      loop
-         if to_Lower (to_String (Element (Self.a_Variables, Each).Name))  =  lowcase_Type
-         then
-            return True;
-         end if;
-      end loop;
-
-      return False;
+      return Self.declares_a_Variable (to_String (lowcase_Type));
    end type_name_needs_Standard_prefix;
 
 

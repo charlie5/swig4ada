@@ -736,9 +736,10 @@ is
    --  ahead of that structure: the core has the tag within the structure, as C++ has it, so it does not find it for the typedef.
    --
    is
-      Tags     : String_Vectors.Vector;     -- Each class and enumeration which has a tag, less the structure which declares it.
+      Tags     : namespace_Sets.Set;        -- Each class and enumeration which has a tag, less the structure which declares it.
       Typedefs : String_Vectors.Vector;     -- Each typedef which is no second name of the tag that has its name.
       Untagged : String_Vectors.Vector;     -- Each class and enumeration which has no tag, and is named by its typedef.
+      are_Untagged : namespace_Sets.Set;    -- Those of 'Untagged'.
 
 
       function is_its_own_Tag (the_Type : in String;   Name : in String) return Boolean
@@ -763,8 +764,11 @@ is
                elsif Kind in "class" | "classforward" | "enum"
                then
                   if Attribute (the_Child, "unnamed") = ""
-                  then   Tags    .append (Name);
-                  else   Untagged.append (Name);
+                  then
+                     Tags.include (+Name);
+                  else
+                     Untagged    .append  (Name);
+                     are_Untagged.include (+Name);
                   end if;
 
                   if         Kind = "enum"
@@ -816,9 +820,9 @@ is
 
       for Each of Typedefs
       loop
-         if        Tags.contains (Each)
+         if        Tags.contains (+Each)
            or else (         keyword_of (Self, Each) /= ""     -- One which a keyword alone declares.
-                    and then not Untagged.contains (Each))
+                    and then not are_Untagged.contains (+Each))
          then
             swigg.Utility.keep_the_Keyword_of (Each);
          end if;
@@ -826,7 +830,7 @@ is
 
       for Each of Untagged
       loop
-         if Tags.contains (Each)
+         if Tags.contains (+Each)
          then
             swigg.Utility.keep_the_Keyword_of (Each);
          end if;
@@ -1278,7 +1282,10 @@ is
    --
    --  Each class whose default constructor C++ deletes ('default_Constructor_is_deleted' of the module body) is here
    --  told to the core as one which has none, ahead of the walk, as a function may take or return a class which is
-   --  defined after it. The constructor which the core has added already is passed over by its handler.
+   --  defined after it. The constructor which the core has added already is passed over by its handler. So is one of
+   --  which the compiler alone knows whether it has one ('default_Constructor_is_not_Known', 2026-12-21), whose
+   --  constructor the handler binds. No object of an abstract class is held by value, and the concrete class which the
+   --  wrapper has for it asks the attribute, so that one is left as the core has it.
    --
    --  (Until 2026-12-18 the handler of a constructor alone asked, and of the members of the class alone: the wrapper
    --  of a class which holds or is derived from one with no default constructor did not compile, nor that of a
@@ -1293,7 +1300,9 @@ is
          while the_Child /= null
          loop
             if         Attribute (the_Child, "nodeType") = "class"
-              and then default_Constructor_is_deleted (the_Child)
+              and then (        default_Constructor_is_deleted (the_Child)
+                        or else (         get_Attribute (the_Child, "abstracts") = null
+                                 and then default_Constructor_is_not_Known (the_Child)))
             then
                Unused := DohDelattr (DOH_Pointer (the_Child), DOH_Pointer (to_Doh ("allocate:default_constructor")));
                Unused := DohDelattr (DOH_Pointer (the_Child), DOH_Pointer (to_Doh ("allocate:default_base_constructor")));

@@ -1,7 +1,10 @@
 with
      Logger,
 
+     pointer_Hash,
+
      ada.Strings.unbounded,
+     ada.Containers.hashed_Sets,
      ada.Containers.Vectors;
 
 limited
@@ -30,6 +33,14 @@ is
    subtype Cursor is Vectors.Cursor;
 
    function to_Views (Self : in Vector) return Views;
+
+
+   function to_Hash is new pointer_Hash (View);
+   package  Sets    is new ada.containers.hashed_Sets (View, to_Hash, "=");
+   --
+   --  A set is asked what it holds, and is never walked: its order is that of addresses, which differ from run to run.
+
+   subtype Set is Sets.Set;
 
 
    --------------

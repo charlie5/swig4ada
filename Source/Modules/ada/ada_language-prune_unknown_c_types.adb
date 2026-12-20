@@ -17,6 +17,33 @@ is
    are_Found        : Boolean := False;
 
 
+   --  Whether a type is one of those which are not fully known is asked of a set, which holds what 'not_fully_known_Types'
+   --  has in the order in which each was found. (Until 2026-12-21 it was sought in that vector, and each type was asked of
+   --  each of them: the time of a header with some thousands of classes was as the square of their number.)
+   --
+   the_not_fully_Known : c_Declarable.Set;
+
+   function is_one_of_them (the_Declarable : in c_Declarable.view) return Boolean
+   is (the_not_fully_Known.contains (the_Declarable));
+
+   function is_not_fully_Known (the_Type : in c_Type.view) return Boolean
+   is (is_one_of_them (c_Declarable.view (the_Type)));
+
+   procedure note_as_not_fully_Known (the_Type : in c_Type.view)
+   is
+   begin
+      not_fully_known_Types.append (the_Type);
+      the_not_fully_Known  .insert (c_Declarable.view (the_Type));
+   end note_as_not_fully_Known;
+
+   procedure forget_the_not_fully_Known
+   is
+   begin
+      not_fully_known_Types.clear;
+      the_not_fully_Known  .clear;
+   end forget_the_not_fully_Known;
+
+
    --  The types of the two maps are walked in the order of the names which the maps have them by, and not as the
    --  maps hold them, which are hashed: what is warned of here comes in an order which a declaration that is added
    --  to a header does not change for the others, nor does another version of the compiler's library. (Until
@@ -71,6 +98,7 @@ is
 
    procedure find_the_Types_named_as_Another
    is
+      the_Found : c_Declarable.Set;     -- Those of 'named_as_Another'.
    begin
       if are_Found
       then
@@ -81,9 +109,10 @@ is
       loop
          if         not (         Self.name_Map_of_c_type.contains (Each.Name)
                          and then Self.name_Map_of_c_type.Element  (Each.Name) = Each)
-           and then not named_as_Another.contains (Each)
+           and then not the_Found.contains (c_Declarable.view (Each))
          then
             named_as_Another.append (Each);
+            the_Found       .insert (c_Declarable.view (Each));
          end if;
       end loop;
 
@@ -108,28 +137,24 @@ is
          --
          if         (        Each.c_type_Kind = Unknown
                      or else Each.reaches_no_known_Size)
-           and then not not_fully_known_Types.contains (Each)
+           and then not is_not_fully_Known (Each)
          then
             Count := Count + 1;
-            not_fully_known_Types.append (Each);
+            note_as_not_fully_Known (Each);
          end if;
       end note_if_not_Known;
 
       procedure note_if_it_depends_on_One (Each : in c_Type.view)
       is
       begin
-         if         not not_fully_known_Types.contains (Each)
+         if         not is_not_fully_Known (Each)
            and then (through_Members or else Each.c_type_Kind /= c_Class)
          then
-            for i in 1 .. Integer (not_fully_known_Types.Length)
-            loop
-               if Each.depends_directly_on (not_fully_known_Types.Element (i).all'Access)
-               then
-                  Count := Count + 1;
-                  not_fully_known_Types.append (Each);
-                  exit;
-               end if;
-            end loop;
+            if Each.depends_directly_on_one (is_one_of_them'Access)
+            then
+               Count := Count + 1;
+               note_as_not_fully_Known (Each);
+            end if;
          end if;
       end note_if_it_depends_on_One;
 
@@ -381,7 +406,7 @@ is
             Variable      : constant c_Variable.view := the_Module.C.new_c_Variables.Element (i);
             variable_Type : constant c_Type    .view := Variable.my_Type;
          begin
-            if not_fully_known_Types.contains (variable_Type)
+            if is_not_fully_Known (variable_Type)
             then
                c_Declarable.warn (Variable, not_Bound, "Unable to bind the variable '" & to_String (Variable.Name) & "', as its type '" & to_String (variable_Type.Name) & "' " & is_not_Known (variable_Type) & ".");
                the_Module.C.new_c_Variables.delete (i);
@@ -409,7 +434,7 @@ is
             the_Function  : constant c_Function.view := the_Module.C.new_c_Functions.Element (i);
             return_Type   : constant c_Type    .view := the_Function.return_Type;
          begin
-            if not_fully_known_Types.contains (return_Type)
+            if is_not_fully_Known (return_Type)
             then
                c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as its result type '"
                                                            & to_String (return_Type.Name) & "' " & is_not_Known (return_Type) & ".");
@@ -423,7 +448,7 @@ is
             else
                for Each of the_Function.Parameters
                loop
-                  if not_fully_known_Types.contains (Each.my_Type)
+                  if is_not_fully_Known (Each.my_Type)
                   then
                      c_Declarable.warn (the_Function, not_Bound,   "Unable to bind the function '" & to_String (the_Function.Name) & "', as the type '"
                                                                  & to_String (Each.my_Type.Name) & "' of its parameter '" & to_String (Each.Name) & "' " & is_not_Known (Each.my_Type) & ".");
@@ -492,7 +517,7 @@ begin
          then
             for i in reverse 1 .. Each.component_Count
             loop
-               if         not_fully_known_Types.contains (Each.Components (i).my_Type)
+               if         is_not_fully_Known (Each.Components (i).my_Type)
                  and then Each.Components (i).my_Type /= Each     -- Not the class itself, where that is what is not known.
                  and then c_Variable.view (Each.Components (i)).smart_Words > 0
                then
@@ -527,7 +552,7 @@ begin
       --  class were left out on the account of all of them at once, and in a ring tinyxml2's 'XMLNode' lost its
       --  pointers to nodes, as 'XMLDocument', to which it points, had members of types which are not known.)
       --
-      not_fully_known_Types.clear;
+      forget_the_not_fully_Known;
       find_the_not_fully_known_Types (through_Members => False);
 
       for Each of named_Types
@@ -536,7 +561,7 @@ begin
          then
             for i in reverse 1 .. Each.component_Count
             loop
-               if         not_fully_known_Types.contains (Each.Components (i).my_Type)
+               if         is_not_fully_Known (Each.Components (i).my_Type)
                  and then Each.Components (i).my_Type /= Each     -- Not the class itself, where that is what is not known.
                  and then c_Variable.view (Each.Components (i)).kept_as /= c_Variable.Not_kept
                then
@@ -547,7 +572,7 @@ begin
                   keep_the_Storage (Each, i, c_Variable.view (Each.Components (i)).kept_Words,
                                     What => kept_What (c_Variable.view (Each.Components (i))));
 
-               elsif      not_fully_known_Types.contains (Each.Components (i).my_Type)
+               elsif      is_not_fully_Known (Each.Components (i).my_Type)
                  and then Each.Components (i).my_Type /= Each
                then
                   warn_of (Each, Layout,   (if Each.Components (i).is_ignored_Member
@@ -564,8 +589,36 @@ begin
          end if;
       end loop;
 
-      not_fully_known_Types.clear;
+      forget_the_not_fully_Known;
       find_the_not_fully_known_Types;
+
+      --  A function which a class inherits, and which its director lets Ada override, is left out as that of the base is, of
+      --  which a warning tells. (Until 2026-12-21 it stayed, and the run ended as it was made one of the Ada model.)
+      --
+      for Each of named_Types
+      loop
+         if Each.c_type_Kind = c_Class
+         then
+            declare
+               the_Inherited : constant c_Function.Vector := c_nameSpace.view (Each.nameSpace).director_Functions;
+               Bound         :          c_Function.Vector;
+            begin
+               for the_Function of the_Inherited
+               loop
+                  if         not is_not_fully_Known (the_Function.return_Type)
+                    and then (for all the_Parameter of the_Function.Parameters => not is_not_fully_Known (the_Parameter.my_Type))
+                  then
+                     Bound.append (the_Function);
+                  end if;
+               end loop;
+
+               if Natural (Bound.Length) /= Natural (the_Inherited.Length)
+               then
+                  c_nameSpace.view (Each.nameSpace).director_Functions_are (Bound);
+               end if;
+            end;
+         end if;
+      end loop;
    end;
 
    --  The imported modules are pruned as the module itself is, so that each is transformed from the model which its

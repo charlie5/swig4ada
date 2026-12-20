@@ -1091,6 +1091,44 @@ static typename std::conditional<std::is_copy_constructible<T>::value, T&, T&&>:
 %}
 
 /* -----------------------------------------------------------------------------
+ * How an object is made by its default constructor, where the compiler is asked (a fragment, as above).
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaNewByDefault", "header") %{
+#ifdef __cplusplus
+/* Makes an object of a class by its default constructor, where C++ gives it one. The compiler says whether it does, as
+   it alone knows of a class which is derived from, or holds, what the interface does not show. Where it does not, no
+   object is made: an exception is pending (see 'swig.Exceptions'), and the pointer is null. */
+#if __cplusplus >= 201103L
+template <typename T, typename Made = decltype (new T ())>
+static T *swig_ada_made_by_default (int)
+{
+  return new T ();
+}
+
+template <typename T>
+static T *swig_ada_made_by_default (...)
+{
+  SWIG_AdaThrowException (SWIG_AdaException, "C++ gives this class no default constructor, so 'new_Item' makes no object of it.");
+  return 0;
+}
+
+template <typename T>
+static T *swig_ada_new_by_default ()
+{
+  return swig_ada_made_by_default<T> (0);
+}
+#else
+template <typename T>
+static T *swig_ada_new_by_default ()
+{
+  return new T ();
+}
+#endif
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * How the storage of an object is freed, where the compiler is asked which 'operator delete' its class has (a fragment,
  * which the Ada module asks for where it writes a use of the function, so that a wrapper which has none is as it was).
  * ----------------------------------------------------------------------------- */

@@ -59,6 +59,7 @@ is
          construction_is_Added   : Boolean := False;     -- The constructor is one which '%extend' adds, and no member of its class.
          construction_Function   : unbounded_String;     -- The function of the wrapper which is that added constructor, and makes its object with 'new'.
          construction_Class      : unbounded_String;     -- The class, as the wrapper names it.
+         construction_is_Asked   : Boolean := False;     -- Whether C++ gives the class this default constructor, the compiler alone knows.
 
          --  Of a class which the interface file marks '%feature ("director")': the function of the wrapper which the
          --  director of the class imports for this one (a constructor, or a virtual function which Ada cannot call

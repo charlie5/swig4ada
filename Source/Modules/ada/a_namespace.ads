@@ -1,6 +1,6 @@
 with
-     ada.Strings.unbounded,
-     ada.Containers.Vectors;
+     ada.Strings.unbounded.Hash,
+     ada.Containers.hashed_Maps;
 
 
 package a_Namespace
@@ -29,10 +29,11 @@ is
 
 private
 
-   package name_Vectors is new ada.Containers.Vectors (Positive, Name_view);      -- todo: Use an ada.containers set.
-
-   subtype Names        is name_Vectors.Vector;
-   subtype name_Cursor  is name_Vectors.Cursor;
+   package name_Maps is new ada.Containers.hashed_Maps (unbounded_String,     -- The text of the name, in lower case.
+                                                        Name_view,
+                                                        ada.Strings.unbounded.Hash,
+                                                        "=");
+   subtype Names     is name_Maps.Map;
 
 
    type Item is tagged

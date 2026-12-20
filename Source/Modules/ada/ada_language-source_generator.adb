@@ -1,5 +1,6 @@
 with
      swigMod.Binding,
+     swig_Core.Binding,
 
      ada_type.a_Subtype,
      ada_Type.elementary.scalar.discrete.enumeration,
@@ -31,6 +32,7 @@ with a_Namespace,
      ada.Characters.handling,
      ada.Containers.indefinite_hashed_Maps,
      ada.Containers.indefinite_hashed_Sets,
+     ada.Containers.indefinite_Vectors,
      ada.Containers.hashed_Sets,
      ada.Containers.Vectors,
      ada.Strings.unbounded.Hash,
@@ -171,6 +173,13 @@ is
                                           -- knows an imported module as its own run did ('SWIG4ADA_IMPORTED_SPECS').
 
    the_Dependence : ada_Dependence.item;     -- Of the packages on each other, which each of them asks of as its spec is made.
+
+
+   package name_Lists     is new ada.Containers.indefinite_Vectors     (Positive, String);
+   package name_list_Maps is new ada.Containers.indefinite_hashed_Maps (String, name_Lists.Vector, ada.Strings.Hash, "=", name_Lists."=");
+
+   the_Children     : name_list_Maps.Map;     -- The names of the packages of the modules, in lower case, by the whole name of the parent of each.
+   are_the_Children : Boolean := False;       -- Whether they have been gathered: see 'is_the_Name_of_another'.
    package Name_Sets is new ada.Containers.indefinite_hashed_Sets (String, ada.Strings.Hash, "=");
 
    Known     : Name_Sets.Set;          -- The qualified name of every package of the modules, in lower case (see 'generate'):
@@ -2863,19 +2872,55 @@ is
       --
       is
 
-         procedure take_the_child_Packages (Among : in ada_Package.vector)
+         procedure note_the_child_Packages (Among : in ada_Package.vector)
          --
-         --  Takes the name of each package of those which are given that is a child of the package of the variable.
+         --  Notes the name of each package of those which are given, by that of its parent. It is done once, as the packages
+         --  are whole when the specs are made. (Until 2026-12-21 each package walked them all.)
          --
          is
          begin
             for each_Package of Among
             loop
-               if each_Package.Parent.qualified_Name = the_Package.qualified_Name
-               then
-                  taken_Names.include (to_Lower (to_String (each_Package.ada_Name)));
-               end if;
+               declare
+                  Parent : constant String := to_String (each_Package.Parent.qualified_Name);
+               begin
+                  if not the_Children.contains (Parent)
+                  then
+                     the_Children.insert (Parent, name_Lists.empty_Vector);
+                  end if;
+
+                  the_Children.Reference (Parent).append (to_Lower (to_String (each_Package.ada_Name)));
+               end;
             end loop;
+         end note_the_child_Packages;
+
+
+         procedure take_the_child_Packages
+         --
+         --  Takes the name of each package which is a child of the package of the variable.
+         --
+         is
+            Parent : constant String := to_String (the_Package.qualified_Name);
+         begin
+            if not are_the_Children
+            then
+               note_the_child_Packages (the_ada_Lang.Module_top.Ada.new_Packages);
+
+               for each_Module of the_ada_Lang.new_Modules
+               loop
+                  note_the_child_Packages (each_Module.Ada.new_Packages);
+               end loop;
+
+               are_the_Children := True;
+            end if;
+
+            if the_Children.contains (Parent)
+            then
+               for Each of the_Children.Element (Parent)
+               loop
+                  taken_Names.include (Each);
+               end loop;
+            end if;
          end take_the_child_Packages;
 
 
@@ -2909,12 +2954,7 @@ is
             --  (Until 2026-12-18 the packages of the main module alone were asked, so a module which imports another
             --  named such a variable of it otherwise than that module's own run did.)
             --
-            take_the_child_Packages (the_ada_Lang.Module_top.Ada.new_Packages);
-
-            for each_Module of the_ada_Lang.new_Modules
-            loop
-               take_the_child_Packages (each_Module.Ada.new_Packages);
-            end loop;
+            take_the_child_Packages;
 
             taken_Names_are_Known := True;
          end gather_the_taken_Names;
@@ -3669,11 +3709,16 @@ is
       begin
          sort_Types_by_dependence:
          declare
-            is_Sorted   : Boolean := False;
+            --  A type which needs a later one changes places with it, once for each pair, and what is then in its place is asked
+            --  of in turn. What is ahead of that place needs nothing which is after it, and still does not, as the two have only
+            --  changed their places. (Until 2026-12-21 the sort began again at the first type after each change.)
+            --
+            is_Swapped  : Boolean;
 
-            Cursor      : ada_Type.Cursor := First (main_Types);
-            test_Cursor : ada_Type.Cursor;
+            type Types is array (Positive range <>) of ada_Type.view;
 
+            the_Types   : Types (1 .. Natural (Length (main_Types)));     -- Those of 'main_Types', in which the sort is made.
+            Index       : Positive := 1;
             the_Type    : ada_Type.view;
 
             type swap_Pair is
@@ -3706,37 +3751,39 @@ is
             already_Swapped : swap_pair_Sets.Set;
 
          begin
-            while     has_Element (Cursor)
-              and not is_Sorted
+            for Each in the_Types'Range
             loop
-               primary:
-               while has_Element (Cursor)
+               the_Types (Each) := Element (main_Types, Each);
+            end loop;
+
+            while Index <= the_Types'Last
+            loop
+               the_Type   := the_Types (Index);
+               is_Swapped := False;
+
+               for Later in Index + 1 .. the_Types'Last
                loop
-                  the_Type    := Element (Cursor);
-                  test_Cursor := next (Cursor);
+                  if         the_Type.depends_directly_on (the_Types (Later), depth => 0)
+                    and then not already_Swapped.contains ((the_Type, the_Types (Later)))
+                  then
+                     already_Swapped.insert ((the_Type, the_Types (Later)));
 
-                  while has_Element (test_Cursor)
-                  loop
-                     if     not already_Swapped.Contains ((the_Type,  Element (test_Cursor)))
-                       and then the_Type.depends_directly_on (Element (test_Cursor), depth => 0)
-                     then
-                        already_Swapped.insert ((the_Type,  Element (test_Cursor)));
-                        swap (main_Types,  Cursor, test_Cursor);
-
-                        Cursor := First (main_Types);
-                        exit primary;
-                     end if;
-
-                     next (test_Cursor);
-                  end loop;
-
-                  next (Cursor);
-
-                  if not has_Element (Cursor)
-                  then -- Sorting is complete.
-                     is_Sorted := True;
+                     the_Types (Index) := the_Types (Later);
+                     the_Types (Later) := the_Type;
+                     is_Swapped        := True;
+                     exit;
                   end if;
-               end loop primary;
+               end loop;
+
+               if not is_Swapped
+               then
+                  Index := Index + 1;
+               end if;
+            end loop;
+
+            for Each in the_Types'Range
+            loop
+               main_Types.replace_Element (Each, the_Types (Each));
             end loop;
          end sort_types_by_dependence;
 
@@ -5325,12 +5372,19 @@ is
 
                      if is_Said     -- The wrapper of an imported module has the function of a class of its own.
                      then
+                        if Each.construction_is_Asked
+                        then
+                           swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaNewByDefault"));
+                        end if;
+
                         append (the_Allocators,   macro_put_Aside (the_Class)
                                                 & "extern " & the_Class & " * " & the_Symbol & " (" & to_String (Each.construction_Parameters) & ")" & NL
                                                 & "{"                                                                                              & NL
                                                 & to_String (Each.construction_Code)
                                                 & (if Each.construction_Function /= ""     -- A constructor which '%extend' adds makes its object with 'new' itself.
                                                    then   "  return " & to_String (Each.construction_Function) & " (" & to_String (Each.construction_Arguments) & ");"
+                                                   elsif Each.construction_is_Asked     -- The compiler alone knows whether C++ can make one.
+                                                   then   "  return swig_ada_new_by_default< " & the_Class & " > ();"
                                                    else   "  return new " & the_Class & " (" & to_String (Each.construction_Arguments) & ");")
                                                 & NL
                                                 & "}"                                                                                              & NL
@@ -5871,6 +5925,8 @@ is
    begin
       Known.clear;
       the_Dependence.clear;
+      the_Children  .clear;
+      are_the_Children := False;
 
       the_Language := Self;
 

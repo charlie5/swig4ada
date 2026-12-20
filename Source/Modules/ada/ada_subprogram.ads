@@ -56,6 +56,7 @@ is
          construction_Code       : unbounded_String;
          construction_Function   : unbounded_String;
          construction_Class      : unbounded_String;
+         construction_is_Asked   : Boolean := False;
       end record;
 
    type View is access all item'Class;

@@ -4,8 +4,13 @@ with
 
 package body a_Namespace
 is
-   use name_Vectors,
-       ada.Characters.Handling;
+   use ada.Characters.Handling;
+
+
+   function Key (name_Text : in unbounded_String) return unbounded_String
+   is (to_unbounded_String (to_Lower (to_String (name_Text))));
+   --
+   --  Ada does not tell names apart by their case.
 
 
    procedure add_Name (Self      : in out Item;
@@ -18,7 +23,7 @@ is
          the_Name      := new Name;
          the_Name.Text := name_Text;
 
-         append (self.Names, the_Name);
+         self.Names.insert (Key (name_Text), the_Name);
       end if;
 
       the_Name.overload_Count := the_Name.overload_Count + 1;
@@ -29,19 +34,10 @@ is
    function fetch_Name (Self      : in Item;
                         name_Text : in unbounded_String) return Name_view
    is
-      Cursor : name_Cursor := First (self.Names);
+      Cursor : constant name_Maps.Cursor := self.Names.find (Key (name_Text));
    begin
-      while has_Element (Cursor)
-      loop
-         if to_Lower (to_String (name_Text)) = to_Lower (to_String (Element (Cursor).Text))
-         then
-            return Element (Cursor);
-         end if;
-
-         next (Cursor);
-      end loop;
-
-      return null;
+      return (if name_Maps.has_Element (Cursor) then name_Maps.Element (Cursor)
+                                                else null);
    end fetch_Name;
 
 

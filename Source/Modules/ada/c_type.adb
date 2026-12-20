@@ -972,11 +972,22 @@ is
    function depends_directly_on (Self : access Item;   a_Declarable : in c_Declarable.view) return Boolean
    is
       use type c_Declarable.view;
+
+      function is_it (the_Declarable : in c_Declarable.view) return Boolean
+      is (the_Declarable = a_Declarable);
+   begin
+      return Self.depends_directly_on_one (is_it'Access);
+   end depends_directly_on;
+
+
+   function depends_directly_on_one (Self : access Item;   is_One : not null access function (the_Declarable : in c_Declarable.view) return Boolean)
+                                    return Boolean
+   is
    begin
       case Self.my.c_type_Kind
       is
          when array_Type =>
-            return Self.my.element_Type.all'Access = a_Declarable;
+            return is_One (Self.my.element_Type.all'Access);
 
          when c_Class =>
             declare
@@ -989,7 +1000,7 @@ is
                   if not (         the_component_Type.c_type_Kind   = type_Pointer      -- Detect and ignore a Self-referential pointer.
                           and then the_component_Type.accessed_Type = Self)             --
                   then
-                     if the_component_Type.all'Access = a_Declarable
+                     if is_One (the_component_Type.all'Access)
                      then
                         return True;
                      end if;
@@ -1007,21 +1018,21 @@ is
             return False;
 
          when function_Pointer =>
-            return Self.my.accessed_Function.all'Access = a_Declarable;
+            return is_One (Self.my.accessed_Function.all'Access);
 
          when typedef_Function =>
-            return Self.my.typed_Function.all'Access = a_Declarable;
+            return is_One (Self.my.typed_Function.all'Access);
 
          when type_Pointer =>
-            return Self.my.accessed_Type.all'Access = a_Declarable;
+            return is_One (Self.my.accessed_Type.all'Access);
 
          when Typedef =>
-            return Self.my.base_Type.all'Access = a_Declarable;
+            return is_One (Self.my.base_Type.all'Access);
 
          when virtual_class_Pointer =>
             return False;
       end case;
-   end depends_directly_on;
+   end depends_directly_on_one;
 
 
    overriding

@@ -168,6 +168,11 @@ is
    overriding
    function  depends_directly_on  (Self : access Item;   a_Declarable : in c_Declarable.view) return Boolean;
 
+   function  depends_directly_on_one (Self : access Item;   is_One : not null access function (the_Declarable : in c_Declarable.view) return Boolean)
+                                                           return Boolean;
+   --
+   --  Whether the type depends directly on a declaration of which 'is_One' is true.
+
    overriding
    function  directly_depended_on_Declarations
                                   (Self : access Item) return c_Declarable.views;

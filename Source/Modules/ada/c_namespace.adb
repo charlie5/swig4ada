@@ -224,6 +224,14 @@ is
 
 
 
+   procedure director_Functions_are (Self : access Item;   Now : in c_Function.Vector)
+   is
+   begin
+      Self.a_Directed := Now;
+   end director_Functions_are;
+
+
+
    function director_Functions (Self : access Item) return c_Function.Vector
    is
    begin

@@ -229,6 +229,12 @@ private
 
    package node_Vectors is new ada.Containers.Vectors (Positive, Node_Pointer);
 
+   use type c_Type.name_Vector;
+   package name_vector_Maps is new ada.Containers.hashed_Maps (unbounded_String,
+                                                               c_Type.name_Vector,
+                                                               ada.Strings.unbounded.Hash,
+                                                               "=");
+
    package member_Maps  is new ada.Containers.hashed_Maps (unbounded_String,
                                                            node_Vectors.Vector,
                                                            ada.Strings.unbounded.Hash,
@@ -361,10 +367,16 @@ private
          --
          typedefs_by_Scope    : swig_type_Maps_of_c_type.Map;
 
-         --  What the core resolves the name of a type which the model does not know to, for each name which was asked
-         --  of: see 'resolved_Name' of the class handler.
+         --  The names by which types are entered, by what the core resolves each to, and those which it has not been asked of
+         --  yet: see 'Names_which_resolve_to'.
          --
-         resolved_Names       : keyword_Maps.Map;
+         resolved_Names       : name_vector_Maps.Map;
+         Names_asked_of       : namespace_Sets.Set;
+         Names_to_ask_of      : c_Type.name_Vector;
+
+         --  The types which have been added to a module: see 'add_new_c_Type'.
+         --
+         added_Types          : c_Declarable.Set;
 
          --  The classes which a type of the interface names by its keyword ('struct node *next;'), each with the
          --  keyword, as the type pass of the core notes them on the top node: see 'keyword_of'.

@@ -4,7 +4,9 @@ with
      ada_type.a_subType,
      ada_type.elementary.an_access.to_type,
      ada_Utility,
-     Logger;
+     Logger,
+
+     ada.Containers.hashed_Sets;
 
 
 package body ada_Context
@@ -133,6 +135,26 @@ is
 
       use package_to_withing_requirements_Maps;
 
+      package type_Sets is new ada.Containers.hashed_Sets (ada_Type.view, to_Hash, "=");
+
+      function the_Bases_of_its_Subtypes return type_Sets.Set
+      is
+      begin
+         return Bases : type_Sets.Set
+         do
+            for Each of own_Package.Types
+            loop
+               if         Each.all in ada_Type.a_subType.item'Class
+                 and then subType_view (Each).base_Type /= null
+               then
+                  Bases.include (subType_view (Each).base_Type);
+               end if;
+            end loop;
+         end return;
+      end the_Bases_of_its_Subtypes;
+
+      has_a_Subtype_of : constant type_Sets.Set := the_Bases_of_its_Subtypes;
+
       the_package_withing_requirements_Map : package_to_withing_requirements_Maps.Map renames Self.State.package_withing_requirements_Map;
       the_Source                           : unbounded_String;
 
@@ -236,9 +258,8 @@ is
                              --
                              and then not the_Dependence.names_a_Callback_of (ada_Package.view (the_type_Info.my_Type.declaration_Package),
                                                                               own_Package))
-                    or else (for some Each of own_Package.Types =>                                   -- A subtype of the type is declared here
-                                        Each.all in ada_type.a_subType.item'Class                   -- ('typedef Element* element_ptr_t;'),
-                               and then subType_view (Each).base_Type = the_type_Info.my_Type)      -- which a limited view does not allow.
+                    or else has_a_Subtype_of.contains (the_type_Info.my_Type)     -- A subtype of the type is declared here ('typedef Element*
+                                                                                  -- element_ptr_t;'), which a limited view does not allow.
 
                     --  A pointer to the pointer of a plain structure names that pointer type, which a limited view of the
                     --  package of the structure does not show: the whole of the package is taken, where it does not need

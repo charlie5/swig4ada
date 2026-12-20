@@ -179,6 +179,7 @@ private
    use type package_Sets   .Set,
             package_Vectors.Vector;
 
+   package truth_Maps  is new ada.Containers.hashed_Maps (ada_Package.view, Boolean,                to_Hash, "=");
    package set_Maps    is new ada.Containers.hashed_Maps (ada_Package.view, package_Sets   .Set,    to_Hash, "=");
    package vector_Maps is new ada.Containers.hashed_Maps (ada_Package.view, package_Vectors.Vector, to_Hash, "=");
 
@@ -200,6 +201,8 @@ private
 
          Made_of  : set_Maps   .Map;     -- Those of the types which the declarations of a package are made of, to any depth.
          Cuts     : set_Maps   .Map;     -- Those which a package is cut from.
+
+         Callback : truth_Maps .Map;     -- Whether a package declares a pointer to a function, and no class.
       end record;
 
 end ada_Dependence;

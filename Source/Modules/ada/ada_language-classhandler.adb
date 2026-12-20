@@ -52,64 +52,36 @@ is
       --  A type which is not known is sought first, as it was before: where a function has named the instance through
       --  a typedef, it is that type which the function holds.
       --
-      --  The core is asked of each name once in a run, as its tables of typedefs are whole when the first class is
-      --  handed on. (Until 2026-12-20 it was asked of each again for every class: a quarter of the time of a header
-      --  with some thousand instances of Boost's MPL, whose names are thousands of characters long.)
+      --  The names are those which the core resolves to the class ('Names_which_resolve_to').
       --
       is
-         the_Kinds : constant array (1 .. 2) of c_Type.a_c_type_Kind := [c_Type.Unknown, c_Type.opaque_Struct];
+         the_Names : c_Type.name_Vector := Names_which_resolve_to (Self, its_Form);
+         Kind      : c_Type.a_c_type_Kind;
 
+         function is_Wanted (Name : in unbounded_String;   the_Type : in c_Type.view) return Boolean
+         is (         the_Type.c_type_Kind = Kind
+             and then Index (Name, "::")  /= 0);
 
-         function what_the_Core_has_for (the_Name : in swig_Type) return unbounded_String
-         --
-         --  What the core resolves the name to, or "" where the name is not one to ask of.
-         --
-         is
-            Place : constant keyword_Maps.Cursor := Self.resolved_Names.find (the_Name);
-         begin
-            if keyword_Maps.has_Element (Place)
-            then
-               return keyword_Maps.Element (Place);
-            end if;
-
-            declare
-               the_Key  : constant String           := to_String (the_Name);
-               Resolved : constant unbounded_String := (if         ada.Strings.fixed.Index (the_Key, "::") /= 0
-                                                          and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')     -- 'p.', 'a.' ...
-                                                        then +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))))
-                                                        else null_unbounded_String);
-            begin
-               Self.resolved_Names.insert (the_Name, Resolved);
-               return Resolved;
-            end;
-         end what_the_Core_has_for;
-
+         Found : unbounded_String;
       begin
-         for Kind of the_Kinds
-         loop
-            for Cursor in Self.swig_type_Map_of_c_type.Iterate
+         if full_Form /= its_Form
+         then
+            for Each of Names_which_resolve_to (Self, full_Form)
             loop
-               declare
-                  use swig_type_Maps_of_c_type;
-               begin
-                  if Element (Cursor).c_type_Kind = Kind
-                  then
-                     declare
-                        Resolved : constant unbounded_String := what_the_Core_has_for (Key (Cursor));
-                     begin
-                        if         Resolved /= ""
-                          and then (        Resolved = its_Form
-                                    or else Resolved = full_Form)
-                        then
-                           return to_String (Key (Cursor));
-                        end if;
-                     end;
-                  end if;
-               end;
+               the_Names.append (Each);
             end loop;
-         end loop;
+         end if;
 
-         return "";
+         Kind  := c_Type.Unknown;
+         Found := one_which_resolves_to (Self, the_Names, is_Wanted'Access);
+
+         if Found = ""
+         then
+            Kind  := c_Type.opaque_Struct;
+            Found := one_which_resolves_to (Self, the_Names, is_Wanted'Access);
+         end if;
+
+         return to_String (Found);
       end resolved_Name;
 
 
@@ -182,28 +154,34 @@ is
          use type c_Type.an_unshown_Template;
 
          the_Others : c_Type.Vector;
-      begin
-         for Cursor in Self.swig_type_Map_of_c_type.Iterate
-         loop
-            declare
-               the_Type : constant c_Type.view := Element (Cursor);
-            begin
-               if         the_Type                 /= new_c_Class
-                 and then the_Type.c_type_Kind      = c_Type.opaque_Struct
-                 and then the_Type.unshown_Template = c_Type.Instance
-                 and then not the_Others.contains (the_Type)
+
+
+         procedure take_those_of (Form : in String)
+         is
+         begin
+            for Each of Names_which_resolve_to (Self, Form)
+            loop
+               if Self.swig_type_Map_of_c_type.contains (Each)
                then
                   declare
-                     Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (to_String (Key (Cursor))))));
+                     the_Type : constant c_Type.view := Self.swig_type_Map_of_c_type.Element (Each);
                   begin
-                     if Resolved in resolved_Form | its_Form | full_Form
+                     if         the_Type                 /= new_c_Class
+                       and then the_Type.c_type_Kind      = c_Type.opaque_Struct
+                       and then the_Type.unshown_Template = c_Type.Instance
+                       and then not the_Others.contains (the_Type)
                      then
                         the_Others.append (the_Type);
                      end if;
                   end;
                end if;
-            end;
-         end loop;
+            end loop;
+         end take_those_of;
+
+      begin
+         take_those_of (resolved_Form);
+         take_those_of (its_Form);
+         take_those_of (full_Form);
 
          for Each of the_Others
          loop

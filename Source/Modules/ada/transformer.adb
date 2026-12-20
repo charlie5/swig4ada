@@ -25,9 +25,12 @@ with
      DOHs.Pointers,
 
      ada.Containers.hashed_Maps,
+     ada.Containers.hashed_Sets,
      ada.Containers.indefinite_hashed_Maps,
+     ada.Containers.indefinite_hashed_Sets,
      ada.Strings.fixed.Hash,
      ada.Strings.Hash,
+     ada.Strings.unbounded.Hash,
      ada.Strings.fixed;
 
 
@@ -105,53 +108,73 @@ is
 
 
 
+      --  The packages which the transform has made so far, each by its parent and its name in lower case.
+      --
+      type child_Package is
+         record
+            Parent : ada_Package.view;
+            Name   : unbounded_String;
+         end record;
+
+      function Hash (Self : in child_Package) return ada.Containers.Hash_type
+      is
+         use type ada.Containers.Hash_type;
+      begin
+         return ada_Package.to_Hash (Self.Parent) + ada.Strings.unbounded.Hash (Self.Name);
+      end Hash;
+
+      package child_package_Sets is new ada.Containers.hashed_Sets (child_Package, Hash, "=");
+
+      the_child_Packages : child_package_Sets.Set;
+      Packages_seen      : Natural := 0;     -- How many of 'new_Packages' are among them.
+
+
+      function has_a_child_Package (the_Parent : in ada_Package.view;   Name : in unbounded_String) return Boolean
+      --
+      --  Whether a package has been made within the parent whose name is this one, in whatever case. The name of a package is
+      --  settled ahead of its being added ('make_Unique').
+      --
+      is
+         use ada.Characters.handling;
+      begin
+         while Packages_seen < Natural (Result.new_Packages.Length)
+         loop
+            Packages_seen := Packages_seen + 1;
+
+            declare
+               Each : constant ada_Package.view := Result.new_Packages.Element (Packages_seen);
+            begin
+               the_child_Packages.include ((Parent => Each.Parent,
+                                            Name   => +to_Lower (to_String (Each.ada_Name))));
+            end;
+         end loop;
+
+         return the_child_Packages.contains ((Parent => the_Parent,
+                                              Name   => +to_Lower (to_String (Name))));
+      end has_a_child_Package;
+
+
+
       procedure make_Unique (the_Package : in ada_Package.view)
       --
       --  C is case sensitive, so two classes or typedefs may have names which differ only in case (such as 'hi0'
       --  and 'Hi0'). Their packages would have the same Ada name, and the same file, so the later one is suffixed.
       --
+      --  A package cannot have the name of a type of its parent, either. Nor that of a literal of an enumeration of its parent,
+      --  which is declared there as the type is. (Until 2026-12-05 that was not asked: the structure 'Date' of Exiv2's
+      --  'DateValue' had the package 'exiv2.Date', beside the literal 'date' of the enumeration 'TypeId', and neither that
+      --  package nor the one of the module compiled against the other.)
+      --
+      --  It is asked ahead of the package being added to those of the module.
+      --
       is
-         use ada.Characters.handling;
-         use type ada_Package.view;
-
          function is_Taken return Boolean
          is
+            Name : constant unbounded_String := the_Package.ada_Name;
          begin
-            for Each of Result.new_Packages
-            loop
-               if         Each        /= the_Package
-                 and then Each.Parent  = the_Package.Parent
-                 and then to_Lower (to_String (Each.ada_Name)) = to_Lower (to_String (the_Package.ada_Name))
-               then
-                  return True;
-               end if;
-            end loop;
-
-            for Each of the_Package.Parent.Types     -- A package cannot have the name of a type of its parent, either.
-            loop
-               if to_Lower (to_String (Each.Name)) = to_Lower (to_String (the_Package.ada_Name))
-               then
-                  return True;
-               end if;
-
-               --  Nor that of a literal of an enumeration of its parent, which is declared there as the type is. (Until
-               --  2026-12-05 that was not asked: the structure 'Date' of Exiv2's 'DateValue' had the package 'exiv2.Date',
-               --  beside the literal 'date' of the enumeration 'TypeId', and neither that package nor the one of the
-               --  module compiled against the other.)
-               --
-               if Each.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
-               then
-                  for each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (Each).Literals
-                  loop
-                     if to_Lower (to_String (each_Literal.Name)) = to_Lower (to_String (the_Package.ada_Name))
-                     then
-                        return True;
-                     end if;
-                  end loop;
-               end if;
-            end loop;
-
-            return False;
+            return        has_a_child_Package (the_Package.Parent, Name)
+                  or else the_Package.Parent.declares_a_Type    (to_String (Name))
+                  or else the_Package.Parent.declares_a_Literal (to_String (Name));
          end is_Taken;
 
          Count : Positive := 1;
@@ -199,10 +222,8 @@ is
       --  True where the package has a subprogram of the name of this one which Ada cannot tell from it.
       --
       is
-         use ada.Characters.handling;
       begin
-         return (for some Each of the_Package.Subprograms =>          to_Lower (to_String (Each.Name)) = to_Lower (to_String (the_subProgram.Name))
-                                                             and then have_one_Profile (Each, the_subProgram));
+         return (for some Each of the_Package.Subprograms_named (to_String (the_subProgram.Name)) => have_one_Profile (Each, the_subProgram));
       end is_already_Declared;
 
 
@@ -211,55 +232,19 @@ is
       --  C is case sensitive, so two types of a package may have names which differ only in case (such as 'uint64'
       --  and 'UINT64'). The later one is suffixed.
       --
+      --  The name of the module, or of another package which the specs name by, is taken too: a type of that name would hide
+      --  the package ('typedef void CURL;', in a module 'curl'). (Until 2026-12-05 it was given the name, and no spec of the
+      --  module compiled. Found by libcurl.)
+      --
+      --  So is that of a literal of an enumeration of the package (yaml-cpp's 'NodeType::value' has 'Map', and
+      --  'node_iterator_type<node>' a typedef 'map'), and that of a child package.
+      --
       is
-         use ada.Characters.handling;
-         use type ada_Package.view;
-
          function is_Taken (the_Name : in unbounded_String) return Boolean
-         is
-         begin
-            --  The name of the module, or of another package which the specs name by, is taken too: a type of that name
-            --  would hide the package ('typedef void CURL;', in a module 'curl'). (Until 2026-12-05 it was given the
-            --  name, and no spec of the module compiled. Found by libcurl.)
-            --
-            if the_Package.hides_a_Package (to_String (the_Name))
-            then
-               return True;
-            end if;
-
-            for Each of the_Package.Types
-            loop
-               if to_Lower (to_String (Each.Name)) = to_Lower (to_String (the_Name))
-               then
-                  return True;
-               end if;
-
-               --  Nor that of a literal of an enumeration of the package (yaml-cpp's 'NodeType::value' has 'Map', and
-               --  'node_iterator_type<node>' a typedef 'map').
-               --
-               if Each.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
-               then
-                  for each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (Each).Literals
-                  loop
-                     if to_Lower (to_String (each_Literal.Name)) = to_Lower (to_String (the_Name))
-                     then
-                        return True;
-                     end if;
-                  end loop;
-               end if;
-            end loop;
-
-            for Each of Result.new_Packages     -- A type cannot have the name of a child package, either.
-            loop
-               if         Each.Parent = the_Package
-                 and then to_Lower (to_String (Each.ada_Name)) = to_Lower (to_String (the_Name))
-               then
-                  return True;
-               end if;
-            end loop;
-
-            return False;
-         end is_Taken;
+         is (        the_Package.hides_a_Package    (to_String (the_Name))
+             or else the_Package.declares_a_Type    (to_String (the_Name))
+             or else the_Package.declares_a_Literal (to_String (the_Name))
+             or else has_a_child_Package (the_Package, the_Name));
 
          the_Name : unbounded_String := Name;
          Count    : Positive         := 1;
@@ -275,6 +260,34 @@ is
 
 
 
+      package name_Sets is new ada.Containers.indefinite_hashed_Sets (String, ada.Strings.Hash, "=");
+
+      function the_Names_of_Literals return name_Sets.Set
+      --
+      --  Those of the literals of each enumeration of the module, as Ada has them, in lower case.
+      --
+      is
+         use ada.Characters.handling;
+         use type c_Type.a_c_type_Kind;
+      begin
+         return Names : name_Sets.Set
+         do
+            for Each of From.new_c_Types
+            loop
+               if Each.c_type_Kind = c_Type.Enum
+               then
+                  for each_Literal of Each.Literals
+                  loop
+                     Names.include (to_Lower (to_String (to_ada_Identifier (each_Literal.Name))));
+                  end loop;
+               end if;
+            end loop;
+         end return;
+      end the_Names_of_Literals;
+
+      literal_Names : constant name_Sets.Set := the_Names_of_Literals;
+
+
       function array_Name_of (the_element_Type : in ada_Type.view;   the_Package : in ada_Package.view) return unbounded_String
       --
       --  The name of the array type of a type: that of the type, with '_array'. An enumeration of the module may have a
@@ -285,24 +298,12 @@ is
       --  the name, and the spec did not compile.)
       --
       is
-         use ada.Characters.handling;
-         use type c_Type.a_c_type_Kind;
-
          Name : constant unbounded_String := the_element_Type.Name & "_array";
       begin
-         for Each of From.new_c_Types
-         loop
-            if Each.c_type_Kind = c_Type.Enum
-            then
-               for each_Literal of Each.Literals
-               loop
-                  if to_Lower (to_String (to_ada_Identifier (each_Literal.Name))) = to_Lower (to_String (Name))
-                  then
-                     return unique_type_Name (the_Package, Name & "_2");
-                  end if;
-               end loop;
-            end if;
-         end loop;
+         if literal_Names.contains (ada.Characters.handling.to_Lower (to_String (Name)))
+         then
+            return unique_type_Name (the_Package, Name & "_2");
+         end if;
 
          return Name;
       end array_Name_of;
@@ -335,18 +336,15 @@ is
       --  overrides is left as it is, as it has the name of what it overrides.
       --
       is
-         use ada.Characters.handling;
-
          Name : constant String := to_String (the_subProgram.Name);
          Key  : constant String := to_String (in_Package.qualified_Name) & "/" & Name;
 
          function is_Used (Candidate : in String) return Boolean
-         is (for some Each of in_Package.Subprograms => to_Lower (to_String (Each.Name)) = to_Lower (Candidate));
+         is (not in_Package.Subprograms_named (Candidate).is_Empty);
 
          function cannot_be_told_from_another return Boolean
-         is (for some Each of in_Package.Subprograms =>          to_String (Each.Name) /= Name
-                                                        and then to_Lower (to_String (Each.Name)) = to_Lower (Name)
-                                                        and then have_one_Profile (Each, the_subProgram));
+         is (for some Each of in_Package.Subprograms_named (Name) =>          to_String (Each.Name) /= Name
+                                                                     and then have_one_Profile (Each, the_subProgram));
       begin
          if        the_subProgram.is_Overriding
            or else the_subProgram.is_Destructor
@@ -1731,16 +1729,6 @@ is
                                        Candidate :          unbounded_String;
                                        Count     :          Positive         := 1;
 
-                                       function has_a_Package_of_the_Name return Boolean
-                                       is
-                                          use type ada_Package.view;
-                                       begin
-                                          return (for some each_Package of Result.new_Packages
-                                                  =>          each_Package.Parent = ada_Package.view (the_declaration_Package)
-                                                     and then to_Lower (to_String (each_Package.ada_Name)) = to_Lower (to_String (the_Name)));
-                                       end has_a_Package_of_the_Name;
-
-
                                        becomes_a_Constant : constant Boolean
                                          :=         the_c_Type.is_open_Enum
                                             or else the_literal_value_Map_of_literal_Name.contains (the_Literal.Value);
@@ -1751,14 +1739,9 @@ is
                                        --  the two is a constant. (A literal which has the value of another is a variable of the
                                        --  package by now, and the variables of the interface are not made yet.)
                                        --
-                                       is (        (for some each_Type of the_declaration_Package.Types
-                                                    =>          each_Type.all in ada_Type.elementary.scalar.discrete.enumeration.item'Class
-                                                       and then (        becomes_a_Constant
-                                                                 or else ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).is_Open)
-                                                       and then (for some each_Literal of ada_Type.elementary.scalar.discrete.enumeration.view (each_Type).Literals
-                                                                 => to_Lower (to_String (each_Literal.Name)) = to_Lower (to_String (Name))))
-                                           or else (for some each_Variable of the_declaration_Package.Variables
-                                                    => to_Lower (to_String (each_Variable.Name)) = to_Lower (to_String (Name))));
+                                       is (        the_declaration_Package.declares_a_Literal  (to_String (Name),
+                                                                                                as_a_Constant => not becomes_a_Constant)
+                                           or else the_declaration_Package.declares_a_Variable (to_String (Name)));
 
                                        function is_Taken (Name : in unbounded_String) return Boolean
                                        is (        the_Names.contains (to_Lower (to_String (Name)))
@@ -1766,10 +1749,9 @@ is
 
                                     begin
                                        if        to_Lower (to_String (the_Name)) = to_Lower (to_String (new_ada_Enumeration.Name))
-                                         or else (for some each_Type of the_declaration_Package.Types
-                                                  => to_Lower (to_String (each_Type.Name)) = to_Lower (to_String (the_Name)))
+                                         or else the_declaration_Package.declares_a_Type (to_String (the_Name))
                                          or else the_declaration_Package.hides_a_Package (to_String (the_Name))     -- Or from that of the module.
-                                         or else has_a_Package_of_the_Name
+                                         or else has_a_child_Package (ada_Package.view (the_declaration_Package), the_Name)
                                        then
                                           Candidate := Prefixed;
                                        else
@@ -1998,13 +1980,15 @@ is
          --  'class XMLText;' and its like before 'XMLNode'). Until 2026-11-25 such a class was filled in first, and its
          --  overrides were matched with nothing.
          --
-         in_Order : c_Type.Vector;
+         in_Order     : c_Type.Vector;
+         are_in_Order : c_Declarable.Set;     -- Those of 'in_Order'.
+         are_New      : c_Declarable.Set;     -- The types of the module.
 
          procedure add_after_its_Bases (the_c_Type : in c_Type.view)
          is
             use type c_Type.a_c_type_Kind;
          begin
-            if in_Order.contains (the_c_Type)
+            if are_in_Order.contains (c_Declarable.view (the_c_Type))
             then
                return;
             end if;
@@ -2013,19 +1997,25 @@ is
             then
                for each_Base of the_c_Type.base_Classes
                loop
-                  if         From.new_c_Types.contains (each_Base)
-                    and then not in_Order.contains (each_Base)
+                  if         are_New.contains (c_Declarable.view (each_Base))
+                    and then not are_in_Order.contains (c_Declarable.view (each_Base))
                   then
                      add_after_its_Bases (each_Base);
                   end if;
                end loop;
             end if;
 
-            in_Order.append (the_c_Type);
+            in_Order    .append (the_c_Type);
+            are_in_Order.insert (c_Declarable.view (the_c_Type));
          end add_after_its_Bases;
 
          Cursor : c_Type.Cursor;
       begin
+         for each_Type of From.new_c_Types
+         loop
+            are_New.include (c_Declarable.view (each_Type));
+         end loop;
+
          for each_Type of From.new_c_Types
          loop
             add_after_its_Bases (each_Type);
@@ -2564,9 +2554,7 @@ is
                                     --  and the profile of a destructor ('virtual void destruct ();'), whose places it would
                                     --  take, here or in a class which is derived from this one (2026-12-20).
                                     --
-                                    if        (for some Each of the_ada_Record.declaration_Package.Types
-                                               =>   ada.Characters.handling.to_Lower (to_String (Each.Name))
-                                                  = ada.Characters.handling.to_Lower (to_String (the_ada_subProgram.Name)))
+                                    if        the_ada_Record.declaration_Package.declares_a_Type (to_String (the_ada_subProgram.Name))
                                       or else the_ada_Record.declaration_Package.hides_a_Package (to_String (the_ada_subProgram.Name))
                                       or else (         the_c_Function.is_Virtual
                                                and then not the_c_Function.is_Destructor

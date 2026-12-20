@@ -48,7 +48,7 @@ is
 
       if not Self.swig_type_Map_of_c_type.contains (Name)
       then
-         Self.swig_type_Map_of_c_type.insert (Name, the_Type);
+         enter_the_Type (Self, Name, the_Type);
       end if;
    end enter;
 
@@ -474,8 +474,11 @@ is
    --  first, and the functions which took it were left out.)
    --
    is
-      the_Type  : c_Type.view;
-      Found_Key : unbounded_String;
+      function is_Wanted (Name : in unbounded_String;   Unused_Type : in c_Type.view) return Boolean
+      is (         Index (Name, "<(") /= 0
+          and then Name               /= the_Name);
+
+      Found : unbounded_String;
    begin
       if not (         ada.Strings.fixed.Index (the_Name, "<(") /= 0
               and then (the_Name'Length < 2 or else the_Name (the_Name'First + 1) /= '.'))     -- Not 'p.', 'r.', 'a.' ...
@@ -483,30 +486,16 @@ is
          return null;
       end if;
 
-      for Cursor in Self.swig_type_Map_of_c_type.Iterate
-      loop
-         declare
-            use swig_type_Maps_of_c_type;
-            the_Key : constant String := to_String (Key (Cursor));
-         begin
-            if         ada.Strings.fixed.Index (the_Key, "<(") /= 0
-              and then the_Key /= the_Name
-              and then not (the_Key'Length > 2 and then the_Key (the_Key'First + 1) = '.')
-              and then String'(+doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (the_Key))))) = the_Name
-            then
-               the_Type  := Element (Cursor);
-               Found_Key := Key (Cursor);
-               exit;
-            end if;
-         end;
-      end loop;
+      Found := one_which_resolves_to (Self, Names_which_resolve_to (Self, the_Name), is_Wanted'Access);
 
-      if the_Type /= null
-      then   -- Once the map is no longer being walked, with the forms which were made with the type.
-         enter_by_another_Name (Self, Known_as => to_String (Found_Key), Also_as => the_Name);
+      if Found = ""
+      then
+         return null;
       end if;
 
-      return the_Type;
+      enter_by_another_Name (Self, Known_as => to_String (Found), Also_as => the_Name);     -- With the forms which were made with the type.
+
+      return Self.swig_type_Map_of_c_type.Element (Found);
    end by_a_Name_with_Typedefs;
 
 

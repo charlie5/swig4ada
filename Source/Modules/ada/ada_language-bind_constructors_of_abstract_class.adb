@@ -151,8 +151,131 @@ is
       return False;
    end names_one_declared_Alone;
 
-   the_Abstracts : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "abstracts"));
    the_Name      : unbounded_String     := +("ada_concrete_" & String'(+DOH_Pointer (get_Attribute (the_Class, "name"))));
+
+   --  A type which a pure function takes or returns may name what the interface does not show ('const inner::Scope &', within
+   --  the namespace 'a'). The header names it as it is known within the namespace of the function's class, and the concrete
+   --  class stands in none: so a typedef within that namespace names it, and the override is declared with that. (Until
+   --  2026-12-21 the type was written as the header has it, and the wrapper did not compile: 'StatsPlugin' of gRPC.)
+   --
+   the_Typedefs      : unbounded_String;
+   Name_of_a_Typedef : keyword_Maps.Map;     -- By its namespace and the type which it names.
+
+   function Namespace_of (the_Function : in Node_Pointer) return String
+   --
+   --  That in which the class of the function is declared, with those around it, or "" where there is none which can be named.
+   --
+   is
+      use type Node_Pointer;
+
+      its_Class : Node_Pointer := parent_Node (the_Function);
+   begin
+      while         its_Class /= null
+            and then Attribute (its_Class, "nodeType") /= "class"
+      loop
+         its_Class := parent_Node (its_Class);
+      end loop;
+
+      if its_Class = null
+      then
+         return "";
+      end if;
+
+      declare
+         Scope : unbounded_String := +Attribute (its_Class, "name");
+         Found : Node_Pointer;
+      begin
+         loop
+            Scope := +String'(+DOH_Pointer (Swig_scopename_prefix (to_Doh (to_String (Scope)))));
+
+            if Scope = ""
+            then
+               return "";
+            end if;
+
+            Found := Swig_symbol_clookup (const_String (-to_String (Scope)), Swig_symbol_global_scope);
+
+            if         Found /= null
+              and then Attribute (Found, "nodeType") = "namespace"
+            then
+               return to_String (Scope);
+            end if;
+         end loop;
+      end;
+   end Namespace_of;
+
+
+   function as_named_Outside (the_Type : in SwigType_Pointer;   Namespace : in String) return SwigType_Pointer
+   --
+   --  The type itself, or the typedef which names it.
+   --
+   is
+      Key : constant unbounded_String := +(Namespace & "|" & (+doh_Item (the_Type)));
+   begin
+      if        Namespace = ""
+        or else not names_what_is_not_Shown (the_Type)
+      then
+         return the_Type;
+      end if;
+
+      if not Name_of_a_Typedef.contains (Key)
+      then
+         declare
+            its_Name : constant String  := to_String (the_Name) & "_type_" & ada.Strings.fixed.Trim (Natural'Image (Natural (Name_of_a_Typedef.Length) + 1),
+                                                                                                    ada.Strings.Left);
+            First    :          Positive := Namespace'First;
+            Mark     :          Natural;
+            Closing  :          unbounded_String;
+         begin
+            loop
+               Mark := ada.Strings.fixed.Index (Namespace (First .. Namespace'Last), "::");
+               append (the_Typedefs,   "namespace " & Namespace (First .. (if Mark = 0 then Namespace'Last else Mark - 1)) & " { ");
+               append (Closing, " }");
+               exit when Mark = 0;
+               First := Mark + 2;
+            end loop;
+
+            append (the_Typedefs,   "typedef " & String'(+doh_Item (SwigType_str (the_Type, const_String (-its_Name)))) & ";"
+                                  & to_String (Closing) & NL);
+            Name_of_a_Typedef.insert (Key, +(Namespace & "::" & its_Name));
+         end;
+      end if;
+
+      return SwigType_Pointer (to_Doh (to_String (Name_of_a_Typedef.Element (Key))));
+   end as_named_Outside;
+
+
+   function Declarator_as_named_Outside (the_Declarator : in String;   Namespace : in String) return String
+   --
+   --  The declarator of a function ('f(r.q(const).inner::Scope).'), with each parameter as it is named outside.
+   --
+   is
+      the_Rest       : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (to_Doh (the_Declarator))));
+      the_Part       : SwigType_Pointer;
+      the_Parameters : doh_List;
+      Result         : unbounded_String;
+   begin
+      if        Namespace = ""
+        or else SwigType_isfunction (the_Rest) = 0
+      then
+         return the_Declarator;
+      end if;
+
+      the_Part       := SwigType_pop_function (the_Rest);
+      the_Parameters := doh_List (SwigType_parmlist (the_Part));
+      Result         := +"f(";
+
+      for Each in 0 .. DohLen (the_Parameters) - 1
+      loop
+         append (Result,   (if Each = 0 then "" else ",")
+                         & String'(+doh_Item (as_named_Outside (SwigType_Pointer (DohGetitem (the_Parameters, Each)), Namespace))));
+      end loop;
+
+      return to_String (Result) & ")." & (+doh_Item (the_Rest));
+   end Declarator_as_named_Outside;
+
+
+   the_Abstracts : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "abstracts"));
    the_cpp_Class : constant String      := (if get_Attribute (the_Class, "name") = null then ""
                                             else +doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Class, "name")))));
    the_Functions : unbounded_String;
@@ -203,7 +326,9 @@ begin
          end if;
 
          declare
-            the_Type  : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_Function, "type"))));
+            Namespace : constant String           := Namespace_of (the_Function);
+            the_Type  : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (as_named_Outside (SwigType_Pointer (get_Attribute (the_Function, "type")),
+                                                                                                             Namespace))));
             Name      :          unbounded_String := +Attribute (the_Function, "name");
             the_Decl  :          unbounded_String := +Attribute (the_Function, "decl");
             Qualifier :          unbounded_String;     -- That of the function itself, as in 'int f () const'.
@@ -243,7 +368,7 @@ begin
                end;
             end if;
 
-            SwigType_push (the_Type, to_Doh (to_String (the_Decl)));
+            SwigType_push (the_Type, to_Doh (Declarator_as_named_Outside (to_String (the_Decl), Namespace)));
 
             if get_Attribute (the_Function, "conversion_operator") /= null
             then
@@ -369,6 +494,7 @@ begin
                                                          else "");
       begin
          print_to (DOH_Pointer (Self.f_Ada),   put_aside_the_Macro (the_Class)
+                                             & to_String (the_Typedefs)
                                              & "class " & to_String (the_Name) & " : public " & the_cpp_Class & NL
                                              & "{"                                                           & NL
                                              & "public:"                                                     & NL

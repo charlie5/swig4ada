@@ -316,6 +316,34 @@ is
       end add;
 
 
+      function takes_what_is_not_Shown return Boolean
+      --
+      --  Whether a type of the function names what the interface does not show, and is not known for it.
+      --
+      is
+         the_Parameter : Node_Pointer := get_Attribute (the_Function, "parms");
+      begin
+         if         names_what_is_not_Shown  (SwigType_Pointer (to_Doh (Result)))
+           and then leads_to_an_unknown_Type (the_Model.return_Type)
+         then
+            return True;
+         end if;
+
+         while the_Parameter /= null
+         loop
+            if         names_what_is_not_Shown  (SwigType_Pointer (get_Attribute (the_Parameter, "type")))
+              and then leads_to_an_unknown_Type (Self.demand_c_Type_for (doh_SwigType (get_Attribute (the_Parameter, "type"))))
+            then
+               return True;
+            end if;
+
+            the_Parameter := next_Sibling (the_Parameter);
+         end loop;
+
+         return False;
+      end takes_what_is_not_Shown;
+
+
       procedure take_its_Qualifiers
       --
       --  Those which follow the parameters of the function, and which its override must have too.
@@ -545,6 +573,15 @@ is
       end if;
 
       strip_Namespaces (Name);
+
+      --  One which takes or returns what the interface does not show is not bound, as its type is not known, which a warning
+      --  says, and the director, which stands in no namespace, could not name that type. (Until 2026-12-21 the override was
+      --  written, and the wrapper did not compile.) The concrete class defines a pure one.
+      --
+      if takes_what_is_not_Shown
+      then
+         return;
+      end if;
 
       --  A function which returns or takes, by value, an enumeration whose size is not known is called through its
       --  function of the wrapper, which converts the value ('is_called_through_its_Wrapper'). An override of Ada

@@ -95,6 +95,7 @@ is
    function Subprograms (Self : access Item) return c_Function.Vector;   -- todo: rename to 'Functions'
 
    procedure add_director_Function (Self : access Item;   the_Function : in c_Function.view);
+   procedure director_Functions_are (Self : access Item;   Now : in c_Function.Vector);
    function  director_Functions    (Self : access Item) return c_Function.Vector;
    --
    --  Of a class whose director lets Ada override a function which it inherits: a copy of the function of the base,

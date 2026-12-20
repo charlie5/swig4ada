@@ -99,7 +99,7 @@ is
    begin
       if not Self.swig_type_Map_of_c_type.contains (Key)
       then
-         Self.swig_type_Map_of_c_type.insert (Key, the_Type);
+         enter_the_Type (Self, Key, the_Type);
       end if;
    end enter_swig_Type;
 
@@ -119,7 +119,7 @@ is
    begin
       if not Self.swig_type_Map_of_c_type.contains (Key)
       then
-         Self.swig_type_Map_of_c_type.insert (Key, the_Type);
+         enter_the_Type (Self, Key, the_Type);
 
          if         Self.in_cpp_Mode
            and then not Self.c_class_Stack.is_Empty

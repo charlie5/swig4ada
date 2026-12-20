@@ -196,6 +196,13 @@ is
    --  its own to the compiler: by a member which must be given a value, or by a member or a base which cannot be made
    --  with no argument.
 
+   function default_Constructor_is_not_Known (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean;
+   --
+   --  Whether the compiler alone knows that, as the class holds or is derived from what the interface does not show.
+
+   function names_what_is_not_Shown  (the_Type : in SwigType_Pointer) return Boolean;
+   function leads_to_an_unknown_Type (the_Type : in c_Type.view)      return Boolean;
+
    function  cpp_Symbol      (Self : access Item;   qualified_Name : in String;   Suffix : in String) return String;
    function  variable_Suffix (swig_Type : in String) return String;
    function  character_Value (Position  : in String) return String;
@@ -367,6 +374,11 @@ is
    procedure define_a_Constant                   (Self : access Item;   the_Symbol : in unbounded_String;   the_Text : in String);
    procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
    procedure yield_the_Name                      (Self : access Item;   Name      : in unbounded_String);
+   procedure enter_the_Type                      (Self : access Item;   Name      : in unbounded_String;   the_Type : in c_Type.view);
+   function  Names_which_resolve_to              (Self : access Item;   Form      : in String) return c_Type.name_Vector;
+   function  one_which_resolves_to               (Self : access Item;   Names     : in c_Type.name_Vector;
+                                                                        is_Wanted : not null access function (Name     : in unbounded_String;
+                                                                                                              the_Type : in c_Type.view) return Boolean) return unbounded_String;
    function  keyword_of                          (Self : access Item;   the_Class : in String) return String;
    function  is_a_hidden_Tag                     (Self : access Item;   the_Class : in String) return Boolean;
    function  as_a_Type                           (Self : access Item;   the_Class : in String) return String;
@@ -7678,6 +7690,29 @@ is
 
 
 
+   function is_a_Number_by_its_Name (the_Type : in String) return Boolean
+   --
+   --  Whether C or its library gives the name to a number, where the interface shows no typedef of it ('const size_t
+   --  node_size;' of GSL).
+   --
+   is
+      use type c_Expressions.a_type_Kind;
+
+      the_Name : unbounded_String := +the_Type;
+   begin
+      if ada.Strings.fixed.Index (the_Type, "<") = 0
+      then
+         strip_Namespaces (the_Name);
+      end if;
+
+      return          (the_Type = to_String (the_Name) or else the_Type in "std::" & to_String (the_Name)
+                                                                         | "::" & to_String (the_Name)
+                                                                         | "::std::" & to_String (the_Name))
+             and then c_Expressions.standard_Type (to_String (the_Name)).Kind = c_Expressions.a_known_Type;
+   end is_a_Number_by_its_Name;
+
+
+
    function holds_what_deletes_its_Default (the_Class : in Node_Pointer;   Depth : in Positive) return Boolean
    --
    --  Whether a class holds what makes C++ delete the default constructor which it gives the class:
@@ -7688,8 +7723,7 @@ is
    --    - a member with no initial value which is an object of a class, or an array of them, that cannot be made
    --      with no argument ('is_made_with_no_Argument'): one whose constructors all take an argument, or whose own
    --      default constructor is deleted, by what it declares or by what it holds in turn;
-   --    - a base class which cannot be so made, or a virtual base of a base, at any depth, which cannot;
-   --    - a base class of which nothing is known, whose constructors the class takes.
+   --    - a base class which cannot be so made, or a virtual base of a base, at any depth, which cannot.
    --
    --  A union is made as none of its members is, so C++ deletes its default constructor otherwise: where a member
    --  is an object whose own default constructor is not trivial ('has_a_trivial_Default': one which the class of the
@@ -7709,8 +7743,8 @@ is
    --  not asked.)
    --
    --  A class of which the tool is not shown the members (one of the standard library, or one which is declared and
-   --  not defined) is taken to be made with no argument. An object of 'std::array' is its elements, and is asked of
-   --  as they are.
+   --  not defined) deletes nothing here: what holds one is asked of by 'default_Constructor_is_not_Known'. An object
+   --  of 'std::array' is its elements, and is asked of as they are.
    --
    is
       use type C.int;
@@ -7719,28 +7753,6 @@ is
       use type Symtab_Pointer;
 
       Noted : constant String := Attribute (the_Class, the_deleted_default_Mark);
-
-
-      function is_a_Number_by_its_Name (the_Type : in String) return Boolean
-      --
-      --  Whether C or its library gives the name to a number, where the interface shows no typedef of it ('const size_t
-      --  node_size;' of GSL).
-      --
-      is
-         use type c_Expressions.a_type_Kind;
-
-         the_Name : unbounded_String := +the_Type;
-      begin
-         if ada.Strings.fixed.Index (the_Type, "<") = 0
-         then
-            strip_Namespaces (the_Name);
-         end if;
-
-         return          (the_Type = to_String (the_Name) or else the_Type in "std::" & to_String (the_Name)
-                                                                            | "::" & to_String (the_Name)
-                                                                            | "::std::" & to_String (the_Name))
-                and then c_Expressions.standard_Type (to_String (the_Name)).Kind = c_Expressions.a_known_Type;
-      end is_a_Number_by_its_Name;
 
 
       procedure resolve (the_Member : in Node_Pointer;   Resolved    : out SwigType_Pointer;
@@ -8140,42 +8152,6 @@ is
          return a_virtual_Base_below_deletes_it (the_Class, Level => 1);
       end a_Base_deletes_it;
 
-
-      function inherits_those_of_an_unknown_Base return Boolean
-      --
-      --  Whether the class takes the constructors of a base of which nothing is known ('using RangeBase::RangeBase;', where the
-      --  base is of a header that the interface does not include). It has the default constructor which C++ gives it only where
-      --  the base has one, and a class takes the constructors of another for those which have an argument: so it is not taken
-      --  to have one. A base which the interface shows, as a class or as a template with no instance, is asked of as any other is.
-      --  (Until 2026-12-20 the wrapper called one, and did not compile: 'OperandRange' of MLIR.)
-      --
-      is
-         the_Child : Node_Pointer := first_Child (the_Class);
-      begin
-         while the_Child /= null
-         loop
-            if         Attribute (the_Child, "nodeType") = "using"
-              and then Attribute (the_Child, "usingctor") not in "" | "0"
-              and then first_Child (the_Child) = null
-              and then get_Attribute (the_Child, "uname") /= null
-            then
-               declare
-                  its_Base : constant SwigType_Pointer := SwigType_Pointer (Swig_scopename_prefix (String_Pointer (get_Attribute (the_Child, "uname"))));
-               begin
-                  if         its_Base /= null
-                    and then what_it_stands_for (its_Base, Symtab_Pointer (get_Attribute (the_Class, "symtab"))).Node = null
-                  then
-                     return True;
-                  end if;
-               end;
-            end if;
-
-            the_Child := next_Sibling (the_Child);
-         end loop;
-
-         return False;
-      end inherits_those_of_an_unknown_Base;
-
    begin
       if Noted /= ""
       then
@@ -8192,7 +8168,6 @@ is
 
       return Deleted : constant Boolean :=        a_Member_deletes_it (of_Class => the_Class)
                                           or else a_Base_deletes_it
-                                          or else inherits_those_of_an_unknown_Base
       do
          set_Attribute (doh_Node (the_Class), the_deleted_default_Mark, (if Deleted then "1" else "0"));
       end return;
@@ -8208,6 +8183,196 @@ is
    --
    is (         is_left_to_the_Compiler (declared_Default (the_Class))
        and then holds_what_deletes_its_Default (the_Class, Depth));
+
+
+
+   function names_what_is_not_Shown (the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether the type names, at any place within it, what the interface declares nowhere. The core qualifies each name
+   --  which it knows, and leaves such a one as the header has it: 'inner::Scope' within the namespace 'a' may be
+   --  'a::inner::Scope' or '::inner::Scope', so it is no name outside of that namespace. One which C or its library gives
+   --  to a number ('size_t') is the same everywhere.
+   --
+   is
+      use type C.int;
+
+      function SwigType_names_what_is_not_shown (the_Type : in SwigType_Pointer) return C.int with Import,
+                                                                                                    Convention    => C,
+                                                                                                    External_Name => "SwigType_names_what_is_not_shown";
+
+   begin
+      return          SwigType_names_what_is_not_shown (the_Type) /= 0
+             and then not is_a_Number_by_its_Name (+doh_Item (SwigType_base (the_Type)));
+   end names_what_is_not_Shown;
+
+
+
+   function leads_to_an_unknown_Type (the_Type : in c_Type.view) return Boolean
+   --
+   --  Whether the type is one which is not known, or a pointer to one, an array of one or a typedef of one, at any depth.
+   --
+   is
+      use c_Type;
+   begin
+      return          the_Type /= null
+             and then (case the_Type.c_type_Kind
+                       is
+                          when Unknown      => True,
+                          when type_Pointer => leads_to_an_unknown_Type (the_Type.accessed_Type),
+                          when array_Type   => leads_to_an_unknown_Type (the_Type.element_Type),
+                          when Typedef      => leads_to_an_unknown_Type (the_Type.base_Type),
+                          when others       => False);
+   end leads_to_an_unknown_Type;
+
+
+
+   the_unknown_default_Mark : constant String := "ada:default_not_known";     -- Of a class, once it is asked of: "1" or "0".
+
+   function default_Constructor_is_not_Known (the_Class : in Node_Pointer;   Depth : in Positive := 1) return Boolean
+   --
+   --  Whether the compiler alone knows if C++ gives the class a default constructor: the class leaves it to the compiler
+   --  (it declares no constructor, or that one as '= default'), and is derived from a class, or holds an object of one,
+   --  which the interface does not show, or of which the same is true. C++ gives it one only where each of those has one.
+   --
+   --  The wrapper asks for 'new_Item' then ('swig_ada_new_by_default', a fragment of 'ada.swg'): it makes the object where
+   --  C++ can, and leaves an exception pending where it cannot. The core is told that the class has none
+   --  ('note_the_deleted_default_Constructors' of 'top'), so that it holds one by value in its value wrapper.
+   --
+   --  (Until 2026-12-21 a class with a base which is not shown was given the constructor, and the wrapper did not compile
+   --  where that base has none; or, since the day before, was given none where it takes the constructors of such a base, so
+   --  that 'ShapeIndex' of XLA, which declares 'ShapeIndex () = default;' beside 'using InlinedVector::InlinedVector;', lost
+   --  its own.)
+   --
+   --  A type of the standard library is as the standard has it, and is known by its name. A template with no instance is not
+   --  known, where it leaves its constructor to the compiler: what it holds may depend on its arguments.
+   --
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+      use type Symtab_Pointer;
+
+      Noted : constant String := Attribute (the_Class, the_unknown_default_Mark);
+
+
+      function is_not_Known (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+      is
+         Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+         Found :          Node_Pointer;
+      begin
+         if        Stood.the_Type = null
+           or else SwigType_issimple (Stood.the_Type) = 0
+         then
+            return False;     -- A pointer, a reference, a function.
+         end if;
+
+         declare
+            the_Name : constant String := without_the_outermost_Scope (+doh_Item (Stood.the_Type));
+         begin
+            if standard_array_Element (Stood.the_Type) /= null
+            then
+               return is_not_Known (standard_array_Element (Stood.the_Type), Stood.Scope);
+
+            elsif      ada.Strings.fixed.Index (the_Name, "std::") = 1
+              or else standard_Template (Stood.the_Type) /= ""
+            then
+               return False;
+
+            elsif Stood.Node = null
+            then
+               Found := Swig_symbol_clookup (const_String (Stood.the_Type), Stood.Scope);
+
+               return          SwigType_type (Stood.the_Type) = T_USER
+                      and then (        Found = null
+                                or else Attribute (Found, "nodeType") = "classforward")
+                      and then not is_a_Number_by_its_Name (the_Name);
+
+            elsif      Stood.Node = the_Class
+              or else ada.Strings.fixed.Index (Attribute (Stood.Node, "name"), "std::") = 1
+            then
+               return False;
+
+            elsif Attribute (Stood.Node, "nodeType") /= "class"
+            then
+               return is_left_to_the_Compiler (declared_Default (Stood.Node));
+            else
+               return default_Constructor_is_not_Known (Stood.Node, Depth + 1);
+            end if;
+         end;
+      end is_not_Known;
+
+
+      function a_Member_is_not_Known (of_Class : in Node_Pointer) return Boolean
+      is
+         own_Scope  : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (of_Class, "symtab"));
+         its_Scope  : constant Symtab_Pointer := (if own_Scope /= null then own_Scope
+                                                                       else Symtab_Pointer (get_Attribute (the_Class, "symtab")));
+         the_Nested : constant DOH_Pointer    := DOH_Pointer (get_Attribute (of_Class, "unnamed_nested"));
+         the_Child  :          Node_Pointer   := first_Child (of_Class);
+      begin
+         while the_Child /= null
+         loop
+            if         is_a_data_Member (the_Child)
+              and then not has_an_initial_Value (the_Child)
+              and then is_held_by_Value (Attribute (the_Child, "decl"))
+              and then is_not_Known (SwigType_Pointer (get_Attribute (the_Child, "type")), its_Scope)
+            then
+               return True;
+            end if;
+
+            the_Child := next_Sibling (the_Child);
+         end loop;
+
+         return          the_Nested /= null
+                and then (for some i in 0 .. DohLen (the_Nested) - 1
+                          =>          is_held_in_its_outer_Class (Node_Pointer (DohGetitem (the_Nested, i)))
+                             and then a_Member_is_not_Known      (Node_Pointer (DohGetitem (the_Nested, i))));
+      end a_Member_is_not_Known;
+
+
+      function a_Base_is_not_Known return Boolean
+      is
+         outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));
+         its_Scope   : constant Symtab_Pointer := (if outer_Scope /= null then outer_Scope
+                                                                          else Symtab_Pointer (get_Attribute (the_Class, "symtab")));
+      begin
+         for Each of the_base_Lists
+         loop
+            declare
+               the_Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, to_String (Each)));
+            begin
+               if         the_Bases /= null
+                 and then (for some i in 0 .. DohLen (the_Bases) - 1
+                           => is_not_Known (SwigType_Pointer (DohGetitem (the_Bases, i)), its_Scope))
+               then
+                  return True;
+               end if;
+            end;
+         end loop;
+
+         return False;
+      end a_Base_is_not_Known;
+
+   begin
+      if Noted /= ""
+      then
+         return Noted = "1";
+      end if;
+
+      if        Depth > 32
+        or else not is_left_to_the_Compiler (declared_Default (the_Class))
+      then
+         return False;
+      end if;
+
+      set_Attribute (doh_Node (the_Class), the_unknown_default_Mark, "0");     -- Until it is known, and for a class which is asked of again on the way.
+
+      return not_Known : constant Boolean :=        a_Base_is_not_Known
+                                            or else a_Member_is_not_Known (of_Class => the_Class)
+      do
+         set_Attribute (doh_Node (the_Class), the_unknown_default_Mark, (if not_Known then "1" else "0"));
+      end return;
+   end default_Constructor_is_not_Known;
 
 
 
@@ -11423,6 +11588,102 @@ is
 
 
 
+   procedure enter_the_Type (Self : access Item;   Name : in unbounded_String;   the_Type : in c_Type.view)
+   --
+   --  Enters a type by a name by which the core names it. Each name is entered here, as 'Names_which_resolve_to' has to know
+   --  of it.
+   --
+   is
+   begin
+      Self.swig_type_Map_of_c_type.insert (Name, the_Type);
+      Self.Names_to_ask_of        .append (Name);
+   end enter_the_Type;
+
+
+
+   function Names_which_resolve_to (Self : access Item;   Form : in String) return c_Type.name_Vector
+   --
+   --  The names by which a type has been entered, and which the core resolves to the form ('aiVector3t<(ai_real)>' and
+   --  'aiVector3f', to 'aiVector3t<(float)>'). The name of a pointer, a reference or an array ('p.', 'r.', 'a.') is not among
+   --  them, as it is named after that of its type. A name may have been given up since ('yield_the_Name').
+   --
+   --  The core is asked of each name once in a run, as its tables of typedefs are whole when the first declaration is handed
+   --  on. (Until 2026-12-20 it was asked of each again for every class: a quarter of the time of a header with some thousand
+   --  instances of Boost's MPL, whose names are thousands of characters long. Until 2026-12-21 the names were then walked
+   --  for each class, so that the time of a header with some thousands of them was as the square of their number.)
+   --
+   is
+   begin
+      for Each of Self.Names_to_ask_of
+      loop
+         if not Self.Names_asked_of.contains (Each)
+         then
+            Self.Names_asked_of.insert (Each);
+
+            if not (         Length (Each)                          > 2
+                    and then ada.Strings.unbounded.Element (Each, 2) = '.')
+            then
+               declare
+                  Resolved : constant unbounded_String
+                    := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (to_String (Each)))));
+               begin
+                  if not Self.resolved_Names.contains (Resolved)
+                  then
+                     Self.resolved_Names.insert (Resolved, c_Type.name_Vectors.empty_Vector);
+                  end if;
+
+                  Self.resolved_Names.Reference (Resolved).append (Each);
+               end;
+            end if;
+         end if;
+      end loop;
+
+      Self.Names_to_ask_of.clear;
+
+      return (if Self.resolved_Names.contains (+Form) then Self.resolved_Names.Element (+Form)
+                                                      else c_Type.name_Vectors.empty_Vector);
+   end Names_which_resolve_to;
+
+
+
+   function one_which_resolves_to (Self : access Item;   Names     : in c_Type.name_Vector;
+                                                         is_Wanted : not null access function (Name     : in unbounded_String;
+                                                                                               the_Type : in c_Type.view) return Boolean) return unbounded_String
+   --
+   --  The one of the names, by which a type is entered and which is wanted, or "" where there is none. Of several it is the
+   --  first as the map of the types has them, which depends on the names alone.
+   --
+   is
+      Found : unbounded_String;
+      Count : Natural := 0;
+   begin
+      for Each of Names
+      loop
+         if         Self.swig_type_Map_of_c_type.contains (Each)
+           and then is_Wanted (Each, Self.swig_type_Map_of_c_type.Element (Each))
+         then
+            Found := Each;
+            Count := Count + 1;
+         end if;
+      end loop;
+
+      if Count > 1
+      then
+         for Cursor in Self.swig_type_Map_of_c_type.Iterate
+         loop
+            if         Names.contains (Key (Cursor))
+              and then is_Wanted (Key (Cursor), Element (Cursor))
+            then
+               return Key (Cursor);
+            end if;
+         end loop;
+      end if;
+
+      return Found;
+   end one_which_resolves_to;
+
+
+
    procedure add_new_c_Type (Self : access Item;   new_Type : c_Type.view)
    is
       the_current_Module : constant swig_Module.swig_Module_view := Self.current_Module;
@@ -11430,7 +11691,8 @@ is
       --  A type which was made, not known, before its declaration, and which the declaration has taken over, is moved
       --  to the place of a new type, after the class which declares it, whose package must be made first.
       --
-      if the_current_Module.C.new_c_Types.contains (new_Type)
+      if         Self.added_Types.contains (c_Declarable.view (new_Type))     -- It may be one of this module, and else is of none.
+        and then the_current_Module.C.new_c_Types.contains (new_Type)
       then
          the_current_Module.C.new_c_Types.delete (the_current_Module.C.new_c_Types.find_Index (new_Type));
 
@@ -11443,6 +11705,8 @@ is
             end if;
          end;
       end if;
+
+      Self.added_Types.include (c_Declarable.view (new_Type));
 
       the_current_Module.C.new_c_Types       .append (new_Type);
       the_current_Module.C.new_c_Declarations.append (new_Type.all'Access);
@@ -11469,7 +11733,7 @@ is
    begin
       do_c_Type:
       begin
-         Self.swig_type_Map_of_c_type.insert (+the_swig_Type, the_c_Type);
+         enter_the_Type (Self, +the_swig_Type, the_c_Type);
          Self.     name_Map_of_c_type.insert (proxy_Name,     the_c_Type);
       end do_c_Type;
 
@@ -11483,7 +11747,7 @@ is
                array_swigType : constant doh_swigType := doh_swigType (to_DOH ("a." & (+the_swig_Type)));
                my_array_Type  : constant c_Type.view  := Self.name_Map_of_c_type.Element (the_c_Type.Name & "[]");
             begin
-               Self.swig_type_Map_of_c_type.insert (+array_swigType,   my_array_Type);
+               enter_the_Type (Self, +array_swigType,   my_array_Type);
                Self.     name_Map_of_c_type.insert (proxy_Name & "[]", my_array_Type);
             end;
          end if;
@@ -11492,7 +11756,7 @@ is
             pointer_swigType : constant doh_swigType := doh_SwigType (swigtype_add_Pointer (SwigType_Pointer (doh_copy (the_swig_Type))));
             my_view_Type     : constant c_Type.view  := Self.name_Map_of_c_type.Element (the_c_Type.Name & "*");
          begin
-            Self.swig_type_Map_of_c_type.insert (+pointer_swigType, my_view_Type);
+            enter_the_Type (Self, +pointer_swigType, my_view_Type);
             Self.     name_Map_of_c_type.insert (proxy_Name & "*",  my_view_Type);
 
             declare -- Register pointer to 'const'.
@@ -11500,14 +11764,14 @@ is
                  := doh_SwigType (swigtype_add_Pointer (swigtype_add_Qualifier (SwigType_Pointer (doh_copy (the_swig_Type)),
                                                                                const_String (to_Doh ("const")))));
             begin
-               Self.swig_type_Map_of_c_type.insert (+the_pointer_to_const_swigType, my_view_Type);
+               enter_the_Type (Self, +the_pointer_to_const_swigType, my_view_Type);
                Self.     name_Map_of_c_type.insert ("const " & proxy_Name & "*",    my_view_Type);
             end;
 
             declare -- Add associated reference.
                reference_swigType : constant doh_swigType := doh_SwigType (SwigType_add_reference (SwigType_Pointer (doh_copy (the_swig_Type))));
             begin
-               Self.swig_type_Map_of_c_type.insert (+reference_swigType, my_view_Type);
+               enter_the_Type (Self, +reference_swigType, my_view_Type);
                Self.     name_Map_of_c_type.insert (proxy_Name & "&",    my_view_Type);
 
                declare -- Register reference to 'const'.
@@ -11515,7 +11779,7 @@ is
                     := doh_SwigType (SwigType_add_reference (swigtype_add_Qualifier (SwigType_Pointer (doh_copy (the_swig_Type)),
                                                                                      const_String (to_Doh ("const")))));
                begin
-                  Self.swig_type_Map_of_c_type.insert (+the_reference_to_const_swigType, my_view_Type);
+                  enter_the_Type (Self, +the_reference_to_const_swigType, my_view_Type);
                   Self.     name_Map_of_c_type.insert ("const " & proxy_Name & "&",      my_view_Type);
                end;
             end;
@@ -11532,7 +11796,7 @@ is
                  := doh_SwigType (to_DOH ("a." & (+doh_Item (swigtype_add_Pointer (SwigType_Pointer (doh_copy (the_swig_Type)))))));
                my_view_array_Type         : constant c_Type.view := Self.name_Map_of_c_type.Element (the_c_Type.Name & "*[]");
             begin
-               Self.swig_type_Map_of_c_type.insert (+array_of_pointers_swigType,
+               enter_the_Type (Self, +array_of_pointers_swigType,
                                                     my_view_array_Type);
             end;
          end if;
@@ -11542,7 +11806,7 @@ is
               := doh_SwigType (swigtype_add_Pointer (swigtype_add_Pointer (SwigType_Pointer (doh_copy (the_swig_Type)))));
             my_view_view_Type           : constant c_Type.view := Self.name_Map_of_c_type.Element (the_c_Type.Name & "**");
          begin
-            Self.swig_type_Map_of_c_type.insert (+pointer_to_pointer_swigType,
+            enter_the_Type (Self, +pointer_to_pointer_swigType,
                                                  my_view_view_Type);
          end;
       end do_level_2_indirection;
@@ -11758,7 +12022,7 @@ is
          if         Self.swig_type_Map_of_c_type.contains (Prefix & Known_as)
            and then not Self.swig_type_Map_of_c_type.contains (Prefix & Also_as)
          then
-            Self.swig_type_Map_of_c_type.insert (Prefix & Also_as, Self.swig_type_Map_of_c_type.Element (Prefix & Known_as));
+            enter_the_Type (Self, Prefix & Also_as, Self.swig_type_Map_of_c_type.Element (Prefix & Known_as));
          end if;
       end loop;
    end enter_by_another_Name;
@@ -12127,7 +12391,7 @@ is
 
                Self.associate (Self.c_type_Map_of_ada_type.Element (the_char),
                                with_C => the_Unit);
-               Self.swig_type_Map_of_c_type.insert (+Mark, the_Unit);
+               enter_the_Type (Self, +Mark, the_Unit);
             end;
          end if;
 
@@ -12349,6 +12613,7 @@ is
       the_ada_subProgram.construction_Code       := the_c_Function.construction_Code;
       the_ada_subProgram.construction_Function   := the_c_Function.construction_Function;
       the_ada_subProgram.construction_Class      := the_c_Function.construction_Class;
+      the_ada_subProgram.construction_is_Asked   := the_c_Function.construction_is_Asked;
 
       return the_ada_subProgram;
 

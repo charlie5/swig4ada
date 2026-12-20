@@ -28,6 +28,7 @@ is
       Self.Reached .clear;
       Self.Made_of .clear;
       Self.Cuts    .clear;
+      Self.Callback.clear;
    end clear;
 
 
@@ -923,9 +924,14 @@ is
       end names_one;
 
    begin
+      if not Self.Callback.contains (Another)
+      then
+         Self.Callback.insert (Another,          Another.cpp_class_Type = null
+                                        and then (for some Each of Another.Types => Each.all in a_Callback_class));
+      end if;
+
       if        the_Package = Another
-        or else Another.cpp_class_Type /= null
-        or else not (for some Each of Another.Types => Each.all in a_Callback_class)
+        or else not Self.Callback.Element (Another)
       then
          return False;
       end if;

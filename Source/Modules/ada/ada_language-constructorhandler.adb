@@ -11,6 +11,14 @@ is
    for_abstract_Class : constant Boolean := Self.Shim.Name /= "";
    extend_Function    : unbounded_String;     -- The function of the wrapper which is a constructor added by '%extend'.
    is_template_Instance : Boolean := False;     -- A constructor template which '%extend' names an instance of: a constructor of the class itself.
+
+   is_the_Compilers : constant Boolean     -- The one which the core gives a class with none, or one which the class leaves to the compiler.
+     :=         Attribute (the_Node, "default_constructor") /= ""
+        or else (         Attribute (the_Node, "value") = "default"
+                 and then takes_no_Argument (the_Node));
+
+   takes_what_is_not_Shown : Boolean := False;     -- A constructor of an abstract class, of which the concrete class has no counterpart then.
+
    procedure bind_the_C_Function
    --
    --  C has no constructors, but the interface file may add one with '%extend' (as '%array_class' does).
@@ -99,9 +107,7 @@ begin
       return SWIG_OK;
    end if;
 
-   if         (        Attribute (the_Node, "default_constructor") /= ""     -- The one which the core gives a class with none,
-               or else (         Attribute (the_Node, "value") = "default"     -- or one which the class leaves to the compiler.
-                        and then takes_no_Argument (the_Node)))
+   if         is_the_Compilers
      and then default_Constructor_is_deleted (Self.getCurrentClass)
    then
       return SWIG_OK;     -- It is no constructor which can be called, and the class has none.
@@ -362,9 +368,27 @@ begin
                a_Tag : constant String  := (if Alike = 0 then "" else "char (*) [" & ada.Strings.fixed.Trim (Integer'Image (Alike + 1), ada.Strings.Left) & "]");
                Comma : constant String  := (if Alike = 0 or else the_Parameters = "" then "" else ",   ");
             begin
-               append (Self.Shim.Constructors,
-                         "  " & Self.Shim.Name & " (" & the_Parameters & Comma & a_Tag & ") : " & the_Class & " (" & construct_call_Args & ") {}" & NL);
-               append (Self.Shim.Profiles, "(" & the_Profile & ")");
+               --  One which takes what the interface does not show is bound by no spec, as its type is not known, and the
+               --  concrete class could not name that ('inner::Scope', within the namespace of the class).
+               --
+               declare
+                  Each : Node_Pointer := get_Attribute (the_Node, "parms");
+               begin
+                  while Each /= null
+                  loop
+                     takes_what_is_not_Shown :=        takes_what_is_not_Shown
+                                               or else (         names_what_is_not_Shown (SwigType_Pointer (get_Attribute (Each, "type")))
+                                                        and then leads_to_an_unknown_Type (Self.demand_c_Type_for (doh_SwigType (get_Attribute (Each, "type")))));
+                     Each                    := next_Sibling (Each);
+                  end loop;
+               end;
+
+               if not takes_what_is_not_Shown
+               then
+                  append (Self.Shim.Constructors,
+                            "  " & Self.Shim.Name & " (" & the_Parameters & Comma & a_Tag & ") : " & the_Class & " (" & construct_call_Args & ") {}" & NL);
+                  append (Self.Shim.Profiles, "(" & the_Profile & ")");
+               end if;
 
                construct_Call := +(  "extern void " & to_String (constructor_Symbol) & " (" & as_a_Type (Self, the_Class) & " * self"
                                    & (if the_Parameters = "" then "" else ",   " & the_Parameters) & ")"                   & NL
@@ -534,6 +558,8 @@ begin
                                                           and then not is_made_by_New
                                                         then +""
                                                         else Self.current_lStr);
+            the_Constructor.construction_is_Asked   :=          is_the_Compilers
+                                                       and then default_Constructor_is_not_Known (Self.getCurrentClass);
          end;
       end add_to_the_Model;
 
@@ -547,7 +573,10 @@ begin
       begin
          if for_abstract_Class
          then   -- Written once the concrete class is complete (see 'classHandler').
-            append (Self.Shim.Functions, construct_Call & NL);
+            if not takes_what_is_not_Shown
+            then
+               append (Self.Shim.Functions, construct_Call & NL);
+            end if;
 
          elsif not (    check_Attribute (the_Node, "access", "protected")
                     or  check_Attribute (the_Node, "access", "private")

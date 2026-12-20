@@ -8,6 +8,9 @@ with
      ada.Strings.unbounded,
      ada.containers.Vectors,
      ada.containers.hashed_Sets,
+     ada.containers.indefinite_hashed_Maps,
+     ada.containers.indefinite_hashed_Sets,
+     ada.Strings.Hash,
      pointer_Hash;
 
 
@@ -139,6 +142,18 @@ is
    function Variables                   (Self : access Item) return ada_variable.Vector;
    function Types                       (Self : access Item) return ada_type.Vector;
 
+   function declares_a_Type             (Self : access Item;   Name          : in String) return Boolean;
+   function declares_a_Literal          (Self : access Item;   Name          : in String;
+                                                               as_a_Constant : in Boolean := False) return Boolean;
+   function declares_a_Variable         (Self : access Item;   Name          : in String) return Boolean;
+   function Subprograms_named           (Self : access Item;   Name          : in String) return ada_Subprogram.Vector;
+   --
+   --  Whether a type of the package, a literal of one of its enumerations, or a variable of it has the name, in whatever case.
+   --  With 'as_a_Constant' a literal is sought among those alone which are constants, of an enumeration that is an integer
+   --  type; and the subprograms of the package which have it. (Until 2026-12-21 whoever asked walked all
+   --  which the package has: the time of a header with some thousands of
+   --  classes or literals was as the square of their number.)
+
    function type_name_needs_Standard_prefix (Self : access Item'class;   Name     : in String;
                                                                          the_Type : in ada_Type.view) return Boolean;
 
@@ -150,6 +165,24 @@ is
 
 
 private
+
+   package name_Sets is new ada.containers.indefinite_hashed_Sets (String, ada.Strings.Hash, "=");
+
+   package subprogram_Maps is new ada.containers.indefinite_hashed_Maps (String, ada_Subprogram.Vector, ada.Strings.Hash, "=",
+                                                                         ada_Subprogram.Vectors."=");
+   type declared_Names is
+      record
+         Types          : name_Sets.Set;     -- Each name is in lower case.
+         Literals       : name_Sets.Set;
+         Constants      : name_Sets.Set;     -- The literals of the enumerations which are integer types.
+         Variables      : name_Sets.Set;
+         Subprograms    : subprogram_Maps.Map;
+
+         Types_seen       : Natural := 0;    -- How many of the types, the variables and the subprograms of the package are among them.
+         Variables_seen   : Natural := 0;
+         Subprograms_seen : Natural := 0;
+      end record;
+
 
    type Item is tagged
       record
@@ -171,6 +204,7 @@ private
          a_Directed            : ada_Subprogram.Vector;
          a_Variables           : ada_Variable  .Vector;
          a_Types               : ada_Type      .Vector;
+         the_Names             : declared_Names;
 
          a_cpp_class_Type      : ada_Type.composite.a_record.view;   -- Convenience access to the 'c++ class' ada_Type which the package models.
       end record;
