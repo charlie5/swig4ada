@@ -165,13 +165,12 @@ is
 
 
 
-      function is_already_Declared (the_Package    : access ada_Package.item'Class;
-                                    the_subProgram : in     ada_subProgram.view) return Boolean
+      function have_one_Profile (One, Other : in ada_subProgram.view) return Boolean
       --
-      --  True where the package has a subprogram of the name of this one which Ada cannot tell from it: one of
-      --  the same parameter and result types, two types being the same where one is a subtype of the other.
-      --  C++ may tell such functions apart: 'f (bool)' and 'f (unsigned char)' are overloads there, and are one
-      --  profile here, as 'swig.bool' is a subtype of the unsigned character of C.
+      --  Whether Ada cannot tell two subprograms of one name apart: their parameters and results are of the same
+      --  types, two types being the same where one is a subtype of the other. C++ may tell such functions apart:
+      --  'f (bool)' and 'f (unsigned char)' are overloads there, and are one profile here, as 'swig.bool' is a
+      --  subtype of the unsigned character of C.
       --
       is
          use ada.Characters.handling;
@@ -185,20 +184,25 @@ is
          end Key;
 
       begin
-         for Each of the_Package.Subprograms
-         loop
-            if         to_Lower (to_String (Each.Name)) = to_Lower (to_String (the_subProgram.Name))
-              and then Each.Parameters.Length = the_subProgram.Parameters.Length
-              and then Key (Each.return_Type) = Key (the_subProgram.return_Type)
-              and then (for all Place in 1 .. Natural (Each.Parameters.Length)
-                        =>         Key (Each.Parameters.Element (Place).my_Type) = Key (the_subProgram.Parameters.Element (Place).my_Type)
-                          and then Each.Parameters.Element (Place).is_Pointer   = the_subProgram.Parameters.Element (Place).is_Pointer)
-            then
-               return True;
-            end if;
-         end loop;
+         return          One.Parameters.Length = Other.Parameters.Length
+                and then Key (One.return_Type) = Key (Other.return_Type)
+                and then (for all Place in 1 .. Natural (One.Parameters.Length)
+                          =>         Key (One.Parameters.Element (Place).my_Type) = Key (Other.Parameters.Element (Place).my_Type)
+                            and then One.Parameters.Element (Place).is_Pointer    = Other.Parameters.Element (Place).is_Pointer);
+      end have_one_Profile;
 
-         return False;
+
+
+      function is_already_Declared (the_Package    : access ada_Package.item'Class;
+                                    the_subProgram : in     ada_subProgram.view) return Boolean
+      --
+      --  True where the package has a subprogram of the name of this one which Ada cannot tell from it.
+      --
+      is
+         use ada.Characters.handling;
+      begin
+         return (for some Each of the_Package.Subprograms =>          to_Lower (to_String (Each.Name)) = to_Lower (to_String (the_subProgram.Name))
+                                                             and then have_one_Profile (Each, the_subProgram));
       end is_already_Declared;
 
 
@@ -383,6 +387,28 @@ is
 
 
 
+      function follows_one_of_its_Name (the_subProgram : in     ada_subProgram.view;
+                                        in_Package     : access ada_Package.item'Class) return Boolean
+      --
+      --  Whether the package has a function already whose name in C is that of this one but for its case, and whose
+      --  parameters and result are the same in Ada. A virtual function which follows one has a place holder, and a
+      --  function which overrides it in a class below is no primitive ('has_a_hidden_Place' of the handler, which asks
+      --  the same of the parse tree). The names in C are compared, as the first may have been given another in Ada.
+      --
+      is
+         use ada.Characters.handling;
+
+         its_Name : constant String := to_Lower (to_String (the_subProgram.c_Name));
+      begin
+         return          its_Name /= ""
+                and then not the_subProgram.is_Destructor
+                and then (for some Each of in_Package.Subprograms =>          to_Lower (to_String (Each.c_Name)) = its_Name
+                                                                     and then not Each.is_Destructor
+                                                                     and then have_one_Profile (Each, the_subProgram));
+      end follows_one_of_its_Name;
+
+
+
       procedure tell_apart_from_what_is_Inherited (the_subProgram : in ada_subProgram.view;   of_Class : in ada_Type.composite.a_record.view)
       --
       --  A function of a class which is no primitive of its type is a function of the class-wide type, and a primitive
@@ -394,6 +420,15 @@ is
       --  get () const;', where a base class has 'virtual int get ();', and a function which '%extend' adds to a
       --  class whose base has a virtual one of its name). The primitive keeps its name, by which a type of Ada that
       --  is derived from the class overrides it. A form of the function which is met after it has the same name.
+      --
+      --  So is a virtual function which C++ has beside the primitive, and which Ada would take for an override of it:
+      --  one of another case ('virtual int Pay ();' below 'virtual int pay ();'), one which differs by 'const' alone
+      --  ('virtual int get ();' below 'virtual int get () const;') or by types which Ada has as one ('put (unsigned
+      --  char)' below 'put (bool)'), as the profile of Ada says none of those. It has a place of its own in the vtable,
+      --  and so a name of its own, by which a class derived from this one overrides it. That it overrides nothing, the
+      --  model says ('is_Overriding'). (Until 2026-12-20 it was declared by its name, and so had the place of the
+      --  primitive: a call of it reached that one, and each virtual function after it was called one place early, with
+      --  nothing said.)
       --
       --  (Until 2026-12-12 the function kept its name, and neither could be called by it. Where the class overrides
       --  the primitive too, after the function, the override was left out, as Ada could not tell it from the function.)
@@ -411,12 +446,17 @@ is
          Key  : constant String := to_String (of_Class.declaration_Package.qualified_Name) & "/" & Name;
 
          function type_Key (the_Type : in ada_Type.view) return String
-         is (to_Lower (to_String (the_Type.resolved_Type.qualified_Name)));
+         is
+            its_Name : constant String := to_Lower (to_String (the_Type.resolved_Type.qualified_Name));
+         begin
+            return (if its_Name = "interfaces.c.plain_char" then "interfaces.c.unsigned_char" else its_Name);
+         end type_Key;
 
          function is_called_as (the_Primitive : in ada_subProgram.view) return Boolean
          is (         to_Lower (to_String (the_Primitive.Name)) = to_Lower (Name)
-             and then the_Primitive.c_Name                     /= ""
-             and then the_subProgram.c_Name                    /= ""
+             and then (        the_subProgram.is_Virtual
+                       or else (         the_Primitive .c_Name /= ""
+                                and then the_subProgram.c_Name /= ""))
              and then the_Primitive.Parameters.Length           = the_subProgram.Parameters.Length
              and then type_Key (the_Primitive.return_Type)      = type_Key (the_subProgram.return_Type)
              and then (for all Place in 2 .. Natural (the_Primitive.Parameters.Length)
@@ -442,10 +482,36 @@ is
          end is_called_as_an_inherited_Primitive;
 
          function is_Used (Candidate : in String) return Boolean
-         is (for some Each of of_Class.declaration_Package.Subprograms => to_Lower (to_String (Each.Name)) = to_Lower (Candidate));
+         --
+         --  Whether the class has a function of the name, or inherits a primitive of it.
+         --
+         is
+            the_Class : ada_Type.composite.a_record.view := of_Class;
+         begin
+            if (for some Each of of_Class.declaration_Package.Subprograms => to_Lower (to_String (Each.Name)) = to_Lower (Candidate))
+            then
+               return True;
+            end if;
+
+            while not the_Class.base_Classes.is_Empty
+            loop
+               the_Class := ada_Type.composite.a_record.view (the_Class.base_Classes.first_Element);
+
+               if (for some Each of the_Class.declaration_Package.Subprograms =>          Each.is_Virtual
+                                                                                 and then to_Lower (to_String (Each.Name)) = to_Lower (Candidate))
+               then
+                  return True;
+               end if;
+            end loop;
+
+            return False;
+         end is_Used;
 
       begin
-         if        the_subProgram.is_Virtual                                  -- A primitive, which overrides the one of its name.
+         if        the_subProgram.is_Overriding                               -- It takes the name of the one which it overrides.
+           or else the_subProgram.is_Destructor
+           or else (         the_subProgram.is_Virtual
+                    and then follows_one_of_its_Name (the_subProgram, of_Class.declaration_Package))     -- It is given a place holder.
            or else the_subProgram.Parameters.is_Empty
            or else the_subProgram.Parameters.first_Element.Name /= "Self"     -- A function of the class with no object.
            or else not is_called_as_an_inherited_Primitive
@@ -2519,12 +2585,19 @@ is
                                     --  declared in the class (a function 'mode' and a typedef 'Mode'). The function is prefixed.
                                     --
                                     --  So is one which has the name of the module, or of another package which the spec names
-                                    --  by, which it would hide (2026-12-05).
+                                    --  by, which it would hide (2026-12-05). And so is a virtual function which has the name
+                                    --  and the profile of a destructor ('virtual void destruct ();'), whose places it would
+                                    --  take, here or in a class which is derived from this one (2026-12-20).
                                     --
                                     if        (for some Each of the_ada_Record.declaration_Package.Types
                                                =>   ada.Characters.handling.to_Lower (to_String (Each.Name))
                                                   = ada.Characters.handling.to_Lower (to_String (the_ada_subProgram.Name)))
                                       or else the_ada_Record.declaration_Package.hides_a_Package (to_String (the_ada_subProgram.Name))
+                                      or else (         the_c_Function.is_Virtual
+                                               and then not the_c_Function.is_Destructor
+                                               and then Natural (the_ada_subProgram.Parameters.Length) = 1
+                                               and then the_ada_subProgram.is_Procedure
+                                               and then ada.Characters.handling.to_Lower (to_String (the_ada_subProgram.Name)) in "destruct" | "destruct_0")
                                     then
                                        the_ada_subProgram.Name := "the_" & the_ada_subProgram.Name;
                                     end if;
@@ -2576,6 +2649,7 @@ is
                                              for Each of the_Class.declaration_Package.Subprograms
                                              loop
                                                 if         Each.is_Virtual
+                                                  and then Each.is_Destructor     = the_ada_subProgram.is_Destructor
                                                   and then Each.c_Name            = the_ada_subProgram.c_Name
                                                   and then Each.Parameters.Length = the_ada_subProgram.Parameters.Length
                                                   and then (for all Place in 2 .. Natural (Each.Parameters.Length)
@@ -2613,6 +2687,7 @@ is
                                                 for Each of the_Class.declaration_Package.Subprograms
                                                 loop
                                                    if         Each.is_Virtual
+                                                     and then Each.is_Destructor     = the_ada_subProgram.is_Destructor
                                                      and then Each.c_Name            = the_ada_subProgram.c_Name
                                                      and then Each.Parameters.Length = the_ada_subProgram.Parameters.Length
                                                    then
@@ -2653,7 +2728,10 @@ is
                                     tell_apart_from_what_is_Inherited (the_ada_subProgram, of_Class => the_ada_Record);
 
                                     if         is_Overridable
-                                      and then is_already_Declared (the_ada_Record.declaration_Package, the_ada_subProgram)
+                                      and then (        is_already_Declared (the_ada_Record.declaration_Package, the_ada_subProgram)
+                                                or else (         the_c_Function.is_Virtual
+                                                         and then not the_c_Function.is_Overriding
+                                                         and then follows_one_of_its_Name (the_ada_subProgram, the_ada_Record.declaration_Package)))
                                     then
                                        if         the_c_Function.is_Virtual
                                          and then not the_c_Function.is_Overriding
@@ -2866,10 +2944,38 @@ is
                            for Each of the_c_Type.nameSpace.director_Functions
                            loop
                               declare
+                                 use ada.Characters.handling;
+
                                  the_ada_subProgram : constant ada_subProgram.view := Self.to_ada_subProgram (Each);
+                                 the_Package        : constant access ada_Package.item'Class := the_ada_Record.declaration_Package;
+
+                                 function is_Taken return Boolean
+                                 --
+                                 --  Whether the director has a function of the name already which Ada cannot tell from this one.
+                                 --
+                                 is
+                                    function is_Same (Other : in ada_subProgram.view) return Boolean
+                                    is (         to_Lower (to_String (Other.Name)) = to_Lower (to_String (the_ada_subProgram.Name))
+                                        and then have_one_Profile (Other, the_ada_subProgram));
+                                 begin
+                                    return        (for some Other of the_Package.Subprograms          => Other.director_Symbol /= "" and then is_Same (Other))
+                                           or else (for some Other of the_Package.director_Subprograms => is_Same (Other));
+                                 end is_Taken;
+
                               begin
                                  the_ada_subProgram.Parameters := Self.to_ada_Parameters (Each.Parameters);
-                                 the_ada_Record.declaration_Package.add_director_Subprogram (the_ada_subProgram);
+
+                                 --  The class may have a function of its own beside one which it inherits, which Ada cannot tell
+                                 --  from it ('virtual Val make ();' below 'virtual Val make () const;'). Each is declared by the
+                                 --  director, so the inherited one is prefixed. (Until 2026-12-20 it was not, and the spec of
+                                 --  the director did not compile.)
+                                 --
+                                 while is_Taken
+                                 loop
+                                    the_ada_subProgram.Name := "the_" & the_ada_subProgram.Name;
+                                 end loop;
+
+                                 the_Package.add_director_Subprogram (the_ada_subProgram);
                               end;
                            end loop;
                         end add_director_Functions;

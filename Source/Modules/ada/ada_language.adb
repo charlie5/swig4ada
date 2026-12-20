@@ -3117,11 +3117,11 @@ is
 
 
 
-   function virtual_in_a_Base (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer
+   function virtual_in_the_Class (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer
+   --
+   --  The virtual function of the name and the parameters of the given one which the class itself declares, or null.
+   --
    is
-      use type DOH_Pointer;
-      use type C.int;
-
       function plain (Name : in String) return String
       is
          Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
@@ -3136,9 +3136,34 @@ is
                  else +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Member, "decl")))));
       end resolved;
 
-      its_Name : constant String      := plain (Attribute (the_Function, "name"));     -- The name of a member which has been dealt with is qualified.
-      its_Decl : constant String      := resolved (the_Function);                      -- A parameter may be named by a typedef in one of the two.
-      Bases    : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
+      its_Name   : constant String       := plain (Attribute (the_Function, "name"));     -- The name of a member which has been dealt with is qualified.
+      its_Decl   : constant String       := resolved (the_Function);                      -- A parameter may be named by a typedef in one of the two.
+      the_Member :          Node_Pointer := first_Child (the_Class);
+   begin
+      while the_Member /= null
+      loop
+         if         Attribute (the_Member, "nodeType") = "cdecl"
+           and then plain (Attribute (the_Member, "name")) = its_Name
+           and then resolved (the_Member)                  = its_Decl
+           and then is_declared_Virtual (the_Member)
+         then
+            return the_Member;
+         end if;
+
+         the_Member := next_Sibling (the_Member);
+      end loop;
+
+      return null;
+   end virtual_in_the_Class;
+
+
+
+   function virtual_in_a_Base (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer
+   is
+      use type DOH_Pointer;
+      use type C.int;
+
+      Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
    begin
       if Bases = null
       then
@@ -3148,30 +3173,18 @@ is
       for Each in 0 .. DohLen (Bases) - 1
       loop
          declare
-            the_Base   : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
-            the_Member :          Node_Pointer := first_Child (the_Base);
+            the_Base : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
+            Found    :          Node_Pointer := virtual_in_the_Class (the_Function, the_Base);
          begin
-            while the_Member /= null
-            loop
-               if         Attribute (the_Member, "nodeType") = "cdecl"
-                 and then plain (Attribute (the_Member, "name")) = its_Name
-                 and then resolved (the_Member)                  = its_Decl
-                 and then is_declared_Virtual (the_Member)
-               then
-                  return the_Member;
-               end if;
+            if Found = null
+            then
+               Found := virtual_in_a_Base (the_Function, the_Base);
+            end if;
 
-               the_Member := next_Sibling (the_Member);
-            end loop;
-
-            declare
-               Above : constant Node_Pointer := virtual_in_a_Base (the_Function, the_Base);
-            begin
-               if Above /= null
-               then
-                  return Above;
-               end if;
-            end;
+            if Found /= null
+            then
+               return Found;
+            end if;
          end;
       end loop;
 
@@ -3237,8 +3250,9 @@ is
       is
       begin
          if        overriding_Value = null
-           or else Self.current_c_Class.base_Classes.is_Empty     -- Such as a smart pointer, which is given the functions of the class it points to.
-         then
+           or else Self.current_c_Class.base_Classes.is_Empty
+           or else C."/=" (Self.is_smart_Pointer, 0)              -- Which is given the functions of the class it points to, and overrides none by them. (Until
+         then                                                     -- 2026-12-20 one with a base class had none of those which override: each was left out.)
             return False;
          end if;
 
@@ -3392,15 +3406,45 @@ is
       function overrides_in_the_Parents return Boolean
       --
       --  True where a class which the Ada type is derived from has a virtual function of the name and the
-      --  parameters of this one, whether or not the core says that this one overrides.
+      --  parameters of this one, whether or not the core says that this one overrides: the core does not say so of
+      --  one which is not public, and names one function alone, which may be of another base that has it too.
       --
       is
-         Overridden : constant Node_Pointer := virtual_in_a_Base (Self.getCurrentClass);
+         function is_below (the_Class : in Node_Pointer) return Boolean
+         is
+            use type DOH_Pointer;
+            use type C.int;
+
+            Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
+         begin
+            if Bases = null
+            then
+               return False;
+            end if;
+
+            for Each in 0 .. DohLen (Bases) - 1
+            loop
+               declare
+                  the_Base : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
+                  Owner    : constant String       := Attribute (the_Base, "sym:name");
+                  Found    : constant Node_Pointer := virtual_in_the_Class (the_Node, the_Base);
+               begin
+                  if        (         Found /= null
+                             and then Attribute (Found, "feature:extend") = ""
+                             and then (        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
+                                       or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False)))     -- Not known by this name.
+                    or else is_below (the_Base)
+                  then
+                     return True;
+                  end if;
+               end;
+            end loop;
+
+            return False;
+         end is_below;
+
       begin
-         return          Overridden /= null
-                and then owner_is_among_Bases (Self.current_c_Class,
-                                               Attribute (parent_Node (Overridden), "sym:name"),
-                                               parents_only => True);
+         return is_below (Self.getCurrentClass);
       end overrides_in_the_Parents;
 
       function is_an_Assignment return Boolean
@@ -3625,12 +3669,14 @@ is
                                                   +Attribute (the_Node, "sym:name"),
                                                   Self.namespace_of_a_Member,
                                                   is_Destructor => False,
-                                                  is_Overriding =>          is_Overriding
+                                                  is_Overriding =>          (        (         is_Overriding
+                                                                                      and then Attribute (overriding_Value, "feature:extend") = "")     -- A function which '%extend' adds is no member, and
+                                                                             or else (         is_one_of_its_Virtuals
+                                                                                      and then overrides_in_the_Parents))
                                                                    and then get_Attribute (the_Node, "defaultargs") = null     -- Only the form of all its arguments is virtual.
                                                                    and then not Self.following_a_using_Declaration             -- Nor is a function which a 'using' declaration names.
                                                                    and then not through_its_Wrapper                            -- Nor one which Ada cannot call through the vtable.
-                                                                   and then Attribute (the_Node, "feature:extend") = ""        -- A function which '%extend' adds is no member, and
-                                                                   and then Attribute (overriding_Value, "feature:extend") = "");     -- neither overrides nor is overridden.
+                                                                   and then Attribute (the_Node, "feature:extend") = "");      -- neither overrides nor is overridden.
 
          if         c_Function."/=" (the_new_Function, null)
            and then is_declared_Virtual (the_Node)
