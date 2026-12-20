@@ -11618,7 +11618,7 @@ is
    --  returns the typedef was bound with an address where C passes a number, and the wrapper function of one which
    --  takes a list of arguments, which is an array on some machines, did not compile.)
    --
-   is (Name in   "__builtin_va_list"
+   is (Name in   "__builtin_va_list" | "__gnuc_va_list"
                | "__int128"   | "unsigned __int128" | "__int128_t" | "__uint128_t"
                | "_Float16"   | "_Float128"  | "_Float128x"
                | "__float128" | "__float80"  | "__ibm128"  | "__fp16"    | "__bf16"
