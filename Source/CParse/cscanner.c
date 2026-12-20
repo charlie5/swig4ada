@@ -1614,6 +1614,8 @@ int yylex(void) {
   static int closed_after = 0;         /* That of the '(' of the last ')'. */
   static int closes_a_type = 0;        /* Whether that ')' may end the type of a cast, as its '(' calls nothing. */
   static int of_a_decltype = 0;        /* Its level, while its brackets are read, or are passed over. */
+  static unsigned handed_on = 0;       /* How many tokens have been. */
+  unsigned handed_before = handed_on;
   int before = swig4ada_last_token;
   int token;
   if (next_token == END_OF_BRACES || next_token == BRACES_AND_MORE)     /* Of no text: it tells the parser alone, and nothing is noted of it. */
@@ -1622,6 +1624,8 @@ int yylex(void) {
       || before == BEGINFILE || before == ENDOFFILE)
     Scanner_storage_class_first(scan);
   token = yylex_of_upstream();
+  if (handed_on != handed_before)     /* A word was passed over, and the token after it has been through here ('__attribute__ ((x)) T (&f ()) [3];'). */
+    return token;
   if (token == LPAREN
       && swig4ada_declares_a_name(before, of_a_decltype && before != DECLTYPE && Scanner_bracket_level(scan) / 10000 == of_a_decltype)) {
     level_passed_over = Scanner_bracket_level(scan);
@@ -1725,6 +1729,7 @@ int yylex(void) {
   if (after_parameters)
     swig4ada_after_a_type = 0;
   before_that = before;
+  handed_on++;
   swig4ada_last_token = token;
   /* 'register' is told of where it is of a declaration, and not of a parameter. 'using' is told of as 'typedef'
      is: an alias is a typedef, and an attribute of one states its alignment. */
