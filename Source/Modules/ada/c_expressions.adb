@@ -1900,7 +1900,7 @@ is
             then
                return Size_of;
 
-            elsif the_Name in "alignof" | "_Alignof"
+            elsif the_Name in "alignof" | "_Alignof" | "__alignof__" | "__alignof"     -- The last two are of GNU C.
             then
                return Alignment_of;
 
@@ -2043,7 +2043,7 @@ is
             if        the_Name = ""
               or else not (is_name_Start (the_Name (the_Name'First)) or else the_Name (the_Name'First) = ':')
               or else not (for all Each of the_Name => is_name_Character (Each) or else Each in ' ' | ':')
-              or else the_Name in "true" | "false" | "sizeof" | "alignof" | "_Alignof"
+              or else the_Name in "true" | "false" | "sizeof" | "alignof" | "_Alignof" | "__alignof__" | "__alignof"
               or else is_Known (the_Name)
             then
                return False;
