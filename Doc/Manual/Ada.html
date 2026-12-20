@@ -288,6 +288,14 @@ wrapper file is compiled.</td>
 </tr>
 
 <tr>
+<td>-compiler-macros</td>
+<td>Define the macros by which GCC tells what it is (<tt>__GNUC__</tt>,
+<tt>__GNUC_MINOR__</tt>, and in C++ <tt>__EXCEPTIONS</tt>, <tt>__GXX_RTTI</tt> and
+<tt>_GNU_SOURCE</tt>), and those of <tt>-platform-macros</tt>, each as the compiler which built
+SWIG has it. By default none is defined.</td>
+</tr>
+
+<tr>
 <td>-platform-macros</td>
 <td>Define the macros by which GCC tells the data of the platform
 (<tt>__SIZEOF_LONG__</tt>, <tt>__LP64__</tt>, <tt>__BYTE_ORDER__</tt>,
@@ -322,10 +330,25 @@ character has a sign, the model of the numbers (<tt>__LP64__</tt>), the order of
 <tt>__unix__</tt>, <tt>__APPLE__</tt>, <tt>_WIN32</tt>), and whether the implementation is
 a hosted one (<tt>__STDC_HOSTED__</tt>, by which the compiler's own
 <tt>&lt;stdint.h&gt;</tt> reads that of the C library).
-The macros of the compiler itself are not defined (<tt>__GNUC__</tt>), as a header which
-is told that GCC compiles it takes to extensions which SWIG does not read; an interface
-file which needs one defines it.
-A macro which <tt>-D</tt> defines is left as it was given.
+</p>
+
+<p>
+A header may also ask which compiler it has (<tt>#ifdef __GNUC__</tt>), and pack a structure
+or choose the name of a function for GCC alone.
+With <tt>-compiler-macros</tt> the module says that GCC compiles it, as GCC compiles the
+wrapper file: it defines <tt>__GNUC__</tt> and the rest of the version, in C++ also the
+macros by which GCC says that it has exceptions and the types of objects, and
+<tt>_GNU_SOURCE</tt>, which G++ always defines, and with them all of
+<tt>-platform-macros</tt>, for which such a header goes on to ask.
+Use it where the wrapper file of a header does not compile, or fails its checks of layout, and
+the header asks for <tt>__GNUC__</tt>, above all with <tt>-includeall</tt>.
+The macros of the language's features (<tt>__cpp_aligned_new</tt>) are not defined, nor is
+<tt>__STRICT_ANSI__</tt>, which GCC has where the wrapper file is compiled with
+<tt>-std=c++17</tt> and not with <tt>-std=gnu++17</tt>: <tt>-D</tt> defines either.
+</p>
+
+<p>
+Of both options, a macro which <tt>-D</tt> defines is left as it was given.
 One which a header then defines itself is that header's, with no warning: the C library's
 <tt>&lt;limits.h&gt;</tt> and <tt>&lt;stdint.h&gt;</tt>, where they are read, define their
 limits in other words than the compiler's.
