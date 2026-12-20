@@ -88,6 +88,14 @@ inline decltype (a_number, ratio (1))      by_comma     ()   { return ratio (3);
 inline decltype (ns::alias {3}.q)          by_alias     ()   { return 33; }
 
 
+/* An attribute ahead of a template function whose name stands in brackets: the type after it was noted twice, and the function was
+   read as a variable with a value ('get_c_array' of Boost's 'array', for GCC). */
+
+template <class T> __attribute__ ((unused)) T (&the_three (T (&a) [3])) [3]             { return a; }
+template <class T> __attribute__ ((unused)) inline T (*where_the_three (T (&a) [3])) [3]  { return &a; }
+inline int after_the_three ()                                                           { int a [3] = {4, 5, 6};   return the_three (a) [2] + (*where_the_three (a)) [0]; }
+
+
 /* The sizes of calls and of other operands, each against that of the compiler. */
 
 #define SIZE_OF_CALL   sizeof (ratio (2))

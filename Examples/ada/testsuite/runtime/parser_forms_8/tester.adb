@@ -85,5 +85,7 @@ begin
    end Sizes;
 
 
+   check (after_the_three = 10,                           "what follows an attribute ahead of a template function whose name is in brackets is bound");
+
    Checks.finish;
 end Tester;

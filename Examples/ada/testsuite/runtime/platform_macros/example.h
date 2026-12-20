@@ -139,8 +139,8 @@ inline own_size   sized    (own_size s)      { return s + sizeof (own_size); }
 inline own_int64  widened  (own_uint16 n)    { return own_int64 (n) << 40; }
 
 
-/* The macros of the compiler itself are not defined: a header which is told that GCC compiles it takes to extensions
-   which the parser does not read. */
+/* The macros of the compiler itself are not defined by this option: a header which is told that GCC compiles it takes to
+   extensions, of which the parser does not read every one. They have an option of their own ('compiler_macros'). */
 
 #ifdef __GNUC__
 #define COMPILER_IS_TOLD    1

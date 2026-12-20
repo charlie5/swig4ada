@@ -1257,6 +1257,11 @@ typedef __builtin_va_list own_list;
 typedef __int128          broad_t;
 
 static int     sum_own     (int count, own_list list)   { return sum_list (count, list); }
+
+/* So is one of the name which the compiler's <stdarg.h> gives it, where that header is not shown, as <stdio.h> has it for GCC. */
+typedef __gnuc_va_list    their_list;
+static int     sum_theirs  (int count, their_list list)      { return sum_list (count, list); }
+static int     sum_gnuc    (int count, __gnuc_va_list list)  { return sum_list (count, list); }
 static int     sum_by_own  (int count, ...)             { own_list list;   int sum;   va_start (list, count);   sum = sum_own (count, list);   va_end (list);   return sum; }
 static broad_t broad_twice (broad_t value)              { return value + value; }
 static int     broad_low   (int value)                  { return (int) broad_twice (value); }

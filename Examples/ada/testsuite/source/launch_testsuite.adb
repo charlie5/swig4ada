@@ -2497,6 +2497,11 @@ begin
       run ("standard_numbers");             -- The numbers of the C library which C++ names in 'std', and those of the size of an address, each taken and returned by value.
       run ("platform_macros",               -- A header which lays out its types by the macros of the platform, which the tool defines where it is asked to.
            Options => "-platform-macros -D__FLOAT_WORD_ORDER__=77");
+      run ("compiler_macros",               -- A header which asks whether GCC compiles it, which the tool says where it is asked to.
+           Options => "-compiler-macros -D__GNUC_PATCHLEVEL__=77");
+      run ("compiler_macros_c",             -- The same in C, where what GCC defines for C++ alone is not told of.
+           use_CPP => False,
+           Options => "-compiler-macros");
       run ("include_next",                  -- Headers of one name in three folders, each of which includes the next of its name ('#include_next', of GNU C).
            use_CPP     => False,
            Options     => "-includeall -I../../runtime/include_next/first -I../../runtime/include_next/second -I../../runtime/include_next/third",
