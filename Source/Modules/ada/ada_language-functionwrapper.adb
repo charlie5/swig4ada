@@ -95,7 +95,41 @@ begin
          return null;
       end class_of;
 
+
+      function is_declared_with_its_Parameters return Boolean
+      --
+      --  Whether a declaration of C which says nothing of its parameters ('void sample () __attribute__ ((weak));') is one
+      --  of a function which another declares with them ('void sample (char *name);'): C has one function, and that is bound
+      --  by the other. (Until 2026-12-20 each was bound, as a form of its own, and the wrapper of this one did not compile:
+      --  'too few arguments to function'. Found by the libcollector of binutils.)
+      --
+      is
+         Other : Node_Pointer := (if Self.in_cpp_Mode or else get_Attribute (the_Node, "parms") /= null then null
+                                  else get_Attribute (the_Node, "sym:overloaded"));
+      begin
+         while Other /= null
+         loop
+            if         Other /= the_Node
+              and then Attribute (Other, "nodeType") = "cdecl"
+              and then get_Attribute (Other, "parms") /= null
+            then
+               return True;
+            end if;
+
+            Other := get_Attribute (Other, "sym:nextSibling");
+         end loop;
+
+         return False;
+      end is_declared_with_its_Parameters;
+
    begin
+      if is_declared_with_its_Parameters
+      then
+         dlog (+"'" & sym_Name & "' is declared with its parameters elsewhere.");
+         unindent_Log;
+         return SWIG_OK;
+      end if;
+
       if the_Reason /= ""
       then   -- No object of the caller can be given to the function, so it has no wrapper, which would not compile. (A
              -- member of a class is left out by its handler, which holds its place: what comes here is no member.)
