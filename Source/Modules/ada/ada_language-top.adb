@@ -732,6 +732,9 @@ is
    --  'typedef struct { ... } *_XPrivDisplay;', of Xlib. It is the second name of no tag. (It ended the run, until the second
    --  list of the GUI's faults, of 2026-12-19.)
    --
+   --  The tag of each enumeration which a structure declares is noted too ('nested_enum_Tags'), for a typedef which names it
+   --  ahead of that structure: the core has the tag within the structure, as C++ has it, so it does not find it for the typedef.
+   --
    is
       Tags     : String_Vectors.Vector;     -- Each class and enumeration which has a tag, less the structure which declares it.
       Typedefs : String_Vectors.Vector;     -- Each typedef which is no second name of the tag that has its name.
@@ -762,6 +765,14 @@ is
                   if Attribute (the_Child, "unnamed") = ""
                   then   Tags    .append (Name);
                   else   Untagged.append (Name);
+                  end if;
+
+                  if         Kind = "enum"
+                    and then Attribute (the_Child, "unnamed")        = ""
+                    and then Attribute (the_Child, "feature:ignore") = ""
+                    and then Attribute (Parent,    "nodeType")       = "class"
+                  then
+                     Self.nested_enum_Tags.include (+Name);
                   end if;
 
                elsif          Kind = "cdecl"

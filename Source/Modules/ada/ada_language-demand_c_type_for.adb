@@ -5,7 +5,7 @@ function demand_c_Type_for (Self : access Item;   swig_Type          : in doh_sw
                                                   written_in_a_Class : in Boolean := False) return c_Type.view
 --
 --  The type of the C model which a type of the core names. It is the one which is entered by that name, where there
---  is one. Otherwise the type may be known by another name, of which there are fourteen kinds, each a step below, tried in
+--  is one. Otherwise the type may be known by another name, of which there are fifteen kinds, each a step below, tried in
 --  the order in which they are declared: the first which knows the type gives it, and some then enter it by this name
 --  too, for whatever seeks it so later. Where none does, the type is made: as a class which is declared and not
 --  defined, where the interface names it by the keyword of a class ('declared_by_its_Keyword'), and otherwise as one
@@ -129,6 +129,63 @@ is
 
       return Self.demand_c_Type_for (doh_swigType (to_Doh (Plain)), written_in_a_Class);
    end less_the_outermost_Scope;
+
+
+
+   function less_the_Scope_of_its_Structure return c_Type.view
+   --
+   --  In C a structure is no scope, and the core has an enumeration which one declares within it all the same, as C++ does
+   --  ('enum outer::shared'): it is sought, and made where it is not known yet, by its tag alone. What names it ahead of its
+   --  declaration, and what names it after that, so come to one type. (Until 2026-12-20 one which a union with no name of the
+   --  structure declares was made by its scope, as the union is bound ahead of it, and was not known by its tag: each function
+   --  which names it was left out.)
+   --
+   is
+      use type ada.Strings.maps.Character_Set;
+
+      is_in_Names : constant ada.Strings.maps.Character_Set := ada.Strings.maps.constants.Alphanumeric_Set or ada.Strings.maps.to_Set ("_$:");
+      Result      :          unbounded_String;
+      Each        :          Positive := the_Name'First;
+      Last        :          Natural;
+      Mark        :          Natural;
+   begin
+      if Self.in_cpp_Mode
+      then
+         return null;
+      end if;
+
+      while Each <= the_Name'Last
+      loop
+         Last := Each;
+
+         if ada.Strings.maps.is_In (the_Name (Each), is_in_Names)
+         then
+            while          Last < the_Name'Last
+                  and then ada.Strings.maps.is_In (the_Name (Last + 1), is_in_Names)
+            loop
+               Last := Last + 1;
+            end loop;
+
+            Mark := ada.Strings.fixed.Index (the_Name (Each .. Last), "::", Going => ada.Strings.Backward);
+
+            if         Mark /= 0
+              and then Self.nested_enum_Tags.contains (+the_Name (Mark + 2 .. Last))
+            then
+               Each := Mark + 2;
+            end if;
+         end if;
+
+         append (Result, the_Name (Each .. Last));
+         Each := Last + 1;
+      end loop;
+
+      if Result = the_Name
+      then
+         return null;
+      end if;
+
+      return Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (Result))), written_in_a_Class);
+   end less_the_Scope_of_its_Structure;
 
 
 
@@ -625,6 +682,8 @@ is
      := [the_standard_String     'Access,
          in_another_template_Form'Access,
          less_the_outermost_Scope'Access,
+         less_the_Scope_of_its_Structure
+                                 'Access,
          of_the_C_Library        'Access,
          of_UTF_8                'Access,
          to_a_standard_Array     'Access,

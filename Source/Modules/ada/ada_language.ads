@@ -376,6 +376,10 @@ private
          --
          hidden_Tags          : keyword_Maps.Map;
 
+         --  The tags of the enumerations which the structures of C declare: see 'note_the_Tags_which_keep_their_Keyword'.
+         --
+         nested_enum_Tags     : namespace_Sets.Set;
+
          --  The classes which a keyword alone has declared so far: none of them by a declaration of its own ('struct
          --  node;') or by a typedef of it, each of which takes its class out of these. See 'prune_unknown_C_Types'.
          --

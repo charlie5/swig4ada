@@ -24,7 +24,7 @@ with
      ada.Containers.Vectors,
      ada.Characters.handling,
      ada.Strings.fixed,
-     ada.Strings.Maps,
+     ada.Strings.Maps.Constants,
      ada.Text_IO,
      ada.Exceptions,
 
@@ -2583,11 +2583,17 @@ is
             use type c_Type.a_c_type_Kind;
 
             function plain_Key return unbounded_String
+            --
+            --  In C it is the name alone, as 'demand_c_Type_for' has it: the structure which declares one is no scope.
+            --
             is
                the_Key : doh_Item := doh_Copy (doh_Item (the_doh_swig_Type));
             begin
                swigg.Utility.strip_all_qualifiers (the_Key);
-               return +the_Key;
+
+               return (if         not Self.in_cpp_Mode
+                         and then ada.Strings.fixed.Index (String'(+the_Key), "::") /= 0 then the_Name
+                                                                                         else +the_Key);
             end plain_Key;
 
             Key : constant unbounded_String := plain_Key;
@@ -2635,6 +2641,19 @@ is
                      end if;
                   end loop;
                end;
+
+               --  One of C which a structure declares is known by the name which the core gives it too, so that 'register'
+               --  makes no second array of it, or pointer to it.
+               --
+               if not Self.in_cpp_Mode
+               then
+                  declare
+                     in_its_Structure : doh_Item := doh_Copy (doh_Item (the_doh_swig_Type));
+                  begin
+                     swigg.Utility.strip_all_qualifiers (in_its_Structure);
+                     enter_by_another_Name (Self, Known_as => to_String (Key),   Also_as => +in_its_Structure);
+                  end;
+               end if;
             else
                new_c_Enum := c_type.new_Enum (Namespace => Self.current_c_Namespace,
                                               Name      => the_Name);

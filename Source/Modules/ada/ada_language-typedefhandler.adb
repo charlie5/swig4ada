@@ -168,6 +168,11 @@ is
    --
    --  One which is never defined, or which the interface has ignored, is as it was.
    --
+   --  In C a structure is no scope, so one which a structure declares after the typedef is named by it too ('typedef enum
+   --  shade shade_t;  struct lamp { enum shade { DARK, LIGHT } now; };'). The core has it within the structure, so it is
+   --  sought among those which 'top' has noted. (Until 2026-12-20 such a typedef was a structure which is declared and not
+   --  defined: a function which took or returned one by value passed an address for it, with nothing said.)
+   --
    is
       use type C.int;
 
@@ -193,11 +198,18 @@ is
       declare
          Name  : constant String  := +the_Base;
          Space : constant Natural := ada.Strings.fixed.Index (Name, " ");     -- After the keyword of a tag which keeps it.
+         Tag   : constant String  := Name ((if Space = 0 then Name'First else Space + 1) .. Name'Last);
       begin
          if         Name /= ""
            and then (Space = 0 or else Name (Name'First .. Space - 1) = "enum")
          then
-            Found := Swig_symbol_clookup (const_String (to_Doh (Name ((if Space = 0 then Name'First else Space + 1) .. Name'Last))),
+            if         ada.Strings.fixed.Index (Attribute (the_Node, "type"), "enum ") /= 0     -- A name alone is no tag of C.
+              and then Self.nested_enum_Tags.contains (+Tag)
+            then
+               return True;
+            end if;
+
+            Found := Swig_symbol_clookup (const_String (to_Doh (Tag)),
                                           Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")));
          end if;
       end;
