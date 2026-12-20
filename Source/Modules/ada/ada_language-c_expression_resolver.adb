@@ -83,6 +83,18 @@ is
    end plain_Name;
 
 
+   function sought_from (Self : access Item) return Node_Pointer
+   --
+   --  The declaration in whose scope a name is sought: the one which is now being bound, or a member of a class with no
+   --  name, which is bound ahead of its outer class and belongs to no module by itself.
+   --
+   is
+      use type swig_Core.Pointers.Node_Pointer;
+   begin
+      return (if Self.seeking_Node /= null then Self.seeking_Node else Self.current_c_Node);
+   end sought_from;
+
+
    function seeking_Scope (Self : access Item) return Symtab_Pointer
    --
    --  The symbols of the scope from which a name of the declaration which is now being bound is sought.
@@ -91,7 +103,7 @@ is
       use type swig_Core.Pointers.Node_Pointer,
                swig_Core.Pointers.Symtab_Pointer;
 
-      Within : constant Symtab_Pointer := (if Self.current_c_Node = null then null else Symbols_about (Self.current_c_Node));
+      Within : constant Symtab_Pointer := (if sought_from (Self) = null then null else Symbols_about (sought_from (Self)));
    begin
       return (if Within = null then Swig_symbol_global_scope else Within);
    end seeking_Scope;
@@ -108,7 +120,7 @@ is
    is
       use type swig_Core.Pointers.Node_Pointer;
    begin
-      return (if Self.current_c_Node = null then "" else Scope_of (Self.current_c_Node));
+      return (if sought_from (Self) = null then "" else Scope_of (sought_from (Self)));
    end current_Scope;
 
 
@@ -486,6 +498,9 @@ is
       --  A type which is written with its keyword ('sizeof (enum shade)') is sought by its name. (Until 2026-12-18
       --  it was sought with the keyword, and was not found.)
       --
+      --  That of a type of the standard library which the tool is not shown is known where a member of it would keep its
+      --  storage ('sizeof (std::error_code)', the length of a member of Boost's 'error_code'; 2026-12-20).
+      --
       is
          Named    : constant String  := less_its_Keyword (type_Name);
          the_Size : constant Natural := Bytes_of (Type_named (Named));
@@ -496,6 +511,11 @@ is
          then
             stood_In := True;
             return 1;
+
+         elsif      the_Size = 0
+           and then Self.in_cpp_Mode
+         then
+            return Bytes_of_the_standard_Library (SwigType_Pointer (to_Doh (Named)), seeking_Scope (Self));
          end if;
 
          return the_Size;

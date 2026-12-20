@@ -35,6 +35,8 @@ is
    type a_kept_Storage is (Not_kept,
                            a_Container,     -- A container of the standard library, whose size does not depend on what it holds.
                            a_Function,      -- A 'std::function', whose size does not depend on what it calls.
+                           a_Value,         -- A small value of the standard library which is copied as it is ('std::error_code').
+                           an_Atomic,       -- An atomic number, which takes what the number does ('std::atomic<int>', 'std::atomic_bool').
                            a_Pointer);      -- A pointer or a reference, to whatever it may be.
 
    type Item is new c_Declarable.Item with
@@ -63,7 +65,8 @@ is
          smart_Words       : Natural := 0;        -- The addresses of a member which is a smart pointer of the standard library
                                                   -- through a typedef ('using shared_memory_holder = std::shared_ptr<...>').
          kept_as           : a_kept_Storage := Not_kept;     -- What a member is whose size is known where its type may not be,
-         kept_Words        : Natural        := 0;            -- and the addresses which it takes ('std::vector<Elem> elem_;' takes three).
+         kept_Words        : Natural        := 0;            -- and the addresses which it takes ('std::vector<Elem> elem_;' takes three), or
+                                                             -- the bytes where it is atomic.
 
          is_Static        : Boolean := False;
          is_class_Pointer : Boolean := False;

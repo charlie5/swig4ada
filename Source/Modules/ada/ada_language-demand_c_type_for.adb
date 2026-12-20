@@ -302,13 +302,15 @@ is
    --  A pointer or reference to, or an array of, a type which is not known yet (a class which is used ahead
    --  of its declaration): the type itself is made, not known, with its pointer and array types, so that
    --  they are those of the class once it is declared. Without this the pointer alone was made, and stayed
-   --  unknown when the class came.
+   --  unknown when the class came. (Until 2026-12-20 an array of pointers was passed over: 'struct __locale_data
+   --  *__locales [13];' of the C library's 'locale_t', where nothing has named the structure before, was left out
+   --  in C++, so that C++ alone made its class.)
    --
    is
       First : Natural := the_Name'First;
    begin
       loop
-         if    First + 1 <= the_Name'Last and then the_Name (First .. First + 1) in "p." | "r." | "z."
+         if    First + 1 <= the_Name'Last and then the_Name (First .. First + 1) in "a." | "p." | "r." | "z."
          then
             First := First + 2;
 

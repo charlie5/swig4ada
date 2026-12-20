@@ -209,6 +209,10 @@ is
    is
       the_Member  : constant c_Variable.view := c_Variable.view (of_Class.Components (Index));
       the_Address : constant c_Type.view     := Self.name_Map_of_c_type.Element (+"void*");
+
+      use type c_Variable.a_kept_Storage;
+
+      is_an_Atomic : Boolean;
    begin
       if the_Member.member_Name /= ""     -- A public member, which a program may have used.
       then
@@ -235,10 +239,32 @@ is
          of_Class.layout_is_not_Followed;
       end if;
 
-      the_Member.my_Type     := the_Address;
+      is_an_Atomic           := the_Member.kept_as = c_Variable.an_Atomic;
+      the_Member.my_Type     := (if not is_an_Atomic then the_Address
+                                 else Self.name_Map_of_c_type.Element (+(case the_Member.kept_Words
+                                                                         is
+                                                                            when 1      => "unsigned char",
+                                                                            when 2      => "unsigned short",
+                                                                            when 4      => "unsigned int",
+                                                                            when others => "unsigned long")));
       the_Member.smart_Words := 0;     -- Which is done once: the prune step may pass over the classes again.
       the_Member.kept_as     := c_Variable.Not_kept;
       the_Member.kept_Words  := 0;
+
+      if is_an_Atomic
+      then
+         return;
+
+      elsif      Words > 1
+        and then of_Class.is_Union
+      then
+         --  The members of a union lie over each other, so its storage is one member, an array. (Until 2026-12-20 it was
+         --  as many members as it has addresses, as that of any other class is, and the union was of the size of one.)
+         --
+         the_Member.my_Type := Self.fetch_c_Type (+"void*[]");
+         the_Member.array_Bounds.append (Words - 1);
+         return;
+      end if;
 
       for Each in 2 .. Words
       loop
@@ -288,7 +314,9 @@ is
           when c_Variable.a_Container => "a container of the standard library of",
           when c_Variable.a_Function  => "a 'std::function' of",
           when c_Variable.a_Pointer   => "a pointer to",
-          when c_Variable.Not_kept    => "of");
+          when c_Variable.a_Value
+             | c_Variable.an_Atomic
+             | c_Variable.Not_kept    => "of");
 
 
 
@@ -481,7 +509,8 @@ begin
                --  A container of the standard library which the tool is not shown, as it is written or through a
                --  typedef: its size does not depend on what it holds. One which is shown is bound as its class is.
                --
-               elsif      c_Variable.view (Each.Components (i)).kept_as in c_Variable.a_Container | c_Variable.a_Function
+               elsif      c_Variable.view (Each.Components (i)).kept_as in   c_Variable.a_Container | c_Variable.a_Function
+                                                                           | c_Variable.a_Value     | c_Variable.an_Atomic
                  and then Each.Components (i).my_Type /= Each
                  and then is_not_shown (Each.Components (i).my_Type)
                then

@@ -113,6 +113,14 @@ is
    -- worked out. It is asked of the symbols of the core, as an argument of a template is, so it is known ahead of the model.
 
 
+   type Storage_Evaluator is access function (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Natural;
+
+   Bytes_of_the_standard_Library : Storage_Evaluator;
+   --
+   -- The size of a type which the tool is not shown and knows all the same, or 0: 'known_Storage' of the body of
+   -- 'ada_Language', which gives it here.
+
+
    ----------------------------
    --- Arguments of a Template
    --

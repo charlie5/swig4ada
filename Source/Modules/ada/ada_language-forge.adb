@@ -76,6 +76,7 @@ is
                                    c_namespace_Map_of_ada_Package => <>,
 
                                    current_c_Node         => null,
+                                   seeking_Node           => null,
                                    c_class_stack          => <>,
                                    prior_c_Declaration    => <>,
 

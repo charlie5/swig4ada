@@ -267,6 +267,7 @@ is
       end record;
 
    function  known_Storage              (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return a_known_Storage;
+   function  known_Bytes                (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer)         return Natural;
    function  standard_Array             (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null;
                                                                Depth    : in Positive         := 1) return SwigType_Pointer;
    function  as_passed_with_no_Wrapper  (Self : access Item;   the_Type : in SwigType_Pointer) return SwigType_Pointer;
@@ -429,6 +430,8 @@ is
       keep_private_nested_Classes := 1;
       keep_tags_Apart             := 1;
       ask_for_the_Value           := Value_of_an_Argument'Access;
+
+      Bytes_of_the_standard_Library := known_Bytes'Access;
 
       indent_Log;
       log ("");
@@ -5179,10 +5182,18 @@ is
                        and then (        get_Attribute (the_Child, "decl") = null
                                  or else SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Child, "decl"))) = 0)
                      then
+                        --  From which the names of its length are sought. (Until 2026-12-20 they were sought from where the
+                        --  outer class is declared, so 'union { unsigned char bytes [size_]; };', whose length is a constant
+                        --  of the outer class, had a length which is not known, as Boost's 'error_category' did.)
+                        --
+                        Self.seeking_Node := the_Child;
+
                         declare
                            the_Member : constant c_Variable.view := member_Variable (Self, the_Child, Attribute (the_Child, "name"),
                                                                                     in_Scope => the_Class);
                         begin
+                           Self.seeking_Node := null;
+
                            if Attribute (the_Child, "bitfield") = ""
                            then
                               the_Member.member_Name := +Attribute (the_Child, "name");
@@ -6381,7 +6392,8 @@ is
          return        standard_Template (Stood.the_Type) /= ""
                or else is_fixed_in_the_standard_Library (Name)
                or else Name in   "std::string"      | "std::wstring"      | "std::u8string"      | "std::u16string"      | "std::u32string"
-                               | "std::string_view" | "std::wstring_view" | "std::u8string_view" | "std::u16string_view" | "std::u32string_view";     -- (The strings again, as 'is_a_standard_String' is declared below.)
+                               | "std::string_view" | "std::wstring_view" | "std::u8string_view" | "std::u16string_view" | "std::u32string_view"     -- (The strings again, as 'is_a_standard_String' is declared below.)
+                               | "std::error_code"  | "std::error_condition";
       end has_a_Constructor_of_the_standard_Library;
 
    begin
@@ -7855,7 +7867,12 @@ is
    --      'std::forward_list', six for a set or a map, seven for one which is hashed, and four for a
    --      'std::priority_queue';
    --    - four addresses for a 'std::function', whatever it calls: two of what it holds, the function which
-   --      manages that, and the one which calls it (2026-12-06; found by the structures of PoDoFo which hold one).
+   --      manages that, and the one which calls it (2026-12-06; found by the structures of PoDoFo which hold one);
+   --    - two for a 'std::error_code', a 'std::error_condition' and a view of a string, and one for a 'std::type_index',
+   --      each of which is copied as it is (2026-12-20; Boost's 'error_code' holds a union of the size of the first);
+   --    - for an atomic number, pointer or enumeration what that takes, in bytes (2026-12-20; Boost's 'error_category'
+   --      holds one, as whatever counts its references does). That of a class may be of another size and alignment than
+   --      the class, and is not known.
    --
    --  A member of such a type keeps its storage in the record of its class where the tool is not shown the type
    --  ('prune_unknown_C_Types'), as one which is a smart pointer does: the record is then of the size of its class,
@@ -7940,6 +7957,114 @@ is
          return 0;
       end container_Words;
 
+
+      function value_Words (the_Value : in SwigType_Pointer) return Natural
+      is
+         Name : constant String := without_the_outermost_Scope (+doh_Item (the_Value));
+      begin
+         return (if    Name in   "std::error_code"     | "std::error_condition"
+                               | "std::string_view"    | "std::wstring_view"    | "std::u8string_view"
+                               | "std::u16string_view" | "std::u32string_view"   then 2
+                 elsif standard_Template (the_Value) = "basic_string_view"       then 2
+                 elsif Name = "std::type_index"                                  then 1
+                 else                                                                 0);
+      end value_Words;
+
+
+      function number_Bytes (the_Number : in SwigType_Pointer;   Scope : in Symtab_Pointer) return Natural
+      --
+      --  The size of a number, a pointer or an enumeration, which is 1, 2, 4 or 8, or 0 for anything else.
+      --
+      is
+         use c_Expressions;
+
+         Stood : constant a_named_Type := what_it_stands_for (the_Number, Scope);
+      begin
+         if        Stood.the_Type = null
+           or else Stood.Node    /= null
+         then
+            return 0;
+
+         elsif SwigType_ispointer (Stood.the_Type) /= 0
+         then
+            return system.Address'Size / system.storage_Unit;
+
+         elsif SwigType_issimple (Stood.the_Type) = 0
+         then
+            return 0;
+         end if;
+
+         declare
+            Standard : a_type_Meaning        := standard_Type (without_the_outermost_Scope (+doh_Item (Stood.the_Type)));
+            Found    : constant Node_Pointer := Swig_symbol_clookup (const_String (Stood.the_Type), Stood.Scope);
+         begin
+            if         Standard.Kind /= a_known_Type
+              and then Found /= null
+              and then Attribute (Found, "nodeType") = "enum"
+            then
+               if Attribute (Found, "enumbase") /= ""
+               then
+                  return number_Bytes (SwigType_Pointer (get_Attribute (Found, "enumbase")), Stood.Scope);
+
+               elsif Attribute (Found, "scopedenum") /= ""
+               then
+                  return Bytes (an_int);
+               end if;
+
+               Standard := Type_of_the_Literals (Found);
+            end if;
+
+            return (if         Standard.Kind = a_known_Type
+                      and then Bytes (Standard.its_Type) in 1 | 2 | 4 | 8
+                    then Bytes (Standard.its_Type)
+                    else 0);
+         end;
+      end number_Bytes;
+
+
+      function atomic_Bytes (the_Atomic : in SwigType_Pointer;   Scope : in Symtab_Pointer) return Natural
+      is
+         Prefix : constant String := "std::atomic_";     -- Of the typedefs which the standard has ('std::atomic_int').
+         Name   : constant String := without_the_outermost_Scope (+doh_Item (the_Atomic));
+      begin
+         if standard_Template (the_Atomic) = "atomic"
+         then
+            declare
+               Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (the_Atomic))));
+            begin
+               return (if        Arguments = null
+                         or else DohLen (Arguments) /= 1
+                       then 0
+                       else number_Bytes (SwigType_Pointer (DohGetitem (Arguments, 0)), Scope));
+            end;
+
+         elsif     Name'Length <= Prefix'Length
+           or else Name (Name'First .. Name'First + Prefix'Length - 1) /= Prefix
+         then
+            return 0;
+         end if;
+
+         declare
+            Number : constant String := Name (Name'First + Prefix'Length .. Name'Last);
+         begin
+            return (if    Number in   "flag"          | "bool"           | "char"         | "schar"         | "uchar"       | "char8_t"
+                                    | "int8_t"        | "uint8_t"        | "int_least8_t" | "uint_least8_t" | "int_fast8_t" | "uint_fast8_t"
+                    then 1
+                    elsif Number in   "short"         | "ushort"         | "char16_t"
+                                    | "int16_t"       | "uint16_t"       | "int_least16_t" | "uint_least16_t"
+                    then 2
+                    elsif Number in   "int"           | "uint"           | "char32_t"      | "wchar_t"
+                                    | "int32_t"       | "uint32_t"       | "int_least32_t" | "uint_least32_t"
+                    then 4
+                    elsif Number in   "long"          | "ulong"          | "llong"         | "ullong"
+                                    | "int64_t"       | "uint64_t"       | "int_least64_t" | "uint_least64_t"
+                                    | "int_fast16_t"  | "uint_fast16_t"  | "int_fast32_t"  | "uint_fast32_t"  | "int_fast64_t" | "uint_fast64_t"
+                                    | "intptr_t"      | "uintptr_t"      | "size_t"        | "ptrdiff_t"      | "intmax_t"     | "uintmax_t"
+                    then 8
+                    else 0);
+         end;
+      end atomic_Bytes;
+
    begin
       if Plain = null
       then
@@ -7978,11 +8103,33 @@ is
            and then standard_Template (Stood.the_Type) = "function"
          then
             return (Kind => c_Variable.a_Function, Words => 4);
+
+         elsif      SwigType_issimple (Stood.the_Type) /= 0
+           and then value_Words       (Stood.the_Type)  > 0
+         then
+            return (Kind => c_Variable.a_Value, Words => value_Words (Stood.the_Type));
+
+         elsif      SwigType_issimple (Stood.the_Type) /= 0
+           and then atomic_Bytes      (Stood.the_Type, Stood.Scope) > 0
+         then
+            return (Kind => c_Variable.an_Atomic, Words => atomic_Bytes (Stood.the_Type, Stood.Scope));
          end if;
       end;
 
       return (Kind => c_Variable.Not_kept, Words => 0);
    end known_Storage;
+
+
+
+   function known_Bytes (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Natural
+   is
+      use type c_Variable.a_kept_Storage;
+
+      Known : constant a_known_Storage := known_Storage (the_Type, in_Scope);
+   begin
+      return (if Known.Kind = c_Variable.an_Atomic then Known.Words
+                                                   else Known.Words * (system.Address'Size / system.storage_Unit));
+   end known_Bytes;
 
 
 

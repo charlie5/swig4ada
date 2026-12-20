@@ -406,6 +406,7 @@ private
          --  'current' Declarations
          --
          current_c_Node      : doh_Node;
+         seeking_Node        : doh_Node;     -- The member from whose scope the names of its length are sought, where it is not the current node.
          c_class_Stack       : c_Type.Vector;                    -- The last element is 'current_c_Class'.
          prior_c_Declaration : c_Declarable.view;
 
