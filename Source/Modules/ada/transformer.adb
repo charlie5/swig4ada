@@ -2905,6 +2905,71 @@ is
                                  end;
                               end loop;
                            end if;
+
+                           --  A function of a parent which the class overrides by one that its package does not show (a
+                           --  private one, or one which the interface file ignores) is overridden in the private part, by
+                           --  a copy of the function of the parent which calls that of the class. It is asked for here,
+                           --  once the functions which the package shows are known: where one of those overrides it,
+                           --  nothing is left to do. (See 'bind_the_hidden_Overrides' of the module body.)
+                           --
+                           for Each of the_c_Type.nameSpace.hidden_Overrides
+                           loop
+                              declare
+                                 use c_Parameter.Vectors;
+                                 use type ada_subProgram.view;
+
+                                 function inherited_Primitive return ada_subProgram.view
+                                 --
+                                 --  The function which the type inherits, of the nearest parent which declares it, or null.
+                                 --
+                                 is
+                                    use ada_Type.Vectors;
+                                    the_Class : ada_Type.composite.a_record.view := the_ada_Record;
+                                 begin
+                                    while not the_Class.base_Classes.is_Empty
+                                    loop
+                                       the_Class := ada_Type.composite.a_record.view (the_Class.base_Classes.first_Element);
+
+                                       for Candidate of the_Class.declaration_Package.Subprograms
+                                       loop
+                                          if         Candidate.is_Virtual
+                                            and then Candidate.link_Symbol = Each.overridden_Symbol
+                                          then
+                                             return Candidate;
+                                          end if;
+                                       end loop;
+                                    end loop;
+
+                                    return null;
+                                 end inherited_Primitive;
+
+                                 Held               : constant ada_subProgram.view := inherited_Primitive;
+                                 the_self_Parameter :          c_Parameter.Vector;
+                                 the_Override       :          ada_subProgram.view;
+                              begin
+                                 if         Held /= null
+                                   and then not Held.is_Abstract     -- A pure function is overridden above, where the class is no abstract one.
+                                 then
+                                    the_self_Parameter.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
+                                                                                            the_Type => the_c_Type));
+
+                                    the_Override := new ada_subProgram.item'(ada_subProgram.item (Held.all));
+
+                                    the_Override.Parameters.replace_Element (1, Self.to_ada_Parameters (the_self_Parameter).first_Element);
+                                    the_Override.link_Symbol          := Each.link_Symbol;
+                                    the_Override.is_Overriding        := True;
+                                    the_Override.is_Hidden            := True;
+                                    the_Override.Overridden           := Held;
+                                    the_Override.director_Symbol      := null_unbounded_String;     -- Nothing of a director is written for it.
+                                    the_Override.director_is_Abstract := False;
+
+                                    if not is_already_Declared (the_ada_Record.declaration_Package, the_Override)
+                                    then
+                                       the_ada_Record.declaration_Package.add (the_Override);
+                                    end if;
+                                 end if;
+                              end;
+                           end loop;
                         end add_Functions;
 
 

@@ -99,6 +99,21 @@ is
    --
    --  Of a class whose director lets Ada override a function which it inherits: a copy of the function of the base,
    --  whose 'Self' is of this class, which the director alone declares (see 'bind_the_Director').
+
+   type hidden_Override is
+      record
+         overridden_Symbol : unbounded_String;     -- The function of the wrapper of the function which is overridden, a primitive of a parent.
+         link_Symbol       : unbounded_String;     -- The function of the wrapper which calls the one which overrides it.
+      end record;
+
+   package hidden_override_Vectors is new ada.Containers.Vectors (Positive, hidden_Override);
+
+   procedure add_hidden_Override (Self : access Item;   the_Override : in hidden_Override);
+   function  hidden_Overrides    (Self : access Item) return hidden_override_Vectors.Vector;
+   --
+   --  Of a class which overrides a function of a parent by one which its package does not show (see
+   --  'bind_the_hidden_Overrides' of the module body).
+
    function Variables   (Self : access Item) return c_variable.Vector;
    function Types       (Self : access Item) return c_type.Vector;
 
@@ -129,6 +144,7 @@ private
 
          a_Subprograms : c_Function.Vector;
          a_Directed    : c_Function.Vector;
+         a_Hidden      : hidden_override_Vectors.Vector;
          a_Variables   : c_variable.Vector;
          a_Types       : c_type.Vector;
 

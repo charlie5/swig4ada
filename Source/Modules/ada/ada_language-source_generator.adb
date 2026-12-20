@@ -4387,10 +4387,24 @@ is
       declare
          functions_Namespace : a_Namespace.item;
          Cursor              : ada_subprogram.Cursor := First (all_Subprograms);
+         hidden_Overrides    : unbounded_String;
+
+         function is_Private (the_Subprogram : in ada_Subprogram.view) return Boolean
+         --
+         --  Whether the subprogram is declared in the private part: one which overrides what the type inherits by a
+         --  function which the package does not show. Where an object of the type is declared in the visible part it
+         --  is declared there too, ahead of the object, as that freezes the type (see 'freezes_its_own_Type').
+         --
+         is (the_Subprogram.is_Hidden and then late_Variables = "");
+
       begin
          while has_Element (Cursor)
          loop
-            functions_Namespace.add_Name (Element (Cursor).Name);                -- Build functions 'namespace' to help with overloading.
+            if not is_Private (Element (Cursor))
+            then
+               functions_Namespace.add_Name (Element (Cursor).Name);             -- Build functions 'namespace' to help with overloading.
+            end if;
+
             next (Cursor);
          end loop;
 
@@ -4401,7 +4415,20 @@ is
             declare
                the_Subprogram : constant ada_Subprogram.view := Element (Cursor);
             begin
-               if the_Subprogram.is_to_view_Conversion
+               if is_Private (the_Subprogram)
+               then
+                  --  It follows the import pragmas of the private part, as a pragma applies to each function of its name
+                  --  which is declared ahead of it, and is imported by an aspect, which applies to its own alone.
+                  --
+                  append (hidden_Overrides,   specification_Source (Self                => the_Subprogram,
+                                                                    declaration_package => the_Package.all'Access,
+                                                                    using_name          => the_Subprogram.Name,
+                                                                    namespace_Prefix    => null_unbounded_String,
+                                                                    the_ada_Lang        => the_ada_Lang)
+                                            & NL & "     with Import, Convention => CPP, External_Name => """
+                                            & the_Subprogram.member_function_link_Symbol_for (in_cpp_Mode) & """;");
+
+               elsif the_Subprogram.is_to_view_Conversion
                then
 --                    log ("emit to view conversion subprog: '" & the_Subprogram.Name & "'");
                   declare
@@ -4450,7 +4477,14 @@ is
                                                                                         or else (for some Each of the_Subprogram.Parameters
                                                                                                  => is_seen_through_a_limited_View (Each.my_Type)));
 
-                     imported_by_Aspect   : constant Boolean               :=        (         is_overloaded
+                     --  An object of the type which the visible part declares freezes it, and each primitive must be imported by
+                     --  then. (Until 2026-12-20 a pragma of the private part imported them: GNAT took the type for an abstract
+                     --  one, and the spec of a class with a parent and a static member of its own class did not compile.)
+                     --
+                     freezes_ahead        : constant Boolean               :=          late_Variables /= ""
+                                                                              and then the_Package.models_a_virtual_cpp_Class;
+
+                     imported_by_Aspect   : constant Boolean               :=        (         (is_overloaded or else freezes_ahead)
                                                                                       and then the_Package.models_a_virtual_cpp_Class
                                                                                       and then not the_Subprogram.is_Constructor)
                                                                               or else uses_a_limited_View;
@@ -4521,7 +4555,7 @@ is
                               the_Source := spec_Source_private'Unchecked_Access;
                            end if;
 
-                           if         is_overloaded
+                           if         (is_overloaded or else freezes_ahead)
                              and then the_Subprogram.is_Constructor
                              and then the_Package.models_a_constructed_cpp_Class
                            then   -- A C++ constructor cannot be renamed, so its pragma directly follows its own declaration.
@@ -4562,7 +4596,8 @@ is
             next (Cursor);
          end loop;
 
-         append (spec_Source,   NL & NL & NL & NL);
+         append (spec_Source,         NL & NL & NL & NL);
+         append (spec_Source_private, hidden_Overrides);
       end emit_Subprograms;
 
       append (spec_Source, late_Variables);

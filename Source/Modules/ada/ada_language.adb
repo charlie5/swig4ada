@@ -322,6 +322,7 @@ is
    procedure bind_other_base_Classes             (Self : access Item;   the_Class : in Node_Pointer);
    procedure add_hidden_Members                  (Self : access Item;   Before    : in Node_Pointer;   of_Class : in Node_Pointer := null);
    procedure add_hidden_Virtuals                 (Self : access Item;   Before    : in Node_Pointer);
+   procedure bind_the_hidden_Overrides           (Self : access Item;   the_Class : in Node_Pointer);
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
    procedure define_a_Constant                   (Self : access Item;   the_Symbol : in unbounded_String;   the_Text : in String);
    procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
@@ -3117,18 +3118,27 @@ is
 
 
 
+   function plain (Name : in String) return String
+   --
+   --  The name of a member less the class which it is qualified by, once the member has been dealt with. An operator is
+   --  named from that word on, as the type of a conversion may be qualified ('operator std::string').
+   --
+   is
+      Operator : constant Natural := ada.Strings.fixed.Index (Name, "operator ");
+      Colons   : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
+   begin
+      return (if    Operator /= 0 then Name (Operator   .. Name'Last)
+              elsif Colons   /= 0 then Name (Colons + 2 .. Name'Last)
+              else                     Name);
+   end plain;
+
+
+
    function virtual_in_the_Class (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer
    --
    --  The virtual function of the name and the parameters of the given one which the class itself declares, or null.
    --
    is
-      function plain (Name : in String) return String
-      is
-         Colons : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
-      begin
-         return (if Colons = 0 then Name else Name (Colons + 2 .. Name'Last));
-      end plain;
-
       function resolved (the_Member : in Node_Pointer) return String
       is
       begin
@@ -3224,6 +3234,51 @@ is
 
       return False;
    end owner_is_among_Bases;
+
+
+
+   function bound_in_a_Parent (Self : access Item;   the_Function : in Node_Pointer;
+                                                     the_Class    : in Node_Pointer) return Node_Pointer
+   --
+   --  The virtual function which the given one overrides, in the nearest class which the Ada type of the current class
+   --  is derived from that has it as a primitive of its type, or null. The handler of a member function notes the
+   --  function of the wrapper of each on its node ('ada:primitive').
+   --
+   is
+      use type DOH_Pointer;
+      use type C.int;
+
+      Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
+   begin
+      if Bases = null
+      then
+         return null;
+      end if;
+
+      for Each in 0 .. DohLen (Bases) - 1
+      loop
+         declare
+            the_Base : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
+            Owner    : constant String       := Attribute (the_Base, "sym:name");
+            Found    :          Node_Pointer := virtual_in_the_Class (the_Function, the_Base);
+         begin
+            if        Found = null
+              or else Attribute (Found, "ada:primitive") = ""
+              or else not (        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
+                           or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False))     -- Not known by this name.
+            then
+               Found := bound_in_a_Parent (Self, the_Function, the_Base);
+            end if;
+
+            if Found /= null
+            then
+               return Found;
+            end if;
+         end;
+      end loop;
+
+      return null;
+   end bound_in_a_Parent;
 
 
 
@@ -3539,10 +3594,11 @@ is
          --
          --  - One which is not virtual has none, and is left out.
          --  - A virtual one which overrides nothing has a place of its own, which is held.
-         --  - One which overrides a function that is not pure needs nothing: that function has the place, and a
-         --    call of it dispatches here.
+         --  - One which overrides a function that is not pure needs no place: that function has it, and a call of it
+         --    dispatches here. So that one with no dispatching comes here too, it is overridden in the private part of
+         --    the package ('bind_the_hidden_Overrides').
          --  - One which overrides a pure virtual function is declared, as the Ada type would else be abstract, and
-         --    imports no function. It is reached by a dispatching call alone.
+         --    imports the function of the wrapper of that one, which makes the virtual call.
          --
          --  The core does not say of a private function that it overrides, so the base classes are looked through.
          --
@@ -3595,7 +3651,16 @@ is
                   begin
                      if c_Function."/=" (the_new_Function, null)
                      then
-                        the_new_Function.link_Symbol := +"unbound";
+                        --  The function of the wrapper of the pure function makes the virtual call, as that function has
+                        --  no definition to name, and so calls this one. (Until 2026-12-20 a place holder was imported,
+                        --  which no wrapper defines: a program which called this one with no dispatching did not link.)
+                        --
+                        declare
+                           Bound : constant Node_Pointer := bound_in_a_Parent (Self, the_Node, Self.getCurrentClass);
+                        begin
+                           the_new_Function.link_Symbol := +(if Bound = null then "unbound"
+                                                                             else Attribute (Bound, "ada:primitive"));
+                        end;
                      end if;
                   end;
                end if;
@@ -3630,6 +3695,12 @@ is
             the_new_Function.is_Virtual    := False;     -- Its place is held by the place holder of the function which it overrides.
             the_new_Function.is_Abstract   := False;
             the_new_Function.is_Overriding := False;
+         end if;
+
+         if         c_Function."/=" (the_new_Function, null)
+           and then the_new_Function.is_Virtual
+         then
+            set_Attribute (the_Node, "ada:primitive", to_String (the_new_Function.link_Symbol));     -- For a class below (see 'bound_in_a_Parent').
          end if;
 
          note_what_is_Added (Self, the_new_Function);
@@ -5695,20 +5766,6 @@ is
          use type DOH_Pointer;
          use type C.int;
 
-         function plain (Name : in String) return String
-         --
-         --  The name less the class which the core qualifies it by, once a member has been dealt with. An operator
-         --  is named from that word on, as the type of a conversion may be qualified ('operator std::string').
-         --
-         is
-            Operator : constant Natural := ada.Strings.fixed.Index (Name, "operator ");
-            Colons   : constant Natural := ada.Strings.fixed.Index (Name, "::", Going => ada.Strings.Backward);
-         begin
-            return (if    Operator /= 0 then Name (Operator   .. Name'Last)
-                    elsif Colons   /= 0 then Name (Colons + 2 .. Name'Last)
-                    else                     Name);
-         end plain;
-
          function resolved (the_Function : in Node_Pointer) return String
          is
          begin
@@ -5868,6 +5925,165 @@ is
          hold_the_Places_of_the_Destructor;
       end if;
    end add_hidden_Virtuals;
+
+
+
+   procedure bind_the_hidden_Overrides (Self : access Item;   the_Class : in Node_Pointer)
+   --
+   --  A class may override a virtual function of a parent by one which its package does not declare: one which is
+   --  private, one which the interface file ignores, or one which cannot be bound where that of the parent can. The
+   --  Ada type inherits the function of the parent, whose name a program sees in the package. A dispatching call of it
+   --  reaches the function of the class, but one with no dispatching reached that of the parent, as the function of the
+   --  wrapper which the parent imports names the class of the parent (so that an override of Ada can call it), with
+   --  nothing said (until 2026-12-20).
+   --
+   --  So the function of the parent is overridden in the private part of the package, which declares no name that a
+   --  program does not see already: by RM 3.9.2 a call of the inherited function is then one of that. Here a function
+   --  of the wrapper is written for it. It is written from the declaration in the parent, so that it takes and returns
+   --  what Ada inherits, and the transformer gives the package a copy of the function of the parent which imports it.
+   --
+   --  - A function which is public is called by the name of its class, as any other virtual function is.
+   --  - One which is not can be reached by a virtual call alone, of the function of the parent. So is one of a class
+   --    which is not public, one whose call C++ would find ambiguous, and one which is pure, as it has no definition to
+   --    name. (A type of Ada which overrides such a function, and calls that of its parent, calls itself with no end.
+   --    C++ refuses that call of a private function.)
+   --
+   --  A function which no package comes to import is taken out of the wrapper again ('top').
+   --
+   is
+      Quiet     :          Logger.Silence (Wanted => True) with Unreferenced;     -- What there is to say was said of the function of the parent.
+      Symbol    : constant unbounded_String := Self.current_linkage_Symbol;
+      Count     :          Natural          := 0;
+      the_Child :          Node_Pointer     := first_Child (the_Class);
+
+      function is_not_Public (a_Class : in Node_Pointer) return Boolean
+      --
+      --  Whether the class is nested in another which does not show it, or is within one which is.
+      --
+      is
+        (         a_Class /= null
+         and then (        Attribute     (a_Class, "access") in "private" | "protected"
+                   or else is_not_Public (get_Attribute (a_Class, "nested:outer"))));
+
+      is_Shown : constant Boolean := not is_not_Public (the_Class);     -- Else the wrapper has no name for it.
+
+      function is_a_member_Function (the_Member : in Node_Pointer) return Boolean
+      is
+         use type C.int;
+      begin
+         return          Attribute (the_Member, "nodeType")       = "cdecl"
+                and then Attribute (the_Member, "feature:extend") = ""
+                and then Attribute (the_Member, "delete")         = ""
+                and then get_Attribute (the_Member, "defaultargs") = null
+                and then get_Attribute (the_Member, "decl")       /= null
+                and then SwigType_isfunction (SwigType_Pointer (get_Attribute (the_Member, "decl"))) /= 0
+                and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "static")  = 0
+                and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "friend")  = 0
+                and then ada.Strings.fixed.Index (Attribute (the_Member, "storage"), "typedef") = 0;
+      end is_a_member_Function;
+
+      procedure override (the_Primitive : in Node_Pointer)
+      --
+      --  Writes the function of the wrapper for the child, which overrides a primitive of a parent.
+      --
+      is
+         the_Function : constant Node_Pointer := Node_Pointer (doh_Copy (DOH_Pointer (the_Primitive)));
+         its_Name     : constant String       := plain (Attribute (the_Child, "name"));
+         is_Named     : constant Boolean      :=          is_Shown
+                                                 and then Attribute (the_Child, "access")  = "public"
+                                                 and then Attribute (the_Child, "value")  /= "0"
+                                                 and then why_not_Callable (Self, the_Child) = "";
+         its_Class    : constant Node_Pointer := (if is_Named then the_Class
+                                                              else parent_Node (the_Primitive));     -- By which it is called.
+         Unused       :          C.int            with Unreferenced;
+         Dropped      :          SwigType_Pointer with Unreferenced;
+
+         procedure forget (the_Name : in String)
+         is
+         begin
+            Unused := DohDelattr (DOH_Pointer (the_Function), DOH_Pointer (to_Doh (the_Name)));
+         end forget;
+
+      begin
+         Count := Count + 1;
+
+         --  It is a function of the class at hand, and of its module, where the parent may be of another.
+         --
+         Unused := DohSetattr (DOH_Pointer (the_Function), DOH_Pointer (to_Doh ("parentNode")), DOH_Pointer (the_Class));
+
+         forget ("sym:overloaded");          -- It has a name of its own in the wrapper,
+         forget ("sym:overname");
+         forget ("sym:nextSibling");
+         forget ("sym:previousSibling");
+         forget ("overload:ignore");
+         forget ("feature:callback");        -- and is no more than a function there.
+
+         --  What the function returns is its type and what its declarator has beside the parameters ('f().p.'). The core
+         --  puts the two together for the time in which a declaration is handed on, and the node has them apart again.
+         --
+         declare
+            the_Type : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (get_Attribute (the_Primitive, "type"))));
+         begin
+            SwigType_push (the_Type, String_Pointer (get_Attribute (the_Primitive, "decl")));
+            Dropped := SwigType_pop_function (the_Type);
+            set_Attribute (the_Function, "type", String'(+doh_Item (the_Type)));
+         end;
+
+         set_Attribute (the_Function, "name",   (if is_Named then   from_the_global_Scope (String'(+doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Class, "name"))))))
+                                                                  & "::"
+                                                             else "")
+                                              & its_Name);
+
+         --  This is what the core's handler of a member function does, which would take 'Self' to be of the class at hand.
+         --
+         Unused := Swig_MethodToFunction (the_Function,
+                                          nspace        => null,
+                                          classname     => String_Pointer (get_Attribute (its_Class, "classtype")),
+                                          flags         => 0,
+                                          director_type => null,
+                                          is_director   => 0);
+
+         set_Attribute (the_Function, "sym:name",   Attribute (the_Class, "sym:name") & "_" & Attribute (the_Primitive, "sym:name")
+                                                  & "__SWIG_hidden_" & ada.Strings.fixed.Trim (Natural'Image (Count), ada.Strings.Left));
+
+         Self.current_linkage_Symbol := null_unbounded_String;
+         Unused                      := Self.functionWrapper (the_Function);
+
+         if Self.current_linkage_Symbol /= ""     -- Else no function was written.
+         then
+            Self.current_c_Class.nameSpace.add_hidden_Override ((overridden_Symbol => +Attribute (the_Primitive, "ada:primitive"),
+                                                                 link_Symbol       => Self.current_linkage_Symbol));
+         end if;
+      end override;
+
+   begin
+      if not Self.in_cpp_Mode
+      then
+         return;
+      end if;
+
+      while the_Child /= null
+      loop
+         if         is_a_member_Function (the_Child)
+           and then Attribute (the_Child, "ada:primitive") = ""     -- Else the package declares it.
+         then
+            declare
+               the_Primitive : constant Node_Pointer := bound_in_a_Parent (Self, the_Child, the_Class);
+            begin
+               if         the_Primitive /= null
+                 and then Attribute (the_Primitive, "feature:extend")         = ""
+                 and then Attribute (parent_Node (the_Primitive), "nodeType") = "class"
+               then
+                  override (the_Primitive);
+               end if;
+            end;
+         end if;
+
+         the_Child := next_Sibling (the_Child);
+      end loop;
+
+      Self.current_linkage_Symbol := Symbol;
+   end bind_the_hidden_Overrides;
 
 
 

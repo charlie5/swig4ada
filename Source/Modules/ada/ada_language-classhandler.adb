@@ -868,6 +868,7 @@ begin
 
       bind_the_Director                   (Self, the_Node);
       bind_other_base_Classes             (Self, the_Node);
+      bind_the_hidden_Overrides           (Self, the_Node);
 
       if is_of_a_nameless_Import (the_Node)
       then

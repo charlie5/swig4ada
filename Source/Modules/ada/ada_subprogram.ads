@@ -32,6 +32,7 @@ is
          is_Virtual         : Boolean := False;
          is_Abstract        : Boolean := False;
          is_Overriding      : Boolean := False;
+         is_Hidden          : Boolean := False;      -- It overrides by a function which the package does not show, and is declared in its private part.
          Overridden         : access Item'Class;     -- The function which this one overrides, where the transformer found it.
          returns_an_Access  : Boolean := False;
 

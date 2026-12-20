@@ -32,6 +32,7 @@ is
 
                        a_Subprograms     => <>,
                        a_Directed        => <>,
+                       a_Hidden          => <>,
                        a_Variables       => <>,
                        a_Types           => <>,
                        a_cpp_class_Type  => null);
@@ -228,6 +229,22 @@ is
    begin
       return Self.a_Directed;
    end director_Functions;
+
+
+
+   procedure add_hidden_Override (Self : access Item;   the_Override : in hidden_Override)
+   is
+   begin
+      Self.a_Hidden.append (the_Override);
+   end add_hidden_Override;
+
+
+
+   function hidden_Overrides (Self : access Item) return hidden_override_Vectors.Vector
+   is
+   begin
+      return Self.a_Hidden;
+   end hidden_Overrides;
 
 
 
