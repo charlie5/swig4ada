@@ -1367,4 +1367,11 @@ struct Ember     : Flame        { int hue () { return 8; } };
 #endif
 struct Smoky     : Lantern      { Ember *lit () { return &ember (); }   static Ember &ember () { static Ember it;   return it; } };     /* It returns a class which is not known here. */
 
+#ifdef SWIG
+struct Unnamed_one : Lantern    { int glow ();   virtual int ash () { return 70; } };     /* Ignored, and the wrapper must not name it: */
+#else
+struct Unnamed_one : Lantern    { __attribute__ ((error ("the wrapper calls an ignored function by its name"))) int glow () { return 12; }
+                                  virtual int ash () { return 70; } };                    /* a library may not export it. */
+#endif
+
 inline int               lantern_glow      (Lantern* l)                  { return l->glow (); }

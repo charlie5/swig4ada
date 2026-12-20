@@ -4,8 +4,9 @@ is
    overriding
    function glow (Self : access Item) return int
    is
+      pragma Unreferenced (Self);
    begin
-      return 100 + Hooded.glow (Hooded.Item (Self.all)'Access);
+      return 103;
    end glow;
 
 
@@ -17,5 +18,15 @@ is
    begin
       return 200;
    end glow;
+
+
+
+   overriding
+   function lit (Self : access Sooty) return Flame.Pointer
+   is
+   begin
+      Count := Count + 1;
+      return Smoky.lit (Smoky.Item (Self.all)'Access);
+   end lit;
 
 end Lamps;

@@ -66,6 +66,7 @@ with
      virtual_classes.Rekindled,
      virtual_classes.Stoked,
      virtual_classes.Smoky,
+     virtual_classes.Unnamed_one,
      Wages,
      Tunings,
      Lamps,
@@ -1241,6 +1242,8 @@ begin
       the_Rekindled : aliased Rekindled.Item   := Rekindled.construct;
       the_Stoked    : aliased Stoked   .Item   := Stoked   .construct;
       the_Smoky     : aliased Smoky    .Item   := Smoky    .construct;
+      the_Unnamed   : aliased Unnamed_one.Item := Unnamed_one.construct;
+      the_Sooty     : aliased Lamps    .Sooty  := (Smoky .construct with null record);
       the_Lamp      : aliased Lamps    .Item   := (Hooded.construct with null record);
       the_Plain     : aliased Lamps    .Plain  := (Hooded.construct with null record);
       the_Bright    : aliased Lamps    .Bright := (Shaded.construct with null record);
@@ -1278,9 +1281,15 @@ begin
       check (         Flame.Item'Class (Smoky.lit (the_Smoky'Access).all).hue   = 8
              and then Smoky.lit (the_Smoky'Access)                             /= the_Smoky.flame'unchecked_Access,
                                                              "so is one which returns a class that is not known");
+      check (         Flame.Item'Class (Lamps.lit (the_Sooty'Access).all).hue   = 8
+             and then Lamps.Count                                               = 1,
+                                                             "which a type of Ada overrides, and whose own calls that of its parent");
+      check (         Unnamed_one.glow (the_Unnamed'Access)          = 12
+             and then Unnamed_one.Item'Class (the_Unnamed).ash       = 70,
+                                                             "one which is ignored is called, and the wrapper does not name it");
       check (         Lamps.glow   (the_Lamp'Access)                 = 103
              and then lantern_glow (the_Lamp'unchecked_Access)       = 103,
-                                                             "a type of Ada overrides one which is ignored, and calls that of its parent");
+                                                             "a type of Ada overrides one which is ignored, and C++ calls it");
       check (         Lamps.glow   (the_Plain'Access)                = 3
              and then lantern_glow (the_Plain'unchecked_Access)      = 3,
                                                              "and inherits it, where it does not");
@@ -1290,6 +1299,7 @@ begin
       Hooded.destruct_0 (Hooded.Item (the_Lamp));
       Hooded.destruct_0 (Hooded.Item (the_Plain));
       Shaded.destruct_0 (Shaded.Item (the_Bright));
+      Smoky .destruct_0 (Smoky .Item (the_Sooty));
    end Functions_which_override_and_are_not_shown;
 
    finish;

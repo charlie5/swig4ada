@@ -46,6 +46,7 @@ int Arena::lined   = 0;
 %ignore Hooded::spread;
 %ignore Snuffed::glow;
 %ignore Smoky::ember;
+%ignore Unnamed_one::glow;
 
 %include "example.h"
 
