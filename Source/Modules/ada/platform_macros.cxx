@@ -6,9 +6,11 @@
    __x86_64__') is bound as the compiler compiles it. It binds for the platform on which it was built, as it lays out
    a record by the sizes which that platform has.
 
-   The macros of the compiler itself are not among them ('__GNUC__', '__VERSION__', '__cplusplus'), nor those of what
-   it was asked to do ('__OPTIMIZE__', '__SSE2__', '__PIC__'), nor a name which a program may use ('linux', 'unix',
-   'i386'): a header which is told that GCC compiles it takes to extensions which the parser does not read.
+   The macros of the compiler itself ('__GNUC__') are at the end of the table, each marked as one, and are defined
+   where the tool is asked for those too ('-compiler-macros', since 2026-12-20): a header which is told that GCC
+   compiles it takes to GCC's extensions, of which the parser does not read every one. Those of what the compiler was
+   asked to do ('__OPTIMIZE__', '__SSE2__', '__PIC__') are not in the table, nor is a name which a program may use
+   ('linux', 'unix', 'i386').
 
    The limits of the types are among them by the names which the two headers of the compiler give them as well
    ('INT_MAX' of '<limits.h>', 'UINTPTR_MAX' of '<stdint.h>'): a header includes one of the two and then asks ('#if
@@ -22,12 +24,17 @@
 
 #define AS_TEXT_OF(the_Text)   #the_Text
 #define AS_TEXT(the_Macro)     AS_TEXT_OF (the_Macro)
-#define THE(the_Macro)         { #the_Macro, AS_TEXT (the_Macro) },
+#define THE(the_Macro)         { #the_Macro, AS_TEXT (the_Macro), of_the_Platform },
+#define OWN(the_Macro)         { #the_Macro, AS_TEXT (the_Macro), of_the_Compiler },
+#define OWN_OF_CPP(the_Macro)  { #the_Macro, AS_TEXT (the_Macro), of_the_Compiler_of_Cpp },
+
+enum a_Kind { of_the_Platform, of_the_Compiler, of_the_Compiler_of_Cpp };     /* The last it has where it compiles C++ alone. */
 
 struct a_Macro
 {
   const char * Name;
   const char * Value;     /* What the compiler has it stand for, and its name where it does not define it. */
+  a_Kind       Kind;
 };
 
 static const a_Macro the_Macros [] =
@@ -354,7 +361,33 @@ static const a_Macro the_Macros [] =
 
   THE (__STDC_HOSTED__)
 
-  { 0, 0 }
+  /* Which compiler it is, and its version. Clang says that it is GCC 4.2, and then what it is. */
+
+  OWN (__GNUC__)
+  OWN (__GNUC_MINOR__)
+  OWN (__GNUC_PATCHLEVEL__)
+  OWN (__VERSION__)
+  OWN (__GNUC_STDC_INLINE__)
+  OWN (__clang__)
+  OWN (__clang_major__)
+  OWN (__clang_minor__)
+  OWN (__clang_patchlevel__)
+  OWN_OF_CPP (__GNUG__)
+
+  /* What its C++ has and may be asked to do without: a header which knows that GCC compiles it takes one which is not
+     defined for exceptions, or the types of objects, which were turned off (Boost), and declares other classes. */
+
+  OWN_OF_CPP (__EXCEPTIONS)
+  OWN_OF_CPP (__cpp_exceptions)
+  OWN_OF_CPP (__GXX_RTTI)
+  OWN_OF_CPP (__cpp_rtti)
+
+  /* Its C++ asks the C library for all that it has, as its own library needs it: the library then declares more, and
+     some of it otherwise ('strerror_r', which returns a 'char *'). */
+
+  OWN_OF_CPP (_GNU_SOURCE)
+
+  { 0, 0, of_the_Platform }
 };
 
 static const int the_Count = sizeof (the_Macros) / sizeof (the_Macros [0]) - 1;
@@ -378,4 +411,13 @@ extern "C" const char * swig4ada_platform_macro_value (int Index)
     }
 
   return the_Macros [Index].Value;
+}
+
+
+/* Whether it is one of the compiler itself: 0 where it is one of the platform, 1 where it is, and 2 where it is one which
+   the compiler has for C++ alone. */
+
+extern "C" int swig4ada_platform_macro_kind (int Index)
+{
+  return (Index >= 0 && Index < the_Count) ? the_Macros [Index].Kind : 0;
 }

@@ -64,8 +64,9 @@ is
    --- Globals
    --
 
-   usage_help_Text : constant array (1 .. 5) of access String
+   usage_help_Text : constant array (1 .. 6) of access String
      := [new String'("Ada Options (available with -ada)"),
+         new String'("       -compiler-macros - Define the macros by which GCC tells what it is (__GNUC__), and those of '-platform-macros'"),
          new String'("       -debug-log      - Write a record of what the module does to 'swig4ada-debug.log'"),
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
@@ -386,7 +387,8 @@ is
    --- Operations
    --
 
-   procedure define_the_Macros_of_the_Platform
+   procedure define_the_Macros_of_the_Platform (and_of_the_Compiler : in Boolean;
+                                                for_Cpp             : in Boolean)
    --
    --  Defines, for the preprocessor, the macros by which GCC tells the data of the platform: the sizes, the widths,
    --  the limits and the names of its types, the order of its bytes, its processor and its system, each as the
@@ -397,12 +399,20 @@ is
    --  It is done where it is asked for ('-platform-macros'), as upstream defines none of them, and an interface file
    --  may define what it needs itself. One which the command line defines is left as it was given.
    --
+   --  Those of the compiler itself ('__GNUC__') are defined beside them where they are asked for ('-compiler-macros'): a
+   --  header then takes the branch which it has for GCC, as it does when the wrapper is compiled. They are never defined
+   --  alone, as such a branch asks for the others ('#if defined __GNUC__ && __SIZEOF_LONG__ == 8', and an '#error' of
+   --  Boost's where no size is told).
+   --
    is
       use interfaces.C.Strings;
       use type C.int;
 
       function Name_of  (Index : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_platform_macro";
       function Value_of (Index : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_platform_macro_value";
+      function Kind_of  (Index : in C.int) return C.int     with Import, Convention => C, External_Name => "swig4ada_platform_macro_kind";
+
+      of_Cpp_alone : constant := 2;
 
       Index     : C.int := 0;
       the_Macro : Hash_Pointer;
@@ -412,6 +422,9 @@ is
       loop
          if         Value_of (Index) /= null_Ptr                                               -- The compiler defines it,
            and then Preprocessor_defined (const_String (-Value (Name_of (Index)))) = 0         -- and the command line does not.
+           and then (   Kind_of (Index) = 0
+                     or else (         and_of_the_Compiler
+                              and then (for_Cpp or else Kind_of (Index) /= of_Cpp_alone)))
          then
             the_Macro := Preprocessor_define (const_String (-(Value (Name_of (Index)) & " " & Value (Value_of (Index)))),  0);
 
@@ -438,7 +451,8 @@ is
       use type C.int;
       Each : C.int := 0;
 
-      with_the_Macros_of_the_Platform : Boolean := False;     -- '-platform-macros' was given.
+      with_the_Macros_of_the_Platform : Boolean := False;     -- '-platform-macros' was given, or the next.
+      with_the_Macros_of_the_Compiler : Boolean := False;     -- '-compiler-macros' was given.
 
       --  The parser keeps a nested class with no name for this module, which binds it itself (see
       --  'bind_unnamed_nested_Classes'), though the other nested classes are moved out beside their class.
@@ -532,6 +546,12 @@ is
                with_the_Macros_of_the_Platform := True;
                swig_mark_Arg (Each);
 
+            elsif the_Command = "-compiler-macros"
+            then
+               with_the_Macros_of_the_Platform := True;
+               with_the_Macros_of_the_Compiler := True;
+               swig_mark_Arg (Each);
+
             elsif the_Command = "-c++"
             then
                Self.in_CPP_mode := True;
@@ -558,7 +578,8 @@ is
       begin
          if with_the_Macros_of_the_Platform
          then
-            define_the_Macros_of_the_Platform;
+            define_the_Macros_of_the_Platform (and_of_the_Compiler => with_the_Macros_of_the_Compiler,
+                                               for_Cpp             => Self.in_CPP_mode);
          end if;
 
          swig_config_File (const_String (-"ada.swg"));
