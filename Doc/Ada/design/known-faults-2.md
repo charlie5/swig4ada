@@ -6,9 +6,9 @@ These were reported on 2026-12-17 by the session which works on the front end, s
 
 Each input is a header `m.h`, beside an interface file of the lines `%module m`, `%{`, `#include "m.h"`, `%}` and `%include "m.h"`, run as `swig4ada -ada [-c++] -outdir out -o out/m_wrap.c m.i` (`m_wrap.cxx` with `-c++`). The wrapper is compiled with `gcc -c -I.` (`g++ -std=c++17 -fno-access-control` for C++), and each spec with `gcc -c -gnatc -gnat2022`.
 
-## A binding which is wrong at run time, with nothing said
+## A call which reaches the function of the base class
 
-- **A virtual function which has the name of an inherited one but for the case, and its parameters, takes the place of that one** (found on 2026-12-20; `struct Base { virtual int pay (); };  struct One : Base { virtual int Pay ();  virtual int next (); };`). C++ has two functions and two places. Ada reads one name, so the primitive `Pay` of `One` overrides the `pay` which it inherits: a call of it reaches `pay`, and `next` and each virtual function after it is called one place early. Two such functions of one class are told apart, as the second is given a place holder with warning 861 (`is_already_Declared` of the transformer); `tell_apart_from_what_is_Inherited` passes a virtual function over, as one which overrides has the name of what it overrides. One which the model does not know to override, and whose name of C++ is another than that of the primitive, wants a place of its own. `./check_vtables` finds it, and no case of the suite has it.
+- **An override of a virtual function which follows, in its class, one of its name but for the case and of another result** (`struct Odd { int Peek ();  virtual void peek (); };  struct Odd2 : Odd { void peek (); };`) is bound as `the_peek`, which is no primitive, as `follows_one_of_its_Name` of the handler compares the parameters and not the results. `the_peek` of `Odd2` and a dispatching call of `peek` are right. A call of the `peek` which the type `Odd2.Item` inherits, with no dispatching, calls that of `Odd`. (Found on 2026-12-20.)
 
 ## 1. Wrappers which do not compile
 

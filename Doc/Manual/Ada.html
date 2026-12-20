@@ -503,8 +503,8 @@ An underscore where Ada allows none, at the start or the end of a name or after 
 is given an <tt>a</tt> beside it: <tt>_lead</tt> is <tt>a_lead</tt>, zlib's
 <tt>deflateInit_</tt> is <tt>deflateInit_a</tt>, and FLAC's <tt>FLAC__int32</tt> is
 <tt>FLAC_a_int32</tt>.
-A virtual function keeps its name; one which Ada cannot then tell from another is left
-out, with a warning, and its place among the virtual functions is kept.
+A virtual function keeps its name; one which Ada cannot then tell from another of its class
+is left out, with a warning, and its place among the virtual functions is kept.
 A class which defines such a function has that place for it: the function is one of the
 class-wide type there, which C++ dispatches.
 A function of the class-wide type which has the name of a virtual function that its class
@@ -515,6 +515,15 @@ So is a function of the very name which hides the virtual one and does not overr
 <tt>int probe () const;</tt>, in a class whose base has <tt>virtual int probe ();</tt>, is
 <tt>the_probe</tt>, and so is a function which <tt>%extend</tt> adds to a class whose base
 has a virtual function of its name.
+So is a virtual function which overrides nothing in C++, and which Ada would take for an
+override of one that its class inherits: one whose name differs by its case
+(<tt>virtual int Pay ();</tt>, in a class whose base has <tt>virtual int pay ();</tt>, is
+<tt>the_Pay</tt>), one which is not constant where the other is, or one whose parameters are
+of types which are the same in Ada (<tt>bool</tt> and <tt>unsigned char</tt>).
+It is a primitive of its own, and a class or a type of Ada which is derived from its class
+overrides it by that name.
+A virtual function <tt>void destruct ();</tt> is <tt>the_destruct</tt>, as a destructor has
+the name.
 Two literals of one enumeration which differ by case alone (<tt>J</tt> and <tt>j</tt>) are
 told apart as functions are, the later one prefixed (<tt>the_j</tt>), and so is a literal
 which has the name of the package of a class that is declared ahead of its enumeration.
