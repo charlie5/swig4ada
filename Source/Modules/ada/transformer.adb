@@ -326,8 +326,13 @@ is
       --  did not compile.) Where their types differ Ada tells them apart as it does two forms of one function, and
       --  each keeps its name (LevelDB's 'Status::OK ()' and 'Status::ok ()', which a program names so).
       --
-      --  A virtual function is left as it is: one which overrides it in a class derived from this one is found by
-      --  its name, which must then be that which C++ gives it.
+      --  So it is with a virtual function, which is a primitive of that name, with the place which C++ gives it: a
+      --  function which overrides it in a class derived from this one is found by its name in C, and takes the name
+      --  which it has here. (Until 2026-12-20 it was given a place holder, with warning 861, and what overrides it was
+      --  no primitive. Whether the two can be told apart was then asked twice, here and of the parse tree, and where
+      --  the answers differed, 'int Peek ();' beside 'virtual void peek ();', a class below was given 'the_peek' in
+      --  place of an override, and a call of the 'peek' which it inherits reached that of the base class.) One which
+      --  overrides is left as it is, as it has the name of what it overrides.
       --
       is
          use ada.Characters.handling;
@@ -338,30 +343,24 @@ is
          function is_Used (Candidate : in String) return Boolean
          is (for some Each of in_Package.Subprograms => to_Lower (to_String (Each.Name)) = to_Lower (Candidate));
 
-         function has_the_Profile_of (Other : in ada_subProgram.view) return Boolean
-         is
-            use type ada.Containers.Count_type;
-            use type ada_Type.view;
-         begin
-            return          the_subProgram.return_Type = Other.return_Type
-                   and then the_subProgram.Parameters.Length = Other.Parameters.Length
-                   and then (for all i in 1 .. Natural (Other.Parameters.Length)
-                             => the_subProgram.Parameters.Element (i).my_Type = Other.Parameters.Element (i).my_Type);
-         end has_the_Profile_of;
-
          function cannot_be_told_from_another return Boolean
          is (for some Each of in_Package.Subprograms =>          to_String (Each.Name) /= Name
                                                         and then to_Lower (to_String (Each.Name)) = to_Lower (Name)
-                                                        and then has_the_Profile_of (Each));
+                                                        and then have_one_Profile (Each, the_subProgram));
       begin
+         if        the_subProgram.is_Overriding
+           or else the_subProgram.is_Destructor
+         then
+            return;
+         end if;
+
          if the_names_told_Apart.contains (Key)     -- A further form of a function which has been renamed.
          then
             the_subProgram.Name := +the_names_told_Apart.Element (Key);
             return;
          end if;
 
-         if        the_subProgram.is_Virtual
-           or else not cannot_be_told_from_another
+         if not cannot_be_told_from_another
          then
             return;
          end if;
@@ -384,28 +383,6 @@ is
             the_subProgram.Name := Candidate;
          end;
       end tell_apart_by_more_than_Case;
-
-
-
-      function follows_one_of_its_Name (the_subProgram : in     ada_subProgram.view;
-                                        in_Package     : access ada_Package.item'Class) return Boolean
-      --
-      --  Whether the package has a function already whose name in C is that of this one but for its case, and whose
-      --  parameters and result are the same in Ada. A virtual function which follows one has a place holder, and a
-      --  function which overrides it in a class below is no primitive ('has_a_hidden_Place' of the handler, which asks
-      --  the same of the parse tree). The names in C are compared, as the first may have been given another in Ada.
-      --
-      is
-         use ada.Characters.handling;
-
-         its_Name : constant String := to_Lower (to_String (the_subProgram.c_Name));
-      begin
-         return          its_Name /= ""
-                and then not the_subProgram.is_Destructor
-                and then (for some Each of in_Package.Subprograms =>          to_Lower (to_String (Each.c_Name)) = its_Name
-                                                                     and then not Each.is_Destructor
-                                                                     and then have_one_Profile (Each, the_subProgram));
-      end follows_one_of_its_Name;
 
 
 
@@ -510,8 +487,6 @@ is
       begin
          if        the_subProgram.is_Overriding                               -- It takes the name of the one which it overrides.
            or else the_subProgram.is_Destructor
-           or else (         the_subProgram.is_Virtual
-                    and then follows_one_of_its_Name (the_subProgram, of_Class.declaration_Package))     -- It is given a place holder.
            or else the_subProgram.Parameters.is_Empty
            or else the_subProgram.Parameters.first_Element.Name /= "Self"     -- A function of the class with no object.
            or else not is_called_as_an_inherited_Primitive
@@ -2728,10 +2703,7 @@ is
                                     tell_apart_from_what_is_Inherited (the_ada_subProgram, of_Class => the_ada_Record);
 
                                     if         is_Overridable
-                                      and then (        is_already_Declared (the_ada_Record.declaration_Package, the_ada_subProgram)
-                                                or else (         the_c_Function.is_Virtual
-                                                         and then not the_c_Function.is_Overriding
-                                                         and then follows_one_of_its_Name (the_ada_subProgram, the_ada_Record.declaration_Package)))
+                                      and then is_already_Declared (the_ada_Record.declaration_Package, the_ada_subProgram)
                                     then
                                        if         the_c_Function.is_Virtual
                                          and then not the_c_Function.is_Overriding

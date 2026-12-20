@@ -3305,69 +3305,14 @@ is
       --  after it was one further on than C++ has it. 'StringValueBase' of Exiv2 declares 'clone_ ()' protected,
       --  which its base 'Value' declares private and pure.)
       --
-      --  So it is where the function is first declared after another of its class which has its name by all but
-      --  case, and its parameters: Ada cannot tell the two apart, and the virtual one is given a place holder
-      --  ('bool Peek (char&) const;' and 'virtual bool peek (char&) const = 0;' of PoDoFo's 'InputStreamDevice').
-      --  (Until 2026-12-06 a class which defines such a function declared it a new virtual function, beyond the
-      --  places which C++ has: a call of it was a call of whatever lies there.)
+      --  (From 2026-12-06 to 2026-12-20 one was taken for such a function too which overrides one that follows another
+      --  of its class by the same name but for its case, as that had a place holder. It has a name of its own now, by
+      --  which it is overridden: 'tell_apart_by_more_than_Case' of the transformer.)
       --
       is
-         use ada.Characters.handling;
-
          the_Class : Node_Pointer := Self.getCurrentClass;
          Found     : Node_Pointer := virtual_in_a_Base (the_Class);
          the_First : Node_Pointer := null;
-
-         function parameters_of (the_Function : in Node_Pointer) return String
-         --
-         --  The parameters of a function, less what says that the function is constant, which Ada does not tell, and
-         --  less what follows them in its declarator, which is of its result ('f().p.' of a function which returns a
-         --  pointer). The core parts the two. (Until 2026-12-11 what followed was taken with them, so that 'PdfObject&
-         --  GetDescendantFontObject ();' and 'virtual PdfObject* getDescendantFontObject ();' of PoDoFo's 'PdfFont',
-         --  which Ada cannot tell apart, were not seen to have the same parameters: the class which defines the second
-         --  declared it a new virtual function, beyond the places which C++ has.)
-         --
-         is
-            use type C.int;
-
-            its_Decl : constant SwigType_Pointer := SwigType_Pointer (DohCopy (DOH_Pointer (get_Attribute (the_Function, "decl"))));
-         begin
-            if SwigType_isfunction (its_Decl) = 0     -- A member which is no function has none.
-            then
-               return Attribute (the_Function, "decl");
-            end if;
-
-            declare
-               its_Part : constant String  := +doh_Item (SwigType_pop_function (its_Decl));
-               Start    : constant Natural := ada.Strings.fixed.Index (its_Part, "f(");
-            begin
-               return (if Start = 0 then its_Part else its_Part (Start .. its_Part'Last));
-            end;
-         end parameters_of;
-
-         function follows_one_of_its_Name return Boolean
-         is
-            the_Other : Node_Pointer := first_Child (parent_Node (the_First));
-         begin
-            while      the_Other /= null
-              and then the_Other /= the_First
-            loop
-               if         Attribute (the_Other, "nodeType") = "cdecl"     -- Each by the name which it is bound by: that of a member
-                 and then Attribute (the_Other, "sym:name") /= Attribute (the_First, "sym:name")     -- which has been dealt with is qualified.
-                 and then to_Lower (Attribute (the_Other, "sym:name")) = to_Lower (Attribute (the_First, "sym:name"))
-                 and then ada.Strings.fixed.Index (Attribute (the_Other, "storage"), "static") = 0
-                 and then get_Attribute (the_Other, "decl") /= null
-                 and then parameters_of (the_Other) = parameters_of (the_First)
-               then
-                  return True;
-               end if;
-
-               the_Other := next_Sibling (the_Other);
-            end loop;
-
-            return False;
-         end follows_one_of_its_Name;
-
       begin
          while Found /= null
          loop
@@ -3398,8 +3343,7 @@ is
          begin
             return          (        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
                              or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False))     -- Not known by this name.
-                   and then (        check_Attribute (the_First, "access", "private")
-                             or else follows_one_of_its_Name);
+                   and then check_Attribute (the_First, "access", "private");
          end;
       end has_a_hidden_Place;
 
