@@ -175,3 +175,48 @@ inline Hop* hop_advance (Hop* c, int by)   { c->tag += by;   return c->next ? c-
 inline Hop& hop_itself  (Hop& c)           { return c; }
 inline void   hop_arm     (Hop& c)           { c.part.step = hop_advance;   c.part.same = hop_itself; }
 inline int    hop_run     (Hop& c, int by)   { return c.part.step ? c.part.step (&c, by)->tag : -1; }
+
+
+/* A class which holds pointers to functions that take and return enumerations of the class. The package of the class needs the whole
+   of that of each pointer, whose profile names the enumerations through a limited view of the class. (Until 2026-12-20 each package
+   had the whole of the other, and no spec of them compiled.) The enumerations are of one, of four and of eight bytes. */
+
+struct Operation
+{
+   enum status                      { not_done, done, exhausted };
+   enum class speed : unsigned char { slow, fast = 200 };
+
+   enum wide                        { low = -5, big = 5000000000 };
+
+   typedef status state_t;
+
+   typedef state_t (*perform_t) (Operation *, speed, int);
+   typedef speed   (*choose_t)  (wide, const status);
+   typedef wide    (*widen_t)   (speed);
+
+   perform_t perform;
+   choose_t  choose;
+   widen_t   widen;
+   int       times;
+
+   Operation () : perform (0), choose (0), widen (0), times (0) {}
+
+   status run         (speed how, int by)    { return perform (this, how, by); }
+   bool   is_hurried  (wide a, status b)     { return choose (a, b) == speed::fast; }
+   bool   widens      (speed how)            { return widen (how) == big; }
+};
+
+inline Operation::status operation_step (Operation *o, Operation::speed how, int by)
+{
+   o->times += how == Operation::speed::fast ? 2 * by : by;
+   return o->times > 5 ? Operation::exhausted : Operation::done;
+}
+
+inline Operation::speed operation_choice (Operation::wide a, Operation::status b)
+{
+   return a == Operation::big && b == Operation::exhausted ? Operation::speed::fast : Operation::speed::slow;
+}
+
+inline Operation::wide operation_width (Operation::speed how)   { return how == Operation::speed::fast ? Operation::big : Operation::low; }
+
+inline void operation_arm (Operation &o)   { o.perform = operation_step;   o.choose = operation_choice;   o.widen = operation_width; }

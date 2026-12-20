@@ -1,0 +1,44 @@
+example.h:235: Warning 862: The base class 'On_the_Stack<(Wrappable)>' of class 'Wrappable' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:15: Warning 861: The member 'code' of class 'Coded' is of a type which is not known, so it only reserves its storage.
+example.h:91: Warning 861: The member 'flag' of class 'Counted' is of a type which is not known, so it only reserves its storage.
+example.h:91: Warning 861: The member 'is_set' of class 'Counted' is of a type which is not known, so it only reserves its storage.
+example.h:91: Warning 861: The member 'count' of class 'Counted' is of a type which is not known, so it only reserves its storage.
+example.h:35: Warning 861: The member 'which' of class 'Indexed' is of a type which is not known, so it only reserves its storage.
+example.h:32: Warning 861: The member 'when_so' of class 'Named_so' is of a type which is not known, so it only reserves its storage.
+example.h:68: Warning 861: The member 'text' of class 'Room_anonymous_1' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'l' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'k' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'j' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'i' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'h' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'g' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'f' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'e' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'd' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'c' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'b' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:103: Warning 861: The member 'a' of class 'Various' is of a type which is not known, so it only reserves its storage.
+example.h:22: Warning 861: The member 'wide' of class 'Viewed' is of a type which is not known, so it only reserves its storage.
+example.h:22: Warning 861: The member 'more' of class 'Viewed' is of a type which is not known, so it only reserves its storage.
+example.h:22: Warning 861: The member 'text' of class 'Viewed' is of a type which is not known, so it only reserves its storage.
+example.h:108: Warning 861: Unable to bind the type 'std::atomic<(Plain)>', which is not known.
+example.h:110: Warning 861: Unable to bind the type 'std::atomic<(Scoped)>', which is not known.
+example.h:109: Warning 861: Unable to bind the type 'std::atomic<(Small)>', which is not known.
+example.h:95: Warning 861: Unable to bind the type 'std::atomic<(bool)>', which is not known.
+example.h:106: Warning 861: Unable to bind the type 'std::atomic<(double)>', which is not known.
+example.h:105: Warning 861: Unable to bind the type 'std::atomic<(octet)>', which is not known.
+example.h:107: Warning 861: Unable to bind the type 'std::atomic<(p.int)>', which is not known.
+example.h:104: Warning 861: Unable to bind the type 'std::atomic<(short)>', which is not known.
+example.h:114: Warning 861: Unable to bind the type 'std::atomic<(std::uint16_t)>', which is not known.
+example.h:93: Warning 861: Unable to bind the type 'std::atomic<(unsigned int)>', which is not known.
+example.h:96: Warning 861: Unable to bind the type 'std::atomic_flag', which is not known.
+example.h:111: Warning 861: Unable to bind the type 'std::atomic_int_least32_t', which is not known.
+example.h:115: Warning 861: Unable to bind the type 'std::atomic_size_t', which is not known.
+example.h:112: Warning 861: Unable to bind the type 'std::atomic_uint_fast16_t', which is not known.
+example.h:113: Warning 861: Unable to bind the type 'std::atomic_wchar_t', which is not known.
+example.h:25: Warning 861: Unable to bind the type 'std::basic_string_view<(char)>', which is not known.
+example.h:17: Warning 861: Unable to bind the type 'std::error_code', which is not known.
+example.h:23: Warning 861: Unable to bind the type 'std::string_view', which is not known.
+example.h:36: Warning 861: Unable to bind the type 'std::type_index', which is not known.
+example.h:26: Warning 861: Unable to bind the type 'std::wstring_view', which is not known.
+example.i:1: Warning 862: The layout of class 'Wrappable' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; no function of the binding makes one.

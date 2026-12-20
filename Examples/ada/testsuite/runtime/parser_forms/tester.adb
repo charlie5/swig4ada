@@ -109,10 +109,8 @@ begin
 
    a_Base_of_a_Decltype :
    declare
-      use type From_a_call.Pointer;
-
       Derived : From_a_variable.Item;
-      Called  : From_a_call.Pointer := From_a_call.new_Item;
+      Called  : From_a_call.Item := From_a_call.construct;
    begin
       Derived.Base.b := 9;
       Derived.d      := 2;
@@ -120,8 +118,7 @@ begin
       check (From_a_variable.Item'Size = 64,                                             "a class whose base is the 'decltype' of a variable has that base");
       check (Base.twice_b (Derived.Base) = 18,                                           "which is an object of its class");
       check (Base.twice_b (the_base)     = 42   and make_base.b = 5,                     "as the variable is");
-      check (From_a_call.sum (Called.all) = 7,                                           "one whose base is not known is an object which C++ makes");
-      From_a_call.delete (Called);
+      check (From_a_call.Item'Size = 64 and From_a_call.sum (Called) = 7,                "and so has one whose base is the 'decltype' of a call");
    end a_Base_of_a_Decltype;
 
 

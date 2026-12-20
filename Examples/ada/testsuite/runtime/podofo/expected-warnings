@@ -27,7 +27,6 @@ PdfPage.h: Warning 861: The member 'AbortCheck' of class 'PdfTextExtractParams' 
 PdfAnnotationActionBase.h: Warning 862: The member 'm_Action' of class 'PdfAnnotationActionBase' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfAnnotation_Types.h: Warning 862: The member 'm_FileSpec' of class 'PdfAnnotationFileAttachment' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfAnnotation_Types.h: Warning 862: The member 'm_Destination' of class 'PdfAnnotationLink' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-PdfCharCodeMap.h: Warning 862: The member 'm_codePointMapHead' of class 'PdfCharCodeMap' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfDate.h: Warning 862: The member 'm_MinutesFromUtc' of class 'PdfDate' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfDate.h: Warning 862: The member 'm_SecondsFromEpoch' of class 'PdfDate' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 PdfDictionary.h: Warning 862: The member 'm_Map' of class 'PdfDictionary' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
@@ -125,8 +124,8 @@ PdfField.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::shared_
 PdfAnnotationActionBase.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::unique_ptr<(PoDoFo::PdfAction)>)>', which is not known.
 PdfOutlines.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::unique_ptr<(PoDoFo::PdfDestination)>)>', which is not known.
 PdfAnnotation_Types.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::unique_ptr<(PoDoFo::PdfFileSpec)>)>', which is not known.
+PdfNameTrees.h: Warning 861: Unable to bind the type 'PoDoFo::nullable<(std::unique_ptr<(PoDoFo::PdfNameTreeBase)>)>', which is not known.
 example.i:127: Warning 861: Unable to bind the type 'T', which is not known.
-PdfNameTrees.h: Warning 861: Unable to bind the type 'a.PoDoFo::nullable<(std::unique_ptr<(PoDoFo::PdfNameTreeBase)>)>', which is not known.
 StreamDeviceBase.h: Warning 861: Unable to bind the type 'ssize_t', which is not known. '%include <sys_types.i>' declares it.
 PdfCharCodeMap.h: Warning 861: Unable to bind the type 'std::atomic<(p.PoDoFo::CodePointMapNode)>', which is not known.
 PdfDate.h: Warning 861: Unable to bind the type 'std::chrono::seconds', which is not known.

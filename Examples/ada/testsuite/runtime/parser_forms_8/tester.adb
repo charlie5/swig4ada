@@ -1,0 +1,89 @@
+with
+     parser_forms_8.Binding,
+     parser_forms_8.Num,
+     parser_forms_8.the_In,
+
+     swig.Pointers,
+     interfaces.C.Strings,
+
+     Checks;
+
+
+procedure Tester
+--
+--  The types of calls, as 'decltype', 'auto' and 'sizeof' have them. That each name below is of the type which it is used as is checked
+--  by the compiler of Ada; what it holds, and each size, are held against what C++ has.
+--
+is
+   use parser_forms_8,
+       parser_forms_8.Binding,
+       Checks;
+
+   package C renames interfaces.C;
+
+   use type C.int,
+            C.long,
+            C.short,
+            C.double,
+            C.unsigned_long;
+
+   function Value (Item : in C.Strings.chars_ptr) return String renames C.Strings.Value;
+
+begin
+   Variables_of_the_type_of_a_call :
+   declare
+      the_Count : constant swig.Pointers.int_Pointer := to_counter;
+   begin
+      check (from_ratio      = 2.5,                       "the result of a function");
+      check (Value (from_name)    = "name",               "that of the overload which the argument chooses, where all agree");
+      check (from_counter    = 9,                         "what a reference refers to");
+      check (the_Count.all   = 9,                         "and the reference, by 'auto &'");
+      check (from_member     = 3.0,                       "the result of a member function");
+      check (from_chain      = 24,                        "that of a member of a result of a result");
+      check (from_static     = 5,                         "that of a static member function");
+      check (from_base       = 11,                        "that of a member function of a base class");
+      check (Value (from_varying) = "varying",            "that of the form which an object calls");
+      check (from_fixed      = 7,                         "and of that which a constant one calls");
+      check (from_object.v   = 21,                        "an object which is made where it is named");
+      check (from_scope.q    = 4,                         "the result of a function of a namespace");
+      check (from_hue        = parser_forms_8.Green,      "an enumeration of a namespace");
+      check (from_steady     = 8,                         "a number which is returned as constant");
+      check (from_comma      = 4.5,                       "the right operand of a comma");
+   end Variables_of_the_type_of_a_call;
+
+
+   Functions_of_the_type_of_a_call :
+   declare
+      the_Object : constant Num.Item := by_object;
+   begin
+      check (by_decltype      = 1.5,                      "'decltype' of a call");
+      check (by_reference.all = 9,                        "of one which returns a reference");
+      check (the_Object.v     = 12,                       "of one which returns an object");
+      check (by_chain         = 6.0,                      "of a call of what a call returns");
+      check (by_comma         = 3.5,                      "of the right operand of a comma");
+      check (by_alias         = 33,                       "of a member of an object which a typedef makes");
+   end Functions_of_the_type_of_a_call;
+
+
+   Sizes :
+   begin
+      check (size_of_ratio   = the_size (1),              "the size of a call");
+      check (size_of_letter  = the_size (2),              "of one which returns a character");
+      check (size_of_member  = the_size (3),              "of a call of a member function");
+      check (size_of_whole   = the_size (4),              "of an array which a reference refers to");
+      check (size_of_element = the_size (5),              "of an element of it");
+      check (size_of_comma   = the_size (6),              "of the right operand of a comma");
+      check (size_of_chain   = the_size (7),              "of a member which a base class has");
+      check (size_of_next    = the_size (8),              "of a pointer and a number, which was that of an 'int'");
+      check (size_of_sum     = the_size (9),              "of a variable and a number, likewise");
+      check (size_of_negated = the_size (10),             "of a variable which is negated, likewise");
+      check (size_of_cast    = the_size (11),             "of a cast to a class, likewise");
+      check (size_of_made    = the_size (12),             "of an object of a class, likewise");
+      check (size_of_choice  = the_size (13),             "of a choice of two types, likewise");
+      check (size_of_decayed = the_size (14),             "of an array and a number, likewise");
+      check (C.int (SIZE_OF_CALL) = the_size (15),        "a macro which is the size of a call");
+   end Sizes;
+
+
+   Checks.finish;
+end Tester;

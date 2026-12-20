@@ -97,3 +97,37 @@ inline int sized_as (int64_t)               { return 7; }
 inline int sized_as (long long)             { return 8; }
 inline int sized_as (uint64_t)              { return 9; }
 inline int sized_as (unsigned long long)    { return 10; }
+
+
+/* An overload is imported by a twin of its own name, 'make_v1', 'make_v2' and so on, in the private part of the spec. A function or a
+   variable of the interface may have such a name already, as 'make_address_v4' of Boost.Asio has beside 'make_address': the twin then has
+   the next which is free. (Until 2026-12-20 it had the same, and the spec did not compile where the two are of one profile.) */
+
+struct Addr { int a; };
+
+inline int make    (int a)                  { return a; }
+inline int make    (double a)               { return (int) a + 1; }
+inline int make    (const Addr &a)          { return a.a + 2; }
+inline int make_v2 (const char *)           { return 10; }
+inline int make_v3 (const Addr &a)          { return a.a + 20; }
+inline int make_V1 (int a)                  { return a + 30; }      /* Which is the same name to Ada. */
+
+struct Box
+{
+   int n;
+   int put_v2;
+
+   int put    (int a)          { return n = a; }
+   int put    (double)         { return n = 2; }
+   int put_v1 (int a)          { return n = a + 40; }
+};
+
+struct Watched
+{
+   virtual ~Watched () {}
+
+   int         get    (int a)        { return a; }
+   int         get    (double)       { return 2; }
+   int         get_v1 (int a)        { return a + 50; }
+   virtual int get_v2 (int a)        { return a + 60; }
+};

@@ -72,6 +72,7 @@ with
      layouts.Ua_scoped,
      layouts.Ua_derived,
      layouts.Ua_unknown,
+     layouts.Ua_numbers,
      layouts.Ta_made,
      layouts.Ta_either,
      layouts.Ta_packed,
@@ -1738,6 +1739,7 @@ begin
       the_Holds   : aliased  Ua_holds  .Item;
       the_Scoped  : aliased  Ua_scoped .Item := (c => interfaces.C.char'Val (1),   i => 5_000_000_000,   p => 7);
       the_Derived : aliased  Ua_derived.Item;
+      the_Numbers : aliased  Ua_numbers.Item := (c => interfaces.C.char'Val (2),   v => 5_000_000_000);
       the_Unknown : constant Ua_unknown.Pointer := Ua_unknown.new_Item;
    begin
       ua_holds_fill (the_Holds'unchecked_Access);
@@ -1760,7 +1762,7 @@ begin
              and ua_derived_sum (the_Derived'unchecked_Access) = 20 + 3 + 400,
                                                                    "a using declaration ahead of an alias is no alias, and takes no alignment");
 
-      --  'alignof (short)' is not worked out, so where the member is placed is not known: C++ makes the class.
+      --  'alignof (Ua_short)', of a class, is not worked out, so where the member is placed is not known: C++ makes the class.
       --
       ua_unknown_fill (the_Unknown);
       check (    ua_size_of (4) = 10
@@ -1768,6 +1770,10 @@ begin
              and ua_unknown_sum (the_Unknown) = Character'Pos ('c') + 41,
                                                                    "a class with a member whose alignment is not worked out is made by C++, and its members are reached");
       Ua_unknown.delete (the_Unknown);
+
+      check (    Ua_numbers.Item'Object_Size / 8 = Integer (ua_size_of (5)) and ua_size_of (5) = 10
+             and ua_numbers_sum (the_Numbers'unchecked_Access) = 5_000_000_002,
+                                                                   "that of a number is worked out, and the member is where C++ has it");
    end Aliases_which_state_an_Alignment;
 
    --  An enumeration whose underlying type is not known is of a size which is not known, so where a member of it is,

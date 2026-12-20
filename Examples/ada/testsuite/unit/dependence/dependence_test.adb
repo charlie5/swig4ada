@@ -6,6 +6,7 @@ with
      ada_Subprogram,
      ada_Variable,
      ada_Type.elementary.scalar.discrete.integer.signed,
+     ada_Type.elementary.scalar.discrete.enumeration,
      ada_Type.elementary.an_access.to_Type,
      ada_Type.elementary.an_access.to_subProgram,
      ada_Type.composite.a_record,
@@ -709,6 +710,40 @@ begin
       check (not the_Dependence.names_a_Callback_of (A.Unit, B.Unit),         "nor is it said of the package of a class");
       check (not the_Dependence.names_a_Callback_of (Visit_p, Visit_p),       "or of the package itself");
    end a_ring_through_a_pointer_to_a_function;
+
+
+   an_enumeration_in_the_profile_of_a_pointer_to_a_function :     -- 'struct Op { enum status { ... };  typedef status (*go_t) (Op *);  go_t go; };'
+   declare
+      package Enumerations renames ada_Type.elementary.scalar.discrete.enumeration;
+
+      Op    : constant a_Class := new_Class ("Op");
+      Apart : constant a_Class := new_Class ("Apart");
+
+      Status  : constant ada_Type.view := Enumerations.new_Item (Op.Unit,    +"status").all'Access;
+      Colour  : constant ada_Type.view := Enumerations.new_Item (Apart.Unit, +"colour").all'Access;
+      Free    : constant ada_Type.view := Enumerations.new_Item (Module_p,   +"free")  .all'Access;
+      State   : constant ada_Type.view := subTypes.new_Subtype  (Op.Unit,    +"state_t", base_Type => Status).all'Access;
+
+      Go_p    : constant ada_Package.view    := ada_Package.new_ada_Package ("go_t", Parent => Module_p);
+      the_Go  : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"", Status);
+      Go      : constant ada_Type.view       := Callbacks.new_Item (Go_p, +"Item", the_Go).all'Access;
+
+      function leads_back (the_Type : in ada_Type.view) return ada_Type.view
+      is (the_Dependence.enumeration_which_leads_back (the_Type, To => Go_p));
+   begin
+      the_Dependence.clear;
+
+      the_Go.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", Op.Pointer));
+      Go_p.add (Go);
+      holds (Op, Go);
+
+      check (leads_back (Status)     = Status,          "an enumeration of a class which holds a pointer to the function leads back to it");
+      check (leads_back (State)      = Status,          "so does a typedef of it, as the enumeration");
+      check (leads_back (Colour)     = null,            "one of a class which does not hold it does not");
+      check (leads_back (Free)       = null,            "nor does one of no class");
+      check (leads_back (Op.Pointer) = null,            "nor a pointer to the class, which has a rule of its own");
+      check (leads_back (null)       = null,            "nor no type");
+   end an_enumeration_in_the_profile_of_a_pointer_to_a_function;
 
 
    a_class_whose_layout_is_not_known :     -- It has no component: its members are reached by functions of its package.

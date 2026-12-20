@@ -1414,7 +1414,9 @@ using Ua_worked = double __attribute__ ((aligned (ua_four / 2)));               
 using Ua_plain  = long;                                                                         // One which states none, after those which do.
 template <class T> using Ua_any = T __attribute__ ((aligned (1)));                              // Which G++ does not apply.
 using Ua_after  = long;                                                                         // Nor does it reach the alias which follows.
-using Ua_asked  = long __attribute__ ((aligned (alignof (short))));                             // Which is not worked out.
+struct Ua_short { short s; };
+using Ua_asked  = long __attribute__ ((aligned (alignof (Ua_short))));                          // That of a class, which is not worked out.
+using Ua_known  = long __attribute__ ((aligned (alignof (short))));                             // That of a number, which is.
 
 struct Ua_holds   { char c;   Ua_loose l;   char d;   Ua_early e;   Ua_worked w;   Ua_plain p;   Ua_after a; };     // Of 48.
 struct Ua_scoped  { using Within = long __attribute__ ((aligned (2)));   using Whole = long;   char c;   Within i;   Whole p; };     // Of 24.
@@ -1428,6 +1430,7 @@ struct Ua_derived : Ua_base                                                     
   Wide w;
 };
 struct Ua_unknown { char c;   Ua_asked v; };                                                    // Of 10: C++ makes it.
+struct Ua_numbers { char c;   Ua_known v; };                                                    // Of 10.
 
 inline void   ua_holds_fill   (Ua_holds& h)            { h.c = 'c';   h.l = 5000000000L;   h.d = 'd';   h.e = 6;   h.w = 2.5;   h.p = 7;   h.a = 8; }
 inline double ua_holds_sum    (const Ua_holds& h)      { return h.c + h.l + h.d + h.e + h.w + h.p + h.a; }
@@ -1435,6 +1438,7 @@ inline long   ua_scoped_sum   (const Ua_scoped& s)     { return s.c + s.i + s.p;
 inline long   ua_derived_sum  (const Ua_derived& d)    { return d.n + d.c + d.w; }
 inline void   ua_unknown_fill (Ua_unknown& u)          { u.c = 'c';   u.v = 41; }
 inline long   ua_unknown_sum  (const Ua_unknown& u)    { return u.c + u.v; }
+inline long   ua_numbers_sum  (const Ua_numbers& u)    { return u.c + u.v; }
 
 inline int ua_size_of (int which)
 {
@@ -1443,6 +1447,7 @@ inline int ua_size_of (int which)
     case 1:  return (int) sizeof (Ua_holds);
     case 2:  return (int) sizeof (Ua_scoped);
     case 3:  return (int) sizeof (Ua_derived);
+    case 5:  return (int) sizeof (Ua_numbers);
     default: return (int) sizeof (Ua_unknown);
   }
 }

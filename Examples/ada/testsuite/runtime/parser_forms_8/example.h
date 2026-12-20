@@ -1,0 +1,135 @@
+#ifndef PARSER_FORMS_8_H
+#define PARSER_FORMS_8_H
+
+
+/* What is called. */
+
+struct Num
+{
+   int v;
+
+   double      half  () const    { return v / 2.0; }
+   Num         twice () const    { return Num {v * 2}; }
+   static long count ()          { return 5; }
+};
+
+struct Base_of
+{
+   int from_base;
+
+   long in_base () const         { return 11; }
+   static double shared;
+};
+
+inline double Base_of::shared = 1.5;
+
+struct Derived_of : Base_of
+{
+   short own;
+
+   const char *text_at (int)         { return "varying"; }
+   short       text_at (int) const   { return 7; }            /* The form which a constant object calls. */
+};
+
+inline double      ratio    (int a)            { return a + 0.5; }
+inline const char *name_of  (char)             { return "name"; }
+inline const char *name_of  (int)              { return "number"; }
+inline int         a_number = 9;
+inline int        &counter  ()                 { return a_number; }
+inline char        a_letter ()                 { return 'q'; }
+typedef char line_t [20];
+inline line_t     &whole    ()                 { static line_t l;   return l; }
+template <class T> T same   (T t)              { return t; }
+
+inline Num         number   {6};
+inline Derived_of  derived  {{3}, 4};
+inline const Derived_of fixed {{13}, 14};
+
+namespace ns
+{
+   enum Hue { Red, Green };
+
+   struct In { int q; };
+
+   typedef In alias;
+
+   inline In        made   ()      { return In {4}; }
+   inline Hue       hue    (int)   { return Green; }
+   inline const int steady ()      { return 8; }
+}
+
+
+/* Variables whose type is that of a call: each is of the type which the compiler gives it. */
+
+inline auto  from_ratio   = ratio (2);
+inline auto  from_name    = name_of ('c');
+inline auto  from_counter = counter ();                /* An 'int', and not the reference. */
+inline auto &to_counter   = counter ();
+inline auto  from_member  = number.half ();
+inline auto  from_chain   = number.twice ().twice ().v;
+inline auto  from_static  = Num::count ();
+inline auto  from_base    = derived.in_base ();
+inline auto  from_varying = derived.text_at (1);
+inline auto  from_fixed   = fixed  .text_at (1);
+inline auto  from_object  = Num {21};
+inline auto  from_scope   = ns::made ();
+inline auto  from_hue     = ns::hue (1);
+inline auto  from_steady  = ns::steady ();
+inline auto  from_comma   = (a_number, ratio (4));
+
+
+/* Functions whose type is that of a call. */
+
+inline decltype (ratio (1))                by_decltype  ()   { return ratio (1); }
+inline decltype (counter ())               by_reference ()   { return counter (); }
+inline decltype (number.twice ())          by_object    ()   { return number.twice (); }
+inline decltype (number.twice ().half ())  by_chain     ()   { return number.twice ().half (); }
+inline decltype (a_number, ratio (1))      by_comma     ()   { return ratio (3); }
+inline decltype (ns::alias {3}.q)          by_alias     ()   { return 33; }
+
+
+/* The sizes of calls and of other operands, each against that of the compiler. */
+
+#define SIZE_OF_CALL   sizeof (ratio (2))
+
+const int  size_of_ratio   = sizeof (ratio (1));
+const int  size_of_letter  = sizeof (a_letter ());
+const int  size_of_member  = sizeof (number.half ());
+const int  size_of_whole   = sizeof (whole ());
+const int  size_of_element = sizeof (whole () [0]);
+const int  size_of_comma   = sizeof (number, a_letter ());
+const int  size_of_chain   = sizeof (derived.from_base);
+
+/* What was taken for an 'int', with nothing said. */
+
+const int  size_of_next    = sizeof (&number + 1);
+const int  size_of_sum     = sizeof (from_ratio + 1);
+const int  size_of_negated = sizeof (-from_ratio);
+const int  size_of_cast    = sizeof ((Derived_of) derived);
+const int  size_of_made    = sizeof (Derived_of (derived));
+const int  size_of_choice  = sizeof (true ? 1 : from_ratio);
+const int  size_of_decayed = sizeof (whole () + 1);
+
+inline int the_size (int which)
+{
+   switch (which)
+   {
+      case  1:   return size_of_ratio;
+      case  2:   return size_of_letter;
+      case  3:   return size_of_member;
+      case  4:   return size_of_whole;
+      case  5:   return size_of_element;
+      case  6:   return size_of_comma;
+      case  7:   return size_of_chain;
+      case  8:   return size_of_next;
+      case  9:   return size_of_sum;
+      case 10:   return size_of_negated;
+      case 11:   return size_of_cast;
+      case 12:   return size_of_made;
+      case 13:   return size_of_choice;
+      case 14:   return size_of_decayed;
+      default:   return SIZE_OF_CALL;
+   }
+}
+
+#endif

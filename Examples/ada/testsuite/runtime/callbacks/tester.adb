@@ -15,6 +15,7 @@ with
      callbacks.Grid,
      swig.Pointers,
      callbacks.Hop,
+     callbacks.Operation,
      callbacks.Teller,
      callbacks.Adder,
      callbacks.Trigger,
@@ -273,6 +274,36 @@ begin
       Hop.destruct (the_Next);
       Hop.destruct (the_Hop);
    end a_Function_which_returns_a_Pointer_to_its_Class;
+
+
+   Functions_which_name_the_Enumerations_of_their_Class :
+   declare
+      use Operation;
+
+      the_Operation : aliased Operation.Item := Operation.construct;
+   begin
+      operation_arm (the_Operation'unchecked_Access);
+      check (the_Operation.perform (the_Operation'Access, fast, 2) = done and the_Operation.times = 4,
+                                                                        "a member which is a pointer to a function is called with an enumeration of its class, and returns another");
+      check (run (the_Operation, slow, 2) = exhausted and the_Operation.times = 6,
+                                                                        "and C++ calls it");
+      check (    the_Operation.choose (big, exhausted) = fast
+             and the_Operation.choose (low, exhausted) = slow
+             and the_Operation.choose (big, done)      = slow,          "so is one which takes an enumeration of eight bytes and returns one of a byte");
+      check (the_Operation.widen (fast) = big and the_Operation.widen (slow) = low,
+                                                                        "and one which returns an enumeration of eight bytes");
+
+      the_Operation.perform := ada_Functions.perform'Access;
+      the_Operation.choose  := ada_Functions.choose 'Access;
+      the_Operation.widen   := ada_Functions.widen  'Access;
+
+      check (run (the_Operation, fast, 7) = not_done and the_Operation.times = 207,
+                                                                        "a function of Ada of the profile is called by C++");
+      check (    is_hurried (the_Operation, low, done) /= 0
+             and is_hurried (the_Operation, big, done)  = 0,            "as is one which takes an enumeration of eight bytes and returns one of a byte");
+      check (widens (the_Operation, slow) /= 0 and widens (the_Operation, fast) = 0,
+                                                                        "and one which returns an enumeration of eight bytes");
+   end Functions_which_name_the_Enumerations_of_their_Class;
 
    finish;
 end Tester;

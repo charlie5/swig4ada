@@ -2459,6 +2459,7 @@ begin
       run ("exceptions");          -- The record of a C++ exception which a wrapper has caught.
       run ("namespaces");          -- Declarations in namespaces, one of them nested.
       run ("overloads");           -- Overloading, default arguments, operators and a static member function.
+      run ("kept_storage");        -- Members whose type the interface does not show and whose size is known, and classes which 'new' does not make.
       run ("c_library",   use_CPP => False);     -- A binding to C: structures, a union, arrays, strings, callbacks and variables.
       run ("smart_pointers");      -- A class which is used through a smart pointer.
       run ("imports",     Imported => "base");   -- A module which imports another, and derives from one of its classes.
@@ -2518,6 +2519,8 @@ begin
            Cxx_Options => "-std=c++20");
       run ("parser_forms_7",                -- And more of those, of a second survey. The tool is told that they are of C++20, as the compiler is.
            Options     => "-std=c++20",
+           Cxx_Options => "-std=c++20");
+      run ("parser_forms_8",                -- The types of calls, as 'decltype', 'auto' and 'sizeof' have them.
            Cxx_Options => "-std=c++20");
       run ("packs");                        -- The packs of a template, expanded within expressions, base classes and members, and the count of one.
       run ("aliases");                      -- The aliases of a template: an instance of one is the type which it stands for.

@@ -4,6 +4,9 @@ with
      overloads.Mint,
      overloads.Speller,
      overloads.Lexicon,
+     overloads.Addr,
+     overloads.Box,
+     overloads.Watched,
 
      swig,
      interfaces.C.Strings,
@@ -123,6 +126,30 @@ begin
              and then sized_as (interfaces.Unsigned_64'(0)) = 9
              and then sized_as (swig.unsigned_long_long'(0)) = 10,     "a sized integer of 64 bits has a form beside that of a 'long long'");
    end forms_which_differ_in_the_Length_of_an_Integer;
+
+   --  An overload is imported by a twin, 'make_v1' and so on, whose name something else of the package may have.
+   --
+   twins_whose_Name_is_taken :
+   declare
+      the_Addr    : aliased Addr   .Item := (a => 3);
+      the_Box     : aliased Box    .Item := (others => 0);     -- Aliased, as 'put' writes to it: GNAT may else keep it where nothing is written.
+      the_Watched : aliased Watched.Item;
+   begin
+      check (         make (interfaces.C.int'(7))      = 7
+             and then make (interfaces.C.double'(7.0)) = 8
+             and then make (the_Addr'unchecked_Access) = 5,                  "each form of a function whose twins' names are taken");
+      check (         make_v3 (the_Addr'unchecked_Access) = 23
+             and then make_v1 (7)                         = 37,              "and the functions which have them");
+      check (         Box.put    (the_Box, interfaces.C.int'(4)) = 4
+             and then Box.put_v1 (the_Box, 4)                    = 44
+             and then Box.put    (the_Box, 1.0)                  = 2,
+                                                                             "those of a class");
+      check (         Watched.get    (the_Watched'unchecked_Access, interfaces.C.int'(4)) = 4
+             and then Watched.get    (the_Watched'unchecked_Access, 4.0)                  = 2
+             and then Watched.get_v1 (the_Watched'unchecked_Access, 4)                    = 54
+             and then Watched.get_v2 (the_Watched'unchecked_Access, 4)                    = 64,
+                                                                             "and those of a class with virtual functions");
+   end twins_whose_Name_is_taken;
 
    Strings.free (Text);
    finish;

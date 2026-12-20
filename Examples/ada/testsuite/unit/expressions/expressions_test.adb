@@ -507,6 +507,21 @@ begin
    refusals :
    begin
       check (is_Refused ("UNKNOWN + 1"),                                          "a name which is not known is refused");
+      check (is_Refused ("sizeof (UNKNOWN + 1)"),                                 "the size of an operand which holds one is refused, and is not that of an 'int'");
+      check (is_Refused ("sizeof (-UNKNOWN)"),                                    "as is that of one with a sign");
+      check (is_Refused ("sizeof (1 ? 2 : UNKNOWN)"),                             "of a choice of which one is not known");
+      check (is_Refused ("sizeof ((point) 1)"),                                   "and of a cast to a type which is not known");
+      check (not is_Refused ("sizeof ((short) UNKNOWN)"),                         "but not that of a cast to one which is");
+      check (is_Refused ("alignof (point)"),                                      "the alignment of a type which is not known is refused");
+      check (Value_of ("alignof (double) + alignof(char)") = 9,                   "that of a number is its size");
+      check (Value_of ("alignof (point *)") = 8,                                  "and that of a pointer, whatever it points to");
+      check (not is_Refused ("0 && UNKNOWN"),                                     "nor what C does not evaluate");
+      check (is_Refused ("sizeof (!UNKNOWN)"),                                    "the size of a truth of one is refused in C++, where a class may define the operator");
+      check (is_Refused ("sizeof (UNKNOWN == 1)"),                                "and so is that of a comparison");
+      check (discrete.Value (c_Expressions.Value_of ("sizeof (!UNKNOWN)", No_Values, is_Cpp => False).Whole) = 4,
+                                                                                  "in C each is an 'int': a truth");
+      check (discrete.Value (c_Expressions.Value_of ("sizeof (UNKNOWN == 1) + sizeof (UNKNOWN && 1)", No_Values, is_Cpp => False).Whole) = 8,
+                                                                                  "and a comparison and an 'and'");
       check (is_Refused ("x"),                                                    "as is a lone letter, which is a name and no character");
       check (is_Refused ("4 <=> 2"),                                              "a three way comparison which is not compared is refused");
       check (is_Refused ("(4 <=> 2) + 1"),                                        "as is one which is given to another operator");

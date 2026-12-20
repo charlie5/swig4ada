@@ -104,4 +104,34 @@ is
 
 
 
+   function perform (the_Operation : access Operation.Item;   How : in Operation.speed;   By : in int) return Operation.status
+   is
+      use type Operation.speed;
+   begin
+      the_Operation.times := (if How = Operation.fast then 200 else 100) + By;
+      return Operation.not_done;
+   end perform;
+
+
+
+   function choose (Width : in Operation.wide;   State : in Operation.status) return Operation.speed
+   is
+      use type Operation.wide,
+               Operation.status;
+   begin
+      return (if Width = Operation.low and State = Operation.done then Operation.fast
+                                                                  else Operation.slow);
+   end choose;
+
+
+
+   function widen (How : in Operation.speed) return Operation.wide
+   is
+      use type Operation.speed;
+   begin
+      return (if How = Operation.slow then Operation.big
+                                      else Operation.low);
+   end widen;
+
+
 end ada_Functions;

@@ -4,6 +4,7 @@ with
      callbacks.Link,
      callbacks.Budget,
      callbacks.Hop,
+     callbacks.Operation,
      callbacks.Hop_Pointer,
 
      swig,
@@ -35,5 +36,9 @@ is
    Counted : int := 0;    -- The sum of what 'count_up' was told.
 
    function  hop_back  (the_Hop    : access Hop.Item;   By : in int)       return Hop_Pointer.Pointer   with Convention => C;
+
+   function  perform   (the_Operation : access Operation.Item;   How : in Operation.speed;   By : in int)   return Operation.status   with Convention => C;
+   function  choose    (Width : in Operation.wide;   State : in Operation.status)                           return Operation.speed    with Convention => C;
+   function  widen     (How   : in Operation.speed)                                                         return Operation.wide     with Convention => C;
 
 end ada_Functions;
