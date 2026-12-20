@@ -185,6 +185,13 @@ struct Single_user : Single
 };
 
 
+/* Enumerations each of which ends with a literal of one name, whose value is that of the literal ahead of it, as LLVM ends each
+   of its enumerations of bits; and one whose last literal of the name has a value of its own. */
+enum class Marks { none = 0, bold = 1, wide = 2, LARGEST_ENUMERATOR = wide };
+enum class Tones { flat = 0, sharp = 8,          LARGEST_ENUMERATOR = sharp };
+enum class Tints { pale = 4,                     LARGEST_ENUMERATOR = 5 };
+
+
 inline int seen (int which)
 {
   switch (which)
@@ -223,6 +230,9 @@ inline int seen (int which)
     case 31: return NAMED_LIT;
     case 32: return NAMED_SUM;
     case 33: return Single_user::sum ();
+    case 34: return (int) Marks::LARGEST_ENUMERATOR;
+    case 35: return (int) Tones::LARGEST_ENUMERATOR;
+    case 36: return (int) Tints::LARGEST_ENUMERATOR;
   }
 
   return -1;

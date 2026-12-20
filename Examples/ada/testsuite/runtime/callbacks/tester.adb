@@ -16,6 +16,9 @@ with
      swig.Pointers,
      callbacks.Hop,
      callbacks.Operation,
+     callbacks.Tristate,
+     callbacks.tristate_keyword_t,
+     callbacks.tristate_maker_t,
      callbacks.Teller,
      callbacks.Adder,
      callbacks.Trigger,
@@ -304,6 +307,25 @@ begin
       check (widens (the_Operation, slow) /= 0 and widens (the_Operation, fast) = 0,
                                                                         "and one which returns an enumeration of eight bytes");
    end Functions_which_name_the_Enumerations_of_their_Class;
+
+
+   --  Neither a limited view of the class nor the whole of its package serves the profile of such a pointer, so it is an
+   --  address. (Until 2026-12-20 each package had the whole of the other, and neither compiled.)
+   --
+   Pointers_to_Functions_whose_Class_is_made_of_them :
+   declare
+      use callbacks.Tristate;
+
+      the_Keyword : constant tristate_keyword_t.Item := tristate_keyword;
+      the_State   : aliased  callbacks.Tristate.Item := construct (the_Keyword);
+      the_Made    : constant callbacks.Tristate.Item := construct (maker (the_State), 4);
+   begin
+      check (the_State.state = 2,                                       "a class is made of a pointer to a function which takes the class by value");
+      check (the_is (the_State, the_Keyword, 2) /= 0 and the_is (the_State, the_Keyword, 3) = 0,
+                                                                        "which C++ calls where Ada hands it back");
+      check (the_Made.state = 5,                                        "so it is with one which returns the class by value");
+      check (tristate_of (maker (the_State)) = 7 and tristate_of = -1,  "and the default of a parameter of one is the null address");
+   end Pointers_to_Functions_whose_Class_is_made_of_them;
 
    finish;
 end Tester;

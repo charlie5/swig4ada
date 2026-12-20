@@ -1,1 +1,2 @@
+example.h:65: Warning 861: The base class 'Mark' of class 'Letter' is ambiguous to C++, as another of its base classes has one too, so it has no function 'as_Mark'.
 example.h:48: Warning 862: The base class 'Clickable' of class 'Button' is ignored, as multiple inheritance is not supported.

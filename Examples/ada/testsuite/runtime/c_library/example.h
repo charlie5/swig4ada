@@ -1463,13 +1463,16 @@ typedef int    Ax_great  __attribute__ ((aligned (sizeof (long) * 4)));         
 typedef long   Ax_last   __attribute__ ((aligned (4), aligned (sizeof (short))));        /* The last is the one: two. */
 typedef long   Ax_later  __attribute__ ((aligned (8))) __attribute__ ((aligned (2)));    /* Two again, where the greater had been read. */
 typedef short  Ax_first  __attribute__ ((aligned (sizeof (long)))), Ax_second;           /* The first alone is aligned to eight. */
-typedef long   Ax_asked  __attribute__ ((aligned (__alignof__ (short))));                /* Which is not worked out. */
+typedef long   Ax_known  __attribute__ ((aligned (__alignof__ (short))));                /* Two, by the word which GCC has in every language. */
+struct ax_shorts { short a;   short b; };
+typedef long   Ax_asked  __attribute__ ((aligned (__alignof__ (struct ax_shorts))));     /* Which is not worked out: the alignment of a structure. */
 
 struct ax_of_sized  { char c;   Ax_sized  v;   char d; };                                   /* Of 12. */
 struct ax_of_named  { char c;   Ax_named  v;   Ax_halved h; };                              /* Of 18. */
 struct ax_of_great  { char c;   Ax_great  v;   char d; };                                   /* Of 64, aligned to thirty-two. */
 struct ax_of_last   { char c;   Ax_last   v;   char d;   Ax_later w; };                     /* Of 20. */
 struct ax_of_pair   { char c;   Ax_first  a;   char d;   Ax_second b; };                    /* Of 16. */
+struct ax_of_known  { char c;   Ax_known  v; };                                             /* Of 10. */
 struct ax_of_asked  { char c;   Ax_asked  v; };                                             /* Of 10: C makes it. */
 
 static void   ax_sized_fill (struct ax_of_sized* a)          { a->c = 'c';   a->v = 5000000000L;   a->d = 'd'; }
@@ -1478,6 +1481,7 @@ static double ax_named_sum  (const struct ax_of_named* a)    { return a->c + a->
 static void   ax_great_fill (struct ax_of_great* a)          { a->c = 'c';   a->v = 70000;   a->d = 'd'; }
 static long   ax_last_sum   (const struct ax_of_last* a)     { return a->c + a->v + a->d + a->w; }
 static long   ax_pair_sum   (const struct ax_of_pair* a)     { return a->c + a->a + a->d + a->b; }
+static long   ax_known_sum  (const struct ax_of_known* a)    { return a->c + a->v; }
 static void   ax_asked_fill (struct ax_of_asked* a)          { a->c = 'c';   a->v = 41; }
 static long   ax_asked_sum  (const struct ax_of_asked* a)    { return a->c + a->v; }
 
@@ -1490,6 +1494,7 @@ static int ax_size_of (int which)
     case 3:  return (int) sizeof (struct ax_of_great);
     case 4:  return (int) sizeof (struct ax_of_last);
     case 5:  return (int) sizeof (struct ax_of_pair);
+    case 7:  return (int) sizeof (struct ax_of_known);
     default: return (int) sizeof (struct ax_of_asked);
   }
 }
@@ -2439,3 +2444,83 @@ struct status_word
 
 static struct status_word a_status_word (void)               { struct status_word s = {1, 0, 2, 3, -2, 5};   return s; }
 static int                status_sum    (const struct status_word *s)   { return s->invalid + 10 * s->precision + 100 * s->rounding + 1000 * s->low + 10000 * s->high; }
+
+
+/* Rings of packages which are closed by the members of structures whose layout is not known, each of which a function
+   reaches: the handle of a library whose members are its functions, each of which takes the handle, and one of which
+   takes a function that does; a structure which points to the next by a typedef of its pointer; two which point to
+   each other by such typedefs; and a pointer to a function which a structure holds, that another holds a pointer to,
+   which the function takes. */
+
+typedef struct rg_env RG_ENV;
+
+struct rg_env
+{
+   hidden_part hidden;
+   int         held;
+   RG_ENV     *parent;
+   int       (*set_hook) (RG_ENV *env, int (*hook) (RG_ENV *env, const char *text, int *count));
+   int       (*close)    (RG_ENV *env, unsigned flags);
+};
+
+typedef struct rg_sig *rg_sig_t;
+
+struct rg_sig { hidden_part hidden;   int key;   rg_sig_t next; };
+
+typedef struct rg_request *rg_request_t;
+typedef struct rg_select  *rg_select_t;
+
+struct rg_request { hidden_part hidden;   int id;      rg_select_t  owner; };
+struct rg_select  { hidden_part hidden;   int count;   rg_request_t request; };
+
+typedef struct rg_task       *rg_task_t;
+typedef const struct rg_step *rg_step_t;
+typedef int (*rg_transform) (rg_task_t task, unsigned by);
+
+struct rg_step { int cost;   rg_transform run; };
+struct rg_task { hidden_part hidden;   int total;   rg_step_t step; };
+
+#ifndef SWIG
+static int rg_env_hook    (RG_ENV *env, int (*hook) (RG_ENV *env, const char *text, int *count))   { int n = 3;   env->held = hook (env, "four", &n);   return n; }
+static int rg_env_close   (RG_ENV *env, unsigned flags)    { env->held = -1;   return (int) flags + 1; }
+static int rg_task_run    (rg_task_t task, unsigned by)    { return task->total += (int) by * task->step->cost; }
+#endif
+
+static RG_ENV *rg_an_env (void)
+{
+   static RG_ENV the_parent = {{{0}}, 1, 0, rg_env_hook, rg_env_close}, the_env = {{{0}}, 2, &the_parent, rg_env_hook, rg_env_close};
+   return &the_env;
+}
+
+static rg_sig_t     rg_a_sig     (void)                    { static struct rg_sig last = {{{0}}, 22, 0}, first = {{{0}}, 11, &last};   return &first; }
+static rg_request_t rg_a_request (void)
+{
+   static struct rg_request the_request = {{{0}}, 5, 0};
+   static struct rg_select  the_select  = {{{0}}, 6, &the_request};
+   the_request.owner = &the_select;
+   return &the_request;
+}
+static rg_task_t    rg_a_task    (void)                    { static const struct rg_step the_step = {4, rg_task_run};   static struct rg_task the_task = {{{0}}, 100, &the_step};   return &the_task; }
+
+
+/* A function which is declared again with nothing said of its parameters, after a declaration which states them and
+   ahead of one: C has one function. */
+
+static int rd_add  (int by)                                { return by + 1; }
+static int rd_add  ();
+static int rd_late ();
+static int rd_late (int by, int more)                      { return by * 10 + more; }
+static int rd_bare ()                                      { return 8; }
+
+
+/* A parameter and a member whose name is that of the package 'Standard', alone and beside one which has the name of a
+   package by which the types are named. */
+
+static int st_less  (const char *text, int standard, int flags)           { return text [0] + standard * flags; }
+static int st_both  (int interfaces, int standard, unsigned swig)         { return interfaces + 10 * standard + 100 * (int) swig; }
+
+struct st_alone { int standard;   unsigned flags;        void *place; };
+struct st_both  { int standard;   unsigned interfaces;   void *place; };
+
+static struct st_both st_made    (int standard, unsigned interfaces)      { struct st_both s = {standard, interfaces, 0};   return s; }
+static int            st_summed  (const struct st_both *s, const struct st_alone *a)   { return s->standard + 10 * (int) s->interfaces + 100 * a->standard; }

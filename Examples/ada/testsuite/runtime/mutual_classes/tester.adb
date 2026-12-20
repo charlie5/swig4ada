@@ -12,8 +12,16 @@ with
      mutual_classes.Hive,
      mutual_classes.Comb,
      mutual_classes.hive_visit,
+     mutual_classes.Strand,
+     mutual_classes.Warp,
+     mutual_classes.Weft,
+     mutual_classes.Phrase,
+     mutual_classes.Verb,
+     mutual_classes.Clause,
+     mutual_classes.Binding,
 
      interfaces.C,
+     System,
 
      Checks;
 
@@ -122,6 +130,53 @@ begin
       check (the_Comb.cells = 6 and the_Visit /= null,     "a ring of packages which closes through two functions and a pointer to a function is bound");
       check (the_Visit (the_Hive'Access, 2) = 80,          "and the pointer to the function, whose profile points to the first class, is called");
    end a_Ring_through_the_Functions_of_two_Classes;
+
+
+   --  The package of a typedef of a pointer needs that of the class, which names a pointer to the typedef: the package of the
+   --  class is cut from that of the typedef, and has an address. (Until 2026-12-20 no spec of such a ring compiled.)
+   --
+   Rings_through_a_Typedef_of_a_Pointer :
+   declare
+      One   : aliased  Strand.Item := Strand.construct;
+      Two   : aliased  Strand.Item := Strand.construct;
+      Both  : aliased  array (1 .. 2) of aliased Strand.Pointer := [One'unchecked_Access, Two'unchecked_Access];
+      the_Warp : aliased Warp.Item := Warp.construct;
+      the_Weft : aliased Weft.Item := Weft.construct;
+   begin
+      Strand.link (One, Both'Address);
+      check (One.n = 3,                                    "a function of a class takes a pointer to a typedef of a pointer to it");
+      Strand.one (One, Two'Access);
+      check (One.n = 4,                                    "and a pointer to a typedef of the class");
+      check (Strand.first (One).n = 4,                     "one returns a typedef of a pointer to it");
+      check (Strand.second (One, Both'Address).n = 1,      "and one a pointer to a typedef of it");
+
+      declare
+         the_Wefts : Weft.Pointer;
+         for the_Wefts'Address use Warp.wefts (the_Warp);
+         pragma Import (C, the_Wefts);
+      begin
+         check (the_Wefts.n = 4 and Binding.is_the_warp (Weft.warps (the_Weft)) /= 0 and Weft.warps (the_Weft).all.n = 3,
+                                                           "two classes each of which gives a pointer to a typedef of a pointer to the other");
+      end;
+   end Rings_through_a_Typedef_of_a_Pointer;
+
+
+   --  The ring of three is cut where 'Clause' names 'Phrase', by a limited view; an override of 'add' has the profile of that
+   --  which it overrides, and whatever has no need to be cut has the whole of what it names.
+   --
+   a_Ring_of_three_Classes_with_virtual_Functions :
+   declare
+      the_Verb   : aliased  Verb  .Item    := Verb  .construct;
+      the_Phrase : aliased  Phrase.Item    := Phrase.construct (the_Verb'unchecked_Access);
+      the_Clause : constant Clause.Pointer := Verb  .clause    (the_Verb'Access);
+      own_Clause : aliased  Clause.Item    := Clause.construct;
+   begin
+      check (the_Phrase.n = 6,                             "a constructor which takes a class that leads back to its own");
+      Clause.add (the_Clause.all, the_Phrase'Access);
+      check (the_Clause.n = 60,                            "and an override of a class below the third, which Ada calls through the pointer that the second gives");
+      Clause.add (own_Clause, the_Phrase'Access);
+      check (own_Clause.n = 6,                             "where that of the class itself is called for one of its own");
+   end a_Ring_of_three_Classes_with_virtual_Functions;
 
    finish;
 end Tester;

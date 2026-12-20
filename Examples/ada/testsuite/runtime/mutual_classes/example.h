@@ -137,3 +137,45 @@ static int  bees_by (Hive* hive, int by)   { return hive->bees * by; }
 inline Comb*      Hive::comb ()            { return &the_comb; }
 inline hive_visit Comb::visitor () const   { return bees_by; }
 #endif
+
+
+/* Classes whose functions take and return typedefs of their own pointers, and pointers to those; two each of which gives a
+   pointer to the typedef of a pointer to the other; and three with virtual functions, of which the constructor of the first
+   takes the second, a function of the second gives the third, and an override of a class below the third takes the first. */
+
+struct Strand;   typedef Strand *strand_p;   typedef Strand strand_t;
+struct Strand
+{
+   int n;
+   Strand () : n (1) {}
+   void      link   (strand_p *all)   { n += all [0]->n + all [1]->n; }
+   void      one    (strand_t *s)     { n += s->n; }
+   strand_p  first  ()                { return this; }
+   strand_t *second (strand_t **s)    { return s [1]; }
+};
+
+struct Warp;   typedef Warp *warp_p;
+struct Weft;   typedef Weft *weft_p;
+struct Warp { weft_p *wefts ();   int n;   Warp () : n (3) {} };
+struct Weft { warp_p *warps ();   int n;   Weft () : n (4) {} };
+
+struct Clause;   struct Verb;
+struct Phrase { int n;   Phrase (Verb *v);   virtual int length ()  { return n; }   virtual ~Phrase () {} };
+struct Verb   { int n;   Verb () : n (5) {}   virtual Clause *clause ();              virtual ~Verb () {} };
+struct Clause { int n;   Clause () : n (0) {}   virtual void add (Phrase &p)  { n += p.length (); }          virtual ~Clause () {} };
+struct Aside : Clause                          { void add (Phrase &p)          { n += 10 * p.length (); } };
+
+#ifndef SWIG
+static Warp    the_warp;
+static Weft    the_weft;
+static warp_p  the_warps [] = {&the_warp};
+static weft_p  the_wefts [] = {&the_weft};
+static Aside   the_aside;
+
+inline weft_p *Warp::wefts  ()                { return the_wefts; }
+inline warp_p *Weft::warps  ()                { return the_warps; }
+inline         Phrase::Phrase (Verb *v) : n (v->n + 1) {}
+inline Clause *Verb::clause ()                { return &the_aside; }
+#endif
+
+inline bool is_the_warp (warp_p *w)           { return w == the_warps; }

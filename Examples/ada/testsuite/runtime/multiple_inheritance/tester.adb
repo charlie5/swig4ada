@@ -3,6 +3,8 @@ with
      multiple_inheritance.Label,
      multiple_inheritance.Sprite,
      multiple_inheritance.Button,
+     multiple_inheritance.Letter,
+     multiple_inheritance.Stamp,
 
      interfaces.C,
 
@@ -65,6 +67,22 @@ begin
       check (click_it (Button.as_Clickable (the_Button'Access)) = 4,  "C++ dispatches through a pointer to the second base class");
       check (Button.as_Clickable (the_Button'Access).clicks = 4,      "Ada reads a member of the second base class");
    end two_virtual_bases;
+
+
+
+   --  'Mark' is a base class of 'Letter', and of its base class 'Stamp' too: C++ cannot tell which a pointer to one is of, so
+   --  there is no function 'as_Mark'. (Until 2026-12-20 there was, and the wrapper did not compile.)
+   --
+   a_base_class_which_another_base_class_has_too :
+   declare
+      the_Letter : aliased Letter.Item := Letter.construct;
+   begin
+      check (Letter.the_all (the_Letter) = 324,                       "a class with a base class which another of its base classes has too");
+      check (Letter.as_Dated (the_Letter).date = 3,                   "has a function for each other");
+      check (stamp_of (Letter.as_Stamp (the_Letter)) = 21,            "which C++ takes for one");
+      the_Letter.Mark.mark := 9;
+      check (stamp_of (Letter.as_Stamp (the_Letter)) = 21,            "and the one is not the other");
+   end a_base_class_which_another_base_class_has_too;
 
    finish;
 end Tester;

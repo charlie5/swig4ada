@@ -74,6 +74,16 @@ with
      c_library.ax_of_great,
      c_library.ax_of_last,
      c_library.ax_of_pair,
+     c_library.ax_of_known,
+     c_library.rg_env,
+     c_library.rg_sig,
+     c_library.rg_request,
+     c_library.rg_select,
+     c_library.rg_task,
+     c_library.rg_step,
+     c_library.rg_transform,
+     c_library.st_alone,
+     c_library.st_both,
      c_library.ax_of_asked,
      c_library.al_wide,
      c_library.al_too,
@@ -1965,6 +1975,7 @@ begin
       the_Great : aliased  ax_of_great.Item;
       the_Last  : aliased  ax_of_last .Item := (c => char'Val (1),   v => 7_000_000_000,   d => char'Val (2),   w => 30);
       the_Pair  : aliased  ax_of_pair .Item := (c => char'Val (1),   a => 300,   d => char'Val (2),   b => -400);
+      the_Known : aliased  ax_of_known.Item := (c => char'Val (1),   v => 8_000_000_000);
       the_Asked : constant ax_of_asked.Pointer := ax_of_asked.new_Item;
    begin
       ax_sized_fill (the_Sized'unchecked_Access);
@@ -1990,7 +2001,11 @@ begin
              and ax_pair_sum (the_Pair'unchecked_Access) = 1 + 300 + 2 - 400,
                                                                    "one which follows the first name of two is of that name alone");
 
-      --  '__alignof__ (short)' is not worked out, so where the member is placed is not known: C makes the structure.
+      check (    ax_of_known.Item'Object_Size / 8 = Integer (ax_size_of (7)) and ax_size_of (7) = 10
+             and ax_known_sum (the_Known'unchecked_Access) = 1 + 8_000_000_000,
+                                                                   "one which is the alignment of a number, by the word '__alignof__', is worked out");
+
+      --  '__alignof__' of a structure is not worked out, so where the member is placed is not known: C makes the structure.
       --
       ax_asked_fill (the_Asked);
       check (    ax_size_of (6) = 10
@@ -2835,6 +2850,73 @@ begin
       check (c_library.Binding.status_sum (the_Word'unchecked_Access) = -31_679,
                                                                      "and C finds them where Ada sets them");
    end Bit_fields_with_no_name;
+
+
+   --  Each ring is cut where a package names the other by pointers alone: a pointer to a structure is an access to it, through a
+   --  limited view, and any other an address. (Until 2026-12-20 no spec of such a ring compiled.)
+   --
+   Rings_which_the_Members_of_Structures_close :
+   declare
+      the_Env     : constant c_library.rg_env    .Pointer := c_library.Binding.rg_an_env;
+      the_Sig     : constant c_library.rg_sig    .Pointer := c_library.Binding.rg_a_sig;
+      the_Request : constant c_library.rg_request.Pointer := c_library.Binding.rg_a_request;
+      the_Task    : constant c_library.rg_task   .Pointer := c_library.Binding.rg_a_task;
+
+      function Sig_at (Place : in system.Address) return c_library.rg_sig.Pointer          -- What the pointer at an address points to.
+      is
+         the_Pointer : c_library.rg_sig.Pointer;
+         for the_Pointer'Address use Place;
+         pragma Import (C, the_Pointer);
+      begin
+         return the_Pointer;
+      end Sig_at;
+
+      function Select_at (Place : in system.Address) return c_library.rg_select.Pointer
+      is
+         the_Pointer : c_library.rg_select.Pointer;
+         for the_Pointer'Address use Place;
+         pragma Import (C, the_Pointer);
+      begin
+         return the_Pointer;
+      end Select_at;
+   begin
+      check (c_library.rg_env.held (the_Env).all = 2,                "a handle whose layout is not known, of which each member is a function that takes it");
+      check (c_library.rg_env.close (the_Env).all (the_Env, 4) = 5 and c_library.rg_env.held (the_Env).all = -1,
+                                                                     "whose member is called");
+      check (        c_library.rg_sig.key (the_Sig).all = 11
+             and c_library.rg_sig.key (Sig_at (c_library.rg_sig.next (the_Sig))).all = 22,
+                                                                     "a structure which points to the next by a typedef of its own pointer");
+      check (        c_library.rg_request.id (the_Request).all = 5
+             and c_library.rg_select.count (Select_at (c_library.rg_request.owner (the_Request))).all = 6,
+                                                                     "two structures which point to each other by such typedefs");
+      check (c_library.rg_task.step (the_Task).all.run (the_Task, 5) = 120 and c_library.rg_task.total (the_Task).all = 120,
+                                                                     "and a pointer to a function which takes a structure that leads to what holds the pointer");
+   end Rings_which_the_Members_of_Structures_close;
+
+
+   Functions_which_are_declared_twice :
+   begin
+      check (c_library.Binding.rd_add  (4)    = 5,                   "a function which is declared again with nothing said of its parameters has them");
+      check (c_library.Binding.rd_late (3, 4) = 34,                  "so has one whose first declaration says nothing of them");
+      check (c_library.Binding.rd_bare        = 8,                   "and one of which no declaration says anything is called with none");
+   end Functions_which_are_declared_twice;
+
+
+   Names_which_are_that_of_Standard :
+   declare
+      the_Text  : interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("A");
+      the_Alone : aliased c_library.st_alone.Item := (standard => 3,   flags => 1,   place => system.null_Address);
+      the_Both  : aliased c_library.st_both.Item := c_library.Binding.st_made (the_standard => 5,   interfaces => 2);
+   begin
+      check (c_library.Binding.st_less (the_Text, standard => 3, flags => 4) = 77,
+                                                                     "a parameter which is named 'standard' keeps its name");
+      check (c_library.Binding.st_both (interfaces => 1, the_standard => 2, swig => 3) = 321,
+                                                                     "but where another has the name of a package by which the types are named");
+      check (the_Both.the_standard = 5 and the_Both.interfaces = 2,  "so it is with a member");
+      check (c_library.Binding.st_summed (the_Both'unchecked_Access, the_Alone'unchecked_Access) = 325,
+                                                                     "and C has each in its place");
+      interfaces.C.Strings.free (the_Text);
+   end Names_which_are_that_of_Standard;
 
    finish;
 end Tester;

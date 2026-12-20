@@ -220,3 +220,32 @@ inline Operation::speed operation_choice (Operation::wide a, Operation::status b
 inline Operation::wide operation_width (Operation::speed how)   { return how == Operation::speed::fast ? Operation::big : Operation::low; }
 
 inline void operation_arm (Operation &o)   { o.perform = operation_step;   o.choose = operation_choice;   o.widen = operation_width; }
+
+
+/* A pointer to a function which takes, and one which returns, by value a class that is made of such a pointer: the
+   package of each needs the whole of the other, so the pointer is bound as an address. */
+
+class Tristate;
+
+typedef bool     (*tristate_keyword_t) (Tristate, int);
+typedef Tristate (*tristate_maker_t)   (int);
+
+class Tristate
+{
+public:
+   int state;
+
+   Tristate ()                          : state (0)         {}
+   Tristate (tristate_keyword_t)        : state (2)         {}
+   Tristate (tristate_maker_t make, int n) : state (make (n).state) {}
+
+   bool              is     (tristate_keyword_t what, int n) const   { return what (*this, n); }
+   tristate_maker_t  maker  () const;
+};
+
+inline bool     tristate_indeterminate (Tristate t, int n)     { return t.state == n; }
+inline Tristate tristate_made          (int n)                 { Tristate t;   t.state = n + 1;   return t; }
+
+inline tristate_maker_t   Tristate::maker () const             { return tristate_made; }
+inline tristate_keyword_t tristate_keyword ()                  { return tristate_indeterminate; }
+inline int                tristate_of (tristate_maker_t make = 0)    { return make ? make (6).state : -1; }

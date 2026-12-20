@@ -1,6 +1,7 @@
 with
      ada_Dependence,
      ada_Context,
+     ada_Rings,
      ada_Package,
      ada_Parameter,
      ada_Subprogram,
@@ -531,7 +532,7 @@ begin
       Giver     : constant ada_Type.view       := Callbacks.new_Item (Giver_p, +"Item", the_Giver).all'Access;
 
       function leads_back (the_Type : in ada_Type.view;   To : in ada_Package.view) return ada_Type.view
-        renames ada_Dependence.structure_which_leads_back;
+      is (the_Dependence.structure_which_leads_back (the_Type, To));
 
       function points_to_a_Pointer (the_Type : in ada_Type.view) return Boolean
         renames ada_Context.points_to_the_Pointer_of_a_Structure;
@@ -744,6 +745,171 @@ begin
       check (leads_back (Op.Pointer) = null,            "nor a pointer to the class, which has a rule of its own");
       check (leads_back (null)       = null,            "nor no type");
    end an_enumeration_in_the_profile_of_a_pointer_to_a_function;
+
+
+   a_class_in_the_profile_of_a_pointer_to_a_function :     -- 'class Key;  typedef bool (*ask_t) (Key, int);  class Key { public: Key (ask_t); };'
+   declare
+      Key   : constant a_Class := new_Class ("Key");
+      Apart : constant a_Class := new_Class ("Apart");
+
+      Ask_p    : constant ada_Package.view    := ada_Package.new_ada_Package ("ask_t",  Parent => Module_p);
+      Give_p   : constant ada_Package.view    := ada_Package.new_ada_Package ("give_t", Parent => Module_p);
+      Free_p   : constant ada_Package.view    := ada_Package.new_ada_Package ("free_t", Parent => Module_p);
+      the_Ask  : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"", Int);
+      the_Give : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"", Whole (Key));
+      the_Free : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"", Whole (Apart));
+      Ask      : constant ada_Type.view       := Callbacks.new_Item (Ask_p,  +"Item", the_Ask) .all'Access;
+      Give     : constant ada_Type.view       := Callbacks.new_Item (Give_p, +"Item", the_Give).all'Access;
+      Free     : constant ada_Type.view       := Callbacks.new_Item (Free_p, +"Item", the_Free).all'Access;
+
+      Key_ref_p   : constant ada_Package.view := ada_Package.new_ada_Package ("Key_ref", Parent => Module_p);
+      key_Pointer : constant ada_Type.view    := subTypes.new_Subtype (Key.Unit,  +"Pointer", base_Type => Key.Pointer).all'Access;
+      Key_ref     : constant ada_Type.view    := subTypes.new_Subtype (Key_ref_p, +"Item",    base_Type => key_Pointer).all'Access;
+
+      function by_Value (the_Type : in ada_Type.view) return ada_Type.view
+      is (the_Dependence.class_by_Value_which_leads_back (the_Type));
+   begin
+      the_Dependence.clear;
+
+      the_Ask.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", Whole (Key)));
+      the_Ask.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_2", Int));
+      Ask_p .add (Ask);
+      Give_p.add (Give);
+      Free_p.add (Free);
+
+      takes (Key,   Ask);
+      takes (Key,   Give);
+      takes (Key,   Free);
+
+      check (by_Value (Ask)  = Whole (Key),             "a class which a pointer to a function takes by value, and which takes the pointer, leads back to it");
+      check (by_Value (Give) = Whole (Key),             "as does one which the function returns");
+      check (by_Value (Free) = null,                    "one which does not take the pointer does not");
+      check (by_Value (Int)  = null and by_Value (Whole (Key)) = null and by_Value (null) = null,
+                                                        "and a number, a class and no type are no such pointer");
+
+      --  A structure needs the whole of the package of a pointer to a function which its functions take, as it does that of
+      --  one which its members are of. (Until 2026-12-20 its members alone were asked of.)
+      --
+      check (the_Dependence.structure_which_leads_back (Key_ref, To => Ask_p) = Whole (Key),
+                                                        "a typedef of a pointer to a structure whose functions take a pointer to a function leads back to the package of that");
+      check (the_Dependence.structure_which_leads_back (Key_ref, To => Key_ref_p) = null,
+                                                        "and to no package which none of them names");
+   end a_class_in_the_profile_of_a_pointer_to_a_function;
+
+
+   Rings_which_are_cut :     -- As 'ada_Rings' finds them in the contexts of the packages.
+   declare
+      use ada.Strings.fixed,
+          ada.Characters.handling;
+
+      Sig   : constant a_Class := new_Class ("Sig");       -- 'typedef struct Sig *Sig_t;   struct Sig { Sig_t *next (); };'
+      Left  : constant a_Class := new_Class ("Left");      -- 'struct Left { Right *right (); };   typedef void (*Hook) (Left *);
+      Right : constant a_Class := new_Class ("Right");     -- struct Right { Hook hook (); };'.
+      Part  : constant a_Class := new_Class ("Part");      -- Each of which holds the other: no C++ is so, and no cut mends it.
+      Whole_of_it : constant a_Class := new_Class ("Whole_of_it");
+      Alone : constant a_Class := new_Class ("Alone");     -- Which is in no ring, and has the whole of one that is.
+
+      Sig_p  : constant ada_Package.view := ada_Package.new_ada_Package ("Sig_t",  Parent => Module_p);
+      Hook_p : constant ada_Package.view := ada_Package.new_ada_Package ("Hook",   Parent => Module_p);
+
+      sig_Pointer  : constant ada_Type.view := subTypes.new_Subtype (Sig .Unit, +"Pointer", base_Type => Sig .Pointer).all'Access;
+      left_Pointer : constant ada_Type.view := subTypes.new_Subtype (Left.Unit, +"Pointer", base_Type => Left.Pointer).all'Access;
+      Sig_t        : constant ada_Type.view := subTypes.new_Subtype (Sig_p,     +"Item",    base_Type => sig_Pointer) .all'Access;
+      to_Sig_t     : constant ada_Type.view := Pointers.new_Item (Sig_p, +"Pointer", accessed_Type => Sig_t).all'Access;
+      the_Hook     : constant ada_Subprogram.view := ada_Subprogram.new_ada_Subprogram (+"", Void);
+      Hook         : constant ada_Type.view := Callbacks.new_Item (Hook_p, +"Item", the_Hook).all'Access;
+
+      the_Packages : ada_Package.Vector;
+      Cuts         : Natural;
+
+      procedure work_out (the_Unit : in ada_Package.view;   the_Types : in ada_Type.vector)     -- The context, of what the package names.
+      is
+      begin
+         the_Unit.Context.clear;
+
+         for Each of the_Types
+         loop
+            the_Unit.Context.add (Each, is_access => False);
+         end loop;
+
+         if the_Unit.Context.to_Source (the_Unit, the_Dependence, null_unbounded_String) = ""
+         then
+            null;
+         end if;
+      end work_out;
+
+      procedure work_them_out
+      is
+         use ada_Type.Vectors;
+      begin
+         work_out (Sig  .Unit,       [to_Sig_t]);
+         work_out (Sig_p,            [sig_Pointer]);
+         work_out (Left .Unit,       [Right.Pointer]);
+         work_out (Right.Unit,       [Hook]);
+         work_out (Hook_p,           [left_Pointer]);
+         work_out (Part .Unit,       [Whole (Whole_of_it)]);
+         work_out (Whole_of_it.Unit, [Whole (Part)]);
+         work_out (Alone.Unit,       [to_Sig_t]);
+      end work_them_out;
+
+      function has_the_Whole_of (the_Unit, Another : in ada_Package.view) return Boolean
+      is (the_Unit.Context.Withs (Another) and then not the_Unit.Context.limited_Withs (Another));
+
+      function is_Cut (From, To : in ada_Package.view) return Boolean
+      is (the_Dependence.is_Cut (From, To));
+   begin
+      the_Dependence.clear;
+
+      gives (Sig,   to_Sig_t);
+      gives (Left,  Right.Pointer);
+      gives (Right, Hook);
+      gives (Alone, to_Sig_t);
+      holds (Part,        Whole (Whole_of_it));
+      holds (Whole_of_it, Whole (Part));
+
+      Sig_p .add (Sig_t);
+      Sig_p .add (to_Sig_t);
+      Hook_p.add (Hook);
+      the_Hook.Parameters.append (ada_Parameter.new_ada_Parameter (+"arg_1", left_Pointer));
+
+      for Each of ada_Package.Vector'([Sig.Unit, Sig_p, Left.Unit, Right.Unit, Hook_p, Part.Unit, Whole_of_it.Unit, Alone.Unit])
+      loop
+         the_Packages.append (Each);
+      end loop;
+
+      work_them_out;
+      check (has_the_Whole_of (Sig.Unit, Sig_p) and has_the_Whole_of (Sig_p, Sig.Unit),
+                                                        "a structure which gives a pointer to a typedef of its own pointer is in a ring with the package of the typedef");
+      ada_Rings.cut (the_Packages, the_Dependence, Cuts);
+
+      check (Cuts = 2,                                  "each ring is cut once, where it can be");
+      check (is_Cut (Sig.Unit, Sig_p) and not is_Cut (Sig_p, Sig.Unit),
+                                                        "a subtype names its base itself, so it is the structure which is cut from it");
+      check (is_Cut (Left.Unit, Right.Unit) and not is_Cut (Right.Unit, Hook_p) and not is_Cut (Hook_p, Left.Unit),
+                                                        "a pointer to a class, which a limited view serves, is cut ahead of one which is an address then");
+      check (not is_Cut (Part.Unit, Whole_of_it.Unit) and not is_Cut (Whole_of_it.Unit, Part.Unit),
+                                                        "what holds a class cannot be cut from it");
+      check (not is_Cut (Alone.Unit, Sig_p),            "and what leads to a ring, and is in none, is not cut");
+
+      check (    the_Dependence.is_an_Address_across_a_Cut (Sig  .Unit, to_Sig_t),
+                                                        "a pointer to a typedef is an address across a cut");
+      check (not the_Dependence.is_an_Address_across_a_Cut (Left .Unit, Right.Pointer),
+                                                        "a pointer to a class is not");
+      check (not the_Dependence.is_an_Address_across_a_Cut (Alone.Unit, to_Sig_t),
+                                                        "nor is the first where there is no cut");
+      check (ada_Dependence.class_which_is_pointed_to (Sig_t) = Whole (Sig) and ada_Dependence.class_which_is_pointed_to (to_Sig_t) = null,
+                                                        "a typedef of a pointer to a structure points to it, and a pointer to the typedef does not");
+
+      work_them_out;
+      check (not Sig.Unit.Context.Withs (Sig_p),        "the context of what is cut asks for nothing of an address");
+      check (Left.Unit.Context.limited_Withs (Right.Unit),
+                                                        "and for a limited view of a class which is pointed to");
+      check (has_the_Whole_of (Right.Unit, Hook_p) and has_the_Whole_of (Hook_p, Left.Unit) and has_the_Whole_of (Alone.Unit, Sig_p),
+                                                        "the others have the whole of what they had");
+
+      ada_Rings.cut (the_Packages, the_Dependence, Cuts);
+      check (Cuts = 0,                                  "and no ring is left which can be cut");
+   end Rings_which_are_cut;
 
 
    a_class_whose_layout_is_not_known :     -- It has no component: its members are reached by functions of its package.

@@ -905,3 +905,29 @@ static const char* const   in_braces    {nullptr};
 namespace gloom { static int* const spot_too = &a_spot + 1;   typedef int* spot_ptr;   static const spot_ptr by_typedef = &a_spot; }
 
 inline int which_spot (const int* p)   { return p == &a_spot ? 1 : p == &a_spot + 1 ? 2 : 0; }
+
+
+/* Values which would each make a line of more characters than a compiler of Ada reads: an array of numbers, one of wide characters,
+   and a text, which holds what begins and ends a text of Ada. */
+
+#define LL_4(n)      n, n + 1, n + 2, n + 3
+#define LL_16(n)     LL_4 (n),    LL_4 (n + 4),      LL_4 (n + 8),      LL_4 (n + 12)
+#define LL_64(n)     LL_16 (n),   LL_16 (n + 16),    LL_16 (n + 32),    LL_16 (n + 48)
+#define LL_256(n)    LL_64 (n),   LL_64 (n + 64),    LL_64 (n + 128),   LL_64 (n + 192)
+#define LL_1024(n)   LL_256 (n),  LL_256 (n + 256),  LL_256 (n + 512),  LL_256 (n + 768)
+#define LL_4096(n)   LL_1024 (n), LL_1024 (n + 1024), LL_1024 (n + 2048), LL_1024 (n + 3072)
+
+const unsigned   long_numbers [4096] = { LL_4096 (4000000000u) };
+const char32_t   long_marks   [2048] = { LL_1024 (0x1F600), LL_1024 (0x20) };
+
+#define LT_16        "ab\"c, d'; (e)\\."
+#define LT_64        LT_16  LT_16  LT_16  LT_16
+#define LT_256       LT_64  LT_64  LT_64  LT_64
+#define LT_1024      LT_256 LT_256 LT_256 LT_256
+#define LT_8192      LT_1024 LT_1024 LT_1024 LT_1024 LT_1024 LT_1024 LT_1024 LT_1024
+
+const char* const   long_text = LT_8192 LT_8192 LT_8192 LT_8192 LT_8192;
+
+inline unsigned  long_number_at (int i)   { return long_numbers [i]; }
+inline unsigned  long_mark_at   (int i)   { return (unsigned) long_marks [i]; }
+inline bool      is_long_text   (const char* t)   { const char* e = long_text;   while (*t && *t == *e) { ++t;  ++e; }   return *t == *e; }

@@ -132,5 +132,20 @@ begin
       check (SAME_IN_BOTH = 7,                                 "and two which have one value are one");
    end Constants_of_two_Namespaces;
 
+
+
+   --  A literal whose value is that of another is a constant of its enumeration: no literal, which overloads what has its name.
+   --  (Until 2026-12-20 the second of two such had the name of the first, and the spec did not compile.)
+   --
+   Literals_of_one_Name_which_are_Constants :
+   begin
+      check (LARGEST_ENUMERATOR     = wide  and Marks'Enum_Rep (LARGEST_ENUMERATOR) = seen (34),
+                                                                 "a literal which has the value of another of its enumeration");
+      check (the_LARGEST_ENUMERATOR = sharp and Tones'Enum_Rep (the_LARGEST_ENUMERATOR) = seen (35),
+                                                                 "one of its name of another enumeration");
+      check (Tints'Enum_Rep (the_LARGEST_ENUMERATOR_2) = seen (36) and seen (36) = 5,
+                                                                 "and one of that name with a value of its own");
+   end Literals_of_one_Name_which_are_Constants;
+
    finish;
 end Tester;

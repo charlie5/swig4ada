@@ -1,2 +1,4 @@
 example.i:32: Warning 861: The member 'fire' of class 'Trigger' is a 'std::function' of a type which is not known, so it only reserves its storage.
 example.i:34: Warning 861: Unable to bind the type 'std::function<(f(int).int)>', which is not known.
+example.i:1: Warning 861: The pointer to a function 'callbacks.tristate_keyword_t.Item' takes or returns the class 'callbacks.Tristate.Item' by value, whose package needs that of the pointer, so it is bound as an address.
+example.i:1: Warning 861: The pointer to a function 'callbacks.tristate_maker_t.Item' takes or returns the class 'callbacks.Tristate.Item' by value, whose package needs that of the pointer, so it is bound as an address.

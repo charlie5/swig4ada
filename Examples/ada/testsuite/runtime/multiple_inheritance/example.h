@@ -57,3 +57,11 @@ public:
 inline int draw_it  (Drawable*  d)   { return d->draw ();  }
 inline int click_it (Clickable* c)   { return c->click (); }
 inline int label_code (Named* n)     { return n->code (); }
+
+/* A class one of whose bases another of them has too, which C++ cannot tell one from the other of; and one whose bases share it virtually. */
+struct Mark              { int mark;   Mark () : mark (1) {} };
+struct Stamp : Mark      { int stamp;  Stamp () : stamp (2) {} };
+struct Dated             { int date;   Dated () : date (3) {} };
+struct Letter : Dated, Stamp, Mark     { int letter;   Letter () : letter (4) {}   int all ()  { return date * 100 + stamp * 10 + letter; } };
+
+inline int stamp_of (Stamp *s)   { return s->stamp * 10 + s->mark; }

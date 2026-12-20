@@ -824,5 +824,20 @@ begin
       check (no_such_place = last_Place,                                    "and an address which is a number");
    end Pointers_which_the_Wrapper_gives;
 
+
+
+   --  Each is written on several lines, as GNAT reads none of more than 32,766 characters. (Until 2026-12-20 each was one line, and the
+   --  spec did not compile.)
+   --
+   Values_longer_than_a_Line_may_be :
+   begin
+      check ((for all Each in long_numbers'Range => long_numbers (Each) = long_number_at (int (Each))) and long_numbers'Length = 4096,
+                                                                            "an array of four thousand numbers");
+      check ((for all Each in long_marks'Range => char32_t'Pos (long_marks (Each)) = long_mark_at (int (Each))) and long_marks'Length = 2048,
+                                                                            "one of two thousand wide characters");
+      check (is_long_text (long_text) /= 0 and interfaces.C.Strings.Strlen (long_text) = 5 * 512 * 15,
+                                                                            "and a text of thirty-eight thousand characters");
+   end Values_longer_than_a_Line_may_be;
+
    finish;
 end Tester;
