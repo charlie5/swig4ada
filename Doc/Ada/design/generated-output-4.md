@@ -69,3 +69,10 @@ The specs of the 3,392 headers of the sweeps had been made and never compiled, u
 
 - **A change of this is measured by instructions, and not by seconds**, which another program on the machine changes: `valgrind --tool=callgrind` of a header and of one twice as long. 1,000 small classes take 29.0 thousand million, and 2,000 take 61.5. A function whose count grows fourfold between the two is one which walks everything.
 - What is left is upstream's: the core holds each overload of a name against every other (`clean_overloaded` of `overload.c`), which tells where a thousand classes each declare one operator.
+
+## A class whose name another type has
+
+- **Such a class is pruned as any other** (2026-12-22, `prune_unknown_C_Types`): the passes which leave out a member whose type is not known go through the classes of both maps, those found by their names (`named_Types`) and those which another type's name hides, found by their swig types alone (`named_as_Another`, which the search for what is not known had gone through since 2026-12-05, and these passes had not). Such a class kept the member, was left out whole as not known, and a class derived from it with virtual functions ended the run in the transformer (`key not in map`): xla's `Backend`, whose name an enumeration `autotuner::Backend` of a namespace within its own has, and a class which is used by its plain name ahead of its declaration, which the core then knows by no scope (`void track (Service *parent);`, where a header which the interface does not show declares `Service` ahead).
+  - A class derived from one which is left out is left out too (`derives_from_One`), with 861 saying that it `is derived from a class which is not known`; until then it reached the transformer without its base.
+  - The function which names the class ahead of its declaration is still left out, as the type which the core gives it names no class (`p.Service`).
+  - Found by the tenth round of the GUI's faults; checked by `runtime/namespaces`.
