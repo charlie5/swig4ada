@@ -29,6 +29,17 @@ is
    function is_not_fully_Known (the_Type : in c_Type.view) return Boolean
    is (is_one_of_them (c_Declarable.view (the_Type)));
 
+   function derives_from_One (the_Type : in c_Type.view) return Boolean
+   --
+   --  Whether a class is derived from one which is not fully known. The transformer gives a class the type of Ada of
+   --  each of its bases, so a class whose base is left out is left out too, with whatever is of it; no member of its own
+   --  could make it known. (Until 2026-12-22 it was not, and where the base was the parent of its type of Ada the run
+   --  ended in the transformer: 'Derived' of 'use_ahead.h', of the tenth round of the GUI's faults.)
+   --
+   is (         the_Type.c_type_Kind = c_Class
+       and then (for some the_Base of the_Type.base_Classes => is_not_fully_Known (the_Base)));
+
+
    procedure note_as_not_fully_Known (the_Type : in c_Type.view)
    is
    begin
@@ -147,10 +158,11 @@ is
       procedure note_if_it_depends_on_One (Each : in c_Type.view)
       is
       begin
-         if         not is_not_fully_Known (Each)
-           and then (through_Members or else Each.c_type_Kind /= c_Class)
+         if not is_not_fully_Known (Each)
          then
-            if Each.depends_directly_on_one (is_one_of_them'Access)
+            if        (         (through_Members or else Each.c_type_Kind /= c_Class)
+                       and then Each.depends_directly_on_one (is_one_of_them'Access))
+              or else derives_from_One (Each)
             then
                Count := Count + 1;
                note_as_not_fully_Known (Each);
@@ -212,8 +224,9 @@ is
    --  What a warning says of a type for which a declaration is left out: that it is not known, or that Ada would
    --  reach through it an enumeration whose size is not known ('reaches_no_known_Size' of 'c_Type').
    --
-   is (if the_Type.reaches_no_known_Size then "leads to an enumeration whose size is not known"
-                                         else "is not known");
+   is (if    the_Type.reaches_no_known_Size then "leads to an enumeration whose size is not known"
+       elsif derives_from_One (the_Type)       then "is derived from a class which is not known"
+       else                                         "is not known");
 
 
 
@@ -486,8 +499,19 @@ begin
    --  'Iterator', which has a member of a private nested structure, was not bound at all.) A member which is a
    --  smart pointer of the standard library is kept as storage, as its size is known.
    --
+   --  The classes are those of both maps: a class whose name another type has is found by its swig type alone
+   --  ('named_as_Another', which is found by now). (Until 2026-12-22 the classes which are found by their names alone
+   --  were gone through here, and such a class kept a member whose type is not known, for which it was left out
+   --  whole, and a class derived from it ended the run: xla's 'Backend', beside the enumeration 'autotuner::Backend', and
+   --  a class which is used by its plain name ahead of its declaration, which the core then knows by no scope. Found
+   --  by the tenth round of the GUI's faults.)
+   --
+   declare
+      every_Type : c_Type.Vector := named_Types;
    begin
-      for Each of named_Types
+      every_Type.append (named_as_Another);
+
+      for Each of every_Type
       loop
          if Each.c_type_Kind = c_Class
          then
@@ -511,7 +535,7 @@ begin
       --  'Value' has one of its 'Comments', which has a 'std::unique_ptr'). Until 2026-11-24 the two were done in one
       --  pass over the classes, and such a member was left out where its class came first.
       --
-      for Each of named_Types
+      for Each of every_Type
       loop
          if Each.c_type_Kind = c_Class
          then
@@ -555,7 +579,7 @@ begin
       forget_the_not_fully_Known;
       find_the_not_fully_known_Types (through_Members => False);
 
-      for Each of named_Types
+      for Each of every_Type
       loop
          if Each.c_type_Kind = c_Class
          then
@@ -595,7 +619,7 @@ begin
       --  A function which a class inherits, and which its director lets Ada override, is left out as that of the base is, of
       --  which a warning tells. (Until 2026-12-21 it stayed, and the run ended as it was made one of the Ada model.)
       --
-      for Each of named_Types
+      for Each of every_Type
       loop
          if Each.c_type_Kind = c_Class
          then
