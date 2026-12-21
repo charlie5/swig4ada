@@ -366,3 +366,40 @@ public:
 
   Cp_assigned copied;   Cp_by_value copied_by_value;   Cp_from_a_number copied_plainly;
 };
+
+
+/* A class which holds a container of a library which the interface does not show, of what is not copied (grpc's 'XdsMetadataMap', which
+   holds an 'absl::flat_hash_map' of 'std::unique_ptr'). The container does not constrain its copy, so the compiler says that it is
+   copied and assigned, and neither compiles: the tool takes it to be moved alone, by its arguments. A member of such a class has no
+   function which sets it, and a function which takes one by value moves it. One of numbers is copied, as the compiler says. (Until
+   2026-12-21 the member had a function which sets it, and the wrapper did not compile.) */
+
+#include "unshown_map.h"
+
+struct Held_map
+{
+  other::hash_map<int, std::unique_ptr<int>> m;
+
+  Held_map ()                      { m.add (1, std::unique_ptr<int> (new int (21))); }
+  int count () const               { return 10 * (int) m.size () + *m.first (); }
+};
+
+struct Copied_map     /* It declares its destructor: a class which holds a type that is not shown is a plain record where nothing else says. */
+{
+  other::hash_map<int, int> m;
+
+  Copied_map (int n = 30)          { m.add (1, n); }
+  ~Copied_map ()                   {}
+  int value () const               { return m.first (); }
+};
+
+class Registry : public Assembly_base
+{
+public:
+  int parts () { return 14; }
+
+  Held_map   held;
+  Copied_map copied;
+};
+
+inline int held_count (Held_map h)   { return h.count (); }

@@ -17,9 +17,13 @@ example.h:261: Warning 861: The member 'items' of class 'Ledger' is a container 
 example.h:258: Warning 861: The member 'items' of class 'Listed' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:229: Warning 861: The member 'count' of class 'Tallied' is of a type which is not known, so it only reserves its storage.
 example.h:292: Warning 861: The member 'owned' of class 'Twin' is a smart pointer to a type which is not known, so it only reserves its storage.
+example.h:388: Warning 862: The member 'm' of class 'Copied_map' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:228: Warning 862: The member 'lock' of class 'Guarded' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+example.h:380: Warning 862: The member 'm' of class 'Held_map' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:291: Warning 862: The member 'lock' of class 'Mover' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
 example.h:185: Warning 861: Unable to bind the type 'Unseen', which is not known.
+example.h:389: Warning 861: Unable to bind the type 'other::hash_map<(int,int)>', which is not known.
+example.h:381: Warning 861: Unable to bind the type 'other::hash_map<(int,std::unique_ptr<(int)>)>', which is not known.
 example.h:229: Warning 861: Unable to bind the type 'std::atomic<(int)>', which is not known.
 example.h:228: Warning 861: Unable to bind the type 'std::mutex', which is not known.
 example.h:185: Warning 861: Unable to bind the function 'unseen_number', as the type 'Unseen' of its parameter 'u' is not known.
@@ -28,3 +32,6 @@ example.i:1: Warning 862: The layout of class 'Guarded' is not known, as a membe
 example.i:1: Warning 862: The layout of class 'Vault' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Sealed' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Mover' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'Held_map' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'Copied_map' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
+example.i:1: Warning 862: The layout of class 'Registry' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by the functions which each has; 'new_Item' makes one, and 'delete' frees it.

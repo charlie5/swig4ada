@@ -31,6 +31,9 @@ with
      moves.Cp_assigned,
      moves.Cp_by_value,
      moves.Cp_from_a_number,
+     moves.Registry,
+     moves.Held_map,
+     moves.Copied_map,
 
      swig,
      interfaces.C,
@@ -392,6 +395,24 @@ begin
                                                           "and one of a class which C++ assigns is written too");
       Assembly.destruct_0 (the_Assembly);
    end Members_which_are_not_assigned;
+
+
+   Classes_which_hold_a_Container_that_is_not_shown :
+   declare
+      the_Registry : constant Registry  .Pointer := Registry.new_Item;
+      a_Map        : constant Held_map  .Pointer := Held_map.new_Item;
+      a_Copy       : constant Copied_map.Pointer := Copied_map.new_Item (45);
+   begin
+      check (Held_map.count (Registry.held (the_Registry).all) = 31,
+                                                          "a member whose class holds a container which is not shown, of what is not copied, is read");
+      check (held_count (a_Map.all) = 31,                 "and a function which takes such a class by value moves it");
+      Registry.set_copied (the_Registry.all, a_Copy);
+      check (Copied_map.value (Registry.copied (the_Registry).all) = 45,
+                                                          "one of numbers is set, as the compiler says that it is copied");
+      Held_map  .delete (a_Map);
+      Copied_map.delete (a_Copy);
+      Registry  .delete (the_Registry);
+   end Classes_which_hold_a_Container_that_is_not_shown;
 
    finish;
 end Tester;
