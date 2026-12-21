@@ -22,6 +22,7 @@ with
      DOHs.const_String_or_char_ptr,
 
      ada.Containers.Vectors,
+     ada.Containers.Hashed_Maps,
      ada.Characters.handling,
      ada.Strings.fixed,
      ada.Strings.Maps.Constants,
@@ -29,7 +30,9 @@ with
      ada.Exceptions,
 
      interfaces.c.Strings,
-     System.Address_Image;
+     System.Address_Image,
+
+     pointer_Hash;
 
 
 package body ada_Language
@@ -6823,6 +6826,38 @@ is
 
 
 
+   function is_an_unshown_Instance (Stood : in a_named_Type) return Boolean
+   --
+   --  Whether a type is an instance of a template which the interface does not show, and which is not of the standard library
+   --  ('absl::flat_hash_map<std::string, std::unique_ptr<V> >'): the tool knows nothing of it but its arguments.
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+   begin
+      if        Stood.the_Type = null
+        or else Stood.Node /= null
+        or else SwigType_issimple   (Stood.the_Type) = 0
+        or else SwigType_istemplate (Stood.the_Type) = 0
+        or else String'(+doh_Item (SwigType_templatesuffix (Stood.the_Type))) /= ""     -- A type within an instance.
+      then
+         return False;
+      end if;
+
+      declare
+         Prefix : constant String   := +doh_Item (SwigType_templateprefix (Stood.the_Type));
+         First  : constant Positive := (if         Prefix'Length > 2
+                                          and then Prefix (Prefix'First .. Prefix'First + 1) = "::"
+                                        then Prefix'First + 2
+                                        else Prefix'First);
+      begin
+         return not (         Prefix'Last - First + 1 > 5
+                     and then Prefix (First .. First + 4) = "std::");     -- Which is as the standard has it, by its name.
+      end;
+   end is_an_unshown_Instance;
+
+
+
    function standard_array_Element (the_Type : in SwigType_Pointer) return SwigType_Pointer
    --
    --  The type of the elements of an instance of 'std::array' ('double', for 'std::array<(double,3)>'), and null for
@@ -7178,6 +7213,8 @@ is
 
       if        smart_Pointer (Stood.the_Type, Stood.Scope).is_One
         or else is_a_standard_Container (Stood.the_Type)
+        or else (         is_an_unshown_Instance (Stood)     -- Which is taken for a container where it holds what is not copied.
+                 and then is_seen_not_to_be_Copied (Stood.the_Type, Stood.Scope))
         or else standard_Template (Stood.the_Type) in "function" | "basic_string"
         or else is_a_standard_String (without_the_outermost_Scope (+doh_Item (Stood.the_Type)))
       then
@@ -9043,10 +9080,15 @@ is
          --  tool. (Until 2026-12-20 a class with such a base was taken for a plain record where the interface does not
          --  include that, as 'class format_error : public std::runtime_error' of fmt.)
          --
+         --  And so is an instance of a template which the interface does not show, of what is not copied, which is taken for
+         --  a container of it ('is_an_unshown_Instance', 2026-12-21).
+         --
          if         Stood.the_Type /= null
            and then (        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
                      or else is_a_standard_Exception (+doh_Item (Stood.the_Type))
                      or else is_a_standard_Container (Stood.the_Type)     -- Which has a destructor.
+                     or else (         is_an_unshown_Instance (Stood)
+                              and then is_seen_not_to_be_Copied (Stood.the_Type, Stood.Scope))
                      or else standard_Template (Stood.the_Type) = "function")
          then
             return True;
@@ -9657,6 +9699,53 @@ is
                                                             as_a_Base : in Boolean  := False) return a_seen_Passing;
 
 
+   classes_being_Asked : node_Vectors.Vector;     -- Those which 'class_Passing' is asking of, within one another.
+   passings_cut_short  : Natural := 0;            -- How many questions of 'seen_Passing' have been cut short at its depth.
+
+   function node_Hash is new pointer_Hash (Node_Pointer);
+
+   package passing_Maps is new ada.Containers.Hashed_Maps (Key_Type        => Node_Pointer,
+                                                           Element_Type    => a_seen_Passing,
+                                                           Hash            => node_Hash,
+                                                           Equivalent_Keys => swig_Core.Pointers.C_Node_Pointers."=");
+
+   known_Passing : array (Boolean) of passing_Maps.Map;     -- What 'class_Passing' has found of a class, as a base or not.
+
+
+   type an_Instance_in_a_Scope is
+      record
+         the_Type : unbounded_String;
+         Scope    : Symtab_Pointer;
+      end record;
+
+   function scope_Hash is new pointer_Hash (Symtab_Pointer);
+
+
+   function Hash (Self : in an_Instance_in_a_Scope) return ada.Containers.Hash_type
+   is
+      use type ada.Containers.Hash_type;
+   begin
+      return ada.Strings.unbounded.Hash (Self.the_Type) xor scope_Hash (Self.Scope);
+   end Hash;
+
+
+   function Equivalent (Left, Right : in an_Instance_in_a_Scope) return Boolean
+   is
+      use type Symtab_Pointer;
+   begin
+      return         Left.the_Type = Right.the_Type
+             and then Left.Scope   = Right.Scope;
+   end Equivalent;
+
+
+   package instance_passing_Maps is new ada.Containers.Hashed_Maps (Key_Type        => an_Instance_in_a_Scope,
+                                                                    Element_Type    => a_seen_Passing,
+                                                                    Hash            => Hash,
+                                                                    Equivalent_Keys => Equivalent);
+
+   known_instance_Passing : instance_passing_Maps.Map;     -- What 'seen_Passing' has found of an instance of a container, by its arguments.
+
+
    function class_Passing (the_Class : in Node_Pointer;   Depth     : in Positive := 1;
                                                           as_a_Base : in Boolean  := False) return a_seen_Passing
    --
@@ -9664,11 +9753,34 @@ is
    --  the class says itself, and then what it holds, as a member or as a base. A base is asked of as one
    --  ('as_a_Base'), as a class uses the protected constructors of its base.
    --
+   --  A class which is met again while it is asked of says nothing ('class Point : boost::additive<Point,
+   --  boost::totally_ordered<Point, ...> >', of 2geom): it is an argument of what it holds or is derived from, and no
+   --  class holds itself. (For a few hours of 2026-12-21, when an instance which the interface does not show was first
+   --  asked of by its arguments, such a class was asked of again within each of its bases, to a depth of 32, and
+   --  'point.h' of 2geom had no end.)
+   --
+   --  What is found of a class which is not met within another is kept ('known_Passing'), as it is asked of for each
+   --  function and member which has it: a class which is met within another says nothing of that one, so what is found
+   --  of it then is not kept, nor is what was cut short at the depth of 'seen_Passing'. (A chain of such bases, of ten,
+   --  was walked again for each, and 'point.h' was bound in seven times as long.) So is what is found of an instance of a
+   --  container by its arguments ('known_instance_Passing', by its name and its scope), which 'type_is_constructed' asks
+   --  of for each type.
+   --
    is
       use type C.int;
       use type DOH_Pointer;
       use type Symtab_Pointer;
    begin
+      if classes_being_Asked.contains (the_Class)
+      then
+         return Unseen;
+      end if;
+
+      if known_Passing (as_a_Base).contains (the_Class)
+      then
+         return known_Passing (as_a_Base).Element (the_Class);
+      end if;
+
       case declared_Passing (the_Class, as_a_Base)
       is
          when Moved_alone          => return Moved_alone;
@@ -9686,7 +9798,11 @@ is
          outer_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Class, "sym:symtab"));     -- In which its bases are named.
          the_Child   :          Node_Pointer   := first_Child (the_Class);
          Held        :          a_seen_Passing := Unseen;                                                       -- The most which any of what it holds forbids.
+         Outermost   : constant Boolean        := classes_being_Asked.is_Empty;
+         Cut_before  : constant Natural        := passings_cut_short;
       begin
+         classes_being_Asked.append (the_Class);
+
          while the_Child /= null
          loop
             if is_a_held_Member (the_Child)
@@ -9717,13 +9833,28 @@ is
             end;
          end loop;
 
+         classes_being_Asked.delete_Last;
+
          --  What is only moved is moved by the move constructor of the class which holds it. A class which has none
          --  is moved by its copy constructor, which cannot copy such a member.
          --
-         return (if         Held = Moved_alone
-                   and then not is_given_a_Move (the_Class)
-                 then Never
-                 else Held);
+         if         Held = Moved_alone
+           and then not is_given_a_Move (the_Class)
+         then
+            Held := Never;
+         end if;
+
+         if         Outermost
+           and then passings_cut_short = Cut_before
+         then
+            known_Passing (as_a_Base).insert (the_Class, Held);
+         end if;
+
+         return Held;
+      exception
+         when others =>
+            classes_being_Asked.delete_Last;
+            raise;
       end;
    end class_Passing;
 
@@ -9742,8 +9873,10 @@ is
    --      class which holds what is only moved and has no move constructor ('is_given_a_Move': one which declares a
    --      destructor, say, is given none by C++).
    --    - 'Moved_alone': it can be moved and cannot be copied. A 'std::unique_ptr'; a container of the standard
-   --      library of which an argument cannot be copied (a container is moved whatever it holds); a class which says
-   --      so itself; and a class which holds an object of a type that is so, and has a move constructor.
+   --      library of which an argument cannot be copied (a container is moved whatever it holds); an instance of a
+   --      template which the interface does not show, of which an argument cannot be copied, which is taken for such a
+   --      container ('is_an_unshown_Instance'); a class which says so itself; and a class which holds an object of a
+   --      type that is so, and has a move constructor.
    --    - 'Unseen': the tool sees neither. The type is copied where the tool sees that it can be
    --      ('is_seen_to_be_copied'), and the compiler is asked else ('move_what_cannot_be_copied').
    --
@@ -9768,15 +9901,42 @@ is
    --  show, is not known so: the compiler alone knows, and the wrapper says so when it is compiled (the fragment
    --  'SwigAdaCopiedOrMoved' of 'ada.swg').
    --
+   --  An instance of a template which the interface does not show is a guess, by its arguments: a container of a library,
+   --  as absl's 'flat_hash_map', does not constrain its copy either, so the compiler says that it is copied where an
+   --  argument is not, and the copy does not compile. It is taken to be copied where its arguments are, as the compiler
+   --  says. One which holds an argument that is not copied by a pointer alone is taken for one which is not copied, and is
+   --  moved, and not assigned. (Until 2026-12-21 it was not asked: a member of a class which holds grpc's
+   --  'XdsMetadataMap', of such a map of 'std::unique_ptr', was given a function which sets it, and the wrapper did not
+   --  compile. Found by the ninth round of the GUI's faults.)
+   --
    is
       use type C.int;
       use type DOH_Pointer;
       use type SwigType_Pointer;
 
       Stood : constant a_named_Type := what_it_stands_for (the_Type, in_Scope);
+
+
+      function an_Argument_is_not_Copied return Boolean
+      --
+      --  Whether the tool sees that an argument of the instance cannot be copied.
+      --
+      is
+         Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (Stood.the_Type))));
+      begin
+         return          Arguments /= null
+                and then (for some i in 0 .. DohLen (Arguments) - 1
+                          => seen_Passing (SwigType_Pointer (DohGetitem (Arguments, i)), Stood.Scope, Depth + 1) /= Unseen);
+      end an_Argument_is_not_Copied;
+
    begin
+      if Depth > 32
+      then
+         passings_cut_short := passings_cut_short + 1;
+         return Unseen;
+      end if;
+
       if        Stood.the_Type = null
-        or else Depth > 32
         or else SwigType_issimple (Stood.the_Type) = 0     -- A pointer, a reference or a function, each of which is copied.
       then
          return Unseen;
@@ -9790,16 +9950,30 @@ is
       then
          return Moved_alone;
 
-      elsif is_a_standard_Container (Stood.the_Type)
+      elsif        is_a_standard_Container (Stood.the_Type)
+            or else is_an_unshown_Instance  (Stood)
       then
          declare
-            Arguments : constant doh_List := doh_List (SwigType_parmlist (SwigType_Pointer (SwigType_templateargs (Stood.the_Type))));
+            the_Instance : constant an_Instance_in_a_Scope        := (+doh_Item (Stood.the_Type), Stood.Scope);
+            Found        : constant instance_passing_Maps.Cursor := known_instance_Passing.find (the_Instance);
+            Outermost    : constant Boolean                       := classes_being_Asked.is_Empty;
+            Cut_before   : constant Natural                       := passings_cut_short;
+            Passing      :          a_seen_Passing;
          begin
-            return (if          Arguments /= null
-                       and then (for some i in 0 .. DohLen (Arguments) - 1
-                                 => seen_Passing (SwigType_Pointer (DohGetitem (Arguments, i)), Stood.Scope, Depth + 1) /= Unseen)
-                    then Moved_alone
-                    else Unseen);
+            if instance_passing_Maps.has_Element (Found)
+            then
+               return instance_passing_Maps.Element (Found);
+            end if;
+
+            Passing := (if an_Argument_is_not_Copied then Moved_alone else Unseen);
+
+            if         Outermost
+              and then passings_cut_short = Cut_before
+            then
+               known_instance_Passing.insert (the_Instance, Passing);
+            end if;
+
+            return Passing;
          end;
 
       elsif      Stood.Node = null
@@ -9823,9 +9997,10 @@ is
    --
    --  Whether an object of the type is one of the standard library which the standard has as not copied (see
    --  'seen_Passing'), and which is therefore not assigned by a set function either: 'std::unique_ptr', 'std::mutex',
-   --  a container of such. A class of the interface is not asked of here: it may forbid its copy constructor and
-   --  allow its assignment ('btDbvt' of Bullet, whose copy constructor is private), and the core says of it whether
-   --  it can be assigned ('allocate:noassign').
+   --  a container of such, and an instance of a template which the interface does not show, of such, which is taken for a
+   --  container of it ('absl::flat_hash_map<std::string, std::unique_ptr<V> >'). A class of the interface is not asked of
+   --  here: it may forbid its copy constructor and allow its assignment ('btDbvt' of Bullet, whose copy constructor is
+   --  private), and the core says of it whether it can be assigned ('allocate:noassign').
    --
    is
       use type C.int;
@@ -9841,7 +10016,7 @@ is
 
       return        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
             or else standard_Template (Stood.the_Type) = "unique_ptr"
-            or else (         is_a_standard_Container (Stood.the_Type)
+            or else (         (is_a_standard_Container (Stood.the_Type) or else is_an_unshown_Instance (Stood))
                      and then seen_Passing (the_Type, in_Scope) /= Unseen)
             or else (         Stood.Node = null
                      and then standard_array_Element (Stood.the_Type) /= null     -- A 'std::array', which is copied as its elements are.
