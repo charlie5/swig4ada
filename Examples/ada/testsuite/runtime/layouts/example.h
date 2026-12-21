@@ -1854,3 +1854,38 @@ inline int in_parts_value (const In_parts &p, int which)
       default: return In_parts::which_none;
    }
 }
+
+
+/* A class whose layout is not known, as a member of it is of a type which the tool is not shown, and which nothing
+   says C++ constructs: it is taken for a plain structure, as it is to C++, which copies it as its bytes. A function which
+   returns one by value gives it in an object which C++ made, through a function of the wrapper which calls the one that
+   returns it, as for a class which C++ constructs. (Until 2026-12-22 such a function was left out: MLIR's
+   'Region::op_begin', which returns an 'OpIterator' of iterators of llvm's lists, of the GUI's eleventh round.) */
+
+#ifndef SWIG
+struct Unseen_place { const int *at;   int depth; };
+#endif
+
+class Walk_cursor
+{
+  Unseen_place   place;
+  int            index;
+
+public:
+  Walk_cursor ()            : place (), index (-1)    {}
+  Walk_cursor (int index)   : place (), index (index) { place.depth = index * 2; }
+
+  int position () const   { return index * 100 + place.depth; }
+};
+
+struct Walked
+{
+  int   start;
+
+  Walk_cursor        first     ()            const   { return Walk_cursor (start); }
+  Walk_cursor        offset_by (int offset)  const   { return Walk_cursor (start + offset); }
+  static Walk_cursor origin    ()                    { return Walk_cursor (0); }
+};
+
+inline Walk_cursor cursor_at   (int index)       { return Walk_cursor (index); }
+inline int         position_of (Walk_cursor c)   { return c.position (); }

@@ -28,6 +28,7 @@ with
      c_library.shaded,
      c_library.ordered,
      c_library.several,
+     c_library.marked,
      c_library.fmt_set,
      c_library.toned,
      c_library.held_within,
@@ -369,6 +370,9 @@ begin
       check (Info.count (the_Info).all = 3,                "a member of it is read where C has it, through a function of the wrapper");
       Outer.after (the_Outer).all := 16;
       check (outer_sum (the_Outer) = 4 + 3 + 16,           "and one of a structure which holds it is written");
+
+      info_made (Result => the_Info);
+      check (info_count (the_Info) = 0 + 3,                "a function which returns one by value gives it in that storage");
 
       Outer.delete (the_Outer);
       Info .delete (the_Info);
@@ -3054,6 +3058,20 @@ begin
       check (ty_called (3) = 7,                                      "and one whose type '__typeof__' gives of an expression is as it was");
       interfaces.C.Strings.free (the_Text);
    end what_typeof_gives_of_a_type;
+
+
+   a_Result_by_Value_of_a_Structure_whose_Layout_is_not_known :
+   declare
+      the_Marked : constant marked.Pointer := marked.new_Item;
+   begin
+      --  A member of 'marked' is of a structure which the tool is shown by its keyword alone, so C alone makes one,
+      --  and a function which returns one by value gives it in that one.
+      --
+      make_marked (6, Result => the_Marked);
+      check (marked_value (the_Marked) = 67,                         "a function which returns by value a structure whose layout is not known gives it in one which C made");
+
+      marked.delete (the_Marked);
+   end a_Result_by_Value_of_a_Structure_whose_Layout_is_not_known;
 
    finish;
 end Tester;

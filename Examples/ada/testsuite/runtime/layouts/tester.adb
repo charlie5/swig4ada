@@ -36,6 +36,8 @@ with
      layouts.Spool,
      layouts.Marked,
      layouts.Locked,
+     layouts.Walk_cursor,
+     layouts.Walked,
      layouts.Be_many,
      layouts.Be_mixed,
      layouts.Be_deep,
@@ -2144,6 +2146,33 @@ begin
          check (In_two_parts.sum (the_Parts) = 35, "and so is a class");
       end;
    end Members_which_an_included_file_gives;
+
+
+   a_Result_by_Value_of_a_plain_Class_whose_Layout_is_not_known :
+   declare
+      the_Cursor : constant Walk_cursor.Pointer := Walk_cursor.new_Item;
+      the_Walked : constant Walked.Item         := (start => 40);
+   begin
+      --  'Walk_cursor' holds a member of a type which the tool is not shown, and is taken for a plain structure, as it
+      --  is to C++: C++ alone makes an object of it, and a function which returns one by value builds it in that object,
+      --  through a function of the wrapper which calls the one that returns it.
+      --
+      check (position_of (the_Cursor.all) = -100,                  "C++ makes an object of a plain class whose layout is not known");
+
+      cursor_at (3, Result => the_Cursor);
+      check (position_of (the_Cursor.all) = 306,                   "a function which returns one by value builds it in that object");
+
+      Walked.first (the_Walked, Result => the_Cursor);
+      check (Walk_cursor.position (the_Cursor.all) = 4080,         "and so does a function of a class");
+
+      Walked.offset_by (the_Walked, 2, Result => the_Cursor);
+      check (Walk_cursor.position (the_Cursor.all) = 4284,         "with an argument");
+
+      Walked.origin (Result => the_Cursor);
+      check (Walk_cursor.position (the_Cursor.all) = 0,            "and a static one");
+
+      Walk_cursor.delete (the_Cursor);
+   end a_Result_by_Value_of_a_plain_Class_whose_Layout_is_not_known;
 
    finish;
 end Tester;

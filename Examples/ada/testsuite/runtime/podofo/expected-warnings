@@ -626,4 +626,3 @@ example.i:1: Warning 862: The layout of class 'PoDoFo::PdfPainterState' is not k
 example.i:1: Warning 862: The layout of class 'PoDoFo::PdfStreamedDocument' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one and none of its members; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 861: Unable to bind the variable 'the_Null', as it is an object of class 'PoDoFo::PdfVariant', whose layout is not known.
 example.i:1: Warning 861: Unable to bind the variable 'the_Null', as it is an object of class 'PoDoFo::PdfObject', whose layout is not known.
-example.i:1: Warning 861: Unable to bind the function 'StartStringScan', as it returns by value an object of class 'PoDoFo::PdfStringScanContext', whose layout is not known.

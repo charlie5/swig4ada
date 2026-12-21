@@ -2627,3 +2627,18 @@ static __typeof__ (struct ty_pair *) ty_second (__typeof__ (struct ty_pair) *p, 
 static void         ty_fill      (struct ty_made *m)   { memset (m, 0, sizeof *m);   m->byte = 200;   m->list [2] = 6;   m->call = ty_two;   m->pair.b = 9;   m->wide = 5000000000ULL;   m->again = TY_ON; }
 static unsigned     ty_size      (void)                { return sizeof (struct ty_made); }
 static __typeof__ (ty_two (1))       ty_called (int n)                                          { return n + 4; }      /* Of an expression, as before. */
+
+
+/* A structure whose layout is not known, as a member of it is of a structure which the tool is shown by its keyword
+   alone, and a function which returns it by value: the function gives it in a structure which the wrapper made,
+   through a function of the wrapper which calls the one that returns it. (Until 2026-12-22 such a function was left
+   out.) */
+
+#ifndef SWIG
+struct unseen_mark { int code; };
+#endif
+
+struct marked { struct unseen_mark mark;   int value; };
+
+static struct marked make_marked  (int value)              { struct marked m;   m.mark.code = 7;   m.value = value;   return m; }
+static int           marked_value (const struct marked* m) { return m->value * 10 + m->mark.code; }
