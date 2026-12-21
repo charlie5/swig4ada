@@ -1186,7 +1186,23 @@ int Language::globalfunctionHandler(Node *n) {
   Setattr(n, "parms", nonvoid_parms(parms));
 
   String *extendname = Getattr(n, "extendname");
-  String *call = Swig_cfunction_call(extendname ? extendname : name, parms);
+  /* swig4ada: a variadic function of C++ is called through a pointer of its own type (2026-12-22). Its '...' is given a 'void *',
+     which another declaration of its name may take before it ('using other::get_pointer;' beside 'void *(&get_pointer (...))[2];',
+     of boost's proto): the cast selects the declaration of that type, and no other. */
+  String *selected = 0;
+  if (!extendname && CPlusPlus && ParmList_has_varargs(parms)) {
+    SwigType *own = Copy(type);     /* The type of its result, to which its parameters are added. */
+    SwigType_add_function(own, parms);
+    SwigType_add_pointer(own);
+    String *own_str = SwigType_str(own, 0);
+    String *nname = SwigType_namestr(name);
+    selected = NewStringf("(*static_cast< %s >(&%s))", own_str, nname);
+    Delete(nname);
+    Delete(own_str);
+    Delete(own);
+  }
+  String *call = Swig_cfunction_call(extendname ? extendname : (selected ? selected : name), parms);
+  Delete(selected);
   String *cres = Swig_cresult(type, Swig_cresult_name(), call);
   String *friendusing = Getattr(n, "friendusing");
   if (friendusing) {
