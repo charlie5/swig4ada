@@ -9,14 +9,21 @@ is
    Os : Os_Type := external ("OS", "Linux");
 
    type Build_Mode_Type is
-      ("debug", "fast", "small");
-   Build_Mode : Build_Mode_Type := external ("Build_Mode", "debug");
+      ("debug", "release", "fast", "small");
+   Build_Mode : Build_Mode_Type := external ("Build_Mode", "release");
+
+   --  "release" (the default, since 2026-12-22) is optimised, and keeps every check of the language and of the stack:
+   --  the module catches what a check raises (the evaluator refuses an expression by 'Constraint_Error'), and a fault of
+   --  the tool is then an exception with its traceback, never wrong output. "debug" adds the validity checks and 'Initialize_Scalars',
+   --  which find a variable that is read before it is given a value, and takes some times as long. "fast" and "small"
+   --  suppress the checks ('-gnatp'), and are not for the tool.
 
 
    -- Declare various options.
    --
 
    Binder_Options := ();
+   C_Options      := ("-g");     -- Those of the core of SWIG, in C and in C++.
 
    Style_Options  := ("-gnatyk",      --  Check casings: a:attribute, k:keywords, n:package Standard identifiers, p:pragma, r:identifier references.
                       "-gnatybfhi",   --  Check b:no blanks at end of lines, f:no ff/vtabs, h: no htabs, i:if-then layout, u:no unnecessary blank lines.
@@ -71,6 +78,14 @@ is
             when "MacOSX" =>
                null;
          end case;
+
+      when "release" =>
+         Binder_Options   := Binder_Options   & "-E";
+         Compiler_Options := Compiler_Options & "-O2"
+                                              & "-gnato"
+                                              & "-fstack-check"
+                                              & "-g";
+         C_Options        := C_Options        & "-O2";
 
       when "fast" =>
          case OS
@@ -140,7 +155,8 @@ is
 
       case Build_Mode 
       is
-         when "debug" => for Global_Configuration_Pragmas use "debug.pra";
+         when "debug"   => for Global_Configuration_Pragmas use "debug.pra";
+         when "release" => null;
          when "fast"  => null;
          when "small" => null;
       end case;

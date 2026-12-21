@@ -11,4 +11,4 @@
 # build the gnat swig executable
 #
 cd ada-build
-gprbuild -P swig_applet -Xrestrictions=xgc
+gprbuild -s -P swig_applet -Xrestrictions=xgc     # '-s': what was compiled with other switches is compiled again.

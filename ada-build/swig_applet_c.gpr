@@ -1,3 +1,6 @@
+with
+     "swig_shared_library";
+
 project swig_Applet_C
 is
    for Languages   use ("C");
@@ -18,8 +21,8 @@ is
 
 
    package Compiler is
-      for Default_Switches ("c") use ("-g",
-                                      "-fPIC",
+      for Default_Switches ("c") use swig_shared_Library.C_Options
+                                   & ("-fPIC",
                                       "-I../../Source/Swig",
                                       "-I../../Source/Include",
                                       "-I../../Source/DOH",

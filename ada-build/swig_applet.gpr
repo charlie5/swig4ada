@@ -1,5 +1,6 @@
 with
      "gmp",
+     "swig_shared_library",
      "swig_applet_c",
      "swig_applet_ada";
 
@@ -36,7 +37,8 @@ is
 
    package Compiler
    is
-      for Default_Switches ("C++") use ("-g", "-fPIC",
+      for Default_Switches ("C++") use swig_shared_Library.C_Options
+                                     & ("-fPIC",
                                         "-D", "ADA_ENABLED", "-DHAVE_CONFIG_H",
                                         "-I../../Source/Swig",
                                         "-I../../Source/Include",
