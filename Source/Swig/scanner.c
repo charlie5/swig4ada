@@ -2311,12 +2311,24 @@ int Scanner_brackets_hold(Scanner *s, String *name, int *follows) {
 
 /* swig4ada: reads a name, with what qualifies it, and the ')' after it: whether round brackets which were opened hold that alone.
    'begins' is the token which it begins with: a '::', or the first word of it. The dimensions of an array may follow the name where
-   'of_an_array' is set. */
-static int skip_a_name_in_brackets(Scanner *ahead, int *begins, int of_an_array) {
+   'of_an_array' is set. Where 'of_an_operator' is given, the name may end with an operator ('int (operator-) (const V &) const;', as
+   Eigen's macros write it), and it is set where it does. */
+static int skip_a_name_in_brackets(Scanner *ahead, int *begins, int of_an_array, int *of_an_operator) {
   int before = SWIG_TOKEN_DCOLON;
   int tok;
   *begins = 0;
   while ((tok = token_ahead(ahead)) > 0) {
+    if (of_an_operator && *of_an_operator) {     /* The symbol of the operator, which ends the name: '-', '()', '[]', 'new[]'. */
+      if (tok == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET)
+	tok = token_ahead(ahead) == (tok == SWIG_TOKEN_LPAREN ? SWIG_TOKEN_RPAREN : SWIG_TOKEN_RBRACKET) ? token_ahead(ahead) : 0;
+      else if (tok == SWIG_TOKEN_ID && (Equal(Scanner_text(ahead), "new") || Equal(Scanner_text(ahead), "delete"))) {
+	tok = token_ahead(ahead);
+	if (tok == SWIG_TOKEN_LBRACKET)
+	  tok = token_ahead(ahead) == SWIG_TOKEN_RBRACKET ? token_ahead(ahead) : 0;
+      } else
+	tok = Scanner_isoperator(tok) ? token_ahead(ahead) : 0;
+      break;
+    }
     if (tok == SWIG_TOKEN_LESSTHAN && before == SWIG_TOKEN_ID && skip_the_arguments(ahead))
       tok = SWIG_TOKEN_GREATERTHAN;
     else if (!((tok == SWIG_TOKEN_ID && before == SWIG_TOKEN_DCOLON && !is_a_word_of_a_type(Char(ahead->text)))
@@ -2324,6 +2336,8 @@ static int skip_a_name_in_brackets(Scanner *ahead, int *begins, int of_an_array)
       break;
     if (!*begins)
       *begins = tok;
+    if (of_an_operator)
+      *of_an_operator = tok == SWIG_TOKEN_ID && Equal(Scanner_text(ahead), "operator");
     before = tok;
   }
   while (of_an_array && tok == SWIG_TOKEN_LBRACKET && before != SWIG_TOKEN_DCOLON && Scanner_skip_balanced(ahead, '[', ']') >= 0)
@@ -2334,23 +2348,28 @@ static int skip_a_name_in_brackets(Scanner *ahead, int *begins, int of_an_array)
 /* swig4ada: whether the brackets of which the '(' was read hold the name of what is declared: 1 where its parameters follow ('R (min)
    ()'), and 2 where nothing but the rest of a variable does ('int (a);', 'int (a) [3];'), as may follow the parameter of a constructor
    too. The brackets keep a macro 'min' from being expanded, and say nothing. Those ahead of a '::' are needed ('R (::min) ()'). So it
-   is with those within the brackets of a pointer ('void (*(table [4])) (void);', 'int (*(row)) [3];'): 1. */
+   is with those within the brackets of a pointer ('void (*(table [4])) (void);', 'int (*(row)) [3];'): 1. The name of an operator
+   is that of a function alone ('int (operator-) (const V &) const;'), which upstream's grammar took for a constructor, with an error
+   where a qualifier followed its parameters. */
 int Scanner_declares_a_name_in_brackets(Scanner *s) {
   Scanner *ahead;
   long position;
   int found = 0;
   int begins;
+  int of_an_operator = 0;
   if (!s->str)
     return 0;
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  if (skip_a_name_in_brackets(ahead, &begins, 1) && begins == SWIG_TOKEN_ID) {
+  if (skip_a_name_in_brackets(ahead, &begins, 1, &of_an_operator) && begins == SWIG_TOKEN_ID) {
     int tok = token_ahead(ahead);
     if (tok == SWIG_TOKEN_LPAREN)
       found = 1;
     else if (tok == SWIG_TOKEN_RPAREN)
       found = (tok = token_ahead(ahead)) == SWIG_TOKEN_LPAREN || tok == SWIG_TOKEN_LBRACKET;
+    else if (of_an_operator)
+      found = 0;
     else if (tok == SWIG_TOKEN_SEMI || tok == SWIG_TOKEN_LBRACKET || tok == SWIG_TOKEN_COMMA || tok == SWIG_TOKEN_EQUAL || tok == SWIG_TOKEN_COLON)
       found = 2;
   }
@@ -2452,7 +2471,7 @@ int Scanner_calls_a_name_in_brackets(Scanner *s) {
   position = Tell(s->str);
   ahead = NewScanner();
   Scanner_push(ahead, s->str);
-  if (skip_a_name_in_brackets(ahead, &begins, 0)) {
+  if (skip_a_name_in_brackets(ahead, &begins, 0, 0)) {
     int depth = 0;
     int arguments = 0;
     while (!found && (tok = token_ahead(ahead)) > 0 && tok != SWIG_TOKEN_SEMI) {

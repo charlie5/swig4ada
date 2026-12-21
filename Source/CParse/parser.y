@@ -1893,6 +1893,12 @@ static int classify_template_param_type(const SwigType *type) {
   return verdict;
 }
 
+/* swig4ada: whether a type which a declarator makes is a reference to a function ('(&) (void *)': 'r.f(p.void).'), which
+   'SwigType_pop_function' takes for a function that a reference qualifies, and takes off whole. */
+static int swig4ada_refers_to_a_function(SwigType *type) {
+  return type && (Strncmp(type, "r.f(", 4) == 0 || Strncmp(type, "z.f(", 4) == 0);
+}
+
 /* swig4ada: the declarator in brackets declares what is of the type 'outer' ('p.', 'm(C).', 'r.'), which follows what it has. */
 static void swig4ada_declares(SwigType **type, SwigType *outer) {
   if (*type) {
@@ -6252,7 +6258,9 @@ c_declaration   : c_decl {
 		  /* swig4ada: an alias of a function type ('using Callback = void (const Reset&);') keeps its parameters,
 		     as a typedef of one does ('typedef void Callback (const Reset&);'). 'plain_declarator' takes the
 		     function off the declarator, which is right for a parameter, and the alias was one of 'void'. */
-		  if ($aliased_type.parms) {
+		  if ($aliased_type.parms && swig4ada_refers_to_a_function($aliased_type.type)) {
+		    Setattr($$,"parms",$aliased_type.parms);     /* A reference to a function, as a typedef of one has them. */
+		  } else if ($aliased_type.parms) {
 		    SwigType_add_function($aliased_type.type, $aliased_type.parms);
 		    Setattr($$,"kind","function");
 		    Setattr($$,"parms",$aliased_type.parms);
@@ -6271,7 +6279,7 @@ c_declaration   : c_decl {
 		  Setattr($$,"type",$aliased_type.defarg);
 		  Setattr($$,"storage","typedef");
 		  Setattr($$,"name",$idcolon);
-		  if ($aliased_type.parms)     /* swig4ada: an alias of a function type, as above. */
+		  if ($aliased_type.parms && !swig4ada_refers_to_a_function($aliased_type.type))     /* swig4ada: an alias of a function type, as above. */
 		    SwigType_add_function($aliased_type.type, $aliased_type.parms);
 		  Setattr($$,"decl",$aliased_type.type);
 		  Setattr($$,"templateparms",$template_parms);
@@ -9433,7 +9441,9 @@ parameter_declarator : declarator def_args {
 
 plain_declarator : declarator {
                  $$ = $declarator;
-		 if (SwigType_isfunction($declarator.type)) {
+		 if (swig4ada_refers_to_a_function($declarator.type)) {
+		   /* swig4ada: a reference to a function is kept, with its parameters ('using f_t = R (&) (void *);'), and the next. */
+		 } else if (SwigType_isfunction($declarator.type)) {
 		   Delete(SwigType_pop_function($declarator.type));
 		 } else if (SwigType_isarray($declarator.type)) {
 		   SwigType *ta = SwigType_pop_arrays($declarator.type);
@@ -9450,7 +9460,8 @@ plain_declarator : declarator {
             }
             | unnamed_declarator {     /* swig4ada: likewise. */
               $$ = $unnamed_declarator;
-	      if (SwigType_isfunction($unnamed_declarator.type)) {
+	      if (swig4ada_refers_to_a_function($unnamed_declarator.type)) {
+	      } else if (SwigType_isfunction($unnamed_declarator.type)) {
 		Delete(SwigType_pop_function($unnamed_declarator.type));
 	      } else if (SwigType_isarray($unnamed_declarator.type)) {
 		SwigType *ta = SwigType_pop_arrays($unnamed_declarator.type);

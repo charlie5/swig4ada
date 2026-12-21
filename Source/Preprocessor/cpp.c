@@ -2301,7 +2301,11 @@ static int checkpp_id(DOH *s) {
   Scanner_push(scan, s);
   while ((c = Scanner_token(scan))) {
     hastok = 1;
-    if ((c == SWIG_TOKEN_LBRACE) || (c == SWIG_TOKEN_RBRACE) || (c == SWIG_TOKEN_ID && count == max_tokens)) {
+    /* swig4ada: nor is a '#', which the definition marks (an illegal character) as it does the operator of a macro with parameters
+       ('#define FUSION_HASH #', of boost fusion): upstream handed the mark on as the value of a constant, and the parser ended the run
+       ("Unexpected token ''."). */
+    if ((c == SWIG_TOKEN_LBRACE) || (c == SWIG_TOKEN_RBRACE) || (c == SWIG_TOKEN_ID && count == max_tokens) || c == SWIG_TOKEN_ILLEGAL
+	|| c == SWIG_TOKEN_POUND) {
       result = 1;
       break;
     }
