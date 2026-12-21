@@ -34,6 +34,8 @@ with
      moves.Registry,
      moves.Held_map,
      moves.Copied_map,
+     moves.Packable_map,
+     moves.Packed_map,
 
      swig,
      interfaces.C,
@@ -413,6 +415,16 @@ begin
       Copied_map.delete (a_Copy);
       Registry  .delete (the_Registry);
    end Classes_which_hold_a_Container_that_is_not_shown;
+
+
+   A_pure_Function_which_returns_a_Container_that_is_not_shown :
+   declare
+      the_Packed : aliased  Packed_map  .Item    := Packed_map.construct;
+      the_Base   : constant Packable_map.Pointer := the_Packed'Unchecked_Access;
+   begin
+      check (the_Base.count = 23,                         "a pure virtual function which returns a container that is not shown holds its place");
+      check (counted_by_its_base (the_Base) = 23,         "and C++ calls the function which follows it, where Ada does");
+   end A_pure_Function_which_returns_a_Container_that_is_not_shown;
 
    finish;
 end Tester;

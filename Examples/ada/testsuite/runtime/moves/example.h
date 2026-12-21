@@ -403,3 +403,25 @@ public:
 };
 
 inline int held_count (Held_map h)   { return h.count (); }
+
+/* A pure virtual function which returns, by value, a container which the interface does not show, of what is not copied, ahead of one
+   which is bound: it is not bound, and an abstract place holder keeps its place in the vtable, as for any other type which is not known.
+   (For a day of 2026-12-21 it was taken for a function which is called through its wrapper, whose place holder is not abstract: xla's
+   'packed_args' of 'PackableKernelArgs'.) */
+
+class Packable_map
+{
+public:
+  virtual ~Packable_map () {}
+  virtual other::hash_map<int, std::unique_ptr<int>> packed () const = 0;
+  virtual int count () const = 0;
+};
+
+class Packed_map : public Packable_map
+{
+public:
+  other::hash_map<int, std::unique_ptr<int>> packed () const override   { return other::hash_map<int, std::unique_ptr<int>> (); }
+  int count () const override                                          { return 23; }
+};
+
+inline int counted_by_its_base (const Packable_map &p)   { return p.count (); }

@@ -358,3 +358,59 @@ struct fr_style
 constexpr inline fr_style fr_of (detail::fr_shade shade) noexcept   { return fr_style {shade.value * 2}; }
 
 }}
+
+/* A class whose name an enumeration of a namespace within its own has, with a member of a type which the interface does not show; a class
+   with a virtual function which points to it; and a class derived from that one. And a class which a header that the interface does not
+   show declares ahead, used by its name ahead of its own declaration, with a member of such a type and a virtual function, and a class
+   derived from it. (Until 2026-12-22 each ended the run, as the class of the name was taken for another type: xla's 'Backend', beside
+   'autotuner::Backend', in 'Service' and 'LocalService'.) */
+
+#include "unshown_pool.h"
+
+namespace tracking
+{
+   namespace inner { enum Backend { first_backend, second_backend }; }
+
+   class Backend
+   {
+   public:
+      Backend () : number (42)   {}
+      int id () const            { return number; }
+
+      Unshown_pool pool;
+      int          number;
+   };
+
+   class Service
+   {
+   public:
+      virtual ~Service ()        {}
+      virtual int level ()       { return 7; }
+      int backend_id () const    { return backend ? backend->id () : -1; }
+
+      Backend *backend = nullptr;
+   };
+
+   class Local_service : public Service
+   {
+   public:
+      int level () override      { return 8; }
+   };
+
+   inline Tracked *same_tracked (Tracked *t)   { return t; }
+
+   class Tracked
+   {
+   public:
+      virtual ~Tracked ()        {}
+      virtual int weight ()      { return 3; }
+
+      Unshown_pool pool;
+   };
+
+   class Tracked_below : public Tracked
+   {
+   public:
+      int weight () override     { return 4; }
+   };
+}

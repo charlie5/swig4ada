@@ -57,7 +57,6 @@ QPDFOutlineObjectHelper.hh: Warning 861: Unable to bind the type 'std::vector<(Q
 QUtil.hh: Warning 861: Unable to bind the type 'std::vector<(int,std::allocator<(int)>)>', which is not known.
 QUtil.hh: Warning 861: Unable to bind the type 'std::vector<(std::string,std::allocator<(std::string)>)>', which is not known.
 QUtil.hh: Warning 861: Unable to bind the type 'time_t', which is not known. '%include <sys_types.i>' declares it.
-JSON.hh: Warning 861: Unable to bind the type 'Members', which is not known.
 qpdf-c.h: Warning 861: Unable to bind the function 'qpdf_c_wrap', as the type 'std::function<(f().void)>' of its parameter 'fn' is not known.
 qpdf-c.h: Warning 861: Unable to bind the function 'qpdf_c_get_qpdf', as the type 'std::shared_ptr<(QPDF)>*' of its parameter 'Result' is not known.
 QUtil.hh: Warning 861: Unable to bind the function 'call_main_from_wmain', as the type 'std::function<(f(int,a().q(const).p.q(const).char).int)>' of its parameter 'realmain' is not known.

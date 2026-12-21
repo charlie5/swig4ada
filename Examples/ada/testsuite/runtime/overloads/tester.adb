@@ -8,8 +8,9 @@ with
      overloads.Box,
      overloads.Watched,
 
-     swig,
+     swig.Pointers,
      interfaces.C.Strings,
+     System,
 
      Checks;
 
@@ -150,6 +151,20 @@ begin
              and then Watched.get_v2 (the_Watched'unchecked_Access, 4)                    = 64,
                                                                              "and those of a class with virtual functions");
    end twins_whose_Name_is_taken;
+
+
+   variadic_Functions_beside_a_Template_of_their_Name :
+   declare
+      use type swig.Pointers.void_ptr_Pointer,
+               System.Address;
+
+      the_Slots : constant swig.Pointers.void_ptr_Pointer := va_slots;
+   begin
+      check (va_pick = 2,                                 "a variadic function is called, and not a template of its name which a using declaration brings in");
+      check (         the_Slots     /= null
+             and then the_Slots.all /= System.null_Address,
+                                                          "and so is one which returns a reference to an array");
+   end variadic_Functions_beside_a_Template_of_their_Name;
 
    Strings.free (Text);
    finish;

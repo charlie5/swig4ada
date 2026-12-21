@@ -25,6 +25,11 @@ with
      namespaces.Xl_dial,
      namespaces.fr_shade,
      namespaces.fr_style,
+     namespaces.Backend_2,
+     namespaces.Service,
+     namespaces.Local_service,
+     namespaces.Tracked,
+     namespaces.Tracked_below,
      namespaces.Pointers,
 
      interfaces.C.Strings,
@@ -321,6 +326,23 @@ begin
       check (the_Style.level = 42,                                "a friend which its namespace declares again, with a parameter written otherwise");
       check (fr_hidden (the_Style'unchecked_Access) = 43,         "and one which the class alone declares");
    end Friends_which_are_declared_again;
+
+   Classes_whose_Names_another_Type_has :
+   declare
+      the_Backend : constant Backend_2    .Pointer := Backend_2.new_Item;
+      the_Service : aliased  Local_service.Item    := Local_service.construct;
+      the_Base    : constant Service      .Pointer := the_Service'Unchecked_Access;
+      the_Tracked : constant Tracked_below.Pointer := Tracked_below.new_Item;
+   begin
+      check (Backend_2.id (the_Backend.all) = 42,                 "a class whose name an enumeration of a namespace within its own has is bound");
+      check (the_Base.level = 8,                                  "and so are a class with a virtual function which points to it, and one derived from that");
+      the_Service.backend := the_Backend;
+      check (Service.backend_id (the_Base) = 42,                  "through whose pointer C++ reads the class");
+      check (Tracked.weight (Tracked.Pointer (the_Tracked)) = 4,  "a class which is used by its name ahead of its declaration is bound, and one derived from it");
+
+      Backend_2    .delete (the_Backend);
+      Tracked_below.delete (the_Tracked);
+   end Classes_whose_Names_another_Type_has;
 
    finish;
 end Tester;

@@ -131,3 +131,22 @@ struct Watched
    int         get_v1 (int a)        { return a + 50; }
    virtual int get_v2 (int a)        { return a + 60; }
 };
+
+/* A variadic function beside a template of its name which a using declaration brings in. The wrapper gives the '...' a 'void *', which
+   the template takes before it, so the call names the function by a pointer of its own type. (Until 2026-12-22 the template was called:
+   the result of one was another, and one which returns a reference to an array, of boost's proto, did not compile.) */
+
+namespace va_other
+{
+   template <class T> int  va_pick  (T *)    { return 1; }
+   template <class T> T   *va_slots (T *p)   { return p; }
+}
+
+namespace va_space
+{
+   using va_other::va_pick;
+   using va_other::va_slots;
+
+   inline int va_pick (...)                  { return 2; }
+   inline void *(&va_slots (...)) [2]        { static void *slots [2] = {&slots [1], &slots [0]}; return slots; }
+}
