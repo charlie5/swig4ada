@@ -2779,6 +2779,13 @@ the standard library of them (a <tt>std::vector</tt> of <tt>std::unique_ptr</tt>
 member of such a class, or a base class which is one. An object of it is moved too.
 The tool knows these types of the standard library by their names, written with
 <tt>std</tt>, as an interface seldom shows them.
+A container of another library which the interface does not show (an instance of a
+template which the tool sees nothing of, as <tt>absl::flat_hash_map&lt;std::string,
+std::unique_ptr&lt;V&gt;&gt;</tt>) is taken by its arguments in the same way: where one of
+them cannot be copied, it is moved, and a member of a class which holds it has no
+function which sets it. C++ cannot be asked, as such a container does not constrain its
+copy. One which holds such an argument by a pointer alone, and can be copied, is taken
+so too; <tt>%extend</tt> can give its class the function which sets it.
 A class which writes its own copy constructor is copied by it, whatever it holds.
 A base class which declares its copy and move constructors protected, so as not to be copied
 by itself, leaves a class which is derived from it to be copied and moved as that class
