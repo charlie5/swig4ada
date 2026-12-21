@@ -2332,9 +2332,11 @@ Guarded.delete (the_Guarded);
 <p>
 The functions of the class are called on the object (<tt>the_Guarded.all</tt>), and a
 function which takes one by value or by reference is given it.
-A variable of such a class, and a function which returns one by value where the class is
-taken for a plain structure, are left out, with a warning; the class has no guard and no
-director. A warning (862) names each such class.
+A variable of such a class is left out, with a warning.
+A function which returns one by value is a procedure whose last parameter <tt>Result</tt>
+points to an object which C++ made (by <tt>new_Item</tt>), and which the result replaces,
+as for a class which C++ constructs: <tt>Walked.first (the_Walked, Result =&gt; the_Cursor);</tt>.
+The class has no guard and no director. A warning (862) names each such class.
 Declaring the missing type in the interface file, for its members, makes the class a
 record again, which the wrapper checks against the compiler.
 </p>
