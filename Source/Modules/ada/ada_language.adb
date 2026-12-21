@@ -9080,15 +9080,10 @@ is
          --  tool. (Until 2026-12-20 a class with such a base was taken for a plain record where the interface does not
          --  include that, as 'class format_error : public std::runtime_error' of fmt.)
          --
-         --  And so is an instance of a template which the interface does not show, of what is not copied, which is taken for
-         --  a container of it ('is_an_unshown_Instance', 2026-12-21).
-         --
          if         Stood.the_Type /= null
            and then (        is_fixed_in_the_standard_Library (+doh_Item (Stood.the_Type))
                      or else is_a_standard_Exception (+doh_Item (Stood.the_Type))
                      or else is_a_standard_Container (Stood.the_Type)     -- Which has a destructor.
-                     or else (         is_an_unshown_Instance (Stood)
-                              and then is_seen_not_to_be_Copied (Stood.the_Type, Stood.Scope))
                      or else standard_Template (Stood.the_Type) = "function")
          then
             return True;
@@ -9112,6 +9107,27 @@ is
                or else the_Model_has_it_so (+doh_Item (SwigType_strip_qualifiers (Swig_symbol_type_qualify (Stood.the_Type, Stood.Scope))));
       end;
    end type_is_constructed;
+
+
+
+   function is_an_unshown_Container (the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer) return Boolean
+   --
+   --  Whether an object of the type, less its dimensions, is an instance of a template which the interface does not show,
+   --  of which an argument is seen not to be copied ('is_an_unshown_Instance'): it is taken for a container of that, which
+   --  has a destructor, so that a class which holds one is constructed by C++ (2026-12-21; MLIR's 'OpIterator', grpc's
+   --  'XdsMetadataMap'). It is asked of what a class holds alone: what is not known is not passed by value, and a virtual
+   --  function which returns such an instance is not bound, and keeps its place in the vtable as any other which is not
+   --  bound ('is_called_through_its_Wrapper' does not ask it). (For a day it was asked of every type, by
+   --  'type_is_constructed', and a pure virtual function which returns one was taken for one which is called through its
+   --  wrapper, whose place holder is not abstract: xla's 'packed_args' of 'PackableKernelArgs', which the tenth round of the
+   --  GUI's faults found.)
+   --
+   is
+      Stood : constant a_named_Type := what_it_stands_for (SwigType_strip_qualifiers (without_its_Dimensions (the_Type)), in_Scope);
+   begin
+      return          is_an_unshown_Instance (Stood)
+             and then is_seen_not_to_be_Copied (Stood.the_Type, Stood.Scope);
+   end is_an_unshown_Container;
 
 
 
@@ -9310,7 +9326,8 @@ is
                   its_Type : constant SwigType_Pointer := Argument_for (SwigType_Pointer (get_Attribute (the_Child, "type")));
                begin
                   if         its_Type /= null
-                    and then type_is_constructed (Self, its_Type, its_Scope, Asked)
+                    and then (        type_is_constructed    (Self, its_Type, its_Scope, Asked)
+                              or else is_an_unshown_Container (its_Type, its_Scope))
                   then
                      return True;
                   end if;
