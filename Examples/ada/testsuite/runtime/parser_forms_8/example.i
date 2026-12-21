@@ -8,4 +8,11 @@
 
 %ignore Ten_thousand;     // Which the parser reads all the same.
 
+%rename (minus)   Vec::operator-;
+%rename (less)    Vec::operator<;
+%rename (call)    Vec::operator();
+%rename (element) Vec::operator[];
+%rename (times)   Vec::operator*;
+%rename (plus)    operator+;
+
 %include "example.h"

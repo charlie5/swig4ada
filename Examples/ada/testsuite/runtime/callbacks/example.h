@@ -292,3 +292,20 @@ inline int             stepper_sum     (const Stepper *s)        { return s->bef
 inline int             below_last      (const Stepper_below *s)  { return s->last + 10 * stepper_sum (s); }
 inline Counted_below  *counted_below   ()                        { static int n = 5;   static Counted_below it = {{n, 6}, 7};   return &it; }
 inline Stepper_within *stepper_within  ()                        { static Stepper_within it = {{step_twice, 8}};   return &it; }
+
+
+/* An alias of 'using' for a reference to a function, at file scope and in a class (oneDNN's 'primitive_cache_iface_t'), which is the
+   typedef that it stands for. (Until 2026-12-21 the parser made it an alias of a function, and lost the reference: the wrapper declared
+   a pointer to the alias, which did not compile.) */
+
+using step_alias = int (&) (int n);
+
+struct Step_cache
+{
+   using make_t = int (&) (int);
+
+   int by_alias (make_t make, int n)   { return make (n) + 100; }
+};
+
+inline int        stepped_by_alias (step_alias f, int n)    { return f (n); }
+inline step_alias step_alias_of    (int which)              { return which ? step_twice : step_on; }

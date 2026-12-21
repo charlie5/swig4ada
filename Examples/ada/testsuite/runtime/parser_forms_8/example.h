@@ -159,4 +159,32 @@ enum Ten_thousand
 
 const int how_many = of_them;
 
+
+/* Operators whose names stand in brackets, as Eigen's macros write them ('EIGEN_MAKE_CWISE_BINARY_OP'), with a qualifier after their
+   parameters. The parser took 'int (operator-)' for a constructor, whose parameter was 'operator-', and stopped at the qualifier
+   (until 2026-12-21: 'Syntax error in input(3)'). One is in a file which is included within the class, as Eigen's 'MatrixBase.h'
+   includes its plugins. */
+
+struct Vec
+{
+   int x;
+
+   int  (operator-)  (const Vec &o) const            { return x - o.x; }
+   bool (operator<)  (const Vec &o) const            { return x < o.x; }
+   int  (operator()) (int n) const noexcept          { return x * n; }
+   int  (operator[]) (int n) const                   { return x + n; }
+#include "vec_operators.inc"
+};
+
+inline int (operator+) (const Vec &a, const Vec &b)   { return a.x + b.x; }
+
+
+/* A macro whose value is a '#' alone, by which boost fusion's headers write their '#include' lines ('#define FUSION_HASH #'): it is no
+   constant, as a '#' is an operator only in a macro with parameters. (Until 2026-12-21 the preprocessor handed its mark of the
+   operator on as the value of a constant, and the parser ended the run: "Unexpected token ''.") */
+
+#define LONE_HASH #
+
+inline int after_the_hash ()   { return 12; }
+
 #endif

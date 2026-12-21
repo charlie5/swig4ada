@@ -2,6 +2,7 @@ with
      parser_forms_8.Binding,
      parser_forms_8.Num,
      parser_forms_8.the_In,
+     parser_forms_8.Vec,
 
      swig.Pointers,
      interfaces.C.Strings,
@@ -21,7 +22,8 @@ is
 
    package C renames interfaces.C;
 
-   use type C.int,
+   use type swig.bool,
+            C.int,
             C.long,
             C.short,
             C.double,
@@ -88,6 +90,24 @@ begin
    check (after_the_three = 10,                           "what follows an attribute ahead of a template function whose name is in brackets is bound");
 
    check (how_many = 10_000,                              "an enumeration of ten thousand literals is read");
+
+
+   Operators_whose_names_are_in_brackets :
+   declare
+      a : aliased Vec.Item := (x => 7);
+      b : aliased Vec.Item := (x => 3);
+   begin
+      check (Vec.minus   (a, b'Unchecked_Access) = 4,         "an operator whose name is in brackets, with a qualifier after it");
+      check (Vec.less    (b, a'Unchecked_Access) = swig.bool'Val (1),
+                                                              "and one which compares");
+      check (Vec.call    (a, 2) = 14,                         "the operator '()' so written, which may not throw");
+      check (Vec.element (a, 5) = 12,                         "and '[]'");
+      check (Vec.times   (b, 4).x = 12,                       "one in a file which is included within the class");
+      check (plus (a'Unchecked_Access, b'Unchecked_Access) = 10,
+                                                              "and an operator which is no member");
+   end Operators_whose_names_are_in_brackets;
+
+   check (after_the_hash = 12,                            "what follows a macro whose value is a '#' alone is bound");
 
    Checks.finish;
 end Tester;

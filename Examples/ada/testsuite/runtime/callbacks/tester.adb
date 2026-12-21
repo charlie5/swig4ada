@@ -27,6 +27,7 @@ with
      callbacks.Counted_below,
      callbacks.Stepped,
      callbacks.Stepper_within,
+     callbacks.Step_cache,
 
      ada_Functions,
 
@@ -337,6 +338,7 @@ begin
       the_Stepper : aliased Stepper      .Item       := Stepper.construct (ada_Functions.twice'Access, step_of (0));
       the_Below   : aliased Stepper_below.Item       := Stepper_below.construct (ada_Functions.twice'Access);
       the_Stepped : aliased Stepped      .Item       := Stepped.construct (ada_Functions.twice'Access);
+      the_Cache   :         Step_cache   .Item;
    begin
       check (stepped_by (ada_Functions.twice'Access, 6) = 12 and stepped_by (step_of (0), 6) = 7,
                                                                         "a typedef of a reference to a function is the pointer to it");
@@ -353,6 +355,10 @@ begin
              and Stepped.step   (the_Stepped'Access).all (9) = 18,      "a function reads such a member of a class with virtual functions");
       check (Binding.stepper_within.the_in.step (7) = 14 and Binding.stepper_within.the_in.after = 8,
                                                                         "and such a member of a class with no name has its place");
+      check (stepped_by_alias (ada_Functions.twice'Access, 6) = 12 and step_alias_of (0).all (6) = 7,
+                                                                        "an alias of 'using' for a reference to a function is the pointer to it");
+      check (Step_cache.by_alias (the_Cache, ada_Functions.twice'Access, 3) = 106,
+                                                                        "and so is one in a class");
       Stepped.destruct_0 (the_Stepped);
    end References_to_Functions;
 
