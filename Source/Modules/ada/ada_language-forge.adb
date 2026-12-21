@@ -128,7 +128,12 @@ is
                                    wrapper_Functions        => <>,
 
                                    current_linkage_Symbol   => null_unbounded_String,
-                                   current_lStr             => null_unbounded_String);
+                                   current_lStr             => null_unbounded_String,
+
+                                   value_Symbol             => null_unbounded_String,
+                                   value_Parameters         => null_unbounded_String,
+                                   value_Arguments          => null_unbounded_String,
+                                   value_Result             => null_unbounded_String);
 
                                    --  -- new ...
                                    --  --

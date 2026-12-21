@@ -480,6 +480,14 @@ private
          current_linkage_Symbol : unbounded_String;
          current_lStr           : unbounded_String;
 
+         --  Of the function of the wrapper which was written last, where it returns a class by value as C returns a
+         --  structure (see 'value_Parameters' of 'c_Function').
+         --
+         value_Symbol     : unbounded_String;
+         value_Parameters : unbounded_String;
+         value_Arguments  : unbounded_String;
+         value_Result     : unbounded_String;
+
          incomplete_access_to_Type_i_c_pointer_List : ada_Type.Vector;
       end record;
 

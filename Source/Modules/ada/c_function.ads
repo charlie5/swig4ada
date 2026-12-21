@@ -61,6 +61,15 @@ is
          construction_Class      : unbounded_String;     -- The class, as the wrapper names it.
          construction_is_Asked   : Boolean := False;     -- Whether C++ gives the class this default constructor, the compiler alone knows.
 
+         --  Of a function whose function of the wrapper returns a class by value, as C returns a structure: its
+         --  parameters, as that function takes them, its arguments by their names, and the class, as the wrapper names
+         --  it. Where the class is one which C++ alone makes, a function which calls that one, and gives the result in
+         --  an object of the caller, is written from them (see 'make_the_unsized_Classes_opaque' of the source generator).
+         --
+         value_Parameters : unbounded_String;
+         value_Arguments  : unbounded_String;
+         value_Result     : unbounded_String;
+
          --  Of a class which the interface file marks '%feature ("director")': the function of the wrapper which the
          --  director of the class imports for this one (a constructor, or a virtual function which Ada cannot call
          --  through the vtable), and whether the director leaves the function to be defined (one which is pure).

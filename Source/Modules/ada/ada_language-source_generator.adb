@@ -5465,11 +5465,112 @@ is
       procedure leave_out_what_needs_an_Object (the_Package : in ada_Package.view;   is_Said : in Boolean)
       --
       --  A variable of such a class, and a function which returns an object of one as a function of Ada does, cannot
-      --  be declared, as the type has unknown discriminants: each is left out.
+      --  be declared, as the type has unknown discriminants: each is left out. A function which is not virtual gives
+      --  its result in an object of the caller instead, where it can (see 'give_the_Result_by_Parameter').
       --
       is
          the_Variables   : constant ada_Variable  .Vector := the_Package.Variables;
          the_Subprograms : constant ada_Subprogram.Vector := the_Package.Subprograms;
+
+
+         function would_be_a_Homograph (the_Function : in ada_Subprogram.view) return Boolean
+         --
+         --  True where a procedure of the package has the name of the function, and the profile which it has once it
+         --  gives its result through 'Result': Ada could not tell the two apart (see 'have_one_Profile' of the
+         --  transformer).
+         --
+         is
+            use ada.Characters.handling;
+            use type ada.Containers.Count_type,
+                     ada_Subprogram.view;
+
+            function Key (the_Type : in ada_Type.view) return String
+            is
+               Name : constant String := to_Lower (to_String (the_Type.resolved_Type.qualified_Name));
+            begin
+               return (if Name = "interfaces.c.plain_char" then "interfaces.c.unsigned_char" else Name);
+            end Key;
+
+            Count : constant Natural := Natural (the_Function.Parameters.Length);
+         begin
+            for Other of the_Package.Subprograms
+            loop
+               if         Other /= the_Function
+                 and then Other.Name = the_Function.Name
+                 and then Other.is_Procedure
+                 and then Natural (Other.Parameters.Length) = Count + 1
+                 and then Key (Other.Parameters.Last_Element.my_Type) = Key (the_Function.return_Type)
+                 and then Other.Parameters.Last_Element.is_Pointer
+                 and then (for all Place in 1 .. Count
+                           =>         Key (Other.Parameters.Element (Place).my_Type) = Key (the_Function.Parameters.Element (Place).my_Type)
+                             and then Other.Parameters.Element (Place).is_Pointer    = the_Function.Parameters.Element (Place).is_Pointer)
+               then
+                  return True;
+               end if;
+            end loop;
+
+            return False;
+         end would_be_a_Homograph;
+
+
+         function can_give_the_Result_by_Parameter (the_Function : in ada_Subprogram.view) return Boolean
+         --
+         --  True of a function which returns an object of such a class by value, and is no virtual one, whose function of
+         --  the wrapper returns it as C returns a structure (one which C++ constructs gives it through 'Result' already).
+         --
+         is (         opaque_Record (the_Function.return_Type) /= null
+             and then the_Function.value_Result /= ""
+             and then the_Function.link_Symbol  /= ""
+             and then not the_Function.is_Virtual
+             and then not would_be_a_Homograph (the_Function));
+
+
+         procedure give_the_Result_by_Parameter (the_Function : in ada_Subprogram.view)
+         --
+         --  Makes the function a procedure which gives its result in an object of the caller ('Result', which C++ made),
+         --  through a function of the wrapper which calls the one that returns it, and puts it in the place of the object,
+         --  as for a class which C++ constructs. Its function of the wrapper is written as the class was taken to be
+         --  passed, which may be otherwise than C++ passes it; the two functions are both of C++, so the compiler alone
+         --  passes the object between them, and the guess does not matter. (Until 2026-12-22 such a function was left
+         --  out, unless the class was taken for one which C++ constructs: MLIR's 'Region::op_begin', which returns an
+         --  'OpIterator' whose members are iterators of llvm's lists, which the interface does not show.)
+         --
+         is
+            the_Result : constant ada_Parameter.view := ada_Parameter.new_ada_Parameter (+"Result", the_Function.return_Type);
+            the_Class  : constant String             := to_String (the_Function.value_Result);
+            the_Symbol : constant String             := "ada_result_" & to_String (the_Function.link_Symbol);
+            Parameters : constant String             := to_String (the_Function.value_Parameters);
+         begin
+            the_Result.is_Pointer := True;
+            the_Function.Parameters.append (the_Result);
+
+            the_Function.return_Type    := Self.fetch_ada_Type (+"swig.void");
+            the_Function.adapted_Symbol := the_Function.link_Symbol;
+            the_Function.link_Symbol    := +the_Symbol;
+
+            if is_Said     -- The wrapper of an imported module has the function of a class of its own.
+            then
+               if Self.in_cpp_Mode
+               then
+                  swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaBuild"));
+               end if;
+
+               append (the_Allocators,   macro_put_Aside (the_Class)
+                                       & "extern void " & the_Symbol & " (" & Parameters & (if Parameters = "" then "" else ", ")
+                                       &                                      the_Class & " * a_result)"                         & NL
+                                       & "{"                                                                                      & NL
+                                       & (if Self.in_cpp_Mode
+                                          then   "  typedef " & the_Class & " swig_ada_result_type;"                              & NL
+                                               & "  SWIG_ADA_BUILD (a_result, " & to_String (the_Function.adapted_Symbol)
+                                               &                            " (" & to_String (the_Function.value_Arguments) & "));" & NL
+                                          else   "  *a_result = " & to_String (the_Function.adapted_Symbol)
+                                               &                " (" & to_String (the_Function.value_Arguments) & ");"            & NL)
+                                       & "}"                                                                                      & NL
+                                       & macro_put_Back (the_Class)
+                                       & NL);
+            end if;
+         end give_the_Result_by_Parameter;
+
       begin
          for Each of the_Variables
          loop
@@ -5487,26 +5588,37 @@ is
 
          for Each of the_Subprograms
          loop
-            if         not Each.is_Constructor
-              and then not Each.is_Virtual          -- Which keeps its place among the virtual functions of its class.
-              and then (        opaque_Record (Each.return_Type) /= null
-                        or else (for some Parameter of Each.Parameters
-                                 =>          Parameter.my_Type /= null
-                                    and then Parameter.my_Type.resolved_Type /= null
-                                    and then Parameter.my_Type.resolved_Type.all in ada_Type.composite.an_array.item'Class
-                                    and then opaque_Record (Parameter.my_Type) /= null))
-            then
-               if is_Said
+            declare
+               takes_an_Array : constant Boolean
+                 := (for some Parameter of Each.Parameters
+                     =>          Parameter.my_Type /= null
+                        and then Parameter.my_Type.resolved_Type /= null
+                        and then Parameter.my_Type.resolved_Type.all in ada_Type.composite.an_array.item'Class
+                        and then opaque_Record (Parameter.my_Type) /= null);
+            begin
+               if         not Each.is_Constructor
+                 and then not Each.is_Virtual          -- Which keeps its place among the virtual functions of its class.
+                 and then (opaque_Record (Each.return_Type) /= null or else takes_an_Array)
                then
-                  warn (not_Bound,   "Unable to bind the function '" & to_String (Each.Name) & "', as it "
-                                   & (if opaque_Record (Each.return_Type) /= null
-                                      then   "returns by value an object of class '" & class_Name (opaque_Record (Each.return_Type))
-                                      else   "takes an array of objects of a class")
-                                   & "', whose layout is not known.");
-               end if;
+                  if         not takes_an_Array
+                    and then can_give_the_Result_by_Parameter (Each)
+                  then
+                     give_the_Result_by_Parameter (Each);
 
-               the_Package.rid (Each);
-            end if;
+                  else
+                     if is_Said
+                     then
+                        warn (not_Bound,   "Unable to bind the function '" & to_String (Each.Name) & "', as it "
+                                         & (if opaque_Record (Each.return_Type) /= null
+                                            then   "returns by value an object of class '" & class_Name (opaque_Record (Each.return_Type))
+                                            else   "takes an array of objects of a class")
+                                         & "', whose layout is not known.");
+                     end if;
+
+                     the_Package.rid (Each);
+                  end if;
+               end if;
+            end;
          end loop;
       end leave_out_what_needs_an_Object;
 

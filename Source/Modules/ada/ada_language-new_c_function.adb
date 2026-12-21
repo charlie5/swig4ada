@@ -173,6 +173,14 @@ begin
             new_Function.link_Symbol := Self.current_linkage_Symbol;
          end if;
 
+         if         Self.value_Symbol /= ""
+           and then Self.value_Symbol  = new_Function.link_Symbol
+         then   -- Its function of the wrapper returns a class by value, as C returns a structure (see 'functionWrapper').
+            new_Function.value_Parameters := Self.value_Parameters;
+            new_Function.value_Arguments  := Self.value_Arguments;
+            new_Function.value_Result     := Self.value_Result;
+         end if;
+
          new_Function.returns_an_Access := return_by_Reference or return_by_Pointer;
 
          if the_return_Type.is_declared_and_not_Defined

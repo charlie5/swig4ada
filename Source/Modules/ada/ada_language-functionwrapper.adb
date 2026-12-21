@@ -267,6 +267,9 @@ begin
          argout_Code     : unbounded_String;
          cleanup_Code    : unbounded_String;
 
+         kept_Parameters : unbounded_String;     -- The parameters of the definition, as they are written, and their names.
+         kept_Arguments  : unbounded_String;
+
 
          procedure begin_the_Definition
          --
@@ -434,7 +437,15 @@ begin
                         print_to (wrapper_Def, "," & NL);
                      end if;
 
-                     print_to (wrapper_Def, to_String (if declares_Name then param_c_Type else param_c_Type & " " & arg));     -- Add parameter to C function.
+                     declare
+                        Declared : constant String := to_String (if declares_Name then param_c_Type else param_c_Type & " " & arg);
+                     begin
+                        print_to (wrapper_Def, Declared);     -- Add parameter to C function.
+
+                        append (kept_Parameters, (if gen_Comma then ", " else "") & Declared);
+                        append (kept_Arguments,  (if gen_Comma then ", " else "") & arg);
+                     end;
+
                      gen_Comma      := True;
                      has_Parameters := True;
 
@@ -809,6 +820,18 @@ begin
             elsif not is_Void_return
             then   doh_replace_All (wrapper_Code, -"$null", -"0");
             else   doh_replace_All (wrapper_Code, -"$null", -"");
+            end if;
+
+            --  A function which returns a class by value, as C returns a structure, is noted: where the class turns out
+            --  to be one which C++ alone makes, the result is given in an object of the caller, by a function which calls
+            --  this one (see 'value_Parameters' of 'c_Function').
+            --
+            if returns_a_Class
+            then
+               Self.value_Symbol     := Self.current_linkage_Symbol;
+               Self.value_Parameters := kept_Parameters;
+               Self.value_Arguments  := kept_Arguments;
+               Self.value_Result     := +doh_Item (SwigType_lstr (SwigType_Pointer (swig_Type), null));
             end if;
          end finish_the_Definition;
 

@@ -58,6 +58,11 @@ is
             Imported.include (if Each.constructor_Symbol /= "" then Each.constructor_Symbol
                                                                else Each.link_Symbol);
             Imported.include ("Ada_" & Each.Name);
+
+            if Each.adapted_Symbol /= ""
+            then   -- The function of the wrapper which that of the subprogram calls (see 'make_the_unsized_Classes_opaque').
+               Imported.include (Each.adapted_Symbol);
+            end if;
          end loop;
 
          for Each of the_Package.Variables     -- A constant which the wrapper defines.

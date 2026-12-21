@@ -12807,6 +12807,10 @@ is
       the_ada_subProgram.construction_Class      := the_c_Function.construction_Class;
       the_ada_subProgram.construction_is_Asked   := the_c_Function.construction_is_Asked;
 
+      the_ada_subProgram.value_Parameters := the_c_Function.value_Parameters;
+      the_ada_subProgram.value_Arguments  := the_c_Function.value_Arguments;
+      the_ada_subProgram.value_Result     := the_c_Function.value_Result;
+
       return the_ada_subProgram;
 
    exception

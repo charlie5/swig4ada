@@ -57,6 +57,14 @@ is
          construction_Function   : unbounded_String;
          construction_Class      : unbounded_String;
          construction_is_Asked   : Boolean := False;
+
+         --  Of a function whose function of the wrapper returns a class by value (see 'c_Function'), and the symbol of
+         --  that function, where the subprogram imports one which calls it, so that it stays in the wrapper file.
+         --
+         value_Parameters : unbounded_String;
+         value_Arguments  : unbounded_String;
+         value_Result     : unbounded_String;
+         adapted_Symbol   : unbounded_String;
       end record;
 
    type View is access all item'Class;
