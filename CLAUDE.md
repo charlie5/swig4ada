@@ -13,11 +13,12 @@ Almost all work happens in `Source/Modules/ada/`, `Lib/ada/`, `Examples/ada/` an
 Requires GNAT + gprbuild, the GMP and PCRE2 (`libpcre2-8`) libraries, and the `gmp` Ada binding project from cBound (https://github.com/charlie5/cBound) visible on `GPR_PROJECT_PATH`.
 
 ```sh
-./build_ada_swig.sh            # = cd ada-build && gprbuild -P swig_applet -Xrestrictions=xgc
+./build_ada_swig.sh            # = cd ada-build && gprbuild -s -P swig_applet -Xrestrictions=xgc
 sudo ./install_ada_swig.sh     # copies ada-build/swig4ada to /usr/local/bin and Lib/* to /usr/local/share/swig/4.5.1
 ```
 
 - The executable is `ada-build/swig4ada` (objects in `ada-build/build/`).
+- **Build modes** (`-XBuild_Mode=`, `ada-build/swig_shared_library.gpr`): `release`, the default since 2026-12-22, is `-O2` with every check of the language and of the stack kept, and the core at `-O2`; `debug` adds the validity checks (`-gnatVa`) and `Initialize_Scalars`, which find a variable that is read before it is set, at some 1.4 times the time; `fast` and `small` suppress the checks and are not for the tool. `-s` recompiles what was compiled with other switches, so a change of mode needs nothing more.
 - **GNAT 16 accessibility checks:** no function of the Ada module returns an anonymous access type (`return access T`); they return named ones, and call sites convert explicitly. Storing such a result raises `PROGRAM_ERROR` at run time under GNAT 16.
 - To build without replacing `ada-build/swig4ada`, add `--relocate-build-tree=<dir> --root-dir=/eden/forge` and pass the `Source/*` include directories as absolute `-I` paths through `-cargs:c` and `-cargs:c++` (the project's own include paths are relative to the object directory).
 - `SWIG_LIB` is compiled in as `/usr/local/share/swig/4.5.1` (`Source/Include/swigconfig.h`). Changes to `Lib/ada/*.swg|*.i` (typemaps etc.) therefore have no effect until re-installed, unless the `SWIG_LIB` environment variable points at `./Lib`.
