@@ -4034,7 +4034,9 @@ static SwigType *enumeration_type(Node *n) {
 }
 
 /* swig4ada: the parameters of the declaration which is being read, so far. A 'decltype' may name one, in the type of a later
- * parameter or of the result ('auto f (int a) -> decltype (a)'), and a variable of that name elsewhere was taken for it. */
+ * parameter or of the result ('auto f (int a) -> decltype (a)'), and a variable of that name elsewhere was taken for it. So may
+ * a 'typeof' of C ('int f (int *p, __typeof__ (*p) v)'), which was not worked out until 2026-12-23, as they were kept in C++
+ * alone. */
 static List *swig4ada_parameters = 0;
 
 void cparse_forget_the_parameters(void) {
@@ -4043,7 +4045,7 @@ void cparse_forget_the_parameters(void) {
 }
 
 static void swig4ada_note_a_parameter(Parm *p) {
-  if (!cparse_cplusplus || !Getattr(p, "name"))
+  if (!Getattr(p, "name"))
     return;
   if (!swig4ada_parameters)
     swig4ada_parameters = NewList();
@@ -5073,7 +5075,7 @@ static Node *new_enum_node(SwigType *enum_base_type) {
 }
 
 
-#line 5077 "CParse/parser.c"
+#line 5079 "CParse/parser.c"
 
 
 #ifdef short
@@ -5420,88 +5422,88 @@ union yyalloc
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,  4932,  4932,  4944,  4948,  4951,  4954,  4957,  4960,  4965,
-    4974,  4979,  4988,  4993,  4994,  4995,  4996,  4997,  5006,  5022,
-    5033,  5034,  5035,  5036,  5037,  5038,  5039,  5040,  5041,  5042,
-    5043,  5044,  5045,  5046,  5047,  5048,  5049,  5050,  5051,  5058,
-    5058,  5141,  5151,  5165,  5195,  5220,  5238,  5242,  5253,  5262,
-    5275,  5282,  5286,  5297,  5307,  5322,  5335,  5335,  5396,  5397,
-    5404,  5422,  5456,  5461,  5471,  5477,  5495,  5538,  5545,  5572,
-    5578,  5585,  5586,  5589,  5590,  5597,  5643,  5689,  5700,  5703,
-    5730,  5736,  5744,  5750,  5758,  5759,  5760,  5763,  5769,  5776,
-    5812,  5813,  5847,  5866,  5876,  5891,  5913,  5918,  5921,  5932,
-    5944,  5949,  5962,  5974,  6263,  6273,  6280,  6281,  6282,  6286,
-    6286,  6329,  6335,  6356,  6356,  6378,  6383,  6387,  6397,  6501,
-    6551,  6615,  6682,  6730,  6777,  6821,  6832,  6874,  6879,  6889,
-    6890,  6891,  6892,  6900,  6904,  6904,  6935,  6940,  6940,  6946,
-    6959,  6962,  6965,  6962,  7001,  7002,  7013,  7014,  7021,  7014,
-    7027,  7031,  7046,  7049,  7057,  7060,  7064,  7068,  7072,  7076,
-    7079,  7094,  7100,  7106,  7114,  7115,  7116,  7119,  7124,  7127,
-    7130,  7134,  7135,  7135,  7147,  7150,  7153,  7162,  7165,  7172,
-    7192,  7199,  7210,  7241,  7376,  7435,  7445,  7446,  7447,  7448,
-    7449,  7450,  7459,  7556,  7459,  7749,  7796,  7749,  7984,  7985,
-    7986,  7987,  7990,  7991,  8008,  8028,  8028,  8277,  8283,  8289,
-    8290,  8291,  8292,  8295,  8299,  8300,  8301,  8302,  8315,  8315,
-    8328,  8331,  8336,  8339,  8350,  8358,  8367,  8376,  8447,  8458,
-    8469,  8481,  8491,  8505,  8508,  8516,  8519,  8544,  8581,  8591,
-    8597,  8597,  8662,  8662,  8685,  8712,  8715,  8720,  8723,  8728,
-    8734,  8738,  8769,  8770,  8787,  8788,  8789,  8790,  8791,  8792,
-    8793,  8798,  8799,  8800,  8801,  8802,  8803,  8804,  8809,  8810,
-    8811,  8813,  8814,  8818,  8822,  8822,  8841,  8881,  8926,  8947,
-    8970,  8994,  9019,  9044,  9052,  9059,  9066,  9074,  9082,  9085,
-    9087,  9088,  9089,  9090,  9091,  9092,  9093,  9094,  9097,  9101,
-    9106,  9113,  9123,  9124,  9125,  9127,  9133,  9177,  9180,  9181,
-    9189,  9190,  9200,  9201,  9202,  9203,  9204,  9205,  9206,  9207,
-    9214,  9226,  9227,  9231,  9236,  9242,  9249,  9256,  9261,  9283,
-    9299,  9307,  9318,  9322,  9325,  9329,  9333,  9340,  9344,  9350,
-    9358,  9363,  9366,  9377,  9414,  9422,  9431,  9434,  9441,  9447,
-    9455,  9461,  9468,  9480,  9486,  9492,  9502,  9506,  9511,  9517,
-    9526,  9545,  9565,  9584,  9589,  9597,  9606,  9615,  9619,  9628,
-    9639,  9647,  9658,  9673,  9685,  9698,  9708,  9722,  9731,  9741,
-    9751,  9761,  9773,  9785,  9798,  9809,  9820,  9832,  9846,  9851,
-    9857,  9869,  9880,  9884,  9890,  9896,  9902,  9908,  9913,  9918,
-    9930,  9941,  9951,  9962,  9973,  9984, 10003, 10009, 10022, 10034,
-   10039, 10045, 10051, 10056, 10061, 10067, 10073, 10084, 10096, 10107,
-   10119, 10130, 10141, 10163, 10176, 10181, 10187, 10193, 10199, 10208,
-   10217, 10218, 10227, 10236, 10242, 10248, 10253, 10259, 10267, 10278,
-   10289, 10300, 10305, 10310, 10313, 10342, 10360, 10367, 10380, 10385,
-   10389, 10394, 10404, 10410, 10418, 10419, 10423, 10427, 10431, 10435,
-   10440, 10448, 10449, 10453, 10459, 10465, 10471, 10479, 10488, 10492,
-   10503, 10504, 10509, 10515, 10516, 10520, 10523, 10528, 10535, 10539,
-   10545, 10549, 10555, 10556, 10557, 10563, 10569, 10573, 10574, 10578,
-   10585, 10590, 10596, 10597, 10598, 10599, 10601, 10604, 10607, 10608,
-   10613, 10614, 10617, 10623, 10631, 10623, 10667, 10675, 10680, 10697,
-   10723, 10724, 10778, 10782, 10786, 10790, 10794, 10798, 10802, 10806,
-   10810, 10814, 10818, 10822, 10826, 10830, 10836, 10837, 10840, 10841,
-   10845, 10853, 10862, 10863, 10866, 10867, 10871, 10872, 10877, 10878,
-   10888, 10892, 10897, 10903, 10913, 10924, 10935, 10940, 10945, 10946,
-   10952, 10960, 10979, 10998, 10999, 11033, 11034, 11038, 11042, 11046,
-   11050, 11054, 11059, 11064, 11070, 11084, 11093, 11118, 11157, 11160,
-   11161, 11166, 11167, 11172, 11178, 11178, 11195, 11199, 11205, 11222,
-   11225, 11230, 11239, 11242, 11245, 11249, 11253, 11261, 11262, 11266,
-   11272, 11273, 11274, 11280, 11287, 11293, 11306, 11316, 11327, 11336,
-   11344, 11351, 11361, 11368, 11369, 11379, 11387, 11392, 11399, 11405,
-   11412, 11419, 11430, 11469, 11479, 11489, 11499, 11510, 11521, 11542,
-   11565, 11566, 11567, 11568, 11569, 11570, 11571, 11572, 11573, 11574,
-   11578, 11583, 11590, 11595, 11600, 11611, 11622, 11627, 11632, 11637,
-   11642, 11647, 11652, 11657, 11662, 11667, 11672, 11677, 11682, 11687,
-   11692, 11701, 11712, 11717, 11722, 11727, 11732, 11750, 11755, 11760,
-   11765, 11770, 11775, 11780, 11785, 11790, 11795, 11800, 11805, 11810,
-   11815, 11820, 11829, 11839, 11844, 11849, 11854, 11859, 11865, 11880,
-   11887, 11913, 11924, 11929, 11936, 11937, 11938, 11939, 11940, 11941,
-   11942, 11943, 11944, 11945, 11948, 11951, 11956, 11959, 11959, 11960,
-   11963, 11985, 11996, 11996, 12019, 12019, 12043, 12044, 12049, 12050,
-   12051, 12054, 12059, 12066, 12067, 12071, 12077, 12080, 12083, 12088,
-   12089, 12092, 12093, 12096, 12099, 12102, 12105, 12110, 12111, 12123,
-   12126, 12131, 12134, 12139, 12144, 12148, 12152, 12158, 12163, 12167,
-   12174, 12179, 12182, 12189, 12190, 12194, 12198, 12203, 12214, 12225,
-   12231, 12237, 12243, 12257, 12258, 12261, 12262, 12263, 12264, 12267,
-   12279, 12285, 12294, 12295, 12296, 12299, 12300, 12301, 12304, 12305,
-   12308, 12313, 12318, 12322, 12326, 12329, 12334, 12338, 12346, 12350,
-   12353, 12357, 12363, 12369, 12372, 12379, 12380, 12384, 12392, 12396,
-   12400, 12403, 12406, 12409, 12415, 12419, 12422, 12426, 12432, 12439,
-   12441, 12447, 12453, 12459, 12462, 12463, 12467, 12470, 12483, 12487,
-   12492, 12499, 12508, 12513, 12520, 12525, 12534, 12535
+       0,  4934,  4934,  4946,  4950,  4953,  4956,  4959,  4962,  4967,
+    4976,  4981,  4990,  4995,  4996,  4997,  4998,  4999,  5008,  5024,
+    5035,  5036,  5037,  5038,  5039,  5040,  5041,  5042,  5043,  5044,
+    5045,  5046,  5047,  5048,  5049,  5050,  5051,  5052,  5053,  5060,
+    5060,  5143,  5153,  5167,  5197,  5222,  5240,  5244,  5255,  5264,
+    5277,  5284,  5288,  5299,  5309,  5324,  5337,  5337,  5398,  5399,
+    5406,  5424,  5458,  5463,  5473,  5479,  5497,  5540,  5547,  5574,
+    5580,  5587,  5588,  5591,  5592,  5599,  5645,  5691,  5702,  5705,
+    5732,  5738,  5746,  5752,  5760,  5761,  5762,  5765,  5771,  5778,
+    5814,  5815,  5849,  5868,  5878,  5893,  5915,  5920,  5923,  5934,
+    5946,  5951,  5964,  5976,  6265,  6275,  6282,  6283,  6284,  6288,
+    6288,  6331,  6337,  6358,  6358,  6380,  6385,  6389,  6399,  6503,
+    6553,  6617,  6684,  6732,  6779,  6823,  6834,  6876,  6881,  6891,
+    6892,  6893,  6894,  6902,  6906,  6906,  6937,  6942,  6942,  6948,
+    6961,  6964,  6967,  6964,  7003,  7004,  7015,  7016,  7023,  7016,
+    7029,  7033,  7048,  7051,  7059,  7062,  7066,  7070,  7074,  7078,
+    7081,  7096,  7102,  7108,  7116,  7117,  7118,  7121,  7126,  7129,
+    7132,  7136,  7137,  7137,  7149,  7152,  7155,  7164,  7167,  7174,
+    7194,  7201,  7212,  7243,  7378,  7437,  7447,  7448,  7449,  7450,
+    7451,  7452,  7461,  7558,  7461,  7751,  7798,  7751,  7986,  7987,
+    7988,  7989,  7992,  7993,  8010,  8030,  8030,  8279,  8285,  8291,
+    8292,  8293,  8294,  8297,  8301,  8302,  8303,  8304,  8317,  8317,
+    8330,  8333,  8338,  8341,  8352,  8360,  8369,  8378,  8449,  8460,
+    8471,  8483,  8493,  8507,  8510,  8518,  8521,  8546,  8583,  8593,
+    8599,  8599,  8664,  8664,  8687,  8714,  8717,  8722,  8725,  8730,
+    8736,  8740,  8771,  8772,  8789,  8790,  8791,  8792,  8793,  8794,
+    8795,  8800,  8801,  8802,  8803,  8804,  8805,  8806,  8811,  8812,
+    8813,  8815,  8816,  8820,  8824,  8824,  8843,  8883,  8928,  8949,
+    8972,  8996,  9021,  9046,  9054,  9061,  9068,  9076,  9084,  9087,
+    9089,  9090,  9091,  9092,  9093,  9094,  9095,  9096,  9099,  9103,
+    9108,  9115,  9125,  9126,  9127,  9129,  9135,  9179,  9182,  9183,
+    9191,  9192,  9202,  9203,  9204,  9205,  9206,  9207,  9208,  9209,
+    9216,  9228,  9229,  9233,  9238,  9244,  9251,  9258,  9263,  9285,
+    9301,  9309,  9320,  9324,  9327,  9331,  9335,  9342,  9346,  9352,
+    9360,  9365,  9368,  9379,  9416,  9424,  9433,  9436,  9443,  9449,
+    9457,  9463,  9470,  9482,  9488,  9494,  9504,  9508,  9513,  9519,
+    9528,  9547,  9567,  9586,  9591,  9599,  9608,  9617,  9621,  9630,
+    9641,  9649,  9660,  9675,  9687,  9700,  9710,  9724,  9733,  9743,
+    9753,  9763,  9775,  9787,  9800,  9811,  9822,  9834,  9848,  9853,
+    9859,  9871,  9882,  9886,  9892,  9898,  9904,  9910,  9915,  9920,
+    9932,  9943,  9953,  9964,  9975,  9986, 10005, 10011, 10024, 10036,
+   10041, 10047, 10053, 10058, 10063, 10069, 10075, 10086, 10098, 10109,
+   10121, 10132, 10143, 10165, 10178, 10183, 10189, 10195, 10201, 10210,
+   10219, 10220, 10229, 10238, 10244, 10250, 10255, 10261, 10269, 10280,
+   10291, 10302, 10307, 10312, 10315, 10344, 10362, 10369, 10382, 10387,
+   10391, 10396, 10406, 10412, 10420, 10421, 10425, 10429, 10433, 10437,
+   10442, 10450, 10451, 10455, 10461, 10467, 10473, 10481, 10490, 10494,
+   10505, 10506, 10511, 10517, 10518, 10522, 10525, 10530, 10537, 10541,
+   10547, 10551, 10557, 10558, 10559, 10565, 10571, 10575, 10576, 10580,
+   10587, 10592, 10598, 10599, 10600, 10601, 10603, 10606, 10609, 10610,
+   10615, 10616, 10619, 10625, 10633, 10625, 10669, 10677, 10682, 10699,
+   10725, 10726, 10780, 10784, 10788, 10792, 10796, 10800, 10804, 10808,
+   10812, 10816, 10820, 10824, 10828, 10832, 10838, 10839, 10842, 10843,
+   10847, 10855, 10864, 10865, 10868, 10869, 10873, 10874, 10879, 10880,
+   10890, 10894, 10899, 10905, 10915, 10926, 10937, 10942, 10947, 10948,
+   10954, 10962, 10981, 11000, 11001, 11035, 11036, 11040, 11044, 11048,
+   11052, 11056, 11061, 11066, 11072, 11086, 11095, 11120, 11159, 11162,
+   11163, 11168, 11169, 11174, 11180, 11180, 11197, 11201, 11207, 11224,
+   11227, 11232, 11241, 11244, 11247, 11251, 11255, 11263, 11264, 11268,
+   11274, 11275, 11276, 11282, 11289, 11295, 11308, 11318, 11329, 11338,
+   11346, 11353, 11363, 11370, 11371, 11381, 11389, 11394, 11401, 11407,
+   11414, 11421, 11432, 11471, 11481, 11491, 11501, 11512, 11523, 11544,
+   11567, 11568, 11569, 11570, 11571, 11572, 11573, 11574, 11575, 11576,
+   11580, 11585, 11592, 11597, 11602, 11613, 11624, 11629, 11634, 11639,
+   11644, 11649, 11654, 11659, 11664, 11669, 11674, 11679, 11684, 11689,
+   11694, 11703, 11714, 11719, 11724, 11729, 11734, 11752, 11757, 11762,
+   11767, 11772, 11777, 11782, 11787, 11792, 11797, 11802, 11807, 11812,
+   11817, 11822, 11831, 11841, 11846, 11851, 11856, 11861, 11867, 11882,
+   11889, 11915, 11926, 11931, 11938, 11939, 11940, 11941, 11942, 11943,
+   11944, 11945, 11946, 11947, 11950, 11953, 11958, 11961, 11961, 11962,
+   11965, 11987, 11998, 11998, 12021, 12021, 12045, 12046, 12051, 12052,
+   12053, 12056, 12061, 12068, 12069, 12073, 12079, 12082, 12085, 12090,
+   12091, 12094, 12095, 12098, 12101, 12104, 12107, 12112, 12113, 12125,
+   12128, 12133, 12136, 12141, 12146, 12150, 12154, 12160, 12165, 12169,
+   12176, 12181, 12184, 12191, 12192, 12196, 12200, 12205, 12216, 12227,
+   12233, 12239, 12245, 12259, 12260, 12263, 12264, 12265, 12266, 12269,
+   12281, 12287, 12296, 12297, 12298, 12301, 12302, 12303, 12306, 12307,
+   12310, 12315, 12320, 12324, 12328, 12331, 12336, 12340, 12348, 12352,
+   12355, 12359, 12365, 12371, 12374, 12381, 12382, 12386, 12394, 12398,
+   12402, 12405, 12408, 12411, 12417, 12421, 12424, 12428, 12434, 12441,
+   12443, 12449, 12455, 12461, 12464, 12465, 12469, 12472, 12485, 12489,
+   12494, 12501, 12510, 12515, 12522, 12527, 12536, 12537
 };
 #endif
 
@@ -9063,7 +9065,7 @@ yyreduce:
   switch (yyn)
     {
   case 2: /* program: interface  */
-#line 4932 "CParse/parser.y"
+#line 4934 "CParse/parser.y"
                             {
                    if (!classes) classes = NewHash();
 		   Setattr((yyvsp[0].node),"classes",classes); 
@@ -9076,60 +9078,60 @@ yyreduce:
 		   Setattr((yyvsp[0].node),"module",module_node);
 	           top = (yyvsp[0].node);
                }
-#line 9080 "CParse/parser.c"
+#line 9082 "CParse/parser.c"
     break;
 
   case 3: /* program: PARSETYPE parm END  */
-#line 4944 "CParse/parser.y"
+#line 4946 "CParse/parser.y"
                                     {
                  top = Copy(Getattr((yyvsp[-1].p),"type"));
 		 Delete((yyvsp[-1].p));
                }
-#line 9089 "CParse/parser.c"
+#line 9091 "CParse/parser.c"
     break;
 
   case 4: /* program: PARSETYPE error  */
-#line 4948 "CParse/parser.y"
+#line 4950 "CParse/parser.y"
                                  {
                  top = 0;
                }
-#line 9097 "CParse/parser.c"
+#line 9099 "CParse/parser.c"
     break;
 
   case 5: /* program: PARSEPARM parm END  */
-#line 4951 "CParse/parser.y"
+#line 4953 "CParse/parser.y"
                                     {
                  top = (yyvsp[-1].p);
                }
-#line 9105 "CParse/parser.c"
+#line 9107 "CParse/parser.c"
     break;
 
   case 6: /* program: PARSEPARM error  */
-#line 4954 "CParse/parser.y"
+#line 4956 "CParse/parser.y"
                                  {
                  top = 0;
                }
-#line 9113 "CParse/parser.c"
+#line 9115 "CParse/parser.c"
     break;
 
   case 7: /* program: PARSEPARMS LPAREN parms RPAREN END  */
-#line 4957 "CParse/parser.y"
+#line 4959 "CParse/parser.y"
                                                     {
                  top = (yyvsp[-2].pl);
                }
-#line 9121 "CParse/parser.c"
+#line 9123 "CParse/parser.c"
     break;
 
   case 8: /* program: PARSEPARMS error  */
-#line 4960 "CParse/parser.y"
+#line 4962 "CParse/parser.y"
                                   {
                  top = 0;
                }
-#line 9129 "CParse/parser.c"
+#line 9131 "CParse/parser.c"
     break;
 
   case 9: /* interface: interface declaration  */
-#line 4965 "CParse/parser.y"
+#line 4967 "CParse/parser.y"
                                            {  
                    /* add declaration to end of linked list (the declaration isn't always a single declaration, sometimes it is a linked list itself) */
                    if (currentDeclComment != NULL) {
@@ -9139,21 +9141,21 @@ yyreduce:
                    appendChild((yyvsp[-1].node),(yyvsp[0].node));
                    (yyval.node) = (yyvsp[-1].node);
                }
-#line 9143 "CParse/parser.c"
+#line 9145 "CParse/parser.c"
     break;
 
   case 10: /* interface: interface DOXYGENSTRING  */
-#line 4974 "CParse/parser.y"
+#line 4976 "CParse/parser.y"
                                              {
 		   Delete(currentDeclComment);
                    currentDeclComment = (yyvsp[0].str); 
                    (yyval.node) = (yyvsp[-1].node);
                }
-#line 9153 "CParse/parser.c"
+#line 9155 "CParse/parser.c"
     break;
 
   case 11: /* interface: interface DOXYGENPOSTSTRING  */
-#line 4979 "CParse/parser.y"
+#line 4981 "CParse/parser.y"
                                                  {
                    Node *node = lastChild((yyvsp[-1].node));
                    if (node) {
@@ -9163,25 +9165,25 @@ yyreduce:
 		   }
                    (yyval.node) = (yyvsp[-1].node);
                }
-#line 9167 "CParse/parser.c"
+#line 9169 "CParse/parser.c"
     break;
 
   case 12: /* interface: %empty  */
-#line 4988 "CParse/parser.y"
+#line 4990 "CParse/parser.y"
                         {
                    (yyval.node) = new_node("top");
                }
-#line 9175 "CParse/parser.c"
+#line 9177 "CParse/parser.c"
     break;
 
   case 16: /* declaration: SEMI  */
-#line 4996 "CParse/parser.y"
+#line 4998 "CParse/parser.y"
                       { (yyval.node) = 0; }
-#line 9181 "CParse/parser.c"
+#line 9183 "CParse/parser.c"
     break;
 
   case 17: /* declaration: error  */
-#line 4997 "CParse/parser.y"
+#line 4999 "CParse/parser.y"
                        {
 		  if (cparse_unknown_directive) {
 		      Swig_error(cparse_file, cparse_line, "Unknown directive '%s'.\n", cparse_unknown_directive);
@@ -9190,32 +9192,32 @@ yyreduce:
 		  }
 		  Exit(EXIT_FAILURE);
                }
-#line 9194 "CParse/parser.c"
+#line 9196 "CParse/parser.c"
     break;
 
   case 18: /* declaration: c_constructor_decl  */
-#line 5006 "CParse/parser.y"
+#line 5008 "CParse/parser.y"
                                     { 
                   if ((yyval.node)) {
    		      add_symbols((yyval.node));
                   }
                   (yyval.node) = (yyvsp[0].node); 
 	       }
-#line 9205 "CParse/parser.c"
+#line 9207 "CParse/parser.c"
     break;
 
   case 19: /* declaration: error CONVERSIONOPERATOR  */
-#line 5022 "CParse/parser.y"
+#line 5024 "CParse/parser.y"
                                           {
                   (yyval.node) = 0;
 		  Delete((yyvsp[0].str));
                   skip_decl();
                }
-#line 9215 "CParse/parser.c"
+#line 9217 "CParse/parser.c"
     break;
 
   case 39: /* $@1: %empty  */
-#line 5058 "CParse/parser.y"
+#line 5060 "CParse/parser.y"
                                                              {
                Node *cls;
 	       String *clsname;
@@ -9257,11 +9259,11 @@ yyreduce:
 	       Namespaceprefix= Swig_symbol_qualifiedscopename(0);
 	       Delete(clsname);
 	     }
-#line 9261 "CParse/parser.c"
+#line 9263 "CParse/parser.c"
     break;
 
   case 40: /* extend_directive: EXTEND options classkeyopt idcolon LBRACE $@1 cpp_members RBRACE  */
-#line 5098 "CParse/parser.y"
+#line 5100 "CParse/parser.y"
                                   {
                String *clsname;
 	       extendmode = 0;
@@ -9299,30 +9301,30 @@ yyreduce:
 	       (yyval.node) = 0;
 
 	     }
-#line 9303 "CParse/parser.c"
+#line 9305 "CParse/parser.c"
     break;
 
   case 41: /* apply_directive: APPLY typemap_parm LBRACE tm_list RBRACE  */
-#line 5141 "CParse/parser.y"
+#line 5143 "CParse/parser.y"
                                                            {
                     (yyval.node) = new_node("apply");
                     Setattr((yyval.node),"pattern",Getattr((yyvsp[-3].p),"pattern"));
 		    appendChild((yyval.node),(yyvsp[-1].p));
                }
-#line 9313 "CParse/parser.c"
+#line 9315 "CParse/parser.c"
     break;
 
   case 42: /* clear_directive: CLEAR tm_list SEMI  */
-#line 5151 "CParse/parser.y"
+#line 5153 "CParse/parser.y"
                                      {
 		 (yyval.node) = new_node("clear");
 		 appendChild((yyval.node),(yyvsp[-1].p));
                }
-#line 9322 "CParse/parser.c"
+#line 9324 "CParse/parser.c"
     break;
 
   case 43: /* constant_directive: CONSTANT identifier EQUAL definetype SEMI  */
-#line 5165 "CParse/parser.y"
+#line 5167 "CParse/parser.y"
                                                                 {
 		 SwigType *type = NewSwigType((yyvsp[-1].dtype).type);
 		 if (Preprocessor_superseded((yyvsp[-3].id), cparse_file, cparse_line)) {
@@ -9353,11 +9355,11 @@ yyreduce:
 		   (yyval.node) = 0;
 		 }
 	       }
-#line 9357 "CParse/parser.c"
+#line 9359 "CParse/parser.c"
     break;
 
   case 44: /* constant_directive: CONSTANT type declarator def_args SEMI  */
-#line 5195 "CParse/parser.y"
+#line 5197 "CParse/parser.y"
                                                         {
 		 if (Preprocessor_superseded((yyvsp[-2].decl).id, cparse_file, cparse_line)) {
 		   (yyval.node) = 0;     /* swig4ada: likewise, of a macro whose value is an expression of names. */
@@ -9381,11 +9383,11 @@ yyreduce:
 		 swig4ada_add_constant((yyval.node));     /* swig4ada: 'add_symbols', but within the braces of an enumeration. */
 		 }
                }
-#line 9385 "CParse/parser.c"
+#line 9387 "CParse/parser.c"
     break;
 
   case 45: /* constant_directive: CONSTANT type direct_declarator LPAREN parms RPAREN cv_ref_qualifier def_args SEMI  */
-#line 5220 "CParse/parser.y"
+#line 5222 "CParse/parser.y"
                                                                                                     {
 		 SwigType_add_function((yyvsp[-7].type), (yyvsp[-4].pl));
 		 SwigType_push((yyvsp[-7].type), (yyvsp[-2].dtype).qualifier);
@@ -9404,29 +9406,29 @@ yyreduce:
 		 SetFlag((yyval.node), "feature:immutable");
 		 add_symbols((yyval.node));
 	       }
-#line 9408 "CParse/parser.c"
+#line 9410 "CParse/parser.c"
     break;
 
   case 46: /* constant_directive: CONSTANT error SEMI  */
-#line 5238 "CParse/parser.y"
+#line 5240 "CParse/parser.y"
                                      {
 		 Swig_warning(WARN_PARSE_BAD_VALUE,cparse_file,cparse_line,"Bad constant value (ignored).\n");
 		 (yyval.node) = 0;
 	       }
-#line 9417 "CParse/parser.c"
+#line 9419 "CParse/parser.c"
     break;
 
   case 47: /* constant_directive: CONSTANT error END  */
-#line 5242 "CParse/parser.y"
+#line 5244 "CParse/parser.y"
                                     {
 		 Swig_error(cparse_file,cparse_line,"Missing semicolon (';') after %%constant.\n");
 		 Exit(EXIT_FAILURE);
 	       }
-#line 9426 "CParse/parser.c"
+#line 9428 "CParse/parser.c"
     break;
 
   case 48: /* echo_directive: ECHO HBLOCK  */
-#line 5253 "CParse/parser.y"
+#line 5255 "CParse/parser.y"
                              {
 		 char temp[64];
 		 Replace((yyvsp[0].str),"$file",cparse_file, DOH_REPLACE_ANY);
@@ -9436,11 +9438,11 @@ yyreduce:
 		 Delete((yyvsp[0].str));
                  (yyval.node) = 0;
 	       }
-#line 9440 "CParse/parser.c"
+#line 9442 "CParse/parser.c"
     break;
 
   case 49: /* echo_directive: ECHO string  */
-#line 5262 "CParse/parser.y"
+#line 5264 "CParse/parser.y"
                              {
 		 char temp[64];
 		 String *s = (yyvsp[0].str);
@@ -9451,30 +9453,30 @@ yyreduce:
 		 Delete(s);
                  (yyval.node) = 0;
                }
-#line 9455 "CParse/parser.c"
+#line 9457 "CParse/parser.c"
     break;
 
   case 50: /* stringtype: string LBRACE parm RBRACE  */
-#line 5275 "CParse/parser.y"
+#line 5277 "CParse/parser.y"
                                           {		 
                  (yyval.node) = NewHash();
                  Setattr((yyval.node),"value",(yyvsp[-3].str));
 		 Setattr((yyval.node),"type",Getattr((yyvsp[-1].p),"type"));
                }
-#line 9465 "CParse/parser.c"
+#line 9467 "CParse/parser.c"
     break;
 
   case 51: /* fname: string  */
-#line 5282 "CParse/parser.y"
+#line 5284 "CParse/parser.y"
                        {
                  (yyval.node) = NewHash();
                  Setattr((yyval.node),"value",(yyvsp[0].str));
               }
-#line 9474 "CParse/parser.c"
+#line 9476 "CParse/parser.c"
     break;
 
   case 53: /* fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN HBLOCK  */
-#line 5297 "CParse/parser.y"
+#line 5299 "CParse/parser.y"
                                                                      {
                    Hash *p = (yyvsp[-2].node);
 		   (yyval.node) = new_node("fragment");
@@ -9485,11 +9487,11 @@ yyreduce:
 		   Setattr((yyval.node),"code",(yyvsp[0].str));
 		   Delete((yyvsp[0].str));
                  }
-#line 9489 "CParse/parser.c"
+#line 9491 "CParse/parser.c"
     break;
 
   case 54: /* fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN LBRACE  */
-#line 5307 "CParse/parser.y"
+#line 5309 "CParse/parser.y"
                                                                     {
 		   Hash *p = (yyvsp[-2].node);
 		   String *code;
@@ -9505,22 +9507,22 @@ yyreduce:
 		   Setattr((yyval.node),"code",code);
 		   Delete(code);
                  }
-#line 9509 "CParse/parser.c"
+#line 9511 "CParse/parser.c"
     break;
 
   case 55: /* fragment_directive: FRAGMENT LPAREN fname RPAREN SEMI  */
-#line 5322 "CParse/parser.y"
+#line 5324 "CParse/parser.y"
                                                      {
 		   (yyval.node) = new_node("fragment");
 		   Setattr((yyval.node),"value",Getattr((yyvsp[-2].node),"value"));
 		   Setattr((yyval.node),"type",Getattr((yyvsp[-2].node),"type"));
 		   Setattr((yyval.node),"emitonly","1");
 		 }
-#line 9520 "CParse/parser.c"
+#line 9522 "CParse/parser.c"
     break;
 
   case 56: /* @2: %empty  */
-#line 5335 "CParse/parser.y"
+#line 5337 "CParse/parser.y"
                                                              {
 		     (yyval.loc).filename = Copy(cparse_file);
 		     (yyval.loc).line = cparse_line;
@@ -9531,11 +9533,11 @@ yyreduce:
 		         scanner_set_main_input_file(NewString(maininput));
 		     }
                }
-#line 9535 "CParse/parser.c"
+#line 9537 "CParse/parser.c"
     break;
 
   case 57: /* include_directive: includetype options string BEGINFILE @2 interface ENDOFFILE  */
-#line 5344 "CParse/parser.y"
+#line 5346 "CParse/parser.y"
                                           {
                      String *mname = 0;
                      (yyval.node) = (yyvsp[-1].node);
@@ -9586,23 +9588,23 @@ yyreduce:
 		     }
 		     Setattr((yyval.node),"options",(yyvsp[-5].node));
                }
-#line 9590 "CParse/parser.c"
+#line 9592 "CParse/parser.c"
     break;
 
   case 58: /* includetype: INCLUDE  */
-#line 5396 "CParse/parser.y"
+#line 5398 "CParse/parser.y"
                          { (yyval.includetype) = INCLUDE_INCLUDE; }
-#line 9596 "CParse/parser.c"
+#line 9598 "CParse/parser.c"
     break;
 
   case 59: /* includetype: IMPORT  */
-#line 5397 "CParse/parser.y"
+#line 5399 "CParse/parser.y"
                          { (yyval.includetype) = INCLUDE_IMPORT; ++import_mode;}
-#line 9602 "CParse/parser.c"
+#line 9604 "CParse/parser.c"
     break;
 
   case 60: /* inline_directive: INLINE HBLOCK  */
-#line 5404 "CParse/parser.y"
+#line 5406 "CParse/parser.y"
                                  {
                  String *cpps;
 		 if (Namespaceprefix) {
@@ -9621,11 +9623,11 @@ yyreduce:
 		 }
 		 Delete((yyvsp[0].str));
 	       }
-#line 9625 "CParse/parser.c"
+#line 9627 "CParse/parser.c"
     break;
 
   case 61: /* inline_directive: INLINE LBRACE  */
-#line 5422 "CParse/parser.y"
+#line 5424 "CParse/parser.y"
                                {
                  String *cpps;
 		 int start_line = cparse_line;
@@ -9648,21 +9650,21 @@ yyreduce:
 		   Delete(cpps);
 		 }
                }
-#line 9652 "CParse/parser.c"
+#line 9654 "CParse/parser.c"
     break;
 
   case 62: /* insert_directive: HBLOCK  */
-#line 5456 "CParse/parser.y"
+#line 5458 "CParse/parser.y"
                           {
                  (yyval.node) = new_node("insert");
 		 Setattr((yyval.node),"code",(yyvsp[0].str));
 		 Delete((yyvsp[0].str));
 	       }
-#line 9662 "CParse/parser.c"
+#line 9664 "CParse/parser.c"
     break;
 
   case 63: /* insert_directive: INSERT LPAREN idstring RPAREN string  */
-#line 5461 "CParse/parser.y"
+#line 5463 "CParse/parser.y"
                                                       {
 		 String *code = NewStringEmpty();
 		 (yyval.node) = new_node("insert");
@@ -9673,22 +9675,22 @@ yyreduce:
 		   (yyval.node) = 0;
 		 } 
                }
-#line 9677 "CParse/parser.c"
+#line 9679 "CParse/parser.c"
     break;
 
   case 64: /* insert_directive: INSERT LPAREN idstring RPAREN HBLOCK  */
-#line 5471 "CParse/parser.y"
+#line 5473 "CParse/parser.y"
                                                       {
 		 (yyval.node) = new_node("insert");
 		 Setattr((yyval.node),"section",(yyvsp[-2].id));
 		 Setattr((yyval.node),"code",(yyvsp[0].str));
 		 Delete((yyvsp[0].str));
                }
-#line 9688 "CParse/parser.c"
+#line 9690 "CParse/parser.c"
     break;
 
   case 65: /* insert_directive: INSERT LPAREN idstring RPAREN LBRACE  */
-#line 5477 "CParse/parser.y"
+#line 5479 "CParse/parser.y"
                                                       {
 		 String *code;
 		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
@@ -9700,11 +9702,11 @@ yyreduce:
 		 Setattr((yyval.node),"code", code);
 		 Delete(code);
 	       }
-#line 9704 "CParse/parser.c"
+#line 9706 "CParse/parser.c"
     break;
 
   case 66: /* module_directive: MODULE options idstring  */
-#line 5495 "CParse/parser.y"
+#line 5497 "CParse/parser.y"
                                           {
                  (yyval.node) = new_node("module");
 		 if ((yyvsp[-1].node)) {
@@ -9741,11 +9743,11 @@ yyreduce:
 		 }		 
 		 if (!module_node) module_node = (yyval.node);
 	       }
-#line 9745 "CParse/parser.c"
+#line 9747 "CParse/parser.c"
     break;
 
   case 67: /* native_directive: NATIVE LPAREN identifier RPAREN storage_class identifier SEMI  */
-#line 5538 "CParse/parser.y"
+#line 5540 "CParse/parser.y"
                                                                                                   {
                  (yyval.node) = new_node("native");
 		 Setattr((yyval.node),"name",(yyvsp[-4].id));
@@ -9753,11 +9755,11 @@ yyreduce:
 		 Delete((yyvsp[-2].str));
 	         add_symbols((yyval.node));
 	       }
-#line 9757 "CParse/parser.c"
+#line 9759 "CParse/parser.c"
     break;
 
   case 68: /* native_directive: NATIVE LPAREN identifier RPAREN storage_class type declarator SEMI  */
-#line 5545 "CParse/parser.y"
+#line 5547 "CParse/parser.y"
                                                                                     {
 		 if (!SwigType_isfunction((yyvsp[-1].decl).type)) {
 		   Swig_error(cparse_file,cparse_line,"%%native declaration '%s' is not a function.\n", (yyvsp[-1].decl).id);
@@ -9776,44 +9778,44 @@ yyreduce:
 		 Delete((yyvsp[-3].str));
 	         add_symbols((yyval.node));
 	       }
-#line 9780 "CParse/parser.c"
+#line 9782 "CParse/parser.c"
     break;
 
   case 69: /* pragma_directive: PRAGMA pragma_lang identifier EQUAL pragma_arg  */
-#line 5572 "CParse/parser.y"
+#line 5574 "CParse/parser.y"
                                                                   {
                  (yyval.node) = new_node("pragma");
 		 Setattr((yyval.node),"lang",(yyvsp[-3].id));
 		 Setattr((yyval.node),"name",(yyvsp[-2].id));
 		 Setattr((yyval.node),"value",(yyvsp[0].str));
 	       }
-#line 9791 "CParse/parser.c"
+#line 9793 "CParse/parser.c"
     break;
 
   case 70: /* pragma_directive: PRAGMA pragma_lang identifier  */
-#line 5578 "CParse/parser.y"
+#line 5580 "CParse/parser.y"
                                               {
 		(yyval.node) = new_node("pragma");
 		Setattr((yyval.node),"lang",(yyvsp[-1].id));
 		Setattr((yyval.node),"name",(yyvsp[0].id));
 	      }
-#line 9801 "CParse/parser.c"
+#line 9803 "CParse/parser.c"
     break;
 
   case 73: /* pragma_lang: LPAREN identifier RPAREN  */
-#line 5589 "CParse/parser.y"
+#line 5591 "CParse/parser.y"
                                          { (yyval.id) = (yyvsp[-1].id); }
-#line 9807 "CParse/parser.c"
+#line 9809 "CParse/parser.c"
     break;
 
   case 74: /* pragma_lang: %empty  */
-#line 5590 "CParse/parser.y"
+#line 5592 "CParse/parser.y"
                        { (yyval.id) = "swig"; }
-#line 9813 "CParse/parser.c"
+#line 9815 "CParse/parser.c"
     break;
 
   case 75: /* rename_directive: rename_namewarn declarator idstring SEMI  */
-#line 5597 "CParse/parser.y"
+#line 5599 "CParse/parser.y"
                                                             {
                 SwigType *t = (yyvsp[-2].decl).type;
 		Hash *kws = NewHash();
@@ -9860,11 +9862,11 @@ yyreduce:
                 (yyval.node) = 0;
 		scanner_clear_rename();
               }
-#line 9864 "CParse/parser.c"
+#line 9866 "CParse/parser.c"
     break;
 
   case 76: /* rename_directive: rename_namewarn LPAREN kwargs RPAREN declarator cpp_const SEMI  */
-#line 5643 "CParse/parser.y"
+#line 5645 "CParse/parser.y"
                                                                                {
 		String *fixname;
 		Hash *kws = (yyvsp[-4].node);
@@ -9911,11 +9913,11 @@ yyreduce:
                 (yyval.node) = 0;
 		scanner_clear_rename();
               }
-#line 9915 "CParse/parser.c"
+#line 9917 "CParse/parser.c"
     break;
 
   case 77: /* rename_directive: rename_namewarn LPAREN kwargs RPAREN string SEMI  */
-#line 5689 "CParse/parser.y"
+#line 5691 "CParse/parser.y"
                                                                  {
 		if ((yyvsp[-5].intvalue)) {
 		  Swig_name_rename_add(Namespaceprefix,(yyvsp[-1].str),0,(yyvsp[-3].node),0);
@@ -9925,102 +9927,102 @@ yyreduce:
 		(yyval.node) = 0;
 		scanner_clear_rename();
               }
-#line 9929 "CParse/parser.c"
+#line 9931 "CParse/parser.c"
     break;
 
   case 78: /* rename_namewarn: RENAME  */
-#line 5700 "CParse/parser.y"
+#line 5702 "CParse/parser.y"
                          {
 		    (yyval.intvalue) = 1;
                 }
-#line 9937 "CParse/parser.c"
+#line 9939 "CParse/parser.c"
     break;
 
   case 79: /* rename_namewarn: NAMEWARN  */
-#line 5703 "CParse/parser.y"
+#line 5705 "CParse/parser.y"
                            {
                     (yyval.intvalue) = 0;
                 }
-#line 9945 "CParse/parser.c"
+#line 9947 "CParse/parser.c"
     break;
 
   case 80: /* feature_directive: FEATURE LPAREN idstring featattr RPAREN declarator cpp_const stringbracesemi  */
-#line 5730 "CParse/parser.y"
+#line 5732 "CParse/parser.y"
                                                                                                  {
                     String *val = (yyvsp[0].str) ? NewString((yyvsp[0].str)) : NewString("1");
                     new_feature((yyvsp[-5].id), val, (yyvsp[-4].node), (yyvsp[-2].decl).id, (yyvsp[-2].decl).type, (yyvsp[-2].decl).parms, (yyvsp[-1].dtype).qualifier);
                     (yyval.node) = 0;
                     scanner_clear_rename();
                   }
-#line 9956 "CParse/parser.c"
+#line 9958 "CParse/parser.c"
     break;
 
   case 81: /* feature_directive: FEATURE LPAREN idstring COMMA stringnum featattr RPAREN declarator cpp_const SEMI  */
-#line 5736 "CParse/parser.y"
+#line 5738 "CParse/parser.y"
                                                                                                       {
                     String *val = Len((yyvsp[-5].str)) ? (yyvsp[-5].str) : 0;
                     new_feature((yyvsp[-7].id), val, (yyvsp[-4].node), (yyvsp[-2].decl).id, (yyvsp[-2].decl).type, (yyvsp[-2].decl).parms, (yyvsp[-1].dtype).qualifier);
                     (yyval.node) = 0;
                     scanner_clear_rename();
                   }
-#line 9967 "CParse/parser.c"
+#line 9969 "CParse/parser.c"
     break;
 
   case 82: /* feature_directive: FEATURE LPAREN idstring featattr RPAREN stringbracesemi  */
-#line 5744 "CParse/parser.y"
+#line 5746 "CParse/parser.y"
                                                                             {
                     String *val = (yyvsp[0].str) ? NewString((yyvsp[0].str)) : NewString("1");
                     new_feature((yyvsp[-3].id), val, (yyvsp[-2].node), 0, 0, 0, 0);
                     (yyval.node) = 0;
                     scanner_clear_rename();
                   }
-#line 9978 "CParse/parser.c"
+#line 9980 "CParse/parser.c"
     break;
 
   case 83: /* feature_directive: FEATURE LPAREN idstring COMMA stringnum featattr RPAREN SEMI  */
-#line 5750 "CParse/parser.y"
+#line 5752 "CParse/parser.y"
                                                                                  {
                     String *val = Len((yyvsp[-3].str)) ? (yyvsp[-3].str) : 0;
                     new_feature((yyvsp[-5].id), val, (yyvsp[-2].node), 0, 0, 0, 0);
                     (yyval.node) = 0;
                     scanner_clear_rename();
                   }
-#line 9989 "CParse/parser.c"
+#line 9991 "CParse/parser.c"
     break;
 
   case 85: /* stringbracesemi: SEMI  */
-#line 5759 "CParse/parser.y"
+#line 5761 "CParse/parser.y"
                        { (yyval.str) = 0; }
-#line 9995 "CParse/parser.c"
+#line 9997 "CParse/parser.c"
     break;
 
   case 86: /* stringbracesemi: PARMS LPAREN parms RPAREN SEMI  */
-#line 5760 "CParse/parser.y"
+#line 5762 "CParse/parser.y"
                                                  { (yyval.str) = (yyvsp[-2].pl); }
-#line 10001 "CParse/parser.c"
+#line 10003 "CParse/parser.c"
     break;
 
   case 87: /* featattr: COMMA idstring EQUAL stringnum featattr  */
-#line 5763 "CParse/parser.y"
+#line 5765 "CParse/parser.y"
                                                               {
 		  (yyval.node) = NewHash();
 		  Setattr((yyval.node),"name",(yyvsp[-3].id));
 		  Setattr((yyval.node),"value",(yyvsp[-1].str));
 		  if ((yyvsp[0].node)) set_nextSibling((yyval.node), (yyvsp[0].node));
 		}
-#line 10012 "CParse/parser.c"
+#line 10014 "CParse/parser.c"
     break;
 
   case 88: /* featattr: %empty  */
-#line 5769 "CParse/parser.y"
+#line 5771 "CParse/parser.y"
                          {
 		  (yyval.node) = 0;
 		}
-#line 10020 "CParse/parser.c"
+#line 10022 "CParse/parser.c"
     break;
 
   case 89: /* varargs_directive: VARARGS LPAREN varargs_parms RPAREN declarator cpp_const SEMI  */
-#line 5776 "CParse/parser.y"
+#line 5778 "CParse/parser.y"
                                                                                   {
                  Parm *val;
 		 String *name;
@@ -10056,11 +10058,11 @@ yyreduce:
 		 Delete(name);
 		 (yyval.node) = 0;
               }
-#line 10060 "CParse/parser.c"
+#line 10062 "CParse/parser.c"
     break;
 
   case 91: /* varargs_parms: NUM_INT COMMA parm  */
-#line 5813 "CParse/parser.y"
+#line 5815 "CParse/parser.y"
                                      { 
 		  int i;
 		  int n;
@@ -10085,11 +10087,11 @@ yyreduce:
 		    }
 		  }
                 }
-#line 10089 "CParse/parser.c"
+#line 10091 "CParse/parser.c"
     break;
 
   case 92: /* typemap_directive: TYPEMAP LPAREN typemap_type RPAREN tm_list stringbrace  */
-#line 5847 "CParse/parser.y"
+#line 5849 "CParse/parser.y"
                                                                             {
 		   (yyval.node) = 0;
 		   if ((yyvsp[-3].tmap).method) {
@@ -10109,11 +10111,11 @@ yyreduce:
 		     Delete((yyvsp[-3].tmap).method);
 		   }
 	       }
-#line 10113 "CParse/parser.c"
+#line 10115 "CParse/parser.c"
     break;
 
   case 93: /* typemap_directive: TYPEMAP LPAREN typemap_type RPAREN tm_list SEMI  */
-#line 5866 "CParse/parser.y"
+#line 5868 "CParse/parser.y"
                                                                  {
 		 (yyval.node) = 0;
 		 if ((yyvsp[-3].tmap).method) {
@@ -10124,11 +10126,11 @@ yyreduce:
 		 }
 		 Delete((yyvsp[-3].tmap).kwargs);
 	       }
-#line 10128 "CParse/parser.c"
+#line 10130 "CParse/parser.c"
     break;
 
   case 94: /* typemap_directive: TYPEMAP LPAREN typemap_type RPAREN tm_list EQUAL typemap_parm SEMI  */
-#line 5876 "CParse/parser.y"
+#line 5878 "CParse/parser.y"
                                                                                     {
 		   (yyval.node) = 0;
 		   if ((yyvsp[-5].tmap).method) {
@@ -10140,11 +10142,11 @@ yyreduce:
 		   }
 		   Delete((yyvsp[-5].tmap).kwargs);
 	       }
-#line 10144 "CParse/parser.c"
+#line 10146 "CParse/parser.c"
     break;
 
   case 95: /* typemap_type: kwargs  */
-#line 5891 "CParse/parser.y"
+#line 5893 "CParse/parser.y"
                         {
 		 String *name = Getattr((yyvsp[0].node), "name");
 		 Hash *p = nextSibling((yyvsp[0].node));
@@ -10165,27 +10167,27 @@ yyreduce:
 		   p = nextSibling(p);
 		 }
                 }
-#line 10169 "CParse/parser.c"
+#line 10171 "CParse/parser.c"
     break;
 
   case 96: /* tm_list: tm_list_builder  */
-#line 5913 "CParse/parser.y"
+#line 5915 "CParse/parser.y"
                                  {
 		 (yyval.p) = (yyvsp[0].pbuilder).parms;
 	       }
-#line 10177 "CParse/parser.c"
+#line 10179 "CParse/parser.c"
     break;
 
   case 97: /* tm_list_builder: typemap_parm  */
-#line 5918 "CParse/parser.y"
+#line 5920 "CParse/parser.y"
                               {
                  (yyval.pbuilder).parms = (yyval.pbuilder).last = (yyvsp[0].p);
 	       }
-#line 10185 "CParse/parser.c"
+#line 10187 "CParse/parser.c"
     break;
 
   case 98: /* tm_list_builder: tm_list_builder COMMA typemap_parm  */
-#line 5921 "CParse/parser.y"
+#line 5923 "CParse/parser.y"
                                                         {
 		 // Build a linked list in the order specified, but avoiding
 		 // a right recursion rule because "Right recursion uses up
@@ -10195,11 +10197,11 @@ yyreduce:
 		 (yyval.pbuilder).parms = (yyvsp[-2].pbuilder).parms;
 		 (yyval.pbuilder).last = (yyvsp[0].p);
 	       }
-#line 10199 "CParse/parser.c"
+#line 10201 "CParse/parser.c"
     break;
 
   case 99: /* typemap_parm: type plain_declarator  */
-#line 5932 "CParse/parser.y"
+#line 5934 "CParse/parser.y"
                                        {
                   Parm *parm;
 		  swig4ada_note_a_typemap_for((yyvsp[-1].type));     /* swig4ada */
@@ -10212,43 +10214,43 @@ yyreduce:
 		  /*		  $$ = NewParmWithoutFileLineInfo($type,$plain_declarator.id);
 				  Setattr($$,"parms",$plain_declarator.parms); */
                 }
-#line 10216 "CParse/parser.c"
+#line 10218 "CParse/parser.c"
     break;
 
   case 100: /* typemap_parm: LPAREN parms RPAREN  */
-#line 5944 "CParse/parser.y"
+#line 5946 "CParse/parser.y"
                                      {
                   (yyval.p) = new_node("typemapitem");
 		  Setattr((yyval.p),"pattern",(yyvsp[-1].pl));
 		  /*		  Setattr($$,"multitype",$parms); */
                }
-#line 10226 "CParse/parser.c"
+#line 10228 "CParse/parser.c"
     break;
 
   case 101: /* typemap_parm: LPAREN parms RPAREN LPAREN parms RPAREN  */
-#line 5949 "CParse/parser.y"
+#line 5951 "CParse/parser.y"
                                                                       {
 		 (yyval.p) = new_node("typemapitem");
 		 Setattr((yyval.p),"pattern", (yyvsp[-4].pl));
 		 /*                 Setattr($$,"multitype",$in); */
 		 Setattr((yyval.p),"parms",(yyvsp[-1].pl));
                }
-#line 10237 "CParse/parser.c"
+#line 10239 "CParse/parser.c"
     break;
 
   case 102: /* types_directive: TYPES LPAREN parms RPAREN stringbracesemi  */
-#line 5962 "CParse/parser.y"
+#line 5964 "CParse/parser.y"
                                                             {
                    (yyval.node) = new_node("types");
 		   Setattr((yyval.node),"parms",(yyvsp[-2].pl));
                    if ((yyvsp[0].str))
 		     Setattr((yyval.node),"convcode",NewString((yyvsp[0].str)));
                }
-#line 10248 "CParse/parser.c"
+#line 10250 "CParse/parser.c"
     break;
 
   case 103: /* template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN valparms GREATERTHAN SEMI  */
-#line 5974 "CParse/parser.y"
+#line 5976 "CParse/parser.y"
                                                                                                         {
                   Parm *p;
 		  Node *n = 0;
@@ -10532,20 +10534,20 @@ yyreduce:
 		  Namespaceprefix = Swig_symbol_qualifiedscopename(0);
 		  Delete(symname);
                 }
-#line 10536 "CParse/parser.c"
+#line 10538 "CParse/parser.c"
     break;
 
   case 104: /* warn_directive: WARN string  */
-#line 6263 "CParse/parser.y"
+#line 6265 "CParse/parser.y"
                              {
 		  Swig_warning(0,cparse_file, cparse_line,"%s\n", (yyvsp[0].str));
 		  (yyval.node) = 0;
                }
-#line 10545 "CParse/parser.c"
+#line 10547 "CParse/parser.c"
     break;
 
   case 105: /* c_declaration: c_decl  */
-#line 6273 "CParse/parser.y"
+#line 6275 "CParse/parser.y"
                          {
                     (yyval.node) = (yyvsp[0].node); 
                     if ((yyval.node)) {
@@ -10553,21 +10555,21 @@ yyreduce:
                       default_arguments((yyval.node));
    	            }
                 }
-#line 10557 "CParse/parser.c"
+#line 10559 "CParse/parser.c"
     break;
 
   case 109: /* $@3: %empty  */
-#line 6286 "CParse/parser.y"
+#line 6288 "CParse/parser.y"
                                        {
 		  if (Strcmp((yyvsp[-1].str),"C") == 0) {
 		    cparse_externc = 1;
 		  }
 		}
-#line 10567 "CParse/parser.c"
+#line 10569 "CParse/parser.c"
     break;
 
   case 110: /* c_declaration: EXTERN string LBRACE $@3 interface RBRACE  */
-#line 6290 "CParse/parser.y"
+#line 6292 "CParse/parser.y"
                                    {
 		  cparse_externc = 0;
 		  if (Strcmp((yyvsp[-4].str),"C") == 0) {
@@ -10607,22 +10609,22 @@ yyreduce:
 		    appendChild((yyval.node),firstChild((yyvsp[-1].node)));
 		  }
                 }
-#line 10611 "CParse/parser.c"
+#line 10613 "CParse/parser.c"
     break;
 
   case 111: /* c_declaration: cpp_lambda_decl  */
-#line 6329 "CParse/parser.y"
+#line 6331 "CParse/parser.y"
                                   {
 		  (yyval.node) = (yyvsp[0].node);
 		  SWIG_WARN_NODE_BEGIN((yyval.node));
 		  Swig_warning(WARN_CPP11_LAMBDA, cparse_file, cparse_line, "Lambda expressions and closures are not fully supported yet.\n");
 		  SWIG_WARN_NODE_END((yyval.node));
 		}
-#line 10622 "CParse/parser.c"
+#line 10624 "CParse/parser.c"
     break;
 
   case 112: /* c_declaration: USING idcolon EQUAL aliased_type SEMI  */
-#line 6335 "CParse/parser.y"
+#line 6337 "CParse/parser.y"
                                                         {     /* swig4ada: upstream has 'type plain_declarator' in the place of 'aliased_type'. */
 		  /* Convert using statement to a typedef statement */
 		  (yyval.node) = new_node("cdecl");
@@ -10644,19 +10646,19 @@ yyreduce:
 		  swig4ada_take_typedef_alignment((yyval.node), Getattr((yyval.node),"storage"));     /* swig4ada: what an attribute of the alias states. */
 		  add_symbols((yyval.node));
 		}
-#line 10648 "CParse/parser.c"
+#line 10650 "CParse/parser.c"
     break;
 
   case 113: /* $@4: %empty  */
-#line 6356 "CParse/parser.y"
+#line 6358 "CParse/parser.y"
                                                                                          {
 		  template_parameters = (yyvsp[-3].tparms);     /* swig4ada: as in 'cpp_template_decl'. */
 		}
-#line 10656 "CParse/parser.c"
+#line 10658 "CParse/parser.c"
     break;
 
   case 114: /* c_declaration: TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt USING $@4 idcolon EQUAL aliased_type SEMI  */
-#line 6358 "CParse/parser.y"
+#line 6360 "CParse/parser.y"
                                                   {
 		  template_parameters = currentOuterClass ? Getattr(currentOuterClass, "template_parameters") : 0;
 		  /* Convert alias template to a "template" typedef statement */
@@ -10677,29 +10679,29 @@ yyreduce:
 		    Setattr((yyval.node), "constraint", (yyvsp[-6].node));
 		  add_symbols((yyval.node));
 		}
-#line 10681 "CParse/parser.c"
+#line 10683 "CParse/parser.c"
     break;
 
   case 116: /* aliased_type: type plain_declarator  */
-#line 6383 "CParse/parser.y"
+#line 6385 "CParse/parser.y"
                                         {
 		  (yyval.decl) = (yyvsp[0].decl);
 		  (yyval.decl).defarg = (yyvsp[-1].type);
 		}
-#line 10690 "CParse/parser.c"
+#line 10692 "CParse/parser.c"
     break;
 
   case 117: /* aliased_type: AUTO plain_declarator ARROW cpp_trailing_rettype  */
-#line 6387 "CParse/parser.y"
+#line 6389 "CParse/parser.y"
                                                                    {
 		  (yyval.decl) = (yyvsp[-2].decl);
 		  (yyval.decl).defarg = (yyvsp[0].type);
 		}
-#line 10699 "CParse/parser.c"
+#line 10701 "CParse/parser.c"
     break;
 
   case 118: /* c_decl: storage_class type declarator cpp_const initializer c_decl_tail  */
-#line 6397 "CParse/parser.y"
+#line 6399 "CParse/parser.y"
                                                                           {
 	      String *decl = (yyvsp[-3].decl).type;
               (yyval.node) = new_node("cdecl");
@@ -10804,11 +10806,11 @@ yyreduce:
 	      swig4ada_take_member_alignment((yyval.node));     /* swig4ada */
 	      Delete((yyvsp[-5].str));
            }
-#line 10808 "CParse/parser.c"
+#line 10810 "CParse/parser.c"
     break;
 
   case 119: /* c_decl: storage_class type declarator cpp_const EQUAL error SEMI  */
-#line 6501 "CParse/parser.y"
+#line 6503 "CParse/parser.y"
                                                                       {
 	      String *decl = (yyvsp[-4].decl).type;
 	      (yyval.node) = new_node("cdecl");
@@ -10854,11 +10856,11 @@ yyreduce:
 		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl((yyval.node)));
 	      Delete((yyvsp[-6].str));
 	   }
-#line 10858 "CParse/parser.c"
+#line 10860 "CParse/parser.c"
     break;
 
   case 120: /* c_decl: storage_class idcolon AUTO declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail  */
-#line 6551 "CParse/parser.y"
+#line 6553 "CParse/parser.y"
                                                                                                                                        {
               Node *atom;
               (yyval.node) = new_node("cdecl");
@@ -10921,11 +10923,11 @@ yyreduce:
               if ((yyval.node)) promote_abbreviated_template((yyval.node));
 	      Delete((yyvsp[-9].str));
            }
-#line 10925 "CParse/parser.c"
+#line 10927 "CParse/parser.c"
     break;
 
   case 121: /* c_decl: storage_class auto_type declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail  */
-#line 6615 "CParse/parser.y"
+#line 6617 "CParse/parser.y"
                                                                                                                                     {
               (yyval.node) = new_node("cdecl");
 	      (yyvsp[-6].decl).type = swig4ada_qualified_declarator((yyvsp[-6].decl).type, &(yyvsp[-5].dtype).qualifier, &(yyvsp[-5].dtype).refqualifier);     /* swig4ada */
@@ -10986,11 +10988,11 @@ yyreduce:
               if ((yyval.node)) promote_abbreviated_template((yyval.node));
 	      Delete((yyvsp[-8].str));
            }
-#line 10990 "CParse/parser.c"
+#line 10992 "CParse/parser.c"
     break;
 
   case 122: /* c_decl: storage_class auto_type declarator cpp_const LBRACE  */
-#line 6682 "CParse/parser.y"
+#line 6684 "CParse/parser.y"
                                                                  {
 	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 
@@ -11034,11 +11036,11 @@ yyreduce:
 		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl((yyval.node)));
 	      Delete((yyvsp[-4].str));
 	   }
-#line 11038 "CParse/parser.c"
+#line 11040 "CParse/parser.c"
     break;
 
   case 123: /* c_decl: storage_class idcolon AUTO declarator cpp_const LBRACE  */
-#line 6730 "CParse/parser.y"
+#line 6732 "CParse/parser.y"
                                                                     {
 	      Node *atom;
 	      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
@@ -11082,11 +11084,11 @@ yyreduce:
 		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl((yyval.node)));
 	      Delete((yyvsp[-5].str));
 	   }
-#line 11086 "CParse/parser.c"
+#line 11088 "CParse/parser.c"
     break;
 
   case 124: /* c_decl: storage_class auto_type declarator cpp_const SEMI  */
-#line 6777 "CParse/parser.y"
+#line 6779 "CParse/parser.y"
                                                                {
 	      (yyval.node) = new_node("cdecl");
 	      (yyvsp[-2].decl).type = swig4ada_qualified_declarator((yyvsp[-2].decl).type, &(yyvsp[-1].dtype).qualifier, &(yyvsp[-1].dtype).refqualifier);     /* swig4ada */
@@ -11126,11 +11128,11 @@ yyreduce:
 		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl((yyval.node)));
 	      Delete((yyvsp[-4].str));
 	   }
-#line 11130 "CParse/parser.c"
+#line 11132 "CParse/parser.c"
     break;
 
   case 125: /* c_decl: storage_class auto_type declarator qualifiers_exception_specification EQUAL default_delete SEMI  */
-#line 6821 "CParse/parser.y"
+#line 6823 "CParse/parser.y"
                                                                                                              {
 	      (yyval.node) = new_node("cdecl");
 	      (yyvsp[-4].decl).type = swig4ada_qualified_declarator((yyvsp[-4].decl).type, &(yyvsp[-3].dtype).qualifier, &(yyvsp[-3].dtype).refqualifier);
@@ -11142,11 +11144,11 @@ yyreduce:
 	      Setattr((yyval.node), "value", (yyvsp[-1].dtype).val);
 	      Delete((yyvsp[-6].str));
 	   }
-#line 11146 "CParse/parser.c"
+#line 11148 "CParse/parser.c"
     break;
 
   case 126: /* c_decl: storage_class idcolon AUTO declarator cpp_const SEMI  */
-#line 6832 "CParse/parser.y"
+#line 6834 "CParse/parser.y"
                                                                   {
 	      Node *atom;
 	      (yyval.node) = new_node("cdecl");
@@ -11188,74 +11190,74 @@ yyreduce:
 		Swig_error(cparse_file, cparse_line, "Static function %s cannot have a qualifier.\n", Swig_name_decl((yyval.node)));
 	      Delete((yyvsp[-5].str));
 	   }
-#line 11192 "CParse/parser.c"
+#line 11194 "CParse/parser.c"
     break;
 
   case 127: /* c_decl: storage_class auto_type declarator EQUAL definetype SEMI  */
-#line 6874 "CParse/parser.y"
+#line 6876 "CParse/parser.y"
                                                                       {
 	      (yyval.node) = new_auto_variable((yyvsp[-5].str), (yyvsp[-4].str), &(yyvsp[-3].decl), &(yyvsp[-1].dtype));
 	      Delete((yyvsp[-5].str));
 	   }
-#line 11201 "CParse/parser.c"
+#line 11203 "CParse/parser.c"
     break;
 
   case 128: /* c_decl: storage_class auto_type declarator EQUAL error SEMI  */
-#line 6879 "CParse/parser.y"
+#line 6881 "CParse/parser.y"
                                                                  {
 	      (yyval.node) = new_auto_variable((yyvsp[-5].str), (yyvsp[-4].str), &(yyvsp[-3].decl), NULL);
 	      Delete((yyvsp[-5].str));
 	   }
-#line 11210 "CParse/parser.c"
+#line 11212 "CParse/parser.c"
     break;
 
   case 129: /* auto_type: AUTO  */
-#line 6889 "CParse/parser.y"
+#line 6891 "CParse/parser.y"
                       { (yyval.str) = NewStringEmpty(); }
-#line 11216 "CParse/parser.c"
+#line 11218 "CParse/parser.c"
     break;
 
   case 130: /* auto_type: type_qualifier AUTO  */
-#line 6890 "CParse/parser.y"
+#line 6892 "CParse/parser.y"
                                      { (yyval.str) = (yyvsp[-1].str); }
-#line 11222 "CParse/parser.c"
+#line 11224 "CParse/parser.c"
     break;
 
   case 131: /* auto_type: AUTO type_qualifier  */
-#line 6891 "CParse/parser.y"
+#line 6893 "CParse/parser.y"
                                      { (yyval.str) = (yyvsp[0].str); }
-#line 11228 "CParse/parser.c"
+#line 11230 "CParse/parser.c"
     break;
 
   case 132: /* auto_type: type_qualifier AUTO type_qualifier  */
-#line 6892 "CParse/parser.y"
+#line 6894 "CParse/parser.y"
                                                                    {
 		  (yyval.str) = (yyvsp[-2].str);
 		  Append((yyval.str), (yyvsp[0].str));
 	       }
-#line 11237 "CParse/parser.c"
+#line 11239 "CParse/parser.c"
     break;
 
   case 133: /* c_decl_tail: SEMI  */
-#line 6900 "CParse/parser.y"
+#line 6902 "CParse/parser.y"
                       { 
                    (yyval.node) = 0;
                    Clear(scanner_ccode); 
                }
-#line 11246 "CParse/parser.c"
+#line 11248 "CParse/parser.c"
     break;
 
   case 134: /* $@5: %empty  */
-#line 6904 "CParse/parser.y"
+#line 6906 "CParse/parser.y"
                        {
 		 swig4ada_typedef_name++;     /* swig4ada: a further name of the declaration (see 'cparse_attribute'). */
 		 swig4ada_asm_name++;         /* swig4ada: and see 'cparse_asm_label'. */
 	       }
-#line 11255 "CParse/parser.c"
+#line 11257 "CParse/parser.c"
     break;
 
   case 135: /* c_decl_tail: COMMA $@5 declarator cpp_const initializer c_decl_tail  */
-#line 6907 "CParse/parser.y"
+#line 6909 "CParse/parser.y"
                                                                   {
 		 (yyval.node) = new_node("cdecl");
 		 (yyvsp[-3].decl).type = swig4ada_qualified_declarator((yyvsp[-3].decl).type, &(yyvsp[-2].dtype).qualifier, &(yyvsp[-2].dtype).refqualifier);     /* swig4ada */
@@ -11284,38 +11286,38 @@ yyreduce:
 		   set_nextSibling((yyval.node), (yyvsp[0].node));
 		 }
 	       }
-#line 11288 "CParse/parser.c"
+#line 11290 "CParse/parser.c"
     break;
 
   case 136: /* c_decl_tail: COMMA COLON expr c_decl_tail  */
-#line 6935 "CParse/parser.y"
+#line 6937 "CParse/parser.y"
                                                   {     /* swig4ada: a bit-field with no name (see 'swig4ada_less_unnamed_bits'). */
 		 (yyval.node) = new_node("ada:bits");
 		 Setattr((yyval.node),"bitfield",(yyvsp[-1].dtype).val);
 		 set_nextSibling((yyval.node), (yyvsp[0].node));
 	       }
-#line 11298 "CParse/parser.c"
+#line 11300 "CParse/parser.c"
     break;
 
   case 137: /* $@6: %empty  */
-#line 6940 "CParse/parser.y"
+#line 6942 "CParse/parser.y"
                         {
 		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		 cparse_end_of_braces();     /* swig4ada: upstream's rule ends with the closing brace. */
 	       }
-#line 11307 "CParse/parser.c"
+#line 11309 "CParse/parser.c"
     break;
 
   case 138: /* c_decl_tail: LBRACE $@6 c_decl_after_braces  */
-#line 6943 "CParse/parser.y"
+#line 6945 "CParse/parser.y"
                                      {
 		 (yyval.node) = (yyvsp[0].node);
 	       }
-#line 11315 "CParse/parser.c"
+#line 11317 "CParse/parser.c"
     break;
 
   case 139: /* c_decl_tail: error  */
-#line 6946 "CParse/parser.y"
+#line 6948 "CParse/parser.y"
                        {
 		   (yyval.node) = 0;
 		   if (yychar == RPAREN) {
@@ -11325,37 +11327,37 @@ yyreduce:
 		   }
 		   Exit(EXIT_FAILURE);
                }
-#line 11329 "CParse/parser.c"
+#line 11331 "CParse/parser.c"
     break;
 
   case 140: /* c_decl_after_braces: END_OF_BRACES  */
-#line 6959 "CParse/parser.y"
+#line 6961 "CParse/parser.y"
                                     {
 		 (yyval.node) = 0;
 	       }
-#line 11337 "CParse/parser.c"
+#line 11339 "CParse/parser.c"
     break;
 
   case 141: /* @7: %empty  */
-#line 6962 "CParse/parser.y"
+#line 6964 "CParse/parser.y"
                                       {
 		 (yyval.str) = Copy(scanner_ccode);
 		 Clear(scanner_ccode);
 	       }
-#line 11346 "CParse/parser.c"
+#line 11348 "CParse/parser.c"
     break;
 
   case 142: /* $@8: %empty  */
-#line 6965 "CParse/parser.y"
+#line 6967 "CParse/parser.y"
                                {
 		 swig4ada_typedef_name++;
 		 swig4ada_asm_name++;
 	       }
-#line 11355 "CParse/parser.c"
+#line 11357 "CParse/parser.c"
     break;
 
   case 143: /* c_decl_after_braces: BRACES_AND_MORE @7 COMMA $@8 declarator cpp_const initializer c_decl_tail  */
-#line 6968 "CParse/parser.y"
+#line 6970 "CParse/parser.y"
                                                                   {
 		 (yyval.node) = new_node("cdecl");
 		 (yyvsp[-3].decl).type = swig4ada_qualified_declarator((yyvsp[-3].decl).type, &(yyvsp[-2].dtype).qualifier, &(yyvsp[-2].dtype).refqualifier);     /* swig4ada */
@@ -11385,11 +11387,11 @@ yyreduce:
 		 }
 		 Setattr((yyval.node),"ada:braces",(yyvsp[-6].str));
 	       }
-#line 11389 "CParse/parser.c"
+#line 11391 "CParse/parser.c"
     break;
 
   case 145: /* value_in_brackets: error  */
-#line 7002 "CParse/parser.y"
+#line 7004 "CParse/parser.y"
                       {
 		(yyval.dtype) = default_dtype;
 		(yyval.dtype).type = T_UNKNOWN;
@@ -11399,11 +11401,11 @@ yyreduce:
 		yyclearin;
 		yyerrok;
 	      }
-#line 11403 "CParse/parser.c"
+#line 11405 "CParse/parser.c"
     break;
 
   case 147: /* @9: %empty  */
-#line 7014 "CParse/parser.y"
+#line 7016 "CParse/parser.y"
                                   {
 		(yyval.str) = get_raw_text_balanced('(', ')');
 		if (!(yyval.str)) {
@@ -11412,237 +11414,237 @@ yyreduce:
 		}
 		swig4ada_part_the_brackets((yyval.str));
 	      }
-#line 11416 "CParse/parser.c"
+#line 11418 "CParse/parser.c"
     break;
 
   case 148: /* @10: %empty  */
-#line 7021 "CParse/parser.y"
+#line 7023 "CParse/parser.y"
                                 {
 		(yyval.intvalue) = bracket_depth();
 	      }
-#line 11424 "CParse/parser.c"
+#line 11426 "CParse/parser.c"
     break;
 
   case 149: /* initializer: VALUE_LPAREN @9 @10 value_in_brackets  */
-#line 7023 "CParse/parser.y"
+#line 7025 "CParse/parser.y"
                                   {
 		(yyval.dtype) = (yyvsp[0].dtype);
 		Delete((yyvsp[-2].str));
 	      }
-#line 11433 "CParse/parser.c"
+#line 11435 "CParse/parser.c"
     break;
 
   case 150: /* initializer: COLON expr  */
-#line 7027 "CParse/parser.y"
+#line 7029 "CParse/parser.y"
                            {
 		(yyval.dtype) = default_dtype;
 		(yyval.dtype).bitfield = (yyvsp[0].dtype).val;
 	      }
-#line 11442 "CParse/parser.c"
+#line 11444 "CParse/parser.c"
     break;
 
   case 151: /* initializer: COLON expr EQUAL expr  */
-#line 7031 "CParse/parser.y"
+#line 7033 "CParse/parser.y"
                                                     {     /* swig4ada: a bit-field with an initial value, of C++20 ('bool on : 1 = false;'). */
 		(yyval.dtype) = (yyvsp[0].dtype);
 		(yyval.dtype).bitfield = (yyvsp[-2].dtype).val;
 	      }
-#line 11451 "CParse/parser.c"
+#line 11453 "CParse/parser.c"
     break;
 
   case 152: /* cpp_trailing_rettype: type  */
-#line 7046 "CParse/parser.y"
+#line 7048 "CParse/parser.y"
                             {
 		(yyval.type) = (yyvsp[0].type);
 	      }
-#line 11459 "CParse/parser.c"
+#line 11461 "CParse/parser.c"
     break;
 
   case 153: /* cpp_trailing_rettype: type cpp_trailing_declarator  */
-#line 7049 "CParse/parser.y"
+#line 7051 "CParse/parser.y"
                                              {
 		(yyval.type) = (yyvsp[-1].type);
 		collapse_references((yyval.type), (yyvsp[0].type));
 		SwigType_push((yyval.type), (yyvsp[0].type));
 		Delete((yyvsp[0].type));
 	      }
-#line 11470 "CParse/parser.c"
+#line 11472 "CParse/parser.c"
     break;
 
   case 154: /* cpp_trailing_declarator: pointer  */
-#line 7057 "CParse/parser.y"
+#line 7059 "CParse/parser.y"
                                   {
 		(yyval.type) = (yyvsp[0].type);
 	      }
-#line 11478 "CParse/parser.c"
+#line 11480 "CParse/parser.c"
     break;
 
   case 155: /* cpp_trailing_declarator: pointer AND  */
-#line 7060 "CParse/parser.y"
+#line 7062 "CParse/parser.y"
                             {
 		(yyval.type) = (yyvsp[-1].type);
 		SwigType_add_reference((yyval.type));
 	      }
-#line 11487 "CParse/parser.c"
+#line 11489 "CParse/parser.c"
     break;
 
   case 156: /* cpp_trailing_declarator: pointer LAND  */
-#line 7064 "CParse/parser.y"
+#line 7066 "CParse/parser.y"
                              {
 		(yyval.type) = (yyvsp[-1].type);
 		SwigType_add_rvalue_reference((yyval.type));
 	      }
-#line 11496 "CParse/parser.c"
+#line 11498 "CParse/parser.c"
     break;
 
   case 157: /* cpp_trailing_declarator: AND  */
-#line 7068 "CParse/parser.y"
+#line 7070 "CParse/parser.y"
                     {
 		(yyval.type) = NewStringEmpty();
 		SwigType_add_reference((yyval.type));
 	      }
-#line 11505 "CParse/parser.c"
+#line 11507 "CParse/parser.c"
     break;
 
   case 158: /* cpp_trailing_declarator: LAND  */
-#line 7072 "CParse/parser.y"
+#line 7074 "CParse/parser.y"
                      {
 		(yyval.type) = NewStringEmpty();
 		SwigType_add_rvalue_reference((yyval.type));
 	      }
-#line 11514 "CParse/parser.c"
+#line 11516 "CParse/parser.c"
     break;
 
   case 159: /* cpp_trailing_declarator: direct_abstract_declarator  */
-#line 7076 "CParse/parser.y"
+#line 7078 "CParse/parser.y"
                                            {
 		(yyval.type) = (yyvsp[0].decl).type;
 	      }
-#line 11522 "CParse/parser.c"
+#line 11524 "CParse/parser.c"
     break;
 
   case 160: /* cpp_trailing_declarator: pointer direct_abstract_declarator  */
-#line 7079 "CParse/parser.y"
+#line 7081 "CParse/parser.y"
                                                    {
 		(yyval.type) = (yyvsp[-1].type);
 		SwigType_push((yyval.type), (yyvsp[0].decl).type);
 		Delete((yyvsp[0].decl).type);
 	      }
-#line 11532 "CParse/parser.c"
+#line 11534 "CParse/parser.c"
     break;
 
   case 161: /* cpp_lambda_decl: storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN lambda_constexpr cpp_const lambda_body lambda_tail  */
-#line 7094 "CParse/parser.y"
+#line 7096 "CParse/parser.y"
                                                                                                                                                                                         {
 		  (yyval.node) = new_node("lambda");
 		  Setattr((yyval.node),"name",(yyvsp[-11].decl).id);
 		  Delete((yyvsp[-13].str));
 		  add_symbols((yyval.node));
 	        }
-#line 11543 "CParse/parser.c"
+#line 11545 "CParse/parser.c"
     break;
 
   case 162: /* cpp_lambda_decl: storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt LPAREN parms RPAREN lambda_constexpr cpp_const ARROW type requires_clause_opt lambda_body lambda_tail  */
-#line 7100 "CParse/parser.y"
+#line 7102 "CParse/parser.y"
                                                                                                                                                                                                                        {
 		  (yyval.node) = new_node("lambda");
 		  Setattr((yyval.node),"name",(yyvsp[-14].decl).id);
 		  Delete((yyvsp[-16].str));
 		  add_symbols((yyval.node));
 		}
-#line 11554 "CParse/parser.c"
+#line 11556 "CParse/parser.c"
     break;
 
   case 163: /* cpp_lambda_decl: storage_class auto_type declarator EQUAL lambda_introducer lambda_template requires_clause_opt lambda_body lambda_tail  */
-#line 7106 "CParse/parser.y"
+#line 7108 "CParse/parser.y"
                                                                                                                                          {
 		  (yyval.node) = new_node("lambda");
 		  Setattr((yyval.node),"name",(yyvsp[-6].decl).id);
 		  Delete((yyvsp[-8].str));
 		  add_symbols((yyval.node));
 		}
-#line 11565 "CParse/parser.c"
+#line 11567 "CParse/parser.c"
     break;
 
   case 167: /* lambda_introducer: LBRACKET  */
-#line 7119 "CParse/parser.y"
+#line 7121 "CParse/parser.y"
                              {
 		  if (skip_balanced('[',']') < 0) Exit(EXIT_FAILURE);
 	        }
-#line 11573 "CParse/parser.c"
+#line 11575 "CParse/parser.c"
     break;
 
   case 168: /* lambda_template: LESSTHAN  */
-#line 7124 "CParse/parser.y"
+#line 7126 "CParse/parser.y"
                            {
 		  if (skip_balanced('<','>') < 0) Exit(EXIT_FAILURE);
 		}
-#line 11581 "CParse/parser.c"
+#line 11583 "CParse/parser.c"
     break;
 
   case 170: /* lambda_body: LBRACE  */
-#line 7130 "CParse/parser.y"
+#line 7132 "CParse/parser.y"
                      {
 		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		}
-#line 11589 "CParse/parser.c"
+#line 11591 "CParse/parser.c"
     break;
 
   case 172: /* $@11: %empty  */
-#line 7135 "CParse/parser.y"
+#line 7137 "CParse/parser.y"
                          {
 		  if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
 		}
-#line 11597 "CParse/parser.c"
+#line 11599 "CParse/parser.c"
     break;
 
   case 173: /* lambda_tail: LPAREN $@11 SEMI  */
-#line 7137 "CParse/parser.y"
+#line 7139 "CParse/parser.y"
                        {
 		}
-#line 11604 "CParse/parser.c"
+#line 11606 "CParse/parser.c"
     break;
 
   case 174: /* c_enum_key: ENUM  */
-#line 7147 "CParse/parser.y"
+#line 7149 "CParse/parser.y"
                   {
 		   (yyval.id) = "enum";
 	      }
-#line 11612 "CParse/parser.c"
+#line 11614 "CParse/parser.c"
     break;
 
   case 175: /* c_enum_key: ENUM CLASS  */
-#line 7150 "CParse/parser.y"
+#line 7152 "CParse/parser.y"
                            {
 		   (yyval.id) = "enum class";
 	      }
-#line 11620 "CParse/parser.c"
+#line 11622 "CParse/parser.c"
     break;
 
   case 176: /* c_enum_key: ENUM STRUCT  */
-#line 7153 "CParse/parser.y"
+#line 7155 "CParse/parser.y"
                             {
 		   (yyval.id) = "enum struct";
 	      }
-#line 11628 "CParse/parser.c"
+#line 11630 "CParse/parser.c"
     break;
 
   case 177: /* c_enum_inherit: COLON type_right  */
-#line 7162 "CParse/parser.y"
+#line 7164 "CParse/parser.y"
                                   {
                    (yyval.type) = (yyvsp[0].type);
               }
-#line 11636 "CParse/parser.c"
+#line 11638 "CParse/parser.c"
     break;
 
   case 178: /* c_enum_inherit: %empty  */
-#line 7165 "CParse/parser.y"
+#line 7167 "CParse/parser.y"
                        { (yyval.type) = 0; }
-#line 11642 "CParse/parser.c"
+#line 11644 "CParse/parser.c"
     break;
 
   case 179: /* c_enum_forward_decl: storage_class c_enum_key ename c_enum_inherit SEMI  */
-#line 7172 "CParse/parser.y"
+#line 7174 "CParse/parser.y"
                                                                          {
 		   SwigType *ty = 0;
 		   int scopedenum = (yyvsp[-2].id) && !Equal((yyvsp[-3].id), "enum");
@@ -11659,28 +11661,28 @@ yyreduce:
 		   swig4ada_take_enum_packing(0);     /* swig4ada: none is kept for a later enumeration. */
 		   add_symbols((yyval.node));
 	      }
-#line 11663 "CParse/parser.c"
+#line 11665 "CParse/parser.c"
     break;
 
   case 180: /* enum_closed: %empty  */
-#line 7192 "CParse/parser.y"
+#line 7194 "CParse/parser.y"
                      {
 		   swig4ada_closed_enum = 1;
 		   swig4ada_in_enum_body = 0;
 	      }
-#line 11672 "CParse/parser.c"
+#line 11674 "CParse/parser.c"
     break;
 
   case 181: /* enum_opened: %empty  */
-#line 7199 "CParse/parser.y"
+#line 7201 "CParse/parser.y"
                      {
 		   swig4ada_in_enum_body = 1;
 	      }
-#line 11680 "CParse/parser.c"
+#line 11682 "CParse/parser.c"
     break;
 
   case 182: /* c_enum_decl: storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened enumlist RBRACE enum_closed SEMI  */
-#line 7210 "CParse/parser.y"
+#line 7212 "CParse/parser.y"
                                                                                                                  {
 		  SwigType *ty = 0;
 		  int scopedenum = (yyvsp[-7].id) && !Equal((yyvsp[-8].id), "enum");
@@ -11712,11 +11714,11 @@ yyreduce:
 		  swig4ada_take_enum_body_constants((yyval.node), (yyvsp[-3].node));     /* swig4ada */
 		  Delete((yyvsp[-9].str));
                }
-#line 11716 "CParse/parser.c"
+#line 11718 "CParse/parser.c"
     break;
 
   case 183: /* c_enum_decl: storage_class c_enum_key ename c_enum_inherit LBRACE enum_opened enumlist RBRACE enum_closed storage_after_definition declarator cpp_const initializer c_decl_tail  */
-#line 7241 "CParse/parser.y"
+#line 7243 "CParse/parser.y"
                                                                                                                                                                                     {
 		 if ((yyvsp[-4].str)) (yyvsp[-13].str) = (yyvsp[-4].str);     /* swig4ada */
 		 Node *n;
@@ -11850,11 +11852,11 @@ yyreduce:
 		 Delete(unnamed);
 		 Delete(named_by);	/* swig4ada */
 	       }
-#line 11854 "CParse/parser.c"
+#line 11856 "CParse/parser.c"
     break;
 
   case 184: /* c_constructor_decl: storage_class type LPAREN parms RPAREN ctor_end  */
-#line 7376 "CParse/parser.y"
+#line 7378 "CParse/parser.y"
                                                                      {
                    /* This is a sick hack.  If the ctor_end has parameters,
                       and the parms parameter only has 1 parameter, this
@@ -11906,20 +11908,20 @@ yyreduce:
 		      Exit(EXIT_FAILURE);
 		    }
                 }
-#line 11910 "CParse/parser.c"
+#line 11912 "CParse/parser.c"
     break;
 
   case 185: /* deduction_guide: storage_class type LPAREN parms RPAREN ARROW type requires_clause_opt SEMI  */
-#line 7435 "CParse/parser.y"
+#line 7437 "CParse/parser.y"
                                                                                              {
                     (yyval.node) = 0;
                     Delete((yyvsp[-8].str));
                 }
-#line 11919 "CParse/parser.c"
+#line 11921 "CParse/parser.c"
     break;
 
   case 192: /* @12: %empty  */
-#line 7459 "CParse/parser.y"
+#line 7461 "CParse/parser.y"
                                                                                             {
                    String *prefix;
                    List *bases = 0;
@@ -12018,19 +12020,19 @@ yyreduce:
 		     Delete(code);
 		   }
                }
-#line 12022 "CParse/parser.c"
+#line 12024 "CParse/parser.c"
     break;
 
   case 193: /* $@13: %empty  */
-#line 7556 "CParse/parser.y"
+#line 7558 "CParse/parser.y"
                                           {
 		   swig4ada_close_class();     /* swig4ada: the packing which holds at the closing brace. */
                }
-#line 12030 "CParse/parser.c"
+#line 12032 "CParse/parser.c"
     break;
 
   case 194: /* cpp_class_decl: storage_class cpptype idcolon class_virt_specifier_opt inherit LBRACE @12 cpp_members RBRACE $@13 storage_after_definition cpp_opt_declarators  */
-#line 7558 "CParse/parser.y"
+#line 7560 "CParse/parser.y"
                                                               {
 		   Node *p;
 		   SwigType *ty;
@@ -12219,11 +12221,11 @@ yyreduce:
 		   Classprefix = currentOuterClass ? Getattr(currentOuterClass, "Classprefix") : 0;
 		   Delete((yyvsp[-11].str));
 	       }
-#line 12223 "CParse/parser.c"
+#line 12225 "CParse/parser.c"
     break;
 
   case 195: /* @14: %empty  */
-#line 7749 "CParse/parser.y"
+#line 7751 "CParse/parser.y"
                                                           {
 	       String *unnamed;
 	       String *code;
@@ -12272,19 +12274,19 @@ yyreduce:
 	       Setattr((yyval.node), "code", code);
 	       Delete(code);
 	     }
-#line 12276 "CParse/parser.c"
+#line 12278 "CParse/parser.c"
     break;
 
   case 196: /* $@15: %empty  */
-#line 7796 "CParse/parser.y"
+#line 7798 "CParse/parser.y"
                                         {
 	       swig4ada_close_class();     /* swig4ada: the packing which holds at the closing brace. */
 	     }
-#line 12284 "CParse/parser.c"
+#line 12286 "CParse/parser.c"
     break;
 
   case 197: /* cpp_class_decl: storage_class cpptype inherit LBRACE @14 cpp_members RBRACE $@15 storage_after_definition cpp_opt_declarators  */
-#line 7798 "CParse/parser.y"
+#line 7800 "CParse/parser.y"
                                                             {
 	       String *unnamed;
                List *bases = 0;
@@ -12467,41 +12469,41 @@ yyreduce:
 	       Classprefix = currentOuterClass ? Getattr(currentOuterClass, "Classprefix") : 0;
 	       Delete((yyvsp[-9].str));
               }
-#line 12471 "CParse/parser.c"
+#line 12473 "CParse/parser.c"
     break;
 
   case 198: /* storage_after_definition: %empty  */
-#line 7984 "CParse/parser.y"
+#line 7986 "CParse/parser.y"
                                   { (yyval.str) = 0; }
-#line 12477 "CParse/parser.c"
+#line 12479 "CParse/parser.c"
     break;
 
   case 199: /* storage_after_definition: STATIC  */
-#line 7985 "CParse/parser.y"
+#line 7987 "CParse/parser.y"
                               { (yyval.str) = NewString("static"); }
-#line 12483 "CParse/parser.c"
+#line 12485 "CParse/parser.c"
     break;
 
   case 200: /* storage_after_definition: EXTERN  */
-#line 7986 "CParse/parser.y"
+#line 7988 "CParse/parser.y"
                               { (yyval.str) = NewString("extern"); }
-#line 12489 "CParse/parser.c"
+#line 12491 "CParse/parser.c"
     break;
 
   case 201: /* storage_after_definition: TYPEDEF  */
-#line 7987 "CParse/parser.y"
+#line 7989 "CParse/parser.y"
                               { (yyval.str) = NewString("typedef"); }
-#line 12495 "CParse/parser.c"
+#line 12497 "CParse/parser.c"
     break;
 
   case 202: /* cpp_opt_declarators: SEMI  */
-#line 7990 "CParse/parser.y"
+#line 7992 "CParse/parser.y"
                             { (yyval.node) = 0; }
-#line 12501 "CParse/parser.c"
+#line 12503 "CParse/parser.c"
     break;
 
   case 203: /* cpp_opt_declarators: declarator cpp_const initializer c_decl_tail  */
-#line 7991 "CParse/parser.y"
+#line 7993 "CParse/parser.y"
                                                                     {
                         (yyval.node) = new_node("cdecl");
                         Setattr((yyval.node),"name",(yyvsp[-3].decl).id);
@@ -12514,11 +12516,11 @@ yyreduce:
 			  SetFlag(Getitem(swig4ada_open_bodies, Len(swig4ada_open_bodies) - 1), "ada:unfollowed");
 			swig4ada_take_asm_labels((yyval.node));     /* swig4ada */
                     }
-#line 12518 "CParse/parser.c"
+#line 12520 "CParse/parser.c"
     break;
 
   case 204: /* cpp_forward_class_decl: storage_class cpptype idcolon SEMI  */
-#line 8008 "CParse/parser.y"
+#line 8010 "CParse/parser.y"
                                                             {
 	      if ((yyvsp[-3].str) && Strstr((yyvsp[-3].str), "friend")) {
 		/* Ignore */
@@ -12533,22 +12535,22 @@ yyreduce:
 	      }
 	      Delete((yyvsp[-3].str));
              }
-#line 12537 "CParse/parser.c"
+#line 12539 "CParse/parser.c"
     break;
 
   case 205: /* $@16: %empty  */
-#line 8028 "CParse/parser.y"
+#line 8030 "CParse/parser.y"
                                                                                      {
 		    if (currentOuterClass)
 		      Setattr(currentOuterClass, "template_parameters", template_parameters);
 		    template_parameters = (yyvsp[-2].tparms);
 		    parsing_template_declaration = 1;
 		  }
-#line 12548 "CParse/parser.c"
+#line 12550 "CParse/parser.c"
     break;
 
   case 206: /* cpp_template_decl: TEMPLATE LESSTHAN template_parms GREATERTHAN requires_clause_opt $@16 cpp_template_possible  */
-#line 8033 "CParse/parser.y"
+#line 8035 "CParse/parser.y"
                                           {
 			String *tname = 0;
 			int     error = 0;
@@ -12789,92 +12791,92 @@ yyreduce:
 			  template_parameters = 0;
 			parsing_template_declaration = 0;
                 }
-#line 12793 "CParse/parser.c"
+#line 12795 "CParse/parser.c"
     break;
 
   case 207: /* cpp_template_decl: TEMPLATE_INSTANCE  */
-#line 8277 "CParse/parser.y"
+#line 8279 "CParse/parser.y"
                                     {
 		  Swig_warning(WARN_PARSE_EXPLICIT_TEMPLATE, cparse_file, cparse_line, "Explicit template instantiation ignored.\n");
                   (yyval.node) = 0; 
 		}
-#line 12802 "CParse/parser.c"
+#line 12804 "CParse/parser.c"
     break;
 
   case 208: /* cpp_template_decl: EXTERN TEMPLATE_INSTANCE  */
-#line 8283 "CParse/parser.y"
+#line 8285 "CParse/parser.y"
                                            {
 		  Swig_warning(WARN_PARSE_EXTERN_TEMPLATE, cparse_file, cparse_line, "Extern template ignored.\n");
                   (yyval.node) = 0; 
                 }
-#line 12811 "CParse/parser.c"
+#line 12813 "CParse/parser.c"
     break;
 
   case 212: /* cpp_template_possible: cpp_template_decl  */
-#line 8292 "CParse/parser.y"
+#line 8294 "CParse/parser.y"
                                     {
 		  (yyval.node) = 0;
                 }
-#line 12819 "CParse/parser.c"
+#line 12821 "CParse/parser.c"
     break;
 
   case 213: /* cpp_template_possible: cpp_lambda_decl  */
-#line 8295 "CParse/parser.y"
+#line 8297 "CParse/parser.y"
                                   {     /* swig4ada: 'template <class T> auto f = [] (T a) { ... };', which is passed over as one of no template is. */
 		  Swig_warning(WARN_CPP11_LAMBDA, cparse_file, cparse_line, "Lambda expressions and closures are not fully supported yet.\n");
 		  (yyval.node) = 0;
                 }
-#line 12828 "CParse/parser.c"
+#line 12830 "CParse/parser.c"
     break;
 
   case 218: /* @17: %empty  */
-#line 8315 "CParse/parser.y"
+#line 8317 "CParse/parser.y"
                                                {
                   String *text = swig4ada_text_to_semicolon();
                   (yyval.node) = Constraint_new_atom("expression");
                   Setattr((yyval.node), "value", text);
                   Delete(text);
                 }
-#line 12839 "CParse/parser.c"
+#line 12841 "CParse/parser.c"
     break;
 
   case 219: /* cpp_concept_decl: CONCEPT idcolon EQUAL @17 SEMI  */
-#line 8320 "CParse/parser.y"
+#line 8322 "CParse/parser.y"
                                    {
                   (yyval.node) = new_node("concept");
                   Setattr((yyval.node), "name", (yyvsp[-3].str));
                   Setattr((yyval.node), "type", NewString("bool"));
                   Setattr((yyval.node), "constraint", (yyvsp[-1].node));
                 }
-#line 12850 "CParse/parser.c"
+#line 12852 "CParse/parser.c"
     break;
 
   case 220: /* template_parms: template_parms_builder  */
-#line 8328 "CParse/parser.y"
+#line 8330 "CParse/parser.y"
                                         {
 		 (yyval.tparms) = (yyvsp[0].pbuilder).parms;
 	       }
-#line 12858 "CParse/parser.c"
+#line 12860 "CParse/parser.c"
     break;
 
   case 221: /* template_parms: %empty  */
-#line 8331 "CParse/parser.y"
+#line 8333 "CParse/parser.y"
                         {
 		 (yyval.tparms) = 0;
 	       }
-#line 12866 "CParse/parser.c"
+#line 12868 "CParse/parser.c"
     break;
 
   case 222: /* template_parms_builder: templateparameter  */
-#line 8336 "CParse/parser.y"
+#line 8338 "CParse/parser.y"
                                            {
 		    (yyval.pbuilder).parms = (yyval.pbuilder).last = (yyvsp[0].p);
 		  }
-#line 12874 "CParse/parser.c"
+#line 12876 "CParse/parser.c"
     break;
 
   case 223: /* template_parms_builder: template_parms_builder COMMA templateparameter  */
-#line 8339 "CParse/parser.y"
+#line 8341 "CParse/parser.y"
                                                                        {
 		    // Build a linked list in the order specified, but avoiding
 		    // a right recursion rule because "Right recursion uses up
@@ -12884,11 +12886,11 @@ yyreduce:
 		    (yyval.pbuilder).parms = (yyvsp[-2].pbuilder).parms;
 		    (yyval.pbuilder).last = (yyvsp[0].p);
 		  }
-#line 12888 "CParse/parser.c"
+#line 12890 "CParse/parser.c"
     break;
 
   case 224: /* templateparameter: templcpptype def_args  */
-#line 8350 "CParse/parser.y"
+#line 8352 "CParse/parser.y"
                                           {
 		    (yyval.p) = NewParmWithoutFileLineInfo((yyvsp[-1].type), 0);
 		    Setfile((yyval.p), cparse_file);
@@ -12897,11 +12899,11 @@ yyreduce:
 		    if ((yyvsp[0].dtype).stringval) Setattr((yyval.p), "stringval", (yyvsp[0].dtype).stringval);
 		    if ((yyvsp[0].dtype).numval) Setattr((yyval.p), "numval", (yyvsp[0].dtype).numval);
 		  }
-#line 12901 "CParse/parser.c"
+#line 12903 "CParse/parser.c"
     break;
 
   case 225: /* templateparameter: TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype idcolon def_args  */
-#line 8358 "CParse/parser.y"
+#line 8360 "CParse/parser.y"
                                                                                           {
 		    (yyval.p) = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s %s", ParmList_str_defaultargs((yyvsp[-4].tparms)), (yyvsp[-2].type), (yyvsp[-1].str)), (yyvsp[-1].str));
 		    swig4ada_pack_of_templates((yyval.p));     /* swig4ada: and in the next. */
@@ -12911,11 +12913,11 @@ yyreduce:
 		      Setattr((yyval.p), "value", (yyvsp[0].dtype).val);
 		    }
 		  }
-#line 12915 "CParse/parser.c"
+#line 12917 "CParse/parser.c"
     break;
 
   case 226: /* templateparameter: TEMPLATE LESSTHAN template_parms GREATERTHAN cpptype def_args  */
-#line 8367 "CParse/parser.y"
+#line 8369 "CParse/parser.y"
                                                                                   {
 		    (yyval.p) = NewParmWithoutFileLineInfo(NewStringf("template< %s > %s", ParmList_str_defaultargs((yyvsp[-3].tparms)), (yyvsp[-1].type)), 0);
 		    swig4ada_pack_of_templates((yyval.p));
@@ -12925,11 +12927,11 @@ yyreduce:
 		      Setattr((yyval.p), "value", (yyvsp[0].dtype).val);
 		    }
 		  }
-#line 12929 "CParse/parser.c"
+#line 12931 "CParse/parser.c"
     break;
 
   case 227: /* templateparameter: parm  */
-#line 8376 "CParse/parser.y"
+#line 8378 "CParse/parser.y"
                          {
 		    Parm *p = (yyvsp[0].p);
 		    String *name = Getattr(p, "name");
@@ -12995,11 +12997,11 @@ yyreduce:
                       }
                     }
                   }
-#line 12999 "CParse/parser.c"
+#line 13001 "CParse/parser.c"
     break;
 
   case 228: /* using_declarator: idcolon  */
-#line 8447 "CParse/parser.y"
+#line 8449 "CParse/parser.y"
                            {
                   String *uname = Swig_symbol_type_qualify((yyvsp[0].str),0);
                   /* Possible TODO: In testcase using_member_multiple_inherit class Susing3, uname is "Susing1::usingmethod" instead of "Susing2::usingmethod" */
@@ -13011,11 +13013,11 @@ yyreduce:
 		  Delete(name);
 		  add_symbols((yyval.node));
              }
-#line 13015 "CParse/parser.c"
+#line 13017 "CParse/parser.c"
     break;
 
   case 229: /* using_declarator: using_conversion  */
-#line 8458 "CParse/parser.y"
+#line 8460 "CParse/parser.y"
                                 {
                   /* Inherited conversion operator, e.g. "using Base::operator int;". */
                   String *uname = Swig_symbol_type_qualify((yyvsp[0].str), 0);
@@ -13027,11 +13029,11 @@ yyreduce:
                   Delete(name);
                   add_symbols((yyval.node));
              }
-#line 13031 "CParse/parser.c"
+#line 13033 "CParse/parser.c"
     break;
 
   case 230: /* using_declarator: idcolon ELLIPSIS  */
-#line 8469 "CParse/parser.y"
+#line 8471 "CParse/parser.y"
                                 {
                   /* C++17 pack expansion in a using-declaration, e.g. "using Ts::operator()...;" */
                   String *uname = Swig_symbol_type_qualify((yyvsp[-1].str), 0);
@@ -13044,11 +13046,11 @@ yyreduce:
                   Delete(name);
                   add_symbols((yyval.node));
              }
-#line 13048 "CParse/parser.c"
+#line 13050 "CParse/parser.c"
     break;
 
   case 231: /* using_declarator: TYPENAME idcolon  */
-#line 8481 "CParse/parser.y"
+#line 8483 "CParse/parser.y"
                                 {
 		  String *uname = Swig_symbol_type_qualify((yyvsp[0].str),0);
 		  String *name = Swig_scopename_last((yyvsp[0].str));
@@ -13059,11 +13061,11 @@ yyreduce:
 		  Delete(name);
 		  add_symbols((yyval.node));
 	     }
-#line 13063 "CParse/parser.c"
+#line 13065 "CParse/parser.c"
     break;
 
   case 232: /* using_declarator: TYPENAME idcolon ELLIPSIS  */
-#line 8491 "CParse/parser.y"
+#line 8493 "CParse/parser.y"
                                          {
                   /* C++17 member type pack expansion, e.g. "using typename Ts::type...;" */
                   String *uname = Swig_symbol_type_qualify((yyvsp[-1].str), 0);
@@ -13076,38 +13078,38 @@ yyreduce:
                   Delete(name);
                   add_symbols((yyval.node));
              }
-#line 13080 "CParse/parser.c"
+#line 13082 "CParse/parser.c"
     break;
 
   case 233: /* using_declarators: USING using_declarator  */
-#line 8505 "CParse/parser.y"
+#line 8507 "CParse/parser.y"
                                            {
                   (yyval.nodebuilder).node = (yyval.nodebuilder).last = (yyvsp[0].node);
              }
-#line 13088 "CParse/parser.c"
+#line 13090 "CParse/parser.c"
     break;
 
   case 234: /* using_declarators: using_declarators COMMA using_declarator  */
-#line 8508 "CParse/parser.y"
+#line 8510 "CParse/parser.y"
                                                             {
                   set_nextSibling((yyvsp[-2].nodebuilder).last, (yyvsp[0].node));
                   set_previousSibling((yyvsp[0].node), (yyvsp[-2].nodebuilder).last);
                   (yyval.nodebuilder).node = (yyvsp[-2].nodebuilder).node;
                   (yyval.nodebuilder).last = (yyvsp[0].node);
              }
-#line 13099 "CParse/parser.c"
+#line 13101 "CParse/parser.c"
     break;
 
   case 235: /* cpp_using_decl: using_declarators SEMI  */
-#line 8516 "CParse/parser.y"
+#line 8518 "CParse/parser.y"
                                         {
                   (yyval.node) = (yyvsp[-1].nodebuilder).node;
              }
-#line 13107 "CParse/parser.c"
+#line 13109 "CParse/parser.c"
     break;
 
   case 236: /* cpp_using_decl: USING ENUM idcolon SEMI  */
-#line 8519 "CParse/parser.y"
+#line 8521 "CParse/parser.y"
                                        {     /* swig4ada: 'using enum n::colour;', of C++20: a using declaration of each of its literals. */
                   Node *n = Swig_symbol_clookup_resolve_typedef((yyvsp[-1].str), 0);
                   Node *last = 0;
@@ -13133,11 +13135,11 @@ yyreduce:
                     }
                   }
              }
-#line 13137 "CParse/parser.c"
+#line 13139 "CParse/parser.c"
     break;
 
   case 237: /* cpp_using_decl: USING NAMESPACE idcolon SEMI  */
-#line 8544 "CParse/parser.y"
+#line 8546 "CParse/parser.y"
                                             {
 	       Node *n = Swig_symbol_clookup((yyvsp[-1].str),0);
 	       if (!n) {
@@ -13169,11 +13171,11 @@ yyreduce:
 		 }
 	       }
              }
-#line 13173 "CParse/parser.c"
+#line 13175 "CParse/parser.c"
     break;
 
   case 238: /* using_conversion: using_scope CONVERSIONOPERATOR type  */
-#line 8581 "CParse/parser.y"
+#line 8583 "CParse/parser.y"
                                                        {
                   /* The conversion type was re-fed to the scanner and is reparsed here as 'type',
                      but it is already part of the CONVERSIONOPERATOR name, so it is discarded. */
@@ -13182,20 +13184,20 @@ yyreduce:
                   Delete((yyvsp[-1].str));
                   Delete((yyvsp[0].type));
              }
-#line 13186 "CParse/parser.c"
+#line 13188 "CParse/parser.c"
     break;
 
   case 239: /* using_scope: idtemplate DCOLON  */
-#line 8591 "CParse/parser.y"
+#line 8593 "CParse/parser.y"
                                  {
                   (yyval.str) = NewStringf("%s::", (yyvsp[-1].str));
                   Delete((yyvsp[-1].str));
              }
-#line 13195 "CParse/parser.c"
+#line 13197 "CParse/parser.c"
     break;
 
   case 240: /* @18: %empty  */
-#line 8597 "CParse/parser.y"
+#line 8599 "CParse/parser.y"
                                                     {
                 Hash *h;
 		Node *parent_ns = 0;
@@ -13243,11 +13245,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  SetFlag((yyval.node), "ada:inline_namespace");
 		swig4ada_inline_namespace = swig4ada_inline_seen = 0;
              }
-#line 13247 "CParse/parser.c"
+#line 13249 "CParse/parser.c"
     break;
 
   case 241: /* cpp_namespace_decl: NAMESPACE idcolon LBRACE @18 interface RBRACE  */
-#line 8643 "CParse/parser.y"
+#line 8645 "CParse/parser.y"
                                       {
 		Node *n = (yyvsp[-2].node);
 		Node *top_ns = 0;
@@ -13267,11 +13269,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		Delete((yyvsp[-1].node));
 		(yyval.node) = top_ns;
              }
-#line 13271 "CParse/parser.c"
+#line 13273 "CParse/parser.c"
     break;
 
   case 242: /* @19: %empty  */
-#line 8662 "CParse/parser.y"
+#line 8664 "CParse/parser.y"
                                       {
 	       Hash *h;
 	       swig4ada_inline_namespace = 0;     /* swig4ada: one with no name is seen from the scope around it as it is. */
@@ -13286,11 +13288,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       }
 	       Namespaceprefix = 0;
              }
-#line 13290 "CParse/parser.c"
+#line 13292 "CParse/parser.c"
     break;
 
   case 243: /* cpp_namespace_decl: NAMESPACE LBRACE @19 interface RBRACE  */
-#line 8675 "CParse/parser.y"
+#line 8677 "CParse/parser.y"
                                       {
 	       (yyval.node) = (yyvsp[-1].node);
 	       set_nodeType((yyval.node),"namespace");
@@ -13301,11 +13303,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       Namespaceprefix = Swig_symbol_qualifiedscopename(0);
 	       add_symbols((yyval.node));
              }
-#line 13305 "CParse/parser.c"
+#line 13307 "CParse/parser.c"
     break;
 
   case 244: /* cpp_namespace_decl: NAMESPACE identifier EQUAL idcolon SEMI  */
-#line 8685 "CParse/parser.y"
+#line 8687 "CParse/parser.y"
                                                        {
 	       /* Namespace alias */
 	       Node *n;
@@ -13331,65 +13333,65 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 }
 	       }
              }
-#line 13335 "CParse/parser.c"
+#line 13337 "CParse/parser.c"
     break;
 
   case 245: /* cpp_members: cpp_members_builder  */
-#line 8712 "CParse/parser.y"
+#line 8714 "CParse/parser.y"
                                   {
 		 (yyval.node) = (yyvsp[0].nodebuilder).node;
 	       }
-#line 13343 "CParse/parser.c"
+#line 13345 "CParse/parser.c"
     break;
 
   case 246: /* cpp_members: cpp_members_builder DOXYGENSTRING  */
-#line 8715 "CParse/parser.y"
+#line 8717 "CParse/parser.y"
                                                    {
 		 /* Quietly ignore misplaced doxygen string after a member, like Doxygen does */
 		 (yyval.node) = (yyvsp[-1].nodebuilder).node;
 		 Delete((yyvsp[0].str));
 	       }
-#line 13353 "CParse/parser.c"
+#line 13355 "CParse/parser.c"
     break;
 
   case 247: /* cpp_members: %empty  */
-#line 8720 "CParse/parser.y"
+#line 8722 "CParse/parser.y"
                         {
 		 (yyval.node) = 0;
 	       }
-#line 13361 "CParse/parser.c"
+#line 13363 "CParse/parser.c"
     break;
 
   case 248: /* cpp_members: DOXYGENSTRING  */
-#line 8723 "CParse/parser.y"
+#line 8725 "CParse/parser.y"
                                {
 		 /* Quietly ignore misplaced doxygen string in empty class, like Doxygen does */
 		 (yyval.node) = 0;
 		 Delete((yyvsp[0].str));
 	       }
-#line 13371 "CParse/parser.c"
+#line 13373 "CParse/parser.c"
     break;
 
   case 249: /* cpp_members: error  */
-#line 8728 "CParse/parser.y"
+#line 8730 "CParse/parser.y"
                        {
 		 Swig_error(cparse_file, cparse_line, "Syntax error in input(3).\n");
 		 Exit(EXIT_FAILURE);
 	       }
-#line 13380 "CParse/parser.c"
+#line 13382 "CParse/parser.c"
     break;
 
   case 250: /* cpp_members_builder: cpp_member  */
-#line 8734 "CParse/parser.y"
+#line 8736 "CParse/parser.y"
                                  {
 	     swig4ada_number_member((yyvsp[0].node));     /* swig4ada */
 	     (yyval.nodebuilder).node = (yyval.nodebuilder).last = (yyvsp[0].node);
 	   }
-#line 13389 "CParse/parser.c"
+#line 13391 "CParse/parser.c"
     break;
 
   case 251: /* cpp_members_builder: cpp_members_builder cpp_member  */
-#line 8738 "CParse/parser.y"
+#line 8740 "CParse/parser.y"
                                                 {
 	     // Build a linked list in the order specified, but avoiding
 	     // a right recursion rule because "Right recursion uses up
@@ -13413,11 +13415,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       (yyval.nodebuilder) = (yyvsp[-1].nodebuilder);
 	     }
 	   }
-#line 13417 "CParse/parser.c"
+#line 13419 "CParse/parser.c"
     break;
 
   case 253: /* cpp_member_no_dox: cpp_constructor_decl  */
-#line 8770 "CParse/parser.y"
+#line 8772 "CParse/parser.y"
                                     { 
                  (yyval.node) = (yyvsp[0].node); 
 		 if (extendmode && current_class) {
@@ -13435,77 +13437,77 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 add_symbols((yyval.node));
                  default_arguments((yyval.node));
              }
-#line 13439 "CParse/parser.c"
+#line 13441 "CParse/parser.c"
     break;
 
   case 260: /* cpp_member_no_dox: storage_class idcolon SEMI  */
-#line 8793 "CParse/parser.y"
+#line 8795 "CParse/parser.y"
                                           {
 		 if ((yyvsp[-2].str) && Strstr((yyvsp[-2].str), "friend"))
 		   note_a_friend((yyvsp[-1].str));	/* swig4ada: 'friend Keeper;', which names a class with no key. */
 		 (yyval.node) = 0; Delete((yyvsp[-2].str));
 	       }
-#line 13449 "CParse/parser.c"
+#line 13451 "CParse/parser.c"
     break;
 
   case 267: /* cpp_member_no_dox: anonymous_bitfield  */
-#line 8804 "CParse/parser.y"
+#line 8806 "CParse/parser.y"
                                   {
 	         (yyval.node) = (yyvsp[0].node);     /* swig4ada: those which follow it in its list. */
 	         if ((yyval.node))
 	           add_symbols((yyval.node));
 	       }
-#line 13459 "CParse/parser.c"
+#line 13461 "CParse/parser.c"
     break;
 
   case 270: /* cpp_member_no_dox: SEMI  */
-#line 8811 "CParse/parser.y"
+#line 8813 "CParse/parser.y"
                     { (yyval.node) = 0; }
-#line 13465 "CParse/parser.c"
+#line 13467 "CParse/parser.c"
     break;
 
   case 272: /* cpp_member: DOXYGENSTRING cpp_member_no_dox  */
-#line 8814 "CParse/parser.y"
+#line 8816 "CParse/parser.y"
                                                {
 	         (yyval.node) = (yyvsp[0].node);
 		 set_comment((yyvsp[0].node), (yyvsp[-1].str));
 	     }
-#line 13474 "CParse/parser.c"
+#line 13476 "CParse/parser.c"
     break;
 
   case 273: /* cpp_member: cpp_member_no_dox DOXYGENPOSTSTRING  */
-#line 8818 "CParse/parser.y"
+#line 8820 "CParse/parser.y"
                                                    {
 	         (yyval.node) = (yyvsp[-1].node);
 		 set_comment((yyvsp[-1].node), (yyvsp[0].str));
 	     }
-#line 13483 "CParse/parser.c"
+#line 13485 "CParse/parser.c"
     break;
 
   case 274: /* $@20: %empty  */
-#line 8822 "CParse/parser.y"
+#line 8824 "CParse/parser.y"
                              {
 	       extendmode = 1;
 	       if (cplus_mode != CPLUS_PUBLIC) {
 		 Swig_error(cparse_file,cparse_line,"%%extend can only be used in a public section\n");
 	       }
 	     }
-#line 13494 "CParse/parser.c"
+#line 13496 "CParse/parser.c"
     break;
 
   case 275: /* cpp_member: EXTEND LBRACE $@20 cpp_members RBRACE  */
-#line 8827 "CParse/parser.y"
+#line 8829 "CParse/parser.y"
                                   {
 	       extendmode = 0;
 	       (yyval.node) = new_node("extend");
 	       mark_nodes_as_extend((yyvsp[-1].node));
 	       appendChild((yyval.node), (yyvsp[-1].node));
 	     }
-#line 13505 "CParse/parser.c"
+#line 13507 "CParse/parser.c"
     break;
 
   case 276: /* cpp_constructor_decl: storage_class type LPAREN parms RPAREN ctor_end  */
-#line 8841 "CParse/parser.y"
+#line 8843 "CParse/parser.y"
                                                                        {
 	      /* Cannot be a constructor declaration/definition if parsed as a friend destructor/constructor
 	         or a badly declared friend function without return type */
@@ -13542,11 +13544,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
               }
 	      Delete((yyvsp[-5].str));
               }
-#line 13546 "CParse/parser.c"
+#line 13548 "CParse/parser.c"
     break;
 
   case 277: /* cpp_destructor_decl: storage_class NOT idtemplate LPAREN parms RPAREN cpp_vend  */
-#line 8881 "CParse/parser.y"
+#line 8883 "CParse/parser.y"
                                                                                 {
 	       String *name = SwigType_templateprefix((yyvsp[-4].str)); /* A destructor can optionally be declared with template parameters before C++20, strip these off */
 	       Insert(name, 0, "~");
@@ -13588,11 +13590,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       add_symbols((yyval.node));
 	       Delete((yyvsp[-6].str));
 	      }
-#line 13592 "CParse/parser.c"
+#line 13594 "CParse/parser.c"
     break;
 
   case 278: /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type pointer LPAREN parms RPAREN cpp_vend  */
-#line 8926 "CParse/parser.y"
+#line 8928 "CParse/parser.y"
                                                                                                      {
                  (yyval.node) = new_node("cdecl");
                  Setattr((yyval.node),"type",(yyvsp[-5].type));
@@ -13614,11 +13616,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Delete((yyvsp[-6].str));
 		 Delete((yyvsp[-7].str));
               }
-#line 13618 "CParse/parser.c"
+#line 13620 "CParse/parser.c"
     break;
 
   case 279: /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type AND LPAREN parms RPAREN cpp_vend  */
-#line 8947 "CParse/parser.y"
+#line 8949 "CParse/parser.y"
                                                                                         {
 		 SwigType *decl;
                  (yyval.node) = new_node("cdecl");
@@ -13642,11 +13644,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Delete((yyvsp[-6].str));
 		 Delete((yyvsp[-7].str));
 	       }
-#line 13646 "CParse/parser.c"
+#line 13648 "CParse/parser.c"
     break;
 
   case 280: /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type LAND LPAREN parms RPAREN cpp_vend  */
-#line 8970 "CParse/parser.y"
+#line 8972 "CParse/parser.y"
                                                                                          {
 		 SwigType *decl;
                  (yyval.node) = new_node("cdecl");
@@ -13670,11 +13672,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Delete((yyvsp[-6].str));
 		 Delete((yyvsp[-7].str));
 	       }
-#line 13674 "CParse/parser.c"
+#line 13676 "CParse/parser.c"
     break;
 
   case 281: /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type pointer AND LPAREN parms RPAREN cpp_vend  */
-#line 8994 "CParse/parser.y"
+#line 8996 "CParse/parser.y"
                                                                                                 {
 		 SwigType *decl;
                  (yyval.node) = new_node("cdecl");
@@ -13699,11 +13701,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Delete((yyvsp[-7].str));
 		 Delete((yyvsp[-8].str));
 	       }
-#line 13703 "CParse/parser.c"
+#line 13705 "CParse/parser.c"
     break;
 
   case 282: /* cpp_conversion_operator: storage_class CONVERSIONOPERATOR type LPAREN parms RPAREN cpp_vend  */
-#line 9019 "CParse/parser.y"
+#line 9021 "CParse/parser.y"
                                                                                    {
 		String *t = NewStringEmpty();
 		(yyval.node) = new_node("cdecl");
@@ -13725,87 +13727,87 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		Delete((yyvsp[-5].str));
 		Delete((yyvsp[-6].str));
               }
-#line 13729 "CParse/parser.c"
+#line 13731 "CParse/parser.c"
     break;
 
   case 283: /* cpp_catch_decl: CATCH LPAREN parms RPAREN LBRACE  */
-#line 9044 "CParse/parser.y"
+#line 9046 "CParse/parser.y"
                                                   {
                  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
                  (yyval.node) = 0;
                }
-#line 13738 "CParse/parser.c"
+#line 13740 "CParse/parser.c"
     break;
 
   case 284: /* cpp_static_assert: STATIC_ASSERT LPAREN  */
-#line 9052 "CParse/parser.y"
+#line 9054 "CParse/parser.y"
                                          {
                 if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
                 (yyval.node) = 0;
               }
-#line 13747 "CParse/parser.c"
+#line 13749 "CParse/parser.c"
     break;
 
   case 285: /* cpp_protection_decl: PUBLIC COLON  */
-#line 9059 "CParse/parser.y"
+#line 9061 "CParse/parser.y"
                                    { 
                 (yyval.node) = new_node("access");
 		Setattr((yyval.node),"kind","public");
                 cplus_mode = CPLUS_PUBLIC;
               }
-#line 13757 "CParse/parser.c"
+#line 13759 "CParse/parser.c"
     break;
 
   case 286: /* cpp_protection_decl: PRIVATE COLON  */
-#line 9066 "CParse/parser.y"
+#line 9068 "CParse/parser.y"
                               { 
                 (yyval.node) = new_node("access");
                 Setattr((yyval.node),"kind","private");
 		cplus_mode = CPLUS_PRIVATE;
 	      }
-#line 13767 "CParse/parser.c"
+#line 13769 "CParse/parser.c"
     break;
 
   case 287: /* cpp_protection_decl: PROTECTED COLON  */
-#line 9074 "CParse/parser.y"
+#line 9076 "CParse/parser.y"
                                 { 
 		(yyval.node) = new_node("access");
 		Setattr((yyval.node),"kind","protected");
 		cplus_mode = CPLUS_PROTECTED;
 	      }
-#line 13777 "CParse/parser.c"
+#line 13779 "CParse/parser.c"
     break;
 
   case 298: /* cpp_vend: cpp_const SEMI  */
-#line 9097 "CParse/parser.y"
+#line 9099 "CParse/parser.y"
                                 { 
                      Clear(scanner_ccode);
                      (yyval.dtype) = (yyvsp[-1].dtype);
                }
-#line 13786 "CParse/parser.c"
+#line 13788 "CParse/parser.c"
     break;
 
   case 299: /* cpp_vend: cpp_const EQUAL definetype SEMI  */
-#line 9101 "CParse/parser.y"
+#line 9103 "CParse/parser.y"
                                                  { 
                      Clear(scanner_ccode);
                      (yyval.dtype) = (yyvsp[-3].dtype);
                      (yyval.dtype).val = (yyvsp[-1].dtype).val;
                }
-#line 13796 "CParse/parser.c"
+#line 13798 "CParse/parser.c"
     break;
 
   case 300: /* cpp_vend: cpp_const LBRACE  */
-#line 9106 "CParse/parser.y"
+#line 9108 "CParse/parser.y"
                                   { 
                      if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
                      (yyval.dtype) = (yyvsp[-1].dtype);
                }
-#line 13805 "CParse/parser.c"
+#line 13807 "CParse/parser.c"
     break;
 
   case 301: /* anonymous_bitfield: storage_class anon_bitfield_type COLON expr c_decl_tail  */
-#line 9113 "CParse/parser.y"
+#line 9115 "CParse/parser.y"
                                                                               {     /* swig4ada: upstream has SEMI in the place of the tail. */
                    Node *n;
                    swig4ada_note_bits((yyvsp[-1].dtype).val, (yyvsp[-3].type), cparse_line, swig4ada_next_member());
@@ -13814,17 +13816,17 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                      Setattr(n, "type", (yyvsp[-3].type));
                    Delete((yyvsp[-4].str));
                  }
-#line 13818 "CParse/parser.c"
+#line 13820 "CParse/parser.c"
     break;
 
   case 305: /* anon_bitfield_type: idcolon  */
-#line 9127 "CParse/parser.y"
+#line 9129 "CParse/parser.y"
                          { (yyval.type) = (yyvsp[0].str); }
-#line 13824 "CParse/parser.c"
+#line 13826 "CParse/parser.c"
     break;
 
   case 306: /* storage_class: storage_class_list  */
-#line 9133 "CParse/parser.y"
+#line 9135 "CParse/parser.y"
                                     {
 		 String *r = NewStringEmpty();
 
@@ -13869,34 +13871,34 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.str) = r;
 		 }
 	       }
-#line 13873 "CParse/parser.c"
+#line 13875 "CParse/parser.c"
     break;
 
   case 307: /* storage_class: %empty  */
-#line 9177 "CParse/parser.y"
+#line 9179 "CParse/parser.y"
                         { (yyval.str) = 0; }
-#line 13879 "CParse/parser.c"
+#line 13881 "CParse/parser.c"
     break;
 
   case 309: /* storage_class_list: storage_class_list storage_class_raw  */
-#line 9181 "CParse/parser.y"
+#line 9183 "CParse/parser.y"
                                                           {
 		  if ((yyvsp[-1].intvalue) & (yyvsp[0].intvalue)) {
 		    Swig_error(cparse_file, cparse_line, "Repeated storage class or type specifier '%s'\n", storage_class_string((yyvsp[0].intvalue)));
 		  }
 		  (yyval.intvalue) = (yyvsp[-1].intvalue) | (yyvsp[0].intvalue);
 	       }
-#line 13890 "CParse/parser.c"
+#line 13892 "CParse/parser.c"
     break;
 
   case 310: /* storage_class_raw: EXTERN  */
-#line 9189 "CParse/parser.y"
+#line 9191 "CParse/parser.y"
                             { (yyval.intvalue) = SWIG_STORAGE_CLASS_EXTERN; }
-#line 13896 "CParse/parser.c"
+#line 13898 "CParse/parser.c"
     break;
 
   case 311: /* storage_class_raw: EXTERN string  */
-#line 9190 "CParse/parser.y"
+#line 9192 "CParse/parser.y"
                                {
 		   if (Strcmp((yyvsp[0].str),"C") == 0) {
 		     (yyval.intvalue) = SWIG_STORAGE_CLASS_EXTERNC;
@@ -13907,59 +13909,59 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     (yyval.intvalue) = 0;
 		   }
 	       }
-#line 13911 "CParse/parser.c"
+#line 13913 "CParse/parser.c"
     break;
 
   case 312: /* storage_class_raw: STATIC  */
-#line 9200 "CParse/parser.y"
+#line 9202 "CParse/parser.y"
                         { (yyval.intvalue) = SWIG_STORAGE_CLASS_STATIC; }
-#line 13917 "CParse/parser.c"
+#line 13919 "CParse/parser.c"
     break;
 
   case 313: /* storage_class_raw: TYPEDEF  */
-#line 9201 "CParse/parser.y"
+#line 9203 "CParse/parser.y"
                          { (yyval.intvalue) = SWIG_STORAGE_CLASS_TYPEDEF; }
-#line 13923 "CParse/parser.c"
+#line 13925 "CParse/parser.c"
     break;
 
   case 314: /* storage_class_raw: VIRTUAL  */
-#line 9202 "CParse/parser.y"
+#line 9204 "CParse/parser.y"
                          { (yyval.intvalue) = SWIG_STORAGE_CLASS_VIRTUAL; }
-#line 13929 "CParse/parser.c"
+#line 13931 "CParse/parser.c"
     break;
 
   case 315: /* storage_class_raw: FRIEND  */
-#line 9203 "CParse/parser.y"
+#line 9205 "CParse/parser.y"
                         { (yyval.intvalue) = SWIG_STORAGE_CLASS_FRIEND; }
-#line 13935 "CParse/parser.c"
+#line 13937 "CParse/parser.c"
     break;
 
   case 316: /* storage_class_raw: EXPLICIT  */
-#line 9204 "CParse/parser.y"
+#line 9206 "CParse/parser.y"
                           { (yyval.intvalue) = SWIG_STORAGE_CLASS_EXPLICIT; }
-#line 13941 "CParse/parser.c"
+#line 13943 "CParse/parser.c"
     break;
 
   case 317: /* storage_class_raw: CONSTEXPR  */
-#line 9205 "CParse/parser.y"
+#line 9207 "CParse/parser.y"
                            { (yyval.intvalue) = SWIG_STORAGE_CLASS_CONSTEXPR; }
-#line 13947 "CParse/parser.c"
+#line 13949 "CParse/parser.c"
     break;
 
   case 318: /* storage_class_raw: CONSTEVAL  */
-#line 9206 "CParse/parser.y"
+#line 9208 "CParse/parser.y"
                            { (yyval.intvalue) = SWIG_STORAGE_CLASS_CONSTEVAL; }
-#line 13953 "CParse/parser.c"
+#line 13955 "CParse/parser.c"
     break;
 
   case 319: /* storage_class_raw: THREAD_LOCAL  */
-#line 9207 "CParse/parser.y"
+#line 9209 "CParse/parser.y"
                               { (yyval.intvalue) = SWIG_STORAGE_CLASS_THREAD_LOCAL; }
-#line 13959 "CParse/parser.c"
+#line 13961 "CParse/parser.c"
     break;
 
   case 320: /* parms: rawparms  */
-#line 9214 "CParse/parser.y"
+#line 9216 "CParse/parser.y"
                           {
                  Parm *p;
 		 (yyval.pl) = (yyvsp[0].pl);
@@ -13969,47 +13971,47 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   p = nextSibling(p);
                  }
                }
-#line 13973 "CParse/parser.c"
+#line 13975 "CParse/parser.c"
     break;
 
   case 321: /* rawparms: parm  */
-#line 9226 "CParse/parser.y"
+#line 9228 "CParse/parser.y"
                        { (yyval.pl) = (yyvsp[0].p); }
-#line 13979 "CParse/parser.c"
+#line 13981 "CParse/parser.c"
     break;
 
   case 322: /* rawparms: parm DOXYGENPOSTSTRING  */
-#line 9227 "CParse/parser.y"
+#line 9229 "CParse/parser.y"
                                          {
 		  set_comment((yyvsp[-1].p), (yyvsp[0].str));
 		  (yyval.pl) = (yyvsp[-1].p);
 		}
-#line 13988 "CParse/parser.c"
+#line 13990 "CParse/parser.c"
     break;
 
   case 323: /* rawparms: parm DOXYGENSTRING  */
-#line 9231 "CParse/parser.y"
+#line 9233 "CParse/parser.y"
                                      {
 		  /* Misplaced doxygen string, attach it to previous parameter, like Doxygen does */
 		  set_comment((yyvsp[-1].p), (yyvsp[0].str));
 		  (yyval.pl) = (yyvsp[-1].p);
 		}
-#line 13998 "CParse/parser.c"
+#line 14000 "CParse/parser.c"
     break;
 
   case 324: /* rawparms: parm COMMA parms  */
-#line 9236 "CParse/parser.y"
+#line 9238 "CParse/parser.y"
                                    {
 		  if ((yyvsp[0].pl)) {
 		    set_nextSibling((yyvsp[-2].p), (yyvsp[0].pl));
 		  }
 		  (yyval.pl) = (yyvsp[-2].p);
 		}
-#line 14009 "CParse/parser.c"
+#line 14011 "CParse/parser.c"
     break;
 
   case 325: /* rawparms: parm DOXYGENPOSTSTRING COMMA parms  */
-#line 9242 "CParse/parser.y"
+#line 9244 "CParse/parser.y"
                                                      {
 		  if ((yyvsp[0].pl)) {
 		    set_nextSibling((yyvsp[-3].p), (yyvsp[0].pl));
@@ -14017,11 +14019,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  set_comment((yyvsp[-3].p), (yyvsp[-2].str));
 		  (yyval.pl) = (yyvsp[-3].p);
 		}
-#line 14021 "CParse/parser.c"
+#line 14023 "CParse/parser.c"
     break;
 
   case 326: /* rawparms: parm COMMA DOXYGENPOSTSTRING parms  */
-#line 9249 "CParse/parser.y"
+#line 9251 "CParse/parser.y"
                                                      {
 		  if ((yyvsp[0].pl)) {
 		    set_nextSibling((yyvsp[-3].p), (yyvsp[0].pl));
@@ -14029,19 +14031,19 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  set_comment((yyvsp[-3].p), (yyvsp[-1].str));
 		  (yyval.pl) = (yyvsp[-3].p);
 		}
-#line 14033 "CParse/parser.c"
+#line 14035 "CParse/parser.c"
     break;
 
   case 327: /* rawparms: %empty  */
-#line 9256 "CParse/parser.y"
+#line 9258 "CParse/parser.y"
                          {
 		  (yyval.pl) = 0;
 		}
-#line 14041 "CParse/parser.c"
+#line 14043 "CParse/parser.c"
     break;
 
   case 328: /* parm_no_dox: rawtype parameter_declarator  */
-#line 9261 "CParse/parser.y"
+#line 9263 "CParse/parser.y"
                                                {
 		   const char *its_name = (yyvsp[0].decl).id;
 		   SwigType *written = Copy((yyvsp[-1].type));     /* swig4ada: the type as it is, where what stands in brackets is no name. */
@@ -14064,11 +14066,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   if ((yyvsp[0].decl).numdefarg)
 		     Setattr((yyval.p), "numval", (yyvsp[0].decl).numdefarg);
 		}
-#line 14068 "CParse/parser.c"
+#line 14070 "CParse/parser.c"
     break;
 
   case 329: /* parm_no_dox: auto_parameter_type parameter_declarator  */
-#line 9283 "CParse/parser.y"
+#line 9285 "CParse/parser.y"
                                                            {
                    /* C++14 generic lambda / C++20 abbreviated function template parm, in any of the spellings of the placeholder, e.g.
                     * 'auto x', 'const auto& x', 'auto const& x', 'Numeric auto x'.  Placed in parm_no_dox rather than type_right so it
@@ -14085,11 +14087,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                    if ((yyvsp[0].decl).numdefarg)
                      Setattr((yyval.p), "numval", (yyvsp[0].decl).numdefarg);
                 }
-#line 14089 "CParse/parser.c"
+#line 14091 "CParse/parser.c"
     break;
 
   case 330: /* parm_no_dox: auto_parameter_type ELLIPSIS parameter_declarator  */
-#line 9299 "CParse/parser.y"
+#line 9301 "CParse/parser.y"
                                                                     {     /* swig4ada: a pack of them, 'template <auto... N>', 'void f (auto const... a);'. */
                    SwigType *t = (yyvsp[-2].str);
                    SwigType_add_variadic(t);
@@ -14098,85 +14100,85 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                    Setfile((yyval.p), cparse_file);
                    Setline((yyval.p), cparse_line);
                 }
-#line 14102 "CParse/parser.c"
+#line 14104 "CParse/parser.c"
     break;
 
   case 331: /* parm_no_dox: ELLIPSIS  */
-#line 9307 "CParse/parser.y"
+#line 9309 "CParse/parser.y"
                            {
 		  SwigType *t = NewString("v(...)");
 		  (yyval.p) = NewParmWithoutFileLineInfo(t, 0);
 		  Setfile((yyval.p),cparse_file);
 		  Setline((yyval.p),cparse_line);
 		}
-#line 14113 "CParse/parser.c"
+#line 14115 "CParse/parser.c"
     break;
 
   case 332: /* auto_parameter_type: auto_type  */
-#line 9318 "CParse/parser.y"
+#line 9320 "CParse/parser.y"
                                 {
                    (yyval.str) = NewString("auto");
                    SwigType_push((yyval.str), (yyvsp[0].str));
                 }
-#line 14122 "CParse/parser.c"
+#line 14124 "CParse/parser.c"
     break;
 
   case 333: /* auto_parameter_type: idcolon AUTO  */
-#line 9322 "CParse/parser.y"
+#line 9324 "CParse/parser.y"
                                {
                    (yyval.str) = NewStringf("auto.c(%s)", (yyvsp[-1].str));
                 }
-#line 14130 "CParse/parser.c"
+#line 14132 "CParse/parser.c"
     break;
 
   case 334: /* auto_parameter_type: idcolon AUTO type_qualifier  */
-#line 9325 "CParse/parser.y"
+#line 9327 "CParse/parser.y"
                                               {
                    (yyval.str) = NewStringf("auto.c(%s)", (yyvsp[-2].str));
                    SwigType_push((yyval.str), (yyvsp[0].str));
                 }
-#line 14139 "CParse/parser.c"
+#line 14141 "CParse/parser.c"
     break;
 
   case 335: /* auto_parameter_type: type_qualifier idcolon AUTO  */
-#line 9329 "CParse/parser.y"
+#line 9331 "CParse/parser.y"
                                               {
                    (yyval.str) = NewStringf("auto.c(%s)", (yyvsp[-1].str));
                    SwigType_push((yyval.str), (yyvsp[-2].str));
                 }
-#line 14148 "CParse/parser.c"
+#line 14150 "CParse/parser.c"
     break;
 
   case 336: /* auto_parameter_type: type_qualifier idcolon AUTO type_qualifier  */
-#line 9333 "CParse/parser.y"
+#line 9335 "CParse/parser.y"
                                                                             {
                    (yyval.str) = NewStringf("auto.c(%s)", (yyvsp[-2].str));
                    SwigType_push((yyval.str), (yyvsp[0].str));
                    SwigType_push((yyval.str), (yyvsp[-3].str));
                 }
-#line 14158 "CParse/parser.c"
+#line 14160 "CParse/parser.c"
     break;
 
   case 337: /* parm: parm_no_dox  */
-#line 9340 "CParse/parser.y"
+#line 9342 "CParse/parser.y"
                               {
 		  (yyval.p) = (yyvsp[0].p);
 		  swig4ada_note_a_parameter((yyval.p));     /* swig4ada */
 		}
-#line 14167 "CParse/parser.c"
+#line 14169 "CParse/parser.c"
     break;
 
   case 338: /* parm: DOXYGENSTRING parm_no_dox  */
-#line 9344 "CParse/parser.y"
+#line 9346 "CParse/parser.y"
                                             {
 		  (yyval.p) = (yyvsp[0].p);
 		  set_comment((yyvsp[0].p), (yyvsp[-1].str));
 		}
-#line 14176 "CParse/parser.c"
+#line 14178 "CParse/parser.c"
     break;
 
   case 339: /* valparms: valparms_builder  */
-#line 9350 "CParse/parser.y"
+#line 9352 "CParse/parser.y"
                             {
 		 (yyval.p) = (yyvsp[0].pbuilder).parms;
                  for (Parm *p = (yyval.p); p; p = nextSibling(p)) {
@@ -14185,27 +14187,27 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   }
                  }
 	       }
-#line 14189 "CParse/parser.c"
+#line 14191 "CParse/parser.c"
     break;
 
   case 340: /* valparms: %empty  */
-#line 9358 "CParse/parser.y"
+#line 9360 "CParse/parser.y"
                         {
 		 (yyval.p) = 0;
 	       }
-#line 14197 "CParse/parser.c"
+#line 14199 "CParse/parser.c"
     break;
 
   case 341: /* valparms_builder: valparm  */
-#line 9363 "CParse/parser.y"
+#line 9365 "CParse/parser.y"
                            {
 		    (yyval.pbuilder).parms = (yyval.pbuilder).last = (yyvsp[0].p);
 		  }
-#line 14205 "CParse/parser.c"
+#line 14207 "CParse/parser.c"
     break;
 
   case 342: /* valparms_builder: valparms_builder COMMA valparm  */
-#line 9366 "CParse/parser.y"
+#line 9368 "CParse/parser.y"
                                                        {
 		    // Build a linked list in the order specified, but avoiding
 		    // a right recursion rule because "Right recursion uses up
@@ -14215,11 +14217,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    (yyval.pbuilder).parms = (yyvsp[-2].pbuilder).parms;
 		    (yyval.pbuilder).last = (yyvsp[0].p);
 		  }
-#line 14219 "CParse/parser.c"
+#line 14221 "CParse/parser.c"
     break;
 
   case 343: /* valparm: parm  */
-#line 9377 "CParse/parser.y"
+#line 9379 "CParse/parser.y"
                       {
 		  (yyval.p) = (yyvsp[0].p);
 		  /* swig4ada: an argument of a template has no name, so 'void (error_code)' is a function, whatever is known of the word. */
@@ -14257,11 +14259,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  }
 
                }
-#line 14261 "CParse/parser.c"
+#line 14263 "CParse/parser.c"
     break;
 
   case 344: /* valparm: valexpr  */
-#line 9414 "CParse/parser.y"
+#line 9416 "CParse/parser.y"
                          {
                   (yyval.p) = NewParmWithoutFileLineInfo(0,0);
                   Setfile((yyval.p),cparse_file);
@@ -14270,11 +14272,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  if ((yyvsp[0].dtype).stringval) Setattr((yyval.p), "stringval", (yyvsp[0].dtype).stringval);
 		  if ((yyvsp[0].dtype).numval) Setattr((yyval.p), "numval", (yyvsp[0].dtype).numval);
                }
-#line 14274 "CParse/parser.c"
+#line 14276 "CParse/parser.c"
     break;
 
   case 345: /* valparm: valexpr ELLIPSIS  */
-#line 9422 "CParse/parser.y"
+#line 9424 "CParse/parser.y"
                                   {
 		  /* swig4ada: an expression which is expanded for each element of a pack, '(I + 1)...'. */
 		  (yyval.p) = NewParmWithoutFileLineInfo(0,0);
@@ -14282,19 +14284,19 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  Setline((yyval.p),cparse_line);
 		  Setattr((yyval.p),"value",NewStringf("%s...", (yyvsp[-1].dtype).val));
                }
-#line 14286 "CParse/parser.c"
+#line 14288 "CParse/parser.c"
     break;
 
   case 346: /* def_args: EQUAL definetype  */
-#line 9431 "CParse/parser.y"
+#line 9433 "CParse/parser.y"
                                   { 
                  (yyval.dtype) = (yyvsp[0].dtype);
                }
-#line 14294 "CParse/parser.c"
+#line 14296 "CParse/parser.c"
     break;
 
   case 347: /* def_args: TYPE_EQUAL type  */
-#line 9434 "CParse/parser.y"
+#line 9436 "CParse/parser.y"
                                  {
 		 /* swig4ada: the default of a parameter which is a type, with whatever a declarator adds to one ('class P = T *').
 		    Upstream reads an expression there, so that a '*' or an '&' was a syntax error. */
@@ -14302,22 +14304,22 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 (yyval.dtype).val = (yyvsp[0].type);
 		 (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 14306 "CParse/parser.c"
+#line 14308 "CParse/parser.c"
     break;
 
   case 348: /* def_args: TYPE_EQUAL type unnamed_declarator  */
-#line 9441 "CParse/parser.y"
+#line 9443 "CParse/parser.y"
                                                     {
 		 (yyval.dtype) = default_dtype;
 		 SwigType_push((yyvsp[-1].type), (yyvsp[0].decl).type);
 		 (yyval.dtype).val = (yyvsp[-1].type);
 		 (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 14317 "CParse/parser.c"
+#line 14319 "CParse/parser.c"
     break;
 
   case 349: /* def_args: EQUAL definetype LBRACKET  */
-#line 9447 "CParse/parser.y"
+#line 9449 "CParse/parser.y"
                                            {
 		 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
 		 (yyval.dtype) = default_dtype;
@@ -14326,31 +14328,31 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Append((yyval.dtype).val, scanner_ccode);
 		 Clear(scanner_ccode);
                }
-#line 14330 "CParse/parser.c"
+#line 14332 "CParse/parser.c"
     break;
 
   case 350: /* def_args: EQUAL LBRACE  */
-#line 9455 "CParse/parser.y"
+#line 9457 "CParse/parser.y"
                               {
 		 if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewString(scanner_ccode);
 		 (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 14341 "CParse/parser.c"
+#line 14343 "CParse/parser.c"
     break;
 
   case 351: /* def_args: %empty  */
-#line 9461 "CParse/parser.y"
+#line 9463 "CParse/parser.y"
                         {
 		 (yyval.dtype) = default_dtype;
                  (yyval.dtype).type = T_UNKNOWN;
                }
-#line 14350 "CParse/parser.c"
+#line 14352 "CParse/parser.c"
     break;
 
   case 352: /* qualified_parameters: LPAREN parms RPAREN qualifiers_exception_specification  */
-#line 9468 "CParse/parser.y"
+#line 9470 "CParse/parser.y"
                                                                               {
 	      (yyval.decl) = default_decl;
 	      (yyval.decl).parms = (yyvsp[-2].pl);
@@ -14361,74 +14363,74 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      if ((yyvsp[0].dtype).nexcept)
 		swig4ada_add_noexcept((yyval.decl).type);
 	    }
-#line 14365 "CParse/parser.c"
+#line 14367 "CParse/parser.c"
     break;
 
   case 353: /* parameter_declarator: declarator def_args  */
-#line 9480 "CParse/parser.y"
+#line 9482 "CParse/parser.y"
                                            {
                  (yyval.decl) = (yyvsp[-1].decl);
 		 (yyval.decl).defarg = (yyvsp[0].dtype).val;
 		 (yyval.decl).stringdefarg = (yyvsp[0].dtype).stringval;
 		 (yyval.decl).numdefarg = (yyvsp[0].dtype).numval;
             }
-#line 14376 "CParse/parser.c"
+#line 14378 "CParse/parser.c"
     break;
 
   case 354: /* parameter_declarator: unnamed_declarator def_args  */
-#line 9486 "CParse/parser.y"
+#line 9488 "CParse/parser.y"
                                           {     /* swig4ada: 'abstract_declarator', of upstream. */
 	      (yyval.decl) = (yyvsp[-1].decl);
 	      (yyval.decl).defarg = (yyvsp[0].dtype).val;
 	      (yyval.decl).stringdefarg = (yyvsp[0].dtype).stringval;
 	      (yyval.decl).numdefarg = (yyvsp[0].dtype).numval;
             }
-#line 14387 "CParse/parser.c"
+#line 14389 "CParse/parser.c"
     break;
 
   case 355: /* parameter_declarator: def_args  */
-#line 9492 "CParse/parser.y"
+#line 9494 "CParse/parser.y"
                        {
 	      (yyval.decl) = default_decl;
 	      (yyval.decl).defarg = (yyvsp[0].dtype).val;
 	      (yyval.decl).stringdefarg = (yyvsp[0].dtype).stringval;
 	      (yyval.decl).numdefarg = (yyvsp[0].dtype).numval;
             }
-#line 14398 "CParse/parser.c"
+#line 14400 "CParse/parser.c"
     break;
 
   case 356: /* parameter_declarator: direct_declarator qualified_parameters def_args  */
-#line 9502 "CParse/parser.y"
+#line 9504 "CParse/parser.y"
                                                               {
 	      (yyval.decl) = (yyvsp[-2].decl);
 	      swig4ada_takes_qualified_parameters((yyval.decl), (yyvsp[-1].decl), (yyvsp[0].dtype));
 	    }
-#line 14407 "CParse/parser.c"
+#line 14409 "CParse/parser.c"
     break;
 
   case 357: /* parameter_declarator: pointer notso_direct_declarator qualified_parameters def_args  */
-#line 9506 "CParse/parser.y"
+#line 9508 "CParse/parser.y"
                                                                             {
 	      (yyval.decl) = (yyvsp[-2].decl);
 	      swig4ada_takes_qualified_parameters((yyval.decl), (yyvsp[-1].decl), (yyvsp[0].dtype));
 	      swig4ada_declares(&(yyval.decl).type, (yyvsp[-3].type));
 	    }
-#line 14417 "CParse/parser.c"
+#line 14419 "CParse/parser.c"
     break;
 
   case 358: /* parameter_declarator: pointer AND notso_direct_declarator qualified_parameters def_args  */
-#line 9511 "CParse/parser.y"
+#line 9513 "CParse/parser.y"
                                                                                 {
 	      (yyval.decl) = (yyvsp[-2].decl);
 	      swig4ada_takes_qualified_parameters((yyval.decl), (yyvsp[-1].decl), (yyvsp[0].dtype));
 	      SwigType_add_reference((yyvsp[-4].type));
 	      swig4ada_declares(&(yyval.decl).type, (yyvsp[-4].type));
 	    }
-#line 14428 "CParse/parser.c"
+#line 14430 "CParse/parser.c"
     break;
 
   case 359: /* parameter_declarator: AND notso_direct_declarator qualified_parameters def_args  */
-#line 9517 "CParse/parser.y"
+#line 9519 "CParse/parser.y"
                                                                         {
 	      SwigType *t = NewStringEmpty();
 	      (yyval.decl) = (yyvsp[-2].decl);
@@ -14436,11 +14438,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      SwigType_add_reference(t);
 	      swig4ada_declares(&(yyval.decl).type, t);
 	    }
-#line 14440 "CParse/parser.c"
+#line 14442 "CParse/parser.c"
     break;
 
   case 360: /* plain_declarator: declarator  */
-#line 9526 "CParse/parser.y"
+#line 9528 "CParse/parser.y"
                               {
                  (yyval.decl) = (yyvsp[0].decl);
 		 if (swig4ada_refers_to_a_function((yyvsp[0].decl).type)) {
@@ -14460,11 +14462,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.decl).parms = 0;
 		 }
             }
-#line 14464 "CParse/parser.c"
+#line 14466 "CParse/parser.c"
     break;
 
   case 361: /* plain_declarator: unnamed_declarator  */
-#line 9545 "CParse/parser.y"
+#line 9547 "CParse/parser.y"
                                  {     /* swig4ada: likewise. */
               (yyval.decl) = (yyvsp[0].decl);
 	      if (swig4ada_refers_to_a_function((yyvsp[0].decl).type)) {
@@ -14483,11 +14485,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		(yyval.decl).parms = 0;
 	      }
             }
-#line 14487 "CParse/parser.c"
+#line 14489 "CParse/parser.c"
     break;
 
   case 362: /* plain_declarator: direct_declarator LPAREN parms RPAREN cv_ref_qualifier  */
-#line 9565 "CParse/parser.y"
+#line 9567 "CParse/parser.y"
                                                                      {
 	      SwigType *t;
 	      (yyval.decl) = (yyvsp[-4].decl);
@@ -14507,19 +14509,19 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		(yyval.decl).type = t;
 	      }
 	    }
-#line 14511 "CParse/parser.c"
+#line 14513 "CParse/parser.c"
     break;
 
   case 363: /* plain_declarator: %empty  */
-#line 9584 "CParse/parser.y"
+#line 9586 "CParse/parser.y"
                      {
 	      (yyval.decl) = default_decl;
 	    }
-#line 14519 "CParse/parser.c"
+#line 14521 "CParse/parser.c"
     break;
 
   case 364: /* declarator: pointer notso_direct_declarator  */
-#line 9589 "CParse/parser.y"
+#line 9591 "CParse/parser.y"
                                               {
               (yyval.decl) = (yyvsp[0].decl);
 	      if ((yyval.decl).type) {
@@ -14528,11 +14530,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      }
 	      (yyval.decl).type = (yyvsp[-1].type);
            }
-#line 14532 "CParse/parser.c"
+#line 14534 "CParse/parser.c"
     break;
 
   case 365: /* declarator: pointer AND notso_direct_declarator  */
-#line 9597 "CParse/parser.y"
+#line 9599 "CParse/parser.y"
                                                  {
               (yyval.decl) = (yyvsp[0].decl);
 	      SwigType_add_reference((yyvsp[-2].type));
@@ -14542,11 +14544,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      }
 	      (yyval.decl).type = (yyvsp[-2].type);
            }
-#line 14546 "CParse/parser.c"
+#line 14548 "CParse/parser.c"
     break;
 
   case 366: /* declarator: pointer LAND notso_direct_declarator  */
-#line 9606 "CParse/parser.y"
+#line 9608 "CParse/parser.y"
                                                   {
               (yyval.decl) = (yyvsp[0].decl);
 	      SwigType_add_rvalue_reference((yyvsp[-2].type));
@@ -14556,20 +14558,20 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      }
 	      (yyval.decl).type = (yyvsp[-2].type);
            }
-#line 14560 "CParse/parser.c"
+#line 14562 "CParse/parser.c"
     break;
 
   case 367: /* declarator: direct_declarator  */
-#line 9615 "CParse/parser.y"
+#line 9617 "CParse/parser.y"
                                {
               (yyval.decl) = (yyvsp[0].decl);
 	      if (!(yyval.decl).type) (yyval.decl).type = NewStringEmpty();
            }
-#line 14569 "CParse/parser.c"
+#line 14571 "CParse/parser.c"
     break;
 
   case 368: /* declarator: AND notso_direct_declarator  */
-#line 9619 "CParse/parser.y"
+#line 9621 "CParse/parser.y"
                                          {
 	     (yyval.decl) = (yyvsp[0].decl);
 	     (yyval.decl).type = NewStringEmpty();
@@ -14579,11 +14581,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       Delete((yyvsp[0].decl).type);
 	     }
            }
-#line 14583 "CParse/parser.c"
+#line 14585 "CParse/parser.c"
     break;
 
   case 369: /* declarator: LAND notso_direct_declarator  */
-#line 9628 "CParse/parser.y"
+#line 9630 "CParse/parser.y"
                                           {
 	     /* Introduced in C++11, move operator && */
              /* Adds one S/R conflict */
@@ -14595,11 +14597,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       Delete((yyvsp[0].decl).type);
 	     }
            }
-#line 14599 "CParse/parser.c"
+#line 14601 "CParse/parser.c"
     break;
 
   case 370: /* declarator: further_member_pointer notso_direct_declarator  */
-#line 9639 "CParse/parser.y"
+#line 9641 "CParse/parser.y"
                                                             {     /* swig4ada: 'int C::**p', 'int C::* const &p'. */
 	     (yyval.decl) = (yyvsp[0].decl);
 	     if ((yyval.decl).type) {
@@ -14608,11 +14610,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     }
 	     (yyval.decl).type = (yyvsp[-1].type);
 	   }
-#line 14612 "CParse/parser.c"
+#line 14614 "CParse/parser.c"
     break;
 
   case 371: /* declarator: idcolon DSTAR notso_direct_declarator  */
-#line 9647 "CParse/parser.y"
+#line 9649 "CParse/parser.y"
                                                    { 
 	     SwigType *t = NewStringEmpty();
 
@@ -14624,11 +14626,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     }
 	     (yyval.decl).type = t;
 	     }
-#line 14628 "CParse/parser.c"
+#line 14630 "CParse/parser.c"
     break;
 
   case 372: /* declarator: pointer idcolon DSTAR notso_direct_declarator  */
-#line 9658 "CParse/parser.y"
+#line 9660 "CParse/parser.y"
                                                            { 
 	     SwigType *t = NewStringEmpty();
 	     (yyval.decl) = (yyvsp[0].decl);
@@ -14641,11 +14643,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     (yyval.decl).type = (yyvsp[-3].type);
 	     Delete(t);
 	   }
-#line 14645 "CParse/parser.c"
+#line 14647 "CParse/parser.c"
     break;
 
   case 373: /* declarator: idcolon DSTAR type_qualifier notso_direct_declarator  */
-#line 9673 "CParse/parser.y"
+#line 9675 "CParse/parser.y"
                                                                   {
 	     SwigType *t = NewStringEmpty();
 
@@ -14658,11 +14660,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     }
 	     (yyval.decl).type = t;
 	   }
-#line 14662 "CParse/parser.c"
+#line 14664 "CParse/parser.c"
     break;
 
   case 374: /* declarator: pointer idcolon DSTAR type_qualifier notso_direct_declarator  */
-#line 9685 "CParse/parser.y"
+#line 9687 "CParse/parser.y"
                                                                           {
 	     SwigType *t = NewStringEmpty();
 	     (yyval.decl) = (yyvsp[0].decl);
@@ -14676,11 +14678,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     (yyval.decl).type = (yyvsp[-4].type);
 	     Delete(t);
 	   }
-#line 14680 "CParse/parser.c"
+#line 14682 "CParse/parser.c"
     break;
 
   case 375: /* declarator: pointer idcolon DSTAR AND notso_direct_declarator  */
-#line 9698 "CParse/parser.y"
+#line 9700 "CParse/parser.y"
                                                                { 
 	     (yyval.decl) = (yyvsp[0].decl);
 	     SwigType_add_memberpointer((yyvsp[-4].type),(yyvsp[-3].str));
@@ -14691,11 +14693,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     }
 	     (yyval.decl).type = (yyvsp[-4].type);
 	   }
-#line 14695 "CParse/parser.c"
+#line 14697 "CParse/parser.c"
     break;
 
   case 376: /* declarator: idcolon DSTAR AND notso_direct_declarator  */
-#line 9708 "CParse/parser.y"
+#line 9710 "CParse/parser.y"
                                                        { 
 	     SwigType *t = NewStringEmpty();
 	     (yyval.decl) = (yyvsp[0].decl);
@@ -14707,11 +14709,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     } 
 	     (yyval.decl).type = t;
 	   }
-#line 14711 "CParse/parser.c"
+#line 14713 "CParse/parser.c"
     break;
 
   case 377: /* declarator: pointer ELLIPSIS notso_direct_declarator  */
-#line 9722 "CParse/parser.y"
+#line 9724 "CParse/parser.y"
                                                        {
               (yyval.decl) = (yyvsp[0].decl);
 	      if ((yyval.decl).type) {
@@ -14721,11 +14723,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      (yyval.decl).type = (yyvsp[-2].type);
 	      SwigType_add_variadic((yyval.decl).type);
            }
-#line 14725 "CParse/parser.c"
+#line 14727 "CParse/parser.c"
     break;
 
   case 378: /* declarator: pointer AND ELLIPSIS notso_direct_declarator  */
-#line 9731 "CParse/parser.y"
+#line 9733 "CParse/parser.y"
                                                           {
               (yyval.decl) = (yyvsp[0].decl);
 	      SwigType_add_reference((yyvsp[-3].type));
@@ -14736,11 +14738,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      (yyval.decl).type = (yyvsp[-3].type);
 	      SwigType_add_variadic((yyval.decl).type);
            }
-#line 14740 "CParse/parser.c"
+#line 14742 "CParse/parser.c"
     break;
 
   case 379: /* declarator: pointer LAND ELLIPSIS notso_direct_declarator  */
-#line 9741 "CParse/parser.y"
+#line 9743 "CParse/parser.y"
                                                            {
               (yyval.decl) = (yyvsp[0].decl);
 	      SwigType_add_rvalue_reference((yyvsp[-3].type));
@@ -14751,11 +14753,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	      (yyval.decl).type = (yyvsp[-3].type);
 	      SwigType_add_variadic((yyval.decl).type);
            }
-#line 14755 "CParse/parser.c"
+#line 14757 "CParse/parser.c"
     break;
 
   case 380: /* declarator: AND ELLIPSIS notso_direct_declarator  */
-#line 9751 "CParse/parser.y"
+#line 9753 "CParse/parser.y"
                                                   {
 	     (yyval.decl) = (yyvsp[0].decl);
 	     (yyval.decl).type = NewStringEmpty();
@@ -14766,11 +14768,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       Delete((yyvsp[0].decl).type);
 	     }
            }
-#line 14770 "CParse/parser.c"
+#line 14772 "CParse/parser.c"
     break;
 
   case 381: /* declarator: LAND ELLIPSIS notso_direct_declarator  */
-#line 9761 "CParse/parser.y"
+#line 9763 "CParse/parser.y"
                                                    {
 	     /* Introduced in C++11, move operator && */
              /* Adds one S/R conflict */
@@ -14783,11 +14785,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	       Delete((yyvsp[0].decl).type);
 	     }
            }
-#line 14787 "CParse/parser.c"
+#line 14789 "CParse/parser.c"
     break;
 
   case 382: /* declarator: idcolon DSTAR ELLIPSIS notso_direct_declarator  */
-#line 9773 "CParse/parser.y"
+#line 9775 "CParse/parser.y"
                                                             {
 	     SwigType *t = NewStringEmpty();
 
@@ -14800,11 +14802,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     }
 	     (yyval.decl).type = t;
 	     }
-#line 14804 "CParse/parser.c"
+#line 14806 "CParse/parser.c"
     break;
 
   case 383: /* declarator: pointer idcolon DSTAR ELLIPSIS notso_direct_declarator  */
-#line 9785 "CParse/parser.y"
+#line 9787 "CParse/parser.y"
                                                                     {
 	     SwigType *t = NewStringEmpty();
 	     (yyval.decl) = (yyvsp[0].decl);
@@ -14818,11 +14820,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     (yyval.decl).type = (yyvsp[-4].type);
 	     Delete(t);
 	   }
-#line 14822 "CParse/parser.c"
+#line 14824 "CParse/parser.c"
     break;
 
   case 384: /* declarator: pointer idcolon DSTAR AND ELLIPSIS notso_direct_declarator  */
-#line 9798 "CParse/parser.y"
+#line 9800 "CParse/parser.y"
                                                                         {
 	     (yyval.decl) = (yyvsp[0].decl);
 	     SwigType_add_memberpointer((yyvsp[-5].type),(yyvsp[-4].str));
@@ -14834,11 +14836,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     }
 	     (yyval.decl).type = (yyvsp[-5].type);
 	   }
-#line 14838 "CParse/parser.c"
+#line 14840 "CParse/parser.c"
     break;
 
   case 385: /* declarator: pointer idcolon DSTAR LAND ELLIPSIS notso_direct_declarator  */
-#line 9809 "CParse/parser.y"
+#line 9811 "CParse/parser.y"
                                                                          {
 	     (yyval.decl) = (yyvsp[0].decl);
 	     SwigType_add_memberpointer((yyvsp[-5].type),(yyvsp[-4].str));
@@ -14850,11 +14852,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     }
 	     (yyval.decl).type = (yyvsp[-5].type);
 	   }
-#line 14854 "CParse/parser.c"
+#line 14856 "CParse/parser.c"
     break;
 
   case 386: /* declarator: idcolon DSTAR AND ELLIPSIS notso_direct_declarator  */
-#line 9820 "CParse/parser.y"
+#line 9822 "CParse/parser.y"
                                                                 {
 	     SwigType *t = NewStringEmpty();
 	     (yyval.decl) = (yyvsp[0].decl);
@@ -14867,11 +14869,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     } 
 	     (yyval.decl).type = t;
 	   }
-#line 14871 "CParse/parser.c"
+#line 14873 "CParse/parser.c"
     break;
 
   case 387: /* declarator: idcolon DSTAR LAND ELLIPSIS notso_direct_declarator  */
-#line 9832 "CParse/parser.y"
+#line 9834 "CParse/parser.y"
                                                                  {
 	     SwigType *t = NewStringEmpty();
 	     (yyval.decl) = (yyvsp[0].decl);
@@ -14884,39 +14886,39 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     } 
 	     (yyval.decl).type = t;
 	   }
-#line 14888 "CParse/parser.c"
+#line 14890 "CParse/parser.c"
     break;
 
   case 388: /* notso_direct_declarator: idcolon  */
-#line 9846 "CParse/parser.y"
+#line 9848 "CParse/parser.y"
                                   {
                 /* Note: This is non-standard C.  Template declarator is allowed to follow an identifier */
 		 (yyval.decl) = default_decl;
                  (yyval.decl).id = Char((yyvsp[0].str));
                   }
-#line 14898 "CParse/parser.c"
+#line 14900 "CParse/parser.c"
     break;
 
   case 389: /* notso_direct_declarator: NOT idcolon  */
-#line 9851 "CParse/parser.y"
+#line 9853 "CParse/parser.y"
                                 {
 		  (yyval.decl) = default_decl;
                   (yyval.decl).id = Char(NewStringf("~%s",(yyvsp[0].str)));
                   }
-#line 14907 "CParse/parser.c"
+#line 14909 "CParse/parser.c"
     break;
 
   case 390: /* notso_direct_declarator: LPAREN idcolon RPAREN  */
-#line 9857 "CParse/parser.y"
+#line 9859 "CParse/parser.y"
                                          {
 		  (yyval.decl) = default_decl;
                   (yyval.decl).id = Char((yyvsp[-1].str));
                   }
-#line 14916 "CParse/parser.c"
+#line 14918 "CParse/parser.c"
     break;
 
   case 391: /* notso_direct_declarator: LPAREN pointer notso_direct_declarator RPAREN  */
-#line 9869 "CParse/parser.y"
+#line 9871 "CParse/parser.y"
                                                                       {
 		    (yyval.decl) = (yyvsp[-1].decl);
 		    if ((yyval.decl).type) {
@@ -14925,84 +14927,84 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = (yyvsp[-2].type);
                   }
-#line 14929 "CParse/parser.c"
+#line 14931 "CParse/parser.c"
     break;
 
   case 392: /* notso_direct_declarator: LPAREN pointer notso_direct_declarator type_qualifier RPAREN  */
-#line 9880 "CParse/parser.y"
+#line 9882 "CParse/parser.y"
                                                                                      {
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), (yyvsp[-3].type));
                   }
-#line 14938 "CParse/parser.c"
+#line 14940 "CParse/parser.c"
     break;
 
   case 393: /* notso_direct_declarator: LPAREN idcolon DSTAR direct_declarator type_qualifier RPAREN  */
-#line 9884 "CParse/parser.y"
+#line 9886 "CParse/parser.y"
                                                                                      {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    SwigType_add_memberpointer(t, (yyvsp[-4].str));
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), t);
                   }
-#line 14949 "CParse/parser.c"
+#line 14951 "CParse/parser.c"
     break;
 
   case 394: /* notso_direct_declarator: LPAREN AND notso_direct_declarator RPAREN  */
-#line 9890 "CParse/parser.y"
+#line 9892 "CParse/parser.y"
                                                                   {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-1].decl);
 		    SwigType_add_reference(t);
 		    swig4ada_declares(&(yyval.decl).type, t);
                   }
-#line 14960 "CParse/parser.c"
+#line 14962 "CParse/parser.c"
     break;
 
   case 395: /* notso_direct_declarator: LPAREN AND notso_direct_declarator type_qualifier RPAREN  */
-#line 9896 "CParse/parser.y"
+#line 9898 "CParse/parser.y"
                                                                                  {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    SwigType_add_reference(t);
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), t);
                   }
-#line 14971 "CParse/parser.c"
+#line 14973 "CParse/parser.c"
     break;
 
   case 396: /* notso_direct_declarator: LPAREN LAND notso_direct_declarator RPAREN  */
-#line 9902 "CParse/parser.y"
+#line 9904 "CParse/parser.y"
                                                                    {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-1].decl);
 		    SwigType_add_rvalue_reference(t);
 		    swig4ada_declares(&(yyval.decl).type, t);
                   }
-#line 14982 "CParse/parser.c"
+#line 14984 "CParse/parser.c"
     break;
 
   case 397: /* notso_direct_declarator: LPAREN pointer AND notso_direct_declarator type_qualifier RPAREN  */
-#line 9908 "CParse/parser.y"
+#line 9910 "CParse/parser.y"
                                                                                          {     /* swig4ada: 'int (*const& get () const) (int);'. */
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    SwigType_add_reference((yyvsp[-4].type));
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), (yyvsp[-4].type));
                   }
-#line 14992 "CParse/parser.c"
+#line 14994 "CParse/parser.c"
     break;
 
   case 398: /* notso_direct_declarator: LPAREN pointer AND notso_direct_declarator RPAREN  */
-#line 9913 "CParse/parser.y"
+#line 9915 "CParse/parser.y"
                                                                           {
 		    (yyval.decl) = (yyvsp[-1].decl);
 		    SwigType_add_reference((yyvsp[-3].type));
 		    swig4ada_declares(&(yyval.decl).type, (yyvsp[-3].type));
                   }
-#line 15002 "CParse/parser.c"
+#line 15004 "CParse/parser.c"
     break;
 
   case 399: /* notso_direct_declarator: LPAREN idcolon DSTAR declarator RPAREN  */
-#line 9918 "CParse/parser.y"
+#line 9920 "CParse/parser.y"
                                                                {     /* swig4ada: 'declarator', for 'int * (C::**f)'. */
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15014,11 +15016,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		    }
-#line 15018 "CParse/parser.c"
+#line 15020 "CParse/parser.c"
     break;
 
   case 400: /* notso_direct_declarator: LPAREN idcolon DSTAR type_qualifier declarator RPAREN  */
-#line 9930 "CParse/parser.y"
+#line 9932 "CParse/parser.y"
                                                                               {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15030,11 +15032,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		    }
-#line 15034 "CParse/parser.c"
+#line 15036 "CParse/parser.c"
     break;
 
   case 401: /* notso_direct_declarator: LPAREN idcolon DSTAR abstract_declarator RPAREN  */
-#line 9941 "CParse/parser.y"
+#line 9943 "CParse/parser.y"
                                                                         {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15045,11 +15047,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		    }
-#line 15049 "CParse/parser.c"
+#line 15051 "CParse/parser.c"
     break;
 
   case 402: /* notso_direct_declarator: LPAREN idcolon DSTAR type_qualifier abstract_declarator RPAREN  */
-#line 9951 "CParse/parser.y"
+#line 9953 "CParse/parser.y"
                                                                                        {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15061,11 +15063,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		    }
-#line 15065 "CParse/parser.c"
+#line 15067 "CParse/parser.c"
     break;
 
   case 403: /* notso_direct_declarator: notso_direct_declarator LBRACKET RBRACKET  */
-#line 9962 "CParse/parser.y"
+#line 9964 "CParse/parser.y"
                                                                   { 
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-2].decl);
@@ -15077,11 +15079,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
                   }
-#line 15081 "CParse/parser.c"
+#line 15083 "CParse/parser.c"
     break;
 
   case 404: /* notso_direct_declarator: notso_direct_declarator LBRACKET expr RBRACKET  */
-#line 9973 "CParse/parser.y"
+#line 9975 "CParse/parser.y"
                                                                        { 
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-3].decl);
@@ -15093,11 +15095,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
                   }
-#line 15097 "CParse/parser.c"
+#line 15099 "CParse/parser.c"
     break;
 
   case 405: /* notso_direct_declarator: notso_direct_declarator LPAREN parms RPAREN  */
-#line 9984 "CParse/parser.y"
+#line 9986 "CParse/parser.y"
                                                                     {
 		    SwigType *t;
                     (yyval.decl) = (yyvsp[-3].decl);
@@ -15115,30 +15117,30 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		      (yyval.decl).type = t;
 		    }
 		  }
-#line 15119 "CParse/parser.c"
+#line 15121 "CParse/parser.c"
     break;
 
   case 406: /* direct_declarator: idcolon  */
-#line 10003 "CParse/parser.y"
+#line 10005 "CParse/parser.y"
                             {
                 /* Note: This is non-standard C.  Template declarator is allowed to follow an identifier */
 		 (yyval.decl) = default_decl;
                  (yyval.decl).id = Char((yyvsp[0].str));
                   }
-#line 15129 "CParse/parser.c"
+#line 15131 "CParse/parser.c"
     break;
 
   case 407: /* direct_declarator: NOT idcolon  */
-#line 10009 "CParse/parser.y"
+#line 10011 "CParse/parser.y"
                                 {
 		  (yyval.decl) = default_decl;
                   (yyval.decl).id = Char(NewStringf("~%s",(yyvsp[0].str)));
                   }
-#line 15138 "CParse/parser.c"
+#line 15140 "CParse/parser.c"
     break;
 
   case 408: /* direct_declarator: LPAREN pointer direct_declarator RPAREN  */
-#line 10022 "CParse/parser.y"
+#line 10024 "CParse/parser.y"
                                                                 {
 		    (yyval.decl) = (yyvsp[-1].decl);
 		    if ((yyval.decl).type) {
@@ -15147,84 +15149,84 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = (yyvsp[-2].type);
                   }
-#line 15151 "CParse/parser.c"
+#line 15153 "CParse/parser.c"
     break;
 
   case 409: /* direct_declarator: LPAREN pointer direct_declarator type_qualifier RPAREN  */
-#line 10034 "CParse/parser.y"
+#line 10036 "CParse/parser.y"
                                                                                {
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), (yyvsp[-3].type));
                   }
-#line 15160 "CParse/parser.c"
+#line 15162 "CParse/parser.c"
     break;
 
   case 410: /* direct_declarator: LPAREN idcolon DSTAR direct_declarator type_qualifier RPAREN  */
-#line 10039 "CParse/parser.y"
+#line 10041 "CParse/parser.y"
                                                                                      {
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    SwigType_add_memberpointer(t, (yyvsp[-4].str));
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), t);
                   }
-#line 15171 "CParse/parser.c"
+#line 15173 "CParse/parser.c"
     break;
 
   case 411: /* direct_declarator: LPAREN AND direct_declarator RPAREN  */
-#line 10045 "CParse/parser.y"
+#line 10047 "CParse/parser.y"
                                                             {     /* swig4ada: a function in the brackets returns the reference ('int (&f ()) [3];'). */
 		    SwigType *t = NewStringEmpty();
                     (yyval.decl) = (yyvsp[-1].decl);
 		    SwigType_add_reference(t);
 		    swig4ada_declares(&(yyval.decl).type, t);
                   }
-#line 15182 "CParse/parser.c"
+#line 15184 "CParse/parser.c"
     break;
 
   case 412: /* direct_declarator: LPAREN pointer AND direct_declarator type_qualifier RPAREN  */
-#line 10051 "CParse/parser.y"
+#line 10053 "CParse/parser.y"
                                                                                    {     /* swig4ada: 'int (*const& get () const) (int);'. */
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    SwigType_add_reference((yyvsp[-4].type));
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), (yyvsp[-4].type));
                   }
-#line 15192 "CParse/parser.c"
+#line 15194 "CParse/parser.c"
     break;
 
   case 413: /* direct_declarator: LPAREN pointer AND direct_declarator RPAREN  */
-#line 10056 "CParse/parser.y"
+#line 10058 "CParse/parser.y"
                                                                     {     /* swig4ada: 'int (*&r) (int)'. */
 		    (yyval.decl) = (yyvsp[-1].decl);
 		    SwigType_add_reference((yyvsp[-3].type));
 		    swig4ada_declares(&(yyval.decl).type, (yyvsp[-3].type));
                   }
-#line 15202 "CParse/parser.c"
+#line 15204 "CParse/parser.c"
     break;
 
   case 414: /* direct_declarator: LPAREN AND direct_declarator type_qualifier RPAREN  */
-#line 10061 "CParse/parser.y"
+#line 10063 "CParse/parser.y"
                                                                            {     /* swig4ada: 'int (&f () const) [3];'. */
 		    SwigType *t = NewStringEmpty();
 		    (yyval.decl) = (yyvsp[-2].decl);
 		    SwigType_add_reference(t);
 		    swig4ada_qualified_function_returns(&(yyval.decl).type, (yyvsp[-1].str), t);
                   }
-#line 15213 "CParse/parser.c"
+#line 15215 "CParse/parser.c"
     break;
 
   case 415: /* direct_declarator: LPAREN LAND direct_declarator RPAREN  */
-#line 10067 "CParse/parser.y"
+#line 10069 "CParse/parser.y"
                                                              {     /* swig4ada: a function in the brackets returns the reference ('int (&f ()) [3];'). */
 		    SwigType *t = NewStringEmpty();
                     (yyval.decl) = (yyvsp[-1].decl);
 		    SwigType_add_rvalue_reference(t);
 		    swig4ada_declares(&(yyval.decl).type, t);
                   }
-#line 15224 "CParse/parser.c"
+#line 15226 "CParse/parser.c"
     break;
 
   case 416: /* direct_declarator: LPAREN idcolon DSTAR declarator RPAREN  */
-#line 10073 "CParse/parser.y"
+#line 10075 "CParse/parser.y"
                                                            {
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15236,11 +15238,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		  }
-#line 15240 "CParse/parser.c"
+#line 15242 "CParse/parser.c"
     break;
 
   case 417: /* direct_declarator: LPAREN idcolon DSTAR type_qualifier declarator RPAREN  */
-#line 10084 "CParse/parser.y"
+#line 10086 "CParse/parser.y"
                                                                           {
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15253,11 +15255,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		  }
-#line 15257 "CParse/parser.c"
+#line 15259 "CParse/parser.c"
     break;
 
   case 418: /* direct_declarator: LPAREN idcolon DSTAR abstract_declarator RPAREN  */
-#line 10096 "CParse/parser.y"
+#line 10098 "CParse/parser.y"
                                                                     {
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15269,11 +15271,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		  }
-#line 15273 "CParse/parser.c"
+#line 15275 "CParse/parser.c"
     break;
 
   case 419: /* direct_declarator: LPAREN idcolon DSTAR type_qualifier abstract_declarator RPAREN  */
-#line 10107 "CParse/parser.y"
+#line 10109 "CParse/parser.y"
                                                                                    {
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-1].decl);
@@ -15286,11 +15288,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
 		  }
-#line 15290 "CParse/parser.c"
+#line 15292 "CParse/parser.c"
     break;
 
   case 420: /* direct_declarator: direct_declarator LBRACKET RBRACKET  */
-#line 10119 "CParse/parser.y"
+#line 10121 "CParse/parser.y"
                                                             { 
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-2].decl);
@@ -15302,11 +15304,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
                   }
-#line 15306 "CParse/parser.c"
+#line 15308 "CParse/parser.c"
     break;
 
   case 421: /* direct_declarator: direct_declarator LBRACKET expr RBRACKET  */
-#line 10130 "CParse/parser.y"
+#line 10132 "CParse/parser.y"
                                                                  { 
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-3].decl);
@@ -15318,11 +15320,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
                   }
-#line 15322 "CParse/parser.c"
+#line 15324 "CParse/parser.c"
     break;
 
   case 422: /* direct_declarator: direct_declarator LPAREN parms RPAREN  */
-#line 10141 "CParse/parser.y"
+#line 10143 "CParse/parser.y"
                                                               {
 		    SwigType *t;
                     (yyval.decl) = (yyvsp[-3].decl);
@@ -15340,11 +15342,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		      (yyval.decl).type = t;
 		    }
 		  }
-#line 15344 "CParse/parser.c"
+#line 15346 "CParse/parser.c"
     break;
 
   case 423: /* direct_declarator: OPERATOR ID LPAREN parms RPAREN  */
-#line 10163 "CParse/parser.y"
+#line 10165 "CParse/parser.y"
                                                    {
 		    (yyval.decl) = default_decl;
 		    SwigType *t;
@@ -15356,54 +15358,54 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    (yyval.decl).have_parms = 1;
 		    (yyval.decl).type = t;
 		  }
-#line 15360 "CParse/parser.c"
+#line 15362 "CParse/parser.c"
     break;
 
   case 424: /* abstract_declarator: pointer variadic_opt  */
-#line 10176 "CParse/parser.y"
+#line 10178 "CParse/parser.y"
                                            {
 		    (yyval.decl) = default_decl;
 		    (yyval.decl).type = (yyvsp[-1].type);
 		    if ((yyvsp[0].intvalue)) SwigType_add_variadic((yyval.decl).type);
                   }
-#line 15370 "CParse/parser.c"
+#line 15372 "CParse/parser.c"
     break;
 
   case 425: /* abstract_declarator: pointer direct_abstract_declarator  */
-#line 10181 "CParse/parser.y"
+#line 10183 "CParse/parser.y"
                                                        { 
                      (yyval.decl) = (yyvsp[0].decl);
                      SwigType_push((yyvsp[-1].type),(yyvsp[0].decl).type);
 		     (yyval.decl).type = (yyvsp[-1].type);
 		     Delete((yyvsp[0].decl).type);
                   }
-#line 15381 "CParse/parser.c"
+#line 15383 "CParse/parser.c"
     break;
 
   case 426: /* abstract_declarator: pointer AND variadic_opt  */
-#line 10187 "CParse/parser.y"
+#line 10189 "CParse/parser.y"
                                              {
 		    (yyval.decl) = default_decl;
 		    (yyval.decl).type = (yyvsp[-2].type);
 		    SwigType_add_reference((yyval.decl).type);
 		    if ((yyvsp[0].intvalue)) SwigType_add_variadic((yyval.decl).type);
 		  }
-#line 15392 "CParse/parser.c"
+#line 15394 "CParse/parser.c"
     break;
 
   case 427: /* abstract_declarator: pointer LAND variadic_opt  */
-#line 10193 "CParse/parser.y"
+#line 10195 "CParse/parser.y"
                                               {
 		    (yyval.decl) = default_decl;
 		    (yyval.decl).type = (yyvsp[-2].type);
 		    SwigType_add_rvalue_reference((yyval.decl).type);
 		    if ((yyvsp[0].intvalue)) SwigType_add_variadic((yyval.decl).type);
 		  }
-#line 15403 "CParse/parser.c"
+#line 15405 "CParse/parser.c"
     break;
 
   case 428: /* abstract_declarator: pointer AND direct_abstract_declarator  */
-#line 10199 "CParse/parser.y"
+#line 10201 "CParse/parser.y"
                                                            {
 		    (yyval.decl) = (yyvsp[0].decl);
 		    SwigType_add_reference((yyvsp[-2].type));
@@ -15413,11 +15415,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = (yyvsp[-2].type);
                   }
-#line 15417 "CParse/parser.c"
+#line 15419 "CParse/parser.c"
     break;
 
   case 429: /* abstract_declarator: pointer LAND direct_abstract_declarator  */
-#line 10208 "CParse/parser.y"
+#line 10210 "CParse/parser.y"
                                                             {
 		    (yyval.decl) = (yyvsp[0].decl);
 		    SwigType_add_rvalue_reference((yyvsp[-2].type));
@@ -15427,11 +15429,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = (yyvsp[-2].type);
                   }
-#line 15431 "CParse/parser.c"
+#line 15433 "CParse/parser.c"
     break;
 
   case 431: /* abstract_declarator: AND direct_abstract_declarator  */
-#line 10218 "CParse/parser.y"
+#line 10220 "CParse/parser.y"
                                                    {
 		    (yyval.decl) = (yyvsp[0].decl);
 		    (yyval.decl).type = NewStringEmpty();
@@ -15441,11 +15443,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		      Delete((yyvsp[0].decl).type);
 		    }
                   }
-#line 15445 "CParse/parser.c"
+#line 15447 "CParse/parser.c"
     break;
 
   case 432: /* abstract_declarator: LAND direct_abstract_declarator  */
-#line 10227 "CParse/parser.y"
+#line 10229 "CParse/parser.y"
                                                     {
 		    (yyval.decl) = (yyvsp[0].decl);
 		    (yyval.decl).type = NewStringEmpty();
@@ -15455,54 +15457,54 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		      Delete((yyvsp[0].decl).type);
 		    }
                   }
-#line 15459 "CParse/parser.c"
+#line 15461 "CParse/parser.c"
     break;
 
   case 433: /* abstract_declarator: AND variadic_opt  */
-#line 10236 "CParse/parser.y"
+#line 10238 "CParse/parser.y"
                                      {
 		    (yyval.decl) = default_decl;
                     (yyval.decl).type = NewStringEmpty();
 		    SwigType_add_reference((yyval.decl).type);
 		    if ((yyvsp[0].intvalue)) SwigType_add_variadic((yyval.decl).type);
                   }
-#line 15470 "CParse/parser.c"
+#line 15472 "CParse/parser.c"
     break;
 
   case 434: /* abstract_declarator: LAND variadic_opt  */
-#line 10242 "CParse/parser.y"
+#line 10244 "CParse/parser.y"
                                       {
 		    (yyval.decl) = default_decl;
                     (yyval.decl).type = NewStringEmpty();
 		    SwigType_add_rvalue_reference((yyval.decl).type);
 		    if ((yyvsp[0].intvalue)) SwigType_add_variadic((yyval.decl).type);
                   }
-#line 15481 "CParse/parser.c"
+#line 15483 "CParse/parser.c"
     break;
 
   case 435: /* abstract_declarator: idcolon DSTAR  */
-#line 10248 "CParse/parser.y"
+#line 10250 "CParse/parser.y"
                                   { 
 		    (yyval.decl) = default_decl;
 		    (yyval.decl).type = NewStringEmpty();
                     SwigType_add_memberpointer((yyval.decl).type,(yyvsp[-1].str));
       	          }
-#line 15491 "CParse/parser.c"
+#line 15493 "CParse/parser.c"
     break;
 
   case 436: /* abstract_declarator: idcolon DSTAR type_qualifier  */
-#line 10253 "CParse/parser.y"
+#line 10255 "CParse/parser.y"
                                                  {
 		    (yyval.decl) = default_decl;
 		    (yyval.decl).type = NewStringEmpty();
 		    SwigType_add_memberpointer((yyval.decl).type, (yyvsp[-2].str));
 		    SwigType_push((yyval.decl).type, (yyvsp[0].str));
 		  }
-#line 15502 "CParse/parser.c"
+#line 15504 "CParse/parser.c"
     break;
 
   case 437: /* abstract_declarator: pointer idcolon DSTAR  */
-#line 10259 "CParse/parser.y"
+#line 10261 "CParse/parser.y"
                                           { 
 		    (yyval.decl) = default_decl;
 		    SwigType *t = NewStringEmpty();
@@ -15511,11 +15513,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    SwigType_push((yyval.decl).type,t);
 		    Delete(t);
                   }
-#line 15515 "CParse/parser.c"
+#line 15517 "CParse/parser.c"
     break;
 
   case 438: /* abstract_declarator: pointer idcolon DSTAR direct_abstract_declarator  */
-#line 10267 "CParse/parser.y"
+#line 10269 "CParse/parser.y"
                                                                      { 
 		    (yyval.decl) = (yyvsp[0].decl);
 		    SwigType_add_memberpointer((yyvsp[-3].type),(yyvsp[-2].str));
@@ -15525,11 +15527,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = (yyvsp[-3].type);
                   }
-#line 15529 "CParse/parser.c"
+#line 15531 "CParse/parser.c"
     break;
 
   case 439: /* direct_abstract_declarator: direct_abstract_declarator LBRACKET RBRACKET  */
-#line 10278 "CParse/parser.y"
+#line 10280 "CParse/parser.y"
                                                                               { 
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-2].decl);
@@ -15541,11 +15543,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
                   }
-#line 15545 "CParse/parser.c"
+#line 15547 "CParse/parser.c"
     break;
 
   case 440: /* direct_abstract_declarator: direct_abstract_declarator LBRACKET expr RBRACKET  */
-#line 10289 "CParse/parser.y"
+#line 10291 "CParse/parser.y"
                                                                           { 
 		    SwigType *t;
 		    (yyval.decl) = (yyvsp[-3].decl);
@@ -15557,39 +15559,39 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    }
 		    (yyval.decl).type = t;
                   }
-#line 15561 "CParse/parser.c"
+#line 15563 "CParse/parser.c"
     break;
 
   case 441: /* direct_abstract_declarator: LBRACKET RBRACKET  */
-#line 10300 "CParse/parser.y"
+#line 10302 "CParse/parser.y"
                                       { 
 		    (yyval.decl) = default_decl;
 		    (yyval.decl).type = NewStringEmpty();
 		    SwigType_add_array((yyval.decl).type,"");
                   }
-#line 15571 "CParse/parser.c"
+#line 15573 "CParse/parser.c"
     break;
 
   case 442: /* direct_abstract_declarator: LBRACKET expr RBRACKET  */
-#line 10305 "CParse/parser.y"
+#line 10307 "CParse/parser.y"
                                            { 
 		    (yyval.decl) = default_decl;
 		    (yyval.decl).type = NewStringEmpty();
 		    SwigType_add_array((yyval.decl).type,(yyvsp[-1].dtype).val);
 		  }
-#line 15581 "CParse/parser.c"
+#line 15583 "CParse/parser.c"
     break;
 
   case 443: /* direct_abstract_declarator: LPAREN abstract_declarator RPAREN  */
-#line 10310 "CParse/parser.y"
+#line 10312 "CParse/parser.y"
                                                       {
                     (yyval.decl) = (yyvsp[-1].decl);
 		  }
-#line 15589 "CParse/parser.c"
+#line 15591 "CParse/parser.c"
     break;
 
   case 444: /* direct_abstract_declarator: direct_abstract_declarator LPAREN parms RPAREN  */
-#line 10313 "CParse/parser.y"
+#line 10315 "CParse/parser.y"
                                                                        {
 		    SwigType *t;
                     (yyval.decl) = (yyvsp[-3].decl);
@@ -15619,11 +15621,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		      (yyval.decl).have_parms = 1;
 		    }
 		  }
-#line 15623 "CParse/parser.c"
+#line 15625 "CParse/parser.c"
     break;
 
   case 445: /* direct_abstract_declarator: direct_abstract_declarator LPAREN parms RPAREN qualifiers_of_a_type  */
-#line 10342 "CParse/parser.y"
+#line 10344 "CParse/parser.y"
                                                                                             {
 		    SwigType *t;
                     (yyval.decl) = (yyvsp[-4].decl);
@@ -15642,11 +15644,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		      (yyval.decl).have_parms = 1;
 		    }
 		  }
-#line 15646 "CParse/parser.c"
+#line 15648 "CParse/parser.c"
     break;
 
   case 446: /* direct_abstract_declarator: LPAREN parms RPAREN  */
-#line 10360 "CParse/parser.y"
+#line 10362 "CParse/parser.y"
                                         {
 		    (yyval.decl) = default_decl;
                     (yyval.decl).type = NewStringEmpty();
@@ -15654,11 +15656,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    (yyval.decl).parms = (yyvsp[-1].pl);
 		    (yyval.decl).have_parms = 1;
                   }
-#line 15658 "CParse/parser.c"
+#line 15660 "CParse/parser.c"
     break;
 
   case 447: /* direct_abstract_declarator: LPAREN parms RPAREN qualifiers_of_a_type  */
-#line 10367 "CParse/parser.y"
+#line 10369 "CParse/parser.y"
                                                              {
 		    /* swig4ada: the type of a member function, 'int (int) const'. */
 		    (yyval.decl) = default_decl;
@@ -15669,170 +15671,170 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    (yyval.decl).parms = (yyvsp[-2].pl);
 		    (yyval.decl).have_parms = 1;
                   }
-#line 15673 "CParse/parser.c"
+#line 15675 "CParse/parser.c"
     break;
 
   case 448: /* pointer: pointer STAR type_qualifier  */
-#line 10380 "CParse/parser.y"
+#line 10382 "CParse/parser.y"
                                              {
 	     (yyval.type) = (yyvsp[-2].type);
              SwigType_add_pointer((yyval.type));
 	     SwigType_push((yyval.type),(yyvsp[0].str));
            }
-#line 15683 "CParse/parser.c"
+#line 15685 "CParse/parser.c"
     break;
 
   case 449: /* pointer: pointer STAR  */
-#line 10385 "CParse/parser.y"
+#line 10387 "CParse/parser.y"
                               {
 	     (yyval.type) = (yyvsp[-1].type);
 	     SwigType_add_pointer((yyval.type));
 	   }
-#line 15692 "CParse/parser.c"
+#line 15694 "CParse/parser.c"
     break;
 
   case 450: /* pointer: STAR type_qualifier  */
-#line 10389 "CParse/parser.y"
+#line 10391 "CParse/parser.y"
                                  {
 	     (yyval.type) = NewStringEmpty();
 	     SwigType_add_pointer((yyval.type));
 	     SwigType_push((yyval.type),(yyvsp[0].str));
            }
-#line 15702 "CParse/parser.c"
+#line 15704 "CParse/parser.c"
     break;
 
   case 451: /* pointer: STAR  */
-#line 10394 "CParse/parser.y"
+#line 10396 "CParse/parser.y"
                   {
 	     (yyval.type) = NewStringEmpty();
 	     SwigType_add_pointer((yyval.type));
            }
-#line 15711 "CParse/parser.c"
+#line 15713 "CParse/parser.c"
     break;
 
   case 452: /* further_member_pointer: idcolon DSTAR member_pointer_tail  */
-#line 10404 "CParse/parser.y"
+#line 10406 "CParse/parser.y"
                                                            {
 	     (yyval.type) = NewStringEmpty();
 	     SwigType_add_memberpointer((yyval.type),(yyvsp[-2].str));
 	     SwigType_push((yyval.type),(yyvsp[0].type));
 	     Delete((yyvsp[0].type));
            }
-#line 15722 "CParse/parser.c"
+#line 15724 "CParse/parser.c"
     break;
 
   case 453: /* further_member_pointer: pointer idcolon DSTAR member_pointer_tail  */
-#line 10410 "CParse/parser.y"
+#line 10412 "CParse/parser.y"
                                                        {
 	     (yyval.type) = (yyvsp[-3].type);
 	     SwigType_add_memberpointer((yyval.type),(yyvsp[-2].str));
 	     SwigType_push((yyval.type),(yyvsp[0].type));
 	     Delete((yyvsp[0].type));
            }
-#line 15733 "CParse/parser.c"
+#line 15735 "CParse/parser.c"
     break;
 
   case 455: /* member_pointer_tail: pointer AND  */
-#line 10419 "CParse/parser.y"
+#line 10421 "CParse/parser.y"
                          {
 	     (yyval.type) = (yyvsp[-1].type);
 	     SwigType_add_reference((yyval.type));
            }
-#line 15742 "CParse/parser.c"
+#line 15744 "CParse/parser.c"
     break;
 
   case 456: /* member_pointer_tail: pointer LAND  */
-#line 10423 "CParse/parser.y"
+#line 10425 "CParse/parser.y"
                           {
 	     (yyval.type) = (yyvsp[-1].type);
 	     SwigType_add_rvalue_reference((yyval.type));
            }
-#line 15751 "CParse/parser.c"
+#line 15753 "CParse/parser.c"
     break;
 
   case 457: /* member_pointer_tail: type_qualifier AND  */
-#line 10427 "CParse/parser.y"
+#line 10429 "CParse/parser.y"
                                 {
 	     (yyval.type) = (yyvsp[-1].str);
 	     SwigType_add_reference((yyval.type));
            }
-#line 15760 "CParse/parser.c"
+#line 15762 "CParse/parser.c"
     break;
 
   case 458: /* member_pointer_tail: type_qualifier LAND  */
-#line 10431 "CParse/parser.y"
+#line 10433 "CParse/parser.y"
                                  {     /* 'int C::* const &&' */
 	     (yyval.type) = (yyvsp[-1].str);
 	     SwigType_add_rvalue_reference((yyval.type));
            }
-#line 15769 "CParse/parser.c"
+#line 15771 "CParse/parser.c"
     break;
 
   case 459: /* member_pointer_tail: type_qualifier pointer  */
-#line 10435 "CParse/parser.y"
+#line 10437 "CParse/parser.y"
                                     {
 	     (yyval.type) = (yyvsp[-1].str);
 	     SwigType_push((yyval.type),(yyvsp[0].type));
 	     Delete((yyvsp[0].type));
            }
-#line 15779 "CParse/parser.c"
+#line 15781 "CParse/parser.c"
     break;
 
   case 460: /* member_pointer_tail: type_qualifier pointer AND  */
-#line 10440 "CParse/parser.y"
+#line 10442 "CParse/parser.y"
                                         {
 	     (yyval.type) = (yyvsp[-2].str);
 	     SwigType_push((yyval.type),(yyvsp[-1].type));
 	     SwigType_add_reference((yyval.type));
 	     Delete((yyvsp[-1].type));
            }
-#line 15790 "CParse/parser.c"
+#line 15792 "CParse/parser.c"
     break;
 
   case 462: /* unnamed_declarator: direct_abstract_declarator ELLIPSIS  */
-#line 10449 "CParse/parser.y"
+#line 10451 "CParse/parser.y"
                                                  {     /* A pack of the types of functions, 'T (int)...'. */
 	     (yyval.decl) = (yyvsp[-1].decl);
 	     SwigType_add_variadic((yyval.decl).type);
            }
-#line 15799 "CParse/parser.c"
+#line 15801 "CParse/parser.c"
     break;
 
   case 463: /* unnamed_declarator: idcolon DSTAR AND  */
-#line 10453 "CParse/parser.y"
+#line 10455 "CParse/parser.y"
                                {     /* 'int C::*&' */
 	     (yyval.decl) = default_decl;
 	     (yyval.decl).type = NewStringEmpty();
 	     SwigType_add_memberpointer((yyval.decl).type,(yyvsp[-2].str));
 	     SwigType_add_reference((yyval.decl).type);
            }
-#line 15810 "CParse/parser.c"
+#line 15812 "CParse/parser.c"
     break;
 
   case 464: /* unnamed_declarator: idcolon DSTAR LAND  */
-#line 10459 "CParse/parser.y"
+#line 10461 "CParse/parser.y"
                                 {     /* 'int C::*&&' */
 	     (yyval.decl) = default_decl;
 	     (yyval.decl).type = NewStringEmpty();
 	     SwigType_add_memberpointer((yyval.decl).type,(yyvsp[-2].str));
 	     SwigType_add_rvalue_reference((yyval.decl).type);
            }
-#line 15821 "CParse/parser.c"
+#line 15823 "CParse/parser.c"
     break;
 
   case 465: /* unnamed_declarator: pointer idcolon DSTAR AND  */
-#line 10465 "CParse/parser.y"
+#line 10467 "CParse/parser.y"
                                        {
 	     (yyval.decl) = default_decl;
 	     (yyval.decl).type = (yyvsp[-3].type);
 	     SwigType_add_memberpointer((yyval.decl).type,(yyvsp[-2].str));
 	     SwigType_add_reference((yyval.decl).type);
            }
-#line 15832 "CParse/parser.c"
+#line 15834 "CParse/parser.c"
     break;
 
   case 466: /* unnamed_declarator: idcolon DSTAR direct_abstract_declarator  */
-#line 10471 "CParse/parser.y"
+#line 10473 "CParse/parser.y"
                                                       {     /* 'int C::* [3]' */
 	     (yyval.decl) = (yyvsp[0].decl);
 	     SwigType *t = NewStringEmpty();
@@ -15841,11 +15843,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     Delete((yyval.decl).type);
 	     (yyval.decl).type = t;
            }
-#line 15845 "CParse/parser.c"
+#line 15847 "CParse/parser.c"
     break;
 
   case 467: /* unnamed_declarator: idcolon DSTAR type_qualifier direct_abstract_declarator  */
-#line 10479 "CParse/parser.y"
+#line 10481 "CParse/parser.y"
                                                                      {
 	     (yyval.decl) = (yyvsp[0].decl);
 	     SwigType *t = NewStringEmpty();
@@ -15855,171 +15857,171 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 	     Delete((yyval.decl).type);
 	     (yyval.decl).type = t;
            }
-#line 15859 "CParse/parser.c"
+#line 15861 "CParse/parser.c"
     break;
 
   case 468: /* unnamed_declarator: further_member_pointer  */
-#line 10488 "CParse/parser.y"
+#line 10490 "CParse/parser.y"
                                     {
 	     (yyval.decl) = default_decl;
 	     (yyval.decl).type = (yyvsp[0].type);
            }
-#line 15868 "CParse/parser.c"
+#line 15870 "CParse/parser.c"
     break;
 
   case 469: /* unnamed_declarator: further_member_pointer direct_abstract_declarator  */
-#line 10492 "CParse/parser.y"
+#line 10494 "CParse/parser.y"
                                                                {
 	     (yyval.decl) = (yyvsp[0].decl);
 	     SwigType_push((yyvsp[-1].type),(yyval.decl).type);
 	     Delete((yyval.decl).type);
 	     (yyval.decl).type = (yyvsp[-1].type);
            }
-#line 15879 "CParse/parser.c"
+#line 15881 "CParse/parser.c"
     break;
 
   case 471: /* qualifiers_of_a_type: noexcept_of_a_type  */
-#line 10504 "CParse/parser.y"
+#line 10506 "CParse/parser.y"
                                     {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).qualifier = NewStringEmpty();
 		  if ((yyvsp[0].intvalue)) swig4ada_add_noexcept((yyval.dtype).qualifier);
 	       }
-#line 15889 "CParse/parser.c"
+#line 15891 "CParse/parser.c"
     break;
 
   case 472: /* qualifiers_of_a_type: cv_ref_qualifier noexcept_of_a_type  */
-#line 10509 "CParse/parser.y"
+#line 10511 "CParse/parser.y"
                                                      {
 		  (yyval.dtype) = (yyvsp[-1].dtype);
 		  if ((yyvsp[0].intvalue)) swig4ada_add_noexcept((yyval.dtype).qualifier);
 	       }
-#line 15898 "CParse/parser.c"
+#line 15900 "CParse/parser.c"
     break;
 
   case 473: /* noexcept_of_a_type: NOEXCEPT  */
-#line 10515 "CParse/parser.y"
+#line 10517 "CParse/parser.y"
                                         { (yyval.intvalue) = 1; }
-#line 15904 "CParse/parser.c"
+#line 15906 "CParse/parser.c"
     break;
 
   case 474: /* noexcept_of_a_type: NOEXCEPT LPAREN expr RPAREN  */
-#line 10516 "CParse/parser.y"
+#line 10518 "CParse/parser.y"
                                              { (yyval.intvalue) = (yyvsp[-1].dtype).val && Equal((yyvsp[-1].dtype).val, "true"); }
-#line 15910 "CParse/parser.c"
+#line 15912 "CParse/parser.c"
     break;
 
   case 475: /* cv_ref_qualifier: type_qualifier  */
-#line 10520 "CParse/parser.y"
+#line 10522 "CParse/parser.y"
                                   {
 		  (yyval.dtype).qualifier = (yyvsp[0].str);
 	       }
-#line 15918 "CParse/parser.c"
+#line 15920 "CParse/parser.c"
     break;
 
   case 476: /* cv_ref_qualifier: type_qualifier ref_qualifier  */
-#line 10523 "CParse/parser.y"
+#line 10525 "CParse/parser.y"
                                               {
 		  (yyval.dtype).qualifier = (yyvsp[-1].str);
 		  (yyval.dtype).refqualifier = (yyvsp[0].str);
 		  SwigType_push((yyval.dtype).qualifier, (yyvsp[0].str));
 	       }
-#line 15928 "CParse/parser.c"
+#line 15930 "CParse/parser.c"
     break;
 
   case 477: /* cv_ref_qualifier: ref_qualifier  */
-#line 10528 "CParse/parser.y"
+#line 10530 "CParse/parser.y"
                                {
 		  (yyval.dtype).qualifier = NewStringEmpty();
 		  (yyval.dtype).refqualifier = (yyvsp[0].str);
 		  SwigType_push((yyval.dtype).qualifier, (yyvsp[0].str));
 	       }
-#line 15938 "CParse/parser.c"
+#line 15940 "CParse/parser.c"
     break;
 
   case 478: /* ref_qualifier: AND  */
-#line 10535 "CParse/parser.y"
+#line 10537 "CParse/parser.y"
                     {
 	          (yyval.str) = NewStringEmpty();
 	          SwigType_add_reference((yyval.str));
 	       }
-#line 15947 "CParse/parser.c"
+#line 15949 "CParse/parser.c"
     break;
 
   case 479: /* ref_qualifier: LAND  */
-#line 10539 "CParse/parser.y"
+#line 10541 "CParse/parser.y"
                       {
 	          (yyval.str) = NewStringEmpty();
 	          SwigType_add_rvalue_reference((yyval.str));
 	       }
-#line 15956 "CParse/parser.c"
+#line 15958 "CParse/parser.c"
     break;
 
   case 480: /* type_qualifier: type_qualifier_raw  */
-#line 10545 "CParse/parser.y"
+#line 10547 "CParse/parser.y"
                                     {
 	          (yyval.str) = NewStringEmpty();
 	          if ((yyvsp[0].id)) SwigType_add_qualifier((yyval.str),(yyvsp[0].id));
                }
-#line 15965 "CParse/parser.c"
+#line 15967 "CParse/parser.c"
     break;
 
   case 481: /* type_qualifier: type_qualifier type_qualifier_raw  */
-#line 10549 "CParse/parser.y"
+#line 10551 "CParse/parser.y"
                                                        {
 		  (yyval.str) = (yyvsp[-1].str);
 	          if ((yyvsp[0].id)) SwigType_add_qualifier((yyval.str),(yyvsp[0].id));
                }
-#line 15974 "CParse/parser.c"
+#line 15976 "CParse/parser.c"
     break;
 
   case 482: /* type_qualifier_raw: CONST_QUAL  */
-#line 10555 "CParse/parser.y"
+#line 10557 "CParse/parser.y"
                                  { (yyval.id) = "const"; }
-#line 15980 "CParse/parser.c"
+#line 15982 "CParse/parser.c"
     break;
 
   case 483: /* type_qualifier_raw: VOLATILE  */
-#line 10556 "CParse/parser.y"
+#line 10558 "CParse/parser.y"
                                { (yyval.id) = "volatile"; }
-#line 15986 "CParse/parser.c"
+#line 15988 "CParse/parser.c"
     break;
 
   case 484: /* type_qualifier_raw: REGISTER  */
-#line 10557 "CParse/parser.y"
+#line 10559 "CParse/parser.y"
                                { (yyval.id) = 0; }
-#line 15992 "CParse/parser.c"
+#line 15994 "CParse/parser.c"
     break;
 
   case 485: /* type: rawtype  */
-#line 10563 "CParse/parser.y"
+#line 10565 "CParse/parser.y"
                                     {
                    (yyval.type) = (yyvsp[0].type);
                    Replace((yyval.type),"typename ","", DOH_REPLACE_ANY);
                 }
-#line 16001 "CParse/parser.c"
+#line 16003 "CParse/parser.c"
     break;
 
   case 486: /* rawtype: type_qualifier type_right  */
-#line 10569 "CParse/parser.y"
+#line 10571 "CParse/parser.y"
                                            {
                    (yyval.type) = (yyvsp[0].type);
 	           qualify_type((yyval.type),(yyvsp[-1].str));
                }
-#line 16010 "CParse/parser.c"
+#line 16012 "CParse/parser.c"
     break;
 
   case 488: /* rawtype: type_right type_qualifier  */
-#line 10574 "CParse/parser.y"
+#line 10576 "CParse/parser.y"
                                            {
 		  (yyval.type) = (yyvsp[-1].type);
 	          qualify_type((yyval.type),(yyvsp[0].str));
 	       }
-#line 16019 "CParse/parser.c"
+#line 16021 "CParse/parser.c"
     break;
 
   case 489: /* rawtype: type_right CONSTEXPR  */
-#line 10578 "CParse/parser.y"
+#line 10580 "CParse/parser.y"
                                       {
 		  /* swig4ada: the specifiers of a declaration may come in any order, and 'constexpr' after the type is
 		     as it is ahead of it. Upstream's grammar has it ahead alone, and took the other for a syntax error,
@@ -16027,75 +16029,75 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  (yyval.type) = (yyvsp[-1].type);
 		  constexpr_after_type = 1;
 	       }
-#line 16031 "CParse/parser.c"
+#line 16033 "CParse/parser.c"
     break;
 
   case 490: /* rawtype: type_qualifier type_right type_qualifier  */
-#line 10585 "CParse/parser.y"
+#line 10587 "CParse/parser.y"
                                                                                             {
 		  (yyval.type) = (yyvsp[-1].type);
 	          qualify_type((yyval.type),(yyvsp[0].str));
 	          qualify_type((yyval.type),(yyvsp[-2].str));
 	       }
-#line 16041 "CParse/parser.c"
+#line 16043 "CParse/parser.c"
     break;
 
   case 491: /* rawtype: rawtype ELLIPSIS  */
-#line 10590 "CParse/parser.y"
+#line 10592 "CParse/parser.y"
                                       {
 		  (yyval.type) = (yyvsp[-1].type);
 		  SwigType_add_variadic((yyval.type));
 	       }
-#line 16050 "CParse/parser.c"
+#line 16052 "CParse/parser.c"
     break;
 
   case 495: /* type_right: c_enum_key idcolon  */
-#line 10599 "CParse/parser.y"
+#line 10601 "CParse/parser.y"
                                     { (yyval.type) = NewStringf("enum %s", (yyvsp[0].str)); }
-#line 16056 "CParse/parser.c"
+#line 16058 "CParse/parser.c"
     break;
 
   case 496: /* type_right: idcolon  */
-#line 10601 "CParse/parser.y"
+#line 10603 "CParse/parser.y"
                                    {
 		  (yyval.type) = (yyvsp[0].str);
                }
-#line 16064 "CParse/parser.c"
+#line 16066 "CParse/parser.c"
     break;
 
   case 497: /* type_right: cpptype idcolon  */
-#line 10604 "CParse/parser.y"
+#line 10606 "CParse/parser.y"
                                            {
 		 (yyval.type) = NewStringf("%s %s", (yyvsp[-1].type), (yyvsp[0].str));
                }
-#line 16072 "CParse/parser.c"
+#line 16074 "CParse/parser.c"
     break;
 
   case 499: /* type_right: TYPENAME decltype  */
-#line 10608 "CParse/parser.y"
+#line 10610 "CParse/parser.y"
                                    { (yyval.type) = (yyvsp[0].type); }
-#line 16078 "CParse/parser.c"
+#line 16080 "CParse/parser.c"
     break;
 
   case 501: /* decltype: decltype_alone NONID DCOLON idtemplatetemplate  */
-#line 10614 "CParse/parser.y"
+#line 10616 "CParse/parser.y"
                                                                 {
 		 (yyval.type) = NewStringf("%s::%s", (yyvsp[-3].type), (yyvsp[0].str));
 	       }
-#line 16086 "CParse/parser.c"
+#line 16088 "CParse/parser.c"
     break;
 
   case 502: /* decltype: decltype_alone NONID DCOLON idtemplatetemplate idcolontail  */
-#line 10617 "CParse/parser.y"
+#line 10619 "CParse/parser.y"
                                                                             {
 		 (yyval.type) = NewStringf("%s::%s%s", (yyvsp[-4].type), (yyvsp[-1].str), (yyvsp[0].str));
 		 Delete((yyvsp[0].str));
 	       }
-#line 16095 "CParse/parser.c"
+#line 16097 "CParse/parser.c"
     break;
 
   case 503: /* @21: %empty  */
-#line 10623 "CParse/parser.y"
+#line 10625 "CParse/parser.y"
                                       {
 		 (yyval.str) = get_raw_text_balanced('(', ')');
 		 if (!(yyval.str)) {     /* swig4ada: at the line of it, and not at the end of the input. */
@@ -16105,11 +16107,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 if (swig4ada_typeof_written())     /* swig4ada: of the word which was read, as an expression in the brackets may have its own. */
 		   Setmeta((yyval.str), "swig4ada:typeof", "1");
 	       }
-#line 16109 "CParse/parser.c"
+#line 16111 "CParse/parser.c"
     break;
 
   case 504: /* @22: %empty  */
-#line 10631 "CParse/parser.y"
+#line 10633 "CParse/parser.y"
                                  {
 		 (yyval.intvalue) = bracket_depth();     /* swig4ada */
 		 if (swig4ada_is_the_name_of_a_type((yyvsp[0].str))) {
@@ -16117,11 +16119,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   Setmeta((yyvsp[0].str), "swig4ada:of_a_type", "1");
 		 }
 	       }
-#line 16121 "CParse/parser.c"
+#line 16123 "CParse/parser.c"
     break;
 
   case 505: /* decltype_alone: DECLTYPE LPAREN @21 @22 decltypeexpr  */
-#line 10637 "CParse/parser.y"
+#line 10639 "CParse/parser.y"
                               {
 		 String *expr = (yyvsp[-2].str);
 		 int of_typeof = Getmeta(expr, "swig4ada:typeof") != 0;     /* swig4ada */
@@ -16150,11 +16152,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 }
 		 Delete(expr);
 	       }
-#line 16154 "CParse/parser.c"
+#line 16156 "CParse/parser.c"
     break;
 
   case 506: /* decltypeexpr: expr RPAREN  */
-#line 10667 "CParse/parser.y"
+#line 10669 "CParse/parser.y"
                              {
 		 /* swig4ada: a text is an array of constant characters, and 'decltype' gives a reference to it. It was taken for a pointer,
 		    and the wrapper did not compile. */
@@ -16163,21 +16165,21 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 else
 		   (yyval.type) = deduce_type(&(yyvsp[-1].dtype));     /* The address of a character is a T_STRING too. */
 	       }
-#line 16167 "CParse/parser.c"
+#line 16169 "CParse/parser.c"
     break;
 
   case 507: /* decltypeexpr: TYPE_NAMED rawtype parameter_declarator RPAREN  */
-#line 10675 "CParse/parser.y"
+#line 10677 "CParse/parser.y"
                                                                 {     /* swig4ada: 'typeof (char **)', which upstream does not read. */
 		 (yyval.type) = Copy((yyvsp[-2].type));
 		 collapse_references((yyval.type), (yyvsp[-1].decl).type);
 		 SwigType_push((yyval.type), (yyvsp[-1].decl).type);
 	       }
-#line 16177 "CParse/parser.c"
+#line 16179 "CParse/parser.c"
     break;
 
   case 508: /* decltypeexpr: error  */
-#line 10680 "CParse/parser.y"
+#line 10682 "CParse/parser.y"
                        {
 		 /* Avoid a parse error if we can't parse the expression
 		  * decltype() is applied to.
@@ -16193,11 +16195,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 yyclearin;
 		 yyerrok;
 	       }
-#line 16197 "CParse/parser.c"
+#line 16199 "CParse/parser.c"
     break;
 
   case 509: /* primitive_type: primitive_type_list  */
-#line 10697 "CParse/parser.y"
+#line 10699 "CParse/parser.y"
                                      {
 		 String *type = (yyvsp[0].ptype).type;
 		 if (!type) type = NewString("int");
@@ -16222,11 +16224,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.type) = NewString("long long");
 		 }
                }
-#line 16226 "CParse/parser.c"
+#line 16228 "CParse/parser.c"
     break;
 
   case 511: /* primitive_type_list: type_specifier primitive_type_list  */
-#line 10724 "CParse/parser.y"
+#line 10726 "CParse/parser.y"
                                                         {
                     if ((yyvsp[-1].ptype).us && (yyvsp[0].ptype).us) {
 		      Swig_error(cparse_file, cparse_line, "Extra %s specifier.\n", (yyvsp[0].ptype).us);
@@ -16278,193 +16280,193 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		      }
 		    }
                }
-#line 16282 "CParse/parser.c"
+#line 16284 "CParse/parser.c"
     break;
 
   case 512: /* type_specifier: TYPE_INT  */
-#line 10778 "CParse/parser.y"
+#line 10780 "CParse/parser.y"
                           { 
 		    (yyval.ptype).type = NewString("int");
                     (yyval.ptype).us = 0;
                }
-#line 16291 "CParse/parser.c"
+#line 16293 "CParse/parser.c"
     break;
 
   case 513: /* type_specifier: TYPE_SHORT  */
-#line 10782 "CParse/parser.y"
+#line 10784 "CParse/parser.y"
                             { 
                     (yyval.ptype).type = NewString("short");
                     (yyval.ptype).us = 0;
                 }
-#line 16300 "CParse/parser.c"
+#line 16302 "CParse/parser.c"
     break;
 
   case 514: /* type_specifier: TYPE_LONG  */
-#line 10786 "CParse/parser.y"
+#line 10788 "CParse/parser.y"
                            { 
                     (yyval.ptype).type = NewString("long");
                     (yyval.ptype).us = 0;
                 }
-#line 16309 "CParse/parser.c"
+#line 16311 "CParse/parser.c"
     break;
 
   case 515: /* type_specifier: TYPE_CHAR  */
-#line 10790 "CParse/parser.y"
+#line 10792 "CParse/parser.y"
                            { 
                     (yyval.ptype).type = NewString("char");
                     (yyval.ptype).us = 0;
                 }
-#line 16318 "CParse/parser.c"
+#line 16320 "CParse/parser.c"
     break;
 
   case 516: /* type_specifier: TYPE_WCHAR  */
-#line 10794 "CParse/parser.y"
+#line 10796 "CParse/parser.y"
                             { 
                     (yyval.ptype).type = NewString("wchar_t");
                     (yyval.ptype).us = 0;
                 }
-#line 16327 "CParse/parser.c"
+#line 16329 "CParse/parser.c"
     break;
 
   case 517: /* type_specifier: TYPE_FLOAT  */
-#line 10798 "CParse/parser.y"
+#line 10800 "CParse/parser.y"
                             { 
                     (yyval.ptype).type = NewString("float");
                     (yyval.ptype).us = 0;
                 }
-#line 16336 "CParse/parser.c"
+#line 16338 "CParse/parser.c"
     break;
 
   case 518: /* type_specifier: TYPE_DOUBLE  */
-#line 10802 "CParse/parser.y"
+#line 10804 "CParse/parser.y"
                              { 
                     (yyval.ptype).type = NewString("double");
                     (yyval.ptype).us = 0;
                 }
-#line 16345 "CParse/parser.c"
+#line 16347 "CParse/parser.c"
     break;
 
   case 519: /* type_specifier: TYPE_SIGNED  */
-#line 10806 "CParse/parser.y"
+#line 10808 "CParse/parser.y"
                              { 
                     (yyval.ptype).us = NewString("signed");
                     (yyval.ptype).type = 0;
                 }
-#line 16354 "CParse/parser.c"
+#line 16356 "CParse/parser.c"
     break;
 
   case 520: /* type_specifier: TYPE_UNSIGNED  */
-#line 10810 "CParse/parser.y"
+#line 10812 "CParse/parser.y"
                                { 
                     (yyval.ptype).us = NewString("unsigned");
                     (yyval.ptype).type = 0;
                 }
-#line 16363 "CParse/parser.c"
+#line 16365 "CParse/parser.c"
     break;
 
   case 521: /* type_specifier: TYPE_COMPLEX  */
-#line 10814 "CParse/parser.y"
+#line 10816 "CParse/parser.y"
                               { 
                     (yyval.ptype).type = NewString("_Complex");
                     (yyval.ptype).us = 0;
                 }
-#line 16372 "CParse/parser.c"
+#line 16374 "CParse/parser.c"
     break;
 
   case 522: /* type_specifier: TYPE_NON_ISO_INT8  */
-#line 10818 "CParse/parser.y"
+#line 10820 "CParse/parser.y"
                                    { 
                     (yyval.ptype).type = NewString("__int8");
                     (yyval.ptype).us = 0;
                 }
-#line 16381 "CParse/parser.c"
+#line 16383 "CParse/parser.c"
     break;
 
   case 523: /* type_specifier: TYPE_NON_ISO_INT16  */
-#line 10822 "CParse/parser.y"
+#line 10824 "CParse/parser.y"
                                     { 
                     (yyval.ptype).type = NewString("__int16");
                     (yyval.ptype).us = 0;
                 }
-#line 16390 "CParse/parser.c"
+#line 16392 "CParse/parser.c"
     break;
 
   case 524: /* type_specifier: TYPE_NON_ISO_INT32  */
-#line 10826 "CParse/parser.y"
+#line 10828 "CParse/parser.y"
                                     { 
                     (yyval.ptype).type = NewString("__int32");
                     (yyval.ptype).us = 0;
                 }
-#line 16399 "CParse/parser.c"
+#line 16401 "CParse/parser.c"
     break;
 
   case 525: /* type_specifier: TYPE_NON_ISO_INT64  */
-#line 10830 "CParse/parser.y"
+#line 10832 "CParse/parser.y"
                                     { 
                     (yyval.ptype).type = NewString("__int64");
                     (yyval.ptype).us = 0;
                 }
-#line 16408 "CParse/parser.c"
+#line 16410 "CParse/parser.c"
     break;
 
   case 530: /* deleted_definition: DELETE_KW  */
-#line 10845 "CParse/parser.y"
+#line 10847 "CParse/parser.y"
                                {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).val = NewString("delete");
 		  (yyval.dtype).type = T_STRING;
 		}
-#line 16418 "CParse/parser.c"
+#line 16420 "CParse/parser.c"
     break;
 
   case 531: /* explicit_default: DEFAULT  */
-#line 10853 "CParse/parser.y"
+#line 10855 "CParse/parser.y"
                            {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).val = NewString("default");
 		  (yyval.dtype).type = T_STRING;
 		}
-#line 16428 "CParse/parser.c"
+#line 16430 "CParse/parser.c"
     break;
 
   case 533: /* ename: %empty  */
-#line 10863 "CParse/parser.y"
+#line 10865 "CParse/parser.y"
                          { (yyval.id) = 0; }
-#line 16434 "CParse/parser.c"
+#line 16436 "CParse/parser.c"
     break;
 
   case 540: /* enumlist: enumlist_item  */
-#line 10888 "CParse/parser.y"
+#line 10890 "CParse/parser.y"
                                 {
 		  Setattr((yyvsp[0].node),"_last",(yyvsp[0].node));
 		  (yyval.node) = (yyvsp[0].node);
 		}
-#line 16443 "CParse/parser.c"
+#line 16445 "CParse/parser.c"
     break;
 
   case 541: /* enumlist: enumlist_item DOXYGENPOSTSTRING  */
-#line 10892 "CParse/parser.y"
+#line 10894 "CParse/parser.y"
                                                   {
 		  Setattr((yyvsp[-1].node),"_last",(yyvsp[-1].node));
 		  set_comment((yyvsp[-1].node), (yyvsp[0].str));
 		  (yyval.node) = (yyvsp[-1].node);
 		}
-#line 16453 "CParse/parser.c"
+#line 16455 "CParse/parser.c"
     break;
 
   case 542: /* enumlist: enumlist_item DOXYGENSTRING  */
-#line 10897 "CParse/parser.y"
+#line 10899 "CParse/parser.y"
                                               {
 		  Setattr((yyvsp[-1].node), "_last", (yyvsp[-1].node));
 		  /* Misplaced doxygen string, attach it to previous parameter, like Doxygen does */
 		  set_comment((yyvsp[-1].node), (yyvsp[0].str));
 		  (yyval.node) = (yyvsp[-1].node);
 		}
-#line 16464 "CParse/parser.c"
+#line 16466 "CParse/parser.c"
     break;
 
   case 543: /* enumlist: enumlist_item COMMA enumlist  */
-#line 10903 "CParse/parser.y"
+#line 10905 "CParse/parser.y"
                                                    {
 		  if ((yyvsp[0].node)) {
 		    set_nextSibling((yyvsp[-2].node), (yyvsp[0].node));
@@ -16475,11 +16477,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  }
 		  (yyval.node) = (yyvsp[-2].node);
 		}
-#line 16479 "CParse/parser.c"
+#line 16481 "CParse/parser.c"
     break;
 
   case 544: /* enumlist: enumlist_item DOXYGENPOSTSTRING COMMA enumlist  */
-#line 10913 "CParse/parser.y"
+#line 10915 "CParse/parser.y"
                                                                      {
 		  if ((yyvsp[0].node)) {
 		    set_nextSibling((yyvsp[-3].node), (yyvsp[0].node));
@@ -16491,11 +16493,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  set_comment((yyvsp[-3].node), (yyvsp[-2].str));
 		  (yyval.node) = (yyvsp[-3].node);
 		}
-#line 16495 "CParse/parser.c"
+#line 16497 "CParse/parser.c"
     break;
 
   case 545: /* enumlist: enumlist_item COMMA DOXYGENPOSTSTRING enumlist  */
-#line 10924 "CParse/parser.y"
+#line 10926 "CParse/parser.y"
                                                                      {
 		  if ((yyvsp[0].node)) {
 		    set_nextSibling((yyvsp[-3].node), (yyvsp[0].node));
@@ -16507,36 +16509,36 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  set_comment((yyvsp[-3].node), (yyvsp[-1].str));
 		  (yyval.node) = (yyvsp[-3].node);
 		}
-#line 16511 "CParse/parser.c"
+#line 16513 "CParse/parser.c"
     break;
 
   case 546: /* enumlist: optional_ignored_defines  */
-#line 10935 "CParse/parser.y"
+#line 10937 "CParse/parser.y"
                                            {
 		  (yyval.node) = 0;
 		}
-#line 16519 "CParse/parser.c"
+#line 16521 "CParse/parser.c"
     break;
 
   case 547: /* enumlist_item: optional_ignored_defines edecl_with_dox optional_ignored_defines  */
-#line 10940 "CParse/parser.y"
+#line 10942 "CParse/parser.y"
                                                                                    {
 		  (yyval.node) = (yyvsp[-1].node);
 		}
-#line 16527 "CParse/parser.c"
+#line 16529 "CParse/parser.c"
     break;
 
   case 549: /* edecl_with_dox: DOXYGENSTRING edecl  */
-#line 10946 "CParse/parser.y"
+#line 10948 "CParse/parser.y"
                                       {
 		  (yyval.node) = (yyvsp[0].node);
 		  set_comment((yyvsp[0].node), (yyvsp[-1].str));
 		}
-#line 16536 "CParse/parser.c"
+#line 16538 "CParse/parser.c"
     break;
 
   case 550: /* edecl: identifier  */
-#line 10952 "CParse/parser.y"
+#line 10954 "CParse/parser.y"
                              {
 		   SwigType *type = NewSwigType(T_INT);
 		   (yyval.node) = new_node("enumitem");
@@ -16545,11 +16547,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   SetFlag((yyval.node),"feature:immutable");
 		   Delete(type);
 		 }
-#line 16549 "CParse/parser.c"
+#line 16551 "CParse/parser.c"
     break;
 
   case 551: /* edecl: identifier EQUAL optional_enum_value_defines etype  */
-#line 10960 "CParse/parser.y"
+#line 10962 "CParse/parser.y"
                                                                       {
 		   /* swig4ada: 'optional_enum_value_defines', for a '#define' which stands ahead of the value. */
 		   SwigType *type = NewSwigType((yyvsp[0].dtype).type == T_BOOL ? T_BOOL : ((yyvsp[0].dtype).type == T_CHAR ? T_CHAR : T_INT));
@@ -16567,11 +16569,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   Setattr((yyval.node),"value",(yyvsp[-3].id));
 		   Delete(type);
                  }
-#line 16571 "CParse/parser.c"
+#line 16573 "CParse/parser.c"
     break;
 
   case 552: /* etype: expr  */
-#line 10979 "CParse/parser.y"
+#line 10981 "CParse/parser.y"
                         {
                    (yyval.dtype) = (yyvsp[0].dtype);
 		   /* We get T_USER here for a typedef - unfortunately we can't
@@ -16587,11 +16589,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     Swig_error(cparse_file,cparse_line,"Type error. Expecting an integral type\n");
 		   }
                 }
-#line 16591 "CParse/parser.c"
+#line 16593 "CParse/parser.c"
     break;
 
   case 554: /* expr: type  */
-#line 10999 "CParse/parser.y"
+#line 11001 "CParse/parser.y"
                                 {
 		 Node *n;
 		 (yyval.dtype) = default_dtype;
@@ -16623,78 +16625,78 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   }
 		 }
                }
-#line 16627 "CParse/parser.c"
+#line 16629 "CParse/parser.c"
     break;
 
   case 557: /* exprmem: idcolon ARROW ID  */
-#line 11038 "CParse/parser.y"
+#line 11040 "CParse/parser.y"
                                   {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s->%s", (yyvsp[-2].str), (yyvsp[0].id));
 	       }
-#line 16636 "CParse/parser.c"
+#line 16638 "CParse/parser.c"
     break;
 
   case 558: /* exprmem: exprmem ARROW ID  */
-#line 11042 "CParse/parser.y"
+#line 11044 "CParse/parser.y"
                                       {
 		 (yyval.dtype) = (yyvsp[-2].dtype);
 		 Printf((yyval.dtype).val, "->%s", (yyvsp[0].id));
 	       }
-#line 16645 "CParse/parser.c"
+#line 16647 "CParse/parser.c"
     break;
 
   case 559: /* exprmem: idcolon PERIOD ID  */
-#line 11046 "CParse/parser.y"
+#line 11048 "CParse/parser.y"
                                    {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s.%s", (yyvsp[-2].str), (yyvsp[0].id));
 	       }
-#line 16654 "CParse/parser.c"
+#line 16656 "CParse/parser.c"
     break;
 
   case 560: /* exprmem: exprmem PERIOD ID  */
-#line 11050 "CParse/parser.y"
+#line 11052 "CParse/parser.y"
                                        {
 		 (yyval.dtype) = (yyvsp[-2].dtype);
 		 Printf((yyval.dtype).val, ".%s", (yyvsp[0].id));
 	       }
-#line 16663 "CParse/parser.c"
+#line 16665 "CParse/parser.c"
     break;
 
   case 561: /* exprmem: exprmem LPAREN  */
-#line 11054 "CParse/parser.y"
+#line 11056 "CParse/parser.y"
                                     {
 		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		 (yyval.dtype) = (yyvsp[-1].dtype);
 		 append_expr_from_scanner((yyval.dtype).val);
 	       }
-#line 16673 "CParse/parser.c"
+#line 16675 "CParse/parser.c"
     break;
 
   case 562: /* exprmem: user_literal PERIOD ID  */
-#line 11059 "CParse/parser.y"
+#line 11061 "CParse/parser.y"
                                         {     /* swig4ada */
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).type = T_UNKNOWN;
 		 (yyval.dtype).val = NewStringf("%s.%s", (yyvsp[-2].str), (yyvsp[0].id));
 	       }
-#line 16683 "CParse/parser.c"
+#line 16685 "CParse/parser.c"
     break;
 
   case 563: /* exprmem: LAMBDA  */
-#line 11064 "CParse/parser.y"
+#line 11066 "CParse/parser.y"
                         {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).type = T_UNKNOWN;
 		 (yyval.dtype).val = NewString((yyvsp[0].id));
 		 swig4ada_part_the_brackets((yyval.dtype).val);
 	       }
-#line 16694 "CParse/parser.c"
+#line 16696 "CParse/parser.c"
     break;
 
   case 564: /* exprmem: NAMED_CAST less_valparms_greater opens_a_call  */
-#line 11070 "CParse/parser.y"
+#line 11072 "CParse/parser.y"
                                                                {
 		 /* swig4ada: upstream takes 'static_cast<int>' for a type, and in the arguments of a template, where a type may
 		  * stand, 'static_cast<int> (3)' for a function which returns it. */
@@ -16709,11 +16711,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Delete(cast);
 		 Delete((yyvsp[-1].str));
 	       }
-#line 16713 "CParse/parser.c"
+#line 16715 "CParse/parser.c"
     break;
 
   case 565: /* exprmem: NAME_LPAREN idcolon RPAREN LPAREN  */
-#line 11084 "CParse/parser.y"
+#line 11086 "CParse/parser.y"
                                                    {     /* swig4ada: '(L::max) ()' */
 		 SwigType *qty = Swig_symbol_type_qualify((yyvsp[-2].str), 0);
 		 (yyval.dtype) = default_dtype;
@@ -16723,11 +16725,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 append_expr_from_scanner((yyval.dtype).val);
 		 Delete(qty);
 	       }
-#line 16727 "CParse/parser.c"
+#line 16729 "CParse/parser.c"
     break;
 
   case 566: /* exprmem: type opens_a_call  */
-#line 11093 "CParse/parser.y"
+#line 11095 "CParse/parser.y"
                                    {
 		 (yyval.dtype) = default_dtype;
 		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
@@ -16753,11 +16755,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 (yyval.dtype).val = qty;
 		 append_expr_from_scanner((yyval.dtype).val);
 	       }
-#line 16757 "CParse/parser.c"
+#line 16759 "CParse/parser.c"
     break;
 
   case 567: /* exprmem: type LBRACE  */
-#line 11118 "CParse/parser.y"
+#line 11120 "CParse/parser.y"
                              {
 		 /* swig4ada: 'Cmp {}', 'long {3}'. As upstream has it since 4.6.0. */
 		 String *qty;
@@ -16774,38 +16776,38 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 (yyval.dtype).val = qty;
 		 append_expr_from_scanner((yyval.dtype).val);
 	       }
-#line 16778 "CParse/parser.c"
+#line 16780 "CParse/parser.c"
     break;
 
   case 570: /* constraint_or: constraint_or LOR constraint_and  */
-#line 11161 "CParse/parser.y"
+#line 11163 "CParse/parser.y"
                                                   {
                     (yyval.node) = Constraint_combine("or", (yyvsp[-2].node), (yyvsp[0].node));
                  }
-#line 16786 "CParse/parser.c"
+#line 16788 "CParse/parser.c"
     break;
 
   case 572: /* constraint_and: constraint_and LAND constraint_primary  */
-#line 11167 "CParse/parser.y"
+#line 11169 "CParse/parser.y"
                                                         {
                     (yyval.node) = Constraint_combine("and", (yyvsp[-2].node), (yyvsp[0].node));
                  }
-#line 16794 "CParse/parser.c"
+#line 16796 "CParse/parser.c"
     break;
 
   case 573: /* constraint_primary: idcolon  */
-#line 11172 "CParse/parser.y"
+#line 11174 "CParse/parser.y"
                              {
                     /* idcolon's value is a SwigType encoded concept-id (e.g. 'AllNumeric<(T,v.Rest)>'),
                        so it lives on a "type" attribute, not "name". */
                     (yyval.node) = Constraint_new_atom("concept-id");
                     Setattr((yyval.node), "type", (yyvsp[0].str));
                  }
-#line 16805 "CParse/parser.c"
+#line 16807 "CParse/parser.c"
     break;
 
   case 574: /* @23: %empty  */
-#line 11178 "CParse/parser.y"
+#line 11180 "CParse/parser.y"
                               {
                     /* Parenthesised primary - opaque captured at the scanner
                      * level so the body can be any C++ expression, not only a
@@ -16821,37 +16823,37 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                     Setattr((yyval.node), "value", captured);
                     Delete(captured);
                  }
-#line 16825 "CParse/parser.c"
+#line 16827 "CParse/parser.c"
     break;
 
   case 575: /* constraint_primary: LPAREN @23  */
-#line 11192 "CParse/parser.y"
+#line 11194 "CParse/parser.y"
                          {
                     (yyval.node) = (yyvsp[0].node);
                  }
-#line 16833 "CParse/parser.c"
+#line 16835 "CParse/parser.c"
     break;
 
   case 576: /* constraint_primary: NUM_BOOL  */
-#line 11195 "CParse/parser.y"
+#line 11197 "CParse/parser.y"
                           {     /* swig4ada: 'requires true', as upstream has it since its 4.6.0. */
                     (yyval.node) = Constraint_new_atom("expression");
                     Setattr((yyval.node), "value", (yyvsp[0].dtype).val);
                  }
-#line 16842 "CParse/parser.c"
+#line 16844 "CParse/parser.c"
     break;
 
   case 577: /* constraint_primary: requires_expression  */
-#line 11199 "CParse/parser.y"
+#line 11201 "CParse/parser.y"
                                      {
                     (yyval.node) = Constraint_new_atom("requires-expression");
                     appendChild((yyval.node), (yyvsp[0].node));
                  }
-#line 16851 "CParse/parser.c"
+#line 16853 "CParse/parser.c"
     break;
 
   case 578: /* requires_expression: REQUIRES requirement_parameter_list_opt requirement_body  */
-#line 11205 "CParse/parser.y"
+#line 11207 "CParse/parser.y"
                                                                                {
                     (yyval.node) = Constraint_new_requires_expression();
                     if ((yyvsp[-1].pl))
@@ -16867,109 +16869,109 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                       }
                     }
                  }
-#line 16871 "CParse/parser.c"
+#line 16873 "CParse/parser.c"
     break;
 
   case 579: /* requirement_parameter_list_opt: LPAREN parms RPAREN  */
-#line 11222 "CParse/parser.y"
+#line 11224 "CParse/parser.y"
                                                      {
                     (yyval.pl) = (yyvsp[-1].pl);
                  }
-#line 16879 "CParse/parser.c"
+#line 16881 "CParse/parser.c"
     break;
 
   case 580: /* requirement_parameter_list_opt: %empty  */
-#line 11225 "CParse/parser.y"
+#line 11227 "CParse/parser.y"
                         {
                     (yyval.pl) = 0;
                  }
-#line 16887 "CParse/parser.c"
+#line 16889 "CParse/parser.c"
     break;
 
   case 581: /* requirement_body: LBRACE  */
-#line 11230 "CParse/parser.y"
+#line 11232 "CParse/parser.y"
                           {
                     if (skip_balanced('{', '}') < 0) Exit(EXIT_FAILURE);
                     (yyval.node) = parse_requirement_seq(scanner_ccode);
                  }
-#line 16896 "CParse/parser.c"
+#line 16898 "CParse/parser.c"
     break;
 
   case 582: /* member_of_brackets: LPAREN expr RPAREN PERIOD ID  */
-#line 11239 "CParse/parser.y"
+#line 11241 "CParse/parser.y"
                                                   {
 		 (yyval.str) = NewStringf("(%s).%s", (yyvsp[-3].dtype).val, (yyvsp[0].id));
 	       }
-#line 16904 "CParse/parser.c"
+#line 16906 "CParse/parser.c"
     break;
 
   case 583: /* member_of_brackets: LPAREN expr RPAREN ARROW ID  */
-#line 11242 "CParse/parser.y"
+#line 11244 "CParse/parser.y"
                                              {
 		 (yyval.str) = NewStringf("(%s)->%s", (yyvsp[-3].dtype).val, (yyvsp[0].id));
 	       }
-#line 16912 "CParse/parser.c"
+#line 16914 "CParse/parser.c"
     break;
 
   case 584: /* member_of_brackets: member_of_brackets PERIOD ID  */
-#line 11245 "CParse/parser.y"
+#line 11247 "CParse/parser.y"
                                                   {
 		 (yyval.str) = (yyvsp[-2].str);
 		 Printf((yyval.str), ".%s", (yyvsp[0].id));
 	       }
-#line 16921 "CParse/parser.c"
+#line 16923 "CParse/parser.c"
     break;
 
   case 585: /* member_of_brackets: member_of_brackets ARROW ID  */
-#line 11249 "CParse/parser.y"
+#line 11251 "CParse/parser.y"
                                                  {
 		 (yyval.str) = (yyvsp[-2].str);
 		 Printf((yyval.str), "->%s", (yyvsp[0].id));
 	       }
-#line 16930 "CParse/parser.c"
+#line 16932 "CParse/parser.c"
     break;
 
   case 586: /* member_of_brackets: member_of_brackets LPAREN  */
-#line 11253 "CParse/parser.y"
+#line 11255 "CParse/parser.y"
                                                {
 		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		 (yyval.str) = (yyvsp[-1].str);
 		 append_expr_from_scanner((yyval.str));
 	       }
-#line 16940 "CParse/parser.c"
+#line 16942 "CParse/parser.c"
     break;
 
   case 588: /* user_literal: string USER_LITERAL  */
-#line 11262 "CParse/parser.y"
+#line 11264 "CParse/parser.y"
                                      {
 		  (yyval.str) = NewStringf("\"%(escape)s\" %s", (yyvsp[-1].str), (yyvsp[0].str));
 		  Delete((yyvsp[0].str));
 	       }
-#line 16949 "CParse/parser.c"
+#line 16951 "CParse/parser.c"
     break;
 
   case 589: /* user_literal: wstring USER_LITERAL  */
-#line 11266 "CParse/parser.y"
+#line 11268 "CParse/parser.y"
                                       {
 		  (yyval.str) = NewStringf("L\"%(escape)s\" %s", (yyvsp[-1].str), (yyvsp[0].str));
 		  Delete((yyvsp[0].str));
 	       }
-#line 16958 "CParse/parser.c"
+#line 16960 "CParse/parser.c"
     break;
 
   case 592: /* exprsimple: string  */
-#line 11274 "CParse/parser.y"
+#line 11276 "CParse/parser.y"
                         {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).stringval = (yyvsp[0].str);
 		  (yyval.dtype).val = NewStringf("\"%(escape)s\"", (yyvsp[0].str));
 		  (yyval.dtype).type = T_STRING;
 	       }
-#line 16969 "CParse/parser.c"
+#line 16971 "CParse/parser.c"
     break;
 
   case 593: /* exprsimple: string LBRACKET  */
-#line 11280 "CParse/parser.y"
+#line 11282 "CParse/parser.y"
                                  {     /* swig4ada: a character of a string ('enum { is_utf8 = "\u00A7"[1] == '\xA7' };'). What is in the brackets is not read. */
 		  if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
 		  (yyval.dtype) = default_dtype;
@@ -16977,22 +16979,22 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  Clear(scanner_ccode);
 		  (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 16981 "CParse/parser.c"
+#line 16983 "CParse/parser.c"
     break;
 
   case 594: /* exprsimple: wstring  */
-#line 11287 "CParse/parser.y"
+#line 11289 "CParse/parser.y"
                          {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).stringval = (yyvsp[0].str);
 		  (yyval.dtype).val = NewStringf("L\"%(escape)s\"", (yyvsp[0].str));
 		  (yyval.dtype).type = T_WSTRING;
 	       }
-#line 16992 "CParse/parser.c"
+#line 16994 "CParse/parser.c"
     break;
 
   case 595: /* exprsimple: CHARCONST  */
-#line 11293 "CParse/parser.y"
+#line 11295 "CParse/parser.y"
                            {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).val = NewStringf("'%(escape)s'", (yyvsp[0].str));
@@ -17006,11 +17008,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    (yyval.dtype).type = T_CHAR;
 		  }
 	       }
-#line 17010 "CParse/parser.c"
+#line 17012 "CParse/parser.c"
     break;
 
   case 596: /* exprsimple: WCHARCONST  */
-#line 11306 "CParse/parser.y"
+#line 11308 "CParse/parser.y"
                             {
 		  /* swig4ada: the literal is written with its own prefix ('u', 'U', 'u8'), where upstream writes each as
 		   * 'L'...'': the Ada module tells a character of UTF-16 or of UTF-32 from a wide one by it. */
@@ -17020,21 +17022,21 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  (yyval.dtype).val = NewStringf("%s'%(escape)s'", (prefix && Len(prefix)) ? Char(prefix) : "L", (yyvsp[0].str));
 		  (yyval.dtype).type = T_WCHAR;
 	       }
-#line 17024 "CParse/parser.c"
+#line 17026 "CParse/parser.c"
     break;
 
   case 597: /* exprsimple: user_literal  */
-#line 11316 "CParse/parser.y"
+#line 11318 "CParse/parser.y"
                               {     /* swig4ada: the call of a function, whose type and value are not known. */
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).val = (yyvsp[0].str);
 		  (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 17034 "CParse/parser.c"
+#line 17036 "CParse/parser.c"
     break;
 
   case 598: /* exprsimple: SIZEOF LPAREN  */
-#line 11327 "CParse/parser.y"
+#line 11329 "CParse/parser.y"
                                {
 		  if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		  (yyval.dtype) = default_dtype;
@@ -17043,11 +17045,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  swig4ada_add_what_it_selects((yyval.dtype).val);     /* swig4ada: 'sizeof (table) [0]'. */
 		  (yyval.dtype).type = T_ULONG;
                }
-#line 17047 "CParse/parser.c"
+#line 17049 "CParse/parser.c"
     break;
 
   case 599: /* exprsimple: ALIGNOF LPAREN  */
-#line 11336 "CParse/parser.y"
+#line 11338 "CParse/parser.y"
                                 {
 		  if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		  (yyval.dtype) = default_dtype;
@@ -17055,11 +17057,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  append_expr_from_scanner((yyval.dtype).val);
 		  (yyval.dtype).type = T_ULONG;
 	       }
-#line 17059 "CParse/parser.c"
+#line 17061 "CParse/parser.c"
     break;
 
   case 600: /* exprsimple: NOEXCEPT LPAREN  */
-#line 11344 "CParse/parser.y"
+#line 11346 "CParse/parser.y"
                                  {
 		  if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		  (yyval.dtype) = default_dtype;
@@ -17067,91 +17069,91 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  append_expr_from_scanner((yyval.dtype).val);
 		  (yyval.dtype).type = T_BOOL;
 	       }
-#line 17071 "CParse/parser.c"
+#line 17073 "CParse/parser.c"
     break;
 
   case 601: /* exprsimple: SIZEOF ELLIPSIS LPAREN identifier RPAREN  */
-#line 11351 "CParse/parser.y"
+#line 11353 "CParse/parser.y"
                                                           {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).val = NewStringf("sizeof...(%s)", (yyvsp[-1].id));
 		  (yyval.dtype).type = T_ULONG;
                }
-#line 17081 "CParse/parser.c"
+#line 17083 "CParse/parser.c"
     break;
 
   case 602: /* exprsimple: SIZEOF exprsimple  */
-#line 11361 "CParse/parser.y"
+#line 11363 "CParse/parser.y"
                                        {
 		  (yyval.dtype) = default_dtype;
 		  (yyval.dtype).val = NewStringf("sizeof(%s)", (yyvsp[0].dtype).val);
 		  (yyval.dtype).type = T_ULONG;
 	       }
-#line 17091 "CParse/parser.c"
+#line 17093 "CParse/parser.c"
     break;
 
   case 605: /* valexpr: requires_expression  */
-#line 11379 "CParse/parser.y"
+#line 11381 "CParse/parser.y"
                                      {
 		    (yyval.dtype) = default_dtype;
 		    (yyval.dtype).val = NewString("");
 		    (yyval.dtype).type = T_BOOL;
 		    Delete((yyvsp[0].node));
 	       }
-#line 17102 "CParse/parser.c"
+#line 17104 "CParse/parser.c"
     break;
 
   case 606: /* valexpr: INCREMENT expr  */
-#line 11387 "CParse/parser.y"
+#line 11389 "CParse/parser.y"
                                              {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s%s", (yyvsp[-1].id), (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 17112 "CParse/parser.c"
+#line 17114 "CParse/parser.c"
     break;
 
   case 607: /* valexpr: expr INCREMENT  */
-#line 11392 "CParse/parser.y"
+#line 11394 "CParse/parser.y"
                                     {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s%s", (yyvsp[-1].dtype).val, (yyvsp[0].id));
 		 (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 17122 "CParse/parser.c"
+#line 17124 "CParse/parser.c"
     break;
 
   case 608: /* valexpr: LPAREN exprcomma RPAREN  */
-#line 11399 "CParse/parser.y"
+#line 11401 "CParse/parser.y"
                                                     {
 		 (yyval.dtype) = (yyvsp[-1].dtype);
 		 (yyval.dtype).val = NewStringf("(%s)", (yyvsp[-1].dtype).val);
 	       }
-#line 17131 "CParse/parser.c"
+#line 17133 "CParse/parser.c"
     break;
 
   case 609: /* valexpr: member_of_brackets  */
-#line 11405 "CParse/parser.y"
+#line 11407 "CParse/parser.y"
                                     {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).type = T_UNKNOWN;
 		 (yyval.dtype).val = (yyvsp[0].str);
 	       }
-#line 17141 "CParse/parser.c"
+#line 17143 "CParse/parser.c"
     break;
 
   case 610: /* valexpr: LPAREN expr RPAREN VALUE_IN_BRACES  */
-#line 11412 "CParse/parser.y"
+#line 11414 "CParse/parser.y"
                                                           {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).type = T_UNKNOWN;
 		 (yyval.dtype).val = NewStringf("(%s) %s", (yyvsp[-2].dtype).val, (yyvsp[0].id));
 	       }
-#line 17151 "CParse/parser.c"
+#line 17153 "CParse/parser.c"
     break;
 
   case 611: /* valexpr: LPAREN expr RPAREN  */
-#line 11419 "CParse/parser.y"
+#line 11421 "CParse/parser.y"
                                                 {
 	            (yyval.dtype) = default_dtype;
 		    (yyval.dtype).val = NewStringf("(%s)",(yyvsp[-1].dtype).val);
@@ -17160,11 +17162,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		    (yyval.dtype).type = (yyvsp[-1].dtype).type;
 		    (yyval.dtype).standard_type = (yyvsp[-1].dtype).standard_type;     /* swig4ada */
 	       }
-#line 17164 "CParse/parser.c"
+#line 17166 "CParse/parser.c"
     break;
 
   case 612: /* valexpr: LPAREN expr RPAREN expr  */
-#line 11430 "CParse/parser.y"
+#line 11432 "CParse/parser.y"
                                                               {
 		 int cast_type_code = SwigType_type((yyvsp[-2].dtype).val);
 		 (yyval.dtype) = (yyvsp[0].dtype);
@@ -17204,11 +17206,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).type = promote((yyvsp[-2].dtype).type, (yyvsp[0].dtype).unary_arg_type);
 		 }
  	       }
-#line 17208 "CParse/parser.c"
+#line 17210 "CParse/parser.c"
     break;
 
   case 613: /* valexpr: LPAREN expr pointer RPAREN expr  */
-#line 11469 "CParse/parser.y"
+#line 11471 "CParse/parser.y"
                                                                       {
                  (yyval.dtype) = (yyvsp[0].dtype);
 		 (yyval.dtype).unary_arg_type = 0;
@@ -17219,11 +17221,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).numval = 0;
 		 }
  	       }
-#line 17223 "CParse/parser.c"
+#line 17225 "CParse/parser.c"
     break;
 
   case 614: /* valexpr: LPAREN expr AND RPAREN expr  */
-#line 11479 "CParse/parser.y"
+#line 11481 "CParse/parser.y"
                                                                   {
                  (yyval.dtype) = (yyvsp[0].dtype);
 		 (yyval.dtype).unary_arg_type = 0;
@@ -17234,11 +17236,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).numval = 0;
 		 }
  	       }
-#line 17238 "CParse/parser.c"
+#line 17240 "CParse/parser.c"
     break;
 
   case 615: /* valexpr: LPAREN expr LAND RPAREN expr  */
-#line 11489 "CParse/parser.y"
+#line 11491 "CParse/parser.y"
                                                                    {
                  (yyval.dtype) = (yyvsp[0].dtype);
 		 (yyval.dtype).unary_arg_type = 0;
@@ -17249,11 +17251,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).numval = 0;
 		 }
  	       }
-#line 17253 "CParse/parser.c"
+#line 17255 "CParse/parser.c"
     break;
 
   case 616: /* valexpr: LPAREN expr pointer AND RPAREN expr  */
-#line 11499 "CParse/parser.y"
+#line 11501 "CParse/parser.y"
                                                                           {
                  (yyval.dtype) = (yyvsp[0].dtype);
 		 (yyval.dtype).unary_arg_type = 0;
@@ -17265,11 +17267,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).numval = 0;
 		 }
  	       }
-#line 17269 "CParse/parser.c"
+#line 17271 "CParse/parser.c"
     break;
 
   case 617: /* valexpr: LPAREN expr pointer LAND RPAREN expr  */
-#line 11510 "CParse/parser.y"
+#line 11512 "CParse/parser.y"
                                                                            {
                  (yyval.dtype) = (yyvsp[0].dtype);
 		 (yyval.dtype).unary_arg_type = 0;
@@ -17281,11 +17283,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).numval = 0;
 		 }
  	       }
-#line 17285 "CParse/parser.c"
+#line 17287 "CParse/parser.c"
     break;
 
   case 618: /* valexpr: AND expr  */
-#line 11521 "CParse/parser.y"
+#line 11523 "CParse/parser.y"
                           {
 		 (yyval.dtype) = (yyvsp[0].dtype);
 		 (yyval.dtype).val = NewStringf("&%s", (yyvsp[0].dtype).val);
@@ -17307,11 +17309,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     (yyval.dtype).type = T_POINTER;
 		 }
 	       }
-#line 17311 "CParse/parser.c"
+#line 17313 "CParse/parser.c"
     break;
 
   case 619: /* valexpr: STAR expr  */
-#line 11542 "CParse/parser.y"
+#line 11544 "CParse/parser.y"
                            {
 		 (yyval.dtype) = (yyvsp[0].dtype);
 		 (yyval.dtype).val = NewStringf("*%s", (yyvsp[0].dtype).val);
@@ -17333,51 +17335,51 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     (yyval.dtype).type = T_UNKNOWN;
 		 }
 	       }
-#line 17337 "CParse/parser.c"
+#line 17339 "CParse/parser.c"
     break;
 
   case 630: /* exprcomma: expr COMMA expr  */
-#line 11578 "CParse/parser.y"
+#line 11580 "CParse/parser.y"
                                            {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s,%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = (yyvsp[0].dtype).type;
 	       }
-#line 17347 "CParse/parser.c"
+#line 17349 "CParse/parser.c"
     break;
 
   case 631: /* exprcomma: exprcomma COMMA expr  */
-#line 11583 "CParse/parser.y"
+#line 11585 "CParse/parser.y"
                                                 {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s,%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = (yyvsp[0].dtype).type;
 	       }
-#line 17357 "CParse/parser.c"
+#line 17359 "CParse/parser.c"
     break;
 
   case 632: /* exprcompound: expr ASSIGNMENT expr  */
-#line 11590 "CParse/parser.y"
+#line 11592 "CParse/parser.y"
                                                 {     /* swig4ada: likewise not worked out. */
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s%s%s", (yyvsp[-2].dtype).val, (yyvsp[-1].id), (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 17367 "CParse/parser.c"
+#line 17369 "CParse/parser.c"
     break;
 
   case 633: /* exprcompound: expr ARROWSTAR expr  */
-#line 11595 "CParse/parser.y"
+#line 11597 "CParse/parser.y"
                                                {     /* swig4ada: upstream's scanner ends the run on a '->*'. */
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s->*%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = T_UNKNOWN;
 	       }
-#line 17377 "CParse/parser.c"
+#line 17379 "CParse/parser.c"
     break;
 
   case 634: /* exprcompound: expr PLUS expr  */
-#line 11600 "CParse/parser.y"
+#line 11602 "CParse/parser.y"
                                           {
 		 (yyval.dtype) = default_dtype;
 		 if ((yyvsp[-2].dtype).val && Char((yyvsp[-2].dtype).val)[0] == '(' && (yyvsp[-2].dtype).standard_type) {
@@ -17389,11 +17391,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 		 }
 	       }
-#line 17393 "CParse/parser.c"
+#line 17395 "CParse/parser.c"
     break;
 
   case 635: /* exprcompound: expr MINUS expr  */
-#line 11611 "CParse/parser.y"
+#line 11613 "CParse/parser.y"
                                            {
 		 (yyval.dtype) = default_dtype;
 		 if ((yyvsp[-2].dtype).val && Char((yyvsp[-2].dtype).val)[0] == '(' && (yyvsp[-2].dtype).standard_type) {
@@ -17405,431 +17407,431 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 		 }
 	       }
-#line 17409 "CParse/parser.c"
+#line 17411 "CParse/parser.c"
     break;
 
   case 636: /* exprcompound: expr STAR expr  */
-#line 11622 "CParse/parser.y"
+#line 11624 "CParse/parser.y"
                                           {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s*%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17419 "CParse/parser.c"
+#line 17421 "CParse/parser.c"
     break;
 
   case 637: /* exprcompound: expr SLASH expr  */
-#line 11627 "CParse/parser.y"
+#line 11629 "CParse/parser.y"
                                            {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s/%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17429 "CParse/parser.c"
+#line 17431 "CParse/parser.c"
     break;
 
   case 638: /* exprcompound: expr MODULO expr  */
-#line 11632 "CParse/parser.y"
+#line 11634 "CParse/parser.y"
                                             {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s%%%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17439 "CParse/parser.c"
+#line 17441 "CParse/parser.c"
     break;
 
   case 639: /* exprcompound: expr AND expr  */
-#line 11637 "CParse/parser.y"
+#line 11639 "CParse/parser.y"
                                          {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s&%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17449 "CParse/parser.c"
+#line 17451 "CParse/parser.c"
     break;
 
   case 640: /* exprcompound: expr OR expr  */
-#line 11642 "CParse/parser.y"
+#line 11644 "CParse/parser.y"
                                         {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s|%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17459 "CParse/parser.c"
+#line 17461 "CParse/parser.c"
     break;
 
   case 641: /* exprcompound: expr XOR expr  */
-#line 11647 "CParse/parser.y"
+#line 11649 "CParse/parser.y"
                                          {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s^%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17469 "CParse/parser.c"
+#line 17471 "CParse/parser.c"
     break;
 
   case 642: /* exprcompound: expr LSHIFT expr  */
-#line 11652 "CParse/parser.y"
+#line 11654 "CParse/parser.y"
                                             {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s << %s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17479 "CParse/parser.c"
+#line 17481 "CParse/parser.c"
     break;
 
   case 643: /* exprcompound: expr RSHIFT expr  */
-#line 11657 "CParse/parser.y"
+#line 11659 "CParse/parser.y"
                                             {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s >> %s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17489 "CParse/parser.c"
+#line 17491 "CParse/parser.c"
     break;
 
   case 644: /* exprcompound: expr LAND expr  */
-#line 11662 "CParse/parser.y"
+#line 11664 "CParse/parser.y"
                                           {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s&&%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17499 "CParse/parser.c"
+#line 17501 "CParse/parser.c"
     break;
 
   case 645: /* exprcompound: expr STAR_OPERATOR expr  */
-#line 11667 "CParse/parser.y"
+#line 11669 "CParse/parser.y"
                                                    {     /* swig4ada: one which may not be taken for a pointer, and the next two. */
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s*%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17509 "CParse/parser.c"
+#line 17511 "CParse/parser.c"
     break;
 
   case 646: /* exprcompound: expr AND_OPERATOR expr  */
-#line 11672 "CParse/parser.y"
+#line 11674 "CParse/parser.y"
                                                   {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s&%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type,(yyvsp[0].dtype).type);
 	       }
-#line 17519 "CParse/parser.c"
+#line 17521 "CParse/parser.c"
     break;
 
   case 647: /* exprcompound: expr LAND_OPERATOR expr  */
-#line 11677 "CParse/parser.y"
+#line 11679 "CParse/parser.y"
                                                    {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s&&%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17529 "CParse/parser.c"
+#line 17531 "CParse/parser.c"
     break;
 
   case 648: /* exprcompound: expr LOR expr  */
-#line 11682 "CParse/parser.y"
+#line 11684 "CParse/parser.y"
                                          {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s||%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17539 "CParse/parser.c"
+#line 17541 "CParse/parser.c"
     break;
 
   case 649: /* exprcompound: expr EQUALTO expr  */
-#line 11687 "CParse/parser.y"
+#line 11689 "CParse/parser.y"
                                              {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s==%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17549 "CParse/parser.c"
+#line 17551 "CParse/parser.c"
     break;
 
   case 650: /* exprcompound: expr NOTEQUALTO expr  */
-#line 11692 "CParse/parser.y"
+#line 11694 "CParse/parser.y"
                                                 {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s!=%s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17559 "CParse/parser.c"
+#line 17561 "CParse/parser.c"
     break;
 
   case 651: /* exprcompound: LPAREN expr GREATERTHAN expr RPAREN  */
-#line 11701 "CParse/parser.y"
+#line 11703 "CParse/parser.y"
                                                                {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("(%s > %s)", (yyvsp[-3].dtype).val, (yyvsp[-1].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17569 "CParse/parser.c"
+#line 17571 "CParse/parser.c"
     break;
 
   case 652: /* exprcompound: LPAREN exprsimple LESSTHAN expr RPAREN  */
-#line 11712 "CParse/parser.y"
+#line 11714 "CParse/parser.y"
                                                                   {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("(%s < %s)", (yyvsp[-3].dtype).val, (yyvsp[-1].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17579 "CParse/parser.c"
+#line 17581 "CParse/parser.c"
     break;
 
   case 653: /* exprcompound: expr GREATERTHAN_OPERATOR expr  */
-#line 11717 "CParse/parser.y"
+#line 11719 "CParse/parser.y"
                                                           {     /* swig4ada: and the next. */
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s > %s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17589 "CParse/parser.c"
+#line 17591 "CParse/parser.c"
     break;
 
   case 654: /* exprcompound: expr LESSTHAN_OPERATOR expr  */
-#line 11722 "CParse/parser.y"
+#line 11724 "CParse/parser.y"
                                                        {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s < %s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17599 "CParse/parser.c"
+#line 17601 "CParse/parser.c"
     break;
 
   case 655: /* exprcompound: expr GREATERTHANOREQUALTO expr  */
-#line 11727 "CParse/parser.y"
+#line 11729 "CParse/parser.y"
                                                           {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s >= %s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17609 "CParse/parser.c"
+#line 17611 "CParse/parser.c"
     break;
 
   case 656: /* exprcompound: expr LESSTHANOREQUALTO expr  */
-#line 11732 "CParse/parser.y"
+#line 11734 "CParse/parser.y"
                                                        {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s <= %s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17619 "CParse/parser.c"
+#line 17621 "CParse/parser.c"
     break;
 
   case 657: /* exprcompound: LPAREN ELLIPSIS fold_operator expr RPAREN  */
-#line 11750 "CParse/parser.y"
+#line 11752 "CParse/parser.y"
                                                                            {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("(...%s%s)", (yyvsp[-2].id), (yyvsp[-1].dtype).val);
 		 (yyval.dtype).type = !strcmp((yyvsp[-2].id), "&&") || !strcmp((yyvsp[-2].id), "||") ? (cparse_cplusplus ? T_BOOL : T_INT) : promote_type((yyvsp[-1].dtype).type);
 	       }
-#line 17629 "CParse/parser.c"
+#line 17631 "CParse/parser.c"
     break;
 
   case 658: /* exprcompound: expr PLUS ELLIPSIS  */
-#line 11755 "CParse/parser.y"
+#line 11757 "CParse/parser.y"
                                          {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s+...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17639 "CParse/parser.c"
+#line 17641 "CParse/parser.c"
     break;
 
   case 659: /* exprcompound: expr MINUS ELLIPSIS  */
-#line 11760 "CParse/parser.y"
+#line 11762 "CParse/parser.y"
                                           {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s-...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17649 "CParse/parser.c"
+#line 17651 "CParse/parser.c"
     break;
 
   case 660: /* exprcompound: expr STAR ELLIPSIS  */
-#line 11765 "CParse/parser.y"
+#line 11767 "CParse/parser.y"
                                          {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s*...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17659 "CParse/parser.c"
+#line 17661 "CParse/parser.c"
     break;
 
   case 661: /* exprcompound: expr SLASH ELLIPSIS  */
-#line 11770 "CParse/parser.y"
+#line 11772 "CParse/parser.y"
                                           {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s/...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17669 "CParse/parser.c"
+#line 17671 "CParse/parser.c"
     break;
 
   case 662: /* exprcompound: expr MODULO ELLIPSIS  */
-#line 11775 "CParse/parser.y"
+#line 11777 "CParse/parser.y"
                                            {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s%%...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17679 "CParse/parser.c"
+#line 17681 "CParse/parser.c"
     break;
 
   case 663: /* exprcompound: expr AND ELLIPSIS  */
-#line 11780 "CParse/parser.y"
+#line 11782 "CParse/parser.y"
                                         {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s&...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17689 "CParse/parser.c"
+#line 17691 "CParse/parser.c"
     break;
 
   case 664: /* exprcompound: expr OR ELLIPSIS  */
-#line 11785 "CParse/parser.y"
+#line 11787 "CParse/parser.y"
                                        {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s|...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17699 "CParse/parser.c"
+#line 17701 "CParse/parser.c"
     break;
 
   case 665: /* exprcompound: expr XOR ELLIPSIS  */
-#line 11790 "CParse/parser.y"
+#line 11792 "CParse/parser.y"
                                         {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s^...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17709 "CParse/parser.c"
+#line 17711 "CParse/parser.c"
     break;
 
   case 666: /* exprcompound: expr LSHIFT ELLIPSIS  */
-#line 11795 "CParse/parser.y"
+#line 11797 "CParse/parser.y"
                                            {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s << ...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17719 "CParse/parser.c"
+#line 17721 "CParse/parser.c"
     break;
 
   case 667: /* exprcompound: expr RSHIFT ELLIPSIS  */
-#line 11800 "CParse/parser.y"
+#line 11802 "CParse/parser.y"
                                            {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s >> ...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[-2].dtype).type);
 	       }
-#line 17729 "CParse/parser.c"
+#line 17731 "CParse/parser.c"
     break;
 
   case 668: /* exprcompound: expr LAND ELLIPSIS  */
-#line 11805 "CParse/parser.y"
+#line 11807 "CParse/parser.y"
                                          {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s&&...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17739 "CParse/parser.c"
+#line 17741 "CParse/parser.c"
     break;
 
   case 669: /* exprcompound: expr LOR ELLIPSIS  */
-#line 11810 "CParse/parser.y"
+#line 11812 "CParse/parser.y"
                                         {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s||...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17749 "CParse/parser.c"
+#line 17751 "CParse/parser.c"
     break;
 
   case 670: /* exprcompound: expr EQUALTO ELLIPSIS  */
-#line 11815 "CParse/parser.y"
+#line 11817 "CParse/parser.y"
                                             {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s==...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17759 "CParse/parser.c"
+#line 17761 "CParse/parser.c"
     break;
 
   case 671: /* exprcompound: expr NOTEQUALTO ELLIPSIS  */
-#line 11820 "CParse/parser.y"
+#line 11822 "CParse/parser.y"
                                                {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s!=...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17769 "CParse/parser.c"
+#line 17771 "CParse/parser.c"
     break;
 
   case 672: /* exprcompound: LPAREN expr GREATERTHAN ELLIPSIS RPAREN  */
-#line 11829 "CParse/parser.y"
+#line 11831 "CParse/parser.y"
                                                               {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("(%s > ...)", (yyvsp[-3].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17779 "CParse/parser.c"
+#line 17781 "CParse/parser.c"
     break;
 
   case 673: /* exprcompound: LPAREN exprsimple LESSTHAN ELLIPSIS RPAREN  */
-#line 11839 "CParse/parser.y"
+#line 11841 "CParse/parser.y"
                                                                  {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("(%s < %s)", (yyvsp[-3].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17789 "CParse/parser.c"
+#line 17791 "CParse/parser.c"
     break;
 
   case 674: /* exprcompound: expr GREATERTHAN_OPERATOR ELLIPSIS  */
-#line 11844 "CParse/parser.y"
+#line 11846 "CParse/parser.y"
                                                          {     /* swig4ada: and the next. */
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s > ...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17799 "CParse/parser.c"
+#line 17801 "CParse/parser.c"
     break;
 
   case 675: /* exprcompound: expr LESSTHAN_OPERATOR ELLIPSIS  */
-#line 11849 "CParse/parser.y"
+#line 11851 "CParse/parser.y"
                                                       {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s < ...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17809 "CParse/parser.c"
+#line 17811 "CParse/parser.c"
     break;
 
   case 676: /* exprcompound: expr GREATERTHANOREQUALTO ELLIPSIS  */
-#line 11854 "CParse/parser.y"
+#line 11856 "CParse/parser.y"
                                                          {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s >= ...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17819 "CParse/parser.c"
+#line 17821 "CParse/parser.c"
     break;
 
   case 677: /* exprcompound: expr LESSTHANOREQUALTO ELLIPSIS  */
-#line 11859 "CParse/parser.y"
+#line 11861 "CParse/parser.y"
                                                       {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s <= ...", (yyvsp[-2].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17829 "CParse/parser.c"
+#line 17831 "CParse/parser.c"
     break;
 
   case 678: /* exprcompound: expr LESSEQUALGREATER expr  */
-#line 11865 "CParse/parser.y"
+#line 11867 "CParse/parser.y"
                                                       {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s <=> %s", (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
@@ -17845,11 +17847,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 (yyval.dtype).type = T_USER;
 		 (yyval.dtype).unary_arg_type = 0;
 	       }
-#line 17849 "CParse/parser.c"
+#line 17851 "CParse/parser.c"
     break;
 
   case 679: /* exprcompound: expr QUESTIONMARK expr COLON expr  */
-#line 11880 "CParse/parser.y"
+#line 11882 "CParse/parser.y"
                                                                                            {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("%s?%s:%s", (yyvsp[-4].dtype).val, (yyvsp[-2].dtype).val, (yyvsp[0].dtype).val);
@@ -17857,11 +17859,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  * for the purposes of parsing constant expressions. */
 		 (yyval.dtype).type = promote((yyvsp[-2].dtype).type, (yyvsp[0].dtype).type);
 	       }
-#line 17861 "CParse/parser.c"
+#line 17863 "CParse/parser.c"
     break;
 
   case 680: /* exprcompound: MINUS expr  */
-#line 11887 "CParse/parser.y"
+#line 11889 "CParse/parser.y"
                                              {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("-%s",(yyvsp[0].dtype).val);
@@ -17888,11 +17890,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  */
 		 (yyval.dtype).unary_arg_type = (yyvsp[0].dtype).type;
 	       }
-#line 17892 "CParse/parser.c"
+#line 17894 "CParse/parser.c"
     break;
 
   case 681: /* exprcompound: PLUS expr  */
-#line 11913 "CParse/parser.y"
+#line 11915 "CParse/parser.y"
                                             {
 		 (yyval.dtype) = default_dtype;
                  (yyval.dtype).val = NewStringf("+%s",(yyvsp[0].dtype).val);
@@ -17904,125 +17906,125 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		  */
 		 (yyval.dtype).unary_arg_type = (yyvsp[0].dtype).type;
 	       }
-#line 17908 "CParse/parser.c"
+#line 17910 "CParse/parser.c"
     break;
 
   case 682: /* exprcompound: NOT expr  */
-#line 11924 "CParse/parser.y"
+#line 11926 "CParse/parser.y"
                               {
 		 (yyval.dtype) = default_dtype;
 		 (yyval.dtype).val = NewStringf("~%s",(yyvsp[0].dtype).val);
 		 (yyval.dtype).type = promote_type((yyvsp[0].dtype).type);
 	       }
-#line 17918 "CParse/parser.c"
+#line 17920 "CParse/parser.c"
     break;
 
   case 683: /* exprcompound: LNOT expr  */
-#line 11929 "CParse/parser.y"
+#line 11931 "CParse/parser.y"
                                {
 		 (yyval.dtype) = default_dtype;
                  (yyval.dtype).val = NewStringf("!%s", (yyvsp[0].dtype).val);
 		 (yyval.dtype).type = cparse_cplusplus ? T_BOOL : T_INT;
 	       }
-#line 17928 "CParse/parser.c"
+#line 17930 "CParse/parser.c"
     break;
 
   case 684: /* fold_operator: PLUS  */
-#line 11936 "CParse/parser.y"
+#line 11938 "CParse/parser.y"
                      { (yyval.id) = "+"; }
-#line 17934 "CParse/parser.c"
+#line 17936 "CParse/parser.c"
     break;
 
   case 685: /* fold_operator: MINUS  */
-#line 11937 "CParse/parser.y"
+#line 11939 "CParse/parser.y"
                       { (yyval.id) = "-"; }
-#line 17940 "CParse/parser.c"
+#line 17942 "CParse/parser.c"
     break;
 
   case 686: /* fold_operator: STAR  */
-#line 11938 "CParse/parser.y"
+#line 11940 "CParse/parser.y"
                      { (yyval.id) = "*"; }
-#line 17946 "CParse/parser.c"
+#line 17948 "CParse/parser.c"
     break;
 
   case 687: /* fold_operator: AND  */
-#line 11939 "CParse/parser.y"
+#line 11941 "CParse/parser.y"
                     { (yyval.id) = "&"; }
-#line 17952 "CParse/parser.c"
+#line 17954 "CParse/parser.c"
     break;
 
   case 688: /* fold_operator: OR  */
-#line 11940 "CParse/parser.y"
+#line 11942 "CParse/parser.y"
                    { (yyval.id) = "|"; }
-#line 17958 "CParse/parser.c"
+#line 17960 "CParse/parser.c"
     break;
 
   case 689: /* fold_operator: XOR  */
-#line 11941 "CParse/parser.y"
+#line 11943 "CParse/parser.y"
                     { (yyval.id) = "^"; }
-#line 17964 "CParse/parser.c"
+#line 17966 "CParse/parser.c"
     break;
 
   case 690: /* fold_operator: LAND  */
-#line 11942 "CParse/parser.y"
+#line 11944 "CParse/parser.y"
                      { (yyval.id) = "&&"; }
-#line 17970 "CParse/parser.c"
+#line 17972 "CParse/parser.c"
     break;
 
   case 691: /* fold_operator: LOR  */
-#line 11943 "CParse/parser.y"
+#line 11945 "CParse/parser.y"
                     { (yyval.id) = "||"; }
-#line 17976 "CParse/parser.c"
+#line 17978 "CParse/parser.c"
     break;
 
   case 692: /* fold_operator: LSHIFT  */
-#line 11944 "CParse/parser.y"
+#line 11946 "CParse/parser.y"
                        { (yyval.id) = "<<"; }
-#line 17982 "CParse/parser.c"
+#line 17984 "CParse/parser.c"
     break;
 
   case 693: /* fold_operator: RSHIFT  */
-#line 11945 "CParse/parser.y"
+#line 11947 "CParse/parser.y"
                        { (yyval.id) = ">>"; }
-#line 17988 "CParse/parser.c"
+#line 17990 "CParse/parser.c"
     break;
 
   case 694: /* variadic_opt: ELLIPSIS  */
-#line 11948 "CParse/parser.y"
+#line 11950 "CParse/parser.y"
                          {
 		(yyval.intvalue) = 1;
 	      }
-#line 17996 "CParse/parser.c"
+#line 17998 "CParse/parser.c"
     break;
 
   case 695: /* variadic_opt: %empty  */
-#line 11951 "CParse/parser.y"
+#line 11953 "CParse/parser.y"
                        {
 	        (yyval.intvalue) = 0;
 	      }
-#line 18004 "CParse/parser.c"
+#line 18006 "CParse/parser.c"
     break;
 
   case 697: /* $@24: %empty  */
-#line 11959 "CParse/parser.y"
+#line 11961 "CParse/parser.y"
                         { inherit_list = 1; }
-#line 18010 "CParse/parser.c"
+#line 18012 "CParse/parser.c"
     break;
 
   case 698: /* raw_inherit: COLON $@24 base_list  */
-#line 11959 "CParse/parser.y"
+#line 11961 "CParse/parser.y"
                                                         { (yyval.bases) = (yyvsp[0].bases); inherit_list = 0; }
-#line 18016 "CParse/parser.c"
+#line 18018 "CParse/parser.c"
     break;
 
   case 699: /* raw_inherit: %empty  */
-#line 11960 "CParse/parser.y"
+#line 11962 "CParse/parser.y"
                          { (yyval.bases) = 0; }
-#line 18022 "CParse/parser.c"
+#line 18024 "CParse/parser.c"
     break;
 
   case 700: /* base_list: base_specifier  */
-#line 11963 "CParse/parser.y"
+#line 11965 "CParse/parser.y"
                                 {
 		   Hash *list = NewHash();
 		   Node *base = (yyvsp[0].node);
@@ -18044,11 +18046,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     Append(Getattr(list,"virtual"),name);
 	           (yyval.bases) = list;
                }
-#line 18048 "CParse/parser.c"
+#line 18050 "CParse/parser.c"
     break;
 
   case 701: /* base_list: base_list COMMA base_specifier  */
-#line 11985 "CParse/parser.y"
+#line 11987 "CParse/parser.y"
                                                     {
 		   Hash *list = (yyvsp[-2].bases);
 		   Node *base = (yyvsp[0].node);
@@ -18058,19 +18060,19 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     Append(Getattr(list,"virtual"),name);
                    (yyval.bases) = list;
                }
-#line 18062 "CParse/parser.c"
+#line 18064 "CParse/parser.c"
     break;
 
   case 702: /* @25: %empty  */
-#line 11996 "CParse/parser.y"
+#line 11998 "CParse/parser.y"
                                        {
 		 (yyval.intvalue) = cparse_line;
 	       }
-#line 18070 "CParse/parser.c"
+#line 18072 "CParse/parser.c"
     break;
 
   case 703: /* base_specifier: opt_virtual @25 base_name variadic_opt  */
-#line 11998 "CParse/parser.y"
+#line 12000 "CParse/parser.y"
                                               {
 		 (yyval.node) = NewHash();
 		 Setfile((yyval.node), cparse_file);
@@ -18092,19 +18094,19 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   this_base_virtual = 0;
 		 }
                }
-#line 18096 "CParse/parser.c"
+#line 18098 "CParse/parser.c"
     break;
 
   case 704: /* @26: %empty  */
-#line 12019 "CParse/parser.y"
+#line 12021 "CParse/parser.y"
                                                         {
 		 (yyval.intvalue) = cparse_line;
 	       }
-#line 18104 "CParse/parser.c"
+#line 18106 "CParse/parser.c"
     break;
 
   case 705: /* base_specifier: opt_virtual access_specifier @26 opt_virtual base_name variadic_opt  */
-#line 12021 "CParse/parser.y"
+#line 12023 "CParse/parser.y"
                                                           {
 		 (yyval.node) = NewHash();
 		 Setfile((yyval.node), cparse_file);
@@ -18124,299 +18126,299 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   this_base_virtual = 0;
 		 }
                }
-#line 18128 "CParse/parser.c"
+#line 18130 "CParse/parser.c"
     break;
 
   case 707: /* base_name: decltype  */
-#line 12044 "CParse/parser.y"
+#line 12046 "CParse/parser.y"
                           {
 		 (yyval.str) = (yyvsp[0].type);
 	       }
-#line 18136 "CParse/parser.c"
+#line 18138 "CParse/parser.c"
     break;
 
   case 708: /* access_specifier: PUBLIC  */
-#line 12049 "CParse/parser.y"
+#line 12051 "CParse/parser.y"
                            { (yyval.id) = "public"; }
-#line 18142 "CParse/parser.c"
+#line 18144 "CParse/parser.c"
     break;
 
   case 709: /* access_specifier: PRIVATE  */
-#line 12050 "CParse/parser.y"
+#line 12052 "CParse/parser.y"
                          { (yyval.id) = "private"; }
-#line 18148 "CParse/parser.c"
+#line 18150 "CParse/parser.c"
     break;
 
   case 710: /* access_specifier: PROTECTED  */
-#line 12051 "CParse/parser.y"
+#line 12053 "CParse/parser.y"
                            { (yyval.id) = "protected"; }
-#line 18154 "CParse/parser.c"
+#line 18156 "CParse/parser.c"
     break;
 
   case 711: /* templcpptype: CLASS variadic_opt  */
-#line 12054 "CParse/parser.y"
+#line 12056 "CParse/parser.y"
                                     {
                    (yyval.type) = NewString("class");
 		   if (!inherit_list) last_cpptype = (yyval.type);
 		   if ((yyvsp[0].intvalue)) SwigType_add_variadic((yyval.type));
                }
-#line 18164 "CParse/parser.c"
+#line 18166 "CParse/parser.c"
     break;
 
   case 712: /* templcpptype: TYPENAME variadic_opt  */
-#line 12059 "CParse/parser.y"
+#line 12061 "CParse/parser.y"
                                        {
                    (yyval.type) = NewString("typename");
 		   if (!inherit_list) last_cpptype = (yyval.type);
 		   if ((yyvsp[0].intvalue)) SwigType_add_variadic((yyval.type));
                }
-#line 18174 "CParse/parser.c"
+#line 18176 "CParse/parser.c"
     break;
 
   case 714: /* cpptype: STRUCT  */
-#line 12067 "CParse/parser.y"
+#line 12069 "CParse/parser.y"
                         {
                    (yyval.type) = NewString("struct");
 		   if (!inherit_list) last_cpptype = (yyval.type);
                }
-#line 18183 "CParse/parser.c"
+#line 18185 "CParse/parser.c"
     break;
 
   case 715: /* cpptype: UNION  */
-#line 12071 "CParse/parser.y"
+#line 12073 "CParse/parser.y"
                        {
                    (yyval.type) = NewString("union");
 		   if (!inherit_list) last_cpptype = (yyval.type);
                }
-#line 18192 "CParse/parser.c"
+#line 18194 "CParse/parser.c"
     break;
 
   case 716: /* classkey: CLASS  */
-#line 12077 "CParse/parser.y"
+#line 12079 "CParse/parser.y"
                        {
 		   if (!inherit_list) last_cpptype = NewString("class");
                }
-#line 18200 "CParse/parser.c"
+#line 18202 "CParse/parser.c"
     break;
 
   case 717: /* classkey: STRUCT  */
-#line 12080 "CParse/parser.y"
+#line 12082 "CParse/parser.y"
                         {
 		   if (!inherit_list) last_cpptype = NewString("struct");
                }
-#line 18208 "CParse/parser.c"
+#line 18210 "CParse/parser.c"
     break;
 
   case 718: /* classkey: UNION  */
-#line 12083 "CParse/parser.y"
+#line 12085 "CParse/parser.y"
                        {
 		   if (!inherit_list) last_cpptype = NewString("union");
                }
-#line 18216 "CParse/parser.c"
+#line 18218 "CParse/parser.c"
     break;
 
   case 721: /* opt_virtual: VIRTUAL  */
-#line 12092 "CParse/parser.y"
+#line 12094 "CParse/parser.y"
                          { virtual_base_seen = 1; this_base_virtual = 1; }
-#line 18222 "CParse/parser.c"
+#line 18224 "CParse/parser.c"
     break;
 
   case 723: /* virt_specifier_seq: OVERRIDE  */
-#line 12096 "CParse/parser.y"
+#line 12098 "CParse/parser.y"
                               {
                    (yyval.str) = 0;
 	       }
-#line 18230 "CParse/parser.c"
+#line 18232 "CParse/parser.c"
     break;
 
   case 724: /* virt_specifier_seq: FINAL  */
-#line 12099 "CParse/parser.y"
+#line 12101 "CParse/parser.y"
                        {
                    (yyval.str) = NewString("1");
 	       }
-#line 18238 "CParse/parser.c"
+#line 18240 "CParse/parser.c"
     break;
 
   case 725: /* virt_specifier_seq: FINAL OVERRIDE  */
-#line 12102 "CParse/parser.y"
+#line 12104 "CParse/parser.y"
                                 {
                    (yyval.str) = NewString("1");
 	       }
-#line 18246 "CParse/parser.c"
+#line 18248 "CParse/parser.c"
     break;
 
   case 726: /* virt_specifier_seq: OVERRIDE FINAL  */
-#line 12105 "CParse/parser.y"
+#line 12107 "CParse/parser.y"
                                 {
                    (yyval.str) = NewString("1");
 	       }
-#line 18254 "CParse/parser.c"
+#line 18256 "CParse/parser.c"
     break;
 
   case 728: /* virt_specifier_seq_opt: %empty  */
-#line 12111 "CParse/parser.y"
+#line 12113 "CParse/parser.y"
                         {
                    (yyval.str) = 0;
                }
-#line 18262 "CParse/parser.c"
+#line 18264 "CParse/parser.c"
     break;
 
   case 729: /* requires_clause_opt: REQUIRES constraint  */
-#line 12123 "CParse/parser.y"
+#line 12125 "CParse/parser.y"
                                           {
                    (yyval.node) = (yyvsp[0].node);
                }
-#line 18270 "CParse/parser.c"
+#line 18272 "CParse/parser.c"
     break;
 
   case 730: /* requires_clause_opt: %empty  */
-#line 12126 "CParse/parser.y"
+#line 12128 "CParse/parser.y"
                         {
                    (yyval.node) = 0;
                }
-#line 18278 "CParse/parser.c"
+#line 18280 "CParse/parser.c"
     break;
 
   case 731: /* class_virt_specifier_opt: FINAL  */
-#line 12131 "CParse/parser.y"
+#line 12133 "CParse/parser.y"
                                  {
                    (yyval.str) = NewString("1");
                }
-#line 18286 "CParse/parser.c"
+#line 18288 "CParse/parser.c"
     break;
 
   case 732: /* class_virt_specifier_opt: %empty  */
-#line 12134 "CParse/parser.y"
+#line 12136 "CParse/parser.y"
                         {
                    (yyval.str) = 0;
                }
-#line 18294 "CParse/parser.c"
+#line 18296 "CParse/parser.c"
     break;
 
   case 733: /* exception_specification: THROW LPAREN parms RPAREN  */
-#line 12139 "CParse/parser.y"
+#line 12141 "CParse/parser.y"
                                                     {
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).throws = (yyvsp[-1].pl);
                     (yyval.dtype).throwf = NewString("1");
 	       }
-#line 18304 "CParse/parser.c"
+#line 18306 "CParse/parser.c"
     break;
 
   case 734: /* exception_specification: NOEXCEPT  */
-#line 12144 "CParse/parser.y"
+#line 12146 "CParse/parser.y"
                           {
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).nexcept = NewString("true");
 	       }
-#line 18313 "CParse/parser.c"
+#line 18315 "CParse/parser.c"
     break;
 
   case 735: /* exception_specification: virt_specifier_seq  */
-#line 12148 "CParse/parser.y"
+#line 12150 "CParse/parser.y"
                                     {
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).final = (yyvsp[0].str);
 	       }
-#line 18322 "CParse/parser.c"
+#line 18324 "CParse/parser.c"
     break;
 
   case 736: /* exception_specification: THROW LPAREN parms RPAREN virt_specifier_seq  */
-#line 12152 "CParse/parser.y"
+#line 12154 "CParse/parser.y"
                                                               {
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).throws = (yyvsp[-2].pl);
                     (yyval.dtype).throwf = NewString("1");
                     (yyval.dtype).final = (yyvsp[0].str);
 	       }
-#line 18333 "CParse/parser.c"
+#line 18335 "CParse/parser.c"
     break;
 
   case 737: /* exception_specification: NOEXCEPT virt_specifier_seq  */
-#line 12158 "CParse/parser.y"
+#line 12160 "CParse/parser.y"
                                              {
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).nexcept = NewString("true");
 		    (yyval.dtype).final = (yyvsp[0].str);
 	       }
-#line 18343 "CParse/parser.c"
+#line 18345 "CParse/parser.c"
     break;
 
   case 738: /* exception_specification: NOEXCEPT LPAREN expr RPAREN  */
-#line 12163 "CParse/parser.y"
+#line 12165 "CParse/parser.y"
                                              {
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).nexcept = (yyvsp[-1].dtype).val;
 	       }
-#line 18352 "CParse/parser.c"
+#line 18354 "CParse/parser.c"
     break;
 
   case 739: /* exception_specification: NOEXCEPT LPAREN expr RPAREN virt_specifier_seq  */
-#line 12167 "CParse/parser.y"
+#line 12169 "CParse/parser.y"
                                                                 {     /* swig4ada: 'const char *what () const noexcept (true) override;', of oneTBB. */
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).nexcept = (yyvsp[-2].dtype).val;
 		    (yyval.dtype).final = (yyvsp[0].str);
 	       }
-#line 18362 "CParse/parser.c"
+#line 18364 "CParse/parser.c"
     break;
 
   case 740: /* qualifiers_exception_specification: cv_ref_qualifier  */
-#line 12174 "CParse/parser.y"
+#line 12176 "CParse/parser.y"
                                                       {
 		    (yyval.dtype) = default_dtype;
                     (yyval.dtype).qualifier = (yyvsp[0].dtype).qualifier;
                     (yyval.dtype).refqualifier = (yyvsp[0].dtype).refqualifier;
                }
-#line 18372 "CParse/parser.c"
+#line 18374 "CParse/parser.c"
     break;
 
   case 741: /* qualifiers_exception_specification: exception_specification  */
-#line 12179 "CParse/parser.y"
+#line 12181 "CParse/parser.y"
                                          {
 		    (yyval.dtype) = (yyvsp[0].dtype);
                }
-#line 18380 "CParse/parser.c"
+#line 18382 "CParse/parser.c"
     break;
 
   case 742: /* qualifiers_exception_specification: cv_ref_qualifier exception_specification  */
-#line 12182 "CParse/parser.y"
+#line 12184 "CParse/parser.y"
                                                           {
 		    (yyval.dtype) = (yyvsp[0].dtype);
                     (yyval.dtype).qualifier = (yyvsp[-1].dtype).qualifier;
                     (yyval.dtype).refqualifier = (yyvsp[-1].dtype).refqualifier;
                }
-#line 18390 "CParse/parser.c"
+#line 18392 "CParse/parser.c"
     break;
 
   case 744: /* cpp_const: qualifiers_exception_specification REQUIRES constraint  */
-#line 12190 "CParse/parser.y"
+#line 12192 "CParse/parser.y"
                                                                         {
                  (yyval.dtype) = (yyvsp[-2].dtype);
                  (yyval.dtype).constraint_node = (yyvsp[0].node);
                }
-#line 18399 "CParse/parser.c"
+#line 18401 "CParse/parser.c"
     break;
 
   case 745: /* cpp_const: REQUIRES constraint  */
-#line 12194 "CParse/parser.y"
+#line 12196 "CParse/parser.y"
                                      {
                  (yyval.dtype) = default_dtype;
                  (yyval.dtype).constraint_node = (yyvsp[0].node);
                }
-#line 18408 "CParse/parser.c"
+#line 18410 "CParse/parser.c"
     break;
 
   case 746: /* cpp_const: %empty  */
-#line 12198 "CParse/parser.y"
+#line 12200 "CParse/parser.y"
                         {
                  (yyval.dtype) = default_dtype;
                }
-#line 18416 "CParse/parser.c"
+#line 18418 "CParse/parser.c"
     break;
 
   case 747: /* ctor_end: cpp_const ctor_initializer SEMI  */
-#line 12203 "CParse/parser.y"
+#line 12205 "CParse/parser.y"
                                                  {
                     Clear(scanner_ccode);
 		    (yyval.decl) = default_decl;
@@ -18428,11 +18430,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                     if ((yyvsp[-2].dtype).qualifier)
                       Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
                }
-#line 18432 "CParse/parser.c"
+#line 18434 "CParse/parser.c"
     break;
 
   case 748: /* ctor_end: cpp_const ctor_initializer LBRACE  */
-#line 12214 "CParse/parser.y"
+#line 12216 "CParse/parser.y"
                                                    {
                     if ((yyvsp[-2].dtype).qualifier)
                       Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
@@ -18444,44 +18446,44 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                     (yyval.decl).final = (yyvsp[-2].dtype).final;
 		    (yyval.decl).constraint_node = (yyvsp[-2].dtype).constraint_node;
                }
-#line 18448 "CParse/parser.c"
+#line 18450 "CParse/parser.c"
     break;
 
   case 749: /* ctor_end: LPAREN parms RPAREN SEMI  */
-#line 12225 "CParse/parser.y"
+#line 12227 "CParse/parser.y"
                                           { 
                     Clear(scanner_ccode); 
 		    (yyval.decl) = default_decl;
                     (yyval.decl).parms = (yyvsp[-2].pl); 
                     (yyval.decl).have_parms = 1; 
                }
-#line 18459 "CParse/parser.c"
+#line 18461 "CParse/parser.c"
     break;
 
   case 750: /* ctor_end: LPAREN parms RPAREN LBRACE  */
-#line 12231 "CParse/parser.y"
+#line 12233 "CParse/parser.y"
                                             {
                     if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		    (yyval.decl) = default_decl;
                     (yyval.decl).parms = (yyvsp[-2].pl); 
                     (yyval.decl).have_parms = 1; 
                }
-#line 18470 "CParse/parser.c"
+#line 18472 "CParse/parser.c"
     break;
 
   case 751: /* ctor_end: EQUAL definetype SEMI  */
-#line 12237 "CParse/parser.y"
+#line 12239 "CParse/parser.y"
                                        { 
 		    (yyval.decl) = default_decl;
                     (yyval.decl).defarg = (yyvsp[-1].dtype).val; 
 		    (yyval.decl).stringdefarg = (yyvsp[-1].dtype).stringval;
 		    (yyval.decl).numdefarg = (yyvsp[-1].dtype).numval;
                }
-#line 18481 "CParse/parser.c"
+#line 18483 "CParse/parser.c"
     break;
 
   case 752: /* ctor_end: exception_specification EQUAL default_delete SEMI  */
-#line 12243 "CParse/parser.y"
+#line 12245 "CParse/parser.y"
                                                                    {
 		    (yyval.decl) = default_decl;
                     (yyval.decl).defarg = (yyvsp[-1].dtype).val;
@@ -18494,313 +18496,313 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
                     if ((yyvsp[-3].dtype).qualifier)
                       Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
                }
-#line 18498 "CParse/parser.c"
+#line 18500 "CParse/parser.c"
     break;
 
   case 759: /* mem_initializer: idcolon LPAREN  */
-#line 12267 "CParse/parser.y"
+#line 12269 "CParse/parser.y"
                                  {
 		  if (skip_balanced('(',')') < 0) Exit(EXIT_FAILURE);
 		  Clear(scanner_ccode);
 		}
-#line 18507 "CParse/parser.c"
+#line 18509 "CParse/parser.c"
     break;
 
   case 760: /* mem_initializer: idcolon LBRACE  */
-#line 12279 "CParse/parser.y"
+#line 12281 "CParse/parser.y"
                                  {
 		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		  Clear(scanner_ccode);
 		}
-#line 18516 "CParse/parser.c"
+#line 18518 "CParse/parser.c"
     break;
 
   case 761: /* less_valparms_greater: LESSTHAN valparms GREATERTHAN  */
-#line 12285 "CParse/parser.y"
+#line 12287 "CParse/parser.y"
                                                       {
                      String *s = NewStringEmpty();
                      SwigType_add_template(s,(yyvsp[-1].p));
 		     (yyval.str) = s;
 		     scanner_last_id(1);
                 }
-#line 18527 "CParse/parser.c"
+#line 18529 "CParse/parser.c"
     break;
 
   case 763: /* identifier: OVERRIDE  */
-#line 12295 "CParse/parser.y"
+#line 12297 "CParse/parser.y"
                           { (yyval.id) = Swig_copy_string("override"); }
-#line 18533 "CParse/parser.c"
+#line 18535 "CParse/parser.c"
     break;
 
   case 764: /* identifier: FINAL  */
-#line 12296 "CParse/parser.y"
+#line 12298 "CParse/parser.y"
                        { (yyval.id) = Swig_copy_string("final"); }
-#line 18539 "CParse/parser.c"
+#line 18541 "CParse/parser.c"
     break;
 
   case 766: /* idstring: default_delete  */
-#line 12300 "CParse/parser.y"
+#line 12302 "CParse/parser.y"
                                 { (yyval.id) = Char((yyvsp[0].dtype).val); }
-#line 18545 "CParse/parser.c"
+#line 18547 "CParse/parser.c"
     break;
 
   case 767: /* idstring: string  */
-#line 12301 "CParse/parser.y"
+#line 12303 "CParse/parser.y"
                         { (yyval.id) = Char((yyvsp[0].str)); }
-#line 18551 "CParse/parser.c"
+#line 18553 "CParse/parser.c"
     break;
 
   case 769: /* idstringopt: %empty  */
-#line 12305 "CParse/parser.y"
+#line 12307 "CParse/parser.y"
                         { (yyval.id) = 0; }
-#line 18557 "CParse/parser.c"
+#line 18559 "CParse/parser.c"
     break;
 
   case 770: /* idcolon: idtemplate idcolontail  */
-#line 12308 "CParse/parser.y"
+#line 12310 "CParse/parser.y"
                                         { 
 		 (yyval.str) = NewStringf("%s%s", (yyvsp[-1].str), (yyvsp[0].str));
 		 Delete((yyvsp[0].str));
 		 swig4ada_work_out_arguments((yyval.str));     /* swig4ada: and in the next three. */
                }
-#line 18567 "CParse/parser.c"
+#line 18569 "CParse/parser.c"
     break;
 
   case 771: /* idcolon: NONID DCOLON idtemplatetemplate idcolontail  */
-#line 12313 "CParse/parser.y"
+#line 12315 "CParse/parser.y"
                                                              {
 		 (yyval.str) = NewStringf("::%s%s",(yyvsp[-1].str),(yyvsp[0].str));
                  Delete((yyvsp[0].str));
 		 swig4ada_work_out_arguments((yyval.str));
                }
-#line 18577 "CParse/parser.c"
+#line 18579 "CParse/parser.c"
     break;
 
   case 772: /* idcolon: idtemplate  */
-#line 12318 "CParse/parser.y"
+#line 12320 "CParse/parser.y"
                             {
 		 (yyval.str) = NewString((yyvsp[0].str));
 		 swig4ada_work_out_arguments((yyval.str));
    	       }
-#line 18586 "CParse/parser.c"
+#line 18588 "CParse/parser.c"
     break;
 
   case 773: /* idcolon: NONID DCOLON idtemplatetemplate  */
-#line 12322 "CParse/parser.y"
+#line 12324 "CParse/parser.y"
                                                  {
 		 (yyval.str) = NewStringf("::%s",(yyvsp[0].str));
 		 swig4ada_work_out_arguments((yyval.str));
                }
-#line 18595 "CParse/parser.c"
+#line 18597 "CParse/parser.c"
     break;
 
   case 774: /* idcolon: OPERATOR  */
-#line 12326 "CParse/parser.y"
+#line 12328 "CParse/parser.y"
                                     {
 		 (yyval.str) = (yyvsp[0].str);
 	       }
-#line 18603 "CParse/parser.c"
+#line 18605 "CParse/parser.c"
     break;
 
   case 775: /* idcolon: OPERATOR less_valparms_greater  */
-#line 12329 "CParse/parser.y"
+#line 12331 "CParse/parser.y"
                                                 {
 		 (yyval.str) = (yyvsp[-1].str);
 		 Append((yyval.str), (yyvsp[0].str));
 		 Delete((yyvsp[0].str));
 	       }
-#line 18613 "CParse/parser.c"
+#line 18615 "CParse/parser.c"
     break;
 
   case 776: /* idcolon: NONID DCOLON OPERATOR  */
-#line 12334 "CParse/parser.y"
+#line 12336 "CParse/parser.y"
                                        {
 		 (yyval.str) = (yyvsp[0].str);
 		 Insert((yyval.str), 0, "::");
                }
-#line 18622 "CParse/parser.c"
+#line 18624 "CParse/parser.c"
     break;
 
   case 777: /* idcolon: NONID DCOLON OPERATOR less_valparms_greater  */
-#line 12338 "CParse/parser.y"
+#line 12340 "CParse/parser.y"
                                                              {     /* swig4ada: and in 'idcolontail'. */
 		 (yyval.str) = (yyvsp[-1].str);
 		 Insert((yyval.str), 0, "::");
 		 Append((yyval.str), (yyvsp[0].str));
 		 Delete((yyvsp[0].str));
                }
-#line 18633 "CParse/parser.c"
+#line 18635 "CParse/parser.c"
     break;
 
   case 778: /* idcolontail: DCOLON idtemplatetemplate idcolontail  */
-#line 12346 "CParse/parser.y"
+#line 12348 "CParse/parser.y"
                                                            {
                    (yyval.str) = NewStringf("::%s%s",(yyvsp[-1].str),(yyvsp[0].str));
 		   Delete((yyvsp[0].str));
                }
-#line 18642 "CParse/parser.c"
+#line 18644 "CParse/parser.c"
     break;
 
   case 779: /* idcolontail: DCOLON idtemplatetemplate  */
-#line 12350 "CParse/parser.y"
+#line 12352 "CParse/parser.y"
                                            {
                    (yyval.str) = NewStringf("::%s",(yyvsp[0].str));
                }
-#line 18650 "CParse/parser.c"
+#line 18652 "CParse/parser.c"
     break;
 
   case 780: /* idcolontail: DCOLON OPERATOR  */
-#line 12353 "CParse/parser.y"
+#line 12355 "CParse/parser.y"
                                  {
 		   (yyval.str) = (yyvsp[0].str);
 		   Insert((yyval.str), 0, "::");
                }
-#line 18659 "CParse/parser.c"
+#line 18661 "CParse/parser.c"
     break;
 
   case 781: /* idcolontail: DCOLON OPERATOR less_valparms_greater  */
-#line 12357 "CParse/parser.y"
+#line 12359 "CParse/parser.y"
                                                        {     /* 'L::operator<< <int>' */
 		   (yyval.str) = (yyvsp[-1].str);
 		   Insert((yyval.str), 0, "::");
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
                }
-#line 18670 "CParse/parser.c"
+#line 18672 "CParse/parser.c"
     break;
 
   case 782: /* idcolontail: DCNOT idtemplate  */
-#line 12363 "CParse/parser.y"
+#line 12365 "CParse/parser.y"
                                   {
 		 (yyval.str) = NewStringf("::~%s",(yyvsp[0].str));
                }
-#line 18678 "CParse/parser.c"
+#line 18680 "CParse/parser.c"
     break;
 
   case 783: /* idtemplate: identifier  */
-#line 12369 "CParse/parser.y"
+#line 12371 "CParse/parser.y"
                            {
 		(yyval.str) = NewString((yyvsp[0].id));
 	      }
-#line 18686 "CParse/parser.c"
+#line 18688 "CParse/parser.c"
     break;
 
   case 784: /* idtemplate: identifier less_valparms_greater  */
-#line 12372 "CParse/parser.y"
+#line 12374 "CParse/parser.y"
                                                  {
 		(yyval.str) = NewString((yyvsp[-1].id));
 		Append((yyval.str), (yyvsp[0].str));
 		Delete((yyvsp[0].str));
 	      }
-#line 18696 "CParse/parser.c"
+#line 18698 "CParse/parser.c"
     break;
 
   case 786: /* idtemplatetemplate: TEMPLATE identifier  */
-#line 12380 "CParse/parser.y"
+#line 12382 "CParse/parser.y"
                                     {
 		/* swig4ada: a template which is an argument of another, 'apply<Q::template fn>'. */
 		(yyval.str) = NewString((yyvsp[0].id));
 	      }
-#line 18705 "CParse/parser.c"
+#line 18707 "CParse/parser.c"
     break;
 
   case 787: /* idtemplatetemplate: TEMPLATE identifier less_valparms_greater  */
-#line 12384 "CParse/parser.y"
+#line 12386 "CParse/parser.y"
                                                           {
 		(yyval.str) = NewString((yyvsp[-1].id));
 		Append((yyval.str), (yyvsp[0].str));
 		Delete((yyvsp[0].str));
 	      }
-#line 18715 "CParse/parser.c"
+#line 18717 "CParse/parser.c"
     break;
 
   case 788: /* idcolonnt: identifier idcolontailnt  */
-#line 12392 "CParse/parser.y"
+#line 12394 "CParse/parser.y"
                                          {
 		 (yyval.str) = NewStringf("%s%s", (yyvsp[-1].id), (yyvsp[0].str));
 		 Delete((yyvsp[0].str));
                }
-#line 18724 "CParse/parser.c"
+#line 18726 "CParse/parser.c"
     break;
 
   case 789: /* idcolonnt: NONID DCOLON identifier idcolontailnt  */
-#line 12396 "CParse/parser.y"
+#line 12398 "CParse/parser.y"
                                                        {
 		 (yyval.str) = NewStringf("::%s%s",(yyvsp[-1].id),(yyvsp[0].str));
                  Delete((yyvsp[0].str));
                }
-#line 18733 "CParse/parser.c"
+#line 18735 "CParse/parser.c"
     break;
 
   case 790: /* idcolonnt: identifier  */
-#line 12400 "CParse/parser.y"
+#line 12402 "CParse/parser.y"
                             {
 		 (yyval.str) = NewString((yyvsp[0].id));
    	       }
-#line 18741 "CParse/parser.c"
+#line 18743 "CParse/parser.c"
     break;
 
   case 791: /* idcolonnt: NONID DCOLON identifier  */
-#line 12403 "CParse/parser.y"
+#line 12405 "CParse/parser.y"
                                          {
 		 (yyval.str) = NewStringf("::%s",(yyvsp[0].id));
                }
-#line 18749 "CParse/parser.c"
+#line 18751 "CParse/parser.c"
     break;
 
   case 792: /* idcolonnt: OPERATOR  */
-#line 12406 "CParse/parser.y"
+#line 12408 "CParse/parser.y"
                           {
 		 (yyval.str) = (yyvsp[0].str);
 	       }
-#line 18757 "CParse/parser.c"
+#line 18759 "CParse/parser.c"
     break;
 
   case 793: /* idcolonnt: NONID DCOLON OPERATOR  */
-#line 12409 "CParse/parser.y"
+#line 12411 "CParse/parser.y"
                                        {
 		 (yyval.str) = (yyvsp[0].str);
 		 Insert((yyval.str), 0, "::");
                }
-#line 18766 "CParse/parser.c"
+#line 18768 "CParse/parser.c"
     break;
 
   case 794: /* idcolontailnt: DCOLON identifier idcolontailnt  */
-#line 12415 "CParse/parser.y"
+#line 12417 "CParse/parser.y"
                                                       {
                    (yyval.str) = NewStringf("::%s%s",(yyvsp[-1].id),(yyvsp[0].str));
 		   Delete((yyvsp[0].str));
                }
-#line 18775 "CParse/parser.c"
+#line 18777 "CParse/parser.c"
     break;
 
   case 795: /* idcolontailnt: DCOLON identifier  */
-#line 12419 "CParse/parser.y"
+#line 12421 "CParse/parser.y"
                                    {
                    (yyval.str) = NewStringf("::%s",(yyvsp[0].id));
                }
-#line 18783 "CParse/parser.c"
+#line 18785 "CParse/parser.c"
     break;
 
   case 796: /* idcolontailnt: DCOLON OPERATOR  */
-#line 12422 "CParse/parser.y"
+#line 12424 "CParse/parser.y"
                                  {
 		   (yyval.str) = (yyvsp[0].str);
 		   Insert((yyval.str), 0, "::");
                }
-#line 18792 "CParse/parser.c"
+#line 18794 "CParse/parser.c"
     break;
 
   case 797: /* idcolontailnt: DCNOT identifier  */
-#line 12426 "CParse/parser.y"
+#line 12428 "CParse/parser.y"
                                   {
 		 (yyval.str) = NewStringf("::~%s",(yyvsp[0].id));
                }
-#line 18800 "CParse/parser.c"
+#line 18802 "CParse/parser.c"
     break;
 
   case 798: /* string: string STRING  */
-#line 12432 "CParse/parser.y"
+#line 12434 "CParse/parser.y"
                                    { 
 		   (yyval.str) = (yyvsp[-1].str);
 		   /* swig4ada: the whole is of the prefix which a part of it has ('"a" u"b"'). */
@@ -18808,53 +18810,53 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 18812 "CParse/parser.c"
+#line 18814 "CParse/parser.c"
     break;
 
   case 800: /* wstring: wstring WSTRING  */
-#line 12441 "CParse/parser.y"
+#line 12443 "CParse/parser.y"
                                      {
 		   // Concatenated wide strings: L"str1" L"str2"
 		   (yyval.str) = (yyvsp[-1].str);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 18823 "CParse/parser.c"
+#line 18825 "CParse/parser.c"
     break;
 
   case 801: /* wstring: wstring STRING  */
-#line 12447 "CParse/parser.y"
+#line 12449 "CParse/parser.y"
                                     {
 		   // Concatenated wide string and normal string literal: L"str1" "str2" (C++11).
 		   (yyval.str) = (yyvsp[-1].str);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 18834 "CParse/parser.c"
+#line 18836 "CParse/parser.c"
     break;
 
   case 802: /* wstring: string WSTRING  */
-#line 12453 "CParse/parser.y"
+#line 12455 "CParse/parser.y"
                                     {
 		   // Concatenated normal string and wide string literal: "str1" L"str2" (C++11).
 		   (yyval.str) = (yyvsp[-1].str);
 		   Append((yyval.str), (yyvsp[0].str));
 		   Delete((yyvsp[0].str));
 	       }
-#line 18845 "CParse/parser.c"
+#line 18847 "CParse/parser.c"
     break;
 
   case 805: /* stringbrace: LBRACE  */
-#line 12463 "CParse/parser.y"
+#line 12465 "CParse/parser.y"
                         {
 		  if (skip_balanced('{','}') < 0) Exit(EXIT_FAILURE);
 		  (yyval.str) = NewString(scanner_ccode);
                }
-#line 18854 "CParse/parser.c"
+#line 18856 "CParse/parser.c"
     break;
 
   case 807: /* options: LPAREN kwargs RPAREN  */
-#line 12470 "CParse/parser.y"
+#line 12472 "CParse/parser.y"
                                       {
                   Hash *n;
                   (yyval.node) = NewHash();
@@ -18868,25 +18870,25 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		     n = nextSibling(n);
 		  }
                }
-#line 18872 "CParse/parser.c"
+#line 18874 "CParse/parser.c"
     break;
 
   case 808: /* options: %empty  */
-#line 12483 "CParse/parser.y"
+#line 12485 "CParse/parser.y"
                         { (yyval.node) = 0; }
-#line 18878 "CParse/parser.c"
+#line 18880 "CParse/parser.c"
     break;
 
   case 809: /* kwargs: kwargs_builder  */
-#line 12487 "CParse/parser.y"
+#line 12489 "CParse/parser.y"
                                 {
 		 (yyval.node) = (yyvsp[0].nodebuilder).node;
 	       }
-#line 18886 "CParse/parser.c"
+#line 18888 "CParse/parser.c"
     break;
 
   case 810: /* kwargs_builder: idstring EQUAL stringnum  */
-#line 12492 "CParse/parser.y"
+#line 12494 "CParse/parser.y"
                                           {
 		 Node *n = NewHash();
 		 Setattr(n, "name", (yyvsp[-2].id));
@@ -18894,11 +18896,11 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 Delete((yyvsp[0].str));
 		 (yyval.nodebuilder).node = (yyval.nodebuilder).last = n;
 	       }
-#line 18898 "CParse/parser.c"
+#line 18900 "CParse/parser.c"
     break;
 
   case 811: /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringnum  */
-#line 12499 "CParse/parser.y"
+#line 12501 "CParse/parser.y"
                                                                    {
 		 (yyval.nodebuilder) = (yyvsp[-4].nodebuilder);
 		 Node *n = NewHash();
@@ -18908,21 +18910,21 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 set_nextSibling((yyval.nodebuilder).last, n);
 		 (yyval.nodebuilder).last = n;
 	       }
-#line 18912 "CParse/parser.c"
+#line 18914 "CParse/parser.c"
     break;
 
   case 812: /* kwargs_builder: idstring  */
-#line 12508 "CParse/parser.y"
+#line 12510 "CParse/parser.y"
                           {
 		 Node *n = NewHash();
 		 Setattr(n, "name", (yyvsp[0].id));
 		 (yyval.nodebuilder).node = (yyval.nodebuilder).last = n;
 	       }
-#line 18922 "CParse/parser.c"
+#line 18924 "CParse/parser.c"
     break;
 
   case 813: /* kwargs_builder: kwargs_builder COMMA idstring  */
-#line 12513 "CParse/parser.y"
+#line 12515 "CParse/parser.y"
                                                    {
 		 (yyval.nodebuilder) = (yyvsp[-2].nodebuilder);
 		 Node *n = NewHash();
@@ -18930,21 +18932,21 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 set_nextSibling((yyval.nodebuilder).last, n);
 		 (yyval.nodebuilder).last = n;
 	       }
-#line 18934 "CParse/parser.c"
+#line 18936 "CParse/parser.c"
     break;
 
   case 814: /* kwargs_builder: idstring EQUAL stringtype  */
-#line 12520 "CParse/parser.y"
+#line 12522 "CParse/parser.y"
                                            {
 		 Node *n = (yyvsp[0].node);
 		 Setattr(n, "name", (yyvsp[-2].id));
 		 (yyval.nodebuilder).node = (yyval.nodebuilder).last = n;
 	       }
-#line 18944 "CParse/parser.c"
+#line 18946 "CParse/parser.c"
     break;
 
   case 815: /* kwargs_builder: kwargs_builder COMMA idstring EQUAL stringtype  */
-#line 12525 "CParse/parser.y"
+#line 12527 "CParse/parser.y"
                                                                     {
 		 (yyval.nodebuilder) = (yyvsp[-4].nodebuilder);
 		 Node *n = (yyvsp[0].node);
@@ -18952,19 +18954,19 @@ Printf(stdout, "  Scope %s [creating single scope C++17 style]\n", scopename);
 		 set_nextSibling((yyval.nodebuilder).last, n);
 		 (yyval.nodebuilder).last = n;
 	       }
-#line 18956 "CParse/parser.c"
+#line 18958 "CParse/parser.c"
     break;
 
   case 817: /* stringnum: exprnum  */
-#line 12535 "CParse/parser.y"
+#line 12537 "CParse/parser.y"
                          {
 		 (yyval.str) = (yyvsp[0].dtype).val;
                }
-#line 18964 "CParse/parser.c"
+#line 18966 "CParse/parser.c"
     break;
 
 
-#line 18968 "CParse/parser.c"
+#line 18970 "CParse/parser.c"
 
       default: break;
     }
@@ -19157,7 +19159,7 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 12540 "CParse/parser.y"
+#line 12542 "CParse/parser.y"
 
 
 SwigType *Swig_cparse_type(String *s) {

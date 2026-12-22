@@ -3880,7 +3880,9 @@ static SwigType *enumeration_type(Node *n) {
 }
 
 /* swig4ada: the parameters of the declaration which is being read, so far. A 'decltype' may name one, in the type of a later
- * parameter or of the result ('auto f (int a) -> decltype (a)'), and a variable of that name elsewhere was taken for it. */
+ * parameter or of the result ('auto f (int a) -> decltype (a)'), and a variable of that name elsewhere was taken for it. So may
+ * a 'typeof' of C ('int f (int *p, __typeof__ (*p) v)'), which was not worked out until 2026-12-23, as they were kept in C++
+ * alone. */
 static List *swig4ada_parameters = 0;
 
 void cparse_forget_the_parameters(void) {
@@ -3889,7 +3891,7 @@ void cparse_forget_the_parameters(void) {
 }
 
 static void swig4ada_note_a_parameter(Parm *p) {
-  if (!cparse_cplusplus || !Getattr(p, "name"))
+  if (!Getattr(p, "name"))
     return;
   if (!swig4ada_parameters)
     swig4ada_parameters = NewList();
