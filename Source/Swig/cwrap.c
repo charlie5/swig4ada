@@ -437,7 +437,7 @@ String *Swig_cfunction_call(const_String_or_char_ptr name, ParmList *parms) {
  * ----------------------------------------------------------------------------- */
 
 static String *Swig_cmethod_call(const_String_or_char_ptr name, ParmList *parms, const_String_or_char_ptr self, String *explicit_qualifier,
-                                 SwigType *director_type) {
+                                 SwigType *director_type, String *selected) {
   String *func, *nname;
   int i = 0;
   Parm *p = parms;
@@ -450,6 +450,8 @@ static String *Swig_cmethod_call(const_String_or_char_ptr name, ParmList *parms,
 
   if (!self)
     self = "(this)->";
+  if (selected)
+    Append(func, "(");     /* swig4ada: '((arg1)->*selected)(...)'. */
   Append(func, self);
 
   if (SwigType_istemplate(name) && (strncmp(Char(name), "operator ", 9) == 0)) {
@@ -489,7 +491,7 @@ static String *Swig_cmethod_call(const_String_or_char_ptr name, ParmList *parms,
        - gcc-3.4 forbids the use of 'template' (correctly implementing the ISO C++ standard)
        the others don't seem to care,
      */
-    if (SwigType_istemplate(name))
+    if (SwigType_istemplate(name) && !selected)
       Printf(func, "SWIGTEMPLATEDISAMBIGUATOR ");
 
     if (explicit_qualifier) {
@@ -497,7 +499,10 @@ static String *Swig_cmethod_call(const_String_or_char_ptr name, ParmList *parms,
     }
   }
 
-  Printf(func, "%s(", nname);
+  if (selected)
+    Printf(func, "*%s)(", selected);     /* swig4ada */
+  else
+    Printf(func, "%s(", nname);
 
   i++;
   p = nextSibling(p);
@@ -1017,7 +1022,36 @@ int Swig_MethodToFunction(Node *n, const_String_or_char_ptr nspace, String *clas
       Delete(memory_header);
     }
 
-    call = Swig_cmethod_call(explicitcall_name ? explicitcall_name : name, p, self, explicit_qualifier, director_type);
+    /* swig4ada: a variadic member function of C++ is called through a pointer to a member of its own type (2026-12-23), as one of no
+       class is ('globalfunctionHandler' of 'lang.cxx'): its '...' is given a 'void *', which another declaration of its name may take
+       before it, as one which a using declaration brings in from a base ('int f (int n, void *p);'), which was called in its place with
+       nothing said. A call through the pointer dispatches, so a virtual function which a module calls by its class ('::V::f', which the
+       Ada module writes for the function of the class itself) is called by its name as before; so is one with a reference qualifier, one
+       of a smart pointer and one of a director. */
+    String *selected = 0;
+    if (cparse_cplusplus && !self && !director_type && !explicit_qualifier && !explicitcall_name && ParmList_has_varargs(parms)
+        && !Getattr(n, "refqualifier") && !(Checkattr(n, "storage", "virtual") && Strncmp(name, "::", 2) == 0)) {
+      SwigType *own = Copy(Getattr(n, "type"));     /* The type of its result, to which its parameters are added. */
+      String *own_str;
+      String *nname = SwigType_namestr(name);
+      SwigType_add_function(own, parms);
+      if (qualifier)
+        SwigType_push(own, qualifier);
+      SwigType_add_memberpointer(own, classname);
+      own_str = SwigType_str(own, 0);
+      if (Strncmp(name, "::", 2) == 0) {
+        selected = NewStringf("static_cast< %s >(&%s)", own_str, nname);
+      } else {
+        String *cname = SwigType_namestr(classname);
+        selected = NewStringf("static_cast< %s >(&%s::%s)", own_str, cname, nname);
+        Delete(cname);
+      }
+      Delete(nname);
+      Delete(own_str);
+      Delete(own);
+    }
+    call = Swig_cmethod_call(explicitcall_name ? explicitcall_name : name, p, self, explicit_qualifier, director_type, selected);
+    Delete(selected);
     cres = Swig_cresult(Getattr(n, "type"), Swig_cresult_name(), call);
 
     if (pure_virtual && is_director && (flags & CWRAP_DIRECTOR_TWO_CALLS)) {
@@ -1030,7 +1064,7 @@ int Swig_MethodToFunction(Node *n, const_String_or_char_ptr nspace, String *clas
     if (flags & CWRAP_DIRECTOR_TWO_CALLS) {
       /* Create two method calls, one to call the explicit method, the other a normal polymorphic function call */
       String *cres_both_calls = NewStringf("");
-      String *call_extra = Swig_cmethod_call(name, p, self, 0, director_type);
+      String *call_extra = Swig_cmethod_call(name, p, self, 0, director_type, 0);
       String *cres_extra = Swig_cresult(Getattr(n, "type"), Swig_cresult_name(), call_extra);
       Printv(cres_both_calls, "if (upcall) {\n", cres, "\n", "} else {", cres_extra, "\n}", NIL);
       Setattr(n, "wrap:action", cres_both_calls);
