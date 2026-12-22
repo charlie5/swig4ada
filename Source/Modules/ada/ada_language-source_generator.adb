@@ -5085,6 +5085,11 @@ is
       --  class which holds it, and so on within one. (Until 2026-12-18 they were not: the union is a class of the
       --  binding with no name of C++, which no wrapper can ask of.)
       --
+      --  A member which is a reference ('int &num;', 'const double &fixed;') has no place which the wrapper can ask of,
+      --  and its component is the pointer to what it refers to: its function returns that pointer ('&object->num'), by
+      --  which what it refers to is read and written, and nothing sets the reference itself. (Until 2026-12-23 no
+      --  function reached it, with nothing said.)
+      --
       is
          the_Record : constant ada_Type.composite.a_record.view := the_Package.cpp_class_Type;
 
@@ -5104,6 +5109,10 @@ is
                                                                                                          else the_Member.Name);
 
             is_an_Array         : constant Boolean          := not the_Member.array_Bounds.is_Empty;
+            is_a_Reference      : constant Boolean          :=          the_Member.member_Name   = ""
+                                                               and then the_Member.referent_Name /= "";
+            cpp_Name            : constant unbounded_String := (if is_a_Reference then the_Member.referent_Name
+                                                                                  else the_Member.member_Name);
 
             --  What the function points to: the element, where the member is an array which is declared with its bounds.
             --
@@ -5119,12 +5128,13 @@ is
             end pointed_to;
 
             function is_by_Value return Boolean     -- It is read and set by its value, and not reached by a pointer.
-            is (        the_Member.bit_Field >= 0
-                or else (         the_Member.value_Type /= ""
-                         and then not is_an_Array
-                         and then not is_Stored
-                         and then not is_named_as_Storage
-                         and then pointer_to (the_Member.my_Type) = null));
+            is (         not is_a_Reference
+                and then (        the_Member.bit_Field >= 0
+                          or else (         the_Member.value_Type /= ""
+                                   and then not is_an_Array
+                                   and then not is_Stored
+                                   and then not is_named_as_Storage
+                                   and then pointer_to (the_Member.my_Type) = null)));
          begin
             if the_Member.is_anonymous_Part
             then
@@ -5142,7 +5152,7 @@ is
                return;
             end if;
 
-            if        the_Member.member_Name = ""
+            if        cpp_Name = ""
               or else the_Member.is_base_Class
               or else (only_the_Stored and then not is_Stored)
             then
@@ -5203,6 +5213,7 @@ is
             end;
 
             if         not is_by_Value
+              and then not is_a_Reference
               and then pointer_to (pointed_to) = null
             then
                if is_Said
@@ -5216,7 +5227,7 @@ is
 
             declare
                the_Stem     : constant String              :=   to_String (translate (the_Package.qualified_Name, to_Mapping (".", "_")))
-                                                              & "_" & to_String (the_Member.member_Name);
+                                                              & "_" & to_String (cpp_Name);
                the_Symbol   : constant String              := "ada_member_"     & the_Stem;
                set_Symbol   : constant String              := "ada_set_member_" & the_Stem;
                the_Class    : constant String              := to_String (the_Record.layout_Name);
@@ -5225,7 +5236,7 @@ is
                --  The type of what is given by its value: C++ is asked for it, as it may be one of the class which is not
                --  public, or have no name.
                --
-               value_Type   : constant String              := (if Self.in_cpp_Mode then "decltype (object->" & to_String (the_Member.member_Name) & ")"
+               value_Type   : constant String              := (if Self.in_cpp_Mode then "decltype (object->" & to_String (cpp_Name) & ")"
                                                                                    else to_String (the_Member.value_Type));
 
                --  C is case sensitive, so a member may differ only in case from a type which is declared in the class
@@ -5240,7 +5251,8 @@ is
                    or else the_Package.hides_a_Package (to_String (the_Name));
 
                the_ada_Name : constant unbounded_String    := (if is_Taken then "the_" & the_Name else the_Name);
-               the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_ada_Name, (if by_Value then the_Member.my_Type
+               the_Accessor : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (the_ada_Name, (if        by_Value
+                                                                                                                  or else is_a_Reference then the_Member.my_Type
                                                                                                                            else pointer_to (pointed_to)));
 
                --  The class may have a function of the name which the second function of such a member is given.
@@ -5299,7 +5311,7 @@ is
                                               (the_Member.all,
                                                  "extern void * " & the_Symbol & " (" & the_Class & " * object)"             & NL
                                                & "{"                                                                          & NL
-                                               & "  return (void *) &object->" & to_String (the_Member.member_Name) & ";"     & NL
+                                               & "  return (void *) &object->" & to_String (cpp_Name) & ";"                   & NL
                                                & "}"                                                                          & NL)
                                           & NL);
                end if;

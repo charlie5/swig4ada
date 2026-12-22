@@ -37,6 +37,7 @@ is
                    kept_as           => Not_kept,
                    kept_Words        => 0,
                    member_Name       => <>,
+                   referent_Name     => <>,
                    is_Static        => <>,
                    is_class_Pointer => <>,
                    is_Pointer       => <>,

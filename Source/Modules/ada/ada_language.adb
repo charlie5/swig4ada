@@ -4114,6 +4114,10 @@ is
               and then SwigType_isrvalue_reference (swig_Type) = 0
             then   -- The wrapper file can ask where the member is, or read it, where it is a bit field.
                new_Variable.member_Name := +Attribute (the_Node, "name");
+
+            elsif Attribute (the_Node, "access") not in "private" | "protected"
+            then   -- A reference, of which G++ takes no 'offsetof': what it refers to is reached by its name (see 'reach_the_Members').
+               new_Variable.referent_Name := +Attribute (the_Node, "name");
             end if;
 
             if swig_Type_is_Array
@@ -12881,6 +12885,7 @@ is
       the_ada_Variable.is_read_Only      := the_c_Variable.is_read_Only;
       the_ada_Variable.value_Type        := the_c_Variable.value_Type;
       the_ada_Variable.member_Name       := the_c_Variable.member_Name;
+      the_ada_Variable.referent_Name     := the_c_Variable.referent_Name;
 
       --  A member whose name is that of a macro by the end of the input ('#define si_pid _sifields._kill.si_pid',
       --  after the structure which has the member 'si_pid', of the C library's <signal.h>): the wrapper file, which

@@ -62,6 +62,8 @@ is
          value_Type        : unbounded_String;    -- The type of either as C writes it, by which the wrapper reads and sets it.
          is_anonymous_Bits : Boolean := False;    -- A bit-field with no name, which only takes part in the layout of its class.
          member_Name       : unbounded_String;    -- The name of a public member variable in the wrapper file, for a check of its place.
+         referent_Name     : unbounded_String;    -- That of a public member which is a reference, of which no place is checked, and by which
+                                                  -- the wrapper reaches what it refers to.
          is_ignored_Member : Boolean := False;    -- A member which the interface file ignores, and which only reserves its storage.
          is_anonymous_Part : Boolean := False;    -- A member which C++ has not: an anonymous union or structure, which is public, whose members are those of the class.
          Line              : Natural := 0;        -- The line on which a member variable is declared, where that is known.

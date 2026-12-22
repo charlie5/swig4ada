@@ -38,6 +38,7 @@ is
                     is_base_Class     => False,
                     is_virtual_Base   => False,
                     member_Name       => <>,
+                    referent_Name     => <>,
                     is_named_as_a_Macro => False,
                     array_Bounds     => <>,
                     is_Pointer       => False,

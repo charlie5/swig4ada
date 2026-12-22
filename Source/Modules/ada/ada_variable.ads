@@ -51,6 +51,7 @@ is
          is_base_Class     : Boolean                   := False;     -- A record component which is a base class of the class.
          is_virtual_Base   : Boolean                   := False;     -- One which is inherited virtually, and is laid out after the members.
          member_Name       : unbounded_String;                        -- The name of the member in the wrapper file, for a check of its place.
+         referent_Name     : unbounded_String;                        -- That of a member which is a reference, by which the wrapper reaches what it refers to.
          is_named_as_a_Macro : Boolean                 := False;     -- Whose name is that of a macro where the input ends, and so in the wrapper file.
          array_Bounds     : array_bounds_vectors.Vector;
          is_Pointer       : Boolean                    := False;
