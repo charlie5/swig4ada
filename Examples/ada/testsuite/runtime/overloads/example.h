@@ -150,3 +150,22 @@ namespace va_space
    inline int va_pick (...)                  { return 2; }
    inline void *(&va_slots (...)) [2]        { static void *slots [2] = {&slots [1], &slots [0]}; return slots; }
 }
+
+/* A variadic member function beside one of its name which a using declaration brings in from a base, and which takes a pointer: the '...'
+   is given a 'void *', which that one takes before it, so the call names the function by a pointer to a member of its own type
+   (2026-12-23). (Until then the function of the base was called, with nothing said.) */
+
+struct va_base
+{
+   int pick (int n, void *)          { return n + 100; }
+   int peek (int n, void *) const    { return n + 200; }
+};
+
+struct va_derived : va_base
+{
+   using va_base::pick;
+   using va_base::peek;
+
+   int pick (int n, ...)             { return n + 1; }
+   int peek (int n, ...) const       { return n + 2; }
+};

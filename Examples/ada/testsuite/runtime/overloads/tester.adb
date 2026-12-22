@@ -7,6 +7,7 @@ with
      overloads.Addr,
      overloads.Box,
      overloads.Watched,
+     overloads.va_derived,
 
      swig.Pointers,
      interfaces.C.Strings,
@@ -165,6 +166,19 @@ begin
              and then the_Slots.all /= System.null_Address,
                                                           "and so is one which returns a reference to an array");
    end variadic_Functions_beside_a_Template_of_their_Name;
+
+
+   variadic_member_Functions_beside_those_of_a_Base :
+   declare
+      the_Derived : aliased va_derived.Item;
+   begin
+      check (    va_derived.pick (the_Derived, 1) = 2
+             and va_derived.peek (the_Derived, 1) = 3,
+                                                                   "a variadic member function is called, and not one of a base which a using declaration brings in");
+      check (    va_derived.pick (the_Derived, 1, System.null_Address) = 101
+             and va_derived.peek (the_Derived, 1, System.null_Address) = 201,
+                                                                   "and that one is called by its own profile");
+   end variadic_member_Functions_beside_those_of_a_Base;
 
    Strings.free (Text);
    finish;
