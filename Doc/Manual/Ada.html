@@ -2337,6 +2337,8 @@ to the object and returns a pointer to the member, to read and to write
 (<tt>Guarded.held (the_Guarded).all</tt>).
 That of a member which is an array returns a pointer to the first of its elements, which
 the others follow.
+That of a member which is a reference (<tt>int &amp;num;</tt>) returns the pointer to what it
+refers to, through which that is read and written; nothing sets the reference itself.
 A bit-field has no address: it has a function which gives its value,
 <tt>Guarded.low (the_Guarded)</tt>, and one which sets it,
 <tt>Guarded.set_low (the_Guarded, to =&gt; 3)</tt>, unless it is constant.
