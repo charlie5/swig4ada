@@ -184,6 +184,15 @@ int bracket_depth(void) {
   return num_paren;
 }
 
+/* swig4ada: whether the last DECLTYPE was written as a 'typeof' ('typeof', '__typeof__', '__typeof'), and not as 'decltype'. The
+   two differ where what is in the brackets is an expression: 'typeof' gives no reference ('__typeof__ (*p)' is an 'int', where
+   'decltype (*p)' is an 'int &'), and G++ takes '__typeof__' of a type too. */
+static int typeof_written = 0;
+
+int swig4ada_typeof_written(void) {
+  return typeof_written;
+}
+
 int skip_to_bracket_depth(int depth) {
   while (num_paren >= depth) {
     if (skip_balanced('(', ')') < 0)
@@ -1262,8 +1271,10 @@ static int swig4ada_keyword(const char *word) {
     }
     if (!cparse_cplusplus) {
       /* Keywords of C23, which a header has by the macros of <assert.h> and <threads.h> too. */
-      if (strcmp(word, "typeof") == 0 || strcmp(word, "typeof_unqual") == 0)
+      if (strcmp(word, "typeof") == 0 || strcmp(word, "typeof_unqual") == 0) {
+        typeof_written = 1;
         return DECLTYPE;
+      }
       if (strcmp(word, "static_assert") == 0)
         return STATIC_ASSERT;
       if (strcmp(word, "thread_local") == 0)
@@ -1290,8 +1301,10 @@ static int swig4ada_keyword(const char *word) {
       return CONST_QUAL;
     if (strcmp(word, "__signed") == 0 || strcmp(word, "__signed__") == 0)
       return swig4ada_signedness(0);
-    if (strcmp(word, "__typeof") == 0 || strcmp(word, "__typeof__") == 0)
+    if (strcmp(word, "__typeof") == 0 || strcmp(word, "__typeof__") == 0) {
+      typeof_written = 1;
       return DECLTYPE;
+    }
     if (strcmp(word, "__alignof") == 0 || strcmp(word, "__alignof__") == 0)
       return ALIGNOF;
     if (strcmp(word, "__thread") == 0)
@@ -1954,8 +1967,10 @@ num_common:
           return yylex_of_upstream();
         if (strcmp(yytext, "thread_local") == 0)
           return (THREAD_LOCAL);
-        if (strcmp(yytext, "decltype") == 0)
+        if (strcmp(yytext, "decltype") == 0) {
+          typeof_written = 0;     /* swig4ada */
           return (DECLTYPE);
+        }
         if (strcmp(yytext, "virtual") == 0)
           return (VIRTUAL);
         if (strcmp(yytext, "static_assert") == 0)

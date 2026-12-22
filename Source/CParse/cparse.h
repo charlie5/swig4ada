@@ -38,6 +38,7 @@ extern void cparse_end_of_braces(void);	/* swig4ada */
 extern int skip_balanced(int startchar, int endchar);
   extern String *swig4ada_text_to_semicolon(void);
 extern int bracket_depth(void);     /* swig4ada: and the next. */
+extern int swig4ada_typeof_written(void);
 extern int skip_to_bracket_depth(int depth);
 extern String *get_raw_text_balanced(int startchar, int endchar);
 extern void skip_decl(void);

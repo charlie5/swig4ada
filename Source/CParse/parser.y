@@ -10626,22 +10626,39 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		   Swig_error(cparse_file, cparse_line, "Missing ')'. Reached end of input.\n");
 		   Exit(EXIT_FAILURE);
 		 }
+		 if (swig4ada_typeof_written())     /* swig4ada: of the word which was read, as an expression in the brackets may have its own. */
+		   Setmeta($$, "swig4ada:typeof", "1");
 	       }[expr] <intvalue>{
 		 $$ = bracket_depth();     /* swig4ada */
-		 if (swig4ada_is_the_name_of_a_type($expr))
+		 if (swig4ada_is_the_name_of_a_type($expr)) {
 		   scanner_next_token(TYPE_NAMED);
+		   Setmeta($expr, "swig4ada:of_a_type", "1");
+		 }
 	       } decltypeexpr {
 		 String *expr = $expr;
+		 int of_typeof = Getmeta(expr, "swig4ada:typeof") != 0;     /* swig4ada */
 		 if ($decltypeexpr) {
 		   $$ = $decltypeexpr;
 		 } else if (($$ = swig4ada_type_of_decltype(expr))) {     /* swig4ada: the type of '*p', 'table [0]', 'p->next'. */
 		 } else {
 		   swig4ada_part_the_brackets(expr);     /* swig4ada */
-		   $$ = NewStringf(cparse_cplusplus ? "decltype%s" : "__typeof__%s", expr);     /* swig4ada: C has no 'decltype'. */
+		   /* swig4ada: C has no 'decltype', and a 'typeof' is written as it was, as it may be of a type which the tool is not shown
+		      ('__typeof__ (FILE)'), of which 'decltype' is no type. */
+		   $$ = NewStringf(cparse_cplusplus && !of_typeof ? "decltype%s" : "__typeof__%s", expr);
+		   of_typeof = 0;
 		   /* expr includes parentheses but don't include them in the warning message. */
 		   Delitem(expr, 0);
 		   Delitem(expr, DOH_END);
 		   Swig_warning(WARN_CPP11_DECLTYPE, cparse_file, cparse_line, "Unable to deduce decltype for '%s'.\n", expr);
+		 }
+		 if (of_typeof && !Getmeta(expr, "swig4ada:of_a_type") && (SwigType_isreference($$) || SwigType_isrvalue_reference($$))) {
+		   /* swig4ada: 'typeof' of an expression gives no reference, where 'decltype' of one which is an lvalue does ('*p'), as GCC has
+		      it. Of a type it gives that type ('__typeof__ (int &)'). */
+		   $$ = Copy($$);
+		   if (SwigType_isreference($$))
+		     SwigType_del_reference($$);
+		   else
+		     SwigType_del_rvalue_reference($$);
 		 }
 		 Delete(expr);
 	       }
