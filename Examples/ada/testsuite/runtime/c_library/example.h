@@ -2629,6 +2629,21 @@ static unsigned     ty_size      (void)                { return sizeof (struct t
 static __typeof__ (ty_two (1))       ty_called (int n)                                          { return n + 4; }      /* Of an expression, as before. */
 
 
+/* '__typeof__' and '__typeof' of an expression which is an lvalue give its type, and no reference to it (2026-12-23): the parser
+   read each as 'decltype', which gives one, so that a parameter so declared was bound as a pointer, where C passes the number. */
+
+extern int   ty_count;
+extern int  *ty_where;
+#ifndef SWIG
+int          ty_count = 40;
+int         *ty_where = &ty_count;
+#endif
+
+static int          ty_deref     (__typeof__ (*ty_where) v)                                     { return v + 1; }
+static int          ty_paren     (__typeof__ ((ty_count)) v)                                    { return v + 2; }
+static int          ty_element   (__typeof (ty_where [0]) v)                                    { return v + 3; }
+
+
 /* A structure whose layout is not known, as a member of it is of a structure which the tool is shown by its keyword
    alone, and a function which returns it by value: the function gives it in a structure which the wrapper made,
    through a function of the wrapper which calls the one that returns it. (Until 2026-12-22 such a function was left

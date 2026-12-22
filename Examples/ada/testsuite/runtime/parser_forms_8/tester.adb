@@ -109,5 +109,19 @@ begin
 
    check (after_the_hash = 12,                            "what follows a macro whose value is a '#' alone is bound");
 
+   what_typeof_gives :
+   declare
+      the_Unseen : aliased unseen_ptr := unseen_made;
+      a_Number   : aliased C.int      := 40;
+      the_Result : aliased C.int      := 0;
+   begin
+      check (unseen_value (the_Unseen'Unchecked_Access) = 7,
+                                                          "'__typeof__' of a type which the tool is not shown is a type to the wrapper");
+      check (typeof_deref (a_Number'Unchecked_Access, 2) = 42 and typeof_paren (6, 7) = 42,
+                                                          "and of an expression which is an lvalue is of no reference, and is passed by value");
+      check (decltype_deref (a_Number'Unchecked_Access, the_Result'Unchecked_Access) = 41 and the_Result = 41,
+                                                          "where 'decltype' of one gives a reference");
+   end what_typeof_gives;
+
    Checks.finish;
 end Tester;

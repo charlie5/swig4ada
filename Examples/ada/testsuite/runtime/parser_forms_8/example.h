@@ -187,4 +187,20 @@ inline int (operator+) (const Vec &a, const Vec &b)   { return a.x + b.x; }
 
 inline int after_the_hash ()   { return 12; }
 
+
+/* '__typeof__' of a type which the tool is not shown, as 'unseen.h' is not read ('SPA_DEFINE_AUTOPTR_CLEANUP (FILE, FILE, ...)' of
+   PipeWire), and of an expression which is an lvalue (2026-12-23). The parser read each as 'decltype': the first was written so in the
+   wrapper, where 'decltype (unseen_t)' is no type, and the wrapper did not compile; the second gave a reference, where '__typeof__'
+   gives none, so that a parameter so declared was bound as a pointer. 'decltype' gives one still. */
+
+#include "unseen.h"
+
+typedef __typeof__ (unseen_t) *unseen_ptr;
+
+inline unseen_ptr unseen_made    ()                            { static unseen_t it = {7};   return &it; }
+inline int        unseen_value   (__typeof__ (unseen_t) **u)   { return (*u)->v; }
+inline int        typeof_deref   (int *p, __typeof__ (*p) v)   { return *p + v; }
+inline int        typeof_paren   (int n, __typeof__ ((n)) v)   { return n * v; }
+inline int        decltype_deref (int *p, decltype (*p) v)     { return v = *p + 1; }
+
 #endif

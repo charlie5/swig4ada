@@ -3069,6 +3069,8 @@ begin
                                                                      "an enumeration among them, by its tag and by the typedef of that name");
       check (ty_number (3_000_000_000, 5) = 3_000_000_005,           "a function takes a number of such a type");
       check (ty_called (3) = 7,                                      "and one whose type '__typeof__' gives of an expression is as it was");
+      check (ty_deref (41) = 42 and ty_paren (40) = 42 and ty_element (39) = 42,
+                                                                     "and one of an expression which is an lvalue is of no reference, and is passed by value");
       interfaces.C.Strings.free (the_Text);
    end what_typeof_gives_of_a_type;
 
