@@ -3071,6 +3071,15 @@ begin
       check (ty_called (3) = 7,                                      "and one whose type '__typeof__' gives of an expression is as it was");
       check (ty_deref (41) = 42 and ty_paren (40) = 42 and ty_element (39) = 42,
                                                                      "and one of an expression which is an lvalue is of no reference, and is passed by value");
+
+      declare
+         a_Number : aliased interfaces.C.int := 40;
+      begin
+         check (    ty_of_deref  (a_Number'unchecked_Access, 2) = 42 and ty_of_paren (6, 7) = 42
+                and ty_of_member (the_Pair'unchecked_Access, 39) = 42,
+                                                                     "one of a parameter of its own declaration is of that parameter");
+         check (ty_hidden (2, 40) = 42,                              "which hides a variable of the file of its name");
+      end;
       interfaces.C.Strings.free (the_Text);
    end what_typeof_gives_of_a_type;
 

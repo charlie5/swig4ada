@@ -2644,6 +2644,16 @@ static int          ty_paren     (__typeof__ ((ty_count)) v)                    
 static int          ty_element   (__typeof (ty_where [0]) v)                                    { return v + 3; }
 
 
+/* What a 'typeof' names among the parameters of its own declaration (2026-12-23): the parser sought those of C++ alone, so that in C
+   each of the first three was left out (warnings 344 and 861), and the parameter of the fourth, which hides the variable 'ty_where',
+   was taken for that variable, a pointer. */
+
+static int          ty_of_deref  (int *p, __typeof__ (*p) v)                                     { return *p + v; }
+static int          ty_of_paren  (int n, __typeof__ ((n)) v)                                     { return n * v; }
+static int          ty_of_member (ty_pair *t, __typeof__ (t->b) v)                               { return t->a + t->b + v; }
+static int          ty_hidden    (int ty_where, __typeof__ (ty_where) v)                         { return ty_where + v; }
+
+
 /* A structure whose layout is not known, as a member of it is of a structure which the tool is shown by its keyword
    alone, and a function which returns it by value: the function gives it in a structure which the wrapper made,
    through a function of the wrapper which calls the one that returns it. (Until 2026-12-22 such a function was left
