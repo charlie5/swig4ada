@@ -56,6 +56,17 @@ with
      c_library.cv_reg,
      c_library.Ring_ref,
      c_library.al_loose,
+     c_library.ma_raised,
+     c_library.ma_after,
+     c_library.ma_each,
+     c_library.ma_last,
+     c_library.ma_map,
+     c_library.ma_packed,
+     c_library.ma_capped,
+     c_library.ma_either,
+     c_library.ma_holds,
+     c_library.ma_bits,
+     c_library.ma_inner,
      c_library.am_eight,
      c_library.am_holds,
      c_library.en_token,
@@ -1421,7 +1432,7 @@ begin
       the_Holds    : aliased  at_holds   .Item;
       the_Pragma   : aliased  at_pragma  .Item;
       the_Member   : constant at_member  .Pointer := at_member .new_Item;
-      the_Alignas  : constant at_alignas .Pointer := at_alignas.new_Item;
+      the_Alignas  : aliased  at_alignas .Item;
    begin
       at_packed_fill (the_Packed'unchecked_Access);
       check (    at_packed.Item'Object_Size / 8 = Integer (at_size_of (1))
@@ -1501,17 +1512,19 @@ begin
              and at_after .Item'Object_Size / 8 = Integer (at_size_of (13))
              and the_Pragma.l = 14_000_000_000,                    "a structure which '_Pragma' packs, in a macro, is packed, and one after the packing is popped is not");
 
-      --  An attribute of a member, and an alignment of one, are not followed: C makes the structure.
+      --  An attribute which packs a member is not followed: C makes the structure. One which aligns a member is
+      --  followed. (Until 2026-12-22 C made that structure too.)
       --
       at_member_fill (the_Member);
       check (at_member.l (the_Member).all = 13_000_000_000 and at_member.i (the_Member).all = 13,
                                                                    "a structure with a member which an attribute packs is made by C, and its members read by functions");
       at_member.delete (the_Member);
 
-      at_alignas_fill (the_Alignas);
-      check (String'(interfaces.C.Strings.Value (at_alignas.d (the_Alignas), 1)) = "d",
-                                                                   "as is one with a member which '_Alignas' aligns");
-      at_alignas.delete (the_Alignas);
+      at_alignas_fill (the_Alignas'unchecked_Access);
+      check (    at_alignas.Item'Object_Size / 8 = Integer (at_size_of (16)) and at_size_of (16) = 16
+             and the_Alignas.d'Position = 8 and the_Alignas.e'Position = 9
+             and the_Alignas.d = 'd' and the_Alignas.e = 'e',
+                                                                   "one with a member which '_Alignas' aligns is laid out as C has it");
    end attributed_Structures;
 
    --  Members whose names differ by their case alone are one name of Ada: the later of two is prefixed, and given a
@@ -3072,6 +3085,81 @@ begin
 
       marked.delete (the_Marked);
    end a_Result_by_Value_of_a_Structure_whose_Layout_is_not_known;
+
+
+   --  A member whose alignment an attribute states ('__attribute__ ((aligned (n)))', '_Alignas (n)') is aligned so at
+   --  least, and its structure with it; an attribute which packs the structure does not lower it, and a pragma which
+   --  packs it does. (Until 2026-12-22 C alone made each of these structures.)
+   --
+   Members_which_an_Attribute_aligns :
+   declare
+      use type interfaces.C.long_long;
+
+      the_Raised : aliased  ma_raised.Item := (c => char'Val (1),   x => 20,   d => char'Val (2));
+      the_Last   : aliased  ma_last  .Item := (c => char'Val (1),   x => 3,    y => 40);
+      the_Map    : aliased  ma_map   .Item := (opaque => [0 => 5,   15 => 6,   others => 0]);
+      the_Packed : aliased  ma_packed.Item := (c => char'Val (1),   x => 70,   e => char'Val (2));
+      the_Capped : aliased  ma_capped.Item := (c => char'Val (1),   x => 80,   e => char'Val (2));
+      the_Either : aliased  ma_either.Item;
+      the_Holds  : aliased  ma_holds .Item := (c => char'Val (4),   r => (c => char'Val (1),   x => 50,   d => char'Val (2)));
+      the_After  :          ma_after .Item;
+      the_Each   :          ma_each  .Item;
+      the_Bits   : constant ma_bits  .Pointer := ma_bits .new_Item;
+      the_Inner  : constant ma_inner .Pointer := ma_inner.new_Item;
+   begin
+      check (    ma_raised.Item'Object_Size / 8 = Integer (ma_size_of (1))   and ma_raised.Item'Alignment = Integer (ma_align_of (1))
+             and ma_size_of (1) = 32 and ma_align_of (1) = 16
+             and the_Raised.x'Position = Integer (ma_offset_of (1))   and the_Raised.d'Position = Integer (ma_offset_of (2)),
+                                                                     "a member which '_Alignas' aligns is where C has it, and its structure is of C's size and alignment");
+      check (ma_raised_sum (the_Raised'unchecked_Access) = 23,       "and C reads what Ada wrote into it");
+
+      check (    ma_after.Item'Object_Size / 8 = Integer (ma_size_of (2))   and ma_after.Item'Alignment = Integer (ma_align_of (2))
+             and the_After.x'Position = Integer (ma_offset_of (3))   and the_After.y'Position = Integer (ma_offset_of (4))
+             and ma_offset_of (3) = 16 and ma_offset_of (4) = 20,
+                                                                     "an attribute after the first name of two is of that name alone");
+      check (    ma_each.Item'Object_Size / 8 = Integer (ma_size_of (3))   and ma_each.Item'Alignment = Integer (ma_align_of (3))
+             and the_Each.x'Position = Integer (ma_offset_of (5))   and the_Each.y'Position = Integer (ma_offset_of (6))
+             and ma_offset_of (6) = 32,
+                                                                     "and '_Alignas' ahead of the type is of each name");
+      check (    ma_last.Item'Object_Size / 8 = Integer (ma_size_of (4))   and ma_last.Item'Alignment = Integer (ma_align_of (4))
+             and the_Last.x'Position = Integer (ma_offset_of (7))   and the_Last.y'Position = Integer (ma_offset_of (8))
+             and ma_offset_of (7) = 4
+             and ma_last_sum (the_Last'unchecked_Access) = 44,
+                                                                     "one after the last name is of that name alone");
+
+      check (    ma_map.Item'Object_Size / 8 = Integer (ma_size_of (5))   and ma_map.Item'Alignment = Integer (ma_align_of (5))
+             and ma_align_of (5) = 64
+             and ma_map_aligned (the_Map'unchecked_Access) /= 0
+             and ma_map_sum (the_Map'unchecked_Access) = 11,
+                                                                     "an array which is aligned to 64 bytes, as CUDA's 'CUtensorMap', is so in an object which Ada declares");
+
+      check (    ma_packed.Item'Object_Size / 8 = Integer (ma_size_of (6))   and ma_packed.Item'Alignment = Integer (ma_align_of (6))
+             and the_Packed.x'Position = Integer (ma_offset_of (9))   and the_Packed.e'Position = Integer (ma_offset_of (10))
+             and ma_offset_of (9) = 4
+             and ma_packed_sum (the_Packed'unchecked_Access) = 73,
+                                                                     "an attribute which packs the structure does not lower the alignment of the member");
+      check (    ma_capped.Item'Object_Size / 8 = Integer (ma_size_of (7))   and ma_capped.Item'Alignment = Integer (ma_align_of (7))
+             and the_Capped.x'Position = Integer (ma_offset_of (11))   and the_Capped.e'Position = Integer (ma_offset_of (12))
+             and ma_offset_of (11) = 1
+             and ma_capped_sum (the_Capped'unchecked_Access) = 83,
+                                                                     "a pragma which packs it does");
+
+      ma_either_set (the_Either'unchecked_Access, 90);
+      check (    ma_either.Item'Object_Size / 8 = Integer (ma_size_of (8))   and ma_either.Item'Alignment = Integer (ma_align_of (8))
+             and ma_align_of (8) = 32 and the_Either.x = 90,
+                                                                     "a union with such a member is of its alignment");
+      check (    ma_holds.Item'Object_Size / 8 = Integer (ma_size_of (9))   and ma_holds.Item'Alignment = Integer (ma_align_of (9))
+             and the_Holds.r'Position = Integer (ma_offset_of (13))
+             and ma_holds_sum (the_Holds'unchecked_Access) = 57,
+                                                                     "a structure which holds one has it where C does");
+
+      check (    ma_size_of (10) = 16 and ma_size_of (11) = 32
+             and ma_inner_set (the_Inner) = 0
+             and ma_inner.a_in (the_Inner).all.a = 20,
+                                                                     "a bit field which an attribute aligns, and a member which a structure declares with its body, are made by C");
+      ma_bits .delete (the_Bits);
+      ma_inner.delete (the_Inner);
+   end Members_which_an_Attribute_aligns;
 
    finish;
 end Tester;

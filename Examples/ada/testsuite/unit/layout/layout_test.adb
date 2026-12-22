@@ -59,11 +59,13 @@ is
                                           of_Type           : in ada_Type.view;
                                           Bits              : in Integer := ada_Variable.undefined_Bitfield;
                                           is_a_Base         : in Boolean := False;
-                                          is_a_virtual_Base : in Boolean := False)
+                                          is_a_virtual_Base : in Boolean := False;
+                                          Aligned           : in Natural := 0)     -- What an attribute states of the member, in bytes.
    is
       the_Component : constant ada_Variable.view := ada_Variable.new_ada_Variable (+Name, of_Type);
    begin
-      the_Component.bit_Field       := Bits;
+      the_Component.bit_Field        := Bits;
+      the_Component.stated_Alignment := Aligned;
       the_Component.is_base_Class   := is_a_Base or is_a_virtual_Base;
       the_Component.is_virtual_Base := is_a_virtual_Base;
       To.add_Component (the_Component);
@@ -827,7 +829,13 @@ begin
       the_Either  : constant Records.view := new_Record ("At_either");    -- union  At_either  { char c;  double l; } __attribute__ ((packed));
       the_Tabled  : constant Records.view := new_Record ("At_tabled");    -- struct At_tabled  { virtual ~At_tabled ();  char c;  double l; } __attribute__ ((packed));
       the_Wide    : constant Records.view := new_Record ("At_wide");      -- struct At_wide    { virtual ~At_wide ();  char c; } __attribute__ ((aligned (16)));
-      the_Member  : constant Records.view := new_Record ("At_member");    -- struct At_member  { char c;  alignas (8) char d;  char e; };
+      the_Member  : constant Records.view := new_Record ("At_member");    -- struct At_member  { char c;  int d __attribute__ ((packed));  char e; };
+      the_Raised  : constant Records.view := new_Record ("At_raised");    -- struct At_raised  { char c;  alignas (16) int x;  char d; };
+      the_Kept    : constant Records.view := new_Record ("At_kept");      -- struct At_kept    { char c;  int x __attribute__ ((aligned (4)));  char e; } __attribute__ ((packed));
+      the_Capped  : constant Records.view := new_Record ("At_capped");    -- struct At_capped  { char c;  int x __attribute__ ((aligned (8)));  char e; };, under '#pragma pack (1)'.
+      the_Lowered : constant Records.view := new_Record ("At_lowered");   -- struct At_lowered { char c;  double d __attribute__ ((aligned (2))); };
+      the_Joined  : constant Records.view := new_Record ("At_joined");    -- union  At_joined  { char c;  int x __attribute__ ((aligned (32))); };
+      the_Virtual : constant Records.view := new_Record ("At_virtual");   -- struct At_virtual { virtual ~At_virtual ();  char c;  alignas (32) int x; };
 
       the_Places  : component_Places (1 .. 5);
    begin
@@ -962,12 +970,64 @@ begin
       check (needs_Layout (the_Wide) and is_Unsized (the_Wide),               "which is not left to GNAT either");
 
       add (the_Member, "c", Char);
-      add (the_Member, "d", Char);
+      add (the_Member, "d", Int);
       add (the_Member, "e", Char);
       the_Member.layout_is_not_Followed;
 
-      check (not laid_Out (the_Member, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure in which an attribute places a member is not laid out");
+      check (not laid_Out (the_Member, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure in which an attribute packs a member is not laid out");
       check (needs_Layout (the_Member) and is_Unsized (the_Member),           "and is one which C alone makes");
+
+      --  An alignment which an attribute states of a member: it is aligned so at least, and its class with it.
+      --
+      add (the_Raised, "c", Char);
+      add (the_Raised, "x", Int, Aligned => 16);
+      add (the_Raised, "d", Char);
+
+      check (laid_Out (the_Raised, the_Places (1 .. 3), Size, Alignment, data_Size),   "a structure with a member which an attribute aligns is laid out");
+      check (    the_Places (2).First = 128 and the_Places (3).First = 160
+             and Size = 256 and Alignment = 128,                              "the member is aligned to sixteen bytes, and so is the structure");
+      check (    needs_Layout (the_Raised)
+             and Displacement (the_Raised, 2) = in_Place,                     "it needs a clause, and the member is in its place");
+
+      add (the_Kept, "c", Char);
+      add (the_Kept, "x", Int, Aligned => 4);
+      add (the_Kept, "e", Char);
+      the_Kept.is_Packed;
+
+      check (laid_Out (the_Kept, the_Places (1 .. 3), Size, Alignment, data_Size),   "one which an attribute packs is laid out");
+      check (    the_Places (2).First = 32 and the_Places (3).First = 64
+             and Size = 96 and Alignment = 32,                                "the attribute of the member holds against that of the class");
+      check (Displacement (the_Kept, 2) = in_Place,                           "and the member is in its place");
+
+      add (the_Capped, "c", Char);
+      add (the_Capped, "x", Int, Aligned => 8);
+      add (the_Capped, "e", Char);
+      the_Capped.Packing_is (1);
+
+      check (laid_Out (the_Capped, the_Places (1 .. 3), Size, Alignment, data_Size),   "one which a pragma packs is laid out");
+      check (    the_Places (2).First = 8 and the_Places (3).First = 40
+             and Size = 48 and Alignment = 8,                                 "the pragma holds against the attribute of the member");
+      check (Displacement (the_Capped, 2) = Displaced,                        "and the member is displaced");
+
+      add (the_Lowered, "c", Char);
+      add (the_Lowered, "d", Double, Aligned => 2);
+
+      check (laid_Out (the_Lowered, the_Places (1 .. 2), Size, Alignment, data_Size),   "one whose member an attribute aligns to less than its type is laid out");
+      check (the_Places (2).First = 64 and Size = 128 and Alignment = 64,     "and the member is aligned as its type is");
+
+      add (the_Joined, "c", Char);
+      add (the_Joined, "x", Int, Aligned => 32);
+      the_Joined.is_Union;
+
+      check (laid_Out (the_Joined, the_Places (1 .. 2), Size, Alignment, data_Size),   "a union with a member which an attribute aligns is laid out");
+      check (Size = 256 and Alignment = 256 and needs_Layout (the_Joined),    "it is of the alignment of that member, and needs a clause for that");
+
+      add (the_Virtual, "c", Char);
+      add (the_Virtual, "x", Int, Aligned => 32);
+      the_Virtual.has_virtual_Members;
+
+      check (not laid_Out (the_Virtual, the_Places (1 .. 2), Size, Alignment, data_Size),   "a class with virtual functions and a member which an attribute aligns is not followed");
+      check (needs_Layout (the_Virtual) and is_Unsized (the_Virtual),         "and is no record which GNAT is left to lay out");
    end attributed_classes;
 
    empty_classes_which_are_kept_apart :     -- struct Empty {};  struct Other {};  struct Part : Empty { int n; };  struct Whole : Empty { Part part; int m; };

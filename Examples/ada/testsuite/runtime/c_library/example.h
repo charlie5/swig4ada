@@ -930,8 +930,8 @@ struct at_bits    { char c;   int a : 3;   int b : 30;   char d; } __attribute__
 union  at_either  { char c;   long l; } __attribute__ ((packed));
 struct at_holds   { char c;   struct at_packed p;   union at_either e;   struct at_aligned a;   char d; };
 
-struct at_member  { char c;   long l __attribute__ ((packed));   int i; };                              /* An attribute of a member, and an     */
-struct at_alignas { char c;   _Alignas (8) char d;   char e; };                                         /* alignment of one: C alone makes each. */
+struct at_member  { char c;   long l __attribute__ ((packed));   int i; };                              /* An attribute which packs a member:   */
+struct at_alignas { char c;   _Alignas (8) char d;   char e; };                                         /* C alone makes it. One which aligns one is followed. */
 
 #define AT_PACK     _Pragma ("pack (push, 1)")                                                           /* The pragma as an operator, which a macro may hold. */
 #define AT_UNPACK   _Pragma ("pack (pop)")
@@ -2642,3 +2642,87 @@ struct marked { struct unseen_mark mark;   int value; };
 
 static struct marked make_marked  (int value)              { struct marked m;   m.mark.code = 7;   m.value = value;   return m; }
 static int           marked_value (const struct marked* m) { return m->value * 10 + m->mark.code; }
+
+
+/* A member whose alignment an attribute states ('__attribute__ ((aligned (n)))', or '_Alignas (n)'): it is aligned so
+   at least, and its structure with it, as GCC has it. An attribute which packs the structure does not lower it, and a
+   pragma which packs it does. One of a bit field, and one of a member which a structure declares with its body, are
+   not followed: C makes such a structure. (Until 2026-12-22 a structure with any such member was not followed.) */
+
+struct ma_raised  { char c;   _Alignas (16) int x;   char d; };                             /* Of 32, aligned to 16: 'x' at 16. */
+struct ma_after   { char c;   int x __attribute__ ((aligned (16))),   y; };                 /* Of 32: 'x' at 16, 'y' at 20. */
+struct ma_each    { char c;   _Alignas (16) int x,   y; };                                  /* Of 48: 'x' at 16, 'y' at 32. */
+struct ma_last    { char c;   int x,   y __attribute__ ((aligned (16))); };                 /* Of 32: 'x' at 4, 'y' at 16. */
+struct ma_map     { unsigned long long opaque [16] __attribute__ ((aligned (64))); };       /* As CUDA's 'CUtensorMap': of 128, aligned to 64. */
+struct __attribute__ ((packed)) ma_packed { char c;   int x __attribute__ ((aligned (4)));   char e; };   /* Of 12: 'x' at 4. */
+#pragma pack (push, 1)
+struct ma_capped  { char c;   int x __attribute__ ((aligned (8)));   char e; };             /* Of 6: 'x' at 1. */
+#pragma pack (pop)
+union  ma_either  { char c;   int x __attribute__ ((aligned (32))); };                      /* Of 32, aligned to 32. */
+struct ma_holds   { char c;   struct ma_raised r; };                                        /* Of 48: 'r' at 16. */
+struct ma_bits    { char c;   int b : 3 __attribute__ ((aligned (8)));   char e; };         /* Of 16: C makes it. */
+struct ma_inner   { char c;   struct { int a;   char b; } in __attribute__ ((aligned (16))); };   /* Of 32: C makes it. */
+
+static int    ma_raised_sum  (const struct ma_raised* a)       { return a->c + a->x + a->d; }
+static int    ma_last_sum    (const struct ma_last* a)         { return a->c + a->x + a->y; }
+static int    ma_map_aligned (const struct ma_map* m)          { return (size_t) m % 64 == 0; }
+static long long ma_map_sum  (const struct ma_map* m)          { return (long long) (m->opaque [0] + m->opaque [15]); }
+static int    ma_packed_sum  (const struct ma_packed* a)       { return a->c + a->x + a->e; }
+static int    ma_capped_sum  (const struct ma_capped* a)       { return a->c + a->x + a->e; }
+static int    ma_holds_sum   (const struct ma_holds* a)        { return a->c + ma_raised_sum (&a->r); }
+static void   ma_either_set  (union ma_either* a, int x)       { a->x = x; }
+static int    ma_inner_set   (struct ma_inner* a)              { a->c = 1;   a->in.a = 20;   a->in.b = 3;   return (int) ((size_t) &a->in % 16); }
+
+static int ma_size_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (struct ma_raised);
+    case 2:  return (int) sizeof (struct ma_after);
+    case 3:  return (int) sizeof (struct ma_each);
+    case 4:  return (int) sizeof (struct ma_last);
+    case 5:  return (int) sizeof (struct ma_map);
+    case 6:  return (int) sizeof (struct ma_packed);
+    case 7:  return (int) sizeof (struct ma_capped);
+    case 8:  return (int) sizeof (union  ma_either);
+    case 9:  return (int) sizeof (struct ma_holds);
+    case 10: return (int) sizeof (struct ma_bits);
+    default: return (int) sizeof (struct ma_inner);
+  }
+}
+
+static int ma_align_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) _Alignof (struct ma_raised);
+    case 2:  return (int) _Alignof (struct ma_after);
+    case 3:  return (int) _Alignof (struct ma_each);
+    case 4:  return (int) _Alignof (struct ma_last);
+    case 5:  return (int) _Alignof (struct ma_map);
+    case 6:  return (int) _Alignof (struct ma_packed);
+    case 7:  return (int) _Alignof (struct ma_capped);
+    case 8:  return (int) _Alignof (union  ma_either);
+    default: return (int) _Alignof (struct ma_holds);
+  }
+}
+
+static int ma_offset_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) offsetof (struct ma_raised, x);
+    case 2:  return (int) offsetof (struct ma_raised, d);
+    case 3:  return (int) offsetof (struct ma_after,  x);
+    case 4:  return (int) offsetof (struct ma_after,  y);
+    case 5:  return (int) offsetof (struct ma_each,   x);
+    case 6:  return (int) offsetof (struct ma_each,   y);
+    case 7:  return (int) offsetof (struct ma_last,   x);
+    case 8:  return (int) offsetof (struct ma_last,   y);
+    case 9:  return (int) offsetof (struct ma_packed, x);
+    case 10: return (int) offsetof (struct ma_packed, e);
+    case 11: return (int) offsetof (struct ma_capped, x);
+    case 12: return (int) offsetof (struct ma_capped, e);
+    default: return (int) offsetof (struct ma_holds,  r);
+  }
+}

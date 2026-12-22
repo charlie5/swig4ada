@@ -26,3 +26,5 @@
 %template (Kept_int)     Kept_in<int>;        // not depend on the order of the two.
 
 %template (Keyed_holder) Keyed<Key_holder>;   // An instance which names its argument a friend ('friend T;').
+
+%template (Aligned_slot_double) Aligned_slot<double>;     // An instance of a template whose member an attribute aligns.

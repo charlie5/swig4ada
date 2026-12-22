@@ -1,5 +1,14 @@
 with
+     ada.unchecked_Deallocation,
      layouts.Binding,
+     layouts.Aligned_member,
+     layouts.Aligned_derived,
+     layouts.Aligned_made,
+     layouts.Aligned_slot_double,
+     layouts.Aligned_either,
+     layouts.Aligned_virtual,
+     layouts.Aligned_extended,
+     layouts.Aligned_page,
      layouts.Value,
      layouts.On_left_both,
      layouts.On_left_copy,
@@ -1418,7 +1427,7 @@ begin
       the_Number   : aliased  interfaces.C.int := 41;
       the_Tabled   : constant At_tabled  .Pointer := At_tabled.new_Item;
       the_Refers   : constant At_refers  .Pointer := At_refers.new_Item (the_Number'unchecked_Access);
-      the_Member   : constant At_member  .Pointer := At_member.new_Item;
+      the_Member   : aliased  At_member  .Item;
    begin
       at_packed_fill (the_Packed'unchecked_Access);
       check (    At_packed.Item'Object_Size / 8 = Integer (at_size_of (1))
@@ -1517,10 +1526,13 @@ begin
                                                                    "a packed class with a reference is made by C++, with the reference which Ada gives");
       At_refers.delete (the_Refers);
 
-      at_member_fill (the_Member);
-      check (String'(interfaces.C.Strings.Value (At_member.d (the_Member), 1)) = "d",
-                                                                   "as is one with a member which 'alignas' aligns");
-      At_member.delete (the_Member);
+      --  An alignment of a member is followed (until 2026-12-22 C++ made the class).
+      --
+      at_member_fill (the_Member'unchecked_Access);
+      check (    At_member.Item'Object_Size = 128 and At_member.Item'Alignment = 8
+             and the_Member.d'Position = 8 and the_Member.e'Position = 9
+             and the_Member.d = 'd' and the_Member.e = 'e',
+                                                                   "a class with a member which 'alignas' aligns is laid out as C++ has it");
    end attributed_Classes;
 
    --  The same attributes in the form of the standard, '[[gnu::packed]]'. (Until 2026-12-18 the scanner passed over
@@ -1537,7 +1549,7 @@ begin
       the_Second   : aliased  Std_second  .Item;
       the_Class    : aliased  Std_class   .Item    := Std_class.construct;
       the_Unplaced : constant Std_unplaced.Pointer := Std_unplaced.new_Item;
-      the_Member   : constant Std_member  .Pointer := Std_member.new_Item;
+      the_Member   : aliased  Std_member  .Item := Std_member.construct;
    begin
       std_packed_fill (the_Packed'unchecked_Access);
       check (    Std_packed.Item'Object_Size / 8 = Integer (std_size_of (1))
@@ -1590,9 +1602,9 @@ begin
       check (std_unplaced_read (the_Unplaced) = 8,                 "and written");
       Std_unplaced.delete (the_Unplaced);
 
-      check (std_member_read (the_Member) = Character'Pos ('c') + Character'Pos ('d'),
-                                                                   "as is one with a member which such an attribute aligns");
-      Std_member.delete (the_Member);
+      check (    Std_member.Item'Object_Size / 8 = Integer (std_size_of (9)) and the_Member.d'Position = 8
+             and std_member_read (the_Member'unchecked_Access) = Character'Pos ('c') + Character'Pos ('d'),
+                                                                   "one with a member which such an attribute aligns is laid out, as it is in the form of GNU C");
    end Classes_with_Attributes_in_the_Form_of_the_Standard;
 
    --  An enumeration which an attribute packs is of the smallest integer type which holds its literals; one with a
@@ -2173,6 +2185,64 @@ begin
 
       Walk_cursor.delete (the_Cursor);
    end a_Result_by_Value_of_a_plain_Class_whose_Layout_is_not_known;
+
+
+   --  A member whose alignment an attribute states, or 'alignas', is aligned so at least, and its class with it. A class
+   --  with a pointer to a table which has one is made by C++ alone. (Until 2026-12-22 C++ alone made each of these.)
+   --
+   Members_which_an_Attribute_aligns :
+   declare
+      type Page_Pointer is access layouts.Aligned_page.Item;
+      procedure free is new ada.unchecked_Deallocation (layouts.Aligned_page.Item, Page_Pointer);
+
+      the_Member   : aliased  Aligned_member .Item := (c => char'Val (1),   x => 20,   d => char'Val (2));
+      the_Derived  : aliased  Aligned_derived.Item := (Aligned_member => (c => char'Val (1),   x => 30,   d => char'Val (2)),
+                                                       e              => char'Val (3));
+      the_Made     : aliased  Aligned_made   .Item := Aligned_made.construct;
+      the_Slot     :          Aligned_slot_double.Item;
+      the_Either   : aliased  Aligned_either .Item := Aligned_either.construct;
+      the_Page     : aliased  Aligned_page   .Item;
+      a_Page       :          Page_Pointer         := new Aligned_page.Item;
+      the_Virtual  : constant Aligned_virtual .Pointer := Aligned_virtual .new_Item;
+      the_Extended : constant Aligned_extended.Pointer := Aligned_extended.new_Item;
+   begin
+      check (    Aligned_member.Item'Object_Size / 8 = Integer (aligned_size_of (1))
+             and Aligned_member.Item'Alignment       = Integer (aligned_alignment_of (1))
+             and aligned_alignment_of (1) = 16
+             and the_Member.x'Position = Integer (aligned_offset_of (1))   and the_Member.d'Position = Integer (aligned_offset_of (2))
+             and aligned_member_sum (the_Member'unchecked_Access) = 23,
+                                                                     "a member which 'alignas' aligns is where C++ has it, and its class is of C++'s size and alignment");
+      check (    Aligned_derived.Item'Object_Size / 8 = Integer (aligned_size_of (2))
+             and Aligned_derived.Item'Alignment       = Integer (aligned_alignment_of (2))
+             and the_Derived.e'Position = Integer (aligned_offset_of (3))
+             and aligned_derived_sum (the_Derived'unchecked_Access) = 36,
+                                                                     "so is a class derived from it");
+      check (    Aligned_made.Item'Object_Size / 8 = Integer (aligned_size_of (3))
+             and Aligned_made.Item'Alignment       = Integer (aligned_alignment_of (3))
+             and the_Made.x = 2 and aligned_made_x (the_Made'unchecked_Access) = 2,
+                                                                     "and one which C++ constructs, whose member an attribute aligns to 32");
+      check (    Aligned_slot_double.Item'Object_Size / 8 = Integer (aligned_size_of (4))
+             and Aligned_slot_double.Item'Alignment       = Integer (aligned_alignment_of (4))
+             and the_Slot.value'Position = Integer (aligned_offset_of (4)),
+                                                                     "and an instance of a template whose member an attribute aligns");
+      the_Either.c := char'Val (1);   the_Either.anonymous_1.k := char'Val (5);   the_Either.last := char'Val (2);
+      check (    Aligned_either.Item'Object_Size / 8 = Integer (aligned_size_of (5))
+             and Aligned_either.Item'Alignment       = Integer (aligned_alignment_of (5))
+             and the_Either.anonymous_1'Position = Integer (aligned_offset_of (5))
+             and the_Either.last'Position        = Integer (aligned_offset_of (6))
+             and aligned_either_sum (the_Either'unchecked_Access) = 8,
+                                                                     "and a class with an anonymous union, a member of which 'alignas' aligns");
+      check (    Aligned_page.Item'Object_Size / 8 = Integer (aligned_size_of (8))
+             and Aligned_page.Item'Alignment       = Integer (aligned_alignment_of (8))
+             and aligned_alignment_of (8) = 4096
+             and aligned_page_placed (the_Page'unchecked_Access) /= 0 and aligned_page_placed (a_Page.all'unchecked_Access) /= 0,
+                                                                     "a member which is aligned to a page is so in an object which Ada declares, or allocates");
+      check (aligned_size_of (6) = 64 and aligned_size_of (7) = 64,
+                                                                     "a class with virtual functions and such a member is made by C++, and so is one derived from it");
+      free (a_Page);
+      Aligned_virtual .delete (the_Virtual);
+      Aligned_extended.delete (the_Extended);
+   end Members_which_an_Attribute_aligns;
 
    finish;
 end Tester;

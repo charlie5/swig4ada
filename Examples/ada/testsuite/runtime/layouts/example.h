@@ -1139,7 +1139,7 @@ struct At_refers                                                                
   char e;
 } __attribute__ ((packed));
 
-struct At_member   { char c;   alignas (8) char d;   char e; };                           // An alignment of a member: likewise.
+struct At_member   { char c;   alignas (8) char d;   char e; };                           // An alignment of a member, which is followed.
 
 inline void   at_packed_fill   (At_packed& p)             { p.c = 'c';   p.l = 5000000000L;   p.i = 55; }
 inline long   at_packed_sum    (const At_packed& p)       { return p.c + p.l + p.i; }
@@ -1217,7 +1217,7 @@ public:
 
 struct Std_empty                                     {};
 struct Std_unplaced                                  { [[no_unique_address]] Std_empty e;   int i = 6; };     // Of 4: 'e' has no place of its own.
-struct Std_member                                    { char c = 'c';   [[gnu::aligned (8)]] char d = 'd'; };  // An alignment of a member.
+struct Std_member                                    { char c = 'c';   [[gnu::aligned (8)]] char d = 'd'; };  // An alignment of a member, followed.
 
 inline void   std_packed_fill   (Std_packed& p)            { p.c = 'c';   p.l = 5000000000L;   p.i = 55; }
 inline long   std_packed_sum    (const Std_packed& p)      { return p.c + p.l + p.i; }
@@ -1889,3 +1889,66 @@ struct Walked
 
 inline Walk_cursor cursor_at   (int index)       { return Walk_cursor (index); }
 inline int         position_of (Walk_cursor c)   { return c.position (); }
+
+
+/* Members whose alignment an attribute states, or 'alignas': each is aligned so at least, and its class with it. A class
+   with a pointer to a table which has one is made by C++ alone, and so is one derived from it, as a tagged type of Ada
+   can be given neither the size nor the alignment of its class. (Until 2026-12-22 C++ alone made each class with such
+   a member.) */
+
+struct Aligned_member   { char c;   alignas (16) int x;   char d; };                               // Of 32, aligned to 16: 'x' at 16.
+struct Aligned_derived : Aligned_member { char e; };                                               // Of 48: 'e' at 32.
+struct Aligned_made     { char c;   int x __attribute__ ((aligned (32)));   Aligned_made () : c (1), x (2) {} };   // Which C++ constructs.
+template <class T> struct Aligned_slot { char c;   T value __attribute__ ((aligned (16))); };      // Of an instance: 'value' at 16.
+struct Aligned_either   { char c;   union { alignas (8) char k;   int i; };   char last; };         // An anonymous union, at 8.
+struct Aligned_virtual  { virtual ~Aligned_virtual () {}   char c;   alignas (32) int x; };         // Made by C++ alone,
+struct Aligned_extended : Aligned_virtual { char e; };                                              // and so is this.
+struct Aligned_page     { char c;   alignas (4096) unsigned char page [100]; };                    // Of 8192, aligned to a page.
+
+inline int  aligned_member_sum   (const Aligned_member& a)   { return a.c + a.x + a.d; }
+inline int  aligned_derived_sum  (const Aligned_derived& a)  { return aligned_member_sum (a) + a.e; }
+inline int  aligned_made_x       (const Aligned_made& a)     { return a.x; }
+inline int  aligned_either_sum   (const Aligned_either& a)   { return a.c + a.k + a.last; }
+inline bool aligned_page_placed  (const Aligned_page& p)     { return (unsigned long) &p.page % 4096 == 0; }
+
+inline int aligned_size_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) sizeof (Aligned_member);
+    case 2:  return (int) sizeof (Aligned_derived);
+    case 3:  return (int) sizeof (Aligned_made);
+    case 4:  return (int) sizeof (Aligned_slot<double>);
+    case 5:  return (int) sizeof (Aligned_either);
+    case 6:  return (int) sizeof (Aligned_virtual);
+    case 7:  return (int) sizeof (Aligned_extended);
+    default: return (int) sizeof (Aligned_page);
+  }
+}
+
+inline int aligned_alignment_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) alignof (Aligned_member);
+    case 2:  return (int) alignof (Aligned_derived);
+    case 3:  return (int) alignof (Aligned_made);
+    case 4:  return (int) alignof (Aligned_slot<double>);
+    case 5:  return (int) alignof (Aligned_either);
+    default: return (int) alignof (Aligned_page);
+  }
+}
+
+inline int aligned_offset_of (int which)
+{
+  switch (which)
+  {
+    case 1:  return (int) offsetof (Aligned_member, x);
+    case 2:  return (int) offsetof (Aligned_member, d);
+    case 3:  return (int) offsetof (Aligned_derived, e);
+    case 4:  return (int) offsetof (Aligned_slot<double>, value);
+    case 5:  return (int) offsetof (Aligned_either, k);
+    case 6:  return (int) offsetof (Aligned_either, last);
+    default: return (int) offsetof (Aligned_page, page);
+  }
+}
