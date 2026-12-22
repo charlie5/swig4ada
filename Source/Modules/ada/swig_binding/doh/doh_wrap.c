@@ -2646,8 +2646,10 @@ extern "C" {
 
 #if defined (__cplusplus)
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    alignof (Type)
 #else
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  _Static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    _Alignof (Type)
 #endif
 
 #if defined (__GNUC__)
@@ -2663,6 +2665,7 @@ extern "C" {
 
 typedef DohIterator swig_ada_layout_1;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_1) == 40, "swig4ada: the Ada record of 'DohIterator' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_1) == 8, "swig4ada: the Ada record of 'DohIterator' has not the alignment of its class.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_1, key) == 0, "swig4ada: the member 'key' of the Ada record of 'DohIterator' is not where its class has it.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_1, item) == 8, "swig4ada: the member 'item' of the Ada record of 'DohIterator' is not where its class has it.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_1, object) == 16, "swig4ada: the member 'object' of the Ada record of 'DohIterator' is not where its class has it.")

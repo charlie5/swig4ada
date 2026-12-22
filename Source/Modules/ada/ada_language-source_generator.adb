@@ -5696,8 +5696,9 @@ is
 
    function layout_Checks (Self : access ada_Language.item) return String
    --
-   --  Gives, for the wrapper file, a check of the layout which each class is taken to have: its size, and the place
-   --  of each of its public members. The checks are made when the wrapper file is compiled, so a record which does not
+   --  Gives, for the wrapper file, a check of the layout which each class is taken to have: its size, its alignment,
+   --  and the place of each of its public members. (Until 2026-12-22 the alignment was not checked: a structure whose
+   --  member C aligns to 64, and which the module read as C90, where it does not see that, was a record aligned to 8.) The checks are made when the wrapper file is compiled, so a record which does not
    --  match its class does not build, where it would otherwise read and write the wrong storage.
    --
    --  Every class whose layout can be worked out is checked. With '-no-check-layout' only a class whose record has
@@ -5739,7 +5740,9 @@ is
          begin
             append (the_Checks,   "typedef " & the_Name & " " & the_Type & ";" & NL
                                 & "SWIG_ADA_LAYOUT_CHECK (sizeof (" & the_Type & ") ==" & Natural'Image (the_Size / 8)
-                                & ", ""swig4ada: the Ada record of '" & the_Name & "' has not the size of its class."")" & NL);
+                                & ", ""swig4ada: the Ada record of '" & the_Name & "' has not the size of its class."")" & NL
+                                & "SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (" & the_Type & ") ==" & Natural'Image (the_Alignment / 8)
+                                & ", ""swig4ada: the Ada record of '" & the_Name & "' has not the alignment of its class."")" & NL);
 
             if         not the_Record.is_Union
               and then not the_Record.is_of_the_standard_Library     -- A library file gives the members of a standard class names of its own.
@@ -5811,8 +5814,10 @@ is
                    & NL
                    & "#if defined (__cplusplus)" & NL
                    & "#  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  static_assert (Condition, Message);" & NL
+                   & "#  define SWIG_ADA_ALIGN_OF(Type)                    alignof (Type)" & NL
                    & "#else" & NL
                    & "#  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  _Static_assert (Condition, Message);" & NL
+                   & "#  define SWIG_ADA_ALIGN_OF(Type)                    _Alignof (Type)" & NL
                    & "#endif" & NL
                    & NL
                    & "#if defined (__GNUC__)" & NL

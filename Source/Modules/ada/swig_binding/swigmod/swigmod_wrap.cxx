@@ -5875,8 +5875,10 @@ extern Language    ada_new_Language_Language()
 
 #if defined (__cplusplus)
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    alignof (Type)
 #else
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  _Static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    _Alignof (Type)
 #endif
 
 #if defined (__GNUC__)
@@ -5892,8 +5894,10 @@ extern Language    ada_new_Language_Language()
 
 typedef Dispatcher swig_ada_layout_1;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_1) == 16, "swig4ada: the Ada record of 'Dispatcher' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_1) == 8, "swig4ada: the Ada record of 'Dispatcher' has not the alignment of its class.")
 typedef Language swig_ada_layout_2;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_2) == 80, "swig4ada: the Ada record of 'Language' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_2) == 8, "swig4ada: the Ada record of 'Language' has not the alignment of its class.")
 
 #if defined (__GNUC__) && defined (__cplusplus)
 #  pragma GCC diagnostic pop
