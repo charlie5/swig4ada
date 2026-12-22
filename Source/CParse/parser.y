@@ -3908,6 +3908,186 @@ static Node *swig4ada_parameter(const String *name) {
   return 0;
 }
 
+/* swig4ada: the parameter of a list ahead of 'p' which a name is, or null. */
+static Parm *swig4ada_earlier_parameter(Parm *first, Parm *p, const String *name) {
+  Parm *q;
+  for (q = first; q && q != p; q = nextSibling(q)) {
+    if (Equal(Getattr(q, "name"), name))
+      return q;
+  }
+  return 0;
+}
+
+/* swig4ada: an lvalue of the type of a parameter which names nothing, and has no value ('(*(int *) 0)'), to stand for its name where
+ * nothing is evaluated. The caller owns the result. */
+static String *swig4ada_lvalue_of(Parm *p) {
+  SwigType *t = Copy(Getattr(p, "type"));
+  String *written, *result;
+  if (SwigType_isreference(t))
+    SwigType_del_reference(t);
+  else if (SwigType_isrvalue_reference(t))
+    SwigType_del_rvalue_reference(t);
+  if (SwigType_isarray(t)) {
+    SwigType_del_array(t);     /* A parameter which is an array is a pointer to its element. */
+    SwigType_add_pointer(t);
+  } else if (SwigType_isfunction(t)) {
+    SwigType_add_pointer(t);
+  }
+  SwigType_add_pointer(t);
+  written = SwigType_str(t, 0);
+  result = NewStringf("(*(%s) 0)", written);
+  Delete(written);
+  Delete(t);
+  return result;
+}
+
+/* swig4ada: whether a word is one whose operand is not evaluated. */
+static int swig4ada_is_unevaluating(const String *word) {
+  static const char *words[] = {"sizeof", "alignof", "_Alignof", "__alignof__", "__alignof", "decltype", "typeof", "__typeof__",
+                                "__typeof", "typeof_unqual", "noexcept", 0};
+  int i;
+  for (i = 0; words[i]; i++) {
+    if (Equal(word, words[i]))
+      return 1;
+  }
+  return 0;
+}
+
+/* swig4ada: a text with each name of a parameter of a list ahead of 'p' (of no scope, and no member) in the place of an lvalue of
+ * its type, or null where it names none; and whether such a name stands where it is evaluated, out of the brackets of a 'sizeof'
+ * and its like. The caller owns the result. */
+static String *swig4ada_less_the_parameters(const String *text, Parm *first, Parm *p, int *is_evaluated) {
+  const char *c = Char(text);
+  String *result = NewStringEmpty();
+  int named = 0;
+  int is_selected = 0;     /* What follows is a member, or within a scope ('.', '->', '::'). */
+  int depth = 0;           /* Of the round brackets. */
+  int unevaluated = -1;    /* The depth of the brackets of a 'sizeof' and its like which hold what is read, or -1. */
+  int is_operand = 0;      /* A 'sizeof' was read, whose operand follows. */
+  *is_evaluated = 0;
+  while (*c) {
+    if (isalpha((unsigned char) *c) || *c == '_') {
+      const char *start = c;
+      const char *after;
+      String *name;
+      Parm *q;
+      while (isalnum((unsigned char) *c) || *c == '_')
+	c++;
+      after = c;
+      while (isspace((unsigned char) *after))
+	after++;
+      name = NewStringWithSize(start, (int) (c - start));
+      q = is_selected || (after[0] == ':' && after[1] == ':') ? 0 : swig4ada_earlier_parameter(first, p, name);
+      if (q) {
+	String *lvalue = swig4ada_lvalue_of(q);
+	Append(result, lvalue);
+	Delete(lvalue);
+	named = 1;
+	if (unevaluated < 0 && !is_operand)
+	  *is_evaluated = 1;
+      } else {
+	Append(result, name);
+      }
+      is_operand = swig4ada_is_unevaluating(name) ? 1 : *after == '(' || *after == '.' || *after == '-' ? is_operand : 0;
+      Delete(name);
+      is_selected = 0;
+    } else if (isdigit((unsigned char) *c)) {     /* A number, whose letters are no names ('0x1F', '10UL'). */
+      while (isalnum((unsigned char) *c) || *c == '_' || *c == '.' || *c == '\'')
+	Putc(*c++, result);
+      is_selected = 0;
+      is_operand = 0;
+    } else if (*c == '"' || *c == '\'') {
+      char quote = *c;
+      Putc(*c++, result);
+      while (*c && *c != quote) {
+	if (*c == '\\' && c[1])
+	  Putc(*c++, result);
+	Putc(*c++, result);
+      }
+      if (*c)
+	Putc(*c++, result);
+      is_selected = 0;
+      is_operand = 0;
+    } else if ((c[0] == '-' && c[1] == '>') || (c[0] == ':' && c[1] == ':')) {
+      Putc(*c++, result);
+      Putc(*c++, result);
+      is_selected = 1;
+    } else {
+      if (*c == '(') {
+	depth++;
+	if (is_operand && unevaluated < 0)
+	  unevaluated = depth;
+	is_operand = 0;
+      } else if (*c == ')') {
+	if (depth == unevaluated)
+	  unevaluated = -1;
+	depth--;
+      }
+      if (*c == '.')
+	is_selected = 1;
+      else if (!isspace((unsigned char) *c))
+	is_selected = 0;
+      if (!isspace((unsigned char) *c) && *c != '(' && *c != '*' && *c != '&' && *c != '.' && *c != '-' && *c != '>')
+	is_operand = 0;
+      Putc(*c++, result);
+    }
+  }
+  if (!named) {
+    Delete(result);
+    return 0;
+  }
+  return result;
+}
+
+/* swig4ada: the lengths of the types of the parameters of a list which name a parameter ahead (2026-12-23). The wrapper declares
+ * an object of the type, where no parameter is a name: 'int (*rows) [n]' was written 'int (*arg2)[n]', and the wrapper did not
+ * compile, with nothing said. In C, a length which a parameter is evaluated in is that of an array of variable length, which no
+ * type of the wrapper can be, and the parameter is a 'void *', which C gives the function as the pointer which it takes. Any
+ * other has each name of a parameter in the place of what it is where nothing is evaluated, an lvalue of its type ('sizeof (n)'
+ * is 'sizeof ((*(int *) 0))'), in C++ too, whose compiler refuses a parameter which is evaluated there. The first length of an
+ * array which is the parameter itself is none of its type, which is a pointer to its element. A list is settled for each of its
+ * tails too ('parm COMMA parms'), and again changes nothing. */
+static void swig4ada_settle_the_lengths(Parm *first) {
+  Parm *p;
+  for (p = first ? nextSibling(first) : 0; p; p = nextSibling(p)) {
+    SwigType *type = Getattr(p, "type");
+    List *parts;
+    String *settled;
+    int i, is_changed = 0, is_variable = 0, is_evaluated = 0;
+    if (!type || !Strstr(type, "a("))
+      continue;
+    parts = SwigType_split(type);
+    settled = NewStringEmpty();
+    for (i = 0; i < Len(parts); i++) {
+      String *part = Getitem(parts, i);
+      String *length = i > 0 && SwigType_isarray(part) ? SwigType_array_getdim(part, 0) : 0;
+      String *less = length ? swig4ada_less_the_parameters(length, first, p, &is_evaluated) : 0;
+      if (less) {
+	if (is_evaluated && !cparse_cplusplus)
+	  is_variable = 1;
+	else
+	  Printf(settled, "a(%s)", less);
+	Delete(less);
+	is_changed = 1;
+      } else {
+	Append(settled, part);
+      }
+      if (i + 1 < Len(parts))
+	Append(settled, ".");
+      Delete(length);
+    }
+    if (is_variable) {
+      String *pointer = NewString("p.void");
+      Setattr(p, "type", pointer);
+      Delete(pointer);
+    } else if (is_changed) {
+      Setattr(p, "type", settled);
+    }
+    Delete(settled);
+    Delete(parts);
+  }
+}
+
 static Node *swig4ada_named(const String *name, Symtab *scope) {
   Node *n = scope ? 0 : swig4ada_parameter(name);
   return n ? n : Swig_symbol_clookup(name, scope);
@@ -9221,6 +9401,7 @@ parms          : rawparms {
 		   Replace(Getattr(p,"type"),"typename ", "", DOH_REPLACE_ANY);
 		   p = nextSibling(p);
                  }
+		 swig4ada_settle_the_lengths($$);     /* swig4ada */
                }
     	       ;
 
@@ -9346,6 +9527,7 @@ parm		: parm_no_dox {
 		| DOXYGENSTRING parm_no_dox {
 		  $$ = $parm_no_dox;
 		  set_comment($parm_no_dox, $DOXYGENSTRING);
+		  swig4ada_note_a_parameter($$);     /* swig4ada: as is one with no comment. */
 		}
 		;
 
