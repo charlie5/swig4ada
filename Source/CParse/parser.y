@@ -3908,6 +3908,53 @@ static Node *swig4ada_parameter(const String *name) {
   return 0;
 }
 
+/* swig4ada: 'type' less the qualifiers which stand ahead of all but its arrays, or null where it has none there. */
+static SwigType *swig4ada_less_outer_qualifiers(SwigType *type, int *is_named) {
+  SwigType *plain = NewStringEmpty();
+  List *parts = SwigType_split(type);
+  int i, is_past = 0, is_changed = 0;
+  *is_named = 0;
+  for (i = 0; i < Len(parts); i++) {
+    String *part = Getitem(parts, i);
+    if (!is_past && SwigType_isqualifier(part)) {
+      is_changed = 1;
+      continue;
+    }
+    if (!is_past && !SwigType_isarray(part)) {
+      is_past = 1;
+      *is_named = i == Len(parts) - 1;     /* The base itself, which may be a typedef. */
+    }
+    if (Len(plain))
+      Append(plain, ".");
+    Append(plain, part);
+  }
+  Delete(parts);
+  if (!is_changed) {
+    Delete(plain);
+    return 0;
+  }
+  return plain;
+}
+
+/* swig4ada: what C23's 'typeof_unqual' gives of a type: the type less its outermost qualifiers, and of an array less those of its
+ * element, as an array and its element are qualified alike (2026-12-23). Where a typedef has them, it is the type which the
+ * typedef names, less them; any other keeps its typedefs. Until then it kept them, as a 'typeof' does. */
+static SwigType *swig4ada_unqualified(SwigType *type) {
+  int is_named = 0, is_reduced_named = 0;
+  SwigType *plain = swig4ada_less_outer_qualifiers(type, &is_named);
+  SwigType *written = plain ? plain : type;
+  if (is_named) {
+    SwigType *reduced = Swig_symbol_typedef_reduce(written, 0);
+    SwigType *reduced_plain = swig4ada_less_outer_qualifiers(reduced, &is_reduced_named);
+    Delete(reduced);
+    if (reduced_plain) {
+      Delete(plain);
+      return reduced_plain;
+    }
+  }
+  return written;
+}
+
 /* swig4ada: the parameter of a list ahead of 'p' which a name is, or null. */
 static Parm *swig4ada_earlier_parameter(Parm *first, Parm *p, const String *name) {
   Parm *q;
@@ -10811,7 +10858,7 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		   Exit(EXIT_FAILURE);
 		 }
 		 if (swig4ada_typeof_written())     /* swig4ada: of the word which was read, as an expression in the brackets may have its own. */
-		   Setmeta($$, "swig4ada:typeof", "1");
+		   Setmeta($$, "swig4ada:typeof", swig4ada_typeof_written() == 2 ? "unqual" : "1");
 	       }[expr] <intvalue>{
 		 $$ = bracket_depth();     /* swig4ada */
 		 if (swig4ada_is_the_name_of_a_type($expr)) {
@@ -10821,6 +10868,7 @@ decltype_alone : DECLTYPE LPAREN <str>{
 	       } decltypeexpr {
 		 String *expr = $expr;
 		 int of_typeof = Getmeta(expr, "swig4ada:typeof") != 0;     /* swig4ada */
+		 int is_unqual = of_typeof && Equal(Getmeta(expr, "swig4ada:typeof"), "unqual");     /* swig4ada */
 		 if ($decltypeexpr) {
 		   $$ = $decltypeexpr;
 		 } else if (($$ = swig4ada_type_of_decltype(expr))) {     /* swig4ada: the type of '*p', 'table [0]', 'p->next'. */
@@ -10828,8 +10876,9 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		   swig4ada_part_the_brackets(expr);     /* swig4ada */
 		   /* swig4ada: C has no 'decltype', and a 'typeof' is written as it was, as it may be of a type which the tool is not shown
 		      ('__typeof__ (FILE)'), of which 'decltype' is no type. */
-		   $$ = NewStringf(cparse_cplusplus && !of_typeof ? "decltype%s" : "__typeof__%s", expr);
+		   $$ = NewStringf(cparse_cplusplus && !of_typeof ? "decltype%s" : is_unqual ? "__typeof_unqual__%s" : "__typeof__%s", expr);
 		   of_typeof = 0;
+		   is_unqual = 0;     /* The spelling of GCC, which a wrapper of C takes in every standard. */
 		   /* expr includes parentheses but don't include them in the warning message. */
 		   Delitem(expr, 0);
 		   Delitem(expr, DOH_END);
@@ -10844,6 +10893,8 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		   else
 		     SwigType_del_rvalue_reference($$);
 		 }
+		 if (is_unqual)
+		   $$ = swig4ada_unqualified($$);     /* swig4ada */
 		 Delete(expr);
 	       }
 	       ;

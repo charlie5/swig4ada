@@ -184,9 +184,10 @@ int bracket_depth(void) {
   return num_paren;
 }
 
-/* swig4ada: whether the last DECLTYPE was written as a 'typeof' ('typeof', '__typeof__', '__typeof'), and not as 'decltype'. The
-   two differ where what is in the brackets is an expression: 'typeof' gives no reference ('__typeof__ (*p)' is an 'int', where
-   'decltype (*p)' is an 'int &'), and G++ takes '__typeof__' of a type too. */
+/* swig4ada: whether the last DECLTYPE was written as a 'typeof' ('typeof', '__typeof__', '__typeof': 1), or as one of C which
+   takes the qualifiers off ('typeof_unqual', '__typeof_unqual__', '__typeof_unqual': 2), and not as 'decltype' (0). The two
+   first differ from 'decltype' where what is in the brackets is an expression: 'typeof' gives no reference ('__typeof__ (*p)' is
+   an 'int', where 'decltype (*p)' is an 'int &'), and G++ takes '__typeof__' of a type too. */
 static int typeof_written = 0;
 
 int swig4ada_typeof_written(void) {
@@ -1272,7 +1273,7 @@ static int swig4ada_keyword(const char *word) {
     if (!cparse_cplusplus) {
       /* Keywords of C23, which a header has by the macros of <assert.h> and <threads.h> too. */
       if (strcmp(word, "typeof") == 0 || strcmp(word, "typeof_unqual") == 0) {
-        typeof_written = 1;
+        typeof_written = strcmp(word, "typeof") == 0 ? 1 : 2;
         return DECLTYPE;
       }
       if (strcmp(word, "static_assert") == 0)
@@ -1303,6 +1304,10 @@ static int swig4ada_keyword(const char *word) {
       return swig4ada_signedness(0);
     if (strcmp(word, "__typeof") == 0 || strcmp(word, "__typeof__") == 0) {
       typeof_written = 1;
+      return DECLTYPE;
+    }
+    if (!cparse_cplusplus && (strcmp(word, "__typeof_unqual") == 0 || strcmp(word, "__typeof_unqual__") == 0)) {
+      typeof_written = 2;     /* Of GCC's C alone, in every standard. */
       return DECLTYPE;
     }
     if (strcmp(word, "__alignof") == 0 || strcmp(word, "__alignof__") == 0)
