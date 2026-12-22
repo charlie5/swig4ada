@@ -1440,11 +1440,17 @@ The attribute packs as GCC has it, which is not as the pragma does: it is of the
 of the structure, and not of a structure which is declared within it; in C++ a base class
 is not packed, nor a member which is a class that is no plain structure (one with a
 constructor, a <tt>std::string</tt>), which stays where its type is aligned.
+An alignment which an attribute or <tt>alignas</tt> states of a member, as a number, is
+followed too (<tt>alignas (16) int x;</tt>, <tt>int x __attribute__ ((aligned (16)));</tt>):
+the member is aligned so at least, and its structure with it, which is given
+<tt>for Item'Alignment use 16;</tt>; an attribute which packs the structure does not lower
+it, and a pragma does.
 What is not followed is a class which C or C++ alone makes (see
-<a href="#Ada_layout">Layout</a>), with warning 862: one with an attribute or an
-alignment of a single member (<tt>long l __attribute__ ((packed));</tt>,
-<tt>alignas (8) char d;</tt>), a packed class with a reference, and a class with virtual
-functions which an attribute packs or aligns.
+<a href="#Ada_layout">Layout</a>), with warning 862: one with an attribute which packs a
+single member (<tt>long l __attribute__ ((packed));</tt>), or which aligns one otherwise
+than by a number (<tt>alignas (T)</tt>), a bit field, or a member which the class declares
+with its body; a packed class with a reference; and a class with virtual functions which an
+attribute packs or aligns, or which has a member whose alignment one states.
 An attribute in the form of the standard is read as its form of GNU C is
 (<tt>struct [[gnu::packed]] G { char c; long l; };</tt>, <tt>[[gnu::aligned (16)]]</tt>,
 <tt>[[using gnu: packed, aligned (2)]]</tt>), where it follows the keyword of the class.
