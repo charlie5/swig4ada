@@ -2511,6 +2511,9 @@ begin
            Cxx_Options =>    "-I" & ada.Directories.current_Directory & "/runtime/include_next/first"
                           & ",-I" & ada.Directories.current_Directory & "/runtime/include_next/second"
                           & ",-I" & ada.Directories.current_Directory & "/runtime/include_next/third");
+      run ("variable_lengths",              -- Parameters of C which are arrays of variable length, whose lengths name parameters ahead of them.
+           use_CPP       => False,
+           check_Classes => False);          -- GCC's '-aux-info', by which the check of the arguments asks the compiler of C, ends on one.
       run ("enumeration_libraries",         -- Constant references to enumerations, of modules which include the other libraries of enumerations.
            Imported => "safe");
       run ("sized_integers",                -- The sized integers of Microsoft's compilers ('__int64'), with 'windows.i' and without it.

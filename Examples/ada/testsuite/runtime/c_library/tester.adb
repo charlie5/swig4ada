@@ -3080,6 +3080,9 @@ begin
                                                                      "one of a parameter of its own declaration is of that parameter");
          check (ty_hidden (2, 40) = 42,                              "which hides a variable of the file of its name");
       end;
+
+      check (vl_sized (1, interfaces.C.Strings.null_Ptr) = interfaces.C.long'Size / 8,
+                                                                     "a length which names a parameter where it is not evaluated is of its type");
       interfaces.C.Strings.free (the_Text);
    end what_typeof_gives_of_a_type;
 

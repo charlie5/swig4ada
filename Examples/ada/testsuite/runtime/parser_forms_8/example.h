@@ -203,4 +203,12 @@ inline int        typeof_deref   (int *p, __typeof__ (*p) v)   { return *p + v; 
 inline int        typeof_paren   (int n, __typeof__ ((n)) v)   { return n * v; }
 inline int        decltype_deref (int *p, decltype (*p) v)     { return v = *p + 1; }
 
+
+/* A parameter whose type has a length which names a parameter ahead of it, where it is not evaluated, the one place which C++ allows
+   (2026-12-23): the wrapper declared an object of that type, where the parameter is no name, and did not compile. C++ converts no
+   pointer to an array to one of another length, so the wrapper compiles where the length is the one of the header. */
+
+inline int        vl_sized       (long n, char (*q) [sizeof (n)])                   { return (int) sizeof *q; }
+inline int        vl_declared    (short &r, int (*q) [sizeof (decltype (r)) * 2])   { return r + (int) sizeof *q; }
+
 #endif

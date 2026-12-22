@@ -123,5 +123,15 @@ begin
                                                           "where 'decltype' of one gives a reference");
    end what_typeof_gives;
 
+   lengths_which_name_a_Parameter :
+   declare
+      a_Short : aliased C.short := 3;
+   begin
+      check (vl_sized (1, C.Strings.null_Ptr) = C.long'Size / 8,
+                                                          "a length which names a parameter where it is not evaluated is of its type");
+      check (vl_declared (a_Short'Unchecked_Access, null) = 3 + 2 * 2 * 4,
+                                                          "through 'decltype' of a reference");
+   end lengths_which_name_a_Parameter;
+
    Checks.finish;
 end Tester;

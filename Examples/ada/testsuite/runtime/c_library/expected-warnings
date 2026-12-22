@@ -19,7 +19,7 @@ example.h:2314: Warning 861: Unable to bind the structure which the typedef 'no_
 example.h:2351: Warning 861: Unable to bind the variable 'sized_cells', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
 example.h:2352: Warning 861: Unable to bind the variable 'first_cell', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
 example.h:2353: Warning 861: Unable to bind the variable 'sized_rows', which is 'static' and so has no symbol outside its file, and no value which can be worked out.
-example.h:2688: Warning 862: The bit field 'b' of class 'ma_bits' is aligned by an attribute, so the layout of the class is not followed.
+example.h:2696: Warning 862: The bit field 'b' of class 'ma_bits' is aligned by an attribute, so the layout of the class is not followed.
 example.i:55: Warning 861: Unable to bind the function 'new_Tally', as another declaration is bound by that name.
 example.i:56: Warning 861: Unable to bind the function 'delete_Tally', as another declaration is bound by that name.
 example.i:104: Warning 861: Unable to bind the constant 'LATE_NAME', as its value (a_late_name) is not one which Ada can state.
@@ -64,7 +64,7 @@ example.h:1259: Warning 861: Unable to bind the function 'sum_own', as the type 
 example.h:905: Warning 861: Unable to bind the function 'kw_huge', as its result type 'unsigned __int128' is not known.
 example.h:294: Warning 861: Unable to bind the function 'vault_copy', as its result type 'vault_s' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:164: Warning 861: Unable to bind the function 'sum_list', as the type 'va_list' of its parameter 'list' is not known.
-example.h:2666: Warning 862: The member 'mark' of class 'marked' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+example.h:2674: Warning 862: The member 'mark' of class 'marked' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 example.i:31: Warning 862: The member 'hidden' of class 'Info' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
 example.h:1202: Warning 861: Unable to bind the function 'grid_rows', as its type 'grid_t' is defined constant and has no tag, so the wrapper can declare no object of it which it then gives a value: it is passed by a pointer alone.
 example.h:1216: Warning 861: Unable to bind the function 'step_twice', as its type 'step_t' is defined constant and has no tag, so the wrapper can declare no object of it which it then gives a value: it is passed by a pointer alone.

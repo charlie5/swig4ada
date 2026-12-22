@@ -2654,6 +2654,14 @@ static int          ty_of_member (ty_pair *t, __typeof__ (t->b) v)              
 static int          ty_hidden    (int ty_where, __typeof__ (ty_where) v)                         { return ty_where + v; }
 
 
+/* A parameter whose type has a length which names a parameter ahead of it, where it is not evaluated (2026-12-23): the wrapper
+   declared an object of that type, where the parameter is no name ('char (*arg2)[sizeof (n)]'), and did not compile, with nothing
+   said. (An array of variable length is in the case 'variable_lengths', as GCC's '-aux-info', by which the check of the arguments
+   asks the compiler of a wrapper of C, ends on one.) */
+
+static int          vl_sized     (long n, char (*q) [sizeof (n)])                                 { return (int) sizeof *q; }
+
+
 /* A structure whose layout is not known, as a member of it is of a structure which the tool is shown by its keyword
    alone, and a function which returns it by value: the function gives it in a structure which the wrapper made,
    through a function of the wrapper which calls the one that returns it. (Until 2026-12-22 such a function was left
