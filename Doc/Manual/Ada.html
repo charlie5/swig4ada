@@ -3200,8 +3200,10 @@ A string which is thrown is recorded with its text: a <tt>const char *</tt>, and
 As Ada reads and writes the members of an object directly, the record of a class must
 have exactly the layout which the C++ compiler gives the class.
 The module works that layout out, and the wrapper file then holds a static assertion of
-the size of each class, and of the place of each of its public members, which fails when
-the wrapper file is compiled if the record does not match.
+the size and the alignment of each class, and of the place of each of its public members,
+which fails when the wrapper file is compiled if the record does not match.
+The alignment matters where Ada declares an object: one which is aligned otherwise than C
+has its class may be at a place where C does not expect it.
 </p>
 
 <p>
