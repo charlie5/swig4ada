@@ -3970,6 +3970,19 @@ is
 
 
 
+   function stated_Alignment_of (the_Node : in Node_Pointer) return Natural
+   --
+   --  The alignment, in bytes, which an attribute states of the member which the node declares, as the parser notes it
+   --  ("ada:align"; see 'swig4ada_member_pending' of 'parser.y'), or nought.
+   --
+   is
+      Stated : constant String := Attribute (the_Node, "ada:align");
+   begin
+      return (if Stated = "" then 0 else Natural'Value (Stated));
+   end stated_Alignment_of;
+
+
+
    overriding
    function memberVariableHandler (Self : access Item;
                                    N    : in Node_Pointer) return C.int
@@ -4134,6 +4147,21 @@ is
                warn (Layout,   "The member '" & Attribute (the_Node, "name") & "' of class '" & to_String (Self.current_c_Class.Name)
                              & "' is an atomic structure ('_Atomic'), which C aligns otherwise than the structure, so the layout"
                              & " of the class is not followed.");
+            end if;
+
+            --  An alignment which an attribute states of the member ('int x __attribute__ ((aligned (16)));', 'alignas
+            --  (16) int x;'), which the parser notes on its node: GCC aligns the member to that at least, and its class
+            --  with it, which the layout engine follows ('capped'). That of a bit field is not followed, as GCC places
+            --  such a one by a rule of its own (see 'layout_is_not_Followed' of 'c_Type'). (Until 2026-12-22 a class
+            --  with any such member was not followed, with warning 862.)
+            --
+            new_Variable.stated_Alignment := stated_Alignment_of (the_Node);
+
+            if         new_Variable.stated_Alignment /= 0
+              and then bit_Field /= ""
+            then
+               warn (Layout,   "The bit field '" & Attribute (the_Node, "name") & "' of class '" & to_String (Self.current_c_Class.Name)
+                             & "' is aligned by an attribute, so the layout of the class is not followed.");
             end if;
 
             if Self.in_cpp_Mode
@@ -5309,6 +5337,8 @@ is
       new_Variable.is_Atomic :=          get_Attribute (the_Node, "ada:atomic") /= null     -- As the member handler notes it.
                                 and then SwigType_isPointer (the_swig_Type) = 0
                                 and then new_Variable.my_Type.is_of_a_Class;
+
+      new_Variable.stated_Alignment := stated_Alignment_of (the_Node);     -- As the member handler notes it.
 
       if Self.in_cpp_Mode     -- For the prune step, as the member handler notes it of a member which the core hands on.
       then
@@ -12874,6 +12904,7 @@ is
       the_ada_Variable.cpp_Name          := the_c_Variable.cpp_Name;
       the_ada_Variable.from_Wrapper      := the_c_Variable.from_Wrapper;
       the_ada_Variable.is_Labelled       := the_c_Variable.is_Labelled;
+      the_ada_Variable.stated_Alignment  := the_c_Variable.stated_Alignment;
 
       the_ada_Variable.is_of_no_known_Size :=          c_Type."/=" (the_c_Variable.my_Type, null)
                                               and then the_c_Variable.my_Type.size_is_not_Known;

@@ -580,8 +580,10 @@ void cparse_pragma(String *text) {
        set by the action which follows the brace);
      - after 'struct', 'union' or 'class', with no token between, it is of the class which that keyword opens,
        and is kept until its opening brace ('swig4ada_leading_...', taken by 'swig4ada_open_class');
-     - elsewhere within the braces of a class it is of a member, whose place it changes: the class is noted as
-       one whose layout is not followed ("ada:unfollowed"), and the Ada module has C alone make it;
+     - elsewhere within the braces of a class it is of a member, whose place it changes: an alignment which is a
+       number is noted on the node of the member ("ada:align", 'swig4ada_member_pending'), and for anything else
+       the class is noted as one whose layout is not followed ("ada:unfollowed"), and the Ada module has C alone
+       make it;
      - anywhere else it is of a variable, a function or a typedef, and nothing is noted.
 
    A class is given "ada:packed", "ada:align" (in bytes) and "ada:unfollowed". The Ada module alone reads them.
@@ -879,6 +881,39 @@ static int swig4ada_leading_aligned = 0;
 static int swig4ada_leading_unfollowed = 0;
 static List *swig4ada_open_bodies = 0;
 
+/* swig4ada: an alignment which an attribute states of a member, as a number ('int x __attribute__ ((aligned (16)));',
+   'alignas (16) int x;', '_Alignas (16) int x;'), by which GCC aligns the member to that at least, and its class with
+   it. It is taken as that of a typedef is: one which a comma or the semicolon follows is of the name before it alone,
+   and any other is of each name of the declaration ('swig4ada_member_pending', '_own' and '_all', by the count of the
+   names, 'swig4ada_asm_name'), the greatest where several are stated, and the action of the declaration gives each
+   node its own ("ada:align", in bytes; 'swig4ada_take_member_alignment'). It is of the innermost class which is open
+   at the attribute ('swig4ada_member_class', with the count of the open classes, 'swig4ada_member_depth'), and is
+   taken by a declaration of that class alone. 'swig4ada_member_ended' is 1 once the semicolon of its declaration is
+   read, and one which no action has taken by the token after that is of a member which a class declares with its
+   body ('struct { int a; } x __attribute__ ((aligned (16)));'): the class is then noted as one whose layout is not
+   followed ("ada:unfollowed"), as it is for an alignment of a member which is no number, and for 'packed' of one. One
+   which the body of a function follows says nothing of a layout. (Until 2026-12-22 a class with any of them was not
+   followed, and was made by C alone, with warning 862.) */
+static int swig4ada_member_pending = 0;
+static int swig4ada_member_all = 0;
+static int swig4ada_member_own[SWIG4ADA_TYPEDEF_NAMES];
+static Node *swig4ada_member_class = 0;
+static int swig4ada_member_depth = 0;
+static int swig4ada_member_ended = 0;
+
+static void swig4ada_forget_member_alignment(int is_untaken) {
+  int i;
+  if (is_untaken && swig4ada_member_class)
+    SetFlag(swig4ada_member_class, "ada:unfollowed");
+  swig4ada_member_pending = 0;
+  swig4ada_member_all = 0;
+  for (i = 0; i < SWIG4ADA_TYPEDEF_NAMES; i++)
+    swig4ada_member_own[i] = 0;
+  swig4ada_member_class = 0;
+  swig4ada_member_depth = 0;
+  swig4ada_member_ended = 0;
+}
+
 void cparse_atomic(int of_a_declaration) {
   swig4ada_parm_atomic = 1;
   if (of_a_declaration) {
@@ -904,6 +939,26 @@ void cparse_token_seen(int is_class_key) {
      keyword of a class is of the enumeration. */
   int of_an_enum = is_class_key == 2 || (is_class_key == 1 && swig4ada_after_enum_key);
   int open_classes = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
+  if (swig4ada_member_pending) {
+    /* The token after an attribute of a member: a comma or the semicolon, and it was of the name before it. */
+    if (is_class_key == 4 || is_class_key == 5) {
+      if (swig4ada_asm_name >= SWIG4ADA_TYPEDEF_NAMES)
+	SetFlag(swig4ada_member_class, "ada:unfollowed");
+      else if (swig4ada_member_pending > swig4ada_member_own[swig4ada_asm_name])
+	swig4ada_member_own[swig4ada_asm_name] = swig4ada_member_pending;
+    } else if (swig4ada_member_pending > swig4ada_member_all) {
+      swig4ada_member_all = swig4ada_member_pending;
+    }
+    swig4ada_member_pending = 0;
+  }
+  if (swig4ada_member_class) {
+    if (swig4ada_member_ended || open_classes < swig4ada_member_depth)
+      swig4ada_forget_member_alignment(1);     /* No action took it. */
+    else if (is_class_key == 4 && open_classes == swig4ada_member_depth)
+      swig4ada_member_ended = 1;
+    else if (is_class_key == 7 && open_classes == swig4ada_member_depth)
+      swig4ada_forget_member_alignment(0);     /* Of a function. */
+  }
   if (is_class_key == 4) {
     if (swig4ada_atomic_seen == 1 && open_classes == swig4ada_atomic_depth)
       swig4ada_atomic_seen = 2;     /* See 'cparse_atomic'. */
@@ -1118,7 +1173,19 @@ void cparse_attribute(String *text, int is_alignas) {
       swig4ada_typedef_pending_as = last_aligned < 0 ? Copy(swig4ada_last_aligned_as) : 0;
     }
   } else if (swig4ada_open_bodies && Len(swig4ada_open_bodies)) {
-    SetFlag(Getitem(swig4ada_open_bodies, Len(swig4ada_open_bodies) - 1), "ada:unfollowed");
+    /* Of a member: an alignment which is a number is kept for its declaration (see 'swig4ada_member_pending'). */
+    int depth = Len(swig4ada_open_bodies);
+    Node *the_class = Getitem(swig4ada_open_bodies, depth - 1);
+    if (swig4ada_member_class && (swig4ada_member_class != the_class || swig4ada_member_depth != depth))
+      swig4ada_forget_member_alignment(1);
+    if (packed || unfollowed) {
+      SetFlag(the_class, "ada:unfollowed");
+    } else {
+      swig4ada_member_class = the_class;
+      swig4ada_member_depth = depth;
+      if (aligned > swig4ada_member_pending)
+	swig4ada_member_pending = aligned;
+    }
   }
 }
 
@@ -1155,6 +1222,22 @@ static void swig4ada_take_typedef_alignment(Node *first, String *storage) {
     }
   }
   swig4ada_forget_typedef_alignment();
+}
+
+/* Called by the action of a declaration: each name which it declares takes the alignment which an attribute states of
+   it, where the declaration is of the class whose member the attribute is of (see 'swig4ada_member_pending'). */
+static void swig4ada_take_member_alignment(Node *first) {
+  Node *each;
+  int name = 0;
+  if (!swig4ada_member_class || (swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0) != swig4ada_member_depth)
+    return;
+  for (each = first; each; each = nextSibling(each), name++) {
+    int own = name < SWIG4ADA_TYPEDEF_NAMES ? swig4ada_member_own[name] : 0;
+    int stated = own > swig4ada_member_all ? own : swig4ada_member_all;
+    if (stated)
+      SetInt(each, "ada:align", stated);
+  }
+  swig4ada_forget_member_alignment(0);
 }
 
 /* Called where the node of an enumeration is made: it takes what an attribute said of it, and that a qualifier
@@ -6412,6 +6495,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
               if ($$) promote_abbreviated_template($$);
 	      swig4ada_take_asm_labels($$);     /* swig4ada */
 	      swig4ada_take_typedef_alignment($$, $storage_class);     /* swig4ada */
+	      swig4ada_take_member_alignment($$);     /* swig4ada */
 	      Delete($storage_class);
            }
 	   | storage_class type declarator cpp_const EQUAL error SEMI {

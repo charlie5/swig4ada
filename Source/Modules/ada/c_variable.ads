@@ -52,6 +52,7 @@ is
          link_Symbol      : unbounded_String;     -- The C++ symbol of a variable which is declared in a namespace.
          is_Atomic        : Boolean := False;     -- A member which is declared with '_Atomic': GCC aligns a structure which is so otherwise than the structure.
          length_is_not_Known : Boolean := False;  -- An array of which a dimension is not worked out ('char pad [64 - sizeof (struct head)];'): its bounds are those of no elements.
+         stated_Alignment : Natural := 0;         -- In bytes, what an attribute states of a member ('int x __attribute__ ((aligned (16)));', 'alignas (16) int x;'), or nought.
          is_Labelled      : Boolean := False;     -- Its symbol is the name which '__asm__' gives the linker, taken as it is written.
          cpp_Name         : unbounded_String;     -- The name of a variable as C++ has it, with its namespaces ('second::scale').
          owner_Class      : c_Type.view;          -- The class of a static member variable.

@@ -2332,11 +2332,14 @@ is
       --  structure. And with a member which is an array of which a dimension is not worked out ('char pad [64 -
       --  sizeof (struct head)];'), whose bounds in the model are those of no elements. (Until 2026-12-18 the record
       --  of such a class was left to GNAT, with that member of no elements, and nothing checked it: an object which
-      --  Ada declared was smaller than the class.)
+      --  Ada declared was smaller than the class.) And with a bit field whose alignment an attribute states, which
+      --  GCC places by a rule of its own ('int b : 3 __attribute__ ((aligned (8)));').
       --
       for i in 1 .. Self.my.component_Count
       loop
-         if Self.my.Components (i).length_is_not_Known
+         if        Self.my.Components (i).length_is_not_Known
+           or else (         Self.my.Components (i).stated_Alignment /= 0
+                    and then Self.my.Components (i).bit_Field /= c_Variable.undefined_Bitfield)
          then
             return True;
          end if;

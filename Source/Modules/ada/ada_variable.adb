@@ -27,6 +27,7 @@ is
                     is_Labelled => False,
                     cpp_Name    => <>,
                     is_raw_Storage => False,
+                    stated_Alignment => 0,
                     storage_of     => <>,
                     is_anonymous_Part => False,
 

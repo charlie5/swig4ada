@@ -139,10 +139,29 @@ is
                     the_Record : in ada_Type.composite.a_record.view;
                     Index      : in Positive) return Natural
    --
-   --  The alignment, in bits, which the component at the index has in the class.
+   --  The alignment, in bits, which the component at the index has in the class, where its type has the alignment
+   --  which is given: no more than its packing ('Packing_of'). An attribute may state an alignment of a member ('int x
+   --  __attribute__ ((aligned (16)));', 'alignas (16) int x;'), by which GCC aligns it to that at least, whatever an
+   --  attribute which packs the class says, and to no more than the packing of a pragma ('#pragma pack (push, 1)'),
+   --  as G++ has it (measured on 2026-12-22, in C and in C++ alike: 'struct __attribute__ ((packed)) P { char c; int
+   --  x __attribute__ ((aligned (4))); };' has 'x' at 4, and with '#pragma pack (1)' and 'aligned (8)' in its place
+   --  at 1). An alignment which is stated to be less than that of the type is no part of it, as no attribute of a
+   --  member lowers it but 'packed', which is not followed.
    --
-   is (if Packing_of (the_Record, Index) = 0 then Alignment
-       else                                       Natural'Min (Alignment, Packing_of (the_Record, Index) * 8));
+   is
+      Packing : constant Natural := Packing_of (the_Record, Index);
+      Stated  : constant Natural := the_Record.Components (Index).stated_Alignment * 8;
+      Own     : constant Natural := (if Packing = 0 then Alignment
+                                     else              Natural'Min (Alignment, Packing * 8));
+   begin
+      if Stated = 0
+      then
+         return Own;
+      end if;
+
+      return (if the_Record.Packing = 0 then Natural'Max (Own, Stated)
+              else                           Natural'Min (Natural'Max (Own, Stated),   the_Record.Packing * 8));
+   end capped;
 
 
 
@@ -1112,6 +1131,20 @@ is
          return False;
       end if;
 
+      if         (for some Each in 1 .. the_Record.component_Count => the_Record.Components (Each).stated_Alignment /= 0)
+        and then (is_an_Extension or else is_Dynamic (the_Record))
+      then
+         --  A class with a pointer to a table, a member of which an attribute aligns ('struct V { virtual ~V (); char c;
+         --  alignas (32) int x; };'): its record is a tagged type of convention CPP, which can be given neither the
+         --  size nor the alignment of the class. GNAT places an object of it as its components are aligned, and makes it
+         --  no larger than they reach, where C++ makes the object to the end of the class (found on 2026-12-22: an
+         --  object which Ada declared was at an address which was no multiple of the alignment, and the constructor
+         --  wrote beyond one which Ada allocated). It is not followed.
+         --
+         dlog ("The class of '" & the_Record.declaration_Package.qualified_Name & "' has a pointer to a table, and a member whose alignment an attribute states.");
+         return False;
+      end if;
+
       if         (        the_Record.is_Packed
                   or else (         the_Record.Packing /= 0
                            and then the_Record.Packing * 8 < Standard'Address_Size))
@@ -1580,7 +1613,7 @@ is
       end loop;
 
       return        not size_Known (the_Component.my_Type, of_one_Each, the_Size, the_Alignment)
-            or else the_Alignment > Packing_of (the_Record, Index) * 8;
+            or else capped (the_Alignment, the_Record, Index) < the_Alignment;     -- Which an alignment that is stated may raise.
    end may_be_Displaced;
 
 
@@ -1649,6 +1682,8 @@ is
 
       if        the_Record.layout_is_not_Followed      -- It is no record which GNAT lays out as C does.
         or else the_Record.stated_Alignment /= 0       -- Its alignment, and so its size, are not those which GNAT would give it.
+        or else (for some Each in 1 .. the_Record.component_Count     -- Nor where an attribute states the alignment of a member.
+                 => the_Record.Components (Each).stated_Alignment /= 0)
       then
          return True;
       end if;
