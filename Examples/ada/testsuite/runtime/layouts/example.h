@@ -1952,3 +1952,36 @@ inline int aligned_offset_of (int which)
     default: return (int) offsetof (Aligned_page, page);
   }
 }
+
+
+/* Members which are references, of a class whose layout is not known (2026-12-23): each is reached by a function which returns the
+   pointer to what it refers to, by which that is read and written. (Until then no function reached one, with nothing said.) */
+
+inline int refs_twice (int n)   { return 2 * n; }
+
+struct Refs
+{
+  Locked         held;     /* Which makes its layout one which C++ alone knows. */
+  int           &num;
+  const double  &fixed;
+  int          (&row) [3];
+  Locked        &other;
+  int          (&fun) (int);
+  int          &&moved;
+
+  Refs (int &n, const double &d, int (&r) [3], Locked &o, int &&m)
+    : num (n), fixed (d), row (r), other (o), fun (refs_twice), moved (static_cast<int &&> (m)) {}
+};
+
+inline Refs *refs_made ()
+{
+  static int     n = 3;
+  static double  d = 2.5;
+  static int     r [3] = {4, 5, 6};
+  static Locked  o (8);
+  static int     m = 7;
+  static Refs    refs (n, d, r, o, static_cast<int &&> (m));
+  return &refs;
+}
+
+inline int refs_num ()   { return refs_made ()->num; }

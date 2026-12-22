@@ -56,6 +56,7 @@ with
      layouts.In_parts,
      layouts.In_two_parts,
      layouts.Keeping,
+     layouts.Refs,
      layouts.Nm_taken,
      layouts.Nm_derived,
      layouts.Dial,
@@ -2243,6 +2244,26 @@ begin
       Aligned_virtual .delete (the_Virtual);
       Aligned_extended.delete (the_Extended);
    end Members_which_an_Attribute_aligns;
+
+   reference_Members_of_a_Class_whose_Layout_is_not_known :
+   declare
+      use type swig.pointers.c_int_Pointers.Pointer,
+               interfaces.C.ptrdiff_t;
+
+      the_Refs : constant Refs.Pointer := refs_made;
+   begin
+      check (    Refs.num   (the_Refs).all = 3
+             and Refs.fixed (the_Refs).all = 2.5
+             and Refs.moved (the_Refs).all = 7,                    "a member which is a reference is reached by the pointer to what it refers to");
+      check (    Refs.row (the_Refs).all = 4
+             and swig.pointers.c_int_Pointers.Pointer'(Refs.row (the_Refs) + 2).all = 6,
+                                                                   "one to an array by the pointer to its first element");
+      check (Locked.doubled (Refs.other (the_Refs).all) = 16,      "one to a class by the pointer to the object");
+      check (Refs.fun (the_Refs).all (21) = 42,                    "one to a function by the pointer to the function");
+
+      Refs.num (the_Refs).all := 30;
+      check (refs_num = 30,                                        "and what it refers to is written through the pointer");
+   end reference_Members_of_a_Class_whose_Layout_is_not_known;
 
    finish;
 end Tester;
