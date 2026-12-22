@@ -188,6 +188,7 @@ Checked by `runtime/parser_forms_8`, each of whose names is used as the type whi
 - In C, a type which is still not worked out is written `__typeof__ (...)`, and not `decltype (...)`, which C has not: the wrapper did not compile where one reached it.
 - Warnings 344 and 861 are given less often by this.
 - Checked by `runtime/c_library` (numbers, pointers, an array, a pointer to a function, a structure and an enumeration by the tag and by the typedef of the same name).
+- What is not worked out, and the reference, since 2026-12-23: `parser-and-preprocessor-3.md`, section 30.
 
 ## 27. A file which is included within a class
 
