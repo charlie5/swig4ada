@@ -175,7 +175,8 @@ know are read by the Ada module's build of it.
 <tt>__inline__</tt>, <tt>__restrict</tt>, <tt>__extension__</tt> and <tt>_Noreturn</tt> are
 passed over; <tt>__const</tt>, <tt>__volatile__</tt>, <tt>__signed__</tt>,
 <tt>__typeof__</tt> (of a type or of an expression, which it gives no reference to, as GCC
-has it), <tt>_Thread_local</tt>,
+has it), <tt>__typeof_unqual__</tt> (which takes the qualifiers off its type, as
+<tt>typeof_unqual</tt> of C23 does), <tt>_Thread_local</tt>,
 <tt>_Static_assert</tt> and <tt>_Alignof</tt>
 are the keywords which they stand for; <tt>__asm__ ("label")</tt> and
 <tt>__attribute__ ((...))</tt> are passed over wherever they stand, the attribute being

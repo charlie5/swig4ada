@@ -34,7 +34,7 @@ The scanner gives one token, `DECLTYPE`, for `decltype`, for `__typeof__` and `_
 
 `cscanner.c` notes which word it read (`swig4ada_typeof_written`, declared in `cparse.h`), and the first action of `decltype_alone` keeps that on the text of the brackets (the meta attribute `swig4ada:typeof`), as the expression within may have its own; the second marks one which is a type (`swig4ada:of_a_type`), and the last writes or works out the type by both. A type which is worked out is copied before its reference is taken off, as it may be the type of a node.
 
-Left (`known-faults-2.md`): `typeof_unqual` of C23 keeps the qualifiers, as a `typeof` does (one header of `/usr/include` has it, `<bpf/bpf_core_read.h>`). A `typeof` of a parameter of the same declaration, in C: section 31.
+`typeof_unqual` of C23 kept the qualifiers, as a `typeof` does: section 33. A `typeof` of a parameter of the same declaration, in C: section 31.
 
 - Checked by `runtime/c_library` (`__typeof__ (*p)`, `__typeof__ ((n))` and `__typeof (t [0])` of variables, each passed by value) and `runtime/parser_forms_8` (in C++: a function which takes a pointer to a pointer of `__typeof__` of a type in a header which the tool does not read, a `__typeof__` of a dereference and of a name in brackets, which are passed by value, and a `decltype` of a dereference, which is a reference still).
 
@@ -63,3 +63,15 @@ The wrapper declares an object of the type of each parameter (`int (*arg2)[n]`),
 GCC's `-aux-info` ends on a declaration with an array of variable length after the first dimension (an internal compiler error, in GCC 14, 15 and 16), and `./check_arguments` asks the compiler of a wrapper of C by it, so the arrays are a run-time case of their own, `variable_lengths`, which is run without the check of its arguments (`check_Classes => False`), and the lengths which are constants are in `c_library` and `parser_forms_8`.
 
 Left (`known-faults-2.md`): an array of variable length among the parameters of a pointer to a function which is a parameter (`int (*cb) (int n, int (*rows) [n])`).
+
+## 33. `typeof_unqual` takes the qualifiers off
+
+`typeof_unqual` of C23 was read as a `typeof` (section 30), and kept the qualifiers of its type (`typeof_unqual (const int)` was a `const int` to the tool, an `int` to C), and the spellings of GCC for every standard of C, `__typeof_unqual__` and `__typeof_unqual` (GCC 14), were no words to the scanner, so a header which had one ended at a syntax error (found on 2026-12-23, beside section 30). G++ has neither, and C++ no `typeof_unqual`: the three are words of C alone.
+
+What GCC gives (held against `_Generic` with GCC 16): the type less its outermost qualifiers, `const`, `volatile`, `restrict` and `_Atomic`, of a type or of an expression alike; of an array, less those of its element (`typeof_unqual (const int [3])` is `int [3]`), as C qualifies an array and its element alike; and of a typedef which has them, the type which it names, less them (`typedef int *const ipc_t;` gives `int *`). What a pointer points to keeps its own (`const char *const` gives `const char *`).
+
+`swig4ada_typeof_written` of `cscanner.c` is 2 for the three spellings, and `decltype_alone` keeps `unqual` on the text of the brackets (`swig4ada:typeof`). The type which it gives, worked out or written, loses its outer qualifiers (`swig4ada_unqualified` of `parser.y`), after the reference of section 30; where what is left is a name under arrays alone, the name is reduced by the parser's tables (`Swig_symbol_typedef_reduce`, as the type system's are filled after the parse) and that is taken only where it has qualifiers itself, so that any other type keeps its typedefs as it is written. A `typeof_unqual` which is not worked out is written `__typeof_unqual__ (...)`, which GCC takes in each standard.
+
+The binding follows C: a variable of `typeof_unqual (cint_t)` is an `interfaces.c.int`, where it was a `cint_t`, a parameter of a constant typedef of a pointer (`typeof_unqual (ipc_t)`) is `swig.pointers.int_Pointer`, where it was the `Item` of the package of `ipc_t`, and a pointer to a typedef of an array of constants (`typeof_unqual (row_t) *`) is `swig.pointers.double_Pointer`, where it was `row_t_Pointer`; the wrapper casts such an argument to the type of the function's parameter, where it cast it to one of constants.
+
+- Checked by `runtime/c_library` (`__typeof_unqual__ (const int)`, and of a constant typedef of a pointer and of an array of constants, which the tester passes as a plain pointer). The spelling of C23 is no word to GCC in the `gnu17` of the cases of C, and goes the same way.
