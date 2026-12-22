@@ -18,7 +18,7 @@ Each is laid out otherwise than C has it, which the checks of layout of the wrap
 - **A function which takes an alias, within a scope, that is itself a reference, an array or a constant of a type which is not shown** (`namespace a { using R = inner::J &;  bool f (R); }`, `typedef inner::J row [3];`), has a local of the wrapper which is named by what the alias stands for (`inner::J *arg1`), as the core takes the alias apart to declare it. The name may be of the scope of the alias, so the wrapper does not compile, in every language. One which is private is written so too, and so is a member of a template's argument which such an alias gives (`typename T::V` of `G<a::J>`). An alias of the type itself, or of a pointer to it, is written by its name (`types-and-templates-4.md`).
 
 
-- **A variadic member function which is not static is called by its name** (`arg1->C::f (arg2, arg3)`): a declaration of its name which a using declaration brings in from a base, and which takes a pointer, is called in its place, or the wrapper does not compile, as with a function of no class until 2026-12-22 (`wrapper-and-library-3.md`).
+- **A variadic member function which is virtual, or has a reference qualifier, is called by its name** (`arg1->::C::f (arg2, arg3)`): a declaration of its name which a using declaration brings in from a base, and which takes a pointer, is called in its place, or the wrapper does not compile. Any other is called through a pointer to a member of its own type since 2026-12-23 (`wrapper-and-library-4.md`); through the pointer a virtual one which the Ada module calls by its class would dispatch to the override of Ada, which calls it.
 
 ## 2. Specs which do not compile
 
