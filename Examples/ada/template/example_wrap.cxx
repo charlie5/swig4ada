@@ -765,8 +765,10 @@ extern "C" void ada_destruct_vector__double__ (vector< double > * self)
 
 #if defined (__cplusplus)
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    alignof (Type)
 #else
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  _Static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    _Alignof (Type)
 #endif
 
 #if defined (__GNUC__)
@@ -782,8 +784,10 @@ extern "C" void ada_destruct_vector__double__ (vector< double > * self)
 
 typedef vector< int > swig_ada_layout_1;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_1) == 16, "swig4ada: the Ada record of 'vector< int >' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_1) == 8, "swig4ada: the Ada record of 'vector< int >' has not the alignment of its class.")
 typedef vector< double > swig_ada_layout_2;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_2) == 16, "swig4ada: the Ada record of 'vector< double >' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_2) == 8, "swig4ada: the Ada record of 'vector< double >' has not the alignment of its class.")
 
 #if defined (__GNUC__) && defined (__cplusplus)
 #  pragma GCC diagnostic pop

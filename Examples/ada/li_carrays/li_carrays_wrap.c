@@ -931,8 +931,10 @@ extern "C" {
 
 #if defined (__cplusplus)
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    alignof (Type)
 #else
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  _Static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    _Alignof (Type)
 #endif
 
 #if defined (__GNUC__)
@@ -948,10 +950,12 @@ extern "C" {
 
 typedef XY swig_ada_layout_1;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_1) == 8, "swig4ada: the Ada record of 'XY' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_1) == 4, "swig4ada: the Ada record of 'XY' has not the alignment of its class.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_1, x) == 0, "swig4ada: the member 'x' of the Ada record of 'XY' is not where its class has it.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_1, y) == 4, "swig4ada: the member 'y' of the Ada record of 'XY' is not where its class has it.")
 typedef AB swig_ada_layout_2;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_2) == 8, "swig4ada: the Ada record of 'AB' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_2) == 4, "swig4ada: the Ada record of 'AB' has not the alignment of its class.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_2, a) == 0, "swig4ada: the member 'a' of the Ada record of 'AB' is not where its class has it.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_2, b) == 4, "swig4ada: the member 'b' of the Ada record of 'AB' is not where its class has it.")
 

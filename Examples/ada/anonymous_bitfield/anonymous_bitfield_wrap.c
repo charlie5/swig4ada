@@ -426,8 +426,10 @@ extern "C" {
 
 #if defined (__cplusplus)
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    alignof (Type)
 #else
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  _Static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    _Alignof (Type)
 #endif
 
 #if defined (__GNUC__)
@@ -443,6 +445,7 @@ extern "C" {
 
 typedef struct Foo swig_ada_layout_1;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_1) == 12, "swig4ada: the Ada record of 'struct Foo' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_1) == 4, "swig4ada: the Ada record of 'struct Foo' has not the alignment of its class.")
 
 #if defined (__GNUC__) && defined (__cplusplus)
 #  pragma GCC diagnostic pop

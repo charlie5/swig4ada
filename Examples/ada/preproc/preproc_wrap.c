@@ -528,8 +528,10 @@ extern "C" {
 
 #if defined (__cplusplus)
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    alignof (Type)
 #else
 #  define SWIG_ADA_LAYOUT_CHECK(Condition, Message)  _Static_assert (Condition, Message);
+#  define SWIG_ADA_ALIGN_OF(Type)                    _Alignof (Type)
 #endif
 
 #if defined (__GNUC__)
@@ -545,9 +547,11 @@ extern "C" {
 
 typedef EmbeddedDefines swig_ada_layout_1;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_1) == 4, "swig4ada: the Ada record of 'EmbeddedDefines' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_1) == 4, "swig4ada: the Ada record of 'EmbeddedDefines' has not the alignment of its class.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_1, dummy) == 0, "swig4ada: the member 'dummy' of the Ada record of 'EmbeddedDefines' is not where its class has it.")
 typedef struct TypeNameTraits swig_ada_layout_2;
 SWIG_ADA_LAYOUT_CHECK (sizeof (swig_ada_layout_2) == 4, "swig4ada: the Ada record of 'struct TypeNameTraits' has not the size of its class.")
+SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_ALIGN_OF (swig_ada_layout_2) == 4, "swig4ada: the Ada record of 'struct TypeNameTraits' has not the alignment of its class.")
 SWIG_ADA_LAYOUT_CHECK (SWIG_ADA_OFFSET_OF (swig_ada_layout_2, val) == 0, "swig4ada: the member 'val' of the Ada record of 'struct TypeNameTraits' is not where its class has it.")
 
 #if defined (__GNUC__) && defined (__cplusplus)
