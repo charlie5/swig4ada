@@ -28,7 +28,7 @@
 #  is worked out otherwise than the compiler has it, or is refused.
 #
 
-import os, random, shutil, subprocess, sys
+import os, random, re, shutil, subprocess, sys
 
 sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
 
@@ -171,12 +171,162 @@ for Seed in range (1, Seeds + 1):
                              "true" if Value == "1" else "false",
                              "true" if Ours.split () [2] == "1" else "false"))
 
+#  The operators by which a header asks the compiler what it has ('__has_include', '__has_attribute', ...; 2026-12-23):
+#  the preprocessor answers them from a table which GCC was asked ('Source/Preprocessor/compiler_queries.h'), or by
+#  seeking a file. Each name of the table is asked with each operator, in each standard which the tool takes, and so
+#  are names which the table has not, the spelling '__x__', the scope '__gnu__', a scope of another compiler and a
+#  macro which stands for the name, or for the operator. The compiler gives the value of each in the text, where it works them out too, and
+#  the tool is asked in a conditional whether it has that value. The tool is given '-compiler-macros', as it has GCC's
+#  own operators where '__GNUC__' is defined alone. A name which the compiler has for a macro is not asked of. Files
+#  are sought in folders of the check's own, by '__has_include' and, within a file which is included, by
+#  '__has_include_next'; and whether each operator is defined is asked by '#ifdef' and 'defined', and once a header
+#  has defined or undefined one itself.
+
+Table     = os.path.join (Root, "Source", "Preprocessor", "compiler_queries.h")
+Forms     = ["__has_attribute(%s)", "__has_attribute(gnu::%s)", "__has_cpp_attribute(%s)", "__has_cpp_attribute(gnu::%s)",
+             "__has_c_attribute(%s)", "__has_c_attribute(gnu::%s)", "__has_builtin(%s)", "__has_feature(%s)", "__has_extension(%s)"]
+Operators = ["__has_include", "__has_include_next", "__has_attribute", "__has_cpp_attribute", "__has_c_attribute",
+             "__has_builtin", "__has_feature", "__has_extension"]
+Modes     = [("c", "c90"), ("c", "c99"), ("c", "c11"), ("c", "c17"), ("c", "c23"),
+             ("c++", "c++98"), ("c++", "c++11"), ("c++", "c++14"), ("c++", "c++17"), ("c++", "c++20"), ("c++", "c++23")]
+Macros    = "#define SWIG4ADA_AN_ATTRIBUTE packed\n#define SWIG4ADA_A_BUILTIN __builtin_expect\n#define SWIG4ADA_A_FILE <a.h>\n" \
+          + "#define SWIG4ADA_HAS_INCLUDE __has_include\n#define SWIG4ADA_HAS_ATTRIBUTE __has_attribute\n" \
+          + "#define SWIG4ADA_HAS_CPP_ATTRIBUTE __has_cpp_attribute\n"
+
+Folder = os.path.join (Build, "queries")
+
+for Each in ("inc1/sub", "inc1/folder.h", "inc2"):
+    os.makedirs (os.path.join (Folder, Each))
+
+for Each in ("inc1/a.h", "inc1/only1.h", "inc1/sub/b.h", "inc2/b2.h", "inc2/same.h"):
+    with open (os.path.join (Folder, Each), "w") as the_File:
+        the_File.write ("/* A file which is sought. */\n")
+
+Of_files = ["__has_include(<a.h>)", '__has_include("a.h")', "__has_include(<absent.h>)", '__has_include("absent.h")',
+            "__has_include(<folder.h>)", "__has_include(<sub/b.h>)", '__has_include("sub/b.h")', "__has_include(SWIG4ADA_A_FILE)",
+            "__has_include(<b2.h>)", "__has_include(<same.h>)"]
+#  A macro which stands for an operator, whose brackets follow it (googletest's 'GTEST_INTERNAL_HAS_INCLUDE').
+#
+Aliased   = ["SWIG4ADA_HAS_INCLUDE(<a.h>)", "SWIG4ADA_HAS_INCLUDE(<absent.h>)", "SWIG4ADA_HAS_INCLUDE (\"sub/b.h\") + 1 == 2",
+             "SWIG4ADA_HAS_ATTRIBUTE(packed) + SWIG4ADA_HAS_ATTRIBUTE(no_such_one)", "SWIG4ADA_HAS_CPP_ATTRIBUTE (nodiscard)",
+             "defined (__cplusplus) && __cplusplus >= 202002L || \\\n    SWIG4ADA_HAS_INCLUDE(<a.h>)"]
+Next      = ["__has_include_next(<same.h>)", "__has_include_next(<b2.h>)", "__has_include_next(<a.h>)", "__has_include_next(<only1.h>)",
+             "__has_include_next(<absent.h>)"]
+
+def held (Conditions, Mark):
+    return "".join ("#if %s\n%s %d 1\n#else\n%s %d 0\n#endif\n" % (Each, Mark, Index, Mark, Index) for Index, Each in enumerate (Conditions))
+
+with open (os.path.join (Folder, "inc1", "same.h"), "w") as the_File:
+    the_File.write (held (Next, "QUERY_NEXT"))
+
+#  A header which defines an operator for a compiler which has it not: where it asks first, the operator stays; where
+#  it does not, its macro is taken, and '#undef' takes the operator away, as GCC has it. After the queries, which it
+#  would change.
+#
+Redefined = "#ifndef __has_builtin\n#define __has_builtin(x) 0\n#endif\n" + held (["__has_builtin(__builtin_expect)"], "QUERY_GUARDED") \
+          + "#define __has_attribute(x) 0\n" + held (["__has_attribute(packed)"], "QUERY_REDEFINED") \
+          + "#undef __has_attribute\n#undef __has_cpp_attribute\n" \
+          + held (["defined (__has_attribute)", "defined __has_cpp_attribute", "defined (__has_include)"], "QUERY_UNDEFINED")
+
+the_Names = sorted (set (re.findall (r'^  \{"([^"]+)", SWIG4ADA_', open (Table).read (), re.M)))
+
+
+def check_the_Queries (Language, Standard):
+    "The queries which the tool answers otherwise than the compiler, in the language and the standard."
+    Options = ["-x", Language, "-std=" + Standard]
+    Defined = {Line.split () [1].split ("(") [0] for Line in subprocess.run (["gcc", "-dM", "-E"] + Options + ["/dev/null"],
+                                                                           capture_output = True, text = True).stdout.splitlines ()}
+    Queries = []
+
+    for Index, Name in enumerate (Name for Name in the_Names if Name not in Defined):
+        Queries += [Form % Name for Form in Forms]
+
+        if Index % 5 == 0:
+            Queries += [Form % ("__" + Name + "__") for Form in Forms if "builtin" not in Form]
+            Queries += ["__has_attribute(__gnu__::%s)" % Name, "__has_cpp_attribute(__gnu__::__%s__)" % Name,
+                        "__has_cpp_attribute(clang::%s)" % Name, "__has_attribute(%s_swig4ada)" % Name, "__has_builtin(%s_swig4ada)" % Name]
+
+    Queries += [Form % "SWIG4ADA_AN_ATTRIBUTE" for Form in Forms] + ["__has_builtin(SWIG4ADA_A_BUILTIN)"]
+
+    Mode   = "%s_%s" % (Language.replace ("+", "x"), Standard)
+    Given  = os.path.join (Folder, Mode + ".h")
+    Asked  = os.path.join (Folder, Mode + ".i")
+
+    with open (Given, "w") as the_File:
+        the_File.write (Macros + "".join ('"%d" %s\n' % (Index, Each) for Index, Each in enumerate (Queries)))
+
+    Values = {}
+
+    for Line in subprocess.run (["gcc", "-E", "-P", "-w"] + Options + [Given], capture_output = True, text = True).stdout.splitlines ():
+        Parts = Line.split ()
+
+        if len (Parts) == 2 and Parts [0].startswith ('"') and Parts [1].rstrip ("L").isdigit ():
+            Values [int (Parts [0].strip ('"'))] = int (Parts [1].rstrip ("L"))
+
+    Wrong = ["%s gave the compiler no value: %s" % (Mode, Queries [Index]) for Index in range (len (Queries)) if Index not in Values]
+
+    #  The files, and whether each operator is defined, are asked of both in conditionals.
+    #
+    Defines = held (["defined (%s)" % Each for Each in Operators], "QUERY_DEFINED") \
+            + "".join ("#ifdef %s\nQUERY_IFDEF %d 1\n#else\nQUERY_IFDEF %d 0\n#endif\n" % (Each, Index, Index) for Index, Each in enumerate (Operators))
+    Common  = Macros + Defines + held (Of_files, "QUERY_FILE") + held (Aliased, "QUERY_ALIAS") + "#include <same.h>\n"
+
+    with open (os.path.join (Folder, Mode + "_files.h"), "w") as the_File:
+        the_File.write (Common + Redefined)
+
+    with open (Asked, "w") as the_File:
+        the_File.write ("%module queries\n" + Common
+                        + "".join ("#if (%s) == %d\nQUERY_SAME %d\n#else\nQUERY_DIFFERS %d\n#endif\n" % (Queries [Index], Value, Index, Index)
+                                   for Index, Value in sorted (Values.items ()))
+                        + Redefined)
+
+    Paths    = ["-I" + os.path.join (Folder, "inc1"), "-I" + os.path.join (Folder, "inc2")]
+    Theirs   = [Line for Line in subprocess.run (["gcc", "-E", "-P", "-w"] + Options + Paths + [os.path.join (Folder, Mode + "_files.h")],
+                                                 capture_output = True, text = True).stdout.splitlines () if Line.startswith ("QUERY_")]
+    Command  = [Tool, "-ada", "-std=" + Standard, "-compiler-macros", "-includeall", "-E"] + (["-c++"] if Language == "c++" else []) + Paths + [Asked]
+    Done     = subprocess.run (Command, capture_output = True, text = True, env = Environment, cwd = Folder)
+    Ours     = [Line for Line in Done.stdout.splitlines () if Line.startswith ("QUERY_")]
+    Answered = [Line for Line in Ours if Line.startswith (("QUERY_SAME", "QUERY_DIFFERS"))]
+
+    for Line in Answered:
+        if Line.startswith ("QUERY_DIFFERS"):
+            Index = int (Line.split () [1])
+            Wrong.append ("%s: %s is %d to the compiler, and otherwise to the tool." % (Mode, Queries [Index], Values [Index]))
+
+    if len (Answered) != len (Values):
+        Wrong.append ("%s: the tool answered %d queries of %d: %s" % (Mode, len (Answered), len (Values), Done.stderr [:500]))
+
+    Ours = [Line for Line in Ours if not Line.startswith (("QUERY_SAME", "QUERY_DIFFERS"))]
+
+    if Ours != Theirs:
+        Wrong += ["%s: '%s' to the compiler, '%s' to the tool." % (Mode, Mine, Yours) for Mine, Yours in zip (Theirs, Ours) if Mine != Yours]
+        Wrong += ["%s: %d answers of files and definitions to the compiler, %d to the tool." % (Mode, len (Theirs), len (Ours))] if len (Theirs) != len (Ours) else []
+
+    return len (Values) + len (Theirs), Wrong
+
+
+Asked_of = 0
+Queries_wrong = []
+
+import concurrent.futures
+
+with concurrent.futures.ThreadPoolExecutor (len (Modes)) as Pool:
+    for Count, Wrong_of_the_Mode in Pool.map (lambda Mode: check_the_Queries (*Mode), Modes):
+        Asked_of      += Count
+        Queries_wrong += Wrong_of_the_Mode
+
 with open (os.path.join (Build, "report.txt"), "w") as the_Report:
     the_Report.write ("Conditionals which were worked out: %d\n" % Total)
     the_Report.write ("Refused by the tool:                %d\n" % Refused)
     the_Report.write ("Otherwise than the compiler has it: %d\n" % len (Wrong))
 
     for Each in Wrong:
+        the_Report.write ("   " + Each + "\n")
+
+    the_Report.write ("Queries of what the compiler has:   %d\n" % Asked_of)
+    the_Report.write ("Answered otherwise than it does:    %d\n" % len (Queries_wrong))
+
+    for Each in Queries_wrong:
         the_Report.write ("   " + Each + "\n")
 
 print ("Conditionals which were worked out: %d" % Total)
@@ -186,4 +336,10 @@ print ("Otherwise than the compiler has it: %d" % len (Wrong))
 for Each in Wrong [:20]:
     print ("   " + Each)
 
-sys.exit (1 if Wrong or Refused else 0)
+print ("Queries of what the compiler has:   %d" % Asked_of)
+print ("Answered otherwise than it does:    %d" % len (Queries_wrong))
+
+for Each in Queries_wrong [:20]:
+    print ("   " + Each)
+
+sys.exit (1 if Wrong or Refused or Queries_wrong else 0)
