@@ -3079,6 +3079,15 @@ begin
                 and ty_of_member (the_Pair'unchecked_Access, 39) = 42,
                                                                      "one of a parameter of its own declaration is of that parameter");
          check (ty_hidden (2, 40) = 42,                              "which hides a variable of the file of its name");
+         check (tu_sum (2, a_Number'unchecked_Access) = 42,          "'typeof_unqual' of a typedef of a constant pointer is a pointer");
+      end;
+
+      declare
+         type Row is array (0 .. 2) of aliased interfaces.C.double with Convention => C;
+
+         the_Row : aliased Row := [40.0, 1.0, 2.0];
+      begin
+         check (tu_first (the_Row (0)'unchecked_Access) = 42.0,      "and of a typedef of an array of constants is an array of numbers");
       end;
 
       check (vl_sized (1, interfaces.C.Strings.null_Ptr) = interfaces.C.long'Size / 8,

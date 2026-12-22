@@ -2654,6 +2654,17 @@ static int          ty_of_member (ty_pair *t, __typeof__ (t->b) v)              
 static int          ty_hidden    (int ty_where, __typeof__ (ty_where) v)                         { return ty_where + v; }
 
 
+/* 'typeof_unqual' gives its type less its qualifiers, and those of the element of an array (2026-12-23): it was read as a 'typeof',
+   which keeps them, and the spellings of GNU C, '__typeof_unqual__' and '__typeof_unqual', were a syntax error. A typedef which has
+   them is the type which it names, less them. */
+
+typedef int *const       tu_fixed_pointer;
+typedef const double     tu_fixed_row [3];
+
+static int          tu_sum       (__typeof_unqual__ (const int) n, __typeof_unqual (tu_fixed_pointer) p)   { return n + *p; }
+static double       tu_first     (__typeof_unqual__ (tu_fixed_row) *r)                                    { return (*r) [0] + (*r) [2]; }
+
+
 /* A parameter whose type has a length which names a parameter ahead of it, where it is not evaluated (2026-12-23): the wrapper
    declared an object of that type, where the parameter is no name ('char (*arg2)[sizeof (n)]'), and did not compile, with nothing
    said. (An array of variable length is in the case 'variable_lengths', as GCC's '-aux-info', by which the check of the arguments
