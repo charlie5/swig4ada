@@ -34,6 +34,19 @@ The scanner gives one token, `DECLTYPE`, for `decltype`, for `__typeof__` and `_
 
 `cscanner.c` notes which word it read (`swig4ada_typeof_written`, declared in `cparse.h`), and the first action of `decltype_alone` keeps that on the text of the brackets (the meta attribute `swig4ada:typeof`), as the expression within may have its own; the second marks one which is a type (`swig4ada:of_a_type`), and the last writes or works out the type by both. A type which is worked out is copied before its reference is taken off, as it may be the type of a node.
 
-Left (`known-faults-2.md`): `typeof_unqual` of C23 keeps the qualifiers, as a `typeof` does (one header of `/usr/include` has it, `<bpf/bpf_core_read.h>`); and in C a `typeof` of a parameter of the same declaration is not worked out (`int f (int *p, __typeof__ (*p) v)`, which C++ works out), and the function is left out with warning 861.
+Left (`known-faults-2.md`): `typeof_unqual` of C23 keeps the qualifiers, as a `typeof` does (one header of `/usr/include` has it, `<bpf/bpf_core_read.h>`). A `typeof` of a parameter of the same declaration, in C: section 31.
 
 - Checked by `runtime/c_library` (`__typeof__ (*p)`, `__typeof__ ((n))` and `__typeof (t [0])` of variables, each passed by value) and `runtime/parser_forms_8` (in C++: a function which takes a pointer to a pointer of `__typeof__` of a type in a header which the tool does not read, a `__typeof__` of a dereference and of a name in brackets, which are passed by value, and a `decltype` of a dereference, which is a reference still).
+
+## 31. A `typeof` of a parameter, in C
+
+The parser notes the parameters of a declaration as it reads them (`swig4ada_note_a_parameter`; `parser-and-preprocessor-2.md`, the `decltype` of a parameter), and a name of an operand is sought among them first, until the scanner ends the declaration at a `;` or a brace. It noted those of C++ alone, so in C (2026-12-23):
+
+- **A `typeof` of a parameter was not worked out** (`int f (int *p, __typeof__ (*p) v)`, `__typeof__ ((n))`, `__typeof__ (t->b)`), and the function was left out, with warnings 344 and 861.
+- **A parameter which hides a variable of the file was taken for that variable**: `int f (int where, __typeof__ (where) v)`, where the file has `int *where`, gave `v` the type of the variable, a pointer, with nothing said.
+
+C scopes a parameter as C++ does, from its declarator to the end of its list, so the parameters of C are noted too. What else asks the list is asked within a declaration alone, as the parser reads it: whether a name in brackets is a type (a parameter of the name of a type hides it), and the type of an operand of `decltype`, `auto` and `sizeof`. The `sizeof` of a length is worked out by the module, once the declaration is read and the list forgotten, so an array of variable length is as it was.
+
+Left: the type of an arithmetic expression (`__typeof__ (s + 1L)`) is not worked out, in C or C++, and its function is left out with 861; and a parameter whose type names an earlier parameter (`int (*rows) [n]`) is a fault of the wrapper (`known-faults-2.md`).
+
+- Checked by `runtime/c_library` (`__typeof__` of a dereference, of a name in brackets and of a member of a parameter, and of a parameter which hides a variable of the file).
