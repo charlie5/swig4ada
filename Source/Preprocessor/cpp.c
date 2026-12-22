@@ -878,11 +878,18 @@ int Preprocessor_superseded(const_String_or_char_ptr name, const_String_or_char_
  *
  * Undefines a macro.
  * ----------------------------------------------------------------------------- */
+static Hash *undone_operators = 0;	/* swig4ada: the operators which ask the compiler what it has, and which '#undef' took away */
+
 void Preprocessor_undef(const_String_or_char_ptr str) {
   Hash *symbols;
   assert(cpp);
   symbols = Getattr(cpp, kpp_symbols);
   Delattr(symbols, str);
+  if (strncmp(Char(str), "__has_", 6) == 0) {	/* swig4ada: as GCC takes one away (query_operator()) */
+    if (!undone_operators)
+      undone_operators = NewHash();
+    SetFlag(undone_operators, Char(str));	/* Of its own key: a String which is given is kept as the key itself. */
+  }
 }
 
 /* -----------------------------------------------------------------------------
@@ -1111,6 +1118,174 @@ static String *get_filename(String *str, int *sysfile) {
   Swig_filename_correct(fn);
   Seek(fn, 0, SEEK_SET);
   return fn;
+}
+
+/* swig4ada: the operators by which a header asks the compiler what it has (2026-12-23; parser-and-preprocessor-3.md,
+   section 29): '__has_include (<x.h>)', '__has_include_next', '__has_cpp_attribute (nodiscard)' and '__has_c_attribute',
+   which the standards have, and GCC's own, '__has_attribute', '__has_builtin', '__has_feature' and '__has_extension'.
+   Upstream knows none of them: '#ifdef __has_include' is false to it, and a conditional which uses one is refused (202),
+   so a header took the branch of a compiler which has not the operator, where the compiler of the wrapper took the other.
+   Each is worked out within a conditional, where 'defined' is, and is defined there, to '#ifdef' and 'defined': those of
+   the standards always, as GCC has each in every standard of C and C++, and GCC's own where '__GNUC__' is defined
+   ('-compiler-macros'), as a header is read as one of GCC only where that is asked for. A macro of the name of one is
+   taken in its place, and '#undef' takes one away, as GCC does.
+
+   A file is sought as '#include' and '#include_next' seek it (Swig_include_found()). What else is asked is answered as
+   GCC answers it, from a table which GCC was asked (compiler_queries.h, made by make_compiler_queries.py), by the language
+   and the standard which '__cplusplus' and '__STDC_VERSION__' give; a name which the table has not is 0. A macro in what
+   an operator is given is expanded, as GCC does; the spelling '__x__' of an attribute or of a feature is 'x', and the
+   scope '__gnu__' is 'gnu'. What is not of the form which the operator takes is 0, with warning 202, where GCC has an
+   error. '__has_embed' is not known, as '#embed' is not read. */
+
+typedef enum {
+  SWIG4ADA_ATTRIBUTE, SWIG4ADA_ATTRIBUTE_GNU, SWIG4ADA_CPP_ATTRIBUTE, SWIG4ADA_CPP_ATTRIBUTE_GNU, SWIG4ADA_C_ATTRIBUTE,
+  SWIG4ADA_C_ATTRIBUTE_GNU, SWIG4ADA_BUILTIN, SWIG4ADA_FEATURE, SWIG4ADA_EXTENSION, SWIG4ADA_INCLUDE, SWIG4ADA_INCLUDE_NEXT
+} swig4ada_query_kind;     /* Each kind of attribute is followed by that of the scope 'gnu'. */
+
+typedef struct {
+  const char *name;
+  swig4ada_query_kind kind;
+  long c_since;     /* The least '__STDC_VERSION__' from which C gives the answer: 0 for every standard, -1 for none. */
+  long c_value;
+  long cpp_since;   /* Likewise of '__cplusplus'. */
+  long cpp_value;
+} swig4ada_query;
+
+#include "compiler_queries.h"
+
+static const struct {
+  const char *name;
+  swig4ada_query_kind kind;
+  int of_gcc;     /* Of GCC alone, where the others are of the standards. */
+} swig4ada_query_operators[] = {
+  {"__has_include", SWIG4ADA_INCLUDE, 0},
+  {"__has_include_next", SWIG4ADA_INCLUDE_NEXT, 0},
+  {"__has_cpp_attribute", SWIG4ADA_CPP_ATTRIBUTE, 0},
+  {"__has_c_attribute", SWIG4ADA_C_ATTRIBUTE, 0},
+  {"__has_attribute", SWIG4ADA_ATTRIBUTE, 1},
+  {"__has_builtin", SWIG4ADA_BUILTIN, 1},
+  {"__has_feature", SWIG4ADA_FEATURE, 1},
+  {"__has_extension", SWIG4ADA_EXTENSION, 1}
+};
+
+extern int Swig_include_found(const_String_or_char_ptr name, int sysfile, const_String_or_char_ptr current);
+
+/* The index of the operator which the name is, where there is that operator here; -1 for any other name. */
+static int query_operator(const_String_or_char_ptr name) {
+  size_t i;
+  if (undone_operators && GetFlag(undone_operators, name))
+    return -1;
+  for (i = 0; i < sizeof(swig4ada_query_operators) / sizeof(swig4ada_query_operators[0]); i++) {
+    if (strcmp(Char(name), swig4ada_query_operators[i].name) == 0)
+      return !swig4ada_query_operators[i].of_gcc || Getattr(Getattr(cpp, kpp_symbols), "__GNUC__") ? (int)i : -1;
+  }
+  return -1;
+}
+
+static long number_of_the_macro(const char *name) {
+  Hash *macro = Getattr(Getattr(cpp, kpp_symbols), name);
+  String *value = macro ? Getattr(macro, kpp_value) : 0;
+  return value ? strtol(Char(value), 0, 10) : 0;
+}
+
+static int compare_query_names(const void *name, const void *entry) {
+  return strcmp((const char *)name, ((const swig4ada_query *)entry)->name);
+}
+
+/* What the table has GCC answer of the name, in the language and the standard of the text. */
+static long answer_of_the_table(swig4ada_query_kind kind, const char *name) {
+  size_t count = sizeof(swig4ada_queries) / sizeof(swig4ada_queries[0]);
+  int in_cpp = Getattr(Getattr(cpp, kpp_symbols), "__cplusplus") != 0;
+  long version = number_of_the_macro(in_cpp ? "__cplusplus" : "__STDC_VERSION__");
+  const swig4ada_query *each = (const swig4ada_query *)bsearch(name, swig4ada_queries, count, sizeof(swig4ada_queries[0]), compare_query_names);
+  if (!each)
+    return 0;
+  while (each > swig4ada_queries && strcmp(each[-1].name, name) == 0)
+    each--;
+  for (; each < swig4ada_queries + count && strcmp(each->name, name) == 0; each++) {
+    if (each->kind == kind) {
+      long since = in_cpp ? each->cpp_since : each->c_since;
+      return since >= 0 && version >= since ? (in_cpp ? each->cpp_value : each->c_value) : 0;
+    }
+  }
+  return 0;
+}
+
+/* Reads an identifier into the string, passing over the blanks and the marks of an expansion (characters below a blank)
+   around it; 0 where there is none. */
+static int read_an_identifier(const char **text, String *into) {
+  while (**text && (unsigned char)**text <= ' ')
+    (*text)++;
+  if (!(isalpha((unsigned char)**text) || **text == '_'))
+    return 0;
+  while (isalnum((unsigned char)**text) || **text == '_')
+    Putc(*(*text)++, into);
+  while (**text && (unsigned char)**text <= ' ')
+    (*text)++;
+  return 1;
+}
+
+/* The spelling of a name less the underscores of '__x__'. */
+static String *plain_spelling(String *name) {
+  const char *text = Char(name);
+  int length = Len(name);
+  return length > 4 && strncmp(text, "__", 2) == 0 && strcmp(text + length - 2, "__") == 0 ? NewStringWithSize(text + 2, length - 4) : Copy(name);
+}
+
+/* What the operator gives for what its brackets hold, read from the text which follows its name, as the text of a number.
+   Null, with the text as it was, where no bracket follows. */
+static String *query_answer(int op, String *name, String *s) {
+  swig4ada_query_kind kind = swig4ada_query_operators[op].kind;
+  List *args = find_args(s, 0, name);
+  String *operand;
+  long answer = 0;
+  int taken = 1;
+  int i;
+
+  if (!args)
+    return 0;
+  operand = NewStringEmpty();
+  for (i = 0; i < Len(args); i++) {
+    if (i)
+      Putc(',', operand);
+    Append(operand, Getitem(args, i));
+  }
+  Seek(operand, 0, SEEK_SET);
+  if (kind == SWIG4ADA_INCLUDE || kind == SWIG4ADA_INCLUDE_NEXT) {
+    int sysfile = 0;
+    String *file = Len(operand) ? get_filename(operand, &sysfile) : 0;
+    taken = file && Len(file);
+    if (taken)
+      answer = Swig_include_found(file, sysfile, kind == SWIG4ADA_INCLUDE_NEXT ? Getfile(s) : 0);
+    Delete(file);
+  } else {
+    String *expanded = Preprocessor_replace(operand, NULL);
+    String *first = NewStringEmpty();
+    String *second = NewStringEmpty();
+    const char *text = Char(expanded);
+    taken = read_an_identifier(&text, first);
+    if (taken && text[0] == ':' && text[1] == ':') {
+      text += 2;
+      taken = read_an_identifier(&text, second);
+    }
+    taken = taken && !*text && (!Len(second) || kind <= SWIG4ADA_C_ATTRIBUTE_GNU);
+    if (taken) {
+      String *scope = Len(second) ? plain_spelling(first) : 0;
+      String *plain = kind == SWIG4ADA_BUILTIN ? Copy(Len(second) ? second : first) : plain_spelling(Len(second) ? second : first);
+      if (!scope || Equal(scope, "gnu"))
+        answer = answer_of_the_table((swig4ada_query_kind)(kind + (scope ? 1 : 0)), Char(plain));
+      Delete(scope);
+      Delete(plain);
+    }
+    Delete(first);
+    Delete(second);
+    Delete(expanded);
+  }
+  if (!taken)
+    Swig_warning(WARN_PP_EVALUATION, Getfile(s), Getline(s), "'%s' is not given what it takes ('%s'), and is 0.\n", name, operand);
+  Delete(operand);
+  Delete(args);
+  return NewStringf("%ld", answer);
 }
 
 static String *get_options(String *str) {
@@ -1803,6 +1978,22 @@ static String *call_the_macro_at_the_end(String *e, String *name, DOH *s, int *l
       break;
     last = NewStringWithSize(c, (int)(end - c));
     m = Getattr(symbols, last);
+    if (!m && expand_defined_operator && query_operator(last) >= 0) {
+      /* swig4ada: an operator which asks the compiler what it has, whose brackets follow ('#define HAS __has_include',
+         of googletest, and 'HAS (<version>)'), as GCC takes it. */
+      String *answer = query_answer(query_operator(last), last, s);
+      if (answer) {
+        *lines += Getline(s) - line;
+        blanks = NewString(end);
+        Delslice(e, (int)(c - start), DOH_END);
+        Append(e, answer);
+        Append(e, blanks);
+        Delete(blanks);
+        Delete(answer);
+      }
+      Delete(last);
+      break;
+    }
     if (!m || !Getattr(m, kpp_args) || Getattr(m, kpp_expanded) || Getattr(m, kpp_swigmacro) || !(args = find_args(s, 1, last))) {
       Delete(last);
       break;
@@ -1838,6 +2029,8 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
   int c, i, state = 0;
   int number_last = 0, number_length = 0, number_is_hex = 0;	/* swig4ada: of the number which is being read (state 5) */
   String *id = NewStringEmpty();
+  int query = -1;	/* swig4ada: the operator which asks the compiler what it has, of the identifier (query_operator()) */
+  String *answer = 0;
 
   assert(cpp);
   symbols = Getattr(cpp, kpp_symbols);
@@ -1984,7 +2177,7 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
             }
             for (i = 0; i < lenargs; i++) {
               DOH *o = Getitem(args, i);
-              if (!Getattr(symbols, o)) {
+              if (!Getattr(symbols, o) && query_operator(o) < 0) {     /* swig4ada */
                 break;
               }
             }
@@ -2028,10 +2221,10 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
               Putc(c, arg);
             }
             if (Equal("#ifdef", id)) {
-              if (Getattr(symbols, arg))
+              if (Getattr(symbols, arg) || query_operator(arg) >= 0)     /* swig4ada */
                 allow = 1;
             } else {
-              if (!Getattr(symbols, arg))
+              if (!Getattr(symbols, arg) && query_operator(arg) < 0)
                 allow = 1;
             }
             Delete(arg);
@@ -2044,6 +2237,9 @@ static DOH *Preprocessor_replace(DOH *s, DOH *line_file) {
           } else {
             Append(ns, "#if 0");
           }
+        } else if (expand_defined_operator && !Getattr(symbols, id) && (query = query_operator(id)) >= 0 && (answer = query_answer(query, id, s))) {
+          Append(ns, answer);     /* swig4ada */
+          Delete(answer);
         } else if ((m = Getattr(symbols, id))) {
           /* See if the macro is defined in the preprocessor symbol table */
           DOH *args = 0;
@@ -3352,7 +3548,7 @@ state1:
           start_level = level;
           if (Len(value) > 0) {
             /* See if the identifier is in the hash table */
-            if (!Getattr(symbols, value))
+            if (!Getattr(symbols, value) && query_operator(value) < 0)     /* swig4ada: or is an operator which is there */
               allow = 0;
           } else {
             Swig_error(Getfile(s), Getline(id), "Missing identifier for #ifdef.\n");
@@ -3367,7 +3563,7 @@ state1:
           start_level = level;
           if (Len(value) > 0) {
             /* See if the identifier is in the hash table */
-            if (Getattr(symbols, value))
+            if (Getattr(symbols, value) || query_operator(value) >= 0)     /* swig4ada */
               allow = 0;
           } else {
             Swig_error(Getfile(s), Getline(id), "Missing identifier for #ifndef.\n");

@@ -14,6 +14,11 @@
  * ----------------------------------------------------------------------------- */
 
 #include "swig.h"
+#include <sys/stat.h>	/* swig4ada, for Swig_include_found() */
+
+#ifndef S_ISREG
+#define S_ISREG(mode) (((mode) & S_IFREG) == S_IFREG)
+#endif
 
 static List *directories = 0;  /* List of include directories */
 static String *lastpath = 0;   /* Last file that was included */
@@ -270,9 +275,29 @@ String *Swig_include(const_String_or_char_ptr name) {
 /* swig4ada: the file which '#include_next' names, of GNU C: the next of that name in the search path, after the
    directory in which the file that has the directive was found ('# include_next <stdint.h>' of the compiler's own
    <stdint.h> is that of the C library). The directory is the first of the path which the name of that file begins
-   with, as a file is opened by a directory of the path and the name which was asked for. Where it begins with none,
-   the whole path is searched, as GCC does. Null where there is no such file. It is declared where it is called, in
-   the preprocessor, and in no header, as the tool's own binding is made from those. */
+   with, as a file is opened by a directory of the path and the name which was asked for. Where it is one of the
+   directories of '-I', the search goes on through those which follow it alone (2026-12-23): GCC's search of '<...>'
+   has neither the current directory nor the directory of the file which is being read, which the core puts after
+   those of '-I' (Swig_search_path_any()), and until then a file of the directory of the current one was taken for the
+   next. Where it is none of them, the whole path is searched, as GCC does. Null where there is no such file. It is
+   declared where it is called, in the preprocessor, and in no header, as the tool's own binding is made from those. */
+
+/* The first entry of the path, made with syspath, after the directory of the current file, and the end of the entries
+   which follow it. */
+static void next_in_the_path(List *spath, const_String_or_char_ptr current, int *first, int *end) {
+  int i;
+  *first = 0;
+  *end = Len(spath);
+  for (i = 0; current && i < Len(spath); i++) {
+    String *dir = Getitem(spath, i);
+    if (Len(dir) && Strncmp(current, dir, Len(dir)) == 0) {
+      *first = i + 1;
+      if (directories && i < Len(directories))
+        *end = Len(directories);	/* Those of '-I' are the first of the path. */
+      break;
+    }
+  }
+}
 
 String *Swig_include_next(const_String_or_char_ptr name, const_String_or_char_ptr current) {
   List *spath = Swig_search_path_any(1);
@@ -280,18 +305,12 @@ String *Swig_include_next(const_String_or_char_ptr name, const_String_or_char_pt
   String *str = 0;
   String *file = 0;
   FILE *f = 0;
-  int ilen = Len(spath);
-  int first = 0;
+  int ilen;
+  int first;
   int i;
   char bom[3];
 
-  for (i = 0; current && i < ilen; i++) {
-    String *dir = Getitem(spath, i);
-    if (Len(dir) && Strncmp(current, dir, Len(dir)) == 0) {
-      first = i + 1;
-      break;
-    }
-  }
+  next_in_the_path(spath, current, &first, &ilen);
   for (i = first; i < ilen && !f; i++) {
     Clear(filename);
     Printf(filename, "%s%s", Getitem(spath, i), name);
@@ -315,6 +334,45 @@ String *Swig_include_next(const_String_or_char_ptr name, const_String_or_char_pt
   Delete(file);
   Setline(str, 1);
   return str;
+}
+
+/* swig4ada: whether '#include' would find the file which is named, of the search path for '<...>' where sysfile is
+   set (Swig_open_file()), or '#include_next' would where the file which has the directive is given (Swig_include_next()):
+   what '__has_include' and '__has_include_next' ask. Nothing is opened, and what the core notes of the file which it
+   opened last is left as it is. A folder is no file, as GCC has it. It is declared where it is called, in the
+   preprocessor, and in no header, as the tool's own binding is made from those. */
+
+static int is_a_file(const_String_or_char_ptr path) {
+  struct stat st;
+  return stat(Char(path), &st) == 0 && S_ISREG(st.st_mode);
+}
+
+int Swig_include_found(const_String_or_char_ptr name, int sysfile, const_String_or_char_ptr current) {
+  List *spath;
+  String *filename = NewStringEmpty();
+  int ilen;
+  int first;
+  int found = 0;
+  int i;
+
+  if (!directories)
+    directories = NewList();
+  spath = Swig_search_path_any(current ? 1 : sysfile);
+  if (current) {
+    next_in_the_path(spath, current, &first, &ilen);
+  } else {
+    first = 0;
+    ilen = Len(spath);
+    found = is_a_file(name);
+  }
+  for (i = first; i < ilen && !found; i++) {
+    Clear(filename);
+    Printf(filename, "%s%s", Getitem(spath, i), name);
+    found = !(current && Equal(filename, current)) && is_a_file(filename);
+  }
+  Delete(filename);
+  Delete(spath);
+  return found;
 }
 
 String *Swig_include_sys(const_String_or_char_ptr name) {
