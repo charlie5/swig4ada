@@ -1298,7 +1298,8 @@ is
    --
    --  Every other case shows that the layout checks of a wrapper pass. This shows that they can fail: 'runtime/wrong_layout'
    --  hides a member of a structure from SWIG, so the record does not match, and its wrapper must not compile. It must
-   --  compile once the checks are turned off.
+   --  compile once the checks are turned off. It hides the alignment of another structure too, which the check of the
+   --  alignment alone finds (2026-12-22).
    --
    is
       Tool   : constant String := "../../../../../ada-build/swig4ada -ada -c++ -outdir . -o ./example_wrap.cxx";
@@ -1311,6 +1312,8 @@ is
                 &    " then echo 'The wrapper of a record which does not match its structure compiles.'; false; fi"
                 & " && grep 'swig4ada: the Ada record' compile.log"
                 & " && grep ""swig4ada: the member 'last'"" compile.log"
+                & " && grep ""swig4ada: the Ada record of 'Aligned_sample' has not the alignment of its class"" compile.log"
+                & " && ! grep ""swig4ada: the Ada record of 'Aligned_sample' has not the size"" compile.log"
                 & " && g++ -fsyntax-only -DSWIG_ADA_NO_LAYOUT_CHECKS -I" & Source & " example_wrap.cxx");
 
       --  Likewise the assertion of the layout of 'std::string', which the wrapper makes where a spec has a string
