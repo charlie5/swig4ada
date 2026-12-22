@@ -299,7 +299,9 @@ wrapper file is compiled.</td>
 <td>Define the macros by which GCC tells what it is (<tt>__GNUC__</tt>,
 <tt>__GNUC_MINOR__</tt>, and in C++ <tt>__EXCEPTIONS</tt>, <tt>__GXX_RTTI</tt> and
 <tt>_GNU_SOURCE</tt>), and those of <tt>-platform-macros</tt>, each as the compiler which built
-SWIG has it. By default none is defined.</td>
+SWIG has it, and answer the operators of GCC's own (<tt>__has_attribute</tt>,
+<tt>__has_builtin</tt>, <tt>__has_feature</tt>, <tt>__has_extension</tt>).
+By default none is defined.</td>
 </tr>
 
 <tr>
@@ -346,7 +348,9 @@ With <tt>-compiler-macros</tt> the module says that GCC compiles it, as GCC comp
 wrapper file: it defines <tt>__GNUC__</tt> and the rest of the version, in C++ also the
 macros by which GCC says that it has exceptions and the types of objects, and
 <tt>_GNU_SOURCE</tt>, which G++ always defines, and with them all of
-<tt>-platform-macros</tt>, for which such a header goes on to ask.
+<tt>-platform-macros</tt>, for which such a header goes on to ask; and it answers the
+operators by which a header asks GCC what it has (<tt>__has_attribute (packed)</tt>,
+<tt>__has_builtin (__builtin_expect)</tt>), as GCC does.
 Use it where the wrapper file of a header does not compile, or fails its checks of layout, and
 the header asks for <tt>__GNUC__</tt>, above all with <tt>-includeall</tt>.
 The macros of the language's features (<tt>__cpp_aligned_new</tt>) are not defined, nor is
@@ -1183,9 +1187,20 @@ A character constant has the value which the compiler gives it
 (<tt>#if 'A' == 65</tt>): a plain one is a <tt>char</tt>, and one with a prefix is of the
 type of its prefix.
 The comma operator is taken, and gives what follows it.
-One which uses an operator of the compiler's own preprocessor
-(<tt>__has_include</tt>, <tt>__has_attribute</tt>) with no <tt>#ifdef</tt> of it first is
-refused, with warning 202, and taken for false.
+</p>
+
+<p>
+A header may ask the compiler what it has, and the module answers as GCC 16 does.
+<tt>__has_include (&lt;optional&gt;)</tt> and <tt>__has_include_next</tt> seek the file as
+<tt>#include</tt> and <tt>#include_next</tt> do, in the module's own search path: a header of
+GCC's own folder (<tt>&lt;stddef.h&gt;</tt>) is found where <tt>-I</tt> names that folder.
+<tt>__has_cpp_attribute (nodiscard)</tt> and <tt>__has_c_attribute</tt> are answered always,
+and GCC's own operators (<tt>__has_attribute</tt>, <tt>__has_builtin</tt>,
+<tt>__has_feature</tt>, <tt>__has_extension</tt>) where <tt>-compiler-macros</tt> is given, as
+<tt>__GNUC__</tt> is then defined; each by the language and the standard of <tt>-std=</tt>.
+A header which defines a macro of the name of an operator has its macro, as with GCC.
+<tt>__has_embed</tt> is not known, as <tt>#embed</tt> is not read: a conditional which asks it
+is refused, with warning 202, and taken for false.
 </p>
 
 <H3><a name="Ada_enums">41.4.3 Enumerations</a></H3>
