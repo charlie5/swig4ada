@@ -107,10 +107,11 @@ functions is derived from directly in Ada. A director is made only for a functio
 Ada cannot override so (see <a href="#Ada_directors">Directors</a>).
 <li>A declaration which uses a type that SWIG has not been shown is left out of the
 binding, with a warning. So is one of a type which the compiler has of itself, and
-which no header declares (<tt>__int128</tt>, <tt>unsigned __int128</tt>,
-<tt>_Float128</tt>, <tt>double _Complex</tt>, <tt>__builtin_va_list</tt>), and one of a
-typedef of such a type. (<tt>_Float32</tt>, <tt>_Float64</tt>, <tt>_Float32x</tt> and
-<tt>_Float64x</tt> are bound, as the numbers of C which they are laid out as.)
+which no header declares (<tt>_Float128</tt>, <tt>double _Complex</tt>,
+<tt>__builtin_va_list</tt>), and one of a typedef of such a type. (<tt>_Float32</tt>,
+<tt>_Float64</tt>, <tt>_Float32x</tt> and <tt>_Float64x</tt> are bound, as the numbers of C
+which they are laid out as, and <tt>__int128</tt> and <tt>unsigned __int128</tt> as numbers
+of their own.)
 <li>A pointer to a class member is laid out as the Itanium C++ ABI has it (GCC and Clang,
 on each machine but Windows). It can be given back to C++, not called through in Ada.
 <li>An object which C++ has made cannot be converted to a derived type in Ada, nor tested
@@ -1159,6 +1160,23 @@ The others (<tt>_Float16</tt>, <tt>_Float128</tt>, the decimal and the complex n
 are types which are not known.
 A number whose suffix says its size (<tt>1.5f32</tt>, <tt>2.5f64x</tt>) is of the same
 type of C.
+</p>
+
+<p>
+The integers of 128 bits of GCC and Clang, which a machine of 64 bits has, are numbers of
+their own: <tt>__int128</tt> (and <tt>signed __int128</tt>) is <tt>swig.int128</tt>, a
+subtype of <tt>Interfaces.Integer_128</tt>, and <tt>unsigned __int128</tt> is
+<tt>swig.unsigned_int128</tt>, of <tt>Interfaces.Unsigned_128</tt>.
+The typedefs which the compiler has of them, <tt>__int128_t</tt> and <tt>__uint128_t</tt>,
+are the same.
+A function takes and returns one by value, a member of one has its place (each is aligned
+to 16 bytes), a typedef of one is a subtype of the number, a pointer to one is
+<tt>swig.pointers.int128_Pointer</tt>, an array of them is <tt>swig.int128_Array</tt>, and
+a constant of one is worked out, beyond 64 bits too.
+<tt>swig.ads</tt> therefore needs a GNAT which has those types of <tt>Interfaces</tt>, as
+GNAT has on each machine of 64 bits.
+A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int128) 1)</tt>) is not
+made a constant.
 </p>
 
 <p>
