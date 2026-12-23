@@ -583,22 +583,43 @@ is
          function is_inherited_virtually (the_Base : in Node_Pointer) return Boolean
          --
          --  Whether the class names the base among those which it inherits virtually ('virtualbaselist', of the
-         --  parser: 'struct W : virtual V').
+         --  parser: 'struct W : virtual V'). Each name is as the header writes it, so it is sought where the core seeks
+         --  the bases ('cplus_inherit_types' of the type pass): in the scope which declares the class, through any
+         --  typedefs. It names the base where it stands for the class of the base. A name which stands for no class
+         --  which is known is held against the name and the symbol of the base, as the names were until 2026-12-23,
+         --  when a name with part of its scope ('virtual detail::random_access', within the namespace which holds
+         --  'detail', of Boost's iostreams) was neither, and the base was taken for one which is not inherited
+         --  virtually: it was the primary base of 'input_seekable', and five classes below that were laid out eight
+         --  bytes larger than C++ has them (round 15 of the GUI).
          --
          is
-            use type DOH_Pointer;
-            the_Names : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Node, "virtualbaselist"));
+            use type DOH_Pointer,
+                     Node_Pointer,
+                     Symtab_Pointer;
+
+            the_Names : constant DOH_Pointer    := DOH_Pointer    (get_Attribute (the_Node, "virtualbaselist"));
+            its_Scope : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Node, "sym:symtab"));
          begin
             if the_Names /= null
             then
                for Each in 0 .. DohLen (the_Names) - 1
                loop
                   declare
-                     Named : constant String := +DohGetitem (the_Names, Each);
-                     Plain : constant String := (if Named'Length > 2 and then Named (Named'First .. Named'First + 1) = "::"
-                                                 then Named (Named'First + 2 .. Named'Last) else Named);
+                     Named : constant String       := +DohGetitem (the_Names, Each);
+                     Plain : constant String       := (if Named'Length > 2 and then Named (Named'First .. Named'First + 1) = "::"
+                                                       then Named (Named'First + 2 .. Named'Last) else Named);
+                     Found : constant Node_Pointer := what_it_stands_for (SwigType_Pointer (DohGetitem (the_Names, Each)),
+                                                                          (if its_Scope = null then Symtab_Pointer (get_Attribute (the_Node, "symtab"))
+                                                                                               else its_Scope)).Node;
                   begin
-                     if        Plain = Attribute (the_Base, "name")
+                     if Found /= null
+                     then
+                        if Found = the_Base
+                        then
+                           return True;
+                        end if;
+
+                     elsif     Plain = Attribute (the_Base, "name")
                        or else Plain = Attribute (the_Base, "sym:name")
                      then
                         return True;
