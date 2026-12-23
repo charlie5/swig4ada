@@ -1529,6 +1529,9 @@ A structure with no tag, of which a typedef names a pointer alone (<tt>typedef s
 with a warning (861): a function takes and returns one, and Ada reaches no member of it.
 So is a pointer to a function which returns by value a class that a header declares alone
 (<tt>typedef UniqueFD (*maker_t) (int);</tt>), as the size of what it returns is not known.
+A function which takes an array of such a structure (<tt>typedef Node row [3];</tt>, where
+<tt>Node</tt> is declared alone, or is an alias of a type which the interface does not show) is
+left out with warning 861: an array of Ada of them would be one of addresses.
 So is one which is named by its keyword alone, as C takes that for its declaration: a
 library names so a structure whose shape it keeps to itself, and a pointer to it is the
 handle which a program is given (<tt>typedef struct png_control *png_controlp;</tt>, or a
