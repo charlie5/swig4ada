@@ -1217,6 +1217,33 @@ static T *swig_ada_new_asked (A&&... a)
 %}
 
 /* -----------------------------------------------------------------------------
+ * The local of a wrapper which is of a type that an alias within a scope gives, where the alias is a reference, an array
+ * or a constant of a type which the interface does not show ('namespace a { using R = inner::J &; }'): the core cannot
+ * name that type from outside the scope ('a::inner::J' or '::inner::J'), and names the local through the alias, by these
+ * templates (SwigType_ltype_traits of the core, which the Ada module sets), whose fragment the core emits where it does.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("swig_ada_ltype", "header") %{
+#ifdef __cplusplus
+#include <cstddef>
+/* What the core declares the local as: what a reference refers to, or what an array holds ('element', the local being a
+   pointer to it), and a constant less its qualifiers ('unqualified'), as the core takes them off a local. */
+template <typename T> struct swig_ada_unqualified                         { typedef T type; };
+template <typename T> struct swig_ada_unqualified<const T>                { typedef T type; };
+template <typename T> struct swig_ada_unqualified<volatile T>             { typedef T type; };
+template <typename T> struct swig_ada_unqualified<const volatile T>       { typedef T type; };
+
+template <typename T> struct swig_ada_element;
+template <typename T> struct swig_ada_element<T &>                        { typedef typename swig_ada_unqualified<T>::type type; };
+#if __cplusplus >= 201103L
+template <typename T> struct swig_ada_element<T &&>                       { typedef typename swig_ada_unqualified<T>::type type; };
+#endif
+template <typename T, std::size_t N> struct swig_ada_element<T [N]>       { typedef typename swig_ada_unqualified<T>::type type; };
+template <typename T> struct swig_ada_element<T []>                       { typedef typename swig_ada_unqualified<T>::type type; };
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * How the storage of an object is freed, where the compiler is asked which 'operator delete' its class has (a fragment,
  * which the Ada module asks for where it writes a use of the function, so that a wrapper which has none is as it was).
  * ----------------------------------------------------------------------------- */

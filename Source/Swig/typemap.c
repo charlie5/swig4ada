@@ -116,6 +116,7 @@ static Hash *get_typemap(const SwigType *type) {
 }
 
 extern void Swig_symbol_key_waits(Hash *table, const String *key);     /* swig4ada: symbol.c */
+extern int SwigType_is_named_through_its_alias(const SwigType *t);     /* swig4ada: stype.c */
 
 static void set_typemap(const SwigType *type, Hash **tmhash) {
   SwigType *hashtype = 0;
@@ -1014,7 +1015,8 @@ static int typemap_replace_vars(String *s, ParmList *locals, SwigType *type, Swi
     }
     if (strstr(sc, "ltype") || check_locals_type(locals, "ltype")) {
       /* Local type:  $ltype */
-      ltype = SwigType_ltype(type);
+      /* swig4ada: of the type itself, where it is an alias which the local is named through (see SwigType_ltype of stype.c). */
+      ltype = SwigType_ltype(rtype && SwigType_is_named_through_its_alias(rtype) ? rtype : type);
       ts = SwigType_str(ltype, 0);
       if (index == 1) {
         Replace(s, "$ltype", ts, DOH_REPLACE_ANY);

@@ -526,6 +526,12 @@ is
       --
       keep_tags_Apart : C.int with Import, Convention => C, External_Name => "Swig_symbol_tags_apart";
 
+      --  And the core names the local of a wrapper through an alias within a scope which is a reference, an array or a
+      --  constant of a type that the interface does not show, by the templates of the fragment 'swig_ada_ltype' of 'ada.swg',
+      --  as it cannot name that type from outside the scope (since 2026-12-23; 'SwigType_ltype' of 'Source/Swig/stype.c').
+      --
+      ltype_Traits : C.Strings.chars_ptr with Import, Convention => C, External_Name => "SwigType_ltype_traits";
+
       --  And the core asks the evaluator of the module for the value of an argument of a template.
       --
       ask_for_the_Value : argument_Evaluator with Import, Convention => C, External_Name => "Swig_symbol_argument_value";
@@ -533,6 +539,7 @@ is
       keep_unnamed_nested_Classes := 1;
       keep_private_nested_Classes := 1;
       keep_tags_Apart             := 1;
+      ltype_Traits                := C.Strings.new_String ("swig_ada_");
       ask_for_the_Value           := Value_of_an_Argument'Access;
 
       Bytes_of_the_standard_Library := known_Bytes'Access;

@@ -639,6 +639,34 @@ is
 
 
 
+      function array_of_what_is_not_Defined (the_c_Function : in c_Function.view) return c_Type.view
+      --
+      --  The type of a parameter of the function which is an array, by itself or through its typedefs, of a class which
+      --  is declared and not defined, or of a typedef of one (an alias of a type which the interface does not show, 'using
+      --  Leaf = within::Node;  typedef within::Node Leaf_row [3];'), or null. The type of Ada of such a class is an
+      --  address, so an array of Ada of them is one of addresses, where C++ reads the objects themselves: no array which
+      --  Ada can make is one which C++ takes. (Until 2026-12-23 the wrapper of such a function did not compile where the
+      --  type was named through an alias within a scope, as it named the class from outside that scope; it compiles now.)
+      --
+      is
+         use type c_Type.view,
+                  c_Type.a_c_type_Kind;
+      begin
+         for Each of the_c_Function.Parameters
+         loop
+            if         Each.my_Type /= null
+              and then Each.my_Type.ultimate_base_Type.c_type_Kind = c_Type.array_Type
+              and then Each.my_Type.holds_what_is_not_Defined
+            then
+               return Each.my_Type;
+            end if;
+         end loop;
+
+         return null;
+      end array_of_what_is_not_Defined;
+
+
+
       function why_not_Bindable (the_c_Function : in c_Function.view) return String
       --
       --  What a warning says of a function which cannot be bound.
@@ -664,6 +692,12 @@ is
             if reaching_Type_of (the_c_Function) /= null
             then
                return "its type '" & to_String (reaching_Type_of (the_c_Function).Name) & "' leads to an enumeration whose size is not known";
+            end if;
+
+            if array_of_what_is_not_Defined (the_c_Function) /= null
+            then
+               return   "its type '" & to_String (array_of_what_is_not_Defined (the_c_Function).Name) & "' is an array of a class"
+                      & " which is not defined in the interface, so the size of its elements is not known";
             end if;
 
             return "one of its types is not known";
@@ -697,6 +731,8 @@ is
       --  function can declare no object ('defined_Constant_of'). The type of a function ('is_a_Type') has no wrapper
       --  function, and is bound.
       --
+      --  Nor one which takes an array of a class that is declared and not defined ('array_of_what_is_not_Defined').
+      --
       is
          use type c_Type.view;
       begin
@@ -708,6 +744,11 @@ is
          if         not is_a_Type
            and then (        defined_Constant_of (the_c_Function) /= null
                      or else returns_what_is_not_Defined (the_c_Function))
+         then
+            return False;
+         end if;
+
+         if array_of_what_is_not_Defined (the_c_Function) /= null
          then
             return False;
          end if;

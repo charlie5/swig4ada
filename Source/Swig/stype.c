@@ -834,6 +834,54 @@ String *SwigType_str(const SwigType *s, const_String_or_char_ptr id) {
  * Create a locally assignable type
  * ----------------------------------------------------------------------------- */
 
+/* swig4ada: an alias within a scope which is a reference, an array or a constant of a type of which nothing is shown
+ * ('namespace a { using R = inner::J &; }', of a header which is not read) is taken apart for the local, which names what the
+ * alias stands for: the scope of that is not known ('a::inner::J' or '::inner::J'), and the wrapper, which is outside 'a',
+ * cannot name it as 'a' does, so it did not compile, in every language. Where a language module names the templates which work
+ * the local out from the alias (SwigType_ltype_traits, their prefix), the local is named by them: 'p.<prefix>element<(a::R)>::type'
+ * for a reference or an array, a pointer to what it refers to or to its first element, each less its qualifiers, and
+ * '<prefix>unqualified<(a::C)>::type' for a constant, and the fragment '<prefix>ltype', which declares them, is emitted. One which
+ * is not public is as upstream has it, as a wrapper may not name it (SwigType_typedef_resolve_shown of typesys.c has the same rule). */
+
+char *SwigType_ltype_traits = 0;
+
+extern int SwigType_names_what_is_not_shown(const SwigType *t);     /* typesys.c */
+
+static int is_named_through_the_alias(const SwigType *alias, const SwigType *resolved) {
+  Node *n;
+  if (!SwigType_ltype_traits || !cparse_cplusplus || !Strstr(alias, "::") || !SwigType_names_what_is_not_shown(resolved) || SwigType_names_what_is_not_shown(alias))
+    return 0;
+  n = Swig_symbol_clookup(alias, Swig_symbol_global_scope());
+  return !(n && Getattr(n, "access") && !Equal(Getattr(n, "access"), "public"));
+}
+
+/* Whether the type is an alias which is so named (typemap.c asks, for '$1_ltype' of an array, which it works out from the type
+ * that matched, less its typedefs; and SwigType_rcaststr, below, for the cast of the call). */
+int SwigType_is_named_through_its_alias(const SwigType *t) {
+  SwigType *all;
+  int through;
+  if (!SwigType_ltype_traits || !SwigType_issimple(t))
+    return 0;
+  all = SwigType_typedef_resolve_all(t);
+  through = (SwigType_isarray(all) || SwigType_isreference(all) || SwigType_isrvalue_reference(all) || (SwigType_isconst(all) && !SwigType_issimple(all)))
+            && is_named_through_the_alias(t, all);
+  Delete(all);
+  return through;
+}
+
+static SwigType *ltype_through_the_alias(const SwigType *alias, const SwigType *resolved) {
+  if (!is_named_through_the_alias(alias, resolved))
+    return 0;
+  {
+    String *fragment = NewStringf("%sltype", SwigType_ltype_traits);
+    Swig_fragment_emit(fragment);
+    Delete(fragment);
+  }
+  if (SwigType_isarray(resolved) || SwigType_isreference(resolved) || SwigType_isrvalue_reference(resolved))
+    return NewStringf("p.%selement<(%s)>::type", SwigType_ltype_traits, alias);
+  return NewStringf("%sunqualified<(%s)>::type", SwigType_ltype_traits, alias);
+}
+
 SwigType *SwigType_ltype(const SwigType *s) {
   String *result;
   String *element;
@@ -862,6 +910,11 @@ SwigType *SwigType_ltype(const SwigType *s) {
          and the wrapper did not compile, in every language. */
       if (td && ((SwigType_isconst(td) && !SwigType_issimple(td)) || SwigType_isarray(td) || SwigType_isreference(td) || SwigType_isrvalue_reference(td))) {
         /* We need to use the typedef type */
+        SwigType *through = ltype_through_the_alias(tt, td);     /* swig4ada */
+        if (through) {
+          Delete(td);
+          td = through;
+        }
         Delete(tt);
         break;
       } else if (td) {
@@ -998,6 +1051,24 @@ String *SwigType_rcaststr(const SwigType *s, const_String_or_char_ptr name) {
   int isfunction = 0;
 
   result = NewStringEmpty();
+
+  /* swig4ada: a reference or an array which an alias names, where what it stands for is not shown, is cast through the alias
+     (see SwigType_ltype_traits, above): to the alias for a reference, and to the local for an array, as an array is passed. */
+  if (SwigType_is_named_through_its_alias(s)) {
+    SwigType *all = SwigType_typedef_resolve_all(s);
+    int is_a_reference = SwigType_isreference(all) || SwigType_isrvalue_reference(all);
+    if (is_a_reference || SwigType_isarray(all)) {
+      SwigType *as = is_a_reference ? Copy(s) : SwigType_ltype(s);
+      String *as_str = SwigType_str(as, 0);
+      cast = NewStringf("(%s)%s%s", as_str, (name && is_a_reference) ? "*" : "", name ? name : "");
+      Delete(as_str);
+      Delete(as);
+      Delete(all);
+      Delete(result);
+      return cast;
+    }
+    Delete(all);
+  }
 
   if (SwigType_isconst(s)) {
     tc = Copy(s);
