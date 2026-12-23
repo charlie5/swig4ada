@@ -279,6 +279,31 @@ is
 
             elsif First /= 0
             then
+               --  'signed' or 'unsigned' ahead of '__int128' is one name with it, as the core's scanner has it: the type
+               --  of a cast ('#define W_MAX ((unsigned __int128) -1)'). (Until 2026-12-24 the core's preprocessor did not
+               --  hand on a cast to an integer of 128 bits.)
+               --
+               if the_Value (First .. Each - 1) in "signed" | "unsigned"
+               then
+                  declare
+                     Next : Positive := Each;
+                  begin
+                     while      Next <= the_Value'Last
+                       and then the_Value (Next) = ' '
+                     loop
+                        Next := Next + 1;
+                     end loop;
+
+                     if         Next + 7 <= the_Value'Last
+                       and then the_Value (Next .. Next + 7) = "__int128"
+                       and then (           Next + 8 > the_Value'Last
+                                 or else the_Value (Next + 8) not in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_')
+                     then
+                        Each := Next + 8;
+                     end if;
+                  end;
+               end if;
+
                declare
                   the_Name : constant unbounded_String := +the_Value (First .. Each - 1);
 

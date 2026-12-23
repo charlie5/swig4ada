@@ -2578,6 +2578,12 @@ static int is_a_reserved_word(String *word) {
   return 0;
 }
 
+/* swig4ada: whether a word names an integer of 128 bits of GCC, which the parser has for a name: '__int128', and the
+   typedefs of it which no header declares. */
+static int is_a_wide_integer(String *word) {
+  return Equal(word, "__int128") || Equal(word, "__int128_t") || Equal(word, "__uint128_t");
+}
+
 static int is_an_expression_of_names(DOH *s, String *own_name) {
   Scanner *scan = id_scan;
   String *text = Copy(s);
@@ -2643,8 +2649,20 @@ static int is_an_expression_of_names(DOH *s, String *own_name) {
     }
     if (wants_operand) {
       if (c == SWIG_TOKEN_ID) {
-        if (Equal(Scanner_text(scan), own_name) || is_a_reserved_word(Scanner_text(scan)))
+        /* swig4ada: an integer of 128 bits of GCC within brackets is the type of a cast ('((__int128) 1)',
+           '((unsigned __int128) -1)', '((__uint128_t) 2)'), which the Ada module types: the core has no kind for
+           one, as it has for a sized integer of Microsoft's compilers ('is_cast_type_word'), so the macro is handed
+           on as one of names. 'signed' or 'unsigned' ahead of '__int128' is one name with it, as the parser's
+           scanner has it. Until 2026-12-24 each such macro was dropped, with nothing said, as the name begins as
+           one of the compiler's own does. */
+        const int in_brackets = before == SWIG_TOKEN_LPAREN;
+        if (in_brackets && (Equal(Scanner_text(scan), "signed") || Equal(Scanner_text(scan), "unsigned"))) {
+          if (Scanner_token(scan) != SWIG_TOKEN_ID || !Equal(Scanner_text(scan), "__int128"))
+            ok = 0;
+        } else if (Equal(Scanner_text(scan), own_name)
+                   || (is_a_reserved_word(Scanner_text(scan)) && !(in_brackets && is_a_wide_integer(Scanner_text(scan))))) {
           ok = 0;
+        }
         names++;
         wants_operand = 0;
       } else if (is_a_value_token(c)) {
