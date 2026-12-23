@@ -1,5 +1,6 @@
 with
      macro_forms.Binding,
+     macro_forms.Released,
 
      swig,
      interfaces.C.Strings,
@@ -123,6 +124,17 @@ begin
    check (is_grouped     = grouped_of (1) and is_grouped    = 1,    "and one which tells brackets by it");
    check (grouped_twice  = grouped_of (2) and grouped_twice = 1,    "and two pairs of them");
    check (begun_and_done = grouped_of (3),                          "and a call which the text of the header ends");
+
+
+   a_Define_of_SWIG_whose_Text_is_called :
+   declare
+      the_Released : Released.Item;
+   begin
+      the_Released.count := 41;
+
+      check (picked_by_the_tool = 33 and picked_by_percent = 32,     "a '%define' whose text names a macro with parameters is called with what follows it");
+      check (the_Released.count = 41,                                "and the member which one follows, with what it is called with, is read");
+   end a_Define_of_SWIG_whose_Text_is_called;
 
 
    Checks.finish;

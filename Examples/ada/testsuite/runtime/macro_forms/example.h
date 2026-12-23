@@ -234,3 +234,30 @@ inline int grouped_of (int which)
 %constant int grouped_twice  = IS_GROUPED ((1) (2));
 %constant int begun_and_done = BEGIN_NEGATED 3);
 #endif
+
+
+/* A macro of SWIG's own ('%define') whose text is the name of a macro with parameters, which is called with the
+   arguments that follow it, as a '#define' of it is: gnulib's 'uninorm.h' ends a declaration with
+   '_GL_ATTRIBUTE_DEALLOC (uninorm_filter_free, 1)', a macro of another. Until 2026-12-23 the name was left, and what
+   followed it was not read. The compiler is given a '#define' of each. */
+
+#define PICKED_SECOND(a, b)   (b)
+#define ATTRIBUTE_OF(f, i)
+
+#ifdef SWIG
+%define PICK_BY_PERCENT   PICKED_SECOND %enddef
+%define DEALLOCATED_BY    ATTRIBUTE_OF %enddef
+#else
+#define PICK_BY_PERCENT   PICKED_SECOND
+#define DEALLOCATED_BY    ATTRIBUTE_OF
+#endif
+
+struct Released
+{
+  int count DEALLOCATED_BY (picked_by_percent, 1);
+};
+
+inline int picked_by_percent ()   { return PICK_BY_PERCENT (2, 32); }
+#ifdef SWIG
+%constant int picked_by_the_tool = PICK_BY_PERCENT (3, 33);
+#endif
