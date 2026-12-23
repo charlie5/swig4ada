@@ -169,4 +169,33 @@ inline int see_outside (const plane::Leaf &it)                   { return it.v +
 inline int marked  (plane::Marked<Point> *it)                    { return plane::see (it) + 1; }
 inline int shifted (plane::Shifted<2> *it)                       { return it->get (); }
 
+
+/* An alias in a namespace which is a reference, an array or a constant of a type of which the interface is shown nothing: the
+   wrapper, which is outside the namespace, cannot name what the alias stands for, and its local is named through the alias
+   ('swig_ada_element< plane::Leaf_ref >::type *', of the fragment 'swig_ada_ltype'). (Until 2026-12-23 the local and the cast
+   of the call named 'within::Node', and the wrapper did not compile, in every language.) A function which takes an array of
+   such a class is left out, as Ada has an address for each element, and its wrapper is compiled. */
+
+namespace plane
+{
+  using   Leaf_ref   = within::Node &;
+  using   Leaf_cref  = const within::Node &;
+  using   Leaf_moved = within::Node &&;
+  using   Leaf_ref2  = Leaf_ref;
+  using   Leaf_const = const within::Node;
+  typedef within::Node        Leaf_row  [3];
+  typedef within::Node        Leaf_grid [2][3];
+  typedef const within::Node  Leaf_crow [3];
+
+  inline int       by_ref    (Leaf_ref   it)                     { it.v += 1;   return it.v; }
+  inline int       by_cref   (Leaf_cref  it)                     { return it.v + 10; }
+  inline int       by_moved  (Leaf_moved it)                     { return it.v + 20; }
+  inline int       by_ref2   (Leaf_ref2  it)                     { return it.v + 30; }
+  inline int       by_const  (Leaf_const &it)                    { return it.v + 40; }
+  inline int       by_row    (Leaf_row   row)                    { return row [0].v + row [2].v; }
+  inline int       by_grid   (Leaf_grid  grid)                   { return grid [1][2].v * 10 + grid [0][1].v; }
+  inline int       by_crow   (Leaf_crow  row)                    { return row [1].v; }
+  inline Leaf_ref  the_ref   (Leaf_ref   it)                     { return it; }
+}
+
 #endif

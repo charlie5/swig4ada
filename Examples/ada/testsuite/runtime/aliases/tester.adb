@@ -221,5 +221,22 @@ begin
    end an_Alias_of_what_is_not_Shown;
 
 
+   an_Alias_of_a_Reference_to_what_is_not_Shown :
+   declare
+      use type aliases.Pointers.Leaf_Pointer;
+      the_Leaf : constant aliases.Pointers.Leaf_Pointer := a_leaf (1);
+   begin
+      --  The local and the cast of the call named the type as the namespace has it, 'within::Node', and the wrapper did not
+      --  compile until 2026-12-23.
+      --
+      check (by_ref   (the_Leaf) = 2   and by_ref (the_Leaf) = 3,                                              "an alias in a namespace of a reference to a type which is not shown, the object itself");
+      check (by_cref  (the_Leaf) = 13,                                                                         "of a constant reference");
+      check (by_moved (the_Leaf) = 23,                                                                         "of a reference to what may be moved");
+      check (by_ref2  (the_Leaf) = 33,                                                                         "of an alias of one");
+      check (by_const (aliases.Pointers.Leaf_const_Pointer (the_Leaf)) = 43,                                   "a reference to an alias of a constant one");
+      check (the_ref  (the_Leaf) = the_Leaf,                                                                   "and a result which is one");
+   end an_Alias_of_a_Reference_to_what_is_not_Shown;
+
+
    finish;
 end Tester;
