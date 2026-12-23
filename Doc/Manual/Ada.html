@@ -1740,6 +1740,11 @@ A structure of pointers to functions (a table of functions, as a library of C ha
 a record whose members are of those types: Ada calls a function of C through a member
 (<tt>the_Table.open (...)</tt>), and C calls the functions of Ada which a program puts into
 such a record.
+An array of pointers to functions, a variable or a member (<tt>int (*steps [2]) (int);</tt>),
+is an array of the access type (<tt>p_f_int_ret_int_Array (0 .. 1)</tt>), through which
+Ada calls each (<tt>steps (0).all (3)</tt>).
+A pointer to a function which takes <tt>(void)</tt> takes no parameter
+(<tt>access function return interfaces.c.int</tt>).
 </p>
 
 <p>
