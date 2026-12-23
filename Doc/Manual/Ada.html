@@ -1181,8 +1181,9 @@ to 16 bytes), a typedef of one is a subtype of the number, a pointer to one is
 a constant of one is worked out, beyond 64 bits too.
 <tt>swig.ads</tt> therefore needs a GNAT which has those types of <tt>Interfaces</tt>, as
 GNAT has on each machine of 64 bits.
-A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int128) 1)</tt>) is not
-made a constant.
+A <tt>#define</tt> whose value casts to one (<tt>#define WIDE ((__int128) 1)</tt>,
+<tt>((unsigned __int128) -1)</tt>, <tt>((__uint128_t) 1 &lt;&lt; 127)</tt>) is a constant of
+that type.
 </p>
 
 <p>
