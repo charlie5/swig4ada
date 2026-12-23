@@ -334,7 +334,8 @@ With <tt>-platform-macros</tt> the module defines those of GCC, for the platform
 SWIG was built: the sizes, the widths and the limits of the types
 (<tt>__SIZEOF_POINTER__</tt>, <tt>__INT_WIDTH__</tt>, <tt>__LONG_MAX__</tt>), those limits
 by the names of <tt>&lt;limits.h&gt;</tt> and <tt>&lt;stdint.h&gt;</tt> too
-(<tt>INT_MAX</tt>, <tt>UINTPTR_MAX</tt>), which SWIG does not read, the types
+(<tt>INT_MAX</tt>, <tt>UINTPTR_MAX</tt>), which SWIG does not read, the macros which
+make a constant of a type of a fixed width (<tt>UINT64_C</tt>, <tt>__INT64_C</tt>), the types
 which the named types are (<tt>__SIZE_TYPE__</tt>, <tt>__INT64_TYPE__</tt>), whether a
 character has a sign, the model of the numbers (<tt>__LP64__</tt>), the order of the bytes
 (<tt>__BYTE_ORDER__</tt>, <tt>__ORDER_LITTLE_ENDIAN__</tt>), the processor
