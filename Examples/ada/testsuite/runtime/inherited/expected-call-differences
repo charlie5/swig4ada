@@ -1,0 +1,8 @@
+# The classes of this case which './check_calls' finds to be bound otherwise than the compiler has them, each as the tool
+# cannot know: their base is one which the interface does not show (2026-12-23).
+#
+# A base with virtual functions has C++ construct the class, where nothing else of it says so: the class is one which C++
+# alone makes, which Ada has a pointer to, and is passed by none, so it is bound right.
+example.unseen_abstract
+example.unseen_concrete
+example.unseen_deeper

@@ -34,6 +34,10 @@ with
      inherited.Unseen_with,
      inherited.Unseen_left,
      inherited.Unseen_within,
+     inherited.Unseen_abstract,
+     inherited.Unseen_banned,
+     inherited.Unseen_concrete,
+     inherited.Unseen_deeper,
      inherited.Shown_below,
 
      Grades,
@@ -332,6 +336,35 @@ begin
       inherited.Unseen_left  .delete (the_Left);
       inherited.Unseen_within.delete (the_Within);
    end Default_constructors_of_which_the_compiler_alone_knows;
+
+
+   Constructors_of_which_the_compiler_alone_knows_whether_they_make_an_object :
+   declare
+      use type inherited.Unseen_abstract.Pointer,
+               inherited.Unseen_banned  .Pointer;
+
+      the_Concrete : constant inherited.Unseen_concrete.Pointer := inherited.Unseen_concrete.new_Item (5, 2.5);
+      the_Deeper   : constant inherited.Unseen_deeper  .Pointer := inherited.Unseen_deeper  .new_Item (6);
+   begin
+      check (not swig.Exceptions.is_Pending,                        "a class whose base is not shown is made by a constructor of its own");
+      check (inherited.Unseen_concrete.sum (the_Concrete.all) = 10,  "and is whole, with what its base holds");
+      check (inherited.Unseen_deeper.sum (the_Deeper.all) = 15,      "and so is one whose base is derived from such a base");
+
+      check (inherited.Unseen_abstract.new_Item (5) = null,         "a class which its base makes abstract is not made");
+      check (swig.Exceptions.is_Pending,                            "and an exception is pending");
+      swig.Exceptions.clear;
+
+      check (         inherited.Unseen_abstract.new_Item (5, 1.5) = null
+             and then swig.Exceptions.is_Pending,                   "nor by another constructor");
+      swig.Exceptions.clear;
+
+      check (         inherited.Unseen_banned.new_Item (7) = null
+             and then swig.Exceptions.is_Pending,                   "nor is one whose base keeps it from being made by 'new'");
+      swig.Exceptions.clear;
+
+      inherited.Unseen_concrete.delete (the_Concrete);
+      inherited.Unseen_deeper  .delete (the_Deeper);
+   end Constructors_of_which_the_compiler_alone_knows_whether_they_make_an_object;
 
    finish;
 end Tester;

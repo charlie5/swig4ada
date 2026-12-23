@@ -36,7 +36,10 @@
 #
 #  A folder other than 'generated' is that of another binding (one of the tool's own, a run-time case, a library),
 #  whose wrapper is compiled with the options which are given. Its report is 'unit-build/calls-<folder>/report.txt',
-#  and it is expected to have no differences. The specs of such a binding need not be named after its wrapper.
+#  and it is expected to have no differences, but for those which the two files of the same names list in a folder of
+#  its '-I' options, which is that of the sources of a run-time case (2026-12-23: 'inherited', whose classes are derived
+#  from what the interface does not show, which may make them abstract, or such as C++ constructs, unseen by the tool).
+#  The specs of such a binding need not be named after its wrapper.
 #
 #  A class is passed over where the tool names no class of C++ for it (one with no name), or the compiler does not
 #  know the class by the name which the tool gives, and a case of which the compiler cannot be asked
@@ -312,11 +315,17 @@ for Each in sorted(os.listdir(Generated)):
 open(os.path.join(Build, "report.txt"), "w").write("\n".join(Report) + "\n")
 
 def expected(File):
-    """The names of a file of the differences which are expected, of the suite: a binding of its own has none."""
-    File = os.path.join(Here, File)
+    """The names of a file of the differences which are expected: of the suite, beside this script, or of another binding,
+       in a folder of its '-I' options (that of the sources of a run-time case). A binding with no such file has none."""
+    Folders = [Here] if is_Suite else [Each[2:] for Each in Options if Each.startswith("-I") and len(Each) > 2]
 
-    return [Each.split()[0] for Each in open(File).read().split("\n")
-            if Each.strip() and not Each.startswith("#")] if is_Suite and os.path.exists(File) else []
+    for Folder in Folders:
+        Path = os.path.join(Folder, File)
+
+        if os.path.exists(Path):
+            return [Each.split()[0] for Each in open(Path).read().split("\n")
+                    if Each.strip() and not Each.startswith("#")]
+    return []
 
 
 Expected          = expected("expected-call-differences")

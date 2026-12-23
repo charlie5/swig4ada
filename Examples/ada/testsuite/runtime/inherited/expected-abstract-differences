@@ -1,0 +1,4 @@
+# The classes of this case which C++ takes for abstract ones, and the tool does not, as the pure function is of a base which
+# the interface does not show (2026-12-23). Such a class is one which C++ alone makes, so Ada declares no object of it, and
+# 'new_Item' asks the compiler whether C++ makes one: it makes none, and leaves an exception pending.
+example.unseen_abstract

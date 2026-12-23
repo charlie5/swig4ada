@@ -408,3 +408,23 @@ inline Unseen_below *unseen_below ()    { static Unseen_below it (20, 1);   retu
 inline Shown_below  *shown_below  ()    { return new Shown_below; }
 inline Unseen_below  unseen_given (int v)                  { return Unseen_below (v, 1); }     /* Not bound, as its layout is not known. */
 inline int           unseen_taken (Unseen_defaulted it)    { return it.kept; }                 /* The wrapper holds an object which it cannot make. */
+
+
+/* The constructors which a class declares, where a base that the interface does not show may keep C++ from making an object
+   by them: a pure function of that base which the class does not define makes it abstract ('Unseen_abstract'), and an
+   'operator new' which that base deletes keeps it from being made by 'new' ('Unseen_banned'). The compiler alone knows, and is
+   asked (2026-12-23, as it is of the default constructor above): 'new_Item' makes no object then, and leaves an exception
+   pending, and one which can be made is made, the base being one of a base too ('Unseen_deeper'). (Until then the wrapper made
+   the object, and did not compile where C++ makes none.) */
+
+#ifndef SWIG
+struct Unseen_pure   { virtual int pure () const = 0;   virtual ~Unseen_pure () {}   int base_kept = 3; };
+struct Unseen_no_new { void *operator new (std::size_t) = delete;   int base_kept = 4; };
+#endif
+
+struct Unseen_abstract : Unseen_pure     { Unseen_abstract (int v) : v (v) {}   Unseen_abstract (int a, double b) : v (a + (int) b) {}   int v; };
+struct Unseen_banned   : Unseen_no_new   { Unseen_banned (int v) : v (v) {}   int v;   int sum () const { return v + base_kept; } };
+struct Unseen_concrete : Unseen_pure     { Unseen_concrete (int v, double w) : v (v + (int) w) {}   int pure () const override { return v; }   int v;
+                                           int sum () const { return v + base_kept; } };
+struct Unseen_deeper   : Unseen_abstract { Unseen_deeper (int v) : Unseen_abstract (v, 0.5) {}   int pure () const override { return 2 * v; }
+                                           int sum () const { return pure () + base_kept; } };
