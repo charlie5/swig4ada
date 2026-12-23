@@ -5384,24 +5384,47 @@ is
 
                      if is_Said     -- The wrapper of an imported module has the function of a class of its own.
                      then
-                        if Each.construction_is_Asked
-                        then
-                           swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaNewByDefault"));
-                        end if;
+                        --  Whether C++ makes an object of a class which is derived from what the interface does not show,
+                        --  by a constructor which the class declares, the compiler alone knows: that base may make the class
+                        --  abstract, by a pure function which the class does not define, or may not let it be made by 'new'.
+                        --  It is asked ('swig_ada_new_asked', of 'ada.swg'), as it is of the default constructor which the
+                        --  class leaves to the compiler. (Until 2026-12-23 the wrapper made the object, and did not compile
+                        --  where C++ makes none.)
+                        --
+                        declare
+                           is_Asked : constant Boolean :=          Each.construction_Function = ""
+                                                          and then not Each.construction_is_Asked
+                                                          and then the_Record.has_an_unknown_Base;
+                           the_Call : constant String  := the_Class & " (" & to_String (Each.construction_Arguments) & ");";
+                        begin
+                           if Each.construction_is_Asked
+                           then
+                              swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaNewByDefault"));
+                           elsif is_Asked
+                           then
+                              swig_Core.Binding.Swig_fragment_emit (to_Doh ("SwigAdaNewAsked"));
+                           end if;
 
-                        append (the_Allocators,   macro_put_Aside (the_Class)
-                                                & "extern " & the_Class & " * " & the_Symbol & " (" & to_String (Each.construction_Parameters) & ")" & NL
-                                                & "{"                                                                                              & NL
-                                                & to_String (Each.construction_Code)
-                                                & (if Each.construction_Function /= ""     -- A constructor which '%extend' adds makes its object with 'new' itself.
-                                                   then   "  return " & to_String (Each.construction_Function) & " (" & to_String (Each.construction_Arguments) & ");"
-                                                   elsif Each.construction_is_Asked     -- The compiler alone knows whether C++ can make one.
-                                                   then   "  return swig_ada_new_by_default< " & the_Class & " > ();"
-                                                   else   "  return new " & the_Class & " (" & to_String (Each.construction_Arguments) & ");")
-                                                & NL
-                                                & "}"                                                                                              & NL
-                                                & macro_put_Back (the_Class)
-                                                & NL);
+                           append (the_Allocators,   macro_put_Aside (the_Class)
+                                                   & "extern " & the_Class & " * " & the_Symbol & " (" & to_String (Each.construction_Parameters) & ")" & NL
+                                                   & "{"                                                                                              & NL
+                                                   & to_String (Each.construction_Code)
+                                                   & (if Each.construction_Function /= ""     -- A constructor which '%extend' adds makes its object with 'new' itself.
+                                                      then   "  return " & to_String (Each.construction_Function) & " (" & to_String (Each.construction_Arguments) & ");"
+                                                      elsif Each.construction_is_Asked     -- The compiler alone knows whether C++ can make one.
+                                                      then   "  return swig_ada_new_by_default< " & the_Class & " > ();"
+                                                      elsif is_Asked
+                                                      then   "#if __cplusplus >= 201103L"                                                            & NL
+                                                           & "  return swig_ada_new_asked< " & the_Class & " > (" & to_String (Each.construction_Arguments) & ");" & NL
+                                                           & "#else"                                                                                 & NL
+                                                           & "  return new " & the_Call                                                              & NL
+                                                           & "#endif"
+                                                      else   "  return new " & the_Call)
+                                                   & NL
+                                                   & "}"                                                                                              & NL
+                                                   & macro_put_Back (the_Class)
+                                                   & NL);
+                        end;
                      end if;
                   end;
                end if;

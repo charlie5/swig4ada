@@ -1184,6 +1184,39 @@ static T *swig_ada_new_by_default ()
 %}
 
 /* -----------------------------------------------------------------------------
+ * How an object is made by a constructor which its class declares, where the compiler is asked (a fragment, as above):
+ * a class which is derived from what the interface does not show may be abstract by that base, which has a pure
+ * function that the class does not define, or that base may not let it be made by 'new' (an 'operator new' which is
+ * deleted). The call is written within '#if __cplusplus >= 201103L', and as 'new T (...)' otherwise.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaNewAsked", "header") %{
+#if defined (__cplusplus) && __cplusplus >= 201103L
+#include <utility>
+/* Makes an object of a class by one of its constructors, where C++ lets it. Where it does not, no object is made: an
+   exception is pending (see 'swig.Exceptions'), and the pointer is null. */
+template <typename T, typename... A>
+static auto swig_ada_made_asked (int, A&&... a) -> decltype (new T (std::forward<A> (a)...))
+{
+  return new T (std::forward<A> (a)...);
+}
+
+template <typename T, typename... A>
+static T *swig_ada_made_asked (long, A&&...)
+{
+  SWIG_AdaThrowException (SWIG_AdaException, "C++ makes no object of this class by this constructor, so 'new_Item' makes none: a base which the interface does not show makes it abstract, or does not let it be made by 'new'.");
+  return 0;
+}
+
+template <typename T, typename... A>
+static T *swig_ada_new_asked (A&&... a)
+{
+  return swig_ada_made_asked<T> (0, std::forward<A> (a)...);
+}
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * How the storage of an object is freed, where the compiler is asked which 'operator delete' its class has (a fragment,
  * which the Ada module asks for where it writes a use of the function, so that a wrapper which has none is as it was).
  * ----------------------------------------------------------------------------- */
