@@ -113,6 +113,14 @@ begin
    check (wide_mask  = Top,                                                "and one of 'unsigned __int128'");
    check (anonymous_enum_1'Enum_Rep (wide_bytes) = 16,                     "the size of one is worked out");
 
+   check (    WIDE_ONE      = 1
+          and WIDE_MAX      = swig.unsigned_int128'Last
+          and WIDE_SHIFTED  = 2 ** 100
+          and WIDE_NEGATIVE = -5
+          and WIDE_HIGHEST  = 2 ** 127,                                    "a macro which casts to one is a constant of its type");
+   check (macros_are_cxx_s (WIDE_ONE, WIDE_MAX, WIDE_SHIFTED, WIDE_NEGATIVE, WIDE_HIGHEST) = 1,
+                                                                           "and each is the value which C++ gives the macro");
+
    --  Overloads.
    --
    check (    which (swig.long_long'(1))        = 1

@@ -71,4 +71,19 @@ static const __int128      wc_limit       = ((__int128) 1 << 100) + 5;
 
 enum { wc_bytes = sizeof (__int128) };
 
+
+/* Macros which cast to one, each a constant of its type which the tool works out (until 2026-12-24 the core's
+   preprocessor dropped each, with nothing said), and a function which holds what Ada is given against them. */
+
+#define WC_ONE        ((__int128) 1)
+#define WC_MAX        ((unsigned __int128) -1)
+#define WC_FAR        (((unsigned __int128) 1) << 100)
+#define WC_NEGATIVE   ((signed __int128) -5)
+#define WC_HIGHEST    ((__uint128_t) 1 << 127)
+
+static int                 wc_macros_are_c_s (__int128 one,  unsigned __int128 max,  unsigned __int128 far,  __int128 negative,  __uint128_t highest)
+{
+  return one == WC_ONE && max == WC_MAX && far == WC_FAR && negative == WC_NEGATIVE && highest == WC_HIGHEST;
+}
+
 #endif

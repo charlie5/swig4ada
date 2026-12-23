@@ -100,4 +100,19 @@ template <class T> int Holder<T>::count = 5;
 
 inline int          held_count    ()                          { return Holder<__int128>::count + Holder<unsigned __int128>::count; }
 
+
+/* Macros which cast to one, each a constant of its type which the tool works out (until 2026-12-24 the core's
+   preprocessor dropped each, with nothing said), and a function which holds what Ada is given against them. */
+
+#define WIDE_ONE        ((__int128) 1)
+#define WIDE_MAX        ((unsigned __int128) -1)
+#define WIDE_SHIFTED    (((unsigned __int128) 1) << 100)
+#define WIDE_NEGATIVE   ((signed __int128) -5)
+#define WIDE_HIGHEST    ((__uint128_t) 1 << 127)
+
+inline int          macros_are_cxx_s (__int128 one,  unsigned __int128 max,  unsigned __int128 shifted,  __int128 negative,  __uint128_t highest)
+{
+  return one == WIDE_ONE && max == WIDE_MAX && shifted == WIDE_SHIFTED && negative == WIDE_NEGATIVE && highest == WIDE_HIGHEST;
+}
+
 #endif

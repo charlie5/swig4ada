@@ -80,5 +80,13 @@ begin
    check (wc_limit = 2 ** 100 + 5,                                         "a constant of one which is beyond 64 bits is worked out");
    check (anonymous_enum_1'Enum_Rep (wc_bytes) = 16,                       "the size of one is worked out");
 
+   check (    WC_ONE      = 1
+          and WC_MAX      = swig.unsigned_int128'Last
+          and WC_FAR      = 2 ** 100
+          and WC_NEGATIVE = -5
+          and WC_HIGHEST  = 2 ** 127,                                      "a macro which casts to one is a constant of its type");
+   check (wc_macros_are_c_s (WC_ONE, WC_MAX, WC_FAR, WC_NEGATIVE, WC_HIGHEST) = 1,
+                                                                           "and each is the value which C gives the macro");
+
    finish;
 end Tester;
