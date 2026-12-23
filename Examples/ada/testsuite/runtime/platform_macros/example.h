@@ -238,3 +238,34 @@ inline int compiled_hosted_is_told   ()     { return HOSTED_IS_TOLD; }
 #define TOLD_OWN_UINT            UINT_MAX
 
 inline long long           limit_int64       ()   { return INT64_MAX; }
+
+
+/* The macros which make a constant of a type of a fixed width ('UINT64_C (1)', of <stdint.h>, and GCC's own
+   '__UINT64_C'). Until 2026-12-23 the tool had none of them: a literal which one gave was not worked out (warning
+   863), and an enumeration which one kept 64 bits wide was bound as an 'int', where the compiler has it of 64 bits,
+   as samba's 'ndr.h' has its flags (round 15 of the GUI). */
+
+#include <cstddef>
+
+enum Wide_flags { WIDE_LOW = 1U << 31, WIDE_HIGH = UINT64_C (1) << 32 };
+
+struct Flagged
+{
+  Wide_flags flags;
+  unsigned   depth;
+};
+
+#define TOLD_INT8_C       INT8_C (-7)
+#define TOLD_UINT32_C     UINT32_C (4000000000)
+#define TOLD_INT64_C      INT64_C (-9000000000)
+#define TOLD_UINTMAX_C    UINTMAX_C (18000000000000000000)
+#define TOLD_GCC_UINT64   (__UINT64_C (1) << 40)
+
+inline unsigned long long  wide_high           ()   { return WIDE_HIGH; }
+inline int                 size_of_flagged     ()   { return sizeof (Flagged); }
+inline int                 place_of_depth      ()   { return offsetof (Flagged, depth); }
+inline long long           compiled_int8_c     ()   { return TOLD_INT8_C; }
+inline unsigned long long  compiled_uint32_c   ()   { return TOLD_UINT32_C; }
+inline long long           compiled_int64_c    ()   { return TOLD_INT64_C; }
+inline unsigned long long  compiled_uintmax_c  ()   { return TOLD_UINTMAX_C; }
+inline unsigned long long  compiled_gcc_uint64 ()   { return TOLD_GCC_UINT64; }

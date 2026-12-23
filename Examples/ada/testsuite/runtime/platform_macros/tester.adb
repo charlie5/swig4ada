@@ -4,6 +4,7 @@ with
      platform_macros.Modelled,
      platform_macros.Halved,
      platform_macros.Bounded,
+     platform_macros.Flagged,
 
      swig,
      interfaces.C,
@@ -139,6 +140,31 @@ begin
       check (         swig.long_long (TOLD_OWN_INT64) = limit_int64
              and then TOLD_OWN_UINT                   = limit_uint,          "a limit which a header defines itself is that header's, and the compiler's");
    end a_Limit_which_a_Header_defines_itself;
+
+
+   the_Macros_which_make_a_Constant :
+   declare
+      use type swig.long_long,
+               swig.unsigned_long_long;
+
+      the_Flagged : Flagged.Item;
+   begin
+      --  'UINT64_C (1)', of <stdint.h>, and GCC's own '__UINT64_C' make a constant of a type of a fixed width. Until
+      --  2026-12-23 the tool had none of them: the literal was not worked out (warning 863), and the enumeration was
+      --  bound as an 'int', where the compiler has it of 64 bits.
+      --
+      check (         swig.unsigned_long_long (Wide_flags'Enum_Rep (WIDE_HIGH)) = wide_high
+             and then Wide_flags'Size                                        = 64,
+                                                                             "a literal which 'UINT64_C' gives is worked out, and its enumeration is of 64 bits");
+      check (         Flagged.Item'Size / 8      = size_of_flagged
+             and then the_Flagged.depth'Position = place_of_depth,           "a structure which holds it has the size and the places of the compiler's");
+      check (         swig.long_long          (TOLD_INT8_C)     = compiled_int8_c
+             and then swig.unsigned_long_long (TOLD_UINT32_C)   = compiled_uint32_c
+             and then swig.long_long          (TOLD_INT64_C)    = compiled_int64_c
+             and then swig.unsigned_long_long (TOLD_UINTMAX_C)  = compiled_uintmax_c
+             and then swig.unsigned_long_long (TOLD_GCC_UINT64) = compiled_gcc_uint64,
+                                                                             "each of the macros which make a constant gives what the compiler has");
+   end the_Macros_which_make_a_Constant;
 
    finish;
 end Tester;

@@ -312,13 +312,14 @@ def check_the_Queries (Language, Standard):
 #  a macro which the compiler defines, with what it names expanded, and the name itself of one which it does not. A
 #  name which the compiler defines at no standard is a limit of a header (<limits.h>), and is not asked of; nor is the
 #  version of the compiler, which is that of the compiler which built the tool. (Until 2026-12-23 the tool had two of
-#  the features of C++, as C++98 has them, whatever the standard, and '__GNUC_STDC_INLINE__' in C90.)
+#  the features of C++, as C++98 has them, whatever the standard, and '__GNUC_STDC_INLINE__' in C90.) A macro which
+#  makes a constant ('CONSTANT', '__UINT64_C') is called with a number, so that its text is held against the compiler's.
 
 Platform_table = os.path.join (Root, "Source", "Modules", "ada", "platform_macros.cxx")
 Standard_table = os.path.join (Root, "Source", "Modules", "ada", "standard_macros.h")
 Versions       = {"__GNUC__", "__GNUC_MINOR__", "__GNUC_PATCHLEVEL__", "__GNUG__", "__VERSION__"}
 
-the_Platform_names = [(Kind, Name) for Kind, Name in re.findall (r"^\s*(THE|OWN|OWN_OF_CPP) \((\w+)\)", open (Platform_table).read (), re.M)]
+the_Platform_names = [(Kind, Name) for Kind, Name in re.findall (r"^\s*(THE|OWN|OWN_OF_CPP|CONSTANT) \((\w+)\)", open (Platform_table).read (), re.M)]
 the_Standard_names = [(Language == "1", Name) for Name, Language in re.findall (r'^  \{"(\w+)", ([01]),', open (Standard_table).read (), re.M)]
 
 def gcc_defines (Language, Standard):
@@ -334,7 +335,8 @@ def check_the_Macros (Language, Standard):
                     | {Name for of_Cpp, Name in the_Standard_names if of_Cpp == (Language == "c++")})
     Names = [Name for Name in Names if Name in Ever_defined [Language] and Name not in Versions]
     Mode  = "%s_%s" % (Language.replace ("+", "x"), Standard)
-    Text  = "".join ("MACRO_%d %s\n" % (Index, Name) for Index, Name in enumerate (Names))
+    Called = {Name for Kind, Name in the_Platform_names if Kind == "CONSTANT"}
+    Text  = "".join ("MACRO_%d %s%s\n" % (Index, Name, " (7)" if Name in Called else "") for Index, Name in enumerate (Names))
 
     with open (os.path.join (Folder, Mode + "_macros.h"), "w") as the_File:
         the_File.write (Text)
