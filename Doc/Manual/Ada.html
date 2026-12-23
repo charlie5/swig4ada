@@ -2347,6 +2347,11 @@ leaves its default constructor to the compiler, the compiler alone knows whether
 Its <tt>new_Item</tt> makes the object where it has; where it has none, <tt>new_Item</tt>
 returns a null pointer and leaves an exception pending, which <tt>swig.Exceptions.check</tt>
 raises.
+So it is with a constructor which such a class declares, as a base which the interface
+does not show may make the class abstract, by a pure function which the class does not
+define, or may not let it be made by <tt>new</tt>: its <tt>new_Item</tt> makes the object
+where C++ does so (where the wrapper is compiled as C++11 or later), and else returns a
+null pointer and leaves an exception pending.
 A class whose <tt>operator new</tt> is deleted or private has no <tt>new_Item</tt>, as C++
 does not make one so; where its layout is known it has its <tt>construct</tt>, which makes
 the object in the storage which Ada declares.
