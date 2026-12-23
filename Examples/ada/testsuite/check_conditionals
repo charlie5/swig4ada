@@ -305,6 +305,64 @@ def check_the_Queries (Language, Standard):
     return len (Values) + len (Theirs), Wrong
 
 
+#  The macros which the tool defines for the platform and the compiler ('-compiler-macros', 2026-12-23): each which the
+#  tables of 'Source/Modules/ada' name ('platform_macros.cxx', which the compiler of the tool fills in, and
+#  'standard_macros.h', of those which differ between standards) is held against what the compiler defines, in each
+#  standard. The same names are given to the preprocessor of each, and each must come out as the other's: the text of
+#  a macro which the compiler defines, with what it names expanded, and the name itself of one which it does not. A
+#  name which the compiler defines at no standard is a limit of a header (<limits.h>), and is not asked of; nor is the
+#  version of the compiler, which is that of the compiler which built the tool. (Until 2026-12-23 the tool had two of
+#  the features of C++, as C++98 has them, whatever the standard, and '__GNUC_STDC_INLINE__' in C90.)
+
+Platform_table = os.path.join (Root, "Source", "Modules", "ada", "platform_macros.cxx")
+Standard_table = os.path.join (Root, "Source", "Modules", "ada", "standard_macros.h")
+Versions       = {"__GNUC__", "__GNUC_MINOR__", "__GNUC_PATCHLEVEL__", "__GNUG__", "__VERSION__"}
+
+the_Platform_names = [(Kind, Name) for Kind, Name in re.findall (r"^\s*(THE|OWN|OWN_OF_CPP) \((\w+)\)", open (Platform_table).read (), re.M)]
+the_Standard_names = [(Language == "1", Name) for Name, Language in re.findall (r'^  \{"(\w+)", ([01]),', open (Standard_table).read (), re.M)]
+
+def gcc_defines (Language, Standard):
+    return {Line.split () [1].split ("(") [0] for Line in subprocess.run (["gcc", "-dM", "-E", "-x", Language, "-std=" + Standard, "/dev/null"],
+                                                                          capture_output = True, text = True).stdout.splitlines ()}
+
+Ever_defined = {Language: set ().union (*(gcc_defines (Language, Standard) for Each, Standard in Modes if Each == Language)) for Language in ("c", "c++")}
+
+
+def check_the_Macros (Language, Standard):
+    "The macros of the two tables which the tool defines otherwise than the compiler, in the language and the standard."
+    Names = sorted ({Name for Kind, Name in the_Platform_names if Kind != "OWN_OF_CPP" or Language == "c++"}
+                    | {Name for of_Cpp, Name in the_Standard_names if of_Cpp == (Language == "c++")})
+    Names = [Name for Name in Names if Name in Ever_defined [Language] and Name not in Versions]
+    Mode  = "%s_%s" % (Language.replace ("+", "x"), Standard)
+    Text  = "".join ("MACRO_%d %s\n" % (Index, Name) for Index, Name in enumerate (Names))
+
+    with open (os.path.join (Folder, Mode + "_macros.h"), "w") as the_File:
+        the_File.write (Text)
+
+    with open (os.path.join (Folder, Mode + "_macros.i"), "w") as the_File:
+        the_File.write ("%module macros\n" + Text)
+
+    def lines_of (Command):
+        Done = subprocess.run (Command, capture_output = True, text = True, env = Environment, cwd = Folder)
+        return {int (Line.split () [0] [6:]): " ".join (Line.split () [1:]) for Line in Done.stdout.splitlines () if Line.startswith ("MACRO_")}
+
+    Theirs = lines_of (["gcc", "-E", "-P", "-w", "-x", Language, "-std=" + Standard, os.path.join (Folder, Mode + "_macros.h")])
+    Ours   = lines_of ([Tool, "-ada", "-std=" + Standard, "-compiler-macros", "-E"] + (["-c++"] if Language == "c++" else [])
+                       + [os.path.join (Folder, Mode + "_macros.i")])
+    Wrong  = ["%s: '%s' is '%s' to the compiler, and '%s' to the tool." % (Mode, Name, Theirs.get (Index), Ours.get (Index))
+              for Index, Name in enumerate (Names) if Theirs.get (Index) != Ours.get (Index)]
+
+    return len (Names), Wrong
+
+
+Macros_asked = 0
+Macros_wrong = []
+
+for Mode in Modes:
+    Count, Wrong_of_the_Mode = check_the_Macros (*Mode)
+    Macros_asked += Count
+    Macros_wrong += Wrong_of_the_Mode
+
 Asked_of = 0
 Queries_wrong = []
 
@@ -329,6 +387,12 @@ with open (os.path.join (Build, "report.txt"), "w") as the_Report:
     for Each in Queries_wrong:
         the_Report.write ("   " + Each + "\n")
 
+    the_Report.write ("Macros of the platform and compiler: %d\n" % Macros_asked)
+    the_Report.write ("Defined otherwise than it does:      %d\n" % len (Macros_wrong))
+
+    for Each in Macros_wrong:
+        the_Report.write ("   " + Each + "\n")
+
 print ("Conditionals which were worked out: %d" % Total)
 print ("Refused by the tool:                %d" % Refused)
 print ("Otherwise than the compiler has it: %d" % len (Wrong))
@@ -342,4 +406,10 @@ print ("Answered otherwise than it does:    %d" % len (Queries_wrong))
 for Each in Queries_wrong [:20]:
     print ("   " + Each)
 
-sys.exit (1 if Wrong or Refused or Queries_wrong else 0)
+print ("Macros of the platform and compiler: %d" % Macros_asked)
+print ("Defined otherwise than it does:      %d" % len (Macros_wrong))
+
+for Each in Macros_wrong [:20]:
+    print ("   " + Each)
+
+sys.exit (1 if Wrong or Refused or Queries_wrong or Macros_wrong else 0)
