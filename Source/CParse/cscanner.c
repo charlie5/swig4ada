@@ -1402,6 +1402,8 @@ typedef struct {
   int before;         /* The token ahead of the whole. */
   int after_a_type;   /* A type, or what may be one, is ahead of it in its declaration. */
   int is_template;    /* The keyword 'template' stands ahead of its last part. */
+  int names_a_parameter;     /* It names a parameter of the template which is being declared: its first part is one, or an argument. */
+  int is_dependent;          /* Its scope does, so its last part is no template where no 'template' says that it is. */
 } swig4ada_name;
 
 static swig4ada_name swig4ada_last_name;
@@ -1432,18 +1434,29 @@ static int swig4ada_is_a_type_word(int token) {
 /* Is told of each token, with the two ahead of it. */
 static void swig4ada_note_the_name(int token, int before, int before_that) {
   if (token == ID) {
+    int is_a_parameter = cparse_cplusplus && cparse_is_a_template_parameter(yylval.id);
     if (before == DCOLON || (before == TEMPLATE && before_that == DCOLON)) {
       swig4ada_append("::");
+      swig4ada_last_name.is_dependent = swig4ada_last_name.names_a_parameter;
     } else {
       *swig4ada_last_name.text = 0;
       swig4ada_last_name.before = before;
       swig4ada_last_name.after_a_type = swig4ada_after_a_type;
+      swig4ada_last_name.names_a_parameter = is_a_parameter;
+      swig4ada_last_name.is_dependent = 0;
       swig4ada_after_a_type = 1;
+    }
+    if (is_a_parameter) {     /* Each name whose arguments are open names it too. */
+      int each;
+      for (each = 0; each < swig4ada_depth_of_names && each < 32; each++)
+	swig4ada_outer_names[each].names_a_parameter = 1;
     }
     swig4ada_last_name.is_template = before == TEMPLATE;
     swig4ada_append(yylval.id);
   } else if (token == NONID || token == NAMED_CAST) {
     *swig4ada_last_name.text = 0;
+    swig4ada_last_name.names_a_parameter = 0;
+    swig4ada_last_name.is_dependent = 0;
     swig4ada_last_name.before = before;
     swig4ada_last_name.after_a_type = swig4ada_after_a_type;
     swig4ada_after_a_type = 1;
@@ -1471,7 +1484,9 @@ static void swig4ada_note_the_name(int token, int before, int before_that) {
 }
 
 /* swig4ada: whether a '<' is a comparison, by the token ahead of it: after a value it is, and after a name it is where that names a
-   value and no template, or where no '>' closes it, or, within a value, where a name or a number follows that '>'. A group in
+   value and no template, or where no '>' closes it, or, within a value, where a name or a number follows that '>'. After a member of
+   what names a parameter of the template which is being declared it is too, where no 'template' stands ahead of the member and it is
+   not known for a template ('std::numeric_limits<Integer>::digits10 <', as C++ has it), and after the '>' which closes arguments. A group in
    brackets may have been passed over, and its '(' then is the last token. */
 static int swig4ada_in_a_value = 0;     /* 1 after the '=' of a value, and -1 where a '=' has a type after it. */
 
@@ -1481,6 +1496,9 @@ static int swig4ada_is_less_than(int before) {
   case LPAREN: case CALL_LPAREN: case NAME_LPAREN: case VALUE_LPAREN: case RPAREN: case CHARCONST: case NUM_INT: case NUM_UNSIGNED: case NUM_LONG: case NUM_ULONG: case NUM_LONGLONG:
   case NUM_ULONGLONG: case NUM_FLOAT: case NUM_DOUBLE: case NUM_LONGDOUBLE: case NUM_BOOL:
     return 1;
+  case GREATERTHAN:     /* After the '>' which closes the arguments of a template, which no '<' may open again ('decimal_val_v<T> < 128', of
+			   Boost's decimal, since 2026-12-23). */
+    return 1;
   case ID:
     if (swig4ada_last_name.is_template)
       return 0;
@@ -1488,6 +1506,8 @@ static int swig4ada_is_less_than(int before) {
     if (kind & SWIG4ADA_TEMPLATE)
       return 0;
     if (kind == SWIG4ADA_VALUE)
+      return 1;
+    if (swig4ada_last_name.is_dependent)     /* A member of what names a parameter of the template, of which nothing says that it is one. */
       return 1;
     opens = Scanner_opens_a_template(scan);
     return opens == 0 || (opens >= 2 && swig4ada_in_a_value > 0);

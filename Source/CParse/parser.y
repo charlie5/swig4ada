@@ -21,8 +21,11 @@
    Please don't increase the number of the conflicts if at all possible. And if
    you really have no choice but to do it, make sure you clearly document each
    new conflict in this file.
+
+   swig4ada: the thirteenth is 'exprmem LBRACKET', an element of what a call gives, against what follows an expression; it is a
+   shift, as that of 'string LBRACKET' is.
  */
-%expect 12
+%expect 13
 
 /* Make the internal token numbers the same as the external token numbers
  * which saves Bison generating a lookup table to map between them, giving
@@ -920,6 +923,21 @@ void cparse_atomic(int of_a_declaration) {
     swig4ada_atomic_seen = 1;
     swig4ada_atomic_depth = swig4ada_open_bodies ? Len(swig4ada_open_bodies) : 0;
   }
+}
+
+/* swig4ada: whether a name is that of a parameter of the template which is being declared, or of the class template which holds
+   it, for the scanner: a member of what names one is no template where no 'template' says that it is
+   ('std::numeric_limits<Integer>::digits10 < 9', of Boost's decimal). */
+int cparse_is_a_template_parameter(const char *name) {
+  Parm *p;
+  int outer;
+  for (outer = 0; outer < 2; outer++)
+    for (p = outer ? (currentOuterClass ? Getattr(currentOuterClass, "template_parameters") : 0) : template_parameters; p; p = nextSibling(p)) {
+      String *its_name = Getattr(p, "name");
+      if (its_name && strcmp(Char(its_name), name) == 0)
+	return 1;
+    }
+  return 0;
 }
 
 void cparse_inline(int what) {
@@ -11289,6 +11307,14 @@ exprmem        : idcolon ARROW ID {
 	       | exprmem[in] LPAREN {
 		 if (skip_balanced('(', ')') < 0) Exit(EXIT_FAILURE);
 		 $$ = $in;
+		 append_expr_from_scanner($$.val);
+	       }
+	       | exprmem[in] LBRACKET {     /* swig4ada: an element of what a call gives ('string<S::get()[N]...>', of Boost's Hana), which
+					       stands among the arguments of a template, where the grammar reads them. What is in the
+					       brackets is not read, as of a string. */
+		 if (skip_balanced('[', ']') < 0) Exit(EXIT_FAILURE);
+		 $$ = $in;
+		 $$.type = T_UNKNOWN;
 		 append_expr_from_scanner($$.val);
 	       }
 	       | user_literal PERIOD ID {     /* swig4ada */

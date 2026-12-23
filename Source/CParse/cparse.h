@@ -66,6 +66,7 @@ extern void cparse_forget_the_parameters(void);               /* swig4ada: those
 extern int swig4ada_kind_of(const char *name);
 extern void swig4ada_add_what_it_selects(String *size);
 extern void cparse_inline(int what);                           /* swig4ada: the scanner tells of an 'inline' (1), of braces which it passes over (2) and of a declaration which it does (0), see 'parser.y'. */
+extern int cparse_is_a_template_parameter(const char *name);     /* swig4ada: whether a name is that of a parameter of the template which is being declared, see 'parser.y'. */
 extern void cparse_atomic(int of_a_declaration);               /* swig4ada: the scanner tells of an '_Atomic', and whether it is of a declaration and not of a parameter, see 'parser.y'. */
 extern int cparse_qualifier(int is_const, int ahead);     /* swig4ada: the scanner tells of a qualifier beside the definition of a class or an enumeration, see 'parser.y'. */
 
