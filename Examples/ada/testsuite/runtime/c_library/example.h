@@ -902,7 +902,7 @@ struct kw_atomic { _Atomic int count;   _Atomic (long) total;   char last; };
 static void                       kw_atomic_fill (struct kw_atomic* a)                { a->count = 3;   a->total = 4000000000L;   a->last = 'l'; }
 
 _Thread_local int                 kw_per_thread = 6;                                  /* Each thread has its own. */
-static unsigned __int128          kw_huge     (void)                                  { return 1; }     /* Left out: its type is not known. */
+static unsigned __int128          kw_huge     (void)                                  { return 1; }     /* A number of 128 bits, since 2026-12-23. */
 static int                        kw_last     (void)                                  { return 99; }    /* What follows them all is read. */
 
 
@@ -1246,12 +1246,12 @@ static int   visited (int start, int (visit_fn) (int value), int (*plain_fn) (in
 static int   (bracketed) (int value)                                                           { return value + 1; }
 
 
-/* A typedef of a type which the compiler has of itself (its list of arguments, as its <stdarg.h> names it, and its
-   integer of 128 bits) is a type which is not known, as the type itself is: what takes or returns one is left out,
-   with a warning, and the wrapper compiles. (Until 2026-12-18 such a typedef was a structure which is declared and
-   not defined, an address, with nothing said: the wrapper function of 'sum_own' assigned a list, which is an array,
-   and did not compile, and 'broad_twice' was given an address where C passes its number. Found by <stdio.h> of the
-   C library, with the headers which it includes.) */
+/* A typedef of a type which the compiler has of itself (its list of arguments, as its <stdarg.h> names it) is a type
+   which is not known, as the type itself is: what takes or returns one is left out, with a warning, and the wrapper
+   compiles. (Until 2026-12-18 such a typedef was an address: the wrapper function of 'sum_own' assigned a list, an
+   array, and did not compile, and 'broad_twice' was given an address where C passes its number. Found by <stdio.h>
+   of the C library, with the headers which it includes. Since 2026-12-23 the integer of 128 bits is a number, and so
+   is a typedef of it: 'broad_twice' takes and gives one, where until then it was left out.) */
 
 typedef __builtin_va_list own_list;
 typedef __int128          broad_t;

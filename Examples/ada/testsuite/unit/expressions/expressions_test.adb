@@ -258,7 +258,23 @@ is
       (+"(unsigned __int32) -1",                         an_unsigned_int,       +"4294967295"),
       (+"static_cast<__int32> (5000000000)",             an_int,                +"705032704"),
       (+"sizeof (__int64) + sizeof (unsigned __int16)",  an_unsigned_long,      +"10"),
-      (+"sizeof (__int8) + sizeof (__int32)",            an_unsigned_long,      +"5")
+      (+"sizeof (__int8) + sizeof (__int32)",            an_unsigned_long,      +"5"),
+
+      --  The integers of 128 bits of GCC and Clang, whose rank is above that of a 'long long', and the typedefs which
+      --  the compiler has of them.
+      --
+      (+"(__int128) 1 << 100",                           an_int128,             +"1267650600228229401496703205376"),
+      (+"-((__int128) 1 << 120)",                        an_int128,             +"-1329227995784915872903807060280344576"),
+      (+"~(unsigned __int128) 0",                        an_unsigned_int128,    +"340282366920938463463374607431768211455"),
+      (+"(__int128) 5 + 3ULL",                           an_int128,             +"8"),
+      (+"(unsigned __int128) 1 + (__int128) -2",         an_unsigned_int128,    +"340282366920938463463374607431768211455"),
+      (+"(__int128) -1 < 0ULL",                          a_bool,                +"1"),
+      (+"(__int128) 1 << 64 >> 1",                       an_int128,             +"9223372036854775808"),
+      (+"sizeof (__int128)",                             an_unsigned_long,      +"16"),
+      (+"(long long) ((__int128) 1 << 70)",              a_long_long,           +"0"),
+      (+"(unsigned __int128) -1 / 3",                    an_unsigned_int128,    +"113427455640312821154458202477256070485"),
+      (+"(__int128_t) -7 / 2",                           an_int128,             +"-3"),
+      (+"(__uint128_t) 1 << 127",                        an_unsigned_int128,    +"170141183460469231731687303715884105728")
         ];
 
    No_Values : value_Maps.Map;

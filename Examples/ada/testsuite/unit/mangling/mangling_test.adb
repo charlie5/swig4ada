@@ -47,6 +47,9 @@ is
       (+"Source<(_Float32x)>",                          +"D1Ev", +"_ZN6SourceIDF32xED1Ev"),
       (+"Source<(_Float64x)>::made",                    +"E",    +"_ZN6SourceIDF64xE4madeE"),
       (+"Source<(p.q(const)._Float64)>",                +"D1Ev", +"_ZN6SourceIPKDF64_ED1Ev"),
+      (+"Source<(__int128)>",                           +"D1Ev", +"_ZN6SourceInED1Ev"),          -- The integers of 128 bits of GCC.
+      (+"Source<(unsigned __int128)>::made",            +"E",    +"_ZN6SourceIoE4madeE"),
+      (+"Source<(p.q(const).__int128)>",                +"D1Ev", +"_ZN6SourceIPKnED1Ev"),
       (+"Source<(wchar_t)>",                            +"D1Ev", +"_ZN6SourceIwED1Ev"),
       (+"Source<(Shape)>",                              +"D1Ev", +"_ZN6SourceI5ShapeED1Ev"),
       (+"Source<(Shape)>::made",                        +"E",    +"_ZN6SourceI5ShapeE4madeE"),

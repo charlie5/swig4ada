@@ -736,7 +736,9 @@ begin
                interfaces.C.long_double,
                interfaces.Integer_64,
                swig.intptr_t,
-               swig.uintptr_t;
+               swig.uintptr_t,
+               swig.int128,
+               swig.unsigned_int128;
 
       the_Every : aliased Every.Item := Every.construct;
    begin
@@ -750,12 +752,16 @@ begin
              and then the_Every.i64  = -64
              and then the_Every.ip   = -28
              and then the_Every.up   = 30
+             and then the_Every.i128 = -1280
+             and then the_Every.u128 = 1281
              and then the_Every.last = 'z',                        "its members are where C++ has them, from the first to the last");
 
-      the_Every.ip := -128;
-      the_Every.up := 130;
-      check (every_sum (the_Every'unchecked_Access) = 2 + 4 + 5 + 6 + 7 + 8 + 12 + 13 + 14 + 15 - 8 + 20 - 16 - 22 - 32 - 64 + 8 + 64 + 16 - 128 + 32 + 130,
-                                                                   "and C++ reads what Ada wrote into two of them, among the others");
+      the_Every.ip   := -128;
+      the_Every.up   := 130;
+      the_Every.i128 := -12800;
+      check (every_sum (the_Every'unchecked_Access) = 2 + 4 + 5 + 6 + 7 + 8 + 12 + 13 + 14 + 15 - 8 + 20 - 16 - 22 - 32 - 64 + 8 + 64 + 16 - 128 + 32 + 130
+                                                      - 12800 + 1281,
+                                                                   "and C++ reads what Ada wrote into three of them, among the others");
    end a_member_of_each_Number;
 
    bit_fields_of_Characters :

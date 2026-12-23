@@ -38,13 +38,10 @@ example.h:2486: Warning 862: The member 'hidden' of class 'rg_task' has a type w
 example.h:1144: Warning 862: The member 'hidden' of class 'scope_t' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:1256: Warning 861: Unable to bind the type '__builtin_va_list', which is not known.
 example.h:1262: Warning 861: Unable to bind the type '__gnuc_va_list', which is not known.
-example.h:1257: Warning 861: Unable to bind the type '__int128', which is not known.
 example.h:1585: Warning 861: Unable to bind the type 'ek_pointer_t', which leads to an enumeration whose size is not known.
 example.h:1586: Warning 861: Unable to bind the type 'ek_step_t', which leads to an enumeration whose size is not known.
 example.h:1144: Warning 861: Unable to bind the type 'hidden_part', which is not known.
-example.h:905: Warning 861: Unable to bind the type 'unsigned __int128', which is not known.
 example.h:164: Warning 861: Unable to bind the type 'va_list', which is not known.
-example.h:1257: Warning 861: Unable to bind the type 'broad_t', which is not known.
 example.h:1256: Warning 861: Unable to bind the type 'own_list', which is not known.
 example.h:1262: Warning 861: Unable to bind the type 'their_list', which is not known.
 example.h:1583: Warning 861: Unable to bind the variable 'ek_place', as its type 'ek_opened*' leads to an enumeration whose size is not known.
@@ -57,11 +54,9 @@ example.h:1594: Warning 861: Unable to bind the function 'ek_by_typed', as the t
 example.h:1593: Warning 861: Unable to bind the function 'ek_row_sum', as the type 'ek_opened*' of its parameter 'values' leads to an enumeration whose size is not known.
 example.h:1592: Warning 861: Unable to bind the function 'ek_give_place', as its result type 'ek_opened*' leads to an enumeration whose size is not known.
 example.h:1591: Warning 861: Unable to bind the function 'ek_set', as the type 'ek_opened*' of its parameter 'where' leads to an enumeration whose size is not known.
-example.h:1266: Warning 861: Unable to bind the function 'broad_twice', as its result type 'broad_t' is not known.
 example.h:1264: Warning 861: Unable to bind the function 'sum_gnuc', as the type '__gnuc_va_list' of its parameter 'list' is not known.
 example.h:1263: Warning 861: Unable to bind the function 'sum_theirs', as the type 'their_list' of its parameter 'list' is not known.
 example.h:1259: Warning 861: Unable to bind the function 'sum_own', as the type 'own_list' of its parameter 'list' is not known.
-example.h:905: Warning 861: Unable to bind the function 'kw_huge', as its result type 'unsigned __int128' is not known.
 example.h:294: Warning 861: Unable to bind the function 'vault_copy', as its result type 'vault_s' is not defined in the interface, so its size is not known: it is passed by a pointer alone.
 example.h:164: Warning 861: Unable to bind the function 'sum_list', as the type 'va_list' of its parameter 'list' is not known.
 example.h:2685: Warning 862: The member 'mark' of class 'marked' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.

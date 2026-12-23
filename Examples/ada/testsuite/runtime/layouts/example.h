@@ -517,17 +517,19 @@ struct Every : Tailed
   intptr_t            ip;
   uint32_t            u32;
   uintptr_t           up;
+  __int128            i128;
+  unsigned __int128   u128;
   char                last;
 
   Every () : b (true), s (2), c ('c'), i (4), sc (5), l (6), uc (7), ll (8), w (L'w'), c16 (u'x'), c32 (U'y'), us (12), u (13),
              ul (14), ull (15), f (1.5f), d (2.5), ld (3.5L), i8 (-8), z (20), i16 (-16), p (-22), i32 (-32), i64 (-64),
-             u8 (8), u64 (64), u16 (16), ip (-28), u32 (32), up (30), last ('z')   {}
+             u8 (8), u64 (64), u16 (16), ip (-28), u32 (32), up (30), i128 (-1280), u128 (1281), last ('z')   {}
 };
 
 inline int   size_of_every ()                  { return (int) sizeof (Every); }
 inline long  every_sum     (const Every* e)    { return (long) e->s + e->i + e->sc + e->l + e->uc + (long) e->ll + e->us + e->u + (long) e->ul + (long) e->ull
                                                       + e->i8 + (long) e->z + e->i16 + (long) e->p + e->i32 + (long) e->i64 + e->u8 + (long) e->u64 + e->u16
-                                                      + (long) e->ip + e->u32 + (long) e->up; }
+                                                      + (long) e->ip + e->u32 + (long) e->up + (long) e->i128 + (long) e->u128; }
 
 
 /* Bit-fields of the character types, and of a typedef of one. A character has no number in Ada, so each holds the

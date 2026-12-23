@@ -2535,6 +2535,9 @@ begin
            Cxx_Options => "-std=c++20");
       run ("packs");                        -- The packs of a template, expanded within expressions, base classes and members, and the count of one.
       run ("aliases");                      -- The aliases of a template: an instance of one is the type which it stands for.
+      run ("wide_integers");                -- The integers of 128 bits of GCC and Clang ('__int128'), each a number of its own, taken and returned by value.
+      run ("wide_integers_c",               -- The same in C.
+           use_CPP => False);
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

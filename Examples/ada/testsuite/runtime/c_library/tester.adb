@@ -245,6 +245,9 @@ is
        interfaces.C,
        Checks;
 
+   use type swig.int128,
+            swig.unsigned_int128;
+
 begin
    constants_and_variables :
    begin
@@ -1406,6 +1409,7 @@ begin
       check (    kw_atomic.Item'Object_Size / 8 = Integer (at_size_of (14))
              and the_Atomic.count = 3 and the_Atomic.total = 4_000_000_000 and the_Atomic.last = 'l',
                                                                    "a structure whose members are '_Atomic', in both its forms");
+      check (kw_huge = 1,                                          "an 'unsigned __int128' is a number of its own");
       check (kw_last = 99,                                         "and what follows '_Static_assert', '_Noreturn', '_Thread_local' and '__int128' is read");
 
       interfaces.C.Strings.free (the_Text);
@@ -1819,12 +1823,15 @@ begin
    check (visited (100, Callbacks.thrice'Access, Callbacks.thrice'Access) = 115 and bracketed (1) = 2,
                                                  "a parameter which is a function, with its name in brackets, is one which Ada gives a function");
 
-   --  A typedef of a type which the compiler has of itself ('typedef __builtin_va_list own_list;', 'typedef __int128
-   --  broad_t;') is not known, as the type is, and 'sum_own' and 'broad_twice' are left out. (Until 2026-12-18 it was
-   --  an address: the wrapper did not compile for the first, and the second was given an address for its number.)
+   --  A typedef of a type which the compiler has of itself ('typedef __builtin_va_list own_list;') is not known, as the
+   --  type is, and 'sum_own' is left out. (Until 2026-12-18 it was an address: the wrapper did not compile.) A typedef
+   --  of its integer of 128 bits ('typedef __int128 broad_t;') is a number, since 2026-12-23: 'broad_twice' was left
+   --  out, as the type was not known, and until 2026-12-18 it was given an address for its number.
    --
    check (sum_by_own (0) = 0 and broad_low (21) = 42,
                                                  "what stands beside a function of a typedef of a type of the compiler is bound, where that function is left out");
+   check (broad_twice (-(2 ** 100)) = -(2 ** 101),
+                                                 "and a typedef of its integer of 128 bits is a number of its own");
 
    --  A '#define' which stands within the braces of an enumeration: 'FPC_NAN' and its like each have a macro of
    --  their own name between the '=' and the value, as the kinds of a real number have in <math.h>, and 'FPC_KINDS',

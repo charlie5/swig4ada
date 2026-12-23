@@ -1,7 +1,7 @@
 example.h:360: Warning 861: Unable to bind the variable 'the_locked', which has no symbol outside its file, being 'static' or constant, and no value which can be worked out.
-example.h:1418: Warning 862: The alignment which an attribute states of the typedef 'Ua_asked' (alignof (Ua_short)) is not worked out, so the layout of a class with a member of it is not followed.
-example.h:1462: Warning 862: The size of the enumeration 'Eu_hidden' is not known, as its underlying type ('eu_unseen_t') is not: it is taken to be of the size of an 'int'.
-example.h:892: Warning 862: The base class 'std::pair<(int,Needing)>' of class 'Below_paired' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:1420: Warning 862: The alignment which an attribute states of the typedef 'Ua_asked' (alignof (Ua_short)) is not worked out, so the layout of a class with a member of it is not followed.
+example.h:1464: Warning 862: The size of the enumeration 'Eu_hidden' is not known, as its underlying type ('eu_unseen_t') is not: it is taken to be of the size of an 'int'.
+example.h:894: Warning 862: The base class 'std::pair<(int,Needing)>' of class 'Below_paired' is not known, and is ignored. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:247: Warning 861: The member 'lines' of class 'Page' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'urgent' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'pile' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
@@ -14,49 +14,49 @@ example.h:212: Warning 861: The member 'chain' of class 'Shelf' is a container o
 example.h:212: Warning 861: The member 'waiting' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'flags' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
 example.h:212: Warning 861: The member 'items' of class 'Shelf' is a container of the standard library of a type which is not known, so it only reserves its storage.
-example.h:1738: Warning 862: The member 'lock' of class 'Br_reached' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-example.h:1482: Warning 861: The member 'where' of class 'Eu_keeps' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
-example.h:689: Warning 862: The member 't' of class 'Holding_taking' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
-example.h:951: Warning 862: The member 'keyed' of class 'Key_alone' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:1740: Warning 862: The member 'lock' of class 'Br_reached' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+example.h:1484: Warning 861: The member 'where' of class 'Eu_keeps' is a pointer which leads to an enumeration whose size is not known, so it only reserves its storage.
+example.h:691: Warning 862: The member 't' of class 'Holding_taking' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:953: Warning 862: The member 'keyed' of class 'Key_alone' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:294: Warning 862: The member 'lock' of class 'Locked' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-example.h:891: Warning 862: The member 'p' of class 'Paired_deep' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
-example.h:889: Warning 862: The member 'p' of class 'Paired_needing' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
-example.h:895: Warning 862: The member 'p' of class 'Paired_plain' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:893: Warning 862: The member 'p' of class 'Paired_deep' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:891: Warning 862: The member 'p' of class 'Paired_needing' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:897: Warning 862: The member 'p' of class 'Paired_plain' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
 example.h:258: Warning 861: The member 'names' of class 'Pointing' is a pointer to a type which is not known, so it only reserves its storage.
-example.h:896: Warning 861: The member 'p' of class 'Pointing_wrapping' is a pointer to a type which is not known, so it only reserves its storage.
+example.h:898: Warning 861: The member 'p' of class 'Pointing_wrapping' is a pointer to a type which is not known, so it only reserves its storage.
 example.h:281: Warning 862: The member 'ordered' of class 'Sorted' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-example.h:890: Warning 862: The member 't' of class 'Tupled_needing' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
-example.h:1870: Warning 862: The member 'place' of class 'Walk_cursor' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
-example.h:888: Warning 862: The member 'r' of class 'Wrapping' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
-example.h:951: Warning 861: Unable to bind the type 'Keyed<(Key_alone)>', which is not known.
-example.h:689: Warning 861: Unable to bind the type 'Taking_in<(int)>', which is not known.
-example.h:1871: Warning 861: Unable to bind the type 'Unseen_place', which is not known.
-example.h:1462: Warning 861: Unable to bind the type 'eu_unseen_t', which is not known.
+example.h:892: Warning 862: The member 't' of class 'Tupled_needing' has a type which is not known, so it is left out. The layout of the record does not match that of the class.
+example.h:1872: Warning 862: The member 'place' of class 'Walk_cursor' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:890: Warning 862: The member 'r' of class 'Wrapping' has a type which is not known, so it is left out. The layout of the record does not match that of the class. Nothing else of the class says that C++ constructs it, so it is bound as a plain record, which is passed and returned as a C structure is; where what is not known has a destructor or a copy constructor of its own, C++ constructs the class, and its functions are bound wrongly.
+example.h:953: Warning 861: Unable to bind the type 'Keyed<(Key_alone)>', which is not known.
+example.h:691: Warning 861: Unable to bind the type 'Taking_in<(int)>', which is not known.
+example.h:1873: Warning 861: Unable to bind the type 'Unseen_place', which is not known.
+example.h:1464: Warning 861: Unable to bind the type 'eu_unseen_t', which is not known.
 example.h:217: Warning 861: Unable to bind the type 'std::deque<(double)>', which is not known.
 example.h:219: Warning 861: Unable to bind the type 'std::forward_list<(int)>', which is not known.
 example.h:218: Warning 861: Unable to bind the type 'std::list<(long)>', which is not known.
 example.h:260: Warning 861: Unable to bind the type 'std::map<(std::string,int)>', which is not known.
 example.h:221: Warning 861: Unable to bind the type 'std::multimap<(int,std::string)>', which is not known.
 example.h:296: Warning 861: Unable to bind the type 'std::mutex', which is not known.
-example.h:889: Warning 861: Unable to bind the type 'std::pair<(int,Needing)>', which is not known.
-example.h:895: Warning 861: Unable to bind the type 'std::pair<(int,int)>', which is not known.
-example.h:891: Warning 861: Unable to bind the type 'std::pair<(int,std::pair<(char,Needing)>)>', which is not known.
+example.h:891: Warning 861: Unable to bind the type 'std::pair<(int,Needing)>', which is not known.
+example.h:897: Warning 861: Unable to bind the type 'std::pair<(int,int)>', which is not known.
+example.h:893: Warning 861: Unable to bind the type 'std::pair<(int,std::pair<(char,Needing)>)>', which is not known.
 example.h:225: Warning 861: Unable to bind the type 'std::priority_queue<(int)>', which is not known.
-example.h:888: Warning 861: Unable to bind the type 'std::reference_wrapper<(int)>', which is not known.
+example.h:890: Warning 861: Unable to bind the type 'std::reference_wrapper<(int)>', which is not known.
 example.h:220: Warning 861: Unable to bind the type 'std::set<(int)>', which is not known.
 example.h:282: Warning 861: Unable to bind the type 'std::set<(int,std::function<(f(int,int).bool)>)>', which is not known.
 example.h:224: Warning 861: Unable to bind the type 'std::stack<(int)>', which is not known.
-example.h:890: Warning 861: Unable to bind the type 'std::tuple<(char,Needing)>', which is not known.
+example.h:892: Warning 861: Unable to bind the type 'std::tuple<(char,Needing)>', which is not known.
 example.h:222: Warning 861: Unable to bind the type 'std::unordered_map<(int,double)>', which is not known.
 example.h:223: Warning 861: Unable to bind the type 'std::unordered_set<(int)>', which is not known.
 example.h:216: Warning 861: Unable to bind the type 'std::vector<(bool)>', which is not known.
 example.h:271: Warning 861: Unable to bind the type 'std::vector<(int)>', which is not known.
 example.h:214: Warning 861: Unable to bind the type 'std::vector<(p.Unshown)>', which is not known.
-example.h:1483: Warning 861: Unable to bind the variable 'shared', as it is of an enumeration whose size is not known.
+example.h:1485: Warning 861: Unable to bind the variable 'shared', as it is of an enumeration whose size is not known.
 example.h:274: Warning 861: Unable to bind the function 'construct' of class 'Referring', as one of its types is not known.
-example.h:1490: Warning 861: Unable to bind the function 'construct' of class 'Eu_keeps', as its type 'Eu_hidden*' leads to an enumeration whose size is not known.
-example.h:1492: Warning 861: Unable to bind the function 'point_at' of class 'Eu_keeps', as its type 'Eu_hidden*' leads to an enumeration whose size is not known.
-example.h:1503: Warning 861: Unable to bind the virtual function 'reach' of class 'Eu_shape', as its type 'Eu_hidden*' leads to an enumeration whose size is not known. 'unbound_virtual_3' holds its place.
+example.h:1492: Warning 861: Unable to bind the function 'construct' of class 'Eu_keeps', as its type 'Eu_hidden*' leads to an enumeration whose size is not known.
+example.h:1494: Warning 861: Unable to bind the function 'point_at' of class 'Eu_keeps', as its type 'Eu_hidden*' leads to an enumeration whose size is not known.
+example.h:1505: Warning 861: Unable to bind the virtual function 'reach' of class 'Eu_shape', as its type 'Eu_hidden*' leads to an enumeration whose size is not known. 'unbound_virtual_3' holds its place.
 example.i:1: Warning 862: The layout of class 'Sorted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Locked' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
 example.i:1: Warning 862: The layout of class 'Keeping' is not known, as it holds an object of a class whose layout is not known, or is derived from one: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
