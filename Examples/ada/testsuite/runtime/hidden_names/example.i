@@ -4,6 +4,10 @@
 %module hidden_names
 
 %include <std_vector.i>
+%include <std_deque.i>
+%include <std_map.i>
+%include <std_multimap.i>
+%include <std_shared_ptr.i>
 
 %{
 #include "example.h"
@@ -27,3 +31,12 @@
 %template (rate_int)         trade::rate<int>;
 
 %extend Works { %template (Piece_int) Piece<int>; }
+
+// Instances of the templates of the library, of a structure which the tool is shown declared alone, and whose name a function
+// hides: the code which each library file adds names the instance by '$parentclassname'.
+
+%template (Spots)       std::vector<spot*>;
+%template (spot_Deque)  std::deque<spot*>;
+%template (spot_Map)    std::map<int, spot*>;
+%template (spot_Multi)  std::multimap<int, spot*>;
+%template (spot_Shared) std::shared_ptr<spot>;

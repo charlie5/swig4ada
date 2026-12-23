@@ -24,6 +24,11 @@ with
      hidden_names.Reed,
      hidden_names.Loom,
      hidden_names.Piece,
+     hidden_names.Spots,
+     hidden_names.spot_Deque,
+     hidden_names.spot_Map,
+     hidden_names.spot_Multi,
+     hidden_names.spot_Shared,
      hidden_names.Pointers,
 
      Counters,
@@ -319,6 +324,57 @@ begin
                                                                     "an instance whose argument is a structure which a function hides");
       check (hidden_names.point_Crowd.first (the_Crowd).x = 4,      "and a function of it, which returns one");
    end An_Argument_which_takes_its_Keyword;
+
+
+   Instances_of_a_Structure_declared_alone :     -- Whose name a function hides: their wrappers did not compile (until 2026-12-24).
+   declare
+      use hidden_names,
+          hidden_names.Binding,
+          hidden_names.Pointers;
+
+      use type interfaces.C.int,
+               interfaces.C.size_t,
+               spot_Pointer;
+
+      One   : aliased spot_Pointer     := spot_at (1);
+      Two   : aliased spot_Pointer     := spot_at (2);
+      Three : aliased spot_Pointer     := spot_at (3);
+      Key   : aliased interfaces.C.int := 2;
+
+      the_Spots  : aliased Spots.Item      := Spots.construct (2);     -- By the constructor of a size, whose code named the structure alone.
+      the_Deque  : aliased spot_Deque.Item := spot_Deque.construct (1);
+      the_Map    : aliased spot_Map.Item   := spot_Map.construct;
+      the_Multi  : aliased spot_Multi.Item := spot_Multi.construct;
+      the_Shared : aliased spot_Shared.Item;
+   begin
+      Spots.set (the_Spots, 0, One'unchecked_Access);
+      Spots.set (the_Spots, 1, Two'unchecked_Access);
+      check (         Spots.size (the_Spots) = 2
+             and then spots_sum (the_Spots'unchecked_Access) = 3,  "a vector of a structure which is declared alone, and whose name a function hides, is made of a size");
+
+      spot_Deque.set       (the_Deque, 0, Two'unchecked_Access);
+      spot_Deque.push_back (the_Deque, Three'unchecked_Access);
+      check (spot_deque_sum (the_Deque'unchecked_Access) = 5,      "and so is a deque");
+
+      spot_Map.set (the_Map, Key'unchecked_Access, Three'unchecked_Access);
+      check (         spot_map_x (the_Map'unchecked_Access, 2) = 3
+             and then spot_Map.get (the_Map, Key'unchecked_Access).all = Three,
+                                                                    "a map, whose function of the library seeks the key");
+
+      spot_Multi.add (the_Multi, Key'unchecked_Access, One'unchecked_Access);
+      spot_Multi.add (the_Multi, Key'unchecked_Access, Two'unchecked_Access);
+      check (spot_multi_sum (the_Multi'unchecked_Access) = 6,       "a multimap, whose function of the library adds to it");
+
+      spot_Shared.borrowed (Three, the_Shared'unchecked_Access);
+      check (         spot_shared_x (the_Shared'unchecked_Access) = 3
+             and then spot_Shared.get (the_Shared) = Three,         "a shared pointer, whose function of the library lends an object");
+
+      spot_Shared.destruct (the_Shared);
+      spot_Multi .destruct (the_Multi);
+      spot_Map   .destruct (the_Map);
+      spot_Deque .destruct (the_Deque);
+      Spots      .destruct (the_Spots);
+   end Instances_of_a_Structure_declared_alone;
 
    finish;
 end Tester;

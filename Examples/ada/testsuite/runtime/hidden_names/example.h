@@ -10,6 +10,9 @@
    variable which hides the type.) */
 
 #include <vector>
+#include <deque>
+#include <map>
+#include <memory>
 
 
 /* A structure and a function of one name. */
@@ -275,3 +278,28 @@ struct Loom                                                                     
 template <class T> struct Crowd { T one;   T* other;   T first () const { return one; } };
 
 inline int crowd_sum (const Crowd<struct point>& c)      { return c.one.x * 10 + c.other->y; }
+
+/* Instances of the templates of the library whose argument is a structure which the tool is shown declared alone, and whose name
+   a function hides (2026-12-24; 'types-and-templates-2.md'). The code which a library file adds to an instance named the
+   structure alone, as the interface was parsed, ahead of the walk which notes what is hidden, and the wrapper did not compile:
+   it names the instance by '$parentclassname' now, which the core writes as the instance is wrapped. The definitions are the
+   compiler's alone. */
+struct spot;
+int          spot           (const struct spot* s);
+struct spot* spot_at        (int x);
+int          spots_sum      (const std::vector<struct spot*>& all);
+int          spot_deque_sum (const std::deque<struct spot*>& all);
+int          spot_map_x     (const std::map<int, struct spot*>& m, int key);
+int          spot_multi_sum (const std::multimap<int, struct spot*>& m);
+int          spot_shared_x  (const std::shared_ptr<struct spot>& p);
+
+#ifndef SWIG
+struct spot { int x; };
+inline int          spot           (const struct spot* s)                        { return s->x; }
+inline struct spot* spot_at        (int x)                                       { static struct spot spots [8];   spots [x % 8].x = x;   return &spots [x % 8]; }
+inline int          spots_sum      (const std::vector<struct spot*>& all)        { int t = 0;   for (auto p : all) t += p->x;   return t; }
+inline int          spot_deque_sum (const std::deque<struct spot*>& all)         { int t = 0;   for (auto p : all) t += p->x;   return t; }
+inline int          spot_map_x     (const std::map<int, struct spot*>& m, int key) { auto i = m.find (key);   return i == m.end () ? -1 : i->second->x; }
+inline int          spot_multi_sum (const std::multimap<int, struct spot*>& m)   { int t = 0;   for (auto& e : m) t += e.first * e.second->x;   return t; }
+inline int          spot_shared_x  (const std::shared_ptr<struct spot>& p)       { return p ? p->x : -1; }
+#endif
