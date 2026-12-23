@@ -363,6 +363,11 @@ is
    --  *__locales [13];' of the C library's 'locale_t', where nothing has named the structure before, was left out
    --  in C++, so that C++ alone made its class.)
    --
+   --  Where what is pointed to is a function, what is made is the pointer to it, whose array and pointer are entered
+   --  with it ('a.p.f(int).int' of 'int (*steps [2]) (int);'). (Until 2026-12-24 nothing was made, and an array of
+   --  pointers to functions, a variable or a member, was a type which is not known: the variable was left out, with
+   --  warning 861, and the class of the member was one which C alone makes.)
+   --
    is
       First : Natural := the_Name'First;
    begin
@@ -384,9 +389,18 @@ is
          end if;
       end loop;
 
+      if         First - 2 > the_Name'First
+        and then First + 1 <= the_Name'Last
+        and then the_Name (First     .. First + 1) = "f("
+        and then the_Name (First - 2 .. First - 1) = "p."
+      then
+         First := First - 2;     -- The pointer to the function.
+      end if;
+
       if         First > the_Name'First
         and then First <= the_Name'Last
-        and then ada.Strings.fixed.Index (the_Name (First .. the_Name'Last), "(") /= First + 1     -- Not a function, an array or a member pointer.
+        and then (        ada.Strings.fixed.Index (the_Name (First .. the_Name'Last), "(") /= First + 1     -- Not a function, an array or a member pointer,
+                  or else the_Name (First .. First + 1) = "p.")                                              -- but a pointer to a function.
       then
          declare
             the_Base : constant c_Type.view := Self.demand_c_Type_for (doh_swigType (to_Doh (the_Name (First .. the_Name'Last))),

@@ -13131,8 +13131,25 @@ is
    --  parameters are as C++ passes them.
    --
    is
+      use type C.int;
+
       the_C_Parameters : c_parameter.Vector;
+      the_First        : constant Node_Pointer := Node_Pointer (swig_Parameters);
    begin
+      --  A list which is 'void' alone, with no name, has no parameter, as C has it, through a typedef too ('int (*) (void)',
+      --  of the type of a pointer to a function: that of a function is passed over before it comes here). (Until 2026-12-24
+      --  such a pointer, of C and of C++, was one to a function of one parameter, 'arg_1 : in swig.void', of which Ada has
+      --  no value to give.)
+      --
+      if         the_First /= null
+        and then next_Sibling (the_First) = null
+        and then Attribute (the_First, "name") = ""
+        and then get_Attribute (the_First, "type") /= null
+        and then SwigType_type (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_First, "type")))) = T_VOID
+      then
+         return the_C_Parameters;
+      end if;
+
       move_what_cannot_be_copied (Self, ParmList_Pointer (swig_Parameters));
 
       --  The 'in' typemap of each parameter says which of them the caller gives ('numinputs', 'next') and which is
