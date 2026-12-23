@@ -16,7 +16,15 @@
    ('INT_MAX' of '<limits.h>', 'UINTPTR_MAX' of '<stdint.h>'): a header includes one of the two and then asks ('#if
    INT_MAX == 2147483647', and an '#error' otherwise, of libffi), and the tool, which reads neither, had none.
 
-   A macro is named once, below. One which the compiler does not define has itself as its text, by which it is told. */
+   A macro is named once, below. One which the compiler does not define has itself as its text, by which it is told.
+
+   The macros which the compiler defines otherwise at one standard of the language than at another are not among them,
+   as this file is compiled at one: the features of the language ('__cpp_if_constexpr', whose values grow with the
+   standard), '__GNUC_STDC_INLINE__' (which C90 has as '__GNUC_GNU_INLINE__'), '__CHAR8_TYPE__' and the like. They are
+   in 'standard_macros.h', which 'make_standard_macros.py' makes by asking GCC at each standard which the tool takes,
+   and which fails where a macro of this file differs between standards. (Until 2026-12-23 there was no such table, and
+   the tool had two of the features of C++ alone, as C++98 has them, whatever the standard: a header which tests one,
+   as Boost's configuration does, took the compiler for one of C++98.) */
 
 #include <limits.h>
 #include <stdint.h>
@@ -212,7 +220,6 @@ static const a_Macro the_Macros [] =
   THE (__INTPTR_TYPE__)
   THE (__UINTPTR_TYPE__)
   THE (__SIG_ATOMIC_TYPE__)
-  THE (__CHAR8_TYPE__)
   THE (__CHAR16_TYPE__)
   THE (__CHAR32_TYPE__)
   THE (__INT8_TYPE__)
@@ -367,7 +374,6 @@ static const a_Macro the_Macros [] =
   OWN (__GNUC_MINOR__)
   OWN (__GNUC_PATCHLEVEL__)
   OWN (__VERSION__)
-  OWN (__GNUC_STDC_INLINE__)
   OWN (__clang__)
   OWN (__clang_major__)
   OWN (__clang_minor__)
@@ -420,4 +426,54 @@ extern "C" const char * swig4ada_platform_macro_value (int Index)
 extern "C" int swig4ada_platform_macro_kind (int Index)
 {
   return (Index >= 0 && Index < the_Count) ? the_Macros [Index].Kind : 0;
+}
+
+
+
+/* The macros which differ between the standards, from 'standard_macros.h'. */
+
+struct swig4ada_standard_macro
+{
+  const char * Name;
+  int          for_Cpp;            /* 0 for C, 1 for C++. */
+  int          of_the_Compiler;    /* 1 where it is one of the compiler itself, 0 where it is of the platform and the standard. */
+  const char * Values [6];         /* What it stands for at each standard which the tool takes, in its order, and null where it is not defined. */
+};
+
+#include "standard_macros.h"
+
+static const int the_standard_Count = sizeof (swig4ada_standard_macros) / sizeof (swig4ada_standard_macros [0]) - 1;
+
+
+/* The name of each such macro, from zero, and null after the last. */
+
+extern "C" const char * swig4ada_standard_macro (int Index)
+{
+  return (Index >= 0 && Index < the_standard_Count) ? swig4ada_standard_macros [Index].Name : 0;
+}
+
+
+/* What it stands for at the standard, from 0 (C90 and C++98) to 5 (C23 and C++23), and null where it is not defined. */
+
+extern "C" const char * swig4ada_standard_macro_value (int Index, int Standard)
+{
+  if (Index < 0 || Index >= the_standard_Count || Standard < 0 || Standard > 5)
+    {
+      return 0;
+    }
+
+  return swig4ada_standard_macros [Index].Values [Standard];
+}
+
+
+/* Its language, 0 for C and 1 for C++, and whether it is one of the compiler itself (1) or of the platform (0). */
+
+extern "C" int swig4ada_standard_macro_is_of_cpp (int Index)
+{
+  return (Index >= 0 && Index < the_standard_Count) ? swig4ada_standard_macros [Index].for_Cpp : 0;
+}
+
+extern "C" int swig4ada_standard_macro_is_of_the_compiler (int Index)
+{
+  return (Index >= 0 && Index < the_standard_Count) ? swig4ada_standard_macros [Index].of_the_Compiler : 0;
 }

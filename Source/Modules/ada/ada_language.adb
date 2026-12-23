@@ -445,7 +445,8 @@ is
    --
 
    procedure define_the_Macros_of_the_Platform (and_of_the_Compiler : in Boolean;
-                                                for_Cpp             : in Boolean)
+                                                for_Cpp             : in Boolean;
+                                                at_Standard         : in C.int)
    --
    --  Defines, for the preprocessor, the macros by which GCC tells the data of the platform: the sizes, the widths,
    --  the limits and the names of its types, the order of its bytes, its processor and its system, each as the
@@ -461,6 +462,13 @@ is
    --  alone, as such a branch asks for the others ('#if defined __GNUC__ && __SIZEOF_LONG__ == 8', and an '#error' of
    --  Boost's where no size is told).
    --
+   --  The macros which the compiler defines otherwise at one standard than at another ('__cpp_if_constexpr', of the
+   --  features of the language, '__STDC_UTF_16__') are defined as it has them at the standard which the tool is told
+   --  ('at_Standard', from 0, of C90 and C++98, to 5, of C23 and C++23), from the table which GCC was asked
+   --  ('standard_macros.h', which 'platform_macros.cxx' gives). (Until 2026-12-23 the tool had two of the features of
+   --  C++, as C++98 has them, whatever the standard: Boost's configuration took the compiler for one of C++98, and the
+   --  headers of its 'ccmath' stopped at their '#error'.)
+   --
    is
       use interfaces.C.Strings;
       use type C.int;
@@ -469,11 +477,32 @@ is
       function Value_of (Index : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_platform_macro_value";
       function Kind_of  (Index : in C.int) return C.int     with Import, Convention => C, External_Name => "swig4ada_platform_macro_kind";
 
+      function standard_Name_of     (Index : in C.int)                           return chars_ptr with Import, Convention => C, External_Name => "swig4ada_standard_macro";
+      function standard_Value_of    (Index : in C.int;   Standard : in C.int) return chars_ptr with Import, Convention => C, External_Name => "swig4ada_standard_macro_value";
+      function is_of_Cpp            (Index : in C.int)                           return C.int     with Import, Convention => C, External_Name => "swig4ada_standard_macro_is_of_cpp";
+      function is_of_the_Compiler   (Index : in C.int)                           return C.int     with Import, Convention => C, External_Name => "swig4ada_standard_macro_is_of_the_compiler";
+
       of_Cpp_alone : constant := 2;
 
       Index     : C.int := 0;
       the_Macro : Hash_Pointer;
       Unused    : C.int with Unreferenced;
+
+
+      procedure define (Name, Value : in String)
+      --
+      --  Defines the macro, and marks it as one of the tool's own, which the preprocessor asks where a header defines
+      --  it again: the header's definition takes its place, and is no macro defined again which the user is to be told
+      --  of. The limits have the names of <limits.h> and of <stdint.h>, and the C library's define theirs in other
+      --  words ('(__INT64_C(9223372036854775807))'). (Until 2026-12-18 each gave warning 207: 58 lines for a header
+      --  which includes the two.)
+      --
+      is
+      begin
+         the_Macro := Preprocessor_define (const_String (-(Name & " " & Value)),  0);
+         Unused    := DohSetattr (DOH_Pointer (the_Macro),   DOH_Pointer (to_Doh ("ada:platform")),   DOH_Pointer (to_Doh ("1")));
+      end define;
+
    begin
       while Name_of (Index) /= null_Ptr
       loop
@@ -483,15 +512,22 @@ is
                      or else (         and_of_the_Compiler
                               and then (for_Cpp or else Kind_of (Index) /= of_Cpp_alone)))
          then
-            the_Macro := Preprocessor_define (const_String (-(Value (Name_of (Index)) & " " & Value (Value_of (Index)))),  0);
+            define (Value (Name_of (Index)),  Value (Value_of (Index)));
+         end if;
 
-            --  The macro is marked as one of the tool's own, which the preprocessor asks where a header defines it
-            --  again: the header's definition takes its place, and is no macro defined again which the user is to
-            --  be told of. The limits have the names of <limits.h> and of <stdint.h>, and the C library's define
-            --  theirs in other words ('(__INT64_C(9223372036854775807))'). (Until 2026-12-18 each gave warning
-            --  207: 58 lines for a header which includes the two.)
-            --
-            Unused := DohSetattr (DOH_Pointer (the_Macro),   DOH_Pointer (to_Doh ("ada:platform")),   DOH_Pointer (to_Doh ("1")));
+         Index := Index + 1;
+      end loop;
+
+      Index := 0;
+
+      while standard_Name_of (Index) /= null_Ptr
+      loop
+         if         (is_of_Cpp (Index) = 1) = for_Cpp                                                   -- Of the language,
+           and then standard_Value_of (Index, at_Standard) /= null_Ptr                                  -- defined at the standard,
+           and then Preprocessor_defined (const_String (-Value (standard_Name_of (Index)))) = 0         -- and not by the command line.
+           and then (and_of_the_Compiler or else is_of_the_Compiler (Index) = 0)
+         then
+            define (Value (standard_Name_of (Index)),  Value (standard_Value_of (Index, at_Standard)));
          end if;
 
          Index := Index + 1;
@@ -510,6 +546,7 @@ is
 
       with_the_Macros_of_the_Platform : Boolean := False;     -- '-platform-macros' was given, or the next.
       with_the_Macros_of_the_Compiler : Boolean := False;     -- '-compiler-macros' was given.
+      the_Standard                    : C.int   := 0;         -- Of '-std=', as the core reads it: 0 for C90 and C++98, the default, to 5 for C23 and C++23.
 
       --  The parser keeps a nested class with no name for this module, which binds it itself (see
       --  'bind_unnamed_nested_Classes'), though the other nested classes are moved out beside their class.
@@ -600,10 +637,28 @@ is
             then
                Self.is_of_Cpp_20               := True;
                c_Expressions.utf_8_is_Unsigned := True;
+               the_Standard                    := (if the_Command = "-std=c++20" then 4 else 5);
 
             elsif the_Command = "-std=c23"
             then
                c_Expressions.utf_8_is_Unsigned := True;
+               the_Standard                    := 5;
+
+            elsif the_Command in "-std=c++11" | "-std=c95"
+            then
+               the_Standard := 1;
+
+            elsif the_Command in "-std=c++14" | "-std=c99"
+            then
+               the_Standard := 2;
+
+            elsif the_Command in "-std=c++17" | "-std=c11"
+            then
+               the_Standard := 3;
+
+            elsif the_Command in "-std=c17" | "-std=c18"
+            then
+               the_Standard := 4;
 
             elsif the_Command = "-platform-macros"
             then
@@ -643,7 +698,8 @@ is
          if with_the_Macros_of_the_Platform
          then
             define_the_Macros_of_the_Platform (and_of_the_Compiler => with_the_Macros_of_the_Compiler,
-                                               for_Cpp             => Self.in_CPP_mode);
+                                               for_Cpp             => Self.in_CPP_mode,
+                                               at_Standard         => the_Standard);
          end if;
 
          swig_config_File (const_String (-"ada.swg"));
