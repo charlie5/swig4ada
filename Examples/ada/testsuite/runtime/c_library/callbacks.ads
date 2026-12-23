@@ -117,4 +117,10 @@ is
    -- A function of the type 'fw_turn_t', whose enumeration is defined after the type: it gives what 'By' points to, where
    -- 'Tone' is the lowest, and 'Tone' otherwise.
 
+
+   function triple (X : in int) return int
+     with Convention => C;
+   --
+   -- A function which Ada puts into an array of pointers to functions, which C calls: three times 'X'.
+
 end Callbacks;

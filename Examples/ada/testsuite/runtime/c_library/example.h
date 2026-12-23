@@ -2770,3 +2770,21 @@ static int ma_offset_of (int which)
     default: return (int) offsetof (struct ma_holds,  r);
   }
 }
+
+/* Arrays of pointers to functions (2026-12-24; 'types-and-templates-4.md'): variables of one and of two dimensions, of constant
+   pointers and of functions with no parameter, and a member, each of which was a type which is not known. A variable was left
+   out with warning 861, and the class of a member was one which C alone makes. */
+static int fp_double (int x)   { return 2 * x; }
+static int fp_square (int x)   { return x * x; }
+static int fp_seven  (void)    { return 7; }
+
+int (*fp_steps [2]) (int)           = { fp_double, fp_square };
+int (* const fp_fixed [2]) (int)    = { fp_square, fp_double };
+int (*fp_grid [2][2]) (int)         = { { fp_double, fp_square }, { fp_square, fp_double } };
+int (*fp_plain [1]) (void)          = { fp_seven };
+
+struct fp_ops { int (*steps [2]) (int);   int count; };
+
+static void fp_fill (struct fp_ops* ops)                    { ops->steps [0] = fp_double;   ops->steps [1] = fp_square;   ops->count = 100; }
+static int  fp_run  (struct fp_ops* ops, int which, int x)  { return ops->steps [which] (x) + ops->count; }
+static int  fp_call (int which, int x)                      { return fp_steps [which] (x); }

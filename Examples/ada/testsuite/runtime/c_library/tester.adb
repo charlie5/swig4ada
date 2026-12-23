@@ -28,6 +28,7 @@ with
      c_library.shaded,
      c_library.ordered,
      c_library.several,
+     c_library.fp_ops,
      c_library.marked,
      c_library.fmt_set,
      c_library.toned,
@@ -3190,6 +3191,29 @@ begin
       ma_bits .delete (the_Bits);
       ma_inner.delete (the_Inner);
    end Members_which_an_Attribute_aligns;
+
+
+   Arrays_of_Pointers_to_Functions :     -- Each of which was a type which is not known (until 2026-12-24).
+   declare
+      the_Ops : aliased fp_ops.Item;
+   begin
+      check (fp_steps (0).all (3) = 6 and fp_steps (1).all (3) = 9,
+                                                                     "an array variable of pointers to functions is bound, and Ada calls each");
+      fp_steps (1) := callbacks.triple'Access;
+      check (fp_call (1, 4) = 12,                                    "and C calls a function of Ada which Ada puts into it");
+      check (fp_fixed (0).all (5) = 25 and fp_fixed (1).all (5) = 10,
+                                                                     "so is one of constant pointers");
+      check (fp_grid (1, 0).all (4) = 16 and fp_grid (0, 0).all (4) = 8,
+                                                                     "one of two dimensions");
+      check (fp_plain (0).all = 7,                                   "and one of functions with no parameter");
+
+      fp_fill (the_Ops'unchecked_Access);
+      check (    the_Ops.steps (0).all (5) = 10 and the_Ops.count = 100
+             and fp_run (the_Ops'unchecked_Access, 1, 5) = 125,
+                                                                     "a member which is such an array is a component of its record, which C fills");
+      the_Ops.steps (1) := callbacks.triple'Access;
+      check (fp_run (the_Ops'unchecked_Access, 1, 5) = 115,          "and C calls a function of Ada which Ada puts into it");
+   end Arrays_of_Pointers_to_Functions;
 
    finish;
 end Tester;

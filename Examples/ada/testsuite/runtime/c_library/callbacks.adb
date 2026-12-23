@@ -138,4 +138,12 @@ is
                                          else Tone);
    end turn_Tone;
 
+
+
+   function triple (X : in int) return int
+   is
+   begin
+      return 3 * X;
+   end triple;
+
 end Callbacks;
