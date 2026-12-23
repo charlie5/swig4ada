@@ -212,5 +212,8 @@ begin
    end Characters_of_UTF_8;
 
 
+   check (after_the_comparisons = 4_312,                         "an element of what a call gives, and a '<' after a template, among the arguments of one");
+
+
    Checks.finish;
 end Tester;

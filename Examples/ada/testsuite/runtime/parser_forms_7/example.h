@@ -258,3 +258,37 @@ inline int high_of_8_is ()   { return high_of_8; }
 inline int next_mark_is ()   { return NEXT_MARK; }
 
 #endif
+
+
+/* Forms of the GUI's fifteenth round, which the parser did not read until 2026-12-23. An element of what a call gives, among the
+   arguments of a template, where the grammar reads them ('string<S::get()[N]...>', of Boost's Hana). And a '<' after the '>' which
+   closes the arguments of a template ('enable_if_t<decimal_val_v<DecimalType> < 128, bool>', of Boost's decimal), and one after a
+   member of what names a parameter of the template, which is no template where 'template' does not say so
+   ('std::numeric_limits<Integer>::digits10 < ...'): each was taken for the start of a template's arguments. */
+
+#include <limits>
+
+template <char... C>           struct Spelled   { static constexpr int count = sizeof... (C); };
+template <unsigned long... N>  struct Indices   { };
+struct Word                    { static constexpr const char *get () { return "word"; } };
+
+template <typename S, unsigned long... N>
+constexpr Spelled<S::get ()[N]...> spelled (S, Indices<N...>)   { return {}; }
+
+template <typename S>          struct Initial   { Spelled<S::get ()[0]> letter;   int after; };
+
+template <class T>             constexpr int width_v = 8 * (int) sizeof (T);
+
+template <typename T, std::enable_if_t<width_v<T> < 64, bool> = true>
+constexpr int narrow ()   { return 1; }
+template <typename T, std::enable_if_t<width_v<T> >= 64, bool> = true>
+constexpr int wide ()     { return 2; }
+
+template <typename T, typename U>
+struct Wider { using type = std::conditional_t<std::numeric_limits<T>::digits < std::numeric_limits<U>::digits, U, T>; };
+
+inline int after_the_comparisons ()
+{
+   return decltype (spelled (Word (), Indices<0, 1, 2> ()))::count * 100 + narrow<int> () * 10 + wide<long long> ()
+          + (int) sizeof (Wider<short, int>::type) * 1000;
+}
