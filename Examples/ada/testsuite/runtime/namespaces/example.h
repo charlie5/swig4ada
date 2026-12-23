@@ -414,3 +414,18 @@ namespace tracking
       int weight () override     { return 4; }
    };
 }
+
+
+/* Two classes which each have typedefs of one name: of an enumeration of each, and of numbers of two sizes. The
+   typedefs of the second are declared in the package of its class, by their own names, where a typedef of a number of
+   the first is a type of the top package. (Until 2026-12-24 those of the second were passed over, with nothing said, as
+   the instances of a template each have the typedefs of the template: what named one was of the type which it stands
+   for, and the binding had no name for it.) */
+
+struct Oak { enum fibre { coarse, fine = 3 };        typedef fibre cut_t;   typedef int  rings_t;                             cut_t cut;   rings_t rings; };
+struct Elm { enum fibre { knotty = 7, straight };    typedef fibre cut_t;   typedef long rings_t;   typedef rings_t ringed_t;   cut_t cut;   rings_t rings; };
+
+inline int                oak_sum       (const Oak& o)                   { return (int) o.cut + o.rings; }
+inline long               elm_sum       (const Elm& e)                   { return (long) e.cut + e.rings; }
+inline Elm::rings_t       elm_rings     (Elm::cut_t c,  Elm::ringed_t r) { return (long) c * 1000 + r; }
+inline Elm::cut_t         elm_cut       (int which)                      { return which == 0 ? Elm::knotty : Elm::straight; }

@@ -2,6 +2,8 @@ with
      namespaces.Binding,
      namespaces.Size,
      namespaces.Hair,
+     namespaces.Oak,
+     namespaces.Elm,
      namespaces.Dial,
      namespaces.Counter,
      namespaces.Figure,
@@ -271,6 +273,27 @@ begin
       check (next_tint (Hair.blonde) = Hair.ginger and next_tint (Hair.ginger) = Hair.blonde,
                                                                   "and which it returns");
    end Typedefs_of_a_typedef_of_a_Class_of_a_Namespace;
+
+   --  Two classes which each have typedefs of one name: those of the second are declared in the package of its class.
+   --  (Until 2026-12-24 they were passed over: 'Elm.cut_t' and 'Elm.rings_t' were no names of the binding.)
+   --
+   Typedefs_of_one_Name_in_two_Classes :
+   declare
+      use type Elm.fibre;
+
+      the_Oak : aliased  Oak.Item     := (cut => Oak.fine,     rings => 40);
+      the_Elm : aliased  Elm.Item     := (cut => Elm.straight, rings => 2 ** 40);
+      Cut     : constant Elm.cut_t    := Elm.knotty;
+      Ringed  : constant Elm.ringed_t := 2 ** 41;
+   begin
+      check (oak_sum (the_Oak'unchecked_Access) = 43,             "a typedef of the first class is where C++ has its member");
+      check (elm_sum (the_Elm'unchecked_Access) = 8 + 2 ** 40,    "and so is one of the second, of the name of the first's");
+      check (elm_rings (Cut, Ringed) = 7_000 + 2 ** 41,           "the second's typedefs are of the types which C++ passes and returns");
+      check (elm_cut (0) = Elm.knotty and elm_cut (1) = Elm.straight,
+                                                                  "and its typedef of its enumeration is that enumeration");
+      check (rings_t'Size = 32 and Elm.rings_t'Size = 64 and Elm.ringed_t'Size = 64,
+                                                                  "a typedef of a number is declared for each, of the size of its own");
+   end Typedefs_of_one_Name_in_two_Classes;
 
 
    --  A variable which '__asm__' gives a label is imported by that label, whatever its scope. (Until 2026-12-18 each
