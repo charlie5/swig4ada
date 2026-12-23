@@ -10,6 +10,10 @@ with
      virtual_bases.Label,
      virtual_bases.Shape,
      virtual_bases.Cable,
+     virtual_bases.Seek,
+     virtual_bases.Seek_aliased,
+     virtual_bases.Seek_device,
+     virtual_bases.Seek_reader,
      virtual_bases.Port,
      virtual_bases.Reel,
      virtual_bases.Drum,
@@ -301,6 +305,18 @@ begin
       Sheet.destruct_0 (the_Sheet);
       Fence.destruct_0 (the_Fence);
    end the_primary_Base_of_Cpp;
+
+
+   virtual_Bases_named_with_a_part_of_their_Scope :
+   begin
+      --  'virtual detail::Random', within the namespace which holds 'detail', was taken for a base which is not
+      --  inherited virtually until 2026-12-23, and 'Seek' and 'Seek_device' were eight bytes larger than C++ has them.
+      --
+      check (Seek_reader .Item'Size / 8 = size_of_seek_reader,           "a virtual base which is named with a part of its scope, which is not the primary base");
+      check (Seek        .Item'Size / 8 = size_of_seek,                  "a class which inherits it twice, by two virtual bases, has the size of its class");
+      check (Seek_device .Item'Size / 8 = size_of_seek_device,           "as has one below that");
+      check (Seek_aliased.Item'Size / 8 = size_of_seek_aliased,          "and one which names the base by a typedef");
+   end virtual_Bases_named_with_a_part_of_their_Scope;
 
    finish;
 end Tester;

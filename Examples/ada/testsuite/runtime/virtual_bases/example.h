@@ -212,3 +212,30 @@ inline int fold_of   (Sheet* s)    { return s->fold (); }
 inline int v_of_sheet (Sheet* s)   { return s->v; }
 inline int climb_of  (Fence* f)    { return f->climb (); }
 inline int v_of_fence (Fence* f)   { return f->v; }
+
+
+/* Virtual bases which a class names with a part of their scope ('virtual detail::Random', within the namespace which
+   holds 'detail'), as the categories of Boost's iostreams do, or by a typedef. Until 2026-12-23 such a base was taken
+   for one which is not inherited virtually: it was the primary base of 'Seek_reader', and 'Seek' and the classes below
+   it were laid out eight bytes larger than C++ has them. */
+
+namespace streams
+{
+  struct Any_tag { };
+  namespace detail { struct Random : virtual Any_tag { };   struct One_head : virtual Any_tag { }; }
+  typedef detail::Random Random_alias;
+
+  struct Reader        : virtual Any_tag { };
+  struct Writer        : virtual Any_tag { };
+  struct Seek_reader   : virtual Reader, virtual detail::Random { };
+  struct Seek_writer   : virtual Writer, virtual detail::Random { };
+  struct Seek          : virtual Seek_reader, virtual Seek_writer, detail::One_head { };
+  struct Device        : virtual Any_tag { };
+  struct Seek_device   : virtual Device, Seek { };
+  struct Seek_aliased  : virtual Reader, virtual Random_alias { };
+}
+
+inline int size_of_seek_reader  ()   { return sizeof (streams::Seek_reader); }
+inline int size_of_seek         ()   { return sizeof (streams::Seek); }
+inline int size_of_seek_device  ()   { return sizeof (streams::Seek_device); }
+inline int size_of_seek_aliased ()   { return sizeof (streams::Seek_aliased); }
