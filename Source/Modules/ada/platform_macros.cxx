@@ -18,6 +18,12 @@
 
    A macro is named once, below. One which the compiler does not define has itself as its text, by which it is told.
 
+   The macros which make a constant of each type of a fixed width ('UINT64_C (1)', of '<stdint.h>', and GCC's own
+   '__UINT64_C', by which the C library defines its limits) have a parameter, and are known by the suffix which each
+   gives a number ('CONSTANT', whose text is that of the call with 0: '0UL'), from which the module makes its
+   definition ('UINT64_C(c) c ## UL'). (Until 2026-12-23 they were not among them: an enumeration which one of them
+   kept 64 bits wide, as samba's 'ndr.h' has its flags, was not worked out, and was bound as an 'int'.)
+
    The macros which the compiler defines otherwise at one standard of the language than at another are not among them,
    as this file is compiled at one: the features of the language ('__cpp_if_constexpr', whose values grow with the
    standard), '__GNUC_STDC_INLINE__' (which C90 has as '__GNUC_GNU_INLINE__'), '__CHAR8_TYPE__' and the like. They are
@@ -35,8 +41,10 @@
 #define THE(the_Macro)         { #the_Macro, AS_TEXT (the_Macro), of_the_Platform },
 #define OWN(the_Macro)         { #the_Macro, AS_TEXT (the_Macro), of_the_Compiler },
 #define OWN_OF_CPP(the_Macro)  { #the_Macro, AS_TEXT (the_Macro), of_the_Compiler_of_Cpp },
+#define CONSTANT(the_Macro)    { #the_Macro, AS_TEXT (the_Macro (0)), of_a_Constant },
 
-enum a_Kind { of_the_Platform, of_the_Compiler, of_the_Compiler_of_Cpp };     /* The last it has where it compiles C++ alone. */
+enum a_Kind { of_the_Platform, of_the_Compiler, of_the_Compiler_of_Cpp,     /* The third it has where it compiles C++ alone. */
+              of_a_Constant };                                              /* One of the platform which has a parameter. */
 
 struct a_Macro
 {
@@ -208,6 +216,32 @@ static const a_Macro the_Macros [] =
   THE (WCHAR_MAX)
   THE (WINT_MIN)
   THE (WINT_MAX)
+
+  /* The macros which make a constant of each type of a fixed width, of '<stdint.h>' ... */
+
+  CONSTANT (INT8_C)
+  CONSTANT (INT16_C)
+  CONSTANT (INT32_C)
+  CONSTANT (INT64_C)
+  CONSTANT (UINT8_C)
+  CONSTANT (UINT16_C)
+  CONSTANT (UINT32_C)
+  CONSTANT (UINT64_C)
+  CONSTANT (INTMAX_C)
+  CONSTANT (UINTMAX_C)
+
+  /* ... and the compiler's own, by which the C library defines its limits. */
+
+  CONSTANT (__INT8_C)
+  CONSTANT (__INT16_C)
+  CONSTANT (__INT32_C)
+  CONSTANT (__INT64_C)
+  CONSTANT (__UINT8_C)
+  CONSTANT (__UINT16_C)
+  CONSTANT (__UINT32_C)
+  CONSTANT (__UINT64_C)
+  CONSTANT (__INTMAX_C)
+  CONSTANT (__UINTMAX_C)
 
   /* The types which its named types are. */
 
@@ -414,6 +448,11 @@ extern "C" const char * swig4ada_platform_macro_value (int Index)
   if (Index < 0 || Index >= the_Count || strcmp (the_Macros [Index].Name, the_Macros [Index].Value) == 0)
     {
       return 0;
+    }
+
+  if (the_Macros [Index].Kind == of_a_Constant)     /* The suffix which it gives 0, and nothing where it is not defined. */
+    {
+      return (the_Macros [Index].Value [0] == '0') ? the_Macros [Index].Value + 1 : 0;
     }
 
   return the_Macros [Index].Value;

@@ -462,6 +462,11 @@ is
    --  alone, as such a branch asks for the others ('#if defined __GNUC__ && __SIZEOF_LONG__ == 8', and an '#error' of
    --  Boost's where no size is told).
    --
+   --  The macros which make a constant of each type of a fixed width ('UINT64_C', of <stdint.h>, and '__UINT64_C', of
+   --  GCC) are among those of the platform, as its limits are ('INT64_MAX'), each with its parameter. (Until 2026-12-23
+   --  they were not: an enumeration which one kept 64 bits wide, as samba's 'ndr.h' has its flags, was bound as an
+   --  'int', and the layout of a structure which held it failed its check.)
+   --
    --  The macros which the compiler defines otherwise at one standard than at another ('__cpp_if_constexpr', of the
    --  features of the language, '__STDC_UTF_16__') are defined as it has them at the standard which the tool is told
    --  ('at_Standard', from 0, of C90 and C++98, to 5, of C23 and C++23), from the table which GCC was asked
@@ -482,7 +487,8 @@ is
       function is_of_Cpp            (Index : in C.int)                           return C.int     with Import, Convention => C, External_Name => "swig4ada_standard_macro_is_of_cpp";
       function is_of_the_Compiler   (Index : in C.int)                           return C.int     with Import, Convention => C, External_Name => "swig4ada_standard_macro_is_of_the_compiler";
 
-      of_Cpp_alone : constant := 2;
+      of_Cpp_alone  : constant := 2;
+      of_a_Constant : constant := 3;     -- A macro which makes a constant of a type of a fixed width ('UINT64_C'), of the platform.
 
       Index     : C.int := 0;
       the_Macro : Hash_Pointer;
@@ -509,10 +515,24 @@ is
          if         Value_of (Index) /= null_Ptr                                               -- The compiler defines it,
            and then Preprocessor_defined (const_String (-Value (Name_of (Index)))) = 0         -- and the command line does not.
            and then (   Kind_of (Index) = 0
+                     or else Kind_of (Index) = of_a_Constant
                      or else (         and_of_the_Compiler
                               and then (for_Cpp or else Kind_of (Index) /= of_Cpp_alone)))
          then
-            define (Value (Name_of (Index)),  Value (Value_of (Index)));
+            if Kind_of (Index) = of_a_Constant
+            then
+               --  Its text is the suffix which it gives a number ('UL' of 'UINT64_C', nothing of 'INT8_C'), and it is
+               --  defined as the compiler has it ('UINT64_C(c) c ## UL').
+               --
+               declare
+                  Suffix : constant String := Value (Value_of (Index));
+               begin
+                  define (Value (Name_of (Index)) & "(c)",  (if Suffix = "" then "c" else "c ## " & Suffix));
+               end;
+
+            else
+               define (Value (Name_of (Index)),  Value (Value_of (Index)));
+            end if;
          end if;
 
          Index := Index + 1;
