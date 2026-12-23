@@ -1959,7 +1959,11 @@ static String *call_the_macro_which_is_open(String *e, DOH *s, int *lines) {
 static String *call_the_macro_at_the_end(String *e, String *name, DOH *s, int *lines) {
   Hash *symbols = Getattr(cpp, kpp_symbols);
   Hash *m = Getattr(symbols, name);
-  if (m && Getattr(m, kpp_swigmacro))
+  /* A macro of SWIG's own ('%define') whose expansion is of several lines is a text of its own, which 'expand_macro' marks
+     so for the scanner (by a comment which begins '@SWIG:'), and what follows it is no part of a call within it. One of a line is as a
+     '#define' is ('%define ATTR ATTR_FN %enddef', 'ATTR (f, 1)'), since 2026-12-23: until then it was not called with the
+     arguments which follow it, as upstream does not call it. */
+  if (m && Getattr(m, kpp_swigmacro) && strchr(Char(e), '\n'))
     return e;
   e = call_the_macro_which_is_open(e, s, lines);
   while (e && Len(e)) {
