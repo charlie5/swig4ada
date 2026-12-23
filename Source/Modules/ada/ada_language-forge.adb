@@ -236,6 +236,18 @@ is
          Self.register (the_c_Type,  doh_SwigType (-"unsigned long long"), is_core_C_type => True);
 
 
+         --  The integers of 128 bits which GCC and Clang have of themselves, on a machine of 64 bits, and which GNAT has
+         --  there too ('interfaces.Integer_128'). The core reads 'signed __int128' as '__int128' and 'unsigned __int128'
+         --  as one name, and the builtin typedefs of them are these ('__int128_t', 'c_library_Type'). (Until 2026-12-23
+         --  each was a type which is not known, and what was declared with one was left out.)
+         --
+         the_c_Type := c_type.new_standard_c_Type (Self.nameSpace_std,  +"__int128");
+         Self.register (the_c_Type,  doh_SwigType (-"__int128"), is_core_C_type => True);
+
+         the_c_Type := c_type.new_standard_c_Type (Self.nameSpace_std,  +"unsigned __int128");
+         Self.register (the_c_Type,  doh_SwigType (-"unsigned __int128"), is_core_C_type => True);
+
+
          the_c_Type := c_type.new_standard_c_Type (Self.nameSpace_std,  +"int8_t");
          Self.register (the_c_Type,  doh_SwigType (-"int8_t"), is_core_C_type => True);
 
@@ -365,6 +377,11 @@ is
             Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
                                               the_ada_Type);
 
+            the_ada_Type := ada_Type.elementary.scalar.discrete.integer.signed.new_Item (Self.Package_interfaces,
+                                                                                         +"Integer_128").all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
+                                              the_ada_Type);
+
             --  unsigned
             --
             the_ada_Type := ada_Type.elementary.scalar.discrete.integer.modular.new_Item (Self.Package_interfaces,
@@ -384,6 +401,11 @@ is
 
             the_ada_Type := ada_Type.elementary.scalar.discrete.integer.modular.new_Item (Self.Package_interfaces,
                                                                                           +"Unsigned_64").all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
+                                              the_ada_Type);
+
+            the_ada_Type := ada_Type.elementary.scalar.discrete.integer.modular.new_Item (Self.Package_interfaces,
+                                                                                          +"Unsigned_128").all'Access;
             Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name,
                                               the_ada_Type);
          end package_Interfaces;
@@ -570,6 +592,14 @@ is
             Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name, the_ada_Type);
 
             the_ada_Type := ada_Type.elementary.scalar.discrete.integer.modular.new_Item (Self.Package_swig,  +"unsigned_long_long").all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name, the_ada_Type);
+
+            the_ada_Type := ada_type.a_subtype.new_subType (Self.Package_swig,  +"int128",
+                                                            base_type => Self.fetch_ada_Type (+"interfaces.Integer_128")).all'Access;
+            Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name, the_ada_Type);
+
+            the_ada_Type := ada_type.a_subtype.new_subType (Self.Package_swig,  +"unsigned_int128",
+                                                            base_type => Self.fetch_ada_Type (+"interfaces.Unsigned_128")).all'Access;
             Self.name_Map_of_ada_type.insert (the_ada_Type.qualified_Name, the_ada_Type);
 
 
@@ -782,6 +812,9 @@ is
 
             add_associated_swig_package_Types_for (Self.fetch_ada_Type (+"swig.long_long"),             c_type_name => "long long");
             add_associated_swig_package_Types_for (Self.fetch_ada_Type (+"swig.unsigned_long_long"),    c_type_name => "unsigned long long");
+
+            add_associated_swig_package_Types_for (Self.fetch_ada_Type (+"swig.int128"),                c_type_name => "int128");
+            add_associated_swig_package_Types_for (Self.fetch_ada_Type (+"swig.unsigned_int128"),       c_type_name => "unsigned_int128");
 
 
             --  wchar_t
@@ -1025,6 +1058,30 @@ is
 
          Self.associate (Self.fetch_ada_Type (+"swig.pointers.unsigned_long_long_pointer_Array"),   Self.fetch_c_Type (+"unsigned long long*[]"));
          Self.associate (Self.fetch_ada_Type (+"swig.pointers.unsigned_long_long_pointer_Pointer"), Self.fetch_c_Type (+"unsigned long long**" ));
+
+
+         ----------------
+         --  C '__int128'
+         --
+         Self.associate (Self.fetch_ada_Type (+"swig.int128"),                          Self.fetch_c_Type (+"__int128"));
+
+         Self.associate (Self.fetch_ada_Type (+"swig.int128_Array"),                    Self.fetch_c_Type (+"__int128[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.int128_Pointer"),         Self.fetch_c_Type (+"__int128*" ));
+
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.int128_pointer_Array"),   Self.fetch_c_Type (+"__int128*[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.int128_pointer_Pointer"), Self.fetch_c_Type (+"__int128**" ));
+
+
+         -------------------------
+         --  C 'unsigned __int128'
+         --
+         Self.associate (Self.fetch_ada_Type (+"swig.unsigned_int128"),                          Self.fetch_c_Type (+"unsigned __int128"));
+
+         Self.associate (Self.fetch_ada_Type (+"swig.unsigned_int128_Array"),                    Self.fetch_c_Type (+"unsigned __int128[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.unsigned_int128_Pointer"),         Self.fetch_c_Type (+"unsigned __int128*" ));
+
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.unsigned_int128_pointer_Array"),   Self.fetch_c_Type (+"unsigned __int128*[]"));
+         Self.associate (Self.fetch_ada_Type (+"swig.pointers.unsigned_int128_pointer_Pointer"), Self.fetch_c_Type (+"unsigned __int128**" ));
 
 
          ---------------

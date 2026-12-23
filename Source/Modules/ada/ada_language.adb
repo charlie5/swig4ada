@@ -12433,6 +12433,10 @@ is
    --  wrapper checks the size of a structure which holds one, as of any other. (Until 2026-12-18 they were types
    --  which are not known: what named one was left out, and a structure with a member of one lost its layout.)
    --
+   --  And so are the typedefs of the integers of 128 bits which the compiler has of itself ('__int128_t' and
+   --  '__uint128_t'), which no header declares: each is the integer which it names, which the forge makes. (Until
+   --  2026-12-23 they were types which are not known, as the integers were.)
+   --
    --  'written_in_a_Class' is as 'demand_c_Type_for' has it.
    --
    is
@@ -12443,8 +12447,9 @@ is
 
       function sized_Number (Named : in String) return String
       --
-      --  The type of C which a sized integer of Microsoft's compilers is, or which a real number that C names by its
-      --  size is laid out and passed as; "" for any other name.
+      --  The type of C which a sized integer of Microsoft's compilers is, which a real number that C names by its
+      --  size is laid out and passed as, or which a typedef of the compiler of an integer of 128 bits names; "" for
+      --  any other name.
       --
       is (if    Named = "__int8"            or Named = "signed __int8"    then "signed char"
           elsif Named = "unsigned __int8"                                 then "unsigned char"
@@ -12457,6 +12462,8 @@ is
           elsif Named = "_Float32"                                        then "float"
           elsif Named = "_Float64"          or Named = "_Float32x"        then "double"
           elsif Named = "_Float64x"                                       then "long double"
+          elsif Named = "__int128_t"                                      then "__int128"
+          elsif Named = "__uint128_t"                                     then "unsigned __int128"
           else  "");
 
       First : constant Natural := ada.Strings.fixed.Index (Named, "std::");
@@ -12541,19 +12548,19 @@ is
    function is_of_the_Compiler (Name : in String) return Boolean
    --
    --  Whether the name is that of a type which the compiler has of itself, which no header declares, and which the
-   --  module does not bind: its list of arguments, its integers of 128 bits, the real numbers which C names by
-   --  their size and which have not the form of one that Ada has, the decimal numbers, and the complex numbers
-   --  ('known-faults-2.md'). Each is a type which is not known, where a function names it. (A real number of 32 or
-   --  of 64 bits, and the extended one of each, is the number of C which it is laid out as: 'c_library_Type'.)
+   --  module does not bind: its list of arguments, the real numbers which C names by their size and which have not
+   --  the form of one that Ada has, the decimal numbers, and the complex numbers ('known-faults-2.md'). Each is a
+   --  type which is not known, where a function names it. (A real number of 32 or of 64 bits, and the extended one
+   --  of each, is the number of C which it is laid out as: 'c_library_Type'. The integers of 128 bits are made by
+   --  the forge, since 2026-12-23, and their typedefs are those integers.)
    --
    --  It is asked by the typedef handler, which makes no class of such a name ('typedef __builtin_va_list
-   --  __gnuc_va_list;', of the compiler's <stdarg.h>, and 'typedef __uint128_t uint128;'). (Until 2026-12-18 a typedef
+   --  __gnuc_va_list;', of the compiler's <stdarg.h>, and 'typedef _Float128 quad;'). (Until 2026-12-18 a typedef
    --  of one was a class which is declared and not defined, an address, with nothing said: a function which takes or
    --  returns the typedef was bound with an address where C passes a number, and the wrapper function of one which
    --  takes a list of arguments, which is an array on some machines, did not compile.)
    --
    is (Name in   "__builtin_va_list" | "__gnuc_va_list"
-               | "__int128"   | "unsigned __int128" | "__int128_t" | "__uint128_t"
                | "_Float16"   | "_Float128"  | "_Float128x"
                | "__float128" | "__float80"  | "__ibm128"  | "__fp16"    | "__bf16"
                | "_Decimal32" | "_Decimal64" | "_Decimal128"

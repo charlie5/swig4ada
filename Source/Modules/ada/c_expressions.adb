@@ -42,16 +42,19 @@ is
           when a_short     | an_unsigned_short                    => C.short'Size,
           when an_int      | an_unsigned_int                      => C.int'Size,
           when a_long      | an_unsigned_long                     => C.long'Size,
-          when a_long_long | an_unsigned_long_long                => long_long_Integer'Size);
+          when a_long_long | an_unsigned_long_long                => long_long_Integer'Size,
+          when an_int128   | an_unsigned_int128                   => 128);
 
 
    function is_Signed (the_Type : in an_integer_Type) return Boolean
    is (case the_Type
        is
           when a_char                                                       => plain_char_is_Signed,
-          when a_signed_char | a_short | an_int | a_long | a_long_long      => True,
+          when a_signed_char | a_short | an_int | a_long | a_long_long
+             | an_int128                                                    => True,
           when a_bool | an_unsigned_char | an_unsigned_short
-             | an_unsigned_int | an_unsigned_long | an_unsigned_long_long   => False);
+             | an_unsigned_int | an_unsigned_long | an_unsigned_long_long
+             | an_unsigned_int128                                           => False);
 
 
    function Bytes (the_Type : in a_standard_Type) return Positive
@@ -118,7 +121,8 @@ is
       is_Char     : Boolean := False;
       is_Double   : Boolean := False;
       has_a_Sign  : Boolean := False;
-      Sized       : Natural := 0;     -- The bits of a sized integer of Microsoft's compilers ('__int64'), which the core has as a type of its own.
+      Sized       : Natural := 0;     -- The bits of a sized integer of Microsoft's compilers ('__int64'), which the core has as a type of its own,
+                                      -- or of the integer of 128 bits of GCC ('__int128').
       First       : Natural := Name'First;
    begin
       if    Name in "bool" | "_Bool"                                              then   return Known (a_bool);
@@ -135,6 +139,8 @@ is
       elsif Name in "ptrdiff_t" | "std::ptrdiff_t" | "ssize_t" | "intmax_t"       then   return Known (a_long);
       elsif Name in "uint64_t" | "std::uint64_t" | "uintptr_t" | "std::uintptr_t" then   return Known (an_unsigned_long);
       elsif Name in "size_t"   | "std::size_t"   | "uintmax_t"                    then   return Known (an_unsigned_long);
+      elsif Name = "__int128_t"                                                   then   return Known (an_int128);     -- The typedefs of GCC of its own.
+      elsif Name = "__uint128_t"                                                  then   return Known (an_unsigned_int128);
       end if;
 
       --  A name of several words, in any order ('unsigned long int', 'long unsigned', 'long double').
@@ -163,6 +169,7 @@ is
             elsif Word = "__int16"  then   Sized       := 16;
             elsif Word = "__int32"  then   Sized       := 32;
             elsif Word = "__int64"  then   Sized       := 64;
+            elsif Word = "__int128" then   Sized       := 128;
             else
                return (Kind => not_a_Type, its_Type => an_int);
             end if;
@@ -178,6 +185,7 @@ is
       elsif Sized = 16                then   return Known (if is_Unsigned then an_unsigned_short     else a_short);
       elsif Sized = 32                then   return Known (if is_Unsigned then an_unsigned_int       else an_int);
       elsif Sized = 64                then   return Known (if is_Unsigned then an_unsigned_long_long else a_long_long);
+      elsif Sized = 128               then   return Known (if is_Unsigned then an_unsigned_int128    else an_int128);
       end if;
 
       if    is_Double                 then   return Known (if Longs > 0 then a_long_double else a_double);

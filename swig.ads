@@ -39,6 +39,9 @@ is
    subtype uint32_t            is interfaces.unSigned_32;
    subtype uint64_t            is interfaces.unSigned_64;
 
+   subtype int128              is interfaces.Integer_128;      -- '__int128' of GCC and Clang, which a machine of 64 bits has.
+   subtype unsigned_int128     is interfaces.unSigned_128;
+
    subtype bool                is C.plain_char;
 
    --  A C++ 'std::string' is declared in 'swig.std_Strings'.
@@ -75,6 +78,9 @@ is
    type uint16_t_Array           is array (C.size_t range <>) of aliased swig.uint16_t;
    type uint32_t_Array           is array (C.size_t range <>) of aliased swig.uint32_t;
    type uint64_t_Array           is array (C.size_t range <>) of aliased swig.uint64_t;
+
+   type int128_Array             is array (C.size_t range <>) of aliased swig.int128;
+   type unsigned_int128_Array    is array (C.size_t range <>) of aliased swig.unsigned_int128;
 
    type intptr_t_Array           is array (C.size_t range <>) of aliased swig.intptr_t;
    type uintptr_t_Array          is array (C.size_t range <>) of aliased swig.uintptr_t;

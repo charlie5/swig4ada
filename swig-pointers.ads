@@ -333,6 +333,26 @@ is
    subtype uint64_t_Pointer    is c_uint64_t_Pointers.Pointer;
 
 
+   -----------
+   --  int128*
+   --
+   package c_int128_Pointers is new C.Pointers (Index              => C.size_t,
+                                                Element            => swig.int128,
+                                                element_Array      => swig.int128_Array,
+                                                default_Terminator => 0);
+   subtype int128_Pointer    is c_int128_Pointers.Pointer;
+
+
+   --------------------
+   --  unsigned_int128*
+   --
+   package c_unsigned_int128_Pointers is new C.Pointers (Index              => C.size_t,
+                                                         Element            => swig.unsigned_int128,
+                                                         element_Array      => swig.unsigned_int128_Array,
+                                                         default_Terminator => 0);
+   subtype unsigned_int128_Pointer    is c_unsigned_int128_Pointers.Pointer;
+
+
 
    ----------
    --  float*
@@ -682,6 +702,28 @@ is
                                                           element_Array      => uint64_t_pointer_Array,
                                                           default_Terminator => null);
    subtype uint64_t_pointer_Pointer    is c_uint64_t_pointer_Pointers.Pointer;
+
+
+   --  int128**
+   --
+   type int128_pointer_Array is array (C.size_t range <>) of aliased int128_Pointer;
+
+   package c_int128_pointer_Pointers is new C.Pointers (Index              => C.size_t,
+                                                        Element            => int128_Pointer,
+                                                        element_Array      => int128_pointer_Array,
+                                                        default_Terminator => null);
+   subtype int128_pointer_Pointer    is c_int128_pointer_Pointers.Pointer;
+
+
+   --  unsigned_int128**
+   --
+   type unsigned_int128_pointer_Array is array (C.size_t range <>) of aliased unsigned_int128_Pointer;
+
+   package c_unsigned_int128_pointer_Pointers is new C.Pointers (Index              => C.size_t,
+                                                                 Element            => unsigned_int128_Pointer,
+                                                                 element_Array      => unsigned_int128_pointer_Array,
+                                                                 default_Terminator => null);
+   subtype unsigned_int128_pointer_Pointer    is c_unsigned_int128_pointer_Pointers.Pointer;
 
 
 

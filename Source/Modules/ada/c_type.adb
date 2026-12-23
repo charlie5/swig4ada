@@ -574,7 +574,8 @@ is
    is
    begin
       return to_String (Self.Name) in   "int"   | "unsigned int"   | "long"      | "unsigned long"
-                                      | "short" | "unsigned short" | "long long" | "unsigned long long";
+                                      | "short" | "unsigned short" | "long long" | "unsigned long long"
+                                      | "__int128"                 | "unsigned __int128";     -- Of GCC and Clang (since 2026-12-23).
    end is_a_standard_Integer;
 
 

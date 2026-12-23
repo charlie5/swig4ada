@@ -880,7 +880,7 @@ begin
                      --  number where Ada took an address, 25 of TagLib, which './check_arguments' of the suite found.)
                      --
                      --  So is a type which the compiler has of itself ('typedef __builtin_va_list __gnuc_va_list;',
-                     --  'typedef __uint128_t uint128;'): see 'is_of_the_Compiler'.
+                     --  'typedef _Float128 quad;'): see 'is_of_the_Compiler'.
                      --
                      elsif     library_File_of (to_String (the_swig_Type)) /= ""
                        or else is_of_the_Compiler (without_leading_Qualifiers (to_String (the_swig_Type)))

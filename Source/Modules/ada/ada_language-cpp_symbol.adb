@@ -32,6 +32,8 @@ is
          c_Expressions.an_unsigned_long      => +"unsigned long",
          c_Expressions.a_long_long           => +"long long",
          c_Expressions.an_unsigned_long_long => +"unsigned long long",
+         c_Expressions.an_int128             => +"__int128",
+         c_Expressions.an_unsigned_int128    => +"unsigned __int128",
          c_Expressions.a_float               => +"float",
          c_Expressions.a_double              => +"double",
          c_Expressions.a_long_double         => +"long double"];

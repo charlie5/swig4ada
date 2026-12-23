@@ -366,6 +366,8 @@ is
                                 | "interfaces.integer_64" | "interfaces.unsigned_64" | "interfaces.c.double" | "long_float" then 64
 
               elsif the_Name = "interfaces.c.long_double"                                                                   then interfaces.C.long_double'Size
+
+              elsif the_Name in "swig.int128" | "swig.unsigned_int128" | "interfaces.integer_128" | "interfaces.unsigned_128" then 128
               else  0);
    end size_by_Name;
 

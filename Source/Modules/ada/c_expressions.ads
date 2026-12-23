@@ -41,11 +41,13 @@ is
                             an_int,      an_unsigned_int,
                             a_long,      an_unsigned_long,
                             a_long_long, an_unsigned_long_long,
+                            an_int128,   an_unsigned_int128,
                             a_float,     a_double,        a_long_double);
    --
-   -- The arithmetic types of C, the integers in the order of their rank and the real types after them.
+   -- The arithmetic types of C, the integers in the order of their rank and the real types after them. The integers
+   -- of 128 bits are those of GCC and Clang ('__int128'), whose rank is above that of a 'long long'.
 
-   subtype an_integer_Type is a_standard_Type range a_bool  .. an_unsigned_long_long;
+   subtype an_integer_Type is a_standard_Type range a_bool  .. an_unsigned_int128;
    subtype a_real_Type     is a_standard_Type range a_float .. a_long_double;
 
    function Bits      (the_Type : in an_integer_Type) return Positive;

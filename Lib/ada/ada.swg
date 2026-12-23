@@ -947,6 +947,61 @@
 %apply  const long double &           { const _Float64x &         };
 
 
+// - the integers of 128 bits of GCC and Clang ('__int128', and 'unsigned __int128', which the core's scanner reads as
+//   one name) are numbers of their own to the Ada module ('swig.int128' and 'swig.unsigned_int128', which the forge
+//   makes): each is passed and returned by value, and a pointer, a reference or an array of one as a pointer, as any
+//   number is. The typedefs which the compiler has of them ('__int128_t' and '__uint128_t', which no header
+//   declares, and which the module takes for the integers: 'c_library_Type') are given their typemaps. (Until
+//   2026-12-23 the module did not know these types, and what named one was left out.)
+
+%typemap (ctype)      __int128                                                      "__int128"
+%typemap (ctype)      __int128 *,           const __int128 *                        "__int128*"
+%typemap (ctype)      __int128 &,           const __int128 &                        "__int128*"
+%typemap (ctype)      __int128 [],          __int128 [ANY]                          "__int128*"
+
+%typemap (ctype)      unsigned __int128                                             "unsigned __int128"
+%typemap (ctype)      unsigned __int128 *,  const unsigned __int128 *               "unsigned __int128*"
+%typemap (ctype)      unsigned __int128 &,  const unsigned __int128 &               "unsigned __int128*"
+%typemap (ctype)      unsigned __int128 [], unsigned __int128 [ANY]                 "unsigned __int128*"
+
+%typemap (in)         __int128,
+                      unsigned __int128                                             %{ $1 = ($1_ltype) $input; %}
+
+%typemap (out)        __int128,
+                      unsigned __int128                                             %{ $result = $1; %}
+
+%typemap (in)         const __int128 &                ($*1_ltype temp),
+                      const unsigned __int128 &       ($*1_ltype temp)
+%{
+  $1 = ($1_ltype) $input;      // The reference is to the object of the caller, which Ada passes by pointer.
+%}
+
+%typemap (in)         __int128 *,           const __int128 *,           __int128 [],           __int128 [ANY],
+                      unsigned __int128 *,  const unsigned __int128 *,  unsigned __int128 [],  unsigned __int128 [ANY]
+%{
+  $1 = ($1_ltype) $input;
+%}
+
+%typemap (out)        __int128 &,           const __int128 &,           __int128 *,           const __int128 *,
+                      __int128 [],          __int128 [ANY],
+                      unsigned __int128 &,  const unsigned __int128 &,  unsigned __int128 *,  const unsigned __int128 *,
+                      unsigned __int128 [], unsigned __int128 [ANY]
+%{
+  $result = ($1_ltype) $1;
+%}
+
+%typecheck (SWIG_TYPECHECK_INT128)      __int128,
+                                        const __int128 &              ""
+
+%typecheck (SWIG_TYPECHECK_UINT128)     unsigned __int128,
+                                        const unsigned __int128 &     ""
+
+%apply  __int128                      {       __int128_t          };
+%apply  const __int128 &              { const __int128_t &        };
+%apply  unsigned __int128             {       __uint128_t         };
+%apply  const unsigned __int128 &     { const __uint128_t &       };
+
+
 
 // Ada specific directives
 

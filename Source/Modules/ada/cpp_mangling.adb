@@ -263,6 +263,8 @@ is
          elsif the_Type = "unsigned long"       then   return "m";
          elsif the_Type = "long long"           then   return "x";
          elsif the_Type = "unsigned long long"  then   return "y";
+         elsif the_Type = "__int128"            then   return "n";
+         elsif the_Type = "unsigned __int128"   then   return "o";
          elsif the_Type = "float"               then   return "f";
          elsif the_Type = "double"              then   return "d";
          elsif the_Type = "long double"         then   return "e";

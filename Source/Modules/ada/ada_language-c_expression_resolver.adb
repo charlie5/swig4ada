@@ -735,6 +735,8 @@ is
                  when an_unsigned_long      => "unsigned long",
                  when a_long_long           => "long long",
                  when an_unsigned_long_long => "unsigned long long",
+                 when an_int128             => "__int128",
+                 when an_unsigned_int128    => "unsigned __int128",
                  when a_float               => "float",
                  when a_double              => "double",
                  when a_long_double         => "long double");
