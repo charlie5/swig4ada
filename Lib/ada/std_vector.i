@@ -49,7 +49,7 @@ namespace std {
         ~vector();
         %extend {
             vector(size_t n) {                                  // Made by a function, as the element type may have no default constructor.
-                return swig_ada_new_sized< std::vector< T > > (n);
+                return swig_ada_new_sized< $parentclassname > (n);
             }
         }
         size_t size() const;

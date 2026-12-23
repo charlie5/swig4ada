@@ -41,7 +41,7 @@ namespace std {
 
         %extend {
             void add(const K& key, const T& x) {
-                self->insert(std::pair<K,T >(key, x));
+                self->insert($parentclassname::value_type (key, x));
             }
             bool has_key(const K& key) {
                 return self->find(key) != self->end();

@@ -37,7 +37,7 @@ namespace std {
         // and is not to be deleted. It is given where a function takes a shared pointer; the object must outlast each
         // copy of the pointer which the function keeps.
         //
-        static std::shared_ptr< T > borrowed (T* p)   { return std::shared_ptr< T > (std::shared_ptr< void > (), p); }
+        static std::shared_ptr< T > borrowed (T* p)   { return $parentclassname (std::shared_ptr< void > (), p); }
       }
   };
 }

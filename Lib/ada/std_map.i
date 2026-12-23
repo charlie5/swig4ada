@@ -61,7 +61,7 @@ namespace std {
         void clear();
         %extend {
             T& get(const K& key) throw (std::out_of_range) {
-                typename std::map<K,T,Compare >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     return i->second;
                 else
@@ -72,14 +72,14 @@ namespace std {
                 self->insert (std::make_pair (key, x));
             }
             void del(const K& key) throw (std::out_of_range) {
-                typename std::map<K,T,Compare >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     self->erase(i);
                 else
                     throw std::out_of_range("key not found");
             }
             bool has_key(const K& key) {
-                typename std::map<K,T,Compare >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 return i != self->end();
             }
         }
@@ -101,7 +101,7 @@ namespace std {
         void clear();
         %extend {
             T& get(K key) throw (std::out_of_range) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     return i->second;
                 else
@@ -112,14 +112,14 @@ namespace std {
                 self->insert (std::make_pair (key, x));
             }
             void del(K key) throw (std::out_of_range) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     self->erase(i);
                 else
                     throw std::out_of_range("key not found");
             }
             bool has_key(K key) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 return i != self->end();
             }
         }
@@ -138,7 +138,7 @@ namespace std {
         void clear();
         %extend {
             T get(const K& key) throw (std::out_of_range) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     return i->second;
                 else
@@ -149,14 +149,14 @@ namespace std {
                 self->insert (std::make_pair (key, x));
             }
             void del(const K& key) throw (std::out_of_range) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     self->erase(i);
                 else
                     throw std::out_of_range("key not found");
             }
             bool has_key(const K& key) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 return i != self->end();
             }
         }
@@ -176,7 +176,7 @@ namespace std {
         void clear();
         %extend {
             T get(K key) throw (std::out_of_range) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     return i->second;
                 else
@@ -187,14 +187,14 @@ namespace std {
                 self->insert (std::make_pair (key, x));
             }
             void del(K key) throw (std::out_of_range) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 if (i != self->end())
                     self->erase(i);
                 else
                     throw std::out_of_range("key not found");
             }
             bool has_key(K key) {
-                std::map<K,T >::iterator i = self->find(key);
+                $parentclassname::iterator i = self->find(key);
                 return i != self->end();
             }
         }

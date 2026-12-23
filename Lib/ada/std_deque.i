@@ -35,7 +35,7 @@ namespace std {
         deque();
         %extend {
             deque(size_t n) {                                  // Made by a function, as the element type may have no default constructor.
-                return swig_ada_new_sized< std::deque< T > > (n);
+                return swig_ada_new_sized< $parentclassname > (n);
             }
         }
         deque(const deque& other);
