@@ -1643,7 +1643,12 @@ length (<tt>typedef int nums_t [];&nbsp; nums_t *give (void);</tt>) is one too:
 A parameter of C which is an array of variable length, whose length after the first names a
 parameter ahead of it (<tt>double grid (int m, int n, double a [m][n]);</tt>, or
 <tt>int (*rows) [n]</tt>), is an address, <tt>a : in swig.void_ptr</tt>, given
-<tt>the_Grid'Address</tt>: no type of the wrapper can be that of the parameter.
+<tt>the_Grid'Address</tt>: no type of the wrapper can be that of the parameter. So is one
+whose length a prototype does not state (<tt>int (*rows) [*]</tt>); the first length of a
+parameter, with <tt>static</tt> or qualifiers (<tt>int a [static 3]</tt>), is none of its type,
+which is a pointer to its element. A pointer to a function which takes such an array, a
+parameter or a variable, takes the pointer to its first element
+(<tt>swig.pointers.int_Pointer</tt>), as one of a stated length does.
 A member function which gives a row may be constant
 (<tt>const int (*last () const) [3];</tt>, whose qualifier stands within the brackets of
 its declarator).
