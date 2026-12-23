@@ -99,58 +99,83 @@ is
 
 
 
+   --  The bounds of the arrays which the type itself is made of, and of no others: those within the parameters of a function
+   --  type ('p.f(int,p.a(5).int).void') or the arguments of a template ('Wrapped<(a(3).int)>') are a part of the name of that
+   --  type. (Until 2026-12-24 every bound of the text was taken off, so a variable which is a pointer to a function that takes
+   --  a pointer to an array was of a type which no name has, 'p.f(int,p.a.int).void', and was left out with warning 861.)
+   --
    function strip_array_Bounds (Self : in doh_SwigType) return Text
    is
-      use ada.Strings;
-
-      stripped_swig_Type : Text := +Self;
-
-      bounds_Start : Natural;
-      bounds_End   : Natural;
+      the_Type : constant String := +Self;
+      Stripped :          Text;
+      Depth    :          Natural := 0;     -- Of the round brackets.
+      Each     :          Positive := the_Type'First;
    begin
+      while Each <= the_Type'Last
       loop
-         bounds_Start := Index (stripped_swig_Type,  "a(");
-         exit when bounds_Start = 0;                              -- Loop until there are no more array bounds left.
-         bounds_End   := 0;
+         if        Depth = 0
+           and then Each < the_Type'Last
+           and then the_Type (Each .. Each + 1) = "a("
+           and then (Each = the_Type'First or else the_Type (Each - 1) = '.')
+         then
+            --  The bracket which closes the bounds, which may have brackets and points of their own ('a(sizeof...(N)).int').
+            --
+            declare
+               Inner : Natural := 0;
+               Last  : Natural := 0;
+            begin
+               for i in Each + 1 .. the_Type'Last
+               loop
+                  case the_Type (i)
+                  is
+                     when '('    =>   Inner := Inner + 1;
+                     when ')'    =>   Inner := Inner - 1;
+                     when others =>   null;
+                  end case;
 
-         --  The bracket which closes the bounds, which may have brackets and points of their own ('a(sizeof...(N)).int').
-         --
-         declare
-            Depth : Natural := 0;
-         begin
-            for i in bounds_Start + 1 .. Length (stripped_swig_Type)
-            loop
-               case Element (stripped_swig_Type, i)
-               is
-                  when '('    =>   Depth := Depth + 1;
-                  when ')'    =>   Depth := Depth - 1;
-                  when others =>   null;
-               end case;
+                  if Inner = 0
+                  then
+                     Last := i;
+                     exit;
+                  end if;
+               end loop;
 
-               if Depth = 0
-               then
-                  bounds_End := i;
-                  exit;
-               end if;
-            end loop;
-         end;
+               exit when Last = 0;
+               append (Stripped, "a");
+               Each := Last + 1;
+            end;
 
-         exit when bounds_End = 0;
-         delete (stripped_swig_Type, bounds_Start + 1,
-                                     bounds_End);
+         else
+            case the_Type (Each)
+            is
+               when '('    =>   Depth := Depth + 1;
+               when ')'    =>   Depth := Natural'Max (Depth - 1, 0);
+               when others =>   null;
+            end case;
+
+            append (Stripped, the_Type (Each));
+            Each := Each + 1;
+         end if;
       end loop;
+
+      if Each <= the_Type'Last
+      then
+         append (Stripped, the_Type (Each .. the_Type'Last));     -- Bounds which are not closed, which are left as they are.
+      end if;
 
       --  An array of more than one dimension ('a.a.int') is known by the type of an array of one, and by its bounds.
       --
       loop
          declare
-            the_Type : constant String := to_String (stripped_swig_Type);
-            Found    :          Natural := 0;
+            the_Stripped : constant String := to_String (Stripped);
+            Found        :          Natural := 0;
          begin
-            for i in the_Type'First .. the_Type'Last - 3
+            for i in the_Stripped'First .. the_Stripped'Last - 3
             loop
-               if         the_Type (i .. i + 3) = "a.a."
-                 and then (i = the_Type'First or else the_Type (i - 1) = '.')
+               exit when the_Stripped (i) = '(';     -- Within the brackets of another type.
+
+               if         the_Stripped (i .. i + 3) = "a.a."
+                 and then (i = the_Stripped'First or else the_Stripped (i - 1) = '.')
                then
                   Found := i;
                   exit;
@@ -158,11 +183,11 @@ is
             end loop;
 
             exit when Found = 0;
-            delete (stripped_swig_Type, Found, Found + 1);
+            delete (Stripped, Found, Found + 1);
          end;
       end loop;
 
-      return stripped_swig_Type;
+      return Stripped;
    end strip_array_Bounds;
 
 

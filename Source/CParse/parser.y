@@ -3830,6 +3830,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <id>       ename ;
 %type <str>      less_valparms_greater;
 %type <str>      type_qualifier auto_type auto_parameter_type;
+%type <str>      array_length;
 %type <str>      ref_qualifier;
 %type <node>     requires_clause_opt;
 %type <node>     constraint constraint_or constraint_and constraint_primary;
@@ -4111,10 +4112,17 @@ static String *swig4ada_less_the_parameters(const String *text, Parm *first, Par
  * other has each name of a parameter in the place of what it is where nothing is evaluated, an lvalue of its type ('sizeof (n)'
  * is 'sizeof ((*(int *) 0))'), in C++ too, whose compiler refuses a parameter which is evaluated there. The first length of an
  * array which is the parameter itself is none of its type, which is a pointer to its element. A list is settled for each of its
- * tails too ('parm COMMA parms'), and again changes nothing. */
+ * tails too ('parm COMMA parms'), and again changes nothing. A length which the prototype does not state ('int (*rows) [*]', of
+ * C99, the rule 'array_length'; 2026-12-24) is one of variable length too, of any parameter, the first among them. A length of
+ * variable length is written '*' (2026-12-24), as the list may be that of the type of a pointer to a function, which the wrapper
+ * declares (C takes '[*]' wherever a prototype stands, and no other length, as what it names is not in scope there); until then
+ * the parameter was made a 'void *' there too, and the pointer which the wrapper declared was not of the type of the parameter that
+ * it was passed as (GCC 14 refuses it). The parameter is flagged ('swig4ada:variable_length'), and is made a 'void *' where the
+ * list is that of a function which is declared, whose parameters the wrapper declares as objects of its own
+ * ('swig4ada_address_the_variable_lengths'). */
 static void swig4ada_settle_the_lengths(Parm *first) {
   Parm *p;
-  for (p = first ? nextSibling(first) : 0; p; p = nextSibling(p)) {
+  for (p = first; p; p = nextSibling(p)) {
     SwigType *type = Getattr(p, "type");
     List *parts;
     String *settled;
@@ -4126,12 +4134,18 @@ static void swig4ada_settle_the_lengths(Parm *first) {
     for (i = 0; i < Len(parts); i++) {
       String *part = Getitem(parts, i);
       String *length = i > 0 && SwigType_isarray(part) ? SwigType_array_getdim(part, 0) : 0;
-      String *less = length ? swig4ada_less_the_parameters(length, first, p, &is_evaluated) : 0;
-      if (less) {
-	if (is_evaluated && !cparse_cplusplus)
+      const int is_unstated = length && Equal(length, "*");
+      String *less = length && !is_unstated ? swig4ada_less_the_parameters(length, first, p, &is_evaluated) : 0;
+      if (is_unstated && !cparse_cplusplus) {
+	Append(settled, part);
+	is_variable = 1;
+      } else if (less) {
+	if (is_evaluated && !cparse_cplusplus) {
+	  Append(settled, "a(*)");
 	  is_variable = 1;
-	else
+	} else {
 	  Printf(settled, "a(%s)", less);
+	}
 	Delete(less);
 	is_changed = 1;
       } else {
@@ -4141,16 +4155,30 @@ static void swig4ada_settle_the_lengths(Parm *first) {
 	Append(settled, ".");
       Delete(length);
     }
-    if (is_variable) {
-      String *pointer = NewString("p.void");
-      Setattr(p, "type", pointer);
-      Delete(pointer);
-    } else if (is_changed) {
+    if (is_changed)
       Setattr(p, "type", settled);
-    }
+    if (is_variable)
+      Setattr(p, "swig4ada:variable_length", "1");
     Delete(settled);
     Delete(parts);
   }
+}
+
+/* swig4ada: the parameters of a function which is declared, each of which is of a type of variable length a 'void *' (see
+ * 'swig4ada_settle_the_lengths'), which C gives the function as the pointer which it takes, and an address to Ada. A declaration of
+ * anything else (a variable which is a pointer to a function, whose declarator keeps the parameters of its type) is left as it is. */
+static ParmList *swig4ada_address_the_variable_lengths(SwigType *decl, ParmList *parms) {
+  Parm *p;
+  if (!decl || !SwigType_isfunction(decl))
+    return parms;
+  for (p = parms; p; p = nextSibling(p)) {
+    if (GetFlag(p, "swig4ada:variable_length")) {
+      String *pointer = NewString("p.void");
+      Setattr(p, "type", pointer);
+      Delete(pointer);
+    }
+  }
+  return parms;
 }
 
 static Node *swig4ada_named(const String *name, Symtab *scope) {
@@ -6658,7 +6686,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      }
 	      Setattr($$,"name",$declarator.id);
 	      Setattr($$,"decl",decl);
-	      Setattr($$,"parms",$declarator.parms);
+	      Setattr($$,"parms",swig4ada_address_the_variable_lengths(decl, $declarator.parms));     /* swig4ada */
 	      settle_declaration($$);
 	      Setattr($$,"value",$initializer.val);
 	      swig4ada_take_value_in_braces($$, $c_decl_tail);     /* swig4ada */
@@ -6754,7 +6782,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Setattr($$, "storage", $storage_class);
 	      Setattr($$, "name", $declarator.id);
 	      Setattr($$, "decl", decl);
-	      Setattr($$, "parms", $declarator.parms);
+	      Setattr($$, "parms", swig4ada_address_the_variable_lengths(decl, $declarator.parms));     /* swig4ada */
 
 	      /* Set dummy value to avoid adding in code for handling missing value in later stages */
 	      Setattr($$, "value", "*parse error*");
@@ -7157,7 +7185,7 @@ c_decl_tail    : SEMI {
 		 Setattr($$,"refqualifier",$cpp_const.refqualifier);
 		 Setattr($$,"name",$declarator.id);
 		 Setattr($$,"decl",$declarator.type);
-		 Setattr($$,"parms",$declarator.parms);
+		 Setattr($$,"parms",swig4ada_address_the_variable_lengths($declarator.type, $declarator.parms));     /* swig4ada */
 		 Setattr($$,"value",$initializer.val);
 		 swig4ada_take_value_in_braces($$, $in);     /* swig4ada */
 		 if ($initializer.stringval) Setattr($$, "stringval", $initializer.stringval);
@@ -7218,7 +7246,7 @@ c_decl_after_braces : END_OF_BRACES {
 		 Setattr($$,"refqualifier",$cpp_const.refqualifier);
 		 Setattr($$,"name",$declarator.id);
 		 Setattr($$,"decl",$declarator.type);
-		 Setattr($$,"parms",$declarator.parms);
+		 Setattr($$,"parms",swig4ada_address_the_variable_lengths($declarator.type, $declarator.parms));     /* swig4ada */
 		 Setattr($$,"value",$initializer.val);
 		 swig4ada_take_value_in_braces($$, $in);     /* swig4ada */
 		 if ($initializer.stringval) Setattr($$, "stringval", $initializer.stringval);
@@ -10219,11 +10247,11 @@ notso_direct_declarator : idcolon {
 		    }
 		    $$.type = t;
                   }
-                  | notso_direct_declarator[in] LBRACKET expr RBRACKET { 
+                  | notso_direct_declarator[in] LBRACKET array_length RBRACKET { 
 		    SwigType *t;
 		    $$ = $in;
 		    t = NewStringEmpty();
-		    SwigType_add_array(t,$expr.val);
+		    SwigType_add_array(t,$array_length);
 		    if ($$.type) {
 		      SwigType_push(t,$$.type);
 		      Delete($$.type);
@@ -10376,11 +10404,11 @@ direct_declarator : idcolon {
 		    }
 		    $$.type = t;
                   }
-                  | direct_declarator[in] LBRACKET expr RBRACKET { 
+                  | direct_declarator[in] LBRACKET array_length RBRACKET { 
 		    SwigType *t;
 		    $$ = $in;
 		    t = NewStringEmpty();
-		    SwigType_add_array(t,$expr.val);
+		    SwigType_add_array(t,$array_length);
 		    if ($$.type) {
 		      SwigType_push(t,$$.type);
 		      Delete($$.type);
@@ -10524,6 +10552,34 @@ abstract_declarator : pointer variadic_opt {
                   }
                   ;
 
+/* swig4ada: the length of an array in a declarator: an expression, or '*', the length of an array of variable length which a
+   prototype does not state ('int sum (int n, int (*rows) [*]);', of C99), and the first length of a parameter with the
+   qualifiers of its pointer and 'static' ('int a [static 10]', 'int a [restrict static n]', 'int a [volatile]'), each of which
+   was a syntax error, in upstream too (2026-12-24). The type of the first is 'a(*)', which 'swig4ada_settle_the_lengths' takes
+   for one of variable length; the qualifiers and 'static' are dropped, as the first length of a parameter is no part of its type,
+   which is a pointer to its element ('restrict' is dropped by the scanner). A qualifier ahead of an expression is read by 'expr',
+   as the type of a cast is, after 'static' too (that the length is no cast changes nothing, as it is dropped; a rule of its own
+   for 'static const n' would conflict with that of 'static n'). */
+array_length   : expr {
+		 $$ = $expr.val;
+	       }
+	       | STAR {
+		 $$ = NewString("*");
+	       }
+	       | STATIC expr {
+		 $$ = $expr.val;
+	       }
+	       | type_qualifier STATIC expr {
+		 $$ = $expr.val;
+	       }
+	       | type_qualifier STAR {
+		 $$ = NewString("*");
+	       }
+	       | type_qualifier {
+		 $$ = NewStringEmpty();
+	       }
+	       ;
+
 direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET { 
 		    SwigType *t;
 		    $$ = $in;
@@ -10535,11 +10591,11 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET {
 		    }
 		    $$.type = t;
                   }
-                  | direct_abstract_declarator[in] LBRACKET expr RBRACKET { 
+                  | direct_abstract_declarator[in] LBRACKET array_length RBRACKET { 
 		    SwigType *t;
 		    $$ = $in;
 		    t = NewStringEmpty();
-		    SwigType_add_array(t,$expr.val);
+		    SwigType_add_array(t,$array_length);
 		    if ($$.type) {
 		      SwigType_push(t,$$.type);
 		      Delete($$.type);
@@ -10551,10 +10607,10 @@ direct_abstract_declarator : direct_abstract_declarator[in] LBRACKET RBRACKET {
 		    $$.type = NewStringEmpty();
 		    SwigType_add_array($$.type,"");
                   }
-                  | LBRACKET expr RBRACKET { 
+                  | LBRACKET array_length RBRACKET { 
 		    $$ = default_decl;
 		    $$.type = NewStringEmpty();
-		    SwigType_add_array($$.type,$expr.val);
+		    SwigType_add_array($$.type,$array_length);
 		  }
                   | LPAREN abstract_declarator RPAREN {
                     $$ = $abstract_declarator;
