@@ -356,9 +356,14 @@ operators by which a header asks GCC what it has (<tt>__has_attribute (packed)</
 <tt>__has_builtin (__builtin_expect)</tt>), as GCC does.
 Use it where the wrapper file of a header does not compile, or fails its checks of layout, and
 the header asks for <tt>__GNUC__</tt>, above all with <tt>-includeall</tt>.
-The macros of the language's features (<tt>__cpp_aligned_new</tt>) are not defined, nor is
+The macros which GCC defines otherwise at one standard than at another are defined as it has
+them at the standard of <tt>-std</tt> (C90 and C++98 where none is given): those of the
+language's features (<tt>__cpp_if_constexpr</tt>, <tt>__cpp_aligned_new</tt>) and
+<tt>__GNUC_STDC_INLINE__</tt> with <tt>-compiler-macros</tt>, and others of the standard
+(<tt>__STDC_UTF_16__</tt>, <tt>__CHAR8_TYPE__</tt>) with either option, from a table which GCC
+was asked at each standard.
 <tt>__STRICT_ANSI__</tt>, which GCC has where the wrapper file is compiled with
-<tt>-std=c++17</tt> and not with <tt>-std=gnu++17</tt>: <tt>-D</tt> defines either.
+<tt>-std=c++17</tt> and not with <tt>-std=gnu++17</tt>, is not defined: <tt>-D</tt> defines it.
 </p>
 
 <p>
