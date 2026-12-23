@@ -1051,6 +1051,11 @@ is
 
                            base_Package : constant ada_Package.view
                              := ada_Package.view (c_type_Map_of_ada_type.Element (the_c_Type.base_Type).declaration_Package);
+
+                           scope_Package : constant ada_Package.view     -- That of the class or the namespace which declares the typedef, or null.
+                             := (if c_namespace_Map_of_ada_Package.contains (c_nameSpace.view (the_c_Type.nameSpace))
+                                 then c_namespace_Map_of_ada_Package.Element (c_nameSpace.view (the_c_Type.nameSpace))
+                                 else null);
                         begin
                            if         the_c_Type.ultimate_base_Type.c_type_Kind = c_type.Enum     -- An enumeration of the class which is declared
                              and then base_Package = Result.Package_top                         -- in the top package (see below).
@@ -1076,6 +1081,20 @@ is
                            then   -- A typedef declared in a class, of a type of that class (such as one of its enumerations), is declared with it.
                               new_ada_Type := ada_type.a_subtype.new_Subtype (base_Package,
                                                                               unique_type_Name (base_Package,
+                                                                                                ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
+                                                                              c_type_Map_of_ada_type.Element (the_c_type.base_Type)).all'Access;
+                              new_ada_Type.declaration_Package.add (new_ada_Type);
+
+                           elsif      the_c_Type.is_declared_with_its_Class
+                             and then scope_Package /= null
+                             and then the_c_Type.ultimate_base_Type.c_type_Kind /= c_type.c_Class
+                             and then the_c_Type.ultimate_base_Type.c_type_Kind /= c_type.type_Pointer
+                             and then (        the_c_Type.base_Type.c_type_Kind = c_type.standard_c_Type     -- What the package of the class sees, with
+                                       or else base_Package = scope_Package                                  -- nothing which it does not depend on
+                                       or else base_Package = Result.Package_top)                            -- already.
+                           then   -- A typedef of a class whose name a typedef of another class has (2026-12-24, 'is_declared_with_its_Class').
+                              new_ada_Type := ada_type.a_subtype.new_Subtype (scope_Package,
+                                                                              unique_type_Name (scope_Package,
                                                                                                 ada_Utility.to_ada_Identifier (the_c_Type.bound_Name)),
                                                                               c_type_Map_of_ada_type.Element (the_c_type.base_Type)).all'Access;
                               new_ada_Type.declaration_Package.add (new_ada_Type);

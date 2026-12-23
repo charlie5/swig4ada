@@ -92,6 +92,7 @@ is
                                             length_is_not_Known    => False,
                                             pointer_Form           => null,
                                             typedef_Alignment => 0,
+                                            is_declared_with_its_Class => False,
                                             base_Type         => base_Type,
                                             is_of_UTF_8       => False,
                                             resolved_Type     => null));
@@ -2093,6 +2094,25 @@ is
               elsif Self.my.c_type_Kind = array_Type then Self.my.array_Alignment
               else                                        0);
    end typedef_Alignment;
+
+
+
+   procedure declared_with_its_Class_is (Self : access Item;   Now : in Boolean)
+   is
+   begin
+      if Self.my.c_type_Kind = Typedef
+      then
+         Self.my.is_declared_with_its_Class := Now;
+      end if;
+   end declared_with_its_Class_is;
+
+
+
+   function is_declared_with_its_Class (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.c_type_Kind = Typedef and then Self.my.is_declared_with_its_Class;
+   end is_declared_with_its_Class;
 
 
 

@@ -14,6 +14,12 @@ is
    known_Name : constant unbounded_String := (if Self.c_class_Stack.is_Empty then +the_doh_type_Name
                                                                              else Self.current_c_Class.Name & "::" & String'(+the_doh_type_Name));
 
+   --  A typedef of a class whose name a typedef of another class has, which is declared in the package of its class
+   --  (see 'is_declared_with_its_Class' of 'c_Type'). It is asked ahead of the name being noted for this one, below.
+   --
+   named_as_in_another_Class : constant Boolean := not Self.c_class_Stack.is_Empty
+                                                   and then Self.class_typedef_Names.contains (String'(+the_doh_type_Name));
+
    function its_swig_Type return doh_swigType
    --
    --  The swig type by which a typedef of an array, of a pointer to a function or of a function is registered. One
@@ -47,13 +53,14 @@ is
    function hides_another_Type return Boolean
    --
    --  True for a typedef of a class which is not to be made although its name within its class is free: its name is
-   --  that of a type which is known already, and either that is a typedef of another class (the instances of a template
-   --  each have the typedefs of the template, of which the first is made) or this one is of a class or a pointer, which
-   --  could not be told from the other later. One of a number or an enumeration, with the name of a type declared
-   --  outside any class, is made: it is a subtype of the top package, with a suffix to its name. So is one of an array
-   --  or of a pointer to a function, which is registered with its scope ('its_swig_Type'), and so is told from the
-   --  other. (Until 2026-12-05 those two were passed over: a member of such a type was left out, and its class was
-   --  one whose layout is not known.)
+   --  that of a type which is known already, and this one is of a class or a pointer, which could not be told from the
+   --  other later. One of a number or an enumeration is made: it is a subtype of the top package, with a suffix to its
+   --  name, or of the package of its class where it is of a type of that class. So is one of an array or of a pointer
+   --  to a function, which is registered with its scope ('its_swig_Type'), and so is told from the other. (Until
+   --  2026-12-05 those two were passed over: a member of such a type was left out, and its class was one whose layout
+   --  is not known. Until 2026-12-24 a typedef of a number or an enumeration was passed over too where a typedef of
+   --  another class had its name, for the instances of a template, each of which has the typedefs of the template:
+   --  the package of 'Other' had no 'shade_t' after 'Plain' had declared one, with nothing said.)
    --
    is
       use type c_Type.a_c_type_Kind;
@@ -62,11 +69,10 @@ is
    begin
       return          not Self.c_class_Stack.is_Empty
              and then Self.swig_type_Map_of_c_type.contains (+the_doh_type_Name)
-             and then (        Self.class_typedef_Names.contains (String'(+the_doh_type_Name))
-                       or else not (        SwigType_isArray (SwigType_Pointer (get_Attribute (the_Node, "type"))) /= 0
-                                    or else is_a_function_Pointer (doh_Item (get_Attribute (the_Node, "type")))
-                                    or else (         Self.swig_type_Map_of_c_type.contains (the_Base)
-                                             and then Self.swig_type_Map_of_c_type.Element (the_Base).c_type_Kind in c_Type.standard_c_Type | c_Type.Enum)));
+             and then not (        SwigType_isArray (SwigType_Pointer (get_Attribute (the_Node, "type"))) /= 0
+                           or else is_a_function_Pointer (doh_Item (get_Attribute (the_Node, "type")))
+                           or else (         Self.swig_type_Map_of_c_type.contains (the_Base)
+                                    and then Self.swig_type_Map_of_c_type.Element (the_Base).c_type_Kind in c_Type.standard_c_Type | c_Type.Enum));
    end hides_another_Type;
 
    function is_another_Type_than_the_Member return Boolean
@@ -412,7 +418,7 @@ begin
       end;
    else
       if         not Self.c_class_Stack.is_Empty
-        and then not Self.class_typedef_Names.contains (String'(+the_doh_type_Name))
+        and then not named_as_in_another_Class
       then
          Self.class_typedef_Names.append (String'(+the_doh_type_Name));
       end if;
@@ -800,6 +806,7 @@ begin
                               its_Scope    : constant String := +doh_Item (Swig_symbol_qualified (the_Node));
                               its_Whole    : constant String := its_Scope & "::" & String'(+the_doh_type_Name);
                            begin
+                              new_c_typeDef.declared_with_its_Class_is (named_as_in_another_Class);
                               Self.register (new_c_typeDef, doh_SwigType (to_Doh (by_its_Class)));
 
                               if         its_Scope /= ""

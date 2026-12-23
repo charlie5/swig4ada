@@ -504,6 +504,15 @@ is
    --  The alignment which an attribute states of a class ('__attribute__ ((aligned (8)))', 'alignas (8)'), in bytes,
    --  or 0 where there is none: the class is aligned to that at least.
 
+   procedure declared_with_its_Class_is          (Self : access Item;   Now : in Boolean);
+   function  is_declared_with_its_Class          (Self : access Item) return Boolean;
+   --
+   --  The typedef of a class is declared in the package of its class, whatever its type ('typedef long rings_t;' of
+   --  'Elm', where 'Oak' has declared a 'rings_t' first). A typedef of a number which a class declares is otherwise a
+   --  type of the top package, where one whose name a typedef of another class has would be told apart by a number,
+   --  which the order of the classes gives: the instances of a template each have the typedefs of the template, and a
+   --  name would come to stand for another type where an instance is added ahead of the others.
+
    procedure length_is_not_Known                 (Self : access Item);
    function  length_is_not_Known                 (Self : access Item) return Boolean;
    --
@@ -681,6 +690,7 @@ private
 
             when Typedef =>
                typedef_Alignment          : Natural := 0;                     -- What an attribute of the typedef states, in bytes.
+               is_declared_with_its_Class : Boolean := False;                 -- In the package of its class (see 'is_declared_with_its_Class').
                base_Type                  : c_Type.view;                      -- The base type of the typedef (ie, the 'int' in   'typedef  int  Index_Type;').
                is_of_UTF_8                : Boolean := False;                 -- It is 'char8_t' itself (see 'is_a_Character_of_UTF_8').
 

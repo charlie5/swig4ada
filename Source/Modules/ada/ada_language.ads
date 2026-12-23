@@ -343,11 +343,6 @@ private
          --
          nameSpace_std     : c_nameSpace.view;
          c_namespace_Stack : c_nameSpace.Vector;
-         --  A template instance whose template has default arguments is known by two swig types: that of its '%template'
-         --  ('std::set<(int)>') and that with the defaults given ('std::set<(int,std::less<(int)>)>'), which is how the core
-         --  writes it as the type of a parameter. Each pair is held here, the form with the defaults first.
-         --
-         class_typedef_Names  : String_Vectors.Vector;     -- The names of the typedefs which are declared in classes.
 
          --  The module whose function pointer types are being made, after the walk of the tree ('process_all_Modules'):
          --  a type which is made for one of them is of that module, and not of the one which was walked last.
@@ -397,6 +392,12 @@ private
          --
          declared_by_Keyword  : c_Type.Vector;
 
+         class_typedef_Names  : String_Vectors.Vector;     -- The names of the typedefs which are declared in classes (see 'is_declared_with_its_Class' of 'c_Type').
+
+         --  A template instance whose template has default arguments is known by two swig types: that of its '%template'
+         --  ('std::set<(int)>') and that with the defaults given ('std::set<(int,std::less<(int)>)>'), which is how the core
+         --  writes it as the type of a parameter. Each pair is held here, the form with the defaults first.
+         --
          template_full_Forms  : String_Vectors.Vector;
          template_plain_Forms : String_Vectors.Vector;
 
