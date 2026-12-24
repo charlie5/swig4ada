@@ -167,6 +167,187 @@ static int swig4ada_alike(const String *a, const String *b) {
   return (!a && !b) || (a && b && Equal(a, b));
 }
 
+SwigType *swig4ada_type_of_an_operand(const char *text, int purpose, Symtab *scope);
+int SwigType_argument_is_an_expression(const String *t);     /* Of stype.c. */
+static void settle_declaration(Node *n);
+
+/* swig4ada: the parameters of a template, each with the argument which stands for it, while the 'decltype's of an instance are worked
+   out ('swig4ada_work_out_decltypes'), as the core patches no parameter within the text of one. Null otherwise. */
+static Hash *swig4ada_arguments_of_the_instance = 0;
+
+/* swig4ada: the parameters of the template which are values, each with the type which it is declared with, and its value, at the
+   same time. */
+static Hash *swig4ada_values_of_the_instance = 0;
+static Hash *swig4ada_value_types_of_the_instance = 0;
+
+static SwigType *swig4ada_argument_for(const String *name) {
+  return swig4ada_arguments_of_the_instance ? Getattr(swig4ada_arguments_of_the_instance, name) : 0;
+}
+
+static int swig4ada_is_a_parameter_of_the_instance(const char *name) {
+  return swig4ada_arguments_of_the_instance
+    && (Getattr(swig4ada_arguments_of_the_instance, name) || Getattr(swig4ada_values_of_the_instance, name));
+}
+
+int cparse_is_a_template_parameter(const char *name);
+
+/* swig4ada: whether the text of an expression names one of the parameters which 'is_one' knows: a word which is no member ('.x',
+   '->x') and no part of a scoped name ('ns::T') after the first. */
+static int swig4ada_names_a_parameter(const char *c, int (*is_one)(const char *)) {
+  char word[256];
+  int previous = ' ';
+  while (*c) {
+    if (*c == '"' || *c == '\'') {
+      const char quote = *c++;
+      while (*c && *c != quote)
+	c += *c == '\\' && c[1] ? 2 : 1;
+      if (*c)
+	c++;
+      previous = quote;
+    } else if (isalpha((unsigned char) *c) || *c == '_') {
+      int length = 0;
+      while (isalnum((unsigned char) *c) || *c == '_') {
+	if (length < 255)
+	  word[length++] = *c;
+	c++;
+      }
+      word[length] = 0;
+      if (previous != '.' && previous != '>' && previous != ':' && length < 255 && is_one(word))
+	return 1;
+      previous = 'a';
+    } else if (isdigit((unsigned char) *c)) {
+      while (isalnum((unsigned char) *c) || *c == '_' || *c == '.')
+	c++;
+      previous = '0';
+    } else {
+      if (!isspace((unsigned char) *c))
+	previous = *c == '>' && previous != '-' ? '<' : *c;
+      c++;
+    }
+  }
+  return 0;
+}
+
+/* swig4ada: a type whose base is a 'decltype' of the template ('decltype (std::declval<const T &> ().count ())'), worked out in the
+   instance whose arguments 'swig4ada_arguments_of_the_instance' holds; or null, where it is not worked out. One which names a parameter
+   of the template is given warning 344 there (at 'where'), as the template gave none. */
+static SwigType *swig4ada_decltype_worked_out(const SwigType *type, Node *where) {
+  const char *text = Char(type);
+  const char *at = strstr(text, "decltype(");
+  String *expression;
+  SwigType *worked_out;
+  SwigType *result;
+  int depth = 0;
+  const char *c;
+  if (!at || (at != text && at[-1] != '.'))
+    return 0;
+  for (c = at + 8; *c; c++) {
+    if (*c == '(')
+      depth++;
+    else if (*c == ')' && --depth == 0)
+      break;
+  }
+  if (!*c || c[1])
+    return 0;
+  expression = NewStringWithSize(at + 9, (int)(c - at - 9));
+  worked_out = swig4ada_type_of_an_operand(Char(expression), 'D', 0);
+  if (worked_out && at != text && (SwigType_isreference(worked_out) || SwigType_isrvalue_reference(worked_out))) {
+    /* A reference is not qualified, and a pointer to one C++ has not. */
+    String *prefix = NewStringWithSize(text, (int)(at - text));
+    int is_qualifiers = Strncmp(prefix, "q(", 2) == 0 && Strstr(prefix, ").") == Char(prefix) + Len(prefix) - 2;
+    Delete(prefix);
+    if (is_qualifiers) {
+      Delete(expression);
+      return worked_out;
+    }
+    Delete(worked_out);
+    worked_out = 0;
+  }
+  if (!worked_out) {
+    if (swig4ada_names_a_parameter(Char(expression), swig4ada_is_a_parameter_of_the_instance))
+      Swig_warning(WARN_CPP11_DECLTYPE, Getfile(where), Getline(where), "Unable to deduce decltype for '%s'.\n", expression);
+    Delete(expression);
+    return 0;
+  }
+  Delete(expression);     /* The reader put the arguments in: a class of the name of a parameter which the type names is that class. */
+  result = NewStringWithSize(text, (int)(at - text));
+  Append(result, worked_out);
+  Delete(worked_out);
+  return result;
+}
+
+static void swig4ada_work_out_decltypes_of(Node *n);
+
+/* One node, and what it holds. */
+static void swig4ada_work_out_decltypes_in(Node *n) {
+  SwigType *type = Getattr(n, "type");
+  SwigType *worked_out = type && Strstr(type, "decltype(") ? swig4ada_decltype_worked_out(type, n) : 0;
+  Parm *p;
+  if (worked_out) {
+    Setattr(n, "type", worked_out);
+    Delete(worked_out);
+    if (Equal(nodeType(n), "cdecl"))
+      settle_declaration(n);
+  }
+  for (p = Getattr(n, "parms"); p; p = nextSibling(p)) {
+    SwigType *ptype = Getattr(p, "type");
+    SwigType *pworked = ptype && Strstr(ptype, "decltype(") ? swig4ada_decltype_worked_out(ptype, n) : 0;
+    if (pworked) {
+      String *decl = Getattr(n, "decl");
+      if (decl && Strstr(decl, ptype))
+	Replace(decl, ptype, pworked, DOH_REPLACE_FIRST);
+      Setattr(p, "type", pworked);
+      Delete(pworked);
+    }
+  }
+  swig4ada_work_out_decltypes_of(firstChild(n));
+}
+
+/* A template among the members is not, as its own instance works its out, with parameters which are not these. */
+static void swig4ada_work_out_decltypes_of(Node *n) {
+  for (; n; n = nextSibling(n))
+    if (!Equal(nodeType(n), "template"))
+      swig4ada_work_out_decltypes_in(n);
+}
+
+/* swig4ada: the 'decltype's of an instance which name a parameter of its template ('using count_t = decltype (std::declval<T> ().count
+   ());'), worked out now that each parameter stands for its argument: the template leaves them to it ('decltype_alone'), and the core
+   patches no parameter within the text of one. One which is not worked out is left as it is, with warning 344. A parameter which is a
+   value is one of the type which it is declared with ('swig4ada_values_of_the_instance'); a pack and a template stand for nothing. */
+static void swig4ada_work_out_decltypes(Node *instance) {
+  Parm *p;
+  Parm *raw;
+  if (!cparse_cplusplus)
+    return;
+  swig4ada_arguments_of_the_instance = NewHash();
+  swig4ada_values_of_the_instance = NewHash();
+  swig4ada_value_types_of_the_instance = NewHash();
+  for (p = Getattr(instance, "templateparms"), raw = Getattr(instance, "templateparmsraw"); p; p = nextSibling(p), raw = raw ? nextSibling(raw) : 0) {
+    String *name = Getattr(p, "name");
+    SwigType *kind = raw ? Getattr(raw, "type") : 0;
+    SwigType *value = Getattr(p, "value");
+    SwigType *type = Getattr(p, "type");
+    if (!name || !kind || SwigType_isvariadic(kind) || (value && SwigType_isvariadic(value)) || (type && SwigType_isvariadic(type)))
+      continue;
+    if (Equal(kind, "class") || Equal(kind, "typename")) {
+      SwigType *argument = value ? value : type;
+      if (argument && !Strstr(argument, "v."))
+	Setattr(swig4ada_arguments_of_the_instance, name, argument);
+    } else if (value && type && Strncmp(kind, "template", 8) != 0) {
+      Setattr(swig4ada_values_of_the_instance, name, value);
+      Setattr(swig4ada_value_types_of_the_instance, name, type);
+    }
+  }
+  if (Len(swig4ada_arguments_of_the_instance) || Len(swig4ada_values_of_the_instance))
+    swig4ada_work_out_decltypes_in(instance);
+  Delete(swig4ada_arguments_of_the_instance);
+  Delete(swig4ada_values_of_the_instance);
+  Delete(swig4ada_value_types_of_the_instance);
+  swig4ada_arguments_of_the_instance = 0;
+  swig4ada_values_of_the_instance = 0;
+  swig4ada_value_types_of_the_instance = 0;
+}
+
 /* swig4ada: whether a member is a constructor which copies or moves an object of its class: of one parameter, a reference to
    the class itself. */
 static int swig4ada_copies_its_class(Node *n, Node *templ) {
@@ -4727,6 +4908,36 @@ static const char *swig4ada_read_a_name(const char *c, struct swig4ada_operand *
       Putc(*c++, name);
     Putc(*c++, name);
   }
+  if (swig4ada_values_of_the_instance && Getattr(swig4ada_value_types_of_the_instance, name)) {
+    /* swig4ada: a parameter which is a value is one of the type which it is declared with, less its qualifiers, and not an object,
+       but where that is a reference. */
+    SwigType *type = Copy(Getattr(swig4ada_value_types_of_the_instance, name));
+    SwigType *declared = Copy(type);
+    int is_object = 0;
+    Delete(name);
+    if (SwigType_isreference(type)) {
+      SwigType_del_reference(type);
+      is_object = 1;
+    } else if (SwigType_isqualifier(type)) {
+      Delete(SwigType_pop(type));
+      Delete(declared);
+      declared = Copy(type);
+    }
+    swig4ada_set_operand(o, declared, type, is_object);
+    return c;
+  }
+  if (swig4ada_arguments_of_the_instance) {
+    /* swig4ada: 'T::value' and 'T (3)' in an instance, where 'T' stands for a class ('swig4ada_work_out_decltypes'). */
+    char *colons = strstr(Char(name), "::");
+    String *first = colons ? NewStringWithSize(Char(name), (int)(colons - Char(name))) : Copy(name);
+    SwigType *argument = swig4ada_argument_for(first);
+    if (argument && SwigType_issimple(argument) && !SwigType_argument_is_an_expression(argument)) {
+      String *named = NewStringf("%s%s", argument, colons ? colons : "");
+      Delete(name);
+      name = named;
+    }
+    Delete(first);
+  }
   if (cparse_cplusplus && (Equal(name, "true") || Equal(name, "false"))) {
     swig4ada_set_operand(o, 0, NewString("bool"), 0);
     Delete(name);
@@ -4787,6 +4998,288 @@ static const char *swig4ada_read_a_name(const char *c, struct swig4ada_operand *
   return c;
 }
 
+static const char *swig4ada_read_a_word(const char *c, String *word) {
+  Clear(word);
+  while (isalnum((unsigned char) *c) || *c == '_')
+    Putc(*c++, word);
+  return c;
+}
+
+static SwigType *swig4ada_type_of_a_text(const char *c, const char **end);
+
+/* swig4ada: a name of scopes with the arguments of its templates ('ns::Box<int, 3>::item', as the type 'ns::Box<(int,3)>::item'),
+   or what a parameter of the template stands for. Null where it is of another form. */
+static SwigType *swig4ada_read_a_scoped_name(const char **at) {
+  const char *c = *at;
+  String *name = NewStringEmpty();
+  String *word = NewStringEmpty();
+  int is_first = 1;
+  if (c[0] == ':' && c[1] == ':') {
+    Append(name, "::");
+    c = swig4ada_past_blanks(c + 2);
+    is_first = 0;
+  }
+  for (;;) {
+    SwigType *argument;
+    c = swig4ada_read_a_word(c, word);
+    if (!Len(word))
+      break;
+    argument = is_first ? swig4ada_argument_for(word) : 0;
+    if (argument) {
+      const char *after = swig4ada_past_blanks(c);
+      if (!(after[0] == ':' && after[1] == ':')) {
+	Delete(word);
+	Delete(name);
+	*at = c;
+	return Copy(argument);
+      }
+      if (!SwigType_issimple(argument))
+	break;
+      Append(name, argument);
+    } else {
+      Append(name, word);
+    }
+    is_first = 0;
+    c = swig4ada_past_blanks(c);
+    if (*c == '<') {
+      Append(name, "<(");
+      c++;
+      for (;;) {
+	const char *e;
+	SwigType *type;
+	if (swig4ada_values_of_the_instance) {
+	  /* A parameter which is a value, which is its value here. */
+	  String *alone = NewStringEmpty();
+	  const char *after = swig4ada_past_blanks(swig4ada_read_a_word(swig4ada_past_blanks(c), alone));
+	  String *value = Len(alone) && (*after == ',' || *after == '>') ? Getattr(swig4ada_values_of_the_instance, alone) : 0;
+	  Delete(alone);
+	  if (value) {
+	    Append(name, value);
+	    c = after + 1;
+	    if (*after == '>')
+	      break;
+	    Append(name, ",");
+	    continue;
+	  }
+	}
+	type = swig4ada_type_of_a_text(c, &e);
+	if (type && (*e == ',' || *e == '>')) {
+	  Append(name, type);
+	} else {
+	  int depth = 0;
+	  const char *from = swig4ada_past_blanks(c);
+	  for (e = from; *e && (depth || (*e != ',' && *e != '>')); e++) {
+	    if (*e == '(')
+	      depth++;
+	    else if (*e == ')')
+	      depth--;
+	    else if (*e == '<' || *e == '"' || *e == '\'' || (depth < 0))
+	      break;
+	  }
+	  if (!(*e == ',' || *e == '>') || e == from) {
+	    Delete(type);
+	    Delete(word);
+	    Delete(name);
+	    return 0;
+	  }
+	  while (e > from && isspace((unsigned char) e[-1]))
+	    e--;
+	  Write(name, from, (int)(e - from));
+	  e = swig4ada_past_blanks(e);
+	}
+	Delete(type);
+	c = e + 1;
+	if (*e == '>')
+	  break;
+	Append(name, ",");
+      }
+      Append(name, ")>");
+      c = swig4ada_past_blanks(c);
+    }
+    if (c[0] == ':' && c[1] == ':' && (isalpha((unsigned char) *swig4ada_past_blanks(c + 2)) || *swig4ada_past_blanks(c + 2) == '_')) {
+      Append(name, "::");
+      c = swig4ada_past_blanks(c + 2);
+      continue;
+    }
+    Delete(word);
+    *at = c;
+    return name;
+  }
+  Delete(word);
+  Delete(name);
+  return 0;
+}
+
+/* swig4ada: the type which the text of a type-id names, as the parser makes one ('const T &' is 'r.q(const).T'), with what a parameter
+   of the template stands for in its place, where 'swig4ada_arguments_of_the_instance' says it; or null, where the text is of another
+   form than qualifiers, a type of the language or a name of scopes with the arguments of its templates, and '*', '&' and '&&' after
+   it. 'end' is where it ends: at the '>' or ',' of a list which it stands in, or at the end of the text. The parser cannot be asked
+   ('Swig_cparse_type'), as it is not re-entrant. */
+static SwigType *swig4ada_type_of_a_text(const char *c, const char **end) {
+  static const char *const words[] = {"void", "bool", "char", "wchar_t", "char8_t", "char16_t", "char32_t", "short", "int", "long", "float",
+				       "double", "signed", "unsigned", "__int128", 0};
+  String *word = NewStringEmpty();
+  SwigType *type = 0;
+  const char *base = 0;
+  int is_const = 0, is_volatile = 0, is_signed = 0, is_unsigned = 0, is_short = 0, longs = 0, has_words = 0;
+  for (;;) {
+    const char *after;
+    int i;
+    c = swig4ada_past_blanks(c);
+    if (!(isalpha((unsigned char) *c) || *c == '_' || (*c == ':' && c[1] == ':')))
+      break;
+    after = *c == ':' ? c : swig4ada_read_a_word(c, word);
+    if (*c != ':' && Equal(word, "const")) {
+      is_const = 1;
+    } else if (*c != ':' && Equal(word, "volatile")) {
+      is_volatile = 1;
+    } else if (*c != ':' && !type && !has_words && (Equal(word, "typename") || Equal(word, "struct") || Equal(word, "class") || Equal(word, "union") || Equal(word, "enum"))) {
+    } else {
+      for (i = 0; *c != ':' && words[i]; i++)
+	if (Equal(word, words[i]))
+	  break;
+      if (*c != ':' && words[i]) {
+	if (type)
+	  goto refused;
+	has_words = 1;
+	if (Equal(word, "signed"))
+	  is_signed = 1;
+	else if (Equal(word, "unsigned"))
+	  is_unsigned = 1;
+	else if (Equal(word, "short"))
+	  is_short = 1;
+	else if (Equal(word, "long"))
+	  longs++;
+	else if (Equal(word, "int"))
+	  ;
+	else if (base)
+	  goto refused;
+	else
+	  base = words[i];
+      } else {
+	if (type || has_words)
+	  goto refused;
+	after = c;
+	type = swig4ada_read_a_scoped_name(&after);
+	if (!type)
+	  goto refused;
+      }
+    }
+    c = after;
+  }
+  if (has_words) {
+    if (!base || Strcmp(base, "char") == 0) {
+      if (base && (is_short || longs))
+	goto refused;
+      type = NewString(base ? (is_signed ? "signed char" : is_unsigned ? "unsigned char" : "char")
+		       : is_short ? (is_unsigned ? "unsigned short" : "short")
+		       : longs == 1 ? (is_unsigned ? "unsigned long" : "long")
+		       : longs == 2 ? (is_unsigned ? "unsigned long long" : "long long")
+		       : is_unsigned ? "unsigned int" : "int");
+    } else if (Strcmp(base, "double") == 0 && longs <= 1 && !is_short && !is_signed && !is_unsigned) {
+      type = NewString(longs ? "long double" : "double");
+    } else if (Strcmp(base, "__int128") == 0 && !is_short && !longs) {
+      type = NewString(is_unsigned ? "unsigned __int128" : "__int128");
+    } else if (!is_short && !longs && !is_signed && !is_unsigned) {
+      type = NewString(base);
+    } else {
+      goto refused;
+    }
+  }
+  if (!type)
+    goto refused;
+  if (is_volatile)
+    SwigType_add_qualifier(type, "volatile");
+  if (is_const)
+    SwigType_add_qualifier(type, "const");
+  for (;;) {
+    c = swig4ada_past_blanks(c);
+    if (*c == '*') {
+      SwigType_add_pointer(type);
+      c++;
+    } else if (*c == '&' && c[1] == '&') {
+      SwigType_add_rvalue_reference(type);
+      c = swig4ada_past_blanks(c + 2);
+      break;
+    } else if (*c == '&') {
+      SwigType_add_reference(type);
+      c = swig4ada_past_blanks(c + 1);
+      break;
+    } else if (isalpha((unsigned char) *c)) {
+      const char *after = swig4ada_read_a_word(c, word);
+      if (Equal(word, "const"))
+	SwigType_add_qualifier(type, "const");
+      else if (Equal(word, "volatile"))
+	SwigType_add_qualifier(type, "volatile");
+      else
+	goto refused;
+      c = after;
+    } else {
+      break;
+    }
+  }
+  if (*c && *c != ',' && *c != '>')
+    goto refused;
+  Delete(word);
+  *end = c;
+  return type;
+refused:
+  Delete(word);
+  Delete(type);
+  *end = c;
+  return 0;
+}
+
+/* swig4ada: where the type of 'std::declval <T> ()' begins, with the mark of the outermost scope or without it, or null. */
+static const char *swig4ada_after_declval(const char *c) {
+  if (c[0] == ':' && c[1] == ':')
+    c = swig4ada_past_blanks(c + 2);
+  if (strncmp(c, "std", 3) != 0)
+    return 0;
+  c = swig4ada_past_blanks(c + 3);
+  if (strncmp(c, "::", 2) != 0)
+    return 0;
+  c = swig4ada_past_blanks(c + 2);
+  if (strncmp(c, "declval", 7) != 0 || isalnum((unsigned char) c[7]) || c[7] == '_')
+    return 0;
+  c = swig4ada_past_blanks(c + 7);
+  return *c == '<' ? c + 1 : 0;
+}
+
+/* swig4ada: 'std::declval <T> ()', which is an object of the type which it is given: an lvalue where that is an lvalue reference, and
+   else one which is about to end, as it returns a 'T &&'. */
+static const char *swig4ada_read_a_declval(const char *c, struct swig4ada_operand *o) {
+  const char *end;
+  SwigType *type = swig4ada_type_of_a_text(c, &end);
+  int is_object = 2;
+  if (!type)
+    return 0;
+  end = swig4ada_past_blanks(end);
+  if (*end == '>')
+    end = swig4ada_past_blanks(end + 1);
+  if (*end != '(' || *(end = swig4ada_past_blanks(end + 1)) != ')') {
+    Delete(type);
+    return 0;
+  }
+  if (SwigType_isreference(type)) {
+    SwigType_del_reference(type);
+    is_object = 1;
+  } else if (SwigType_isrvalue_reference(type)) {
+    SwigType_del_rvalue_reference(type);
+  }
+  {
+    SwigType *plain = SwigType_strip_qualifiers(type);
+    int is_void = Equal(plain, "void");
+    Delete(plain);
+    if (is_void) {
+      Delete(type);
+      return 0;
+    }
+  }
+  swig4ada_set_operand(o, 0, type, is_object);
+  return end + 1;
+}
+
 static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_operand *o, Symtab *scope) {
   c = swig4ada_past_blanks(c);
   if (*c == '*' || (*c == '&' && c[1] != '&')) {
@@ -4816,6 +5309,8 @@ static const char *swig4ada_read_an_operand(const char *c, struct swig4ada_opera
     o->declared = 0;
   } else if (isdigit((unsigned char) *c) || (*c == '.' && isdigit((unsigned char) c[1])) || *c == '\'') {
     c = swig4ada_read_a_literal(c, o);
+  } else if (cparse_cplusplus && swig4ada_after_declval(c)) {
+    c = swig4ada_read_a_declval(swig4ada_after_declval(c), o);     /* swig4ada */
   } else if (isalpha((unsigned char) *c) || *c == '_' || (*c == ':' && c[1] == ':')) {
     c = swig4ada_read_a_name(c, o, scope);
   } else {
@@ -4933,6 +5428,28 @@ static SwigType *swig4ada_type_of_decltype(const String *in_brackets) {
   SwigType *type = swig4ada_type_of_an_operand(Char(text), 'D', 0);
   Delete(text);
   return type;
+}
+
+/* swig4ada: whether a 'decltype' within a template is left to each instance ('swig4ada_work_out_decltypes'): one which names a
+   parameter of the template, of which a class of the name of the parameter would be taken for it, and one whose type names a class of
+   such a name ('decltype (make_probe ())' of 'struct Probe', within 'template <class Probe>'), which the core would patch with the
+   argument, as the name within the template is the parameter's. */
+static int swig4ada_is_left_to_the_instance(const String *in_brackets) {
+  SwigType *type;
+  String *written;
+  int names_one;
+  if (!cparse_cplusplus || !(template_parameters || (currentOuterClass && Getattr(currentOuterClass, "template_parameters"))))
+    return 0;
+  if (swig4ada_names_a_parameter(Char(in_brackets), cparse_is_a_template_parameter))
+    return 1;
+  type = swig4ada_type_of_decltype(in_brackets);
+  if (!type)
+    return 0;
+  written = SwigType_str(type, 0);
+  names_one = swig4ada_names_a_parameter(Char(written), cparse_is_a_template_parameter);
+  Delete(written);
+  Delete(type);
+  return names_one;
 }
 
 /* Whether what 'typeof' or '__typeof__' is given in its brackets is the name of a type, and no expression: 'char **', 'struct s *',
@@ -6527,6 +7044,7 @@ template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN va
 			    SetFlag(templnode, "nested");
 			    Setattr(templnode, "nested:outer", outer_class);
 			  }
+                          swig4ada_work_out_decltypes(templnode);     /* swig4ada */
                           swig4ada_weigh_the_constraints(templnode, nn);     /* swig4ada */
                           add_symbols_copy(templnode);
                           swig4ada_work_out_types(templnode);     /* swig4ada */
@@ -11122,6 +11640,11 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		   is_unqual = 0;
 		 } else if ($decltypeexpr) {
 		   $$ = $decltypeexpr;
+		 } else if (!of_typeof && swig4ada_is_left_to_the_instance(expr)) {
+		   /* swig4ada: one which names a parameter of the template, or whose type does, is left to each instance, which works it
+		      out with the arguments, and says there where it is not worked out. */
+		   swig4ada_part_the_brackets(expr);
+		   $$ = NewStringf("decltype%s", expr);
 		 } else if (($$ = swig4ada_type_of_decltype(expr))) {     /* swig4ada: the type of '*p', 'table [0]', 'p->next'. */
 		 } else {
 		   swig4ada_part_the_brackets(expr);     /* swig4ada */
