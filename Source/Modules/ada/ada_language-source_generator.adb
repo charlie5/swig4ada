@@ -274,6 +274,58 @@ is
 
 
 
+   function named_through_its_Context (the_Package : access ada_Package.item'Class;   the_Type : in ada_Type.view) return ada_Type.view
+   --
+   --  The type by which a package names a subtype of the package of a typedef of a class ('cycle_c.stream_t.Pointer', of
+   --  'typedef stream stream_t;'): the subtype itself, or, where the context of the package does not ask for the package of
+   --  the typedef and asks for the whole of the package of what the subtype is a subtype of, that type, which is the same
+   --  ('cycle_c.stream.Pointer'). Where the class is mutually dependent with the package, the context asks for the class which
+   --  the pointer points to, and not for the typedef ('emit_Spec'). (Until 2026-12-25 the subtype was named all the same, and
+   --  the spec did not compile: oneDNN's 'using stream_t = dnnl_stream;', in a ring of three classes.) A package which is an
+   --  ancestor of this one is seen without a context, and is named as it was.
+   --
+   is
+      function is_Shown (the_other : in ada_Package.view) return Boolean
+      is (        the_other = ada_Package.view (the_Package)
+          or else (         the_Package.Context.Withs         (the_other)
+                   and then not the_Package.Context.limited_Withs (the_other)));
+
+
+      function is_an_Ancestor (the_other : in ada_Package.view) return Boolean
+      is
+         Own    : constant String := to_Lower (+the_Package.qualified_Name);
+         Prefix : constant String := to_Lower (+the_other  .qualified_Name) & ".";
+      begin
+         return         Own'Length > Prefix'Length
+           and then Own (Own'First .. Own'First + Prefix'Length - 1) = Prefix;
+      end is_an_Ancestor;
+
+
+      Named : ada_Type.view := the_Type;
+
+   begin
+      if        the_Type = null
+        or else the_Type.resolved_Type = null
+        or else not (   the_Type.resolved_Type.all in Access_to_Type_class
+                     or the_Type.resolved_Type.all in ada_Type.composite.a_Record.item'Class)
+      then
+         return the_Type;
+      end if;
+
+      while      Named.all in subType_class
+        and then subType_view (Named).base_Type /= null
+        and then not is_Shown       (ada_Package.view (Named.declaration_Package))
+        and then not is_an_Ancestor (ada_Package.view (Named.declaration_Package))
+      loop
+         Named := subType_view (Named).base_Type;
+      end loop;
+
+      return (if is_Shown (ada_Package.view (Named.declaration_Package)) then Named
+                                                                          else the_Type);
+   end named_through_its_Context;
+
+
+
    function name_in (the_Package : access ada_Package.item'Class;   the_Type : in ada_Type.view) return unbounded_String
    --
    --  The name by which a package names a type: its own, or, where it is the pointer type of a class which has a
@@ -298,7 +350,7 @@ is
          end;
       end if;
 
-      return (if the_Type = null then null_unbounded_String else the_Type.qualified_Name);
+      return (if the_Type = null then null_unbounded_String else named_through_its_Context (the_Package, the_Type).qualified_Name);
    end name_in;
 
 
@@ -2263,7 +2315,7 @@ is
                append (the_Source,  Self.return_Type.resolved_Type.qualified_Name);
             else
                append (the_Source,
-                       qualified_Name (Self.return_Type)); -- .resolved_Type));
+                       qualified_Name (named_through_its_Context (declaration_Package, Self.return_Type)));
             end if;
 
 
