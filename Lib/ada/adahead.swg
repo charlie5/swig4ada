@@ -101,6 +101,9 @@ SWIG_ADA_SHARED void swig_ada_clear_pending_exception (void) {
 #ifdef SWIG_ADA_CPP_EXCEPTIONS
 %insert(runtime) %{#include <stdexcept>
 #include <typeinfo>
+#include <exception>
+#include <csignal>
+#include <cstdlib>
 
 /* The exceptions of C++ reach Ada ('-cpp-exceptions'), so an error is not recorded as pending: it is thrown, and what
    is said of a pending exception below is of the one which is thrown. */
@@ -116,6 +119,35 @@ static void SWIG_AdaThrowException (SWIG_AdaExceptionCodes code, const char *msg
     case SWIG_AdaOverflowException:            throw std::overflow_error (what);
     default:                                   throw std::runtime_error (what);
   }
+}
+
+/* An exception of C++ which nothing handles ends the program: C++ asks what was last given to 'std::set_terminate',
+   which by default says what was thrown and calls 'abort'. GNAT's run-time handles the signal of 'abort', in a
+   program which has no tasks, by raising an exception of Ada, and that one cannot leave 'std::terminate' either: the
+   program is ended again, and so on until its stack is used up, with a line for each time.
+
+   So the wrapper is asked first. It hands on to what was asked before it, and where it is asked a second time,
+   'abort' has not ended the program: the signal is then left to the system, which ends it, as it ends a program of
+   C++ alone, and one of Ada which has tasks. A handler of the signal which the program has of its own, and which
+   returns, is called as it would be: 'abort' then ends the program, and the wrapper is not asked a second time. */
+static void swig_ada_terminate ();
+
+static std::terminate_handler swig_ada_earlier_terminate = std::set_terminate (swig_ada_terminate);
+
+static void swig_ada_terminate () {
+  static bool is_entered = false;
+
+  if (is_entered) {
+    std::signal (SIGABRT, SIG_DFL);
+    std::abort ();
+  }
+
+  is_entered = true;
+
+  if (swig_ada_earlier_terminate)
+    swig_ada_earlier_terminate ();
+
+  std::abort ();
 }
 %}
 #else
