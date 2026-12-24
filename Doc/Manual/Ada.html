@@ -45,6 +45,7 @@
 <ul>
 <li><a href="#Ada_pending_exceptions">Pending exceptions</a>
 <li><a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>
+<li><a href="#Ada_throwing">Throwing a C++ exception from Ada</a>
 </ul>
 <li><a href="#Ada_layout">Layout</a>
 <li><a href="#Ada_modules">Modules</a>
@@ -278,7 +279,9 @@ The options which are particular to Ada are:
 <td>-cpp-exceptions</td>
 <td>Let a C++ exception leave the wrapper function and reach Ada, and declare an exception
 of Ada in the package of each class which C++ throws (see
-<a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>). It is for GNAT, and
+<a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>), with a procedure by
+which Ada throws an object of the class (see
+<a href="#Ada_throwing">Throwing a C++ exception from Ada</a>). It is for GNAT, and
 for C++: it changes nothing of a binding to C. By default a wrapper records an exception as
 pending.</td>
 </tr>
@@ -3280,7 +3283,7 @@ is a pointer to the first of its elements, as a pointer to an array of C is.
 A C++ exception is dealt with in one of two ways. By default the wrapper function catches
 it, where the interface file says that it may be thrown, and records it as pending, for the
 program to ask after. With the option <tt>-cpp-exceptions</tt> it reaches Ada, and is handled
-there as an exception of Ada.
+there as an exception of Ada, and Ada throws an object of a C++ class in its turn.
 </p>
 
 <H3><a name="Ada_pending_exceptions">41.7.1 Pending exceptions</a></H3>
@@ -3489,6 +3492,77 @@ instance of a template with an argument of the standard library, a class which i
 another and is not public, and a class of <tt>std</tt> other than those of
 <tt>std_except.i</tt>. An object of such a class is handled by the exception of its base, or
 by <tt>others</tt>.
+</p>
+
+<H3><a name="Ada_throwing">41.7.3 Throwing a C++ exception from Ada</a></H3>
+
+
+<p>
+With <tt>-cpp-exceptions</tt> Ada throws an object of a class which C++ throws, too. The
+package of such a class has a procedure for it, <tt>throw</tt>, beside its exception:
+</p>
+
+<div class="targetlang"><pre>
+   procedure throw (Self : in Item'Class);     -- 'in Item', where the class has no virtual function.
+   pragma No_Return (throw);
+</pre></div>
+
+<p>
+It is for a function of Ada which C++ calls, and which is to fail as the library's own
+functions do, and for Ada code which adds failures of its own to those of a library, to be
+handled as they are:
+</p>
+
+<div class="targetlang"><pre>
+with shapes.Failure.Guards;
+...
+   procedure visit (the_Code : in interfaces.C.int)     -- C++ calls it, within a 'try'.
+   is
+      the_Failure : aliased shapes.Failure.Item := shapes.Failure.construct (Why, the_Code);
+      the_Guard   :         shapes.Failure.Guards.Guard (the_Failure'Access);
+   begin
+      shapes.Failure.throw (the_Failure);
+   end visit;
+</pre></div>
+
+<p>
+It does what <tt>throw the_Failure;</tt> does in C++:
+</p>
+
+<ul>
+<li>What is thrown is a copy of the object, which C++ makes by the copy constructor of the
+class, and destructs once the exception has been handled. The object of Ada is as it was, and
+is destructed as any other is (above by its guard, as the exception leaves the procedure).
+<li>C++ catches the copy by the class or by a base of it (<tt>catch (const Failure&amp;)</tt>),
+as it catches one which C++ threw. So does a handler of Ada, by the <tt>Thrown</tt> of the
+class or of a base, and <tt>thrown_Object</tt> gives it the copy. The objects of the functions
+between are destructed and finalized.
+<li>The class which is thrown is that of the package. Where the type is tagged the procedure
+takes an object of a derived class too, and throws the part of it which is of its own class,
+as C++ does of a reference to a base: <tt>Failure.throw (the_Refusal)</tt> is handled by
+<tt>Failure.Thrown</tt> and not by <tt>Refusal.Thrown</tt>. An object is thrown as itself by
+the <tt>throw</tt> of its own package.
+<li>The procedure does not return, and the compiler knows it.
+<li>In a handler, <tt>raise;</tt> raises the exception which was caught again, with its
+object; <tt>throw</tt> of <tt>thrown_Object (...).all</tt> throws a copy of that object, as a
+new exception.
+</ul>
+
+<p>
+A class which is thrown has no <tt>throw</tt> where C++ would throw no copy of an object of
+it: an abstract class, a class whose destructor is not public, and a class which cannot be
+copied (it deletes its copy constructor or has one which is not public, it is only moved, or
+it holds what cannot be copied, a <tt>std::unique_ptr</tt>, say). Such a class keeps its
+exception, by which an object that C++ throws is handled. A class with no exception has no
+<tt>throw</tt> either, and where the class has something of that name the procedure is
+<tt>the_throw</tt>.
+</p>
+
+<p>
+Of a class which holds, or is derived from, what the interface file does not show, the tool
+cannot see whether it can be copied. It is given the procedure, and the compiler is asked
+when the wrapper is compiled: where the class cannot be copied, <tt>throw</tt> throws a
+<tt>std::runtime_error</tt> in its place, whose message says so.
 </p>
 
 <H2><a name="Ada_layout">41.8 Layout</a></H2>
