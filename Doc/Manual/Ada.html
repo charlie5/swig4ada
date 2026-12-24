@@ -222,7 +222,8 @@ which is a value (<tt>enum { less = M &lt; Y };</tt>), a comparison, a call, a c
 reference (<tt>class P = T *</tt>), a value in round brackets (<tt>const int size (10);</tt>,
 which is a constant of Ada), <tt>noexcept</tt> after the type of a function, a lambda in a
 default argument or another value, a
-<tt>decltype</tt> of any expression, a raw string literal which holds a quote, a partial
+<tt>decltype</tt> of any expression, a raw string literal which holds a quote or whose text ends
+in a bracket (<tt>R"(x))"</tt>), a partial
 specialisation of a template which has a pack, a pack which is expanded within an expression
 (<tt>Sum&lt;(N + 1)...&gt;</tt>, <tt>sizeof... (N)</tt>), a storage class after a type
 (<tt>const unsigned static int</tt>), <tt>asm ("label")</tt>, a name in round brackets
