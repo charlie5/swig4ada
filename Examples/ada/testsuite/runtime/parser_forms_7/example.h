@@ -297,9 +297,8 @@ inline int after_the_comparisons ()
 /* Forms of round 16 of the GUI's survey (2026-12-24). */
 
 /* A constructor whose requires-clause is followed by '= default' or '= delete' (boost intrusive's generic_hook.hpp), which was a
-   syntax error. The tool does not weigh a constraint, so it keeps the first of the two default constructors, with warning 302;
-   C++ chooses between them where the wrapper makes one. Nor does it see that the copy constructor of 'safe_Hook', which is not
-   deleted, is not declared: no instance has one ('known-faults-2.md'). */
+   syntax error. Each instance has the default constructor whose constraint holds in it, which the tool weighs (the case
+   'constraints'); the copy constructor's holds in both, so that neither can be copied. */
 enum link_mode { normal_link, safe_link };
 
 template <class A, class B> concept same_kind = __is_same (A, B);
@@ -310,7 +309,7 @@ struct Hook
    Hook () noexcept requires (Mode != normal_link) : kept (2) { }
    Hook () requires (Mode == normal_link) = default;
    Hook (int) requires (Mode == normal_link) = delete;
-   Hook (const Hook &) requires (Mode == normal_link) = delete;
+   Hook (const Hook &) requires (Mode >= normal_link) = delete;
    int kept = 1;
    int value () const   { return kept * 10 + (int) Mode; }
 

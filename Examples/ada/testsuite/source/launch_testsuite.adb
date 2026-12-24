@@ -2538,6 +2538,9 @@ begin
       run ("wide_integers");                -- The integers of 128 bits of GCC and Clang ('__int128'), each a number of its own, taken and returned by value.
       run ("wide_integers_c",               -- The same in C.
            use_CPP => False);
+      run ("constraints",                   -- The constraints of the members of instances: those which do not hold are none of them.
+           Options     => "-std=c++20",
+           Cxx_Options => "-std=c++20");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
