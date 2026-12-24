@@ -3395,6 +3395,12 @@ not have, or which is not said to be thrown) is handled by <tt>when others</tt> 
 exception <tt>System.Exceptions.Foreign_Exception</tt> of GNAT, with no message. Such a
 handler asks what it has caught: see
 <a href="#Ada_thrown_name">The name and the message of what was thrown</a>.
+<li>So is a pointer to an object (<tt>throw &amp;the_Failure;</tt>,
+<tt>throw new Failure (...);</tt>), whatever its class: the exception of a class handles an
+object of it, as <tt>catch (const Failure&amp;)</tt> of C++ does, and no pointer to one.
+<li>A function of C++ which is declared <tt>noexcept</tt> lets nothing out, as C++ has it:
+an exception which would leave one ends the program (<tt>std::terminate</tt>), whether C++
+threw it or a function of Ada which that function called raised it.
 <li>One which nothing handles is not reported as an exception of Ada is. No handler is found,
 so C++ ends the program (<tt>std::terminate</tt>), and it ends badly beside GNAT's run-time.
 Give the main program a handler of <tt>others</tt>, which says what was thrown.
