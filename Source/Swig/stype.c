@@ -1523,11 +1523,30 @@ String *SwigType_manglestr(const SwigType *s) {
   return manglestr_default(s);
 }
 
+/* swig4ada: whether a type is one which the parser keeps as it is written, for the compiler alone to work out: a 'decltype' or a
+ * 'typeof' which it did not work out, and GCC's '__underlying_type' of C++, with a qualifier ahead, or with a member of it after
+ * ('decltype(f())::type'). The Ada module takes it for a type which is not known, where a typedef names it, as nothing says what
+ * it is: it was a class which is declared and not defined, whose type of Ada is an address. It is called by the module alone,
+ * which imports it by its name, and is declared here for that. */
+int swig4ada_is_of_the_compiler_alone(const SwigType *t);
+int swig4ada_is_of_the_compiler_alone(const SwigType *t) {
+  static const char *words[] = {"decltype(", "__typeof__(", "__typeof_unqual__(", "__underlying_type(", 0};
+  const char *c = Char(t);
+  int i;
+  while (strncmp(c, "q(", 2) == 0 && strchr(c, '.'))
+    c = strchr(c, '.') + 1;
+  for (i = 0; words[i]; i++) {
+    if (strncmp(c, words[i], strlen(words[i])) == 0)
+      return 1;
+  }
+  return 0;
+}
+
 /* swig4ada: whether the text of an argument of a template is that of an expression. A type has an operator of its own only
  * ahead of a dot ('q(const).int', 'a(3).T', 'f(int).void'), and an instance has its arguments within '<(' and ')>'. */
 int SwigType_argument_is_an_expression(const String *t) {
   const char *c = Char(t);
-  if (strstr(c, "...") || strncmp(c, "decltype", 8) == 0)
+  if (strstr(c, "...") || strncmp(c, "decltype", 8) == 0 || strncmp(c, "__underlying_type(", 18) == 0)
     return 0;
   for (; *c; c++) {
     if (strchr("+-*/%&|^~!?=>'\"", *c)) {

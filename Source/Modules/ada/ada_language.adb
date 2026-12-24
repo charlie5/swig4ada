@@ -1130,6 +1130,7 @@ is
    function  utf_8_Type                 (Self : access Item;   Named : in String;   written_in_a_Class : in Boolean := False) return c_Type.view;     -- (Beside it.)
    function  library_File_of            (Name : in String) return String;     -- (Beside them.)
    function  is_of_the_Compiler         (Name : in String) return Boolean;    -- (Beside them.)
+   function  is_of_the_Compiler_alone   (the_Type : in SwigType_Pointer) return Boolean;     -- (Beside it.)
 
    overriding
    function top (Self : access Item;
@@ -12648,6 +12649,27 @@ is
                | "__float128" | "__float80"  | "__ibm128"  | "__fp16"    | "__bf16"
                | "_Decimal32" | "_Decimal64" | "_Decimal128"
                | "_Complex"   | "float _Complex" | "double _Complex" | "long double _Complex");
+
+
+
+   function is_of_the_Compiler_alone (the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether the type is one which the parser keeps as it is written, for the compiler alone to work out: a 'decltype' or a
+   --  'typeof' which the parser did not work out, and GCC's '__underlying_type' ('typedef __underlying_type (T) type;', of
+   --  libcudacxx and of libstdc++). The core says so, as it knows how it writes them. It is asked by the typedef handler, which
+   --  takes a typedef of one for a type which is not known, as it takes one of a type of 'is_of_the_Compiler'. (Until 2026-12-24
+   --  it was a class which is declared and not defined, an address, with nothing said but warning 344, where the parser gave
+   --  it: a function which takes or returns the typedef was bound with an address where C++ passes a number, say.)
+   --
+   is
+      use type C.int;
+
+      function swig4ada_is_of_the_compiler_alone (the_Type : in SwigType_Pointer) return C.int with Import,
+                                                                                                     Convention    => C,
+                                                                                                     External_Name => "swig4ada_is_of_the_compiler_alone";
+   begin
+      return swig4ada_is_of_the_compiler_alone (the_Type) /= 0;
+   end is_of_the_Compiler_alone;
 
 
 

@@ -2814,6 +2814,18 @@ ParmList *Swig_symbol_template_defargs(Parm *parms, Parm *targs, Symtab *tscope,
   return expandedparms;
 }
 
+/* swig4ada: whether an element of a type which holds the arguments of a template is an instance, whose base has them, and not a
+ * text of which a part is one: GCC's '__integer_pack(N<(L)>::value)...', of mp11's 'make_integer_sequence', whose base is what
+ * follows its last dot, and has none. Such a text was taken for an instance, and the null of its arguments ended the run. */
+static int is_an_instance(const SwigType *e) {
+  String *base = SwigType_base(e);
+  String *targs = SwigType_templateargs(base);
+  int result = targs != 0;
+  Delete(targs);
+  Delete(base);
+  return result;
+}
+
 /* -----------------------------------------------------------------------------
  * Swig_symbol_template_deftype()
  *
@@ -2883,7 +2895,7 @@ SwigType *Swig_symbol_template_deftype(const SwigType *type, Symtab *tscope) {
       Append(result, s);
       Delete(s);
       Delete(parms);
-    } else if (SwigType_istemplate(e)) {
+    } else if (SwigType_istemplate(e) && is_an_instance(e)) {     /* swig4ada */
       String *prefix = SwigType_prefix(e);
       String *base = SwigType_base(e);
       String *tprefix = SwigType_templateprefix(base);

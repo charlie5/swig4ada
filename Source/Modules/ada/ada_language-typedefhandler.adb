@@ -887,10 +887,13 @@ begin
                      --  number where Ada took an address, 25 of TagLib, which './check_arguments' of the suite found.)
                      --
                      --  So is a type which the compiler has of itself ('typedef __builtin_va_list __gnuc_va_list;',
-                     --  'typedef _Float128 quad;'): see 'is_of_the_Compiler'.
+                     --  'typedef _Float128 quad;'): see 'is_of_the_Compiler'. And one which it alone works out, as the
+                     --  parser keeps it as it is written ('typedef __underlying_type (T) type;', and a 'decltype' which
+                     --  the parser did not work out): see 'is_of_the_Compiler_alone'.
                      --
                      elsif     library_File_of (to_String (the_swig_Type)) /= ""
                        or else is_of_the_Compiler (without_leading_Qualifiers (to_String (the_swig_Type)))
+                       or else is_of_the_Compiler_alone (the_doh_swigType)
                      then
                         new_c_Class := Self.demand_c_Type_for (doh_swigType (the_doh_swigType));
                      else

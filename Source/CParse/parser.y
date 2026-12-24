@@ -3832,7 +3832,7 @@ static SwigType *swig4ada_qualified_declarator(SwigType *type, SwigType **qualif
 %type <str>      type_qualifier auto_type auto_parameter_type;
 %type <str>      array_length;
 %type <str>      ref_qualifier;
-%type <node>     requires_clause_opt;
+%type <node>     requires_clause_opt after_the_trailing_type;
 %type <node>     constraint constraint_or constraint_and constraint_primary;
 %type <node>     requires_expression requirement_body;
 %type <pl>       requirement_parameter_list_opt;
@@ -6823,7 +6823,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
             *   Numeric auto fn(int x) -> int { return x; }
             * The trailing return type is what SWIG wraps; the concept-id is captured as a
             * 'concept-id' atom on the 'constraint' attribute for downstream inspection. */
-           | storage_class idcolon AUTO declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
+           | storage_class idcolon AUTO declarator cpp_const ARROW cpp_trailing_rettype after_the_trailing_type initializer c_decl_tail {
               Node *atom;
               $$ = new_node("cdecl");
 	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
@@ -6839,7 +6839,7 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
 	      Setattr($$,"final",$cpp_const.final);
 	      atom = Constraint_new_atom("concept-id");
 	      Setattr(atom, "type", $idcolon);
-	      Setattr($$, "constraint", atom);
+	      Setattr($$, "constraint", $after_the_trailing_type ? Constraint_combine("and", atom, $after_the_trailing_type) : atom);     /* swig4ada */
 	      if (!$c_decl_tail) {
 		if (Len(scanner_ccode)) {
 		  String *code = Copy(scanner_ccode);
@@ -6887,8 +6887,10 @@ c_decl  : storage_class type declarator cpp_const initializer c_decl_tail {
            }
            /* Alternate function syntax introduced in C++11:
               auto funcName(int x, int y) -> int; */
-           | storage_class auto_type declarator cpp_const ARROW cpp_trailing_rettype virt_specifier_seq_opt initializer c_decl_tail {
+           | storage_class auto_type declarator cpp_const ARROW cpp_trailing_rettype after_the_trailing_type initializer c_decl_tail {
               $$ = new_node("cdecl");
+	      if ($after_the_trailing_type)
+		Setattr($$, "constraint", $after_the_trailing_type);     /* swig4ada */
 	      $declarator.type = swig4ada_qualified_declarator($declarator.type, &$cpp_const.qualifier, &$cpp_const.refqualifier);     /* swig4ada */
 	      Setattr($$,"refqualifier",$cpp_const.refqualifier);
 	      Setattr($$,"type",$cpp_trailing_rettype);
@@ -10932,7 +10934,7 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		   Exit(EXIT_FAILURE);
 		 }
 		 if (swig4ada_typeof_written())     /* swig4ada: of the word which was read, as an expression in the brackets may have its own. */
-		   Setmeta($$, "swig4ada:typeof", swig4ada_typeof_written() == 2 ? "unqual" : "1");
+		   Setmeta($$, "swig4ada:typeof", swig4ada_typeof_written() == 3 ? "underlying" : swig4ada_typeof_written() == 2 ? "unqual" : "1");
 	       }[expr] <intvalue>{
 		 $$ = bracket_depth();     /* swig4ada */
 		 if (swig4ada_is_the_name_of_a_type($expr)) {
@@ -10943,7 +10945,14 @@ decltype_alone : DECLTYPE LPAREN <str>{
 		 String *expr = $expr;
 		 int of_typeof = Getmeta(expr, "swig4ada:typeof") != 0;     /* swig4ada */
 		 int is_unqual = of_typeof && Equal(Getmeta(expr, "swig4ada:typeof"), "unqual");     /* swig4ada */
-		 if ($decltypeexpr) {
+		 if (of_typeof && Equal(Getmeta(expr, "swig4ada:typeof"), "underlying")) {
+		   /* swig4ada: GCC's '__underlying_type (T)', whose type the compiler alone knows, as it may differ from that which the
+		      literals have: it is written as it is, as a type which nothing knows, and the brackets were read as for a 'typeof'. */
+		   swig4ada_part_the_brackets(expr);
+		   $$ = NewStringf("__underlying_type%s", expr);
+		   of_typeof = 0;
+		   is_unqual = 0;
+		 } else if ($decltypeexpr) {
 		   $$ = $decltypeexpr;
 		 } else if (($$ = swig4ada_type_of_decltype(expr))) {     /* swig4ada: the type of '*p', 'table [0]', 'p->next'. */
 		 } else {
@@ -12430,6 +12439,17 @@ virt_specifier_seq_opt : virt_specifier_seq
                }
                ;
 
+/* swig4ada: what follows the type after the arrow of a function: 'final' and 'override', or a requires-clause, which a virtual
+   function cannot have ('auto f () -> int requires C<T>;', and libcudacxx's '_CCCL_TRAILING_REQUIRES (void) (...)' in C++20),
+   which was a syntax error. The clause is kept as a requires-clause ahead of the arrow is kept, and nothing reads 'final' here. */
+after_the_trailing_type : virt_specifier_seq_opt {
+                   $$ = 0;
+               }
+               | REQUIRES constraint {
+                   $$ = $constraint;
+               }
+               ;
+
 /* ------------------------------------------------------------
    Optional C++20 prefix requires-clause that may appear between the closing
    '>' of a template parameter list and the constrained declaration.  The
@@ -12567,6 +12587,28 @@ ctor_end       : cpp_const ctor_initializer SEMI {
                     $$.nexcept = $exception_specification.nexcept;
                     $$.final = $exception_specification.final;
                     if ($exception_specification.qualifier)
+                      Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
+               }
+               /* swig4ada: a requires-clause ahead of '= default' or '= delete' ('hook () requires (M == normal) = default;', of boost
+                  intrusive's generic_hook.hpp), which was a syntax error. The clause is kept as it is ahead of a body or a ';'. */
+               | REQUIRES constraint EQUAL default_delete SEMI {
+		    $$ = default_decl;
+                    $$.defarg = $default_delete.val;
+		    $$.stringdefarg = $default_delete.stringval;
+		    $$.numdefarg = $default_delete.numval;
+		    $$.constraint_node = $constraint;
+               }
+               | qualifiers_exception_specification REQUIRES constraint EQUAL default_delete SEMI {
+		    $$ = default_decl;
+                    $$.defarg = $default_delete.val;
+		    $$.stringdefarg = $default_delete.stringval;
+		    $$.numdefarg = $default_delete.numval;
+                    $$.throws = $qualifiers_exception_specification.throws;
+                    $$.throwf = $qualifiers_exception_specification.throwf;
+                    $$.nexcept = $qualifiers_exception_specification.nexcept;
+                    $$.final = $qualifiers_exception_specification.final;
+		    $$.constraint_node = $constraint;
+                    if ($qualifiers_exception_specification.qualifier)
                       Swig_error(cparse_file, cparse_line, "Constructor cannot have a qualifier.\n");
                }
                ;
