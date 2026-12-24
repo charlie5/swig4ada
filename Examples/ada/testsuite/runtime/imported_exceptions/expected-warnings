@@ -1,0 +1,1 @@
+example.h:72: Warning 861: The class 'lower::Unmarked' of the imported module 'exceptions_base' is named as thrown by 'upper::throw_the_unmarked', and has no exception of Ada: nothing of its own module says that it is thrown ('%exceptionclass' there gives it one).

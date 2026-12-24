@@ -19,7 +19,8 @@
 #  imports must be one which the object of the wrapper defines.
 #
 #  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
-#  run fails without the option too is passed over, as the launcher reports it.
+#  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
+#  imports ('Imported' of its 'run' call) is generated beside the case, as the specs of the case name its packages.
 #
 #  Usage:  ./check_thrown [<case> ...]        (every case).
 #
@@ -32,11 +33,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
 
-from the_cases import the_Cases, Here, Root
+from the_cases import the_Cases, the_imported_Modules, Here, Root
 
 Tool  = os.path.join(Root, "ada-build", "swig4ada")
 Build = os.path.join(Here, "unit-build", "thrown")
 Only  = sys.argv[1:]
+
+its_own_Imports = the_imported_Modules()
 
 Imported = re.compile(r'pragma\s+Import\s*\(\s*Cpp\s*,\s*\w+\s*,\s*"([A-Za-z_]\w*)\'Class"\s*\)\s*;', re.I)
 Throwing = re.compile(r'pragma\s+Import\s*\(\s*(?:C|CPP)\s*,\s*\w+\s*,\s*"((?-i:ada_throw_)\w+)"\s*\)\s*;', re.I)     # Not 'Ada_throw_...', a function of the interface.
@@ -85,6 +88,19 @@ def check(the_Case):
     Symbols  = []     # Each with the spec which imports it.
     Throwers = []     # Likewise, the functions of the wrapper which throw.
     Wrong    = []
+    Beside   = []     # Where the specs of a module which the case imports are.
+
+    if Name in its_own_Imports:
+        Imports = os.path.join(Folder, "imported")
+        os.makedirs(Imports)
+
+        Its = run([Tool, "-ada", "-c++"] + ([] if "-cpp-exceptions" in Options else ["-cpp-exceptions"]) + Options
+                  + ["-outdir", Imports, "-o", os.path.join(Imports, "the_wrap.cxx"), its_own_Imports[Name]])
+
+        if Its.returncode != 0:
+            Wrong.append("the module which it imports is not generated: " + last_of(Its.stdout))
+
+        Beside = ["-I" + Imports]
 
     for Spec in sorted(Each for Each in os.listdir(Folder) if Each.endswith(".ads")):
         Text  = open(os.path.join(Folder, Spec), errors="replace").read()
@@ -98,7 +114,7 @@ def check(the_Case):
 
         if Found or Throw:
             Symbols += [(Each, Spec) for Each in Found]
-            Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root, Spec])
+            Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root] + Beside + [Spec])
 
             if Compiled.returncode != 0:
                 Wrong.append("the spec '" + Spec + "' does not compile: " + last_of(Compiled.stdout, "error"))

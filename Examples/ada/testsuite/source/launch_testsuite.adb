@@ -2543,6 +2543,9 @@ begin
            Cxx_Options => "-std=c++20");
       run ("native_exceptions",             -- Exceptions of C++ which reach Ada, each class which is thrown an exception of Ada, and what Ada throws.
            Options => "-cpp-exceptions");
+      run ("imported_exceptions",           -- The same across two modules: the exceptions of the classes of a module which is imported.
+           Imported => "base",
+           Options  => "-cpp-exceptions");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
@@ -3021,7 +3024,10 @@ begin
       --  a class which is derived from an imported one, a length which an imported constant gives, the view by which a
       --  function that overrides one of an imported class is written. './check_imports' has each case imported by a
       --  module of nothing else, and requires each spec of the case, as that run knows it, to be the one which the
-      --  case's own run writes.
+      --  case's own run writes. It does so with '-cpp-exceptions' too, for each case of C++, and holds the module
+      --  which a run-time case imports, as the run of that case knows it, against its own run: such a case says more
+      --  of what it imports than a module of nothing does. (When that was first done, 2026-12-25, a class which the
+      --  importing module alone named as thrown was known with an exception, which its own spec has not.)
       --
       run_Step ("that a module which imports a case knows it as its own run did", "./check_imports");
 

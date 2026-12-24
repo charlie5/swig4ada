@@ -50,3 +50,19 @@ def the_Cases(Only=()):
                       Options + ["-I" + os.path.join(Here, "runtime", Name)]))
 
     return [Each for Each in Cases if not Only or Each[0] in Only or Each[0].replace("runtime-", "") in Only]
+
+
+def the_imported_Modules():
+    """The interface file of the module which a run-time case imports and the launcher generates ahead of it
+       ('Imported' of its 'run' call), by the name which 'the_Cases' gives the case."""
+
+    Source = "\n".join(re.sub(r"--.*$", "", Line) for Line in open(Launcher).read().split("\n"))
+    Found  = {}
+
+    for Call in re.finditer(r'^\s*run\s*\("([^"]+)"(\s*[,)][^;]*);', Source, re.M):
+        Imported = re.search(r'Imported\s*=>\s*"([^"]*)"', Call.group(2))
+
+        if Imported:
+            Found["runtime-" + Call.group(1)] = os.path.join(Here, "runtime", Call.group(1), Imported.group(1) + ".i")
+
+    return Found

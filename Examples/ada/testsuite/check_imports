@@ -22,10 +22,22 @@
 #  passed over, as the launcher reports it. A spec of a module which the case imports in turn is not compared:
 #  its own run is that of another case.
 #
+#  Each case of C++ is imported a second time, generated with '-cpp-exceptions' (2026-12-25): the package of a
+#  class which C++ throws then has an exception, and whether a class is thrown is said by the functions which
+#  name it, of which the importing run sees more than the module's own run did.
+#
+#  The module which imports a case here declares nothing, and so says nothing of what it imports. A run-time case
+#  which imports a module of its own ('Imported' of its 'run' call) does: it derives from the classes of that
+#  module, extends them, and names them in what its functions throw. So that module is held too, as the run of
+#  the case knows it, against its own run (2026-12-25, when a class of the imported module which a function of
+#  the importing one named as thrown was found to have an exception which its own spec has not). The specs which
+#  differ so must be the lines of the tracked file 'expected-import-differences', each with its reason there.
+#
 #  Usage:  ./check_imports [<case> ...]        (every case).
 #
 #  Writes what it finds to 'unit-build/imports/report.txt', and exits with a failure status where a spec
-#  differs, an importing run fails, or an importing module holds something of the module which it imports.
+#  differs, an importing run fails, or an importing module holds something of the module which it imports, and
+#  where a run of every case does not find a difference which is expected.
 #
 
 import os, shutil, subprocess, sys
@@ -33,21 +45,37 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
 
-from the_cases import the_Cases, Here, Root
+from the_cases import the_Cases, the_imported_Modules, Here, Root
 
 Tool     = os.path.join(Root, "ada-build", "swig4ada")
 Build    = os.path.join(Here, "unit-build", "imports")
 Only     = sys.argv[1:]
 
 Importer = "importer_of_it"
+Throwing = "-cpp-exceptions"
+
+its_own_Imports = the_imported_Modules()
+
+Expected_differences = set(Line.strip() for Line in open(os.path.join(Here, "expected-import-differences"))
+                           if Line.strip() and not Line.startswith("#"))
 
 
-def check(the_Case):
-    """Generates the case, and a module which imports it, and compares. Returns (name, lines of the report, specs compared)."""
+def check(the_Job):
+    """Generates the case, and a module which imports it, and compares. Returns (name, lines of the report, specs compared,
+       the expected differences which it found)."""
 
+    the_Case, with_Exceptions    = the_Job
     Name, Input, is_Cpp, Options = the_Case
 
-    Folder = os.path.join(Build, Name)
+    its_Import  = its_own_Imports.get(Name)
+    its_Case    = Name     # By which a difference of the module which it imports is expected.
+    As_expected = []
+
+    if with_Exceptions:
+        Name    = Name + " with " + Throwing
+        Options = Options + [Throwing]
+
+    Folder = os.path.join(Build, Name.replace(" ", "_"))
     shutil.rmtree(Folder, ignore_errors=True)
 
     for Each in ("own", "main", "seen", "nothing"):
@@ -69,7 +97,7 @@ def check(the_Case):
     open(os.path.join(Folder, "own.log"), "w").write(Own.stdout)
 
     if Own.returncode != 0:
-        return Name, ["passed over, as its own run fails"], 0
+        return Name, ["passed over, as its own run fails"], 0, []
 
     the_Importer = os.path.join(Folder, Importer + ".i")
     open(the_Importer, "w").write("%module " + Importer + "\n\n%import \"" + Input + "\"\n")
@@ -79,7 +107,7 @@ def check(the_Case):
     open(os.path.join(Folder, "main.log"), "w").write(Main.stdout)
 
     if Main.returncode != 0:
-        return Name, ["the module which imports it is not generated (see '" + os.path.join(Folder, "main.log") + "')"], 0
+        return Name, ["the module which imports it is not generated (see '" + os.path.join(Folder, "main.log") + "')"], 0, []
 
     Lines    = []
     Compared = 0
@@ -122,20 +150,78 @@ def check(the_Case):
         if Each not in Held:
             Lines.append("the importing module has no " + Each + ", which a module of nothing has")
 
+    #  The module which the case itself imports: as the run of the case knows it, and as its own run writes it.
+    #
+    if its_Import:
+        for Each in ("its", "its_seen", "its_main"):
+            os.makedirs(os.path.join(Folder, Each))
+
+        Its = generate("its", its_Import, Environment, Further=["-I" + os.path.dirname(Input)])
+        open(os.path.join(Folder, "its.log"), "w").write(Its.stdout)
+
+        Again = generate("its_main", Input, dict(Environment, SWIG4ADA_IMPORTED_SPECS=os.path.join(Folder, "its_seen")))
+        open(os.path.join(Folder, "its_main.log"), "w").write(Again.stdout)
+
+        if Its.returncode != 0 or Again.returncode != 0:
+            Lines.append("the module which it imports is not generated (see '" + os.path.join(Folder, "its.log") + "')")
+
+        else:
+            its_Seen = os.listdir(os.path.join(Folder, "its_seen"))
+
+            for Spec in sorted(os.listdir(os.path.join(Folder, "its"))):
+                if not Spec.endswith(".ads"):
+                    continue
+
+                Compared += 1
+
+                if Spec not in its_Seen:
+                    Lines.append(Spec + ", of the module which it imports, is not known to its run")
+
+                elif open(os.path.join(Folder, "its", Spec), "rb").read() != open(os.path.join(Folder, "its_seen", Spec), "rb").read():
+                    if its_Case + ": " + Spec in Expected_differences:
+                        As_expected.append(Name + ": " + Spec)
+                    else:
+                        Lines.append(Spec + ", of the module which it imports, is not as that module's own run writes it")
+
     if not Lines:
         shutil.rmtree(Folder, ignore_errors=True)     # Nothing to look at.
 
-    return Name, Lines, Compared
+    return Name, Lines, Compared, As_expected
 
 
 os.makedirs(Build, exist_ok=True)
 
-with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
-    Results = list(Pool.map(check, the_Cases(Only)))
+Jobs = []
 
-Passed_over = [Name for Name, Lines, Compared in Results if Lines and Lines[0].startswith("passed over")]
-Failures    = [(Name, Lines) for Name, Lines, Compared in Results if Lines and not Lines[0].startswith("passed over")]
-Compared    = sum(Compared for Name, Lines, Compared in Results)
+for Each in the_Cases(Only):
+    Jobs.append((Each, False))
+
+    if Each[2] and Throwing not in Each[3]:     # A case of C++ which is not generated so already.
+        Jobs.append((Each, True))
+
+with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
+    Results = list(Pool.map(check, Jobs))
+
+Passed_over = [Name for Name, Lines, Compared, Found in Results if Lines and Lines[0].startswith("passed over")]
+Failures    = [(Name, Lines) for Name, Lines, Compared, Found in Results if Lines and not Lines[0].startswith("passed over")]
+Compared    = sum(Compared for Name, Lines, Compared, Found in Results)
+As_expected = [Each for Name, Lines, Compared, Found in Results for Each in Found]
+
+#  A difference which is expected and is not found, in a run of every case: its line is to go.
+#
+if not Only:
+    Imported = set(Name for Name, Lines, Compared, Found in Results)     # Each case, as it was imported: with the option too, or not.
+
+    for Each in sorted(Expected_differences):
+        the_Case, the_Spec = Each.split(": ", 1)
+
+        for Variant in ("", " with " + Throwing):
+            if the_Case + Variant not in Imported and Variant:     # A case which is generated with the option as it is.
+                continue
+
+            if the_Case + Variant + ": " + the_Spec not in As_expected:
+                Failures.append((the_Case + Variant, [the_Spec + ", of the module which it imports, is as that module's own run writes it, "
+                                                     "and 'expected-import-differences' says otherwise"]))
 
 with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name, Lines in Failures:
@@ -145,8 +231,8 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its own run fails\n")
 
-print("Cases imported: %d (%d passed over).   Specs of imported modules compared: %d.   Cases which differ: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), Compared, len(Failures)))
+print("Cases imported: %d (%d passed over).   Specs of imported modules compared: %d.   Cases which differ: %d.   Differences which are expected: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), Compared, len(Failures), len(As_expected)))
 
 for Name, Lines in Failures[:20]:
     for Each in Lines[:5]:

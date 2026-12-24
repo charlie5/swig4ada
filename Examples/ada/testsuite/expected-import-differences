@@ -1,0 +1,16 @@
+#  The specs of which './check_imports' finds that a run-time case knows the module which it imports otherwise
+#  than that module's own run writes it. A line is '<case>: <spec>', and stands for the case as it is generated
+#  with '-cpp-exceptions' too. A line which begins as this one does is not read.
+#
+#  The check fails where it finds otherwise: a line goes as its difference does, and none is to be added for a
+#  difference which is newly found, unless it is as it is meant and its reason is given here.
+
+#  A structure which the imported module declares and never defines ('struct Ledger;', with a member of 'Clerk'
+#  which points to one), and which the case defines: it is a class of the case, with a package there, where the
+#  imported module's own run knew a structure of which nothing is known, and declared a type for it, with its
+#  pointers. That is as it is meant: the run of the case cannot know the class as a run which never saw it did.
+#
+runtime-imports: imports_base-clerk.ads
+runtime-imports: imports_base-pointer_pointers.ads
+runtime-imports: imports_base-pointers.ads
+runtime-imports: imports_base.ads
