@@ -261,3 +261,18 @@ inline int picked_by_percent ()   { return PICK_BY_PERCENT (2, 32); }
 #ifdef SWIG
 %constant int picked_by_the_tool = PICK_BY_PERCENT (3, 33);
 #endif
+
+
+/* Raw strings whose text ends in a ')' (2026-12-25, Qt's QtCore/qstringview.h:191), and one whose false endings span lines. (Upstream
+   gave back one character less than it had read after the bracket, and a string of the first two forms did not end there:
+   "Unterminated string".) Each constant is held against what C++ has of it. */
+
+const char *const raw_bracket   = R"(x))";
+const char *const raw_delimited = R"d(x))d";
+const char *const raw_lines     = R"x(a)"
+)y"
+))x";
+
+inline const char *raw_bracket_of_cpp   ()   { return raw_bracket; }
+inline const char *raw_delimited_of_cpp ()   { return raw_delimited; }
+inline const char *raw_lines_of_cpp     ()   { return raw_lines; }

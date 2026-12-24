@@ -137,5 +137,14 @@ begin
    end a_Define_of_SWIG_whose_Text_is_called;
 
 
+   raw_Strings_which_end_in_a_Bracket :
+   begin
+      check (Text (raw_bracket)   = "x)" and Text (raw_bracket_of_cpp)   = "x)",   "a raw string whose text ends in a bracket");
+      check (Text (raw_delimited) = "x)" and Text (raw_delimited_of_cpp) = "x)",   "and one with a delimiter");
+      check (    Text (raw_lines) = "a)""" & ASCII.LF & ")y""" & ASCII.LF & ")"
+             and Text (raw_lines) = Text (raw_lines_of_cpp),                       "and one whose false endings are on several lines");
+   end raw_Strings_which_end_in_a_Bracket;
+
+
    Checks.finish;
 end Tester;
