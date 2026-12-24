@@ -316,6 +316,14 @@ wrapper file is compiled.</td>
 </tr>
 
 <tr>
+<td>-std=c++11</td>
+<td>An option of SWIG's own, as <tt>-std=c++14</tt> is. Give it where the wrapper file is
+compiled as a standard before C++17: a function which returns, by value, a class that can
+be neither copied nor moved is then left out, with a warning, as nothing can hand such a
+result on before C++17.</td>
+</tr>
+
+<tr>
 <td>-compiler-macros</td>
 <td>Define the macros by which GCC tells what it is (<tt>__GNUC__</tt>,
 <tt>__GNUC_MINOR__</tt>, and in C++ <tt>__EXCEPTIONS</tt>, <tt>__GXX_RTTI</tt> and
@@ -2135,6 +2143,14 @@ end;
 </pre></div>
 
 <p>
+The function of the wrapper file which the <tt>construct</tt> of a class that C++
+constructs imports is given the place of the object, and makes the object there, as a
+constructor of C++ does. Nothing is copied or moved, so a class which can be neither
+(one which deletes its copy constructor, say) is constructed as any other is, whichever
+standard of C++ the wrapper file is compiled as.
+</p>
+
+<p>
 A class which inherits the constructors of its base (<tt>using Base::Base;</tt>) has a
 <tt>construct</tt> for each of them, wherever in the class that declaration is written; the
 copy constructor of the base is not among them.
@@ -2310,6 +2326,11 @@ the object, which is so left as it was should the function raise.
 A class which can be neither copied nor moved, which C++17 lets a function return, has
 its object destructed first, and the function constructs its result there: should the
 function raise, the object is left destructed, and it must not be one of the arguments.
+Before C++17 nothing can put such a result in the place of another object, though C++11
+lets a function return one (<tt>return {3};</tt>): where the tool is told that the
+wrapper file is compiled as an earlier standard (<tt>-std=c++11</tt>,
+<tt>-std=c++14</tt>), such a function is left out, with a warning, and a virtual one
+keeps its place.
 A function which returns a <tt>std::array</tt> by value is bound as such a procedure too,
 whatever its elements are (see <a href="#Ada_stl">The C++ standard library</a>).
 </p>
