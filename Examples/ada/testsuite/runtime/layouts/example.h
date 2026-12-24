@@ -1987,3 +1987,17 @@ inline Refs *refs_made ()
 }
 
 inline int refs_num ()   { return refs_made ()->num; }
+
+
+//  An enumeration which is declared alone, with no literal, ahead of a structure 'nil' (2026-12-24). Ada has no enumeration
+//  with no literal, so the tool gives it one, 'nil', which the source generator wrote, and which no rule of names saw: the
+//  package of the structure was 'layouts.nil' beside it, and its spec did not compile. The literal gives way to the names of
+//  the interface now ('the_nil'), and the package keeps its name.
+//
+enum class Ln_size : unsigned long;
+
+struct nil { int x;   Ln_size size; };
+
+inline int ln_value    (Ln_size s)          { return (int) s; }
+inline int ln_nil_sum  (const nil& n)       { return n.x * 10 + (int) n.size; }
+inline int ln_nil_size ()                   { return (int) sizeof (nil); }

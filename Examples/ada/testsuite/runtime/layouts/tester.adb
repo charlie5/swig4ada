@@ -212,6 +212,7 @@ with
      layouts.Pn_strip,
      layouts.Pn_box_short,
      layouts.Fw_report,
+     layouts.nil,
      layouts.Pointers,
 
      System,
@@ -2270,6 +2271,17 @@ begin
       Refs.num (the_Refs).all := 30;
       check (refs_num = 30,                                        "and what it refers to is written through the pointer");
    end reference_Members_of_a_Class_whose_Layout_is_not_known;
+
+   an_Enumeration_with_no_Literal :     -- Ahead of a structure whose package has the name of the literal which the tool gives it.
+   declare
+      a_Nil : aliased layouts.nil.Item := (x    => 4,
+                                           size => the_nil);
+   begin
+      check (    ln_value (the_nil) = 0
+             and Ln_size'Size       = 64,                          "an enumeration which is declared with no literal is given one, of the value 0");
+      check (    layouts.nil.Item'Object_Size / 8   = Integer (ln_nil_size)
+             and ln_nil_sum (a_Nil'unchecked_Access)   = 40,       "and a structure of the name of that literal keeps it, and is laid out as C++ has it");
+   end an_Enumeration_with_no_Literal;
 
    finish;
 end Tester;
