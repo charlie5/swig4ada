@@ -39,6 +39,8 @@ with
 
      ada_Functions,
      Overriders,
+     Endings,
+     ada.Command_Line,
      swig.Exceptions,
      swig.cpp_Exceptions,
      swig.Pointers,
@@ -117,6 +119,22 @@ is
    end not_Thrown;
 
 begin
+   --  The tester runs itself again to find how a program ends where nothing handles an exception ('what_nothing_handles',
+   --  below): with one of these arguments it does no more than let that exception out.
+   --
+   if ada.Command_Line.Argument_Count = 1
+   then
+      if    ada.Command_Line.Argument (1) = "unhandled" then   throw_failure (Why, 5);
+      elsif ada.Command_Line.Argument (1) = "unnamed"   then   throw_for_any_handler (9);
+      elsif ada.Command_Line.Argument (1) = "sealed"    then   sealed_throw (Why, 6);
+      elsif ada.Command_Line.Argument (1) = "raised"    then   sealed_call (ada_Functions.raises_Refused'Access, 1);
+      elsif ada.Command_Line.Argument (1) = "of_ada"    then   raise ada_Functions.Refused with "nothing handles it";
+      end if;
+
+      return;
+   end if;
+
+
    check (checked_divide (12, 4) = 3,              "a call which does not throw returns its result");
 
 
@@ -1180,6 +1198,49 @@ begin
       check (thrown_Name (Null_Occurrence) = "" and thrown_Message (Null_Occurrence) = "",
                                                    "nor the null occurrence");
    end what_any_handler_learns;
+
+
+   what_nothing_handles :
+   --
+   --  An exception of C++ which nothing handles ends the program as it ends one of C++: the C++ library says what was
+   --  thrown, once, and the signal of 'abort' ends it. GNAT's run-time makes an exception of Ada of that signal, in a
+   --  program with no tasks as this one is, which cannot leave what ends the program, so that it was ended again and
+   --  again until its stack was used up (some five thousand lines, and status 139); the wrapper sees to it.
+   --
+   begin
+      Endings.run_again ("unhandled");
+
+      check (Endings.Lines_with ("terminate called after throwing an instance of 'Failure'") = 1,
+                                                   "an exception of C++ which nothing handles is said, by the name of its class");
+      check (Endings.Lines_with ("what():  the disk is full") = 1,
+                                                   "with what it says of itself");
+      check (Endings.Lines = 2,                    "and nothing more is said: the program is ended once");
+      check (Endings.Status = 134,                 "by the signal of 'abort', as a program of C++ is");
+
+      Endings.run_again ("unnamed");
+
+      check (Endings.Lines_with ("terminate called after throwing an instance of 'double'") = 1 and Endings.Lines = 1,
+                                                   "what is thrown and is no class is said so too");
+      check (Endings.Status = 134,                 "and ends the program likewise");
+
+      Endings.run_again ("sealed");
+
+      check (Endings.Lines_with ("terminate called after throwing an instance of 'Failure'") = 1 and Endings.Lines = 2,
+                                                   "an exception which would leave a function that lets nothing out is said once");
+      check (Endings.Status = 134,                 "and ends the program, as C++ has it");
+
+      Endings.run_again ("raised");
+
+      check (Endings.Lines_with ("terminate called") = 1 and Endings.Lines = 1,
+                                                   "an exception of Ada which would leave such a function ends the program once too");
+      check (Endings.Status = 134,                 "by the same signal");
+
+      Endings.run_again ("of_ada");
+
+      check (Endings.Lines_with ("raised ADA_FUNCTIONS.REFUSED : nothing handles it") = 1 and Endings.Lines = 2,
+                                                   "an exception of Ada which nothing handles is reported as it ever was");
+      check (Endings.Status = 1,                   "and ends the program with the status of a failure");
+   end what_nothing_handles;
 
 
    free (Why);

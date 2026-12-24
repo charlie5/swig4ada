@@ -209,6 +209,19 @@ inline int caught_by_cpp (Action the_Action, int the_Value)
   return 0;
 }
 
+/* Functions which let nothing out: an exception which would leave one ends the program, whether C++ throws it or a
+   function of Ada which it calls raises it. */
+
+inline void sealed_throw (const char* why, int code) noexcept
+{
+  throw_failure (why, code);
+}
+
+inline void sealed_call (Action the_Action, int the_Value) noexcept
+{
+  the_Action (the_Value);
+}
+
 /* What Ada throws: an object of a class which is thrown, of which C++ makes the copy that is thrown. The objects of
    this class are counted, and so are the copies which are made of one. */
 

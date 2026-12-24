@@ -19,6 +19,8 @@ with
      imported_exceptions.From_marked.Guards,
 
      ada_Functions,
+     Endings,
+     ada.Command_Line,
      swig.cpp_Exceptions,
      interfaces.C.Strings,
 
@@ -46,6 +48,17 @@ is
    By_others : Boolean;
 
 begin
+   --  The tester runs itself again to find how the program ends where nothing handles an exception: with this
+   --  argument it does no more than let one out.
+   --
+   if         ada.Command_Line.Argument_Count = 1
+     and then ada.Command_Line.Argument (1) = "unhandled"
+   then
+      throw_from_fault (1);
+      return;
+   end if;
+
+
    what_the_imported_module_throws :
    begin
       Caught_it := False;
@@ -372,6 +385,21 @@ begin
       check (caught_as_marked (ada_Functions.throws_a_From_marked'Access, 44) = 442,   "and one of a class of the module, as its base");
       check (caught_as_marked (ada_Functions.throws_an_Own'Access,        45) = -1,    "and one of another class by its last handler");
    end what_Ada_throws;
+
+
+   what_nothing_handles :
+   --
+   --  The program has two wrappers, each of which sees to how it ends: the second hands on to the first.
+   --
+   begin
+      Endings.run_again ("unhandled");
+
+      check (Endings.Lines_with ("terminate called after throwing an instance of 'upper::From_fault'") = 1,
+                                                               "an exception which nothing handles is said, by the name of its class");
+      check (Endings.Lines_with ("what():  of the importer") = 1 and Endings.Lines = 2,
+                                                               "with what it says of itself, once, in a program of two wrappers");
+      check (Endings.Status = 134,                             "and the program is ended by the signal of 'abort'");
+   end what_nothing_handles;
 
 
    finish;
