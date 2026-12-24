@@ -899,19 +899,24 @@ static int look(Scanner *s) {
         }
       } else { /* Custom delimiter string: R"XXXX(value)XXXX" */
         if (c == ')') {
+          /* swig4ada: the string ends where the bracket is followed at once by the delimiter and a quote. Where it is not, all
+             which was read after the bracket is given back, as another ')' may be among it ('R"(x))"'): upstream read on to the
+             next quote, and gave back one character less, so that the string did not end there. A delimiter has no blank, so
+             no more than the last character which is given back is the end of a line. */
+          const char *delimiter = Char(str_delimiter);
+          int length = Len(str_delimiter);
           int i = 0;
-          String *end_delimiter = NewStringEmpty();
-          while ((c = nextchar(s)) != EOF && c != '\"') {
-            Putc((char)c, end_delimiter);
+          while (i <= length && (c = nextchar(s)) != EOF) {
             i++;
+            if (i <= length ? c != delimiter[i - 1] : c != '\"')
+              break;
           }
 
-          if (Strcmp(str_delimiter, end_delimiter) == 0) {
+          if (i == length + 1 && c == '\"') {
             int len = Len(s->text);
             Delslice(s->text, len - 2 - Len(str_delimiter), len); /* Delete ending )XXXX" */
             Delslice(s->text, 0, Len(str_delimiter) + 1);         /* Delete starting XXXX( */
-            Delete(end_delimiter);                                /* Correct end delimiter )XXXX" occurred */
-            Delete(str_delimiter);
+            Delete(str_delimiter);                                /* Correct end delimiter )XXXX" occurred */
             str_delimiter = 0;
             return SWIG_TOKEN_STRING;
           } else { /* Incorrect end delimiter occurred */
@@ -921,7 +926,6 @@ static int look(Scanner *s) {
               return SWIG_TOKEN_ERROR;
             }
             retract(s, i);
-            Delete(end_delimiter);
           }
         }
       }
