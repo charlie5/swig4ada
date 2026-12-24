@@ -1028,7 +1028,21 @@ begin
                   print_to (DOH_Pointer (Self.f_Wrappers), the_Friend_declared (Self, the_Node));
                end if;
 
+               --  What a handler has the function need ahead of it, and for itself alone ('reach_it_by_its_Address' of
+               --  'bind_the_hidden_Overrides'), which is taken out with it where the function is. Nothing is printed
+               --  where there is none, as each print ends in a new line.
+               --
+               if Attribute (the_Node, "ada:ahead") /= ""
+               then
+                  print_to (DOH_Pointer (Self.f_Wrappers), Attribute (the_Node, "ada:ahead"));
+               end if;
+
                Wrapper_print (the_function_Wrapper, Self.f_Wrappers);      -- Dump the function out.
+
+               if Attribute (the_Node, "ada:after") /= ""
+               then
+                  print_to (DOH_Pointer (Self.f_Wrappers), Attribute (the_Node, "ada:after"));
+               end if;
 
                if is_named_as_a_Macro
                then

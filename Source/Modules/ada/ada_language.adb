@@ -6170,16 +6170,18 @@ is
    --  of the wrapper is written for it. It is written from the declaration in the parent, so that it takes and returns
    --  what Ada inherits, and the transformer gives the package a copy of the function of the parent which imports it.
    --
-   --  - One which is private can be reached by a virtual call alone, of the function of the parent. So can one of a class
-   --    which is not public, one whose call C++ would find ambiguous, and one which is pure, as it has no definition to
-   --    name.
+   --  - One which is private or protected, or of a class which is not public, is one which no call may name. It is called
+   --    by its address, which G++ gives where an explicit instantiation names the function ('reach_it_by_its_Address',
+   --    since 2026-12-25), and by a virtual call of the function of the parent where the compiler is another.
+   --  - One whose call C++ would find ambiguous, and one which is pure, as it has no definition to name, are reached by
+   --    that virtual call alone.
    --  - One which the interface file ignores is reached so too, as the wrapper is to name nothing which is ignored: it
    --    may be so because the library does not export it. (It was named for an hour on 2026-12-20, and a program which
    --    had ignored such a function no longer linked.)
    --  - Any other is called by the name of its class, as a virtual function which is bound is.
    --
    --  A type of Ada which overrides one that is reached by the virtual call, and which calls that of its parent, calls
-   --  itself with no end. C++ refuses that call of a private function.
+   --  itself with no end. (Until 2026-12-25 it was so of each which is private.)
    --
    --  A function which no package comes to import is taken out of the wrapper again ('top').
    --
@@ -6228,8 +6230,156 @@ is
                                                  and then why_not_Callable (Self, the_Child) = "";
          its_Class    : constant Node_Pointer := (if is_Named then the_Class
                                                               else parent_Node (the_Primitive));     -- By which it is called.
+         is_Reached   :          Boolean          := False;                                          -- It is called by its address.
          Unused       :          C.int            with Unreferenced;
          Dropped      :          SwigType_Pointer with Unreferenced;
+
+
+         function is_told_by_its_Types return Boolean
+         --
+         --  Whether the wrapper can tell the function from the others of its name by what it takes, and by whether it is
+         --  constant: it has no other qualifier, takes no arguments which are not stated, and neither takes nor returns
+         --  what the interface does not show, which the wrapper could not name. The class must declare no template of
+         --  its name, among which C++ chooses nothing by a type, and the name must not end the arguments of a template
+         --  ('operator >').
+         --
+         is
+            use ada.Strings.fixed;
+            use type C.int;
+
+            the_Decl      : constant String       := Attribute (the_Primitive, "decl");
+            the_Parameter :          Node_Pointer := get_Attribute (the_Primitive, "parms");
+            a_Member      :          Node_Pointer := first_Child (the_Class);
+         begin
+            if        Index (the_Decl, "r.") = 1                             -- For an lvalue alone,
+              or else Index (the_Decl, "z.") = 1                             -- or for an rvalue.
+              or else (         Index (the_Decl, "q(")        = 1
+                       and then Index (the_Decl, "q(const).") /= 1)          -- Volatile.
+              or else Index (its_Name, "<") /= 0
+              or else Index (its_Name, ">") /= 0
+              or else names_what_is_not_Shown (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Function, "type"))))
+            then
+               return False;
+            end if;
+
+            while the_Parameter /= null
+            loop
+               declare
+                  its_Type : constant SwigType_Pointer := SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Parameter, "type")));
+               begin
+                  if        SwigType_isvarargs (its_Type) /= 0
+                    or else names_what_is_not_Shown (its_Type)
+                  then
+                     return False;
+                  end if;
+               end;
+
+               the_Parameter := next_Sibling (the_Parameter);
+            end loop;
+
+            while a_Member /= null
+            loop
+               if         Attribute (a_Member, "nodeType")        = "template"
+                 and then plain (Attribute (a_Member, "name"))    = its_Name
+               then
+                  return False;
+               end if;
+
+               a_Member := next_Sibling (a_Member);
+            end loop;
+
+            return True;
+         end is_told_by_its_Types;
+
+
+         procedure reach_it_by_its_Address
+         --
+         --  Has the function of the wrapper call the function of the class by its address, where the compiler gives it
+         --  (the fragment 'SwigAdaDirect' of 'ada.swg', which says how), in place of the virtual call which the core has
+         --  written, so that a type of Ada which overrides the function may call that of its parent.
+         --
+         --  The call is of a macro, which is defined ahead of the function of the wrapper and for it alone: as the
+         --  address, where 'SWIG_ADA_DIRECT' is defined, and else as the virtual call. The action stays one statement of
+         --  the core's form, which the function wrapper and an '%exception' rely on.
+         --
+         --  The types are those of the function of the parent, which Ada inherits and which the function of the class
+         --  takes too, less their typedefs, as the core names them in its casts.
+         --
+         is
+            use ada.Strings,
+                ada.Strings.fixed;
+            use type C.int;
+
+            the_Symbol    : constant String           := Attribute (the_Function, "sym:name");
+            the_Tag       : constant String           := "swig_ada_tag_"   & the_Symbol;
+            the_Way       : constant String           := "swig_ada_way_"   & the_Symbol;
+            the_Reach     : constant String           := "swig_ada_reach_" & the_Symbol;
+
+            the_Type      : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Function, "type"));
+            the_Result    : constant String           := +doh_Item (SwigType_str (SwigType_typedef_resolve_all (the_Type), null));
+            is_Constant   : constant Boolean          := Index (Attribute (the_Primitive, "decl"), "q(const).") = 1;
+
+            the_Owner     : constant String           := from_the_global_Scope (String'(+doh_Item (SwigType_namestr (SwigType_Pointer (get_Attribute (the_Class, "name"))))));
+            the_Member    : constant String           := the_Owner & "::" & its_Name;
+            the_Parent    : constant String           := +doh_Item (SwigType_str (SwigType_Pointer (get_Attribute (its_Class, "classtype")), null));
+
+            the_Parameter :          Node_Pointer     := next_Sibling (get_Attribute (the_Function, "parms"));     -- Which follows 'self'.
+            Number        :          Natural          := 0;
+            Types         :          unbounded_String;     -- Of the parameters, each after a comma.
+            Names         :          unbounded_String;     -- Of the parameters of the macro, likewise.
+         begin
+            while the_Parameter /= null
+            loop
+               declare
+                  its_Type : constant SwigType_Pointer := SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Parameter, "type")));
+               begin
+                  if SwigType_type (its_Type) /= T_VOID     -- Else it is '(void)'.
+                  then
+                     Number := Number + 1;
+                     append (Types, ", " & String'(+doh_Item (SwigType_str (its_Type, null))));
+                     append (Names, ", a" & Trim (Natural'Image (Number), Left));
+                  end if;
+               end;
+
+               the_Parameter := next_Sibling (the_Parameter);
+            end loop;
+
+            if not Self.only_the_Model     -- Else what is written is thrown away.
+            then
+               Swig_fragment_emit (to_Doh ("SwigAdaDirect"));
+            end if;
+
+            set_Attribute (the_Function, "wrap:action",
+                           String'(+doh_Item (Swig_cresult (the_Type,
+                                                            const_String (-"result"),
+                                                            const_String (Swig_cfunction_call (const_String (-the_Reach),
+                                                                                               ParmList_Pointer (get_Attribute (the_Function, "parms"))))))));
+
+            set_Attribute (the_Function, "ada:ahead",
+                             "#ifdef SWIG_ADA_DIRECT"                                                                                    & NL
+                           & "extern ""C++"" {"                                                                                         & NL
+                           & "typedef swig_ada_plain_function < " & the_Result & ", const void *" & to_String (Types) & " >::pointer " & the_Way & ";" & NL
+                           & "struct " & the_Tag & " { friend " & the_Way & " swig_ada_address (" & the_Tag & "); };"                     & NL
+                           & "#pragma GCC diagnostic push"                                                                               & NL
+                           & "#pragma GCC diagnostic ignored ""-Wpmf-conversions"""                                                      & NL
+                           & "#pragma GCC diagnostic ignored ""-Wpedantic"""                                                             & NL
+                           & "template struct swig_ada_name < " & the_Tag & ", " & the_Way & ","                                         & NL
+                           & "                                decltype (swig_ada_taking < " & the_Owner
+                           &                                  to_String (Types) & " >::" & (if is_Constant then "constant" else "plain")
+                           &                                  " (& " & the_Member & ")),"                                                & NL
+                           & "                                & " & the_Member & " >;"                                                   & NL
+                           & "#pragma GCC diagnostic pop"                                                                                & NL
+                           & "}"                                                                                                         & NL
+                           & "#define " & the_Reach & " swig_ada_address (" & the_Tag & " ())"                                           & NL
+                           & "#else"                                                                                                     & NL
+                           & "#define " & the_Reach & "(self" & to_String (Names) & ") "
+                           &    (if is_Constant then "((const " & the_Parent & " *) (self))" else "(self)")
+                           &    "->" & its_Name & " (" & (if Names = "" then "" else Slice (Names, 3, Length (Names))) & ")"            & NL
+                           & "#endif");
+
+            set_Attribute (the_Function, "ada:after",   "#undef " & the_Reach);
+         end reach_it_by_its_Address;
+
 
          procedure forget (the_Name : in String)
          is
@@ -6279,13 +6429,28 @@ is
          set_Attribute (the_Function, "sym:name",   Attribute (the_Class, "sym:name") & "_" & Attribute (the_Primitive, "sym:name")
                                                   & "__SWIG_hidden_" & ada.Strings.fixed.Trim (Natural'Image (Count), ada.Strings.Left));
 
+         --  One which no call may name, for its access alone, is called by its address.
+         --
+         if         not is_Named
+           and then Attribute (the_Child, "feature:ignore")  = ""
+           and then Attribute (the_Child, "value")          /= "0"
+           and then (        not is_Shown
+                     or else Attribute (the_Child, "access") /= "public")
+           and then is_told_by_its_Types
+           and then why_not_Callable (Self, the_Child) = ""
+         then
+            reach_it_by_its_Address;
+            is_Reached := True;
+         end if;
+
          Self.current_linkage_Symbol := null_unbounded_String;
          Unused                      := Self.functionWrapper (the_Function);
 
          if Self.current_linkage_Symbol /= ""     -- Else no function was written.
          then
             Self.current_c_Class.nameSpace.add_hidden_Override ((overridden_Symbol => +Attribute (the_Primitive, "ada:primitive"),
-                                                                 link_Symbol       => Self.current_linkage_Symbol));
+                                                                 link_Symbol       => Self.current_linkage_Symbol,
+                                                                 reaches_its_Class => is_Named or else is_Reached));
          end if;
       end override;
 

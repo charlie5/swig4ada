@@ -1217,6 +1217,71 @@ static T *swig_ada_new_asked (A&&... a)
 %}
 
 /* -----------------------------------------------------------------------------
+ * How the function of a class is called with no dispatching, where the wrapper cannot name it: one which the class
+ * declares private or protected, or which is of a class that is not public (a fragment, as above). Such a function
+ * overrides one which Ada inherits by its name, and a type of Ada which overrides it in turn may call that of its parent:
+ * a virtual call would find the function of Ada again, with no end. C++ lets a call name no function which is not
+ * accessible, but an explicit instantiation may name any ('& ::Shaded::glow'), and G++ gives the address of a function
+ * which is so named ('-Wpmf-conversions', which is why the instantiation stands between pragmas), from which it is called.
+ *
+ * - 'swig_ada_name' is what is instantiated, for a tag which the wrapper declares for the function. It defines the friend
+ *   of that tag, 'swig_ada_address', which gives the address as a function which takes the object first, and then what
+ *   the function of the parent takes ('Wanted', which the wrapper states by the types of that function).
+ * - The function of the class may return a pointer or a reference to a class which is derived from the one that the
+ *   function of the parent returns. The compiler says what it returns ('its_Result'), and where that is another type,
+ *   the address is that of 'call', which calls the function and converts its result as C++ does.
+ * - 'swig_ada_taking' tells one of several functions of a name from the others, by what it takes and by whether it is
+ *   constant: what it returns is left to the compiler.
+ *
+ * Where the compiler is not G++ (another may define '__GNUC__', and does not give the address), or the standard is earlier
+ * than C++11, 'SWIG_ADA_DIRECT' is not defined, and the wrapper makes the virtual call, as it did until 2026-12-25.
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaDirect", "header") %{
+#if defined (__cplusplus) && __cplusplus >= 201103L && defined (__GNUC__) && !defined (__clang__) && !defined (__INTEL_COMPILER) && !defined (__NVCOMPILER)
+#define SWIG_ADA_DIRECT
+
+template <class Member>       struct swig_ada_class_of;
+template <class T, class C>   struct swig_ada_class_of <T C::*> { typedef C type; };
+
+template <class R, class... A> struct swig_ada_plain_function { typedef R (*pointer) (A...); };
+
+template <class C, class... A> struct swig_ada_taking
+{
+  template <class R> static R (C::*plain    (R (C::*) (A...)))       (A...);
+  template <class R> static R (C::*constant (R (C::*) (A...) const)) (A...) const;
+};
+
+template <class Tag, class Wanted, class Member, Member the_Member> struct swig_ada_name;
+
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnon-template-friend"
+template <class Tag, class R, class... A, class Member, Member the_Member>
+struct swig_ada_name <Tag, R (*) (const void *, A...), Member, the_Member>
+{
+  template <class T> static T && value ();
+
+  typedef R (*Wanted) (const void *, A...);
+  typedef typename swig_ada_class_of <Member>::type                            its_Class;
+  typedef decltype ((value <its_Class &> ().*the_Member) (value <A> ()...))    its_Result;
+  typedef its_Result (*its_Function) (const void *, A...);
+
+  static R call (const void * self, A... a)
+  {
+    return ((its_Function) the_Member) (self, static_cast <A &&> (a)...);
+  }
+
+  template <class Function>
+  static Wanted chosen (Function, Wanted converting) { return converting; }
+  static Wanted chosen (Wanted itself, Wanted)       { return itself; }
+
+  friend Wanted swig_ada_address (Tag) { return chosen ((its_Function) the_Member, &call); }
+};
+#pragma GCC diagnostic pop
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
  * The local of a wrapper which is of a type that an alias within a scope gives, where the alias is a reference, an array
  * or a constant of a type which the interface does not show ('namespace a { using R = inner::J &; }'): the core cannot
  * name that type from outside the scope ('a::inner::J' or '::inner::J'), and names the local through the alias, by these

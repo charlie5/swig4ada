@@ -3071,6 +3071,24 @@ is
                                     then
                                        the_ada_Record.declaration_Package.add (the_Override);
                                     end if;
+
+                                 --  The definition of a pure function is declared already, by the handler or above, and
+                                 --  imports what the pure function is given in the wrapper, which makes the virtual call.
+                                 --  Where the wrapper reaches the definition itself (a private one, by its address), that
+                                 --  is imported in its place, so that a type of Ada which overrides the function may
+                                 --  call that of its parent (2026-12-25).
+                                 --
+                                 elsif      Held /= null
+                                   and then Each.reaches_its_Class
+                                 then
+                                    for Declared of the_ada_Record.declaration_Package.Subprograms
+                                    loop
+                                       if         Declared.is_Overriding
+                                         and then Declared.link_Symbol = Each.overridden_Symbol
+                                       then
+                                          Declared.link_Symbol := Each.link_Symbol;
+                                       end if;
+                                    end loop;
                                  end if;
                               end;
                            end loop;

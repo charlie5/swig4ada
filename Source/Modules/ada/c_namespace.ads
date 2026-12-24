@@ -105,6 +105,7 @@ is
       record
          overridden_Symbol : unbounded_String;     -- The function of the wrapper of the function which is overridden, a primitive of a parent.
          link_Symbol       : unbounded_String;     -- The function of the wrapper which calls the one which overrides it.
+         reaches_its_Class : Boolean := False;     -- That function calls the function of the class itself, by its name or by its address, and not by a virtual call.
       end record;
 
    package hidden_override_Vectors is new ada.Containers.Vectors (Positive, hidden_Override);
