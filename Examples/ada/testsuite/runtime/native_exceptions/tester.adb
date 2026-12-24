@@ -40,10 +40,12 @@ with
      ada_Functions,
      Overriders,
      swig.Exceptions,
+     swig.cpp_Exceptions,
      swig.Pointers,
      interfaces.C.Strings,
      ada.Exceptions,
      ada.Strings.fixed,
+     ada.Strings.unbounded,
 
      Checks;
 
@@ -52,7 +54,8 @@ procedure Tester
 --
 --  A C++ exception reaches Ada, where the binding is generated with '-cpp-exceptions': a class which is thrown has
 --  an exception of Ada, and the handler of it is given the object. Ada throws an object of such a class too, which
---  C++ catches, or a handler of Ada.
+--  C++ catches, or a handler of Ada. Any handler, that of 'others' among them, learns the name of what was thrown
+--  and what it says of itself.
 --
 is
    use native_exceptions,
@@ -953,6 +956,216 @@ begin
 
       check (Caught,                               "where the compiler alone knows that it cannot be copied, an error which says so is thrown in its place");
    end what_Ada_cannot_throw;
+
+
+   what_any_handler_learns :
+   declare
+      use swig.cpp_Exceptions,
+          ada.Exceptions;
+
+      procedure learn (Which : in int;   the_Name, the_Message : in String;   Label : in String)
+      --
+      --  Has C++ throw, and checks what a handler of 'others' is told of it.
+      --
+      is
+         use ada.Strings.unbounded;
+
+         Told : unbounded_String;     -- What it was told, where that is something else.
+      begin
+         begin
+            throw_for_any_handler (Which);
+            Told := to_unbounded_String (": nothing was thrown");
+         exception
+            when the_Occurrence : others =>
+               if        thrown_Name    (the_Occurrence) /= the_Name
+                 or else thrown_Message (the_Occurrence) /= the_Message
+               then
+                  Told := to_unbounded_String (  ": it was told '" & thrown_Name    (the_Occurrence)
+                                               & "' and '"         & thrown_Message (the_Occurrence) & "'");
+               end if;
+         end;
+
+         check (Told = "", Label & to_String (Told));
+      end learn;
+
+      Saved : Exception_Occurrence;
+      Asked : Boolean;
+   begin
+      learn ( 1,   "std::out_of_range",   "beyond the end",
+              "a handler of 'others' learns the name of the class which was thrown, and what it says");
+      learn ( 2,   "survey::Mute",   "",
+              "a class which is no 'std::exception' has its name, and says nothing");
+      learn ( 3,   "survey::inner::Crate<long>",   "",
+              "an instance of a template is named with its arguments and its namespaces");
+      learn ( 4,   "survey::Second_base",   "its second base says this",
+              "a class whose second base is a 'std::exception' says what that base holds");
+      learn ( 5,   "survey::Shared_base",   "a virtual base says this",
+              "and so does one of which it is a virtual base");
+      learn ( 6,   "survey::Concealed",   "",
+              "a class whose base is not public says nothing, as C++ would not catch it as a 'std::exception'");
+      learn ( 7,   "survey::Twice",   "",
+              "nor does one which is a 'std::exception' by two paths");
+      learn ( 8,   "survey::Wordless",   "",
+              "a 'what' which gives no text gives an empty message");
+      learn ( 9,   "double",   "",
+              "a number which is thrown has the name of its type");
+      learn (10,   "char const*",   "",
+              "and so has a pointer");
+      learn (11,   "(anonymous namespace)::Unnamed_scope",   "",
+              "a class of a namespace with no name is named as C++ writes it");
+      learn (12,   "std::range_error",   "kept and thrown again",
+              "an exception which C++ kept and threw again is known as the first was");
+
+      Caught := False;
+
+      begin
+         throw_for_any_handler (13);
+      exception
+         when the_Occurrence : others =>
+            Caught :=          thrown_Message (the_Occurrence) = "the outer one"
+                      and then thrown_Name    (the_Occurrence) /= "";
+      end;
+
+      check (Caught,                               "an exception which holds another says what the outer one does");
+
+      Caught := False;
+
+      begin
+         throw_token_error (3, 9);
+      exception
+         when the_Occurrence : others =>
+            Caught :=          thrown_Name    (the_Occurrence) = "parsing::detail::token_error"
+                      and then thrown_Message (the_Occurrence) = "a token is not known";
+      end;
+
+      check (Caught,                               "a class which has an exception of Ada is known to 'others' too");
+      check (guards_alive = 0,                     "and the objects of the functions which threw are destructed");
+
+
+      --  A handler which names a class.
+      --
+      Caught := False;
+
+      begin
+         throw_refusal (Why);
+      exception
+         when the_Occurrence : Failure.Thrown =>
+            Caught :=          thrown_Name    (the_Occurrence) = "Refusal"
+                      and then thrown_Message (the_Occurrence) = "the disk is full";
+
+            check (Exception_Identity (the_Occurrence) = Failure.Thrown'Identity,
+                                                   "an occurrence which was asked of is still of the exception of its handler");
+            check (Failure.thrown_Object (the_Occurrence).level = 3,
+                                                   "and still gives its object");
+      end;
+
+      check (Caught,                               "the handler of a base learns the name of the derived class which was thrown");
+
+      Caught := False;
+
+      begin
+         throw_for_any_handler (4);
+      exception
+         when the_Occurrence : Located.Thrown =>
+            Caught :=          thrown_Name    (the_Occurrence) = "survey::Second_base"
+                      and then thrown_Message (the_Occurrence) = "its second base says this"
+                      and then Located.thrown_Object (the_Occurrence).where = 5;
+      end;
+
+      check (Caught,                               "the handler of a class which is no 'std::exception' learns what another base of the object says");
+
+
+      --  What Ada throws.
+      --
+      Caught := False;
+
+      declare
+         the_Failure : aliased Failure.Item := Failure.construct (Why, 12);
+         the_Guard   :         Failure.Guards.Guard (the_Failure'Access) with Unreferenced;
+      begin
+         Failure.throw (the_Failure);
+      exception
+         when the_Occurrence : others =>
+            Caught :=          thrown_Name    (the_Occurrence) = "Failure"
+                      and then thrown_Message (the_Occurrence) = "the disk is full";
+      end;
+
+      check (Caught,                               "an object which Ada throws is known to 'others' as one which C++ throws is");
+
+      Caught := False;
+
+      declare
+         the_Tally : aliased Tally.Item := Tally.construct (7);
+         the_Guard :         Tally.Guards.Guard (the_Tally'Access) with Unreferenced;
+      begin
+         begin
+            Tally.throw (the_Tally);
+         exception
+            when the_Occurrence : others =>
+               Caught :=          thrown_Name    (the_Occurrence) = "Tally"
+                         and then thrown_Message (the_Occurrence) = ""
+                         and then thrown_Message (the_Occurrence) = ""
+                         and then tallies_alive = 2;
+         end;
+
+         check (Caught,                            "what is thrown is there while its handler asks of it, more than once");
+         check (tallies_alive = 1,                 "and is destructed once, when that handler is left");
+      end;
+
+
+      --  An occurrence which goes on.
+      --
+      Caught := False;
+      Asked  := False;
+
+      begin
+         begin
+            throw_failure (Why, 31);
+         exception
+            when the_Occurrence : others =>
+               Asked := thrown_Message (the_Occurrence) = "the disk is full";
+               raise;
+         end;
+      exception
+         when the_Occurrence : Failure.Thrown =>
+            Caught := Asked and then Failure.thrown_Object (the_Occurrence).code = 31;
+      end;
+
+      check (Caught,                               "an exception which was asked of and raised again reaches the next handler, with its object");
+
+      check (caught_by_cpp (ada_Functions.asks_and_passes_on'Access, 41) = 41,
+                                                   "and one which a function of Ada asked of and raised again is caught by C++");
+      check (ada_Functions.Learnt,                 "which that function had learnt the name and the message of");
+      check (guards_alive = 0,                     "and the objects on the way are destructed");
+
+
+      --  What is no exception of C++.
+      --
+      Caught := False;
+
+      begin
+         raise ada_Functions.Refused with "of Ada";
+      exception
+         when the_Occurrence : others =>
+            Caught :=          thrown_Name    (the_Occurrence) = ""
+                      and then thrown_Message (the_Occurrence) = ""
+                      and then Exception_Message (the_Occurrence) = "of Ada";
+      end;
+
+      check (Caught,                               "an exception of Ada has neither, and is as it was");
+
+      begin
+         throw_failure (Why, 2);
+      exception
+         when the_Occurrence : others =>
+            Save_Occurrence (Saved, the_Occurrence);
+      end;
+
+      check (thrown_Name (Saved) = "" and thrown_Message (Saved) = "",
+                                                   "nor has an occurrence which was saved, as what was thrown is not kept with it");
+      check (thrown_Name (Null_Occurrence) = "" and thrown_Message (Null_Occurrence) = "",
+                                                   "nor the null occurrence");
+   end what_any_handler_learns;
 
 
    free (Why);

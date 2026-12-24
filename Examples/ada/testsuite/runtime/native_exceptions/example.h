@@ -375,3 +375,82 @@ inline int weigh_through (Weigher* the_Weigher, int code, int detail)
 
   return the_Weigher->weigh (the_Status);
 }
+
+/* What any handler learns of an exception of C++, that of 'others' among them: the name of the type of what was
+   thrown, and what it says of itself where it is a 'std::exception'. The classes are shown to the compiler alone,
+   as nothing of them is bound. */
+
+#ifndef SWIG
+#include <exception>
+
+namespace survey {
+
+  namespace inner {
+    template <typename T> struct Crate { T held; };
+  }
+
+  struct Mute { int number; };                              /* No 'std::exception'. */
+
+  struct Second_base : Located, std::logic_error            /* 'std::exception' is not its first base. */
+  {
+    Second_base () : Located (5), std::logic_error ("its second base says this") {}
+  };
+
+  struct Shared_base : Mute, virtual std::exception         /* It is a virtual base. */
+  {
+    const char* what () const throw () { return "a virtual base says this"; }
+  };
+
+  struct Concealed : private std::runtime_error             /* Not public: C++ does not catch it as one. */
+  {
+    Concealed () : std::runtime_error ("not to be seen") {}
+  };
+
+  struct Twice_a : std::runtime_error { Twice_a () : std::runtime_error ("a") {} };
+  struct Twice_b : std::runtime_error { Twice_b () : std::runtime_error ("b") {} };
+  struct Twice   : Twice_a, Twice_b {};                     /* By two paths: nor is this caught as one. */
+
+  struct Wordless : std::exception                          /* Its 'what' gives no text. */
+  {
+    const char* what () const throw () { return 0; }
+  };
+}
+
+namespace {
+  struct Unnamed_scope { int number; };                     /* Of a namespace with no name. */
+}
+#endif
+
+inline void throw_for_any_handler (int which)
+{
+  Guard the_Guard;
+
+  switch (which)
+  {
+    case  1:   throw std::out_of_range ("beyond the end");
+    case  2:   throw survey::Mute ();
+    case  3:   throw survey::inner::Crate <long> ();
+    case  4:   throw survey::Second_base ();
+    case  5:   throw survey::Shared_base ();
+    case  6:   throw survey::Concealed ();
+    case  7:   throw survey::Twice ();
+    case  8:   throw survey::Wordless ();
+    case  9:   throw 7.5;
+    case 10:   throw "plain text";
+    case 11:   throw Unnamed_scope ();
+
+    case 12:                                                /* One which was kept, and is thrown again. */
+    {
+      std::exception_ptr the_Kept;
+
+      try                 { throw std::range_error ("kept and thrown again"); }
+      catch (...)         { the_Kept = std::current_exception (); }
+
+      std::rethrow_exception (the_Kept);
+    }
+
+    case 13:                                                /* One which holds another. */
+      try                 { throw std::runtime_error ("the inner one"); }
+      catch (...)         { std::throw_with_nested (std::logic_error ("the outer one")); }
+  }
+}

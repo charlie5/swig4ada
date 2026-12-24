@@ -1,6 +1,7 @@
 with
      native_exceptions.Binding,
      native_exceptions.Failure.Guards,
+     swig.cpp_Exceptions,
      interfaces.C.Strings;
 
 package body ada_Functions
@@ -47,5 +48,21 @@ is
    begin
       Failure.throw (the_Failure);
    end throws_by_Ada;
+
+
+
+   procedure asks_and_passes_on (the_Value : in int)
+   is
+      use swig.cpp_Exceptions;
+
+      the_Watch : Watch with Unreferenced;
+   begin
+      native_exceptions.Binding.throw_failure (Strings.to_chars_ptr (Why'Access), the_Value);
+   exception
+      when the_Occurrence : others =>
+         Learnt :=          thrown_Name    (the_Occurrence) = "Failure"
+                   and then thrown_Message (the_Occurrence) = "thrown for Ada";
+         raise;
+   end asks_and_passes_on;
 
 end ada_Functions;
