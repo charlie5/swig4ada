@@ -476,6 +476,7 @@ private
          all_layout_Checks : Boolean := True;                       -- Check the layout of every class in the wrapper file (unless '-no-check-layout').
          passes_cpp_Exceptions : Boolean := False;                  -- A C++ exception leaves the wrapper, for Ada to handle ('-cpp-exceptions').
          is_of_Cpp_20      : Boolean := False;                      -- The interface is of C++20 or later ('-std=c++20'), as its wrapper is then compiled.
+         is_before_Cpp_17  : Boolean := False;                      -- The interface is said to be of a standard before C++17 ('-std=c++11'), likewise.
 
          Package_namespace : ada_Package.view;                      -- The package which holds the packages of each module ('-namespace'), if any.
 

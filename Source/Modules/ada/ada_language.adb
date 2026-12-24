@@ -673,13 +673,19 @@ is
                c_Expressions.utf_8_is_Unsigned := True;
                the_Standard                    := 5;
 
+            elsif the_Command in "-std=c++98" | "-std=c++03"
+            then
+               Self.is_before_Cpp_17 := True;
+
             elsif the_Command in "-std=c++11" | "-std=c95"
             then
-               the_Standard := 1;
+               the_Standard          := 1;
+               Self.is_before_Cpp_17 := the_Command = "-std=c++11";
 
             elsif the_Command in "-std=c++14" | "-std=c99"
             then
-               the_Standard := 2;
+               the_Standard          := 2;
+               Self.is_before_Cpp_17 := the_Command = "-std=c++14";
 
             elsif the_Command in "-std=c++17" | "-std=c11"
             then
@@ -11260,6 +11266,81 @@ is
 
 
 
+   function what_cannot_be_returned (Self : access Item;   the_Function : in Node_Pointer) return String
+   --
+   --  Why the wrapper cannot hand on what a function returns: it returns, by value, an object of a class which can be
+   --  neither copied nor moved, and the interface is said to be of a standard before C++17 ('-std=c++11', '-std=c++14'),
+   --  as its wrapper is then compiled. "" for any other function.
+   --
+   --  C++17 has such a result made where it is wanted, which is how the wrapper has it built in the object of the caller
+   --  ('SWIG_ADA_BUILD'). Before it a function may return one ('return {3};'), and a caller may name what is returned,
+   --  but nothing can put it in another place. The function is then left out, with a warning which gives this reason,
+   --  and a virtual one keeps its place. (Until 2026-12-25 it was bound, and its wrapper did not compile.)
+   --
+   --  It is so of a class of which the tool sees it, as of a parameter ('what_cannot_be_given'); of any other the compiler
+   --  alone knows, and says so when the wrapper is compiled. Nothing is noted on the class (see 'may_be_Copied').
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+      use type DOH_Pointer;
+   begin
+      if        not Self.in_cpp_Mode
+        or else not Self.is_before_Cpp_17
+        or else Attribute (the_Function, "nodeType") /= "cdecl"     -- A constructor returns nothing.
+        or else get_Attribute (the_Function, "type") = null
+      then
+         return "";
+      end if;
+
+      declare
+         --  What the function returns is its type and what its declarator has beside the parameters ('f().p.'): the core
+         --  puts the two together for the time in which a declaration is handed on, and the node has them apart else.
+         --
+         the_Type : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (DOH_Pointer (get_Attribute (the_Function, "type"))));
+         Dropped  :          SwigType_Pointer with Unreferenced;
+      begin
+         if get_Attribute (the_Function, "decl") /= null
+         then
+            SwigType_push (the_Type, String_Pointer (get_Attribute (the_Function, "decl")));
+         end if;
+
+         if SwigType_isfunction (the_Type) = 0
+         then
+            return "";     -- A variable.
+         end if;
+
+         Dropped := SwigType_pop_function (the_Type);
+
+         declare
+            Plain : constant SwigType_Pointer := SwigType_strip_qualifiers (the_Type);
+         begin
+            if        Plain = null
+              or else SwigType_issimple (Plain) = 0     -- A pointer, a reference or an array is not returned by value.
+            then
+               return "";
+            end if;
+
+            declare
+               the_Class : constant Node_Pointer := class_Node_of (Plain);
+            begin
+               if         the_Class /= null
+                 and then Attribute (the_Class, "nodeType") = "class"
+                 and then (if Attribute (the_Class, "ada:passed") /= "" then Attribute (the_Class, "ada:passed")
+                                                                        else Passing_as_seen (Self, the_Class, Plain)) = "never"
+               then
+                  return   "it returns an object of class '" & Attribute (the_Class, "name")
+                         & "', which can be neither copied nor moved, so that no wrapper can hand it on before C++17";
+               end if;
+            end;
+         end;
+      end;
+
+      return "";
+   end what_cannot_be_returned;
+
+
+
    function why_not_Callable (Self : access Item;   the_Function : in Node_Pointer) return String
    --
    --  Why the wrapper cannot call a function, which is then left out, with a warning that gives this reason; "" where it
@@ -11267,8 +11348,10 @@ is
    --
    is
       Reason : constant String := what_cannot_be_given (Self, the_Function);
+      Result : constant String := (if Reason = "" then what_cannot_be_returned (Self, the_Function) else "");
    begin
       return (if    Reason /= ""                              then Reason
+              elsif Result /= ""                              then Result
               elsif is_called_as_Another (Self, the_Function) then "C++ cannot tell a call of it from one of another of its name"
               elsif ada.Strings.fixed.Index (Attribute (the_Function, "storage"), "consteval") /= 0
                                                               then "it is 'consteval', so the compiler alone can call it"

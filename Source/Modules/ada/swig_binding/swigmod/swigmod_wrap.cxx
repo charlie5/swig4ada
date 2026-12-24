@@ -5853,9 +5853,9 @@ extern void ada_new_Dispatcher_Dispatcher (Dispatcher * self)
 }
 
 
-extern Language    ada_new_Language_Language()
+extern void ada_new_Language_Language (Language * swig_ada_self)
 {
-  return Language();
+  ::new (swig_ada_self) Language ();
 }
 
 

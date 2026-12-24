@@ -398,6 +398,38 @@ begin
                                    & Comma & (if a_Tag = "" then "" else "(" & a_Tag & ") 0") & ");"                       & NL
                                    & "}"                                                                                   & NL);
             end;
+
+         elsif         extend_Function = ""
+               and then is_a_cpp_constructed_Class (Self, Self.getCurrentClass)
+         then
+            --  The function has the profile of a constructor of C++, as that of an abstract class has: it is given the
+            --  place of its object, ahead of what the constructor takes, and makes the object there. Ada calls it so
+            --  (the pragma 'CPP_Constructor').
+            --
+            --  Until 2026-12-25 it returned the object ('return Logger (l);'), which this machine gives its place in the
+            --  same way. Nothing copies what is so returned, but before C++17 its class must have a copy or a move
+            --  constructor which could: the wrapper of a class which has neither (Qt 5's 'QMessageLogger', by its
+            --  'Q_DISABLE_COPY') did not compile under '-std=c++11'. And a machine which gives a result its place
+            --  otherwise than it gives a constructor its object is served by this form alone.
+            --
+            --  The place is named as no parameter of the interface is. A class whose name is hidden is written with its
+            --  keyword, which is given a name here, as it is where an object is returned.
+            --
+            declare
+               the_Class  : constant String  := to_String (Self.current_lStr);
+               is_Hidden  : constant Boolean := is_a_hidden_Tag (Self, +DOH_Pointer (get_Attribute (Self.getCurrentClass, "name")));
+               the_Place  : constant String  := "swig_ada_self";
+            begin
+               construct_Call := +(  "extern void " & to_String (constructor_Symbol) & " (" & the_Class & " * " & the_Place
+                                   & (if the_Parameters = "" then "" else ",   " & to_String (the_Parameters)) & ")"       & NL
+                                   & "{"                                                                                   & NL
+                                   & to_String (ignored_Code)
+                                   & (if is_Hidden then "  typedef " & the_Class & " swig_ada_class;"                      & NL
+                                                   else "")
+                                   & "  ::new (" & the_Place & ") " & (if is_Hidden then "swig_ada_class" else the_Class)
+                                   & " (" & to_String (construct_call_Args) & ");"                                         & NL
+                                   & "}"                                                                                   & NL);
+            end;
          else
             append (construct_Call,  ")" & NL & "{" & NL);
             append (construct_Call,  ignored_Code);

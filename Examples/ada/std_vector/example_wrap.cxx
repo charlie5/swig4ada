@@ -613,15 +613,15 @@ DllExport void SWIGSTDCALL Ada_int_vector_set (
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern std::vector< int >    ada_new_int_vector_int_vector__SWIG_0()
+extern void ada_new_int_vector_int_vector__SWIG_0 (std::vector< int > * swig_ada_self)
 {
-  return std::vector< int >();
+  ::new (swig_ada_self) std::vector< int > ();
 }
 
 
-extern std::vector< int >    ada_new_int_vector_int_vector__SWIG_1(std::vector< int > *   other)
+extern void ada_new_int_vector_int_vector__SWIG_1 (std::vector< int > * swig_ada_self,   std::vector< int > *   other)
 {
-  return std::vector< int >((std::vector< int > const &)*other);
+  ::new (swig_ada_self) std::vector< int > ((std::vector< int > const &)*other);
 }
 
 

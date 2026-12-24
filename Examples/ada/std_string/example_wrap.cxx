@@ -534,9 +534,9 @@ DllExport void SWIGSTDCALL Ada_delete_aaa (
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern aaa    ada_new_aaa_aaa()
+extern void ada_new_aaa_aaa (aaa * swig_ada_self)
 {
-  return aaa();
+  ::new (swig_ada_self) aaa ();
 }
 
 

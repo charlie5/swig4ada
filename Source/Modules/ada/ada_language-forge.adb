@@ -29,6 +29,7 @@ is
                                    all_layout_Checks     => True,
                                    passes_cpp_Exceptions => False,
                                    is_of_Cpp_20          => False,
+                                   is_before_Cpp_17      => False,
                                    Package_namespace     => null,
                                    wrapper_Symbols       => <>,
                                    overload_Names        => <>,
