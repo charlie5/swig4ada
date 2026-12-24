@@ -560,6 +560,15 @@ is
 
 
 
+   procedure note_the_added_Literal (Self : access Item;   Name : in String)
+   is
+   begin
+      note_the_Names (Self);
+      Self.the_Names.Literals.include (to_Lower (Name));
+   end note_the_added_Literal;
+
+
+
    function declares_a_Variable (Self : access Item;   Name : in String) return Boolean
    is
    begin

@@ -154,6 +154,11 @@ is
    --  which the package has: the time of a header with some thousands of
    --  classes or literals was as the square of their number.)
 
+   procedure note_the_added_Literal     (Self : access Item;   Name          : in String);
+   --
+   --  Notes a literal which is added to an enumeration of the package once the enumeration is in it: the one which the
+   --  transformer gives an enumeration that C++ gives none, once the names of the module are known.
+
    function type_name_needs_Standard_prefix (Self : access Item'class;   Name     : in String;
                                                                          the_Type : in ada_Type.view) return Boolean;
 

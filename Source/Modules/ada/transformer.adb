@@ -316,6 +316,10 @@ is
                                                                       equivalent_Keys => "=");
       the_names_told_Apart : name_Maps.Map;     -- The Ada name of each function which is renamed below, by its package and its own name.
 
+      literal_less_Enumerations : ada_Type.elementary.scalar.discrete.enumeration.Vector;
+      --
+      --  Each enumeration which C++ gives no literal, and Ada must give one ('give_each_literal_less_Enumeration_its_Literal').
+
 
       procedure tell_apart_by_more_than_Case (the_subProgram : in ada_subProgram.view;   in_Package : access ada_Package.item'Class)
       --
@@ -1869,6 +1873,11 @@ is
                               end loop;
                            end;
 
+                           if new_ada_Enumeration.Literals.is_Empty
+                           then
+                              literal_less_Enumerations.append (new_ada_Enumeration);
+                           end if;
+
                            new_ada_Enumeration.declaration_Package.add    (new_ada_Enumeration            .all'Access);
                            c_type_Map_of_ada_type                 .insert (the_c_Type, new_ada_Enumeration.all'Access);
                         end;
@@ -3172,6 +3181,49 @@ is
             next (Cursor);
          end loop;
       end add_ada_subProgram_for_each_c_Function;
+
+
+      --  An enumeration which C++ gives no literal ('enum class align_val_t : std::size_t;', which declares the type alone) is
+      --  given one, as Ada has no enumeration type without: 'nil', of the value 0. It is given here, once every package, type,
+      --  variable and function of the module is made, so that no name of the interface gives way to one which the tool invents:
+      --  where the package of the enumeration has a type, a package within it, a variable, a constant or a function of that
+      --  name, or the name would hide a package by which the spec names what it uses, the literal is prefixed ('the_nil'), and
+      --  numbered where that is taken too. (Until 2026-12-24 the source generator wrote it, and no rule of names saw it: boost
+      --  fusion's 'typedef nil_ nil;' was made a package 'nil' beside the literal of 'std::align_val_t', which boost container
+      --  declares where '__cpp_aligned_new' is defined, and the spec of the package did not compile.)
+      --
+      give_each_literal_less_Enumeration_its_Literal :
+      for the_Enumeration of literal_less_Enumerations
+      loop
+         declare
+            the_Package : constant ada_Package.view := ada_Package.view (the_Enumeration.declaration_Package);
+
+            function is_Taken (Name : in unbounded_String) return Boolean
+            is (        the_Package.declares_a_Type      (to_String (Name))
+                or else has_a_child_Package              (the_Package, Name)
+                or else the_Package.declares_a_Variable  (to_String (Name))
+                or else the_Package.declares_a_Literal   (to_String (Name), as_a_Constant => True)
+                or else not the_Package.Subprograms_named (to_String (Name)).is_Empty
+                or else the_Package.hides_a_Package      (to_String (Name)));
+
+            the_Name : unbounded_String := +"nil";
+            Count    : Positive         := 1;
+         begin
+            if is_Taken (the_Name)
+            then
+               the_Name := +"the_nil";
+
+               while is_Taken (the_Name)
+               loop
+                  Count    := Count + 1;
+                  the_Name := +("the_nil_" & ada.Strings.fixed.Trim (Count'Image, ada.Strings.Left));
+               end loop;
+            end if;
+
+            the_Enumeration.add_Literal          (the_Name,   Value => gmp.discrete.to_Integer (0));
+            the_Package    .note_the_added_Literal (to_String (the_Name));
+         end;
+      end loop give_each_literal_less_Enumeration_its_Literal;
 
    end transform;
 

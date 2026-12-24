@@ -1533,26 +1533,23 @@ is
 
       Sorter.sort (the_Literals);
 
+      --  An enumeration which C++ gives no literal has one of the model (see the transformer).
+      --
       append (the_Source,  "   type " & Self.Name & " is (");
 
-      if is_Empty (Self.Literals)
-      then
-         append (the_Source,  " nil");
-      else
-         for Each in 1 .. Natural (Length (Self.Literals))
-         loop
-            if not (         Each > 1
-                    and then Element (the_Literals,  Each).Value = Element (the_Literals,  Each - 1).Value)   -- skip any with duplicate values.
+      for Each in 1 .. Natural (Length (the_Literals))
+      loop
+         if not (         Each > 1
+                 and then Element (the_Literals,  Each).Value = Element (the_Literals,  Each - 1).Value)   -- skip any with duplicate values.
+         then
+            if Each > 1
             then
-               if Each > 1
-               then
-                  append (the_Source,  "," & NL);
-               end if;
-
-               append (the_Source,  "   " & element (the_Literals,  each).Name);
+               append (the_Source,  "," & NL);
             end if;
-         end loop;
-      end if;
+
+            append (the_Source,  "   " & element (the_Literals,  each).Name);
+         end if;
+      end loop;
 
       append (the_Source,  ");");
 
@@ -1563,24 +1560,19 @@ is
       --
       append (the_Source,  NL & NL & "   for " & Self.Name & " use (");
 
-      if is_Empty (the_Literals)
-      then
-         append (the_Source,  " nil => 0");
-      else
-         for Each in 1 .. Natural (Length (the_Literals))
-         loop
-            if not (         Each > 1
-                    and then Element (the_Literals,  Each).Value = Element (the_Literals,  Each - 1).Value)   -- skip any with duplicate values.
+      for Each in 1 .. Natural (Length (the_Literals))
+      loop
+         if not (         Each > 1
+                 and then Element (the_Literals,  Each).Value = Element (the_Literals,  Each - 1).Value)   -- skip any with duplicate values.
+         then
+            if Each > 1
             then
-               if Each > 1
-               then
-                  append (the_Source,  "," & NL);
-               end if;
-
-               append (the_Source,  "   " & element (the_Literals, each).Name  &  " => "  &  Image (element (the_Literals, each).Value));
+               append (the_Source,  "," & NL);
             end if;
-         end loop;
-      end if;
+
+            append (the_Source,  "   " & element (the_Literals, each).Name  &  " => "  &  Image (element (the_Literals, each).Value));
+         end if;
+      end loop;
 
       append (the_Source,   ");");
       append (the_Source,   NL & NL & "   pragma Convention (C, " & Self.Name &  ");" & NL);
