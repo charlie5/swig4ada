@@ -2637,8 +2637,13 @@ pointer points to (<tt>decltype (*first)</tt>) is worked out too, and so is that
 A variable which is <tt>auto</tt> has the type of its value, with one value in braces
 (<tt>auto size {5};</tt>) or a call (<tt>auto half = ratio (2);</tt>).
 A requires-clause is read ahead of <tt>= default</tt> and <tt>= delete</tt>, and after the
-type which follows an arrow; it is not weighed, so a member whose constraint does not hold in
-an instance is bound in it.
+type which follows an arrow.
+An instance of a class template has the members whose constraint holds in it, where the
+constraint is worked out from the arguments of the template, its static members and
+<tt>sizeof</tt> (<tt>requires (Mode != normal_link)</tt>); a constraint which names a concept
+or a trait of the library is taken to hold, in every instance.
+An instance whose one copy constructor has a constraint which does not hold in it can be
+neither copied nor moved, and is a class which C++ alone makes.
 Where the function which is called has overloads which take as many arguments and return
 another type, the type is not worked out, and what is declared with it is left out with a
 warning.
