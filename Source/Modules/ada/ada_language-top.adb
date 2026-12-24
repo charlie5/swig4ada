@@ -904,11 +904,19 @@ is
                begin
                   if taken_Names.contains (ada.Characters.handling.to_Lower (its_Name))
                   then
-                     if         Colons > cpp_Name'First
-                       and then bound_Names.contains (cpp_Name (cpp_Name'First .. Colons - 1))
+                     if Colons > cpp_Name'First
                      then
                         declare
-                           new_Name : constant String := bound_Names.Element (cpp_Name (cpp_Name'First .. Colons - 1)) & "_" & its_Name;
+                           the_Outer  : constant String := cpp_Name (cpp_Name'First .. Colons - 1);
+
+                           --  The name which the class that holds it is bound by, or, where that is not bound ('%ignore
+                           --  geo::d::B;'), its own last name, so that what it holds is told apart all the same. (Until
+                           --  2026-12-25 a nested class of such a one kept its name, and the core ended the run on the
+                           --  second: "'secret' is multiply defined in the generated target language module".)
+                           --
+                           outer_Name : constant String := (if bound_Names.contains (the_Outer) then bound_Names.Element (the_Outer)
+                                                                                               else +DOH_Pointer (Swig_scopename_last (to_Doh (the_Outer))));
+                           new_Name   : constant String := outer_Name & "_" & its_Name;
                         begin
                            set_Attribute (doh_Node (the_Child), "sym:name", new_Name);
                            bound_Names.include (cpp_Name, new_Name);
