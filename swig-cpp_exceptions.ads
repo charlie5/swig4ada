@@ -4,7 +4,8 @@ with
 
 package swig.cpp_Exceptions
 --
--- Gives the handler of an exception which stands for a class of C++ the object which C++ threw.
+-- Gives the handler of an exception which stands for a class of C++ the object which C++ threw, and any handler
+-- of an exception of C++, that of 'others' among them, the name of what was thrown and what it says of itself.
 --
 -- A binding which is generated with '-cpp-exceptions' declares, in the package of each class which C++ throws, an
 -- exception which GNAT raises where an object of the class is thrown through code of Ada, and an instance of the
@@ -23,5 +24,25 @@ is
    --
    -- Raises Constraint_Error where the occurrence is not one which was caught as 'Caught_as': one of another
    -- exception, or of a handler which names another class (a base of this one, or 'others').
+
+
+
+   function thrown_Name (From : in ada.Exceptions.Exception_Occurrence) return String;
+   --
+   -- The name of the type of what C++ threw, as C++ writes it ("std::out_of_range", "shapes::Failure", "int"): that
+   -- of the object itself, whichever handler has the occurrence. To a handler of 'others' an exception of C++ has
+   -- neither a name nor a message of Ada, and this is how it learns what it has caught.
+   --
+   -- Gives "" where the occurrence is of no exception which C++ threw, and where it is one which was saved
+   -- ('Save_Occurrence'), with which nothing of what was thrown is kept. It raises nothing.
+
+
+   function thrown_Message (From : in ada.Exceptions.Exception_Occurrence) return String;
+   --
+   -- What the object which C++ threw says of itself: the text which its 'what' gives, where its class is derived
+   -- from 'std::exception' so that a handler of C++ which names 'std::exception' would catch it (publicly, and
+   -- by one path).
+   --
+   -- Gives "" of anything else which C++ threw, and where 'thrown_Name' does. It raises nothing.
 
 end swig.cpp_Exceptions;
