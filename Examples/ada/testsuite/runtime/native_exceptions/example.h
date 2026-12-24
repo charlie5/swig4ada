@@ -452,5 +452,11 @@ inline void throw_for_any_handler (int which)
     case 13:                                                /* One which holds another. */
       try                 { throw std::runtime_error ("the inner one"); }
       catch (...)         { std::throw_with_nested (std::logic_error ("the outer one")); }
+
+    case 14:                                                /* A pointer to an object of a class which is thrown. */
+    {
+      static Failure the_Held ("held", 14);
+      throw &the_Held;
+    }
   }
 }

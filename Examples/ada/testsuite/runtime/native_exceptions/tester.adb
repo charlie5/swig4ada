@@ -1031,6 +1031,20 @@ begin
       Caught := False;
 
       begin
+         throw_for_any_handler (14);
+      exception
+         when Failure.Thrown =>
+            null;
+         when the_Occurrence : others =>
+            Caught :=          thrown_Name    (the_Occurrence) = "Failure*"
+                      and then thrown_Message (the_Occurrence) = "";
+      end;
+
+      check (Caught,                               "a pointer to an object of a class which is thrown is handled by 'others' alone, and is named as a pointer");
+
+      Caught := False;
+
+      begin
          throw_token_error (3, 9);
       exception
          when the_Occurrence : others =>
