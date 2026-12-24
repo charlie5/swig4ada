@@ -2674,6 +2674,36 @@ is
 
 
 
+   function is_Thrown (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.c_type_Kind = c_Class and then Self.my.is_Thrown;
+   end is_Thrown;
+
+
+   procedure is_Thrown (Self : access Item;   Now : in Boolean := True)
+   is
+   begin
+      Self.my.is_Thrown := Now;
+   end is_Thrown;
+
+
+
+   function type_info_Symbol (Self : access Item) return unbounded_String
+   is
+   begin
+      return (if Self.my.c_type_Kind = c_Class then Self.my.type_info_Symbol else null_unbounded_String);
+   end type_info_Symbol;
+
+
+   procedure type_info_Symbol_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.my.type_info_Symbol := Now;
+   end type_info_Symbol_is;
+
+
+
    --------------------------------
    --  function_Pointer Subprograms
    --

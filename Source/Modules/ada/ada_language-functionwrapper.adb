@@ -607,6 +607,19 @@ begin
          begin
             if not Self.native_function_Flag
             then
+               --  Where the exceptions of C++ are to reach Ada ('-cpp-exceptions'), the call is within no 'try'. The core
+               --  writes one where the function has a list of types to catch (a throw specification, '%catches'), with
+               --  the 'throws' typemap of each, which records the exception as pending and returns.
+               --
+               if Self.passes_cpp_Exceptions
+               then
+                  declare
+                     Unused : constant C.int := DohDelattr (DOH_Pointer (N), DOH_Pointer (to_Doh ("catchlist"))) with Unreferenced;
+                  begin
+                     null;
+                  end;
+               end if;
+
                --  Now write code to make the function call.
                --
                declare

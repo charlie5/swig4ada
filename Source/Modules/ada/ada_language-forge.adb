@@ -27,6 +27,7 @@ is
                                    following_a_using_Declaration => False,
                                    uses_std_Strings      => False,
                                    all_layout_Checks     => True,
+                                   passes_cpp_Exceptions => False,
                                    is_of_Cpp_20          => False,
                                    Package_namespace     => null,
                                    wrapper_Symbols       => <>,

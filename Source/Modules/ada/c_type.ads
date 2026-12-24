@@ -599,6 +599,16 @@ is
    function  is_an_abstract_Class   (Self : access Item)     return Boolean;
    procedure is_an_abstract_Class   (Self : access Item;   Now : in Boolean := True);
 
+   --  Whether C++ throws the class, where its exceptions are to reach Ada ('-cpp-exceptions'): the interface file says
+   --  so of it or of a base of it. Such a class is given an exception of Ada, which is imported by the symbol of its
+   --  type information: there is none where that symbol cannot be made, or the wrapper cannot name the class.
+   --
+   function  is_Thrown              (Self : access Item)     return Boolean;
+   procedure is_Thrown              (Self : access Item;   Now : in Boolean := True);
+
+   function  type_info_Symbol       (Self : access Item)     return unbounded_String;
+   procedure type_info_Symbol_is    (Self : access Item;   Now : in unbounded_String);
+
 
    --  'function_Pointer' Attributes
    --
@@ -678,6 +688,8 @@ private
                requires_Interfaces_C_Extensions_bool_use : Boolean := False;
                has_virtual_Destructor                    : Boolean := False;
                is_an_abstract_Class                      : Boolean := False;
+               is_Thrown                                 : Boolean := False;
+               type_info_Symbol                          : unbounded_String;
 
             when Enum =>
                Literals                   : enum_literal_vectors.Vector;

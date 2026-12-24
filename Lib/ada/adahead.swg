@@ -90,14 +90,44 @@ SWIG_ADA_SHARED void swig_ada_clear_pending_exception (void) {
 #  endif
 
 #endif
+%}
 
+/* What records an exception is one of two, which the option '-cpp-exceptions' of the Ada module chooses between by
+   the macro which it defines: with it the exceptions of C++ reach Ada, and an error which a typemap, a contract or
+   '%exception' reports is thrown too, as the exception of the standard library which is nearest to its kind, so
+   that nothing is left pending. The runtime is in three insertions for that alone, and each of the two which follow
+   begins on the line of its '%{', so that the text of a wrapper is what it was when it was one. */
+
+#ifdef SWIG_ADA_CPP_EXCEPTIONS
+%insert(runtime) %{#include <stdexcept>
+#include <typeinfo>
+
+/* The exceptions of C++ reach Ada ('-cpp-exceptions'), so an error is not recorded as pending: it is thrown, and what
+   is said of a pending exception below is of the one which is thrown. */
 static void SWIG_AdaThrowException (SWIG_AdaExceptionCodes code, const char *msg) {
+  const char *what = msg ? msg : "";
+
+  switch (code) {
+    case SWIG_AdaOutOfMemoryException:         throw std::bad_alloc ();
+    case SWIG_AdaIndexOutOfRangeException:     throw std::out_of_range (what);
+    case SWIG_AdaDivideByZeroException:        throw std::domain_error (what);
+    case SWIG_AdaNullReferenceException:
+    case SWIG_AdaArgumentOutOfRangeException:  throw std::invalid_argument (what);
+    case SWIG_AdaOverflowException:            throw std::overflow_error (what);
+    default:                                   throw std::runtime_error (what);
+  }
+}
+%}
+#else
+%insert(runtime) %{static void SWIG_AdaThrowException (SWIG_AdaExceptionCodes code, const char *msg) {
   swig_ada_pending_exception_code = code;
   strncpy (swig_ada_pending_exception_message, msg ? msg : "", sizeof (swig_ada_pending_exception_message) - 1);
   swig_ada_pending_exception_message [sizeof (swig_ada_pending_exception_message) - 1] = 0;
 }
+%}
+#endif
 
-/* Contracts (%contract): a violated contract is recorded as a pending exception, and the wrapper returns. */
+%insert(runtime) %{/* Contracts (%contract): a violated contract is recorded as a pending exception, and the wrapper returns. */
 #define SWIG_contract_assert(nullreturn, expr, msg) if (!(expr)) { SWIG_AdaThrowException (SWIG_AdaArgumentOutOfRangeException, msg); return nullreturn; } else
 
 /* Kept so that a wrapper which uses no exception does not draw an 'unused function' warning. */

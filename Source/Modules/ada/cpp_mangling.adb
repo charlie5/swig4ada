@@ -64,7 +64,13 @@ is
 
 
 
-   function Symbol (qualified_Name : in String;   Suffix : in String) return String
+   function made_Symbol (qualified_Name : in String;   Suffix           : in String;
+                                                       of_its_type_Info : in Boolean;
+                                                       is_of_the_standard_Library : in Boolean := False) return String
+   --
+   --  The symbol of the entity which the name is that of, ended by the suffix, or that of the type information of
+   --  the class which it names.
+   --
    is
       --  The parts which have been written so far, each of which is named by its place when it is met again:
       --  a namespace or class with those which hold it, a template, a template instance, and a pointer, a
@@ -101,15 +107,21 @@ is
       function mangled_Type (the_Type : in String) return String;
 
 
-      function mangled_Name (Name : in String;   Wholly_substituted : out Boolean) return String
+      function mangled_Name (Name : in String;   Wholly_substituted : out Boolean;
+                                                 of_the_standard_Library : in Boolean := False) return String
       --
       --  The name of a class, a namespace or a variable, with whatever holds it, and with no 'N' and 'E' about it.
       --  'Wholly_substituted' is True where the whole of the name had been written before.
+      --
+      --  'of_the_standard_Library' allows the name to begin with 'std', which is abbreviated ('St'), and is no part
+      --  that is named again by its place. A template of 'std' is not dealt with: its arguments have defaults which
+      --  the name does not say, and some of its classes are in a namespace which the name does not say either.
       --
       is
          the_Components : constant String_Vectors.Vector := split (Name, "::");
          the_Result     : unbounded_String;
          so_Far         : unbounded_String;     -- The name up to the component in hand, which is what a substitution names.
+         is_First       : Boolean := True;
       begin
          Wholly_substituted := False;
 
@@ -121,22 +133,32 @@ is
                Outer      : constant String  := to_String (so_Far) & (if so_Far = "" then "" else "::");
                with_Args  : constant String  := Outer & Each;
                its_Plain  : constant String  := Outer & the_Base;     -- A template instance, less its arguments: the template.
+               within_std : constant Boolean :=          of_the_standard_Library     -- Held by 'std', which is the first part of the name.
+                                                and then Outer'Length >= 5
+                                                and then Outer (Outer'First .. Outer'First + 4) = "std::";
             begin
-               if        the_Base = ""
+               if         Each = "std"
+                 and then is_First
+                 and then of_the_standard_Library
+                 and then Natural (the_Components.Length) = 2     -- A class which 'std' itself declares.
+               then
+                  the_Result := to_unbounded_String ("St");
+
+               elsif     the_Base = ""
                  or else the_Base = "std"
+                 or else (within_std and then Open /= 0)
                  or else (for some Char of the_Base => Char not in 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_')
                then
                   raise Unsupported;
-               end if;
 
-               Wholly_substituted := False;
-
-               if is_Written (with_Args)
+               elsif is_Written (with_Args)
                then   -- All of the name so far has been written: its place stands for it.
                   the_Result         := to_unbounded_String (Substitution (with_Args));
                   Wholly_substituted := True;
 
                else
+                  Wholly_substituted := False;
+
                   if is_Written (its_Plain)     -- Which can only be the template of an instance, here.
                   then
                      the_Result := to_unbounded_String (Substitution (its_Plain));
@@ -164,12 +186,31 @@ is
                   end if;
                end if;
 
-               so_Far := to_unbounded_String (with_Args);
+               so_Far   := to_unbounded_String (with_Args);
+               is_First := False;
             end;
          end loop;
 
          return to_String (the_Result);
       end mangled_Name;
+
+
+
+      function mangled_Class (Name : in String;   of_the_standard_Library : in Boolean := False) return String
+      --
+      --  A class as a type, by its name with whatever holds it: within 'N' and 'E' where something holds it, but for
+      --  a class which 'std' alone holds ('St13runtime_error').
+      --
+      is
+         Wholly_substituted : Boolean;
+         the_Components     : constant String_Vectors.Vector := split (Name, "::");
+         is_of_std          : constant Boolean := of_the_standard_Library and then the_Components.first_Element = "std";
+         the_Name           : constant String  := mangled_Name (Name, Wholly_substituted, of_the_standard_Library);
+         is_Nested          : constant Boolean := Natural (the_Components.Length) > (if is_of_std then 2 else 1);
+      begin
+         return (if is_Nested and not Wholly_substituted then "N" & the_Name & "E"
+                                                         else the_Name);
+      end mangled_Class;
 
 
       function mangled_Type (the_Type : in String) return String
@@ -283,14 +324,7 @@ is
             return "Li" & the_Type & "E";
 
          else   -- A class, or what is not dealt with, which the name is found not to be made of.
-            declare
-               Wholly_substituted : Boolean;
-               the_Name           : constant String  := mangled_Name (the_Type, Wholly_substituted);
-               is_Nested          : constant Boolean := Natural (split (the_Type, "::").Length) > 1;
-            begin
-               return (if is_Nested and not Wholly_substituted then "N" & the_Name & "E"
-                                                               else the_Name);
-            end;
+            return mangled_Class (the_Type);
          end if;
       end mangled_Type;
 
@@ -300,6 +334,11 @@ is
       if qualified_Name = ""
       then
          return "";
+      end if;
+
+      if of_its_type_Info
+      then
+         return "_ZTI" & mangled_Class (qualified_Name, of_the_standard_Library => is_of_the_standard_Library);
       end if;
 
       if         Suffix = "E"
@@ -313,6 +352,16 @@ is
    exception
       when Unsupported | Constraint_Error =>
          return "";
-   end Symbol;
+   end made_Symbol;
+
+
+
+   function Symbol (qualified_Name : in String;   Suffix : in String) return String
+   is (made_Symbol (qualified_Name, Suffix, of_its_type_Info => False));
+
+
+
+   function type_Info_Symbol (qualified_Name : in String;   is_of_the_standard_Library : in Boolean := False) return String
+   is (made_Symbol (qualified_Name, Suffix => "", of_its_type_Info => True, is_of_the_standard_Library => is_of_the_standard_Library));
 
 end cpp_Mangling;

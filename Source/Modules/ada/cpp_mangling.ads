@@ -32,4 +32,17 @@ is
    --
    -- Returns "" where the symbol cannot be made.
 
+
+   function type_Info_Symbol (qualified_Name : in String;   is_of_the_standard_Library : in Boolean := False) return String;
+   --
+   -- The symbol of the type information of the class which the name is that of ('_ZTI5Shape', '_ZTIN8geometry3BoxE'),
+   -- the 'std::type_info' object by which C++ knows the class of what is thrown.
+   --
+   -- A name of 'std' is dealt with only where the class is said to be 'of the standard library': one which that
+   -- library declares by this name in 'std' itself ('_ZTISt13runtime_error'). A name of 'std' need not be: the
+   -- library has typedefs of instances which an interface declares as classes ('std::wstring'), and classes with
+   -- a tag of the ABI or in a namespace which is not said, whose symbols do not follow from their names.
+   --
+   -- Returns "" where the symbol cannot be made.
+
 end cpp_Mangling;

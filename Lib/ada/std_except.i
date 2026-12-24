@@ -7,6 +7,11 @@
  * as the generic file of the library has it (see 'exception.i'), which the
  * support package 'swig.Exceptions' reads.
  *
+ * With the option '-cpp-exceptions' nothing is recorded: an exception leaves the
+ * wrapper, and each of the classes below has an exception of Ada ('Thrown'), as
+ * 'std::exception' is marked as a class which is thrown, and a class which is
+ * derived from one that is thrown is one too.
+ *
  * The classes themselves are declared with the shape of the GNU libstdc++
  * implementation, so that a class which is derived from one of them (as many
  * libraries' exceptions are) has its layout and its vtable: 'std::exception' is
@@ -51,6 +56,31 @@ namespace std {
 //
 %warnfilter(SWIGWARN_PARSE_KEYWORD) std::exception;
 %warnfilter(SWIGWARN_PARSE_KEYWORD) std::exception::exception;
+
+//  C++ throws it, and whatever is derived from it.
+//
+%exceptionclass std::exception;
+
+//  Each class below is one which the standard library declares by this name, in 'std' itself: no typedef of an
+//  instance, as 'std::string' is, and none with a tag of the ABI. So the symbol of its type information follows
+//  from its name, and the Ada module makes it, for the exception of Ada which stands for the class.
+//
+%define %ada_std_class(Class)
+  %feature ("ada:std_class") std::Class;
+%enddef
+
+%ada_std_class (exception);
+%ada_std_class (bad_exception);
+%ada_std_class (bad_cast);
+%ada_std_class (logic_error);
+%ada_std_class (domain_error);
+%ada_std_class (invalid_argument);
+%ada_std_class (length_error);
+%ada_std_class (out_of_range);
+%ada_std_class (runtime_error);
+%ada_std_class (range_error);
+%ada_std_class (overflow_error);
+%ada_std_class (underflow_error);
 
 //  Each destructor is given a body, as it is inline in C++ (or the library need not export it), so that it is made
 //  by a function of the wrapper.

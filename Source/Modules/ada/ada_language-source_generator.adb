@@ -2787,6 +2787,13 @@ is
       spec_Source_final   :          unbounded_String;     -- Placed at the end of the private part, after the import pragmas.
       late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
 
+      --  The symbol of the type information of the class of the package, where C++ throws the class and its exceptions
+      --  are to reach Ada ('-cpp-exceptions'): the package then declares the exception of Ada which stands for the class
+      --  ('emit_the_Exception').
+      --
+      type_info_Symbol    : constant unbounded_String      := (if the_Package.cpp_class_Type = null then null_unbounded_String
+                                                                                                    else the_Package.cpp_class_Type.type_info_Symbol);
+
       package name_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => unbounded_String,
                                                                       Element_type    => String,
                                                                       Hash            => ada.Strings.unbounded.Hash,
@@ -2906,6 +2913,22 @@ is
 
          return False;
       end is_a_Subprogram_of_the_Package;
+
+
+
+      function has_its_Pointer return Boolean
+      --
+      --  Whether the package declares the pointer type of its class by its usual name, 'Pointer'.
+      --
+      is
+      begin
+         return (for some Each of the_Package.Types
+                 =>           Each.all in ada_Type.a_subType.item'Class
+                     and then Each.Name = "Pointer"
+                     and then ada_Type.a_subType.view (Each).base_Type.all in ada_Type.elementary.an_access.to_type.interfaces_c_pointer.item'Class
+                     and then    ada_Type.elementary.an_access.to_type.view (ada_Type.a_subType.view (Each).base_Type).accessed_Type
+                              =  ada_Type.view (the_Package.cpp_class_Type));
+      end has_its_Pointer;
 
 
 
@@ -3721,6 +3744,13 @@ is
          then
             append (spec_Source,   "with System;" &  NL);
             append (spec_Source,   "private with system.Address_To_Access_Conversions;" &  NL);
+         end if;
+
+         if         type_info_Symbol /= ""     -- For the function which gives the object that was thrown.
+           and then has_its_Pointer
+         then
+            append (spec_Source,   "with ada.Exceptions;" &  NL);
+            append (spec_Source,   "private with swig.cpp_Exceptions;" &  NL);
          end if;
 
       end emit_Withs;
@@ -4702,6 +4732,76 @@ is
       end if;
 
       append (spec_Source_private, spec_Source_final);
+
+
+      emit_the_Exception :
+      declare
+         --  A class which C++ throws has an exception of Ada, which GNAT raises where an object of the class, or of a class
+         --  which is derived from it, is thrown through code of Ada: an exception which is imported with the convention
+         --  'Cpp' by the symbol of the type information of the class, with ''Class' after the symbol so that a derived
+         --  class matches too. A handler of it is given the object by 'thrown_Object', which returns the pointer type of
+         --  the class: an instance of a function of the support package 'swig.cpp_Exceptions', made in the private part
+         --  and renamed, so that the spec shows the profile.
+         --
+         --  The names are 'Thrown' and 'thrown_Object', each with a prefix where something of the package has it already.
+         --
+         function free_Name (Wanted : in String) return String
+         is
+            Count : Natural := 0;
+         begin
+            loop
+               declare
+                  Candidate : constant String := (case Count is
+                                                     when 0      => Wanted,
+                                                     when 1      => "the_" & Wanted,
+                                                     when others => "the_" & Wanted & "_" & Image (Count));
+               begin
+                  if         not is_the_Name_of_another (Candidate)
+                    and then not name_Owners.contains (+to_Lower (Candidate))     -- A variable.
+                  then
+                     return Candidate;
+                  end if;
+               end;
+
+               Count := Count + 1;
+            end loop;
+         end free_Name;
+
+      begin
+         if type_info_Symbol /= ""
+         then
+            declare
+               the_Exception : constant String := free_Name ("Thrown");
+            begin
+               append (spec_Source,   NL
+                                    & "   -- The exception which stands for the class, where C++ throws it."  & NL
+                                    & "   --"  & NL
+                                    & "   " & the_Exception & " : exception;" & NL);
+
+               append (spec_Source_private,   NL & NL
+                                            & "   pragma Import (Cpp, " & the_Exception & ", """ & type_info_Symbol & "'Class"");" & NL);
+
+               if has_its_Pointer
+               then
+                  declare
+                     the_Function : constant String := free_Name ("thrown_Object");
+                     the_Instance : constant String := free_Name ("thrown_Instance");
+                     the_Profile  : constant String := " (From : in ada.Exceptions.Exception_Occurrence) return Pointer";
+                  begin
+                     append (spec_Source,   NL
+                                          & "   function " & the_Function & the_Profile & ";" & NL);
+
+                     append (spec_Source_private,   NL
+                                                  & "   function " & the_Instance & " is new swig.cpp_Exceptions.thrown_Object (Pointer, "
+                                                  &                                  the_Exception & "'Identity);" & NL
+                                                  & "   function " & the_Function & the_Profile & " renames " & the_Instance & ";" & NL);
+                  end;
+               end if;
+
+               append (spec_Source, NL & NL & NL);
+            end;
+         end if;
+      end emit_the_Exception;
 
       if        spec_Source_private /= ""
         or else spec_Source_opaque  /= ""

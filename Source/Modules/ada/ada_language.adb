@@ -67,9 +67,10 @@ is
    --- Globals
    --
 
-   usage_help_Text : constant array (1 .. 6) of access String
+   usage_help_Text : constant array (1 .. 7) of access String
      := [new String'("Ada Options (available with -ada)"),
          new String'("       -compiler-macros - Define the macros by which GCC tells what it is (__GNUC__), and those of '-platform-macros'"),
+         new String'("       -cpp-exceptions - Let a C++ exception reach Ada, and give each class which is thrown an exception of Ada (GNAT)"),
          new String'("       -debug-log      - Write a record of what the module does to 'swig4ada-debug.log'"),
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
@@ -206,7 +207,9 @@ is
    function names_what_is_not_Shown  (the_Type : in SwigType_Pointer) return Boolean;
    function leads_to_an_unknown_Type (the_Type : in c_Type.view)      return Boolean;
 
-   function  cpp_Symbol      (Self : access Item;   qualified_Name : in String;   Suffix : in String) return String;
+   function  cpp_Symbol      (Self : access Item;   qualified_Name : in String;   Suffix           : in String;
+                                                                               of_its_type_Info : in Boolean := False;
+                                                                               is_of_the_standard_Library : in Boolean := False) return String;
    function  variable_Suffix (swig_Type : in String) return String;
    function  character_Value (Position  : in String) return String;
    function  enum_Value      (Self : access Item;   of_Type : in c_Type.view;   value_Text : in String) return String;
@@ -653,6 +656,11 @@ is
                Self.all_layout_Checks := False;
                swig_mark_Arg (Each);
 
+            elsif the_Command = "-cpp-exceptions"
+            then
+               Self.passes_cpp_Exceptions := True;
+               swig_mark_Arg (Each);
+
             elsif the_Command in "-std=c++20" | "-std=c++23"     -- Which the core reads too, and marks.
             then
                Self.is_of_Cpp_20               := True;
@@ -715,6 +723,20 @@ is
                                      else null) with Unreferenced;
          Unused_2 : Hash_Pointer := Preprocessor_define (const_String (-"SWIGADA 1"),  0) with Unreferenced;   -- The usual upper case form, as the library files test for.
       begin
+         --  C throws nothing, so the option is of C++ alone. The library is told by a macro, as it gives the wrapper
+         --  what throws in the place of what records an exception as pending ('adahead.swg').
+         --
+         Self.passes_cpp_Exceptions := Self.passes_cpp_Exceptions and Self.in_CPP_mode;
+
+         if Self.passes_cpp_Exceptions
+         then
+            declare
+               Unused_4 : Hash_Pointer := Preprocessor_define (const_String (-"SWIG_ADA_CPP_EXCEPTIONS 1"),  0) with Unreferenced;
+            begin
+               null;
+            end;
+         end if;
+
          if with_the_Macros_of_the_Platform
          then
             define_the_Macros_of_the_Platform (and_of_the_Compiler => with_the_Macros_of_the_Compiler,
@@ -11385,7 +11407,9 @@ is
 
 
 
-   function cpp_Symbol (Self : access Item;   qualified_Name : in String;   Suffix : in String) return String
+   function cpp_Symbol (Self : access Item;   qualified_Name : in String;   Suffix           : in String;
+                                                                         of_its_type_Info : in Boolean := False;
+                                                                         is_of_the_standard_Library : in Boolean := False) return String
    is separate;
 
 

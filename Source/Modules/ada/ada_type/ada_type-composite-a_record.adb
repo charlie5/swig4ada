@@ -478,6 +478,22 @@ is
 
 
 
+   procedure type_info_Symbol_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.type_info_Symbol := Now;
+   end type_info_Symbol_is;
+
+
+
+   function type_info_Symbol (Self : access Item) return unbounded_String
+   is
+   begin
+      return Self.type_info_Symbol;
+   end type_info_Symbol;
+
+
+
    procedure Packing_is (Self : access Item;   Now : in Natural)
    is
    begin

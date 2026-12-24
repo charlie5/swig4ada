@@ -728,6 +728,66 @@ is
 
 
 
+   procedure note_whether_it_is_Thrown
+   --
+   --  Whether C++ throws the class, where its exceptions are to reach Ada ('-cpp-exceptions'). The interface file says
+   --  so of it ('%exceptionclass'; the core says it of a class which a throw specification or '%catches' names), or of
+   --  a base of it, as an object of a class which is derived from one that is thrown is caught as that one is. It may
+   --  say of a class that it is none ('%noexceptionclass').
+   --
+   --  Such a class is given an exception of Ada in its package, which is imported by the symbol of the type
+   --  information of the class. The wrapper refers to that information, so that the compiler makes it there where
+   --  nothing else of the program does: that of a class with no virtual function is made only where it is used. There
+   --  is no exception where the wrapper cannot name the class, or where the symbol cannot be made, which is said.
+   --
+   --  The symbol of a class of 'std' is made only where the library file which declares the class says that the
+   --  standard library declares it by that name ('%feature ("ada:std_class")', of 'std_except.i'). What an interface
+   --  declares as a class of 'std' may be a typedef of an instance there ('std::wstring'), whose symbol is another.
+   --
+   is
+      use type swig_Module.swig_Module_view;
+
+      Said : constant String := Attribute (the_Node, "feature:exceptionclass");
+   begin
+      if        not Self.passes_cpp_Exceptions
+        or else Said = "0"
+        or else (         Said = ""
+                 and then not (for some Each of new_c_Class.base_Classes => Each.is_Thrown))
+      then
+         return;
+      end if;
+
+      new_c_Class.is_Thrown;
+
+      declare
+         the_Name   : constant String := to_String (new_c_Class.layout_Name);
+         the_Symbol : constant String := (if the_Name = "" then ""
+                                                           else cpp_Symbol (Self, +DOH_Pointer (get_Attribute (the_Node, "name")),
+                                                                            Suffix                     => "",
+                                                                            of_its_type_Info           => True,
+                                                                            is_of_the_standard_Library => Attribute (the_Node, "feature:ada:std_class") = "1"));
+      begin
+         if the_Symbol = ""
+         then
+            warn (not_Bound,   "The class '" & class_Name & "' is thrown, and is given no exception of Ada: "
+                             & (if the_Name = "" then "the wrapper cannot name the class."
+                                                 else "the symbol of its type information cannot be made."));
+            return;
+         end if;
+
+         new_c_Class.type_info_Symbol_is (+the_Symbol);
+
+         if Self.current_Module = Self.Module_top'Access     -- That of a class of an imported module is in the wrapper of its module.
+         then
+            print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void * const "
+                                                & to_String (wrapper_Symbol (Self, "swig_ada_keep_type_info_" & class_Name))
+                                                & " = (void *) &typeid (" & the_Name & ");" & NL & NL);
+         end if;
+      end;
+   end note_whether_it_is_Thrown;
+
+
+
    procedure note_the_virtual_Destructor_of_its_Parent
    --
    --  The destructor of a class is virtual where that of a base class is, whatever the class declares and whatever
@@ -832,6 +892,7 @@ begin
 
    add_its_base_Classes;
    note_the_virtual_Destructor_of_its_Parent;
+   note_whether_it_is_Thrown;
 
    Self.virtuals_placed_upto := null;
    Self.destructor_is_Bound  := False;

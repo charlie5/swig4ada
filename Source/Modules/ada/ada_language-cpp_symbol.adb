@@ -1,10 +1,17 @@
 separate (ada_Language)
 
 
-function cpp_Symbol (Self : access Item;   qualified_Name : in String;   Suffix : in String) return String
+function cpp_Symbol (Self : access Item;   qualified_Name : in String;   Suffix           : in String;
+                                                                      of_its_type_Info : in Boolean := False;
+                                                                      is_of_the_standard_Library : in Boolean := False) return String
 --
 --  The symbol which C++ gives a variable or the destructor of a class, from its name as the core has it, or "" where
 --  it cannot be made ('cpp_Mangling.Symbol').
+--
+--  With 'of_its_type_Info' the name is that of a class, and the symbol is that of its type information, by which an
+--  exception of Ada stands for the class where C++ throws it ('cpp_Mangling.type_Info_Symbol'): the suffix is not
+--  asked. 'is_of_the_standard_Library' is then whether the class is one which the standard library declares by
+--  that name, which the library file that declares it says.
 --
 --  The name of an instance of a template says its arguments alone ('Ring<(8)>', 'Flag<(true)>'). The symbol says the
 --  type of each which is a value, and that is the type which the template declares its parameter with, so it is found
@@ -369,7 +376,8 @@ is
    end typed_Name;
 
 begin
-   return cpp_Mangling.Symbol (typed_Name (qualified_Name), Suffix);
+   return (if of_its_type_Info then cpp_Mangling.type_Info_Symbol (typed_Name (qualified_Name), is_of_the_standard_Library)
+                               else cpp_Mangling.Symbol           (typed_Name (qualified_Name), Suffix));
 
 exception
    when not_Made | Constraint_Error =>
