@@ -744,16 +744,101 @@ is
    --  standard library declares it by that name ('%feature ("ada:std_class")', of 'std_except.i'). What an interface
    --  declares as a class of 'std' may be a typedef of an instance there ('std::wstring'), whose symbol is another.
    --
+   --  A class is thrown by what its own module says alone. The core marks it where any function of the run names it
+   --  (a throw specification, '%catches'), and a run which imports the module of the class sees functions which that
+   --  module's own run did not: those of the importing module, and of the others which it imports. The package of the
+   --  class is its module's, with or without an exception as that run wrote it, so the class is thrown where a
+   --  directive says so, or a function of its own module names it (the core notes which do: 'ada:thrown_by'). Where a
+   --  function of the module which is being bound names a class of an imported one, and nothing of that one does, the
+   --  class has no exception, which is said. (Until 2026-12-25 it was taken to have one, and a class of the module
+   --  which is derived from it was given one for that.)
+   --
    is
       use type swig_Module.swig_Module_view;
+      use type doh_List;
 
-      Said : constant String := Attribute (the_Node, "feature:exceptionclass");
+      Said      : constant String   := Attribute (the_Node, "feature:exceptionclass");
+      the_Users : constant doh_List := doh_List (get_Attribute (the_Node, "ada:thrown_by"));     -- The declarations which name it as thrown.
+
+
+      function is_named_by_its_Module return Boolean
+      is
+      begin
+         if the_Users = null
+         then
+            return False;
+         end if;
+
+         for i in 1 .. DohLen (the_Users)
+         loop
+            if Self.module_of (doh_Node (DohGetitem (the_Users, i - 1))) = Self.current_Module
+            then
+               return True;
+            end if;
+         end loop;
+
+         return False;
+      end is_named_by_its_Module;
+
+
+      procedure say_that_it_has_no_Exception
+      --
+      --  For a class of an imported module which a function of the module itself names: at the first such function.
+      --
+      is
+         Silences : Natural;
+      begin
+         if        the_Users           = null
+           or else Self.current_Module = Self.Module_top'Access
+         then
+            return;
+         end if;
+
+         for i in 1 .. DohLen (the_Users)
+         loop
+            declare
+               the_User : constant doh_Node := doh_Node (DohGetitem (the_Users, i - 1));
+            begin
+               if Self.module_of (the_User) = Self.Module_top'Access
+               then
+                  Logger.suspend_Silence (Silences);     -- Nothing is said of an imported declaration, and this is of the module's own.
+
+                  Logger.warn (not_Bound,   "The class '" & Attribute (the_Node, "name") & "' of the imported module '"
+                                          & to_String (Self.current_Module.Name) & "' is named as thrown by '"
+                                          & Attribute (Node_Pointer (the_User), "name") & "', and has no exception of Ada: "
+                                          & "nothing of its own module says that it is thrown ('%exceptionclass' there gives it one).",
+                               File   => +DohGetfile (DOH_Pointer (the_User)),
+                               Line   => Natural (DohGetline (DOH_Pointer (the_User))),
+                               Filter => Attribute (Node_Pointer (the_User), "feature:warnfilter"));
+
+                  Logger.resume_Silence (Silences);
+                  return;
+               end if;
+            end;
+         end loop;
+      end say_that_it_has_no_Exception;
+
+
+      function is_said_by_its_Module return Boolean
+      is (         Said = "1"
+          and then (        Attribute (the_Node, "ada:thrown_by_use") /= "1"     -- A directive says so of it.
+                    or else is_named_by_its_Module));
+
    begin
       if        not Self.passes_cpp_Exceptions
         or else Said = "0"
-        or else (         Said = ""
-                 and then not (for some Each of new_c_Class.base_Classes => Each.is_Thrown))
       then
+         return;
+      end if;
+
+      if not (        is_said_by_its_Module
+              or else (for some Each of new_c_Class.base_Classes => Each.is_Thrown))
+      then
+         if Said = "1"
+         then
+            say_that_it_has_no_Exception;
+         end if;
+
          return;
       end if;
 

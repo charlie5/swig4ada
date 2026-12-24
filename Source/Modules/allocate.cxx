@@ -492,7 +492,13 @@ class Allocate : public Dispatcher {
     return methods;
   }
 
-  void mark_exception_classes(ParmList *p) {
+  /* swig4ada: with the declaration which names the classes ('by'). The core marks a class as one which is thrown
+     where any function of the run names it so, by the flag which '%exceptionclass' sets too, and a module which
+     imports another then knows a class of that one otherwise than its own run did, which saw fewer functions. So
+     the class is told, apart from the flag, that no directive says so of it ('ada:thrown_by_use'), and which
+     declarations name it ('ada:thrown_by', a list of their nodes), by which the Ada module asks whose they are. */
+
+  void mark_exception_classes(ParmList *p, Node *by) {
     while (p) {
       SwigType *ty = Getattr(p, "type");
       SwigType *t = SwigType_typedef_resolve_all(ty);
@@ -503,6 +509,16 @@ class Allocate : public Dispatcher {
       if (c) {
         if (!GetFlag(c, "feature:exceptionclass")) {
           SetFlag(c, "feature:exceptionclass");
+          SetFlag(c, "ada:thrown_by_use");	/* swig4ada. */
+        }
+        {
+          List *users = Getattr(c, "ada:thrown_by");	/* swig4ada. */
+          if (!users) {
+            users = NewList();
+            Setattr(c, "ada:thrown_by", users);
+            Delete(users);
+          }
+          Append(users, by);
         }
       }
       p = nextSibling(p);
@@ -528,7 +544,7 @@ class Allocate : public Dispatcher {
       catchlist = Swig_cparse_parms(scatchlist, n);
       if (catchlist) {
         Setattr(n, "catchlist", catchlist);
-        mark_exception_classes(catchlist);
+        mark_exception_classes(catchlist, n);
         Delete(catchlist);
       }
     }
@@ -538,7 +554,7 @@ class Allocate : public Dispatcher {
       if (!catchlist) {
         Setattr(n, "catchlist", throws);
       }
-      mark_exception_classes(throws);
+      mark_exception_classes(throws, n);
     }
   }
 
