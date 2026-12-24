@@ -788,6 +788,49 @@ is
 
 
 
+   procedure let_it_be_Thrown
+   --
+   --  A class which C++ throws, and which has its exception of Ada, may be thrown by Ada too: the wrapper is given a
+   --  function which throws a copy of an object of the class, as 'throw' of C++ copies the object which it is given,
+   --  and the package of the class a procedure which imports it ('throw'). What is thrown is caught by C++, and by
+   --  a handler of the exception of the class, as an object which C++ throws is.
+   --
+   --  There is none for a class of which no object can be thrown: an abstract class, one whose destructor cannot be
+   --  used (the core says which have one that can), and one of which the tool sees that C++ cannot copy an object
+   --  ('may_be_Copied': it deletes its copy constructor, or holds a 'std::unique_ptr'). Of any other the compiler is
+   --  asked, in the wrapper, as it alone knows of a class which holds, or is derived from, what the interface does
+   --  not show: the function throws through 'swig_ada_throw' of the fragment 'SwigAdaThrow', which throws a standard
+   --  exception that says so where the class cannot be copied.
+   --
+   --  The class is named in the wrapper as the keeping of its type information names it.
+   --
+   is
+      use type swig_Module.swig_Module_view;
+   begin
+      if        new_c_Class.type_info_Symbol = ""     -- It is not thrown, or has no exception.
+        or else new_c_Class.is_an_abstract_Class
+        or else get_Attribute (the_Node, "allocate:default_destructor") = null
+        or else not may_be_Copied (Self, the_Node)
+      then
+         return;
+      end if;
+
+      new_c_Class.throw_Symbol_is (wrapper_Symbol (Self, "ada_throw_" & class_Name));
+
+      if Self.current_Module = Self.Module_top'Access     -- That of a class of an imported module is in the wrapper of its module.
+      then
+         Swig_fragment_emit (to_Doh ("SwigAdaThrow"));
+
+         print_to (DOH_Pointer (Self.f_Ada),   "extern ""C"" void " & to_String (new_c_Class.throw_Symbol)
+                                             & " (" & to_String (new_c_Class.layout_Name) & " * self)" & NL
+                                             & "{"                                                    & NL
+                                             & "  swig_ada_throw (self);"                             & NL
+                                             & "}"                                                    & NL & NL);
+      end if;
+   end let_it_be_Thrown;
+
+
+
    procedure note_the_virtual_Destructor_of_its_Parent
    --
    --  The destructor of a class is virtual where that of a base class is, whatever the class declares and whatever
@@ -893,6 +936,7 @@ begin
    add_its_base_Classes;
    note_the_virtual_Destructor_of_its_Parent;
    note_whether_it_is_Thrown;
+   let_it_be_Thrown;
 
    Self.virtuals_placed_upto := null;
    Self.destructor_is_Bound  := False;

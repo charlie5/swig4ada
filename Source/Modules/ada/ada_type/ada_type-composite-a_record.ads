@@ -72,6 +72,8 @@ is
    function  layout_Name            (Self : access Item) return unbounded_String;     -- The name of the class in the wrapper file, or null.
    procedure type_info_Symbol_is    (Self : access Item;   Now : in unbounded_String);
    function  type_info_Symbol       (Self : access Item) return unbounded_String;     -- The symbol of the type information of its class, where C++ throws it ('-cpp-exceptions'), or null.
+   procedure throw_Symbol_is        (Self : access Item;   Now : in unbounded_String);
+   function  throw_Symbol           (Self : access Item) return unbounded_String;     -- The function of the wrapper which throws a copy of an object of its class, or null.
    procedure Packing_is             (Self : access Item;   Now : in Natural);
    function  Packing                (Self : access Item) return Natural;              -- The packing of its class ('#pragma pack'), in bytes, or 0.
    procedure is_Packed              (Self : access Item);
@@ -175,6 +177,7 @@ private
          is_not_layout_Pod                         : Boolean := False;
          layout_Name                               : unbounded_String;
          type_info_Symbol                          : unbounded_String;
+         throw_Symbol                              : unbounded_String;
          Packing                                   : Natural := 0;
          is_Packed                                 : Boolean := False;
          stated_Alignment                          : Natural := 0;

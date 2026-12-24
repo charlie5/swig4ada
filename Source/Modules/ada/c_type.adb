@@ -2704,6 +2704,21 @@ is
 
 
 
+   function throw_Symbol (Self : access Item) return unbounded_String
+   is
+   begin
+      return (if Self.my.c_type_Kind = c_Class then Self.my.throw_Symbol else null_unbounded_String);
+   end throw_Symbol;
+
+
+   procedure throw_Symbol_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.my.throw_Symbol := Now;
+   end throw_Symbol_is;
+
+
+
    --------------------------------
    --  function_Pointer Subprograms
    --

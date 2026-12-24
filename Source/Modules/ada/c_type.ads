@@ -609,6 +609,12 @@ is
    function  type_info_Symbol       (Self : access Item)     return unbounded_String;
    procedure type_info_Symbol_is    (Self : access Item;   Now : in unbounded_String);
 
+   --  The function of the wrapper which throws a copy of an object of the class, where Ada may throw one: a class which
+   --  has its exception of Ada, and of which C++ can copy an object. It is null where there is none.
+   --
+   function  throw_Symbol           (Self : access Item)     return unbounded_String;
+   procedure throw_Symbol_is        (Self : access Item;   Now : in unbounded_String);
+
 
    --  'function_Pointer' Attributes
    --
@@ -690,6 +696,7 @@ private
                is_an_abstract_Class                      : Boolean := False;
                is_Thrown                                 : Boolean := False;
                type_info_Symbol                          : unbounded_String;
+               throw_Symbol                              : unbounded_String;
 
             when Enum =>
                Literals                   : enum_literal_vectors.Vector;

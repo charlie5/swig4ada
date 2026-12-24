@@ -1315,6 +1315,46 @@ static void swig_ada_any_free (T* object, swig_ada_rank<0>)
 %}
 
 /* -----------------------------------------------------------------------------
+ * How Ada throws an object of a class, where the exceptions of C++ reach Ada ('-cpp-exceptions', which alone has this
+ * fragment; the Ada module asks for it where it writes a use of the function).
+ * ----------------------------------------------------------------------------- */
+
+#ifdef SWIG_ADA_CPP_EXCEPTIONS
+%fragment ("SwigAdaThrow", "header") %{
+/* Throws a copy of an object of a class, as 'throw *self;' does, where C++ can make one. The compiler says whether it
+   can, as it alone knows of a class which holds, or is derived from, what the interface does not show; where it
+   cannot, an error which says so is thrown, as any other error of the wrapper is. So it never returns. */
+#if __cplusplus >= 201103L
+#  include <type_traits>
+
+template <typename T>
+static void swig_ada_throw_copy (T *self, std::true_type)
+{
+  throw *self;
+}
+
+template <typename T>
+static void swig_ada_throw_copy (T *, std::false_type)
+{
+  SWIG_AdaThrowException (SWIG_AdaException, "C++ cannot copy an object of this class, so 'throw' throws none of it.");
+}
+
+template <typename T>
+static void swig_ada_throw (T *self)
+{
+  swig_ada_throw_copy (self, typename std::is_constructible<T, T&>::type ());
+}
+#else   /* Before C++11 the compiler cannot be asked. */
+template <typename T>
+static void swig_ada_throw (T *self)
+{
+  throw *self;
+}
+#endif
+%}
+#endif
+
+/* -----------------------------------------------------------------------------
  * What builds, in the object of the caller, a result which a function returns by
  * value. It is added to the wrapper where a function has such a result (the Ada
  * module asks for it), so that a wrapper which has none is as it was.

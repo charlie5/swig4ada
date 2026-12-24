@@ -2794,6 +2794,12 @@ is
       type_info_Symbol    : constant unbounded_String      := (if the_Package.cpp_class_Type = null then null_unbounded_String
                                                                                                     else the_Package.cpp_class_Type.type_info_Symbol);
 
+      --  The function of the wrapper which throws a copy of an object of that class, where Ada may throw one: the package
+      --  then declares the procedure which imports it.
+      --
+      throw_Symbol        : constant unbounded_String      := (if the_Package.cpp_class_Type = null then null_unbounded_String
+                                                                                                    else the_Package.cpp_class_Type.throw_Symbol);
+
       package name_Maps is new ada.Containers.indefinite_hashed_Maps (Key_type        => unbounded_String,
                                                                       Element_type    => String,
                                                                       Hash            => ada.Strings.unbounded.Hash,
@@ -4743,7 +4749,13 @@ is
          --  the class: an instance of a function of the support package 'swig.cpp_Exceptions', made in the private part
          --  and renamed, so that the spec shows the profile.
          --
-         --  The names are 'Thrown' and 'thrown_Object', each with a prefix where something of the package has it already.
+         --  Ada throws an object of the class by 'throw', where C++ can copy one: a procedure which never returns, and
+         --  which imports the function of the wrapper that throws a copy of the object. It takes the object itself, of
+         --  the class or of one which is derived from it where the type is tagged, as a procedure which took the type
+         --  alone would be a primitive of it, with a place in the vtable which C++ does not have.
+         --
+         --  The names are 'Thrown', 'thrown_Object' and 'throw', each with a prefix where something of the package has
+         --  it already.
          --
          function free_Name (Wanted : in String) return String
          is
@@ -4795,6 +4807,25 @@ is
                                                   & "   function " & the_Instance & " is new swig.cpp_Exceptions.thrown_Object (Pointer, "
                                                   &                                  the_Exception & "'Identity);" & NL
                                                   & "   function " & the_Function & the_Profile & " renames " & the_Instance & ";" & NL);
+                  end;
+               end if;
+
+               if throw_Symbol /= ""
+               then
+                  declare
+                     the_Procedure : constant String  := free_Name ("throw");
+                     is_Tagged     : constant Boolean :=        the_Package.cpp_class_Type.is_Virtual
+                                                         or else not the_Package.cpp_class_Type.base_Classes.is_Empty;
+                  begin
+                     append (spec_Source,   NL
+                                          & "   -- Throws a copy of the object, as 'throw' of C++ does."  & NL
+                                          & "   --"  & NL
+                                          & "   procedure " & the_Procedure & " (Self : in Item" & (if is_Tagged then "'Class" else "") & ");" & NL
+                                          & "   pragma No_Return (" & the_Procedure & ");" & NL);
+
+                     append (spec_Source_private,   NL
+                                                  & "   pragma Import (" & (if the_Package.models_a_virtual_cpp_Class then "CPP" else "C") & ", "
+                                                  &                        the_Procedure & ", """ & throw_Symbol & """);" & NL);
                   end;
                end if;
 

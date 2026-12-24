@@ -377,6 +377,7 @@ is
    procedure add_hidden_Virtuals                 (Self : access Item;   Before    : in Node_Pointer);
    procedure bind_the_hidden_Overrides           (Self : access Item;   the_Class : in Node_Pointer);
    function  wrapper_Symbol                      (Self : access Item;   From      : in String) return unbounded_String;
+   function  may_be_Copied                       (Self : access Item;   the_Class : in Node_Pointer) return Boolean;
    procedure define_a_Constant                   (Self : access Item;   the_Symbol : in unbounded_String;   the_Text : in String);
    procedure enter_by_another_Name               (Self : access Item;   Known_as  : in String;         Also_as    : in String);
    procedure yield_the_Name                      (Self : access Item;   Name      : in unbounded_String);
@@ -10675,34 +10676,64 @@ is
 
 
 
+   function Passing_as_seen (Self : access Item;   the_Class : in Node_Pointer;   its_Type : in SwigType_Pointer) return String
+   --
+   --  How an object of a class is given to a function which takes one by value (see 'Passing_of', which notes it),
+   --  worked out and noted nowhere.
+   --
+   is
+      is_Standard : constant Boolean := ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") = 1;
+   begin
+      return (case a_seen_Passing'(if is_Standard then seen_Passing (its_Type, null)     -- By its name.
+                                                  else class_Passing (the_Class))
+              is
+                 when Never       => "never",
+                 when Moved_alone => "moved",
+                 when Unseen      => (case declared_Passing (the_Class)     -- Which says no more of a class of the interface: this is for
+                                      is                                    -- a class of the standard library, as a library file declares it.
+                                         when Moved_alone          => "moved",
+                                         when Never                => "never",
+                                         when As_its_Members_allow => (if is_seen_to_be_copied (Self, its_Type, null) then "copied"
+                                                                                                                      else "asked")));
+   end Passing_as_seen;
+
+
+
+   function may_be_Copied (Self : access Item;   the_Class : in Node_Pointer) return Boolean
+   --
+   --  Whether C++ may copy an object of the class, for all that the tool sees: an object of it is copied where it is
+   --  passed by value, or the compiler is asked ('Passing_of'). A class which the tool sees to be moved alone, or
+   --  neither copied nor moved, may not.
+   --
+   --  Nothing is noted on the class, as no object of it is given to a function here ('Passing_of' asks for the value
+   --  wrapper of the core, which changes how the wrappers of such functions are written): it is asked of a class which
+   --  Ada may throw ('let_it_be_Thrown' of the class handler), as 'throw' of C++ copies the object which it is given.
+   --
+   is
+      Known : constant String := Attribute (the_Class, "ada:passed");
+   begin
+      return (if Known /= "" then Known
+                             else Passing_as_seen (Self, the_Class, SwigType_Pointer (get_Attribute (the_Class, "name"))))
+             in "copied" | "asked";
+   end may_be_Copied;
+
+
+
    function Passing_of (Self : access Item;   the_Class : in Node_Pointer;   its_Type : in SwigType_Pointer) return String
    --
    --  How an object of a class is given to a function which takes one by value: "never" (the function is left out),
    --  "moved", "copied", or "asked" (of the compiler, in the wrapper). It is decided in one order: what the tool sees
    --  of the class and of what it holds ('seen_Passing'), then whether the tool sees that it can be copied
-   --  ('is_seen_to_be_copied'), and then the compiler.
+   --  ('is_seen_to_be_copied'), and then the compiler ('Passing_as_seen').
    --
    --  What is found is kept on the node of the class ('ada:passed'), as a class is asked of for each function which
    --  takes an object of it.
    --
    is
-      is_Standard : constant Boolean := ada.Strings.fixed.Index (Attribute (the_Class, "name"), "std::") = 1;
    begin
       if Attribute (the_Class, "ada:passed") = ""
       then
-         set_Attribute (doh_Node (the_Class),
-                        "ada:passed",
-                        (case a_seen_Passing'(if is_Standard then seen_Passing (its_Type, null)     -- By its name.
-                                                             else class_Passing (the_Class))
-                         is
-                            when Never       => "never",
-                            when Moved_alone => "moved",
-                            when Unseen      => (case declared_Passing (the_Class)     -- Which says no more of a class of the interface: this is for
-                                                 is                                    -- a class of the standard library, as a library file declares it.
-                                                    when Moved_alone          => "moved",
-                                                    when Never                => "never",
-                                                    when As_its_Members_allow => (if is_seen_to_be_copied (Self, its_Type, null) then "copied"
-                                                                                                                                 else "asked"))));
+         set_Attribute (doh_Node (the_Class), "ada:passed", Passing_as_seen (Self, the_Class, its_Type));
 
          --  The argument of such a class is constructed from the object of the caller, and never assigned to: a class
          --  which is moved, or which holds what cannot be copied, need have no assignment (one which declares a move

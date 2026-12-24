@@ -494,6 +494,22 @@ is
 
 
 
+   procedure throw_Symbol_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.throw_Symbol := Now;
+   end throw_Symbol_is;
+
+
+
+   function throw_Symbol (Self : access Item) return unbounded_String
+   is
+   begin
+      return Self.throw_Symbol;
+   end throw_Symbol;
+
+
+
    procedure Packing_is (Self : access Item;   Now : in Natural)
    is
    begin
