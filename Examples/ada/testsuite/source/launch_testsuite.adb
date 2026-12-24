@@ -2541,7 +2541,7 @@ begin
       run ("constraints",                   -- The constraints of the members of instances: those which do not hold are none of them.
            Options     => "-std=c++20",
            Cxx_Options => "-std=c++20");
-      run ("native_exceptions",             -- Exceptions of C++ which reach Ada, each class which is thrown an exception of Ada.
+      run ("native_exceptions",             -- Exceptions of C++ which reach Ada, each class which is thrown an exception of Ada, and what Ada throws.
            Options => "-cpp-exceptions");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
@@ -3037,7 +3037,8 @@ begin
       --  found only when a program is linked. './check_thrown' generates each C++ case with the option, and holds each
       --  such symbol against the object of the wrapper, which names the type information of each class that is thrown.
       --  (When it was first run, 2026-12-25, it found one: that of 'std::wstring', a typedef of an instance in the
-      --  library, which an interface declares as a class.)
+      --  library, which an interface declares as a class.) It holds the functions by which Ada throws an object of
+      --  such a class too: each which a spec imports must be one which the object of the wrapper defines.
       --
       run_Step ("that the exception of each class which is thrown names its type information", "./check_thrown");
 

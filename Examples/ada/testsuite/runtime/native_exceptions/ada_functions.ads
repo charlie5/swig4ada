@@ -14,6 +14,7 @@ is
 
    procedure throws_a_Failure (the_Value : in int)   with Convention => C;     -- Has C++ throw a 'Failure' of that code.
    procedure raises_Refused   (the_Value : in int)   with Convention => C;     -- Raises the exception of Ada.
+   procedure throws_by_Ada    (the_Value : in int)   with Convention => C;     -- Throws a 'Failure' of that code, which Ada makes.
 
 
    --  An object of each function above, which the exception finalizes as it leaves.

@@ -1,2 +1,4 @@
-example.i:54: Warning 861: The class 'vector_Carrier' is thrown, and is given no exception of Ada: the symbol of its type information cannot be made.
+example.i:63: Warning 861: The class 'vector_Carrier' is thrown, and is given no exception of Ada: the symbol of its type information cannot be made.
+example.h:305: Warning 862: The base class 'Unshown' of class 'Rooted' is not known, and is ignored. The layout of the record does not match that of the class.
 example.h:104: Warning 862: The base class 'Coded' of class 'Located_and_coded' is ignored, as multiple inheritance is not supported.
+example.i:1: Warning 862: The layout of class 'Rooted' is not known, as a member or a base class of it is of a type which is not known: C++ alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.

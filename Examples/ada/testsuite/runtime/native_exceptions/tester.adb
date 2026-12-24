@@ -19,6 +19,21 @@ with
      native_exceptions.Located_and_coded,
      native_exceptions.Reader,
      native_exceptions.int_Vector,
+     native_exceptions.Tally,
+     native_exceptions.Sealed,
+     native_exceptions.Shapeless,
+     native_exceptions.Triangle,
+     native_exceptions.Holder,
+     native_exceptions.Kept,
+     native_exceptions.Rooted,
+
+     native_exceptions.Failure.Guards,
+     native_exceptions.Refusal.Guards,
+     native_exceptions.token_error.Guards,
+     native_exceptions.runtime_error.Guards,
+     native_exceptions.Located_and_coded.Guards,
+     native_exceptions.Tally.Guards,
+     native_exceptions.Triangle.Guards,
 
      ada_Functions,
      swig.Exceptions,
@@ -33,7 +48,8 @@ with
 procedure Tester
 --
 --  A C++ exception reaches Ada, where the binding is generated with '-cpp-exceptions': a class which is thrown has
---  an exception of Ada, and the handler of it is given the object.
+--  an exception of Ada, and the handler of it is given the object. Ada throws an object of such a class too, which
+--  C++ catches, or a handler of Ada.
 --
 is
    use native_exceptions,
@@ -46,6 +62,54 @@ is
 
    Why    : chars_ptr := new_String ("the disk is full");
    Caught : Boolean;
+
+
+   package not_Thrown
+   --
+   --  A procedure of the name by which Ada throws, for each class of which C++ throws no copy. The package of such a
+   --  class declares none: where one did, a call which sees both would be ambiguous, and the tester would not compile.
+   --
+   is
+      procedure throw (Self : in Sealed   .Item);
+      procedure throw (Self : in Holder   .Item);
+      procedure throw (Self : in Kept     .Item);
+      procedure throw (Self : in Shapeless.Item'Class);
+
+      Calls : Natural := 0;
+   end not_Thrown;
+
+
+   package body not_Thrown
+   is
+      procedure throw (Self : in Sealed.Item)
+      is
+         pragma Unreferenced (Self);
+      begin
+         Calls := Calls + 1;
+      end throw;
+
+      procedure throw (Self : in Holder.Item)
+      is
+         pragma Unreferenced (Self);
+      begin
+         Calls := Calls + 1;
+      end throw;
+
+      procedure throw (Self : in Kept.Item)
+      is
+         pragma Unreferenced (Self);
+      begin
+         Calls := Calls + 1;
+      end throw;
+
+      procedure throw (Self : in Shapeless.Item'Class)
+      is
+         pragma Unreferenced (Self);
+      begin
+         Calls := Calls + 1;
+      end throw;
+   end not_Thrown;
+
 begin
    check (checked_divide (12, 4) = 3,              "a call which does not throw returns its result");
 
@@ -518,6 +582,291 @@ begin
       check (Caught,                               "an index which a container of the library does not have is thrown");
       check (not swig.Exceptions.is_Pending,       "and nothing is left pending");
    end the_errors_of_a_wrapper;
+
+
+   what_Ada_throws :
+   begin
+      Caught := False;
+
+      declare
+         the_Failure : aliased Failure.Item := Failure.construct (Why, 12);
+         the_Guard   :         Failure.Guards.Guard (the_Failure'Access) with Unreferenced;
+      begin
+         Failure.throw (the_Failure);
+      exception
+         when the_Occurrence : Failure.Thrown =>
+            Caught := True;
+            check (Failure.thrown_Object (the_Occurrence).code = 12,   "the handler is given an object with the member of the one which Ada threw");
+            check (Text (Failure.thrown_Object (the_Occurrence).what) = "the disk is full",   "and with what its base holds");
+      end;
+
+      check (Caught,                               "an object which Ada throws is handled by the exception of its class");
+
+      Caught := False;
+
+      declare
+         the_Tally : aliased Tally.Item := Tally.construct (7);
+         the_Guard :         Tally.Guards.Guard (the_Tally'Access) with Unreferenced;
+      begin
+         check (tallies_alive = 1 and tallies_copied = 0,   "an object which Ada makes is counted, and not copied");
+
+         begin
+            Tally.throw (the_Tally);
+         exception
+            when the_Occurrence : Tally.Thrown =>
+               Caught := True;
+               check (tallies_alive  = 2,          "what is thrown is another object");
+               check (tallies_copied = 1,          "which the copy constructor of its class made, once");
+               check (Tally.thrown_Object (the_Occurrence).number = 7,   "with the member of the object which was given");
+         end;
+
+         check (Caught,                            "an object of a class which counts its objects is thrown and handled");
+         check (tallies_alive = 1,                 "the copy is destructed once it is handled");
+      end;
+
+      check (tallies_alive = 0,                    "and the object of Ada when its guard is left");
+
+      Caught := False;
+
+      declare
+         the_Refusal : aliased Refusal.Item := Refusal.construct (Why);
+         the_Guard   :         Refusal.Guards.Guard (the_Refusal'Access) with Unreferenced;
+      begin
+         begin
+            Refusal.throw (the_Refusal);
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               Caught := Failure.thrown_Object (the_Occurrence).level = 3;
+         end;
+
+         check (Caught,                            "an object of a derived class is handled by the exception of its base, as itself");
+
+         Caught := False;
+
+         begin
+            Failure.throw (the_Refusal);
+         exception
+            when Refusal.Thrown =>
+               null;
+            when the_Occurrence : Failure.Thrown =>
+               Caught :=          Failure.thrown_Object (the_Occurrence).level = 2
+                         and then Failure.thrown_Object (the_Occurrence).code  = 99;
+         end;
+
+         check (Caught,                            "the 'throw' of a base throws the part of the object which is of that base, as C++ does");
+      end;
+
+      Caught := False;
+
+      begin
+         Status.throw ((code => 3, detail => 4));
+      exception
+         when the_Occurrence : Status.Thrown =>
+            Caught :=          Status.thrown_Object (the_Occurrence).code   = 3
+                      and then Status.thrown_Object (the_Occurrence).detail = 4;
+      end;
+
+      check (Caught,                               "a structure is thrown, with its members");
+
+      Caught := False;
+
+      begin
+         int_Carrier.throw (int_Carrier.construct (5));
+      exception
+         when the_Occurrence : int_Carrier.Thrown =>
+            Caught := int_Carrier.thrown_Object (the_Occurrence).value = 5;
+      end;
+
+      check (Caught,                               "an instance of a template is thrown");
+
+      Caught := False;
+
+      begin
+         Fault.throw (Fault.construct (6));
+      exception
+         when the_Occurrence : Fault.Thrown =>
+            Caught := Fault.thrown_Object (the_Occurrence).number = 6;
+      end;
+
+      check (Caught,                               "a class which is nested in another is thrown");
+
+      Caught := False;
+
+      declare
+         the_Error : aliased token_error.Item := token_error.construct (30, 4);
+         the_Guard :         token_error.Guards.Guard (the_Error'Access) with Unreferenced;
+      begin
+         token_error.throw (the_Error);
+      exception
+         when the_Occurrence : parse_error.Thrown =>
+            Caught := parse_error.thrown_Object (the_Occurrence).line = 30;
+      end;
+
+      check (Caught,                               "a class of a namespace is thrown, and handled by the exception of its base");
+
+      Caught := False;
+
+      declare
+         the_Error : aliased runtime_error.Item := runtime_error.construct (Why);
+         the_Guard :         runtime_error.Guards.Guard (the_Error'Access) with Unreferenced;
+      begin
+         runtime_error.throw (the_Error);
+      exception
+         when the_Occurrence : the_exception.Thrown =>
+            Caught := Text (the_exception.thrown_Object (the_Occurrence).what) = "the disk is full";
+      end;
+
+      check (Caught,                               "a standard exception which Ada makes is thrown, with its message");
+
+      Caught := False;
+
+      declare
+         the_Both  : aliased Located_and_coded.Item := Located_and_coded.construct (8, 9);
+         the_Guard :         Located_and_coded.Guards.Guard (the_Both'Access) with Unreferenced;
+      begin
+         Located_and_coded.throw (the_Both);
+      exception
+         when the_Occurrence : Coded.Thrown =>
+            Caught :=          Coded.thrown_Object (the_Occurrence).code  = 9
+                      and then Coded.thrown_Object (the_Occurrence).which = 1009;
+      end;
+
+      check (Caught,                               "an object of two bases is handled as the second, at its place in the copy");
+
+      Caught := False;
+
+      declare
+         the_Triangle : aliased Triangle.Item := Triangle.construct;
+         the_Guard    :         Triangle.Guards.Guard (the_Triangle'Access) with Unreferenced;
+      begin
+         Triangle.throw (the_Triangle);
+      exception
+         when the_Occurrence : Shapeless.Thrown =>
+            Caught := Shapeless.thrown_Object (the_Occurrence).sides = 3;
+      end;
+
+      check (Caught,                               "a class which is derived from an abstract one is handled by the exception of that one");
+
+      Caught := False;
+
+      begin
+         begin
+            throw_failure (Why, 8);
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               Failure.throw (Failure.thrown_Object (the_Occurrence).all);
+         end;
+      exception
+         when the_Occurrence : Failure.Thrown =>
+            Caught := Failure.thrown_Object (the_Occurrence).code = 8;
+      end;
+
+      check (Caught,                               "a handler throws a copy of the object which it was given, which an outer one handles");
+
+      ada_Functions.Finalized := 0;
+
+      check (caught_by_cpp (ada_Functions.throws_by_Ada'Access, 44) = 44,
+                                                   "an object which Ada throws is caught by C++");
+      check (ada_Functions.Finalized = 1,          "and the object of the function of Ada which threw it is finalized");
+
+      Caught := False;
+
+      begin
+         call_through (ada_Functions.throws_by_Ada'Access, 45);
+      exception
+         when the_Occurrence : Failure.Thrown =>
+            Caught := Failure.thrown_Object (the_Occurrence).code = 45;
+      end;
+
+      check (Caught,                               "and passes through a function of C++ to a handler of Ada");
+      check (guards_alive = 0,                     "whose objects are destructed");
+   end what_Ada_throws;
+
+
+   what_Ada_cannot_throw :
+   declare
+      use ada.Strings.fixed;
+   begin
+      Caught := False;
+
+      begin
+         throw_sealed (6);
+      exception
+         when the_Occurrence : Sealed.Thrown =>
+            Caught := Sealed.thrown_Object (the_Occurrence).number = 6;
+      end;
+
+      check (Caught,                               "a class which is only moved is thrown by C++, and handled by its exception");
+
+      Caught := False;
+
+      begin
+         throw_holder (7);
+      exception
+         when the_Occurrence : Holder.Thrown =>
+            Caught := Holder.thrown_Object (the_Occurrence).number = 7;
+      end;
+
+      check (Caught,                               "and so is one which holds what is only moved");
+
+      Caught := False;
+
+      begin
+         Kept.fail (9);
+      exception
+         when the_Occurrence : Kept.Thrown =>
+            Caught := Kept.thrown_Object (the_Occurrence).number = 9;
+      end;
+
+      check (Caught,                               "and one whose destructor is not public, which its own function throws");
+
+      declare
+         use Sealed, Holder, Kept, Shapeless, not_Thrown;
+
+         the_Sealed   : aliased  Sealed  .Item    := Sealed  .construct (1);
+         the_Holder   : aliased  Holder  .Item    := Holder  .construct (2);
+         the_Kept     : constant Kept    .Pointer := Kept    .make (3);
+         the_Triangle : aliased  Triangle.Item    := Triangle.construct;
+         the_Guard    :          Triangle.Guards.Guard (the_Triangle'Access) with Unreferenced;
+      begin
+         throw (the_Sealed);
+         throw (the_Holder);
+         throw (the_Kept.all);
+         throw (Shapeless.Item'Class (the_Triangle));
+
+         Kept.release (the_Kept);
+      end;
+
+      check (not_Thrown.Calls = 4,                 "a class of which C++ throws no copy has no 'throw': one which is not copied, or not destructed, and an abstract one");
+
+      Caught := False;
+
+      begin
+         throw_rooted (5);
+      exception
+         when the_Occurrence : Rooted.Thrown =>
+            Caught := Rooted.thrown_Object (the_Occurrence).root = 5;
+      end;
+
+      check (Caught,                               "a class whose base the tool is not shown is thrown by C++, and handled by its exception");
+
+      Caught := False;
+
+      declare
+         the_Rooted : constant Rooted.Pointer := Rooted.new_Item (4);
+      begin
+         begin
+            Rooted.throw (the_Rooted.all);
+         exception
+            when the_Occurrence : runtime_error.Thrown =>
+               Caught := Index (Text (runtime_error.thrown_Object (the_Occurrence).what), "cannot copy an object of this class") /= 0;
+         end;
+
+         Rooted.delete (the_Rooted);
+      end;
+
+      check (Caught,                               "where the compiler alone knows that it cannot be copied, an error which says so is thrown in its place");
+   end what_Ada_cannot_throw;
 
 
    free (Why);

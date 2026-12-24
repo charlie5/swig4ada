@@ -13,6 +13,11 @@
 #  imports for an exception must be one which the object of the wrapper defines or refers to: the wrapper names the
 #  type information of each class which is thrown, so the compiler says what its symbol is.
 #
+#  The package of such a class has a procedure by which Ada throws an object of it too, where C++ can copy one
+#  ('pragma Import (CPP, throw, "ada_throw_Failure");'), which imports a function that the tool adds to the wrapper.
+#  That function is compiled with the wrapper, for each class of the suite which is thrown, and each which a spec
+#  imports must be one which the object of the wrapper defines.
+#
 #  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
 #  run fails without the option too is passed over, as the launcher reports it.
 #
@@ -34,11 +39,13 @@ Build = os.path.join(Here, "unit-build", "thrown")
 Only  = sys.argv[1:]
 
 Imported = re.compile(r'pragma\s+Import\s*\(\s*Cpp\s*,\s*\w+\s*,\s*"([A-Za-z_]\w*)\'Class"\s*\)\s*;', re.I)
+Throwing = re.compile(r'pragma\s+Import\s*\(\s*(?:C|CPP)\s*,\s*\w+\s*,\s*"((?-i:ada_throw_)\w+)"\s*\)\s*;', re.I)     # Not 'Ada_throw_...', a function of the interface.
 
 
 def check(the_Case):
     """Generates the case with the option, and checks its exceptions. Returns the name, how many exceptions its specs
-       declare, and what is wrong: nothing, or what failed; None where the case fails without the option too."""
+       declare, how many procedures which throw, and what is wrong: nothing, or what failed; None where the case fails
+       without the option too."""
 
     Name, Input, is_Cpp, Options = the_Case
 
@@ -70,27 +77,35 @@ def check(the_Case):
 
         if Plain.returncode != 0:
             shutil.rmtree(Folder, ignore_errors=True)
-            return Name, 0, None
+            return Name, 0, 0, None
 
         open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
-        return Name, 0, "it is not generated with the option: " + last_of(Generated.stdout)
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout)
 
-    Symbols = []     # Each with the spec which imports it.
-    Wrong   = []
+    Symbols  = []     # Each with the spec which imports it.
+    Throwers = []     # Likewise, the functions of the wrapper which throw.
+    Wrong    = []
 
     for Spec in sorted(Each for Each in os.listdir(Folder) if Each.endswith(".ads")):
-        Found = Imported.findall(open(os.path.join(Folder, Spec), errors="replace").read())
+        Text  = open(os.path.join(Folder, Spec), errors="replace").read()
+        Found = Imported.findall(Text)
+        Throw = Throwing.findall(Text)
 
-        if Found:
+        Throwers += [(Each, Spec) for Each in Throw]
+
+        if Throw and not Found:
+            Wrong.append("the spec '" + Spec + "' has a procedure which throws, and no exception")
+
+        if Found or Throw:
             Symbols += [(Each, Spec) for Each in Found]
             Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root, Spec])
 
             if Compiled.returncode != 0:
                 Wrong.append("the spec '" + Spec + "' does not compile: " + last_of(Compiled.stdout, "error"))
 
-    if not Symbols:
+    if not Symbols and not Throwers:
         shutil.rmtree(Folder, ignore_errors=True)     # Nothing to look at.
-        return Name, 0, ""
+        return Name, 0, 0, ""
 
     Object = os.path.join(Folder, "the_wrap.o")
 
@@ -104,16 +119,22 @@ def check(the_Case):
     if Compiled.returncode != 0:
         Wrong.append("the wrapper does not compile: " + last_of(Compiled.stdout, "error"))
     else:
-        Emitted = set(Line.split()[-1] for Line in run(["nm", Object]).stdout.split("\n") if Line.strip())
+        Listed  = [Line.split() for Line in run(["nm", Object]).stdout.split("\n") if Line.strip()]
+        Emitted = set(Each [-1] for Each in Listed)
+        Defined = set(Each [-1] for Each in Listed if len(Each) == 3 and Each [1] == "T")     # A function which the object defines.
 
         for Symbol, Spec in Symbols:
             if Symbol not in Emitted:
                 Wrong.append("'" + Symbol + "', which '" + Spec + "' imports, is no symbol of the wrapper")
 
+        for Symbol, Spec in Throwers:
+            if Symbol not in Defined:
+                Wrong.append("'" + Symbol + "', which '" + Spec + "' imports, is no function of the wrapper")
+
     if not Wrong:
         shutil.rmtree(Folder, ignore_errors=True)
 
-    return Name, len(Symbols), "; ".join(Wrong)
+    return Name, len(Symbols), len(Throwers), "; ".join(Wrong)
 
 
 os.makedirs(Build, exist_ok=True)
@@ -121,13 +142,17 @@ os.makedirs(Build, exist_ok=True)
 with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
     Results = list(Pool.map(check, [Each for Each in the_Cases(Only) if Each[2]]))
 
-Passed_over = [Name for Name, Count, Wrong in Results if Wrong is None]
-Failures    = [(Name, Wrong) for Name, Count, Wrong in Results if Wrong]
-Exceptions  = sum(Count for Name, Count, Wrong in Results)
-With_one    = sum(1 for Name, Count, Wrong in Results if Count)
+Passed_over = [Name for Name, Count, Thrown, Wrong in Results if Wrong is None]
+Failures    = [(Name, Wrong) for Name, Count, Thrown, Wrong in Results if Wrong]
+Exceptions  = sum(Count  for Name, Count, Thrown, Wrong in Results)
+Throwers    = sum(Thrown for Name, Count, Thrown, Wrong in Results)
+With_one    = sum(1 for Name, Count, Thrown, Wrong in Results if Count)
 
 if not Only and Exceptions == 0:
     Failures.append(("every case", "no case has an exception, so nothing is checked"))
+
+if not Only and Throwers == 0:
+    Failures.append(("every case", "no case has a procedure which throws, so none is checked"))
 
 with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name, Wrong in Failures:
@@ -136,12 +161,12 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its run fails without the option too\n")
 
-    for Name, Count, Wrong in Results:
-        if Count:
-            Report.write(Name + ": %d exceptions\n" % Count)
+    for Name, Count, Thrown, Wrong in Results:
+        if Count or Thrown:
+            Report.write(Name + ": %d exceptions, %d procedures which throw\n" % (Count, Thrown))
 
-print("Cases generated with '-cpp-exceptions': %d (%d passed over).   Exceptions: %d, of %d cases.   Cases which fail: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), Exceptions, With_one, len(Failures)))
+print("Cases generated with '-cpp-exceptions': %d (%d passed over).   Exceptions: %d, of %d cases.   Procedures which throw: %d.   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), Exceptions, With_one, Throwers, len(Failures)))
 
 for Name, Wrong in Failures[:20]:
     print("   " + Name + ": " + Wrong)

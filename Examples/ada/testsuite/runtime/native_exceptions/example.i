@@ -17,6 +17,15 @@
 %exceptionclass Located;
 %exceptionclass Coded;
 
+//  Those which Ada throws, and those of which it cannot, as C++ makes no copy of an object of them.
+//
+%exceptionclass Tally;
+%exceptionclass Sealed;
+%exceptionclass Shapeless;
+%exceptionclass Holder;
+%exceptionclass Kept;
+%exceptionclass Rooted;
+
 //  A class which is derived from one that is thrown, and is said not to be.
 //
 %noexceptionclass Misuse;

@@ -208,3 +208,106 @@ inline int caught_by_cpp (Action the_Action, int the_Value)
 
   return 0;
 }
+
+/* What Ada throws: an object of a class which is thrown, of which C++ makes the copy that is thrown. The objects of
+   this class are counted, and so are the copies which are made of one. */
+
+inline int& tally_count ()
+{
+  static int the_Count = 0;
+  return the_Count;
+}
+
+inline int& tally_copies ()
+{
+  static int the_Count = 0;
+  return the_Count;
+}
+
+class Tally {
+public:
+  Tally (int the_Number) : number (the_Number)                 { ++tally_count (); }
+  Tally (const Tally& the_Other) : number (the_Other.number)   { ++tally_count ();   ++tally_copies (); }
+  virtual ~Tally ()                                            { --tally_count (); }
+
+  int number;
+};
+
+inline int tallies_alive ()    { return tally_count (); }
+inline int tallies_copied ()   { return tally_copies (); }
+
+/* Classes which C++ throws and Ada cannot, as no copy can be made of an object of them: one which deletes its copy
+   constructor and is moved, an abstract one, one which holds what is only moved, and one whose destructor is not
+   public, which its own functions alone throw. A class which is derived from the abstract one, and is not abstract,
+   is thrown by both. */
+
+class Sealed {
+public:
+  Sealed (int the_Number) : number (the_Number) {}
+  Sealed (const Sealed&) = delete;
+  Sealed (Sealed&& the_Other) : number (the_Other.number) {}
+
+  int number;
+};
+
+class Shapeless {
+public:
+  virtual ~Shapeless () {}
+  virtual int sides () const = 0;
+};
+
+class Triangle : public Shapeless {
+public:
+  int sides () const override { return 3; }
+};
+
+struct Moved_handle {
+  Moved_handle () {}
+  Moved_handle (Moved_handle&&) {}
+};
+
+class Holder {
+public:
+  Holder (int the_Number) : number (the_Number) {}
+
+  Moved_handle handle;
+  int          number;
+};
+
+class Kept {
+public:
+  static Kept* make (int the_Number)      { return new Kept (the_Number); }
+  static void  release (Kept* the_Kept)   { delete the_Kept; }
+  static void  fail (int the_Number)      { Guard the_Guard;   throw Kept (the_Number); }
+
+  int number;
+
+protected:
+  Kept (int the_Number) : number (the_Number) {}
+  ~Kept () {}
+};
+
+inline void throw_sealed (int number)   { Guard the_Guard;   throw Sealed (number); }
+inline void throw_holder (int number)   { Guard the_Guard;   throw Holder (number); }
+
+/* A class of which the compiler alone knows that it cannot be copied: its base, which the tool is not shown, is only
+   moved. The tool gives it the means to be thrown, and the wrapper throws an error in its place. */
+
+#ifndef SWIG
+class Unshown {
+public:
+  Unshown () {}
+  Unshown (const Unshown&) = delete;
+  Unshown (Unshown&&) {}
+};
+#endif
+
+class Rooted : public Unshown {
+public:
+  Rooted (int the_Number) : number (the_Number) {}
+  virtual int root () const { return number; }
+
+  int number;
+};
+
+inline void throw_rooted (int number)   { Guard the_Guard;   throw Rooted (number); }
