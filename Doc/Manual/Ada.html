@@ -2636,9 +2636,14 @@ pointer points to (<tt>decltype (*first)</tt>) is worked out too, and so is that
 (<tt>decltype (ratio (1))</tt>, <tt>decltype (number.twice ().half ())</tt>) and of a comma.
 A variable which is <tt>auto</tt> has the type of its value, with one value in braces
 (<tt>auto size {5};</tt>) or a call (<tt>auto half = ratio (2);</tt>).
+A requires-clause is read ahead of <tt>= default</tt> and <tt>= delete</tt>, and after the
+type which follows an arrow; it is not weighed, so a member whose constraint does not hold in
+an instance is bound in it.
 Where the function which is called has overloads which take as many arguments and return
 another type, the type is not worked out, and what is declared with it is left out with a
 warning.
+So is what takes or returns a typedef of a type which the compiler alone works out: a
+<tt>decltype</tt> which is not worked out, and GCC's <tt>__underlying_type (E)</tt>.
 </p>
 
 <p>
