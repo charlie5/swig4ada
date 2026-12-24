@@ -26,6 +26,10 @@
 %exceptionclass Kept;
 %exceptionclass Rooted;
 
+//  A class whose virtual function Ada overrides through a director, and throws from.
+//
+%feature ("director") Weigher;
+
 //  A class which is derived from one that is thrown, and is said not to be.
 //
 %noexceptionclass Misuse;

@@ -311,3 +311,67 @@ public:
 };
 
 inline void throw_rooted (int number)   { Guard the_Guard;   throw Rooted (number); }
+
+/* Classes whose virtual function Ada overrides: what the override throws passes through the function of C++ which
+   called it, and is caught by C++ or by Ada. The function of the second takes a structure by value, which Ada cannot
+   override through the vtable, so its class has a director. */
+
+class Visitor {
+public:
+  virtual ~Visitor () {}
+  virtual int visit (int the_Value) { return the_Value; }
+};
+
+inline int visited_by_cpp (Visitor* the_Visitor, int the_Value)
+{
+  try
+  {
+    return the_Visitor->visit (the_Value);
+  }
+  catch (const Failure& the_Failure)
+  {
+    return the_Failure.code ();
+  }
+  catch (...)
+  {
+    return -1;
+  }
+}
+
+inline int visit_through (Visitor* the_Visitor, int the_Value)
+{
+  Guard the_Guard;
+  return the_Visitor->visit (the_Value);
+}
+
+class Weigher {
+public:
+  virtual ~Weigher () {}
+  virtual int weigh (Status the_Status) { return the_Status.code + the_Status.detail; }
+};
+
+inline int weighed_by_cpp (Weigher* the_Weigher, int code, int detail)
+{
+  Status the_Status = { code, detail };
+
+  try
+  {
+    return the_Weigher->weigh (the_Status);
+  }
+  catch (const Failure& the_Failure)
+  {
+    return the_Failure.code ();
+  }
+  catch (...)
+  {
+    return -1;
+  }
+}
+
+inline int weigh_through (Weigher* the_Weigher, int code, int detail)
+{
+  Guard  the_Guard;
+  Status the_Status = { code, detail };
+
+  return the_Weigher->weigh (the_Status);
+}

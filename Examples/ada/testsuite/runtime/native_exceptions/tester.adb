@@ -26,6 +26,8 @@ with
      native_exceptions.Holder,
      native_exceptions.Kept,
      native_exceptions.Rooted,
+     native_exceptions.Visitor,
+     native_exceptions.Weigher,
 
      native_exceptions.Failure.Guards,
      native_exceptions.Refusal.Guards,
@@ -36,6 +38,7 @@ with
      native_exceptions.Triangle.Guards,
 
      ada_Functions,
+     Overriders,
      swig.Exceptions,
      swig.Pointers,
      interfaces.C.Strings,
@@ -781,6 +784,89 @@ begin
       check (Caught,                               "and passes through a function of C++ to a handler of Ada");
       check (guards_alive = 0,                     "whose objects are destructed");
    end what_Ada_throws;
+
+
+   what_an_override_throws :
+   begin
+      declare
+         the_Refuser : aliased Overriders.Refuser;     -- Derived in Ada from the class itself.
+      begin
+         check (visited_by_cpp (the_Refuser'unchecked_Access, 4) = 8,
+                                                   "C++ calls a virtual function which Ada overrides");
+
+         ada_Functions.Finalized := 0;
+
+         check (visited_by_cpp (the_Refuser'unchecked_Access, -17) = 17,
+                                                   "what the override throws is caught by the function of C++ which called it");
+         check (ada_Functions.Finalized = 1,       "and the object of the override is finalized");
+
+         Caught := False;
+
+         begin
+            check (visit_through (the_Refuser'unchecked_Access, -18) = 0,
+                                                   "a call whose override throws does not return");
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               Caught := Failure.thrown_Object (the_Occurrence).code = 18;
+         end;
+
+         check (Caught,                            "or passes through that function to a handler of Ada");
+         check (guards_alive = 0,                  "whose objects are destructed");
+
+         Caught := False;
+
+         begin
+            check (the_Refuser.visit (-19) = 0,    "a call of Ada whose override throws does not return");
+         exception
+            when the_Occurrence : runtime_error.Thrown =>
+               Caught := Text (runtime_error.thrown_Object (the_Occurrence).what) = "thrown by an override";
+         end;
+
+         check (Caught,                            "and is handled where Ada calls the override itself, by the exception of a base");
+
+         Visitor.destruct_0 (Visitor.Item (the_Refuser));
+      end;
+
+      declare
+         the_Balance : aliased Overriders.Balance;     -- Derived in Ada from the director of its class.
+      begin
+         check (weighed_by_cpp (the_Balance'unchecked_Access, 3, 5) = 15,
+                                                   "C++ calls a virtual function which Ada overrides through a director");
+
+         ada_Functions.Finalized := 0;
+
+         check (weighed_by_cpp (the_Balance'unchecked_Access, -27, 0) = 27,
+                                                   "what that override throws is caught by the function of C++ which called it");
+         check (ada_Functions.Finalized = 1,       "and the object of the override is finalized");
+
+         Caught := False;
+
+         begin
+            check (weigh_through (the_Balance'unchecked_Access, -28, 0) = 0,
+                                                   "a call whose override throws, through a director, does not return");
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               Caught := Failure.thrown_Object (the_Occurrence).code = 28;
+         end;
+
+         check (Caught,                            "or passes through the director and that function to a handler of Ada");
+         check (guards_alive = 0,                  "whose objects are destructed");
+
+         Caught := False;
+
+         begin
+            check (Weigher.weigh (the_Balance'Access, (code => -29, detail => 0)) = 0,
+                                                   "a call of Ada, which C++ makes the virtual call of, does not return");
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               Caught := Failure.thrown_Object (the_Occurrence).code = 29;
+         end;
+
+         check (Caught,                            "and is handled where Ada calls the function of the class");
+
+         Weigher.destruct_0 (Weigher.Item (the_Balance));
+      end;
+   end what_an_override_throws;
 
 
    what_Ada_cannot_throw :
