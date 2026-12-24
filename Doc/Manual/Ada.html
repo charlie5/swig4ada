@@ -1252,6 +1252,10 @@ pragma Convention (C, Colour);
 
 <p>
 An enumeration with no name gives constants.
+One which C++ declares with no literal (<tt>enum class align_val_t : std::size_t;</tt>) is
+given one, as Ada has no enumeration without: <tt>nil</tt>, of the value 0, or
+<tt>the_nil</tt> where its package has another declaration of that name, or a package within
+it (<tt>typedef nil_ nil;</tt>), which keeps its name.
 An enumeration which names its underlying type (<tt>enum Small : unsigned char</tt>) is
 given the size of that type, however the type is named: by the words of C, by a name of the C
 library (<tt>enum class Small : std::uint8_t</tt>, which is <tt>for Small'Size use 8;</tt>),
