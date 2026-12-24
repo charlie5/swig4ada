@@ -582,6 +582,22 @@ has the literal <tt>json_type_array</tt> and the array type <tt>json_type_array_
 A member function which has the name of a type of its class, but for its case, is prefixed
 too (<tt>int mode ();</tt> beside <tt>enum Mode</tt> is <tt>the_mode</tt>), whether it is
 virtual or not, and a function which overrides it in a derived class has that name.
+An enumeration which its class leads back to through what it holds (a nested structure
+with a function that takes it, say) is declared in the top package, named after its class
+(<tt>Meta_Call</tt>, for <tt>Call</tt> of <tt>Meta</tt>), and the package of the class has
+a subtype of it and each of its literals under their own names, so that
+<tt>Meta.Call</tt> and <tt>Meta.IndexOfMethod</tt> read as those of any other class.
+A member function of the class which has the name of such a literal, but for its case,
+keeps its name, as Ada tells a function from a literal by its parameters
+(<tt>int indexOfMethod (const char *);</tt> beside <tt>enum Call { IndexOfMethod };</tt>).
+Where the literals are constants, as those of an enumeration with a value that is not
+worked out are, the function is prefixed (<tt>int reorder (int);</tt> beside
+<tt>enum Rank { Reorder = base (2) };</tt> is <tt>the_reorder</tt>), whichever package
+declares the enumeration, and so is a static member variable of the name of a literal of
+either kind (<tt>the_readProperty</tt>).
+A literal of an enumeration of the top package which has the name of a type of the
+package of its class (<tt>Item</tt>, <tt>Pointer</tt>) is prefixed in both
+(<tt>the_Item</tt>).
 So is the function which reaches a member of a class that C++ alone makes, where the
 member has such a name, that of a type which the package of every class declares
 (<tt>long Item;</tt> is reached by <tt>the_Item</tt>), or that of the module.
