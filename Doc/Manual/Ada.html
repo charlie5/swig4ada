@@ -42,6 +42,10 @@
 </ul>
 <li><a href="#Ada_stl">The C++ standard library</a>
 <li><a href="#Ada_exceptions">Exceptions</a>
+<ul>
+<li><a href="#Ada_pending_exceptions">Pending exceptions</a>
+<li><a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>
+</ul>
 <li><a href="#Ada_layout">Layout</a>
 <li><a href="#Ada_modules">Modules</a>
 <li><a href="#Ada_warnings">Warnings</a>
@@ -271,6 +275,15 @@ The options which are particular to Ada are:
 </tr>
 
 <tr>
+<td>-cpp-exceptions</td>
+<td>Let a C++ exception leave the wrapper function and reach Ada, and declare an exception
+of Ada in the package of each class which C++ throws (see
+<a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>). It is for GNAT, and
+for C++: it changes nothing of a binding to C. By default a wrapper records an exception as
+pending.</td>
+</tr>
+
+<tr>
 <td>-debug-log</td>
 <td>Write a record of what the module does to <tt>swig4ada-debug.log</tt>, in the current
 directory. Setting the environment variable <tt>SWIG4ADA_DEBUG</tt> does the same.</td>
@@ -409,6 +422,9 @@ libstdc++ gives a string, and the wrapper file checks that when it is compiled.
 <p>
 A program may also use <tt>swig.Exceptions</tt> (see
 <a href="#Ada_exceptions">Exceptions</a>).
+A binding which is generated with <tt>-cpp-exceptions</tt> needs one more,
+<tt>swig.cpp_Exceptions</tt>, and a program which uses it is linked with the shared library of
+GCC's unwinder (see <a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>).
 The wrapper file is compiled as C or C++ and linked with the program, most simply by a
 GNAT project which names both languages:
 </p>
@@ -3261,7 +3277,17 @@ is a pointer to the first of its elements, as a pointer to an array of C is.
 
 
 <p>
-A C++ exception must not pass through Ada code.
+A C++ exception is dealt with in one of two ways. By default the wrapper function catches
+it, where the interface file says that it may be thrown, and records it as pending, for the
+program to ask after. With the option <tt>-cpp-exceptions</tt> it reaches Ada, and is handled
+there as an exception of Ada.
+</p>
+
+<H3><a name="Ada_pending_exceptions">41.7.1 Pending exceptions</a></H3>
+
+
+<p>
+By default a C++ exception is not meant to pass through Ada code.
 Where the interface file catches one (a <tt>throws</tt> typemap, <tt>%exception</tt>,
 <tt>%catches</tt>, or the <tt>SWIG_exception</tt> macro of <tt>exception.i</tt>), or a
 <tt>%contract</tt> fails, the wrapper function does not raise an Ada exception.
@@ -3290,6 +3316,179 @@ them) are classes of the module, with their virtual functions in their places, s
 exception class of a library which is derived from one of them is bound whole.
 A string which is thrown is recorded with its text: a <tt>const char *</tt>, and, with
 <tt>%include &lt;std_string.i&gt;</tt>, a <tt>std::string</tt>.
+</p>
+
+<H3><a name="Ada_native_exceptions">41.7.2 C++ exceptions as Ada exceptions</a></H3>
+
+
+<p>
+With the option <tt>-cpp-exceptions</tt> no wrapper function catches anything. A C++
+exception leaves it, and is handled in Ada by a handler which names the class that was
+thrown. The package of each class which C++ throws declares an exception for it,
+<tt>Thrown</tt>, and a function which gives the handler the object:
+</p>
+
+<div class="code"><pre>
+class Failure : public std::runtime_error {
+public:
+  Failure (const char* why, int code);
+  int code () const;
+};
+
+void save (const char* name);     // Throws a Failure.
+</pre></div>
+
+<div class="targetlang"><pre>
+with shapes.Failure;
+...
+   begin
+      save (the_Name);
+   exception
+      when the_Occurrence : shapes.Failure.Thrown =&gt;
+         declare
+            the_Failure : constant shapes.Failure.Pointer := shapes.Failure.thrown_Object (the_Occurrence);
+         begin
+            put_Line (Value (the_Failure.what) &amp; the_Failure.code'Image);
+         end;
+   end;
+</pre></div>
+
+<p>
+The work is done by GNAT, whose run-time handles the exceptions of C++ beside those of Ada.
+The package declares:
+</p>
+
+<div class="targetlang"><pre>
+   Thrown : exception;
+   function thrown_Object (From : in ada.Exceptions.Exception_Occurrence) return Pointer;
+private
+   pragma Import (Cpp, Thrown, "_ZTI7Failure'Class");
+</pre></div>
+
+<p>
+Where the class has something of one of those names, the name has a prefix
+(<tt>the_Thrown</tt>, <tt>the_thrown_Object</tt>).
+<tt>Thrown</tt> is imported by the symbol of the type information of the class, which the
+tool makes from the name of the class, and which GNAT matches as C++ matches a
+<tt>catch</tt> clause:
+</p>
+
+<ul>
+<li>The exception of a class handles an object of that class, and of any class which is
+derived from it. Handlers are tried in their order, so the handler of a derived class is
+written ahead of that of its base.
+<li><tt>thrown_Object</tt> gives the object as the class of the handler which caught it: for
+a derived class which was caught by the exception of a base, the base, wherever it lies
+in the object. It is the function of the package whose <tt>Thrown</tt> the handler names,
+and raises <tt>Constraint_Error</tt> for any other occurrence (one which <tt>others</tt>, or the
+exception of another class, has caught). The object is there until the handler is left, and
+its pointer is not to be kept.
+<li><tt>raise;</tt> in a handler raises the exception again, for an outer handler.
+<li>What is thrown and has no exception (a number, a string, a class which the binding does
+not have, or which is not said to be thrown) is handled by <tt>when others</tt> alone, as the
+exception <tt>System.Exceptions.Foreign_Exception</tt> of GNAT, with no message.
+<li>One which nothing handles is not reported as an exception of Ada is. No handler is found,
+so C++ ends the program (<tt>std::terminate</tt>), and it ends badly beside GNAT's run-time.
+Give the main program a handler of <tt>others</tt>.
+<li>The objects of the functions which the exception leaves are destructed, those of C++,
+and finalized, those of Ada. An exception of Ada passes likewise through a function of C++
+which called a function of Ada, and <tt>catch (...)</tt> of C++ catches it.
+</ul>
+
+<p>
+A class is one which is thrown where the interface file says so, where a function is said to
+throw it, or where a base class of it is one:
+</p>
+
+<div class="code"><pre>
+%exceptionclass Status;               // C++ throws it.
+%catches (Oddity) transmit;           // So is 'Oddity', as is a class which a throw specification names.
+%noexceptionclass Quiet;              // Though its base is thrown, it is given no exception.
+</pre></div>
+
+<p>
+With <tt>%include &lt;std_except.i&gt;</tt> the standard exceptions are classes which are
+thrown, so each class of a library which is derived from one of them has its exception with
+nothing more said, and the exception of <tt>std::exception</tt>,
+<tt>the_exception.Thrown</tt>, handles them all, with the message of each
+(<tt>what</tt>).
+</p>
+
+<p>
+Nothing is left pending. A function with a throw specification or <tt>%catches</tt> is called
+within no <tt>try</tt>, and the <tt>throws</tt> typemaps are not used. What the wrapper
+itself finds is thrown too, as the standard exception which is nearest to its kind, so
+<tt>swig.Exceptions</tt> has nothing to report:
+</p>
+
+<table summary="What a wrapper throws for an error of its own">
+<tr>
+<th>The error</th>
+<th>Is thrown as</th>
+</tr>
+
+<tr>
+<td>A <tt>%contract</tt> which does not hold, a reference which is null, an argument which
+is not valid (<tt>SWIG_ValueError</tt>)</td>
+<td><tt>std::invalid_argument</tt></td>
+</tr>
+
+<tr>
+<td>An index which is out of range (<tt>SWIG_IndexError</tt>, and the containers of the
+library)</td>
+<td><tt>std::out_of_range</tt></td>
+</tr>
+
+<tr>
+<td>A division by zero (<tt>SWIG_DivisionByZero</tt>)</td>
+<td><tt>std::domain_error</tt></td>
+</tr>
+
+<tr>
+<td>An overflow (<tt>SWIG_OverflowError</tt>)</td>
+<td><tt>std::overflow_error</tt></td>
+</tr>
+
+<tr>
+<td>No memory (<tt>SWIG_MemoryError</tt>)</td>
+<td><tt>std::bad_alloc</tt></td>
+</tr>
+
+<tr>
+<td>Any other (<tt>SWIG_RuntimeError</tt>, <tt>SWIG_IOError</tt>, ...)</td>
+<td><tt>std::runtime_error</tt></td>
+</tr>
+
+</table>
+
+<p>
+So an <tt>%exception</tt> block which catches an exception and reports it by
+<tt>SWIG_exception</tt> throws another in its place, of the kind which it names.
+</p>
+
+<p>
+What it needs:
+</p>
+
+<ul>
+<li>GNAT, with a run-time which matches a C++ exception by a base class (the
+<tt>'Class</tt> after the symbol; it was made with GNAT 16). No other compiler of Ada is
+known to import an exception so.
+<li>The support package <tt>swig.cpp_Exceptions</tt>, of which <tt>thrown_Object</tt> is an
+instance.
+<li>One unwinder for the whole program: it is linked with the shared library of GCC's
+(<tt>-shared-libgcc</tt>), which the C++ library uses too. A project of Ada and C++ which
+<tt>gprbuild</tt> links has it. With the static one, an exception which reaches Ada ends
+the program.
+</ul>
+
+<p>
+A class which is thrown is given no exception where the tool cannot make the symbol of its
+type information, or the wrapper cannot name the class, and a warning says so (861): an
+instance of a template with an argument of the standard library, a class which is nested in
+another and is not public, and a class of <tt>std</tt> other than those of
+<tt>std_except.i</tt>. An object of such a class is handled by the exception of its base, or
+by <tt>others</tt>.
 </p>
 
 <H2><a name="Ada_layout">41.8 Layout</a></H2>
@@ -3421,7 +3620,8 @@ they are about, and may be turned off like any other (<tt>-w861</tt>,
 <td>861</td>
 <td><tt>SWIGWARN_ADA_NOT_BOUND</tt></td>
 <td>A declaration is left out of the binding: a type is not known, a value cannot be
-stated in Ada, or an overload cannot be told apart.</td>
+stated in Ada, or an overload cannot be told apart. With <tt>-cpp-exceptions</tt>, a class
+which is thrown is given no exception.</td>
 </tr>
 
 <tr>

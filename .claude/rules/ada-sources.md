@@ -83,6 +83,7 @@ paths:
 - A function is sought among those of a base class by the name which C has it by (`c_Name` of `ada_Subprogram`), never by its Ada name, which may be prefixed or suffixed in one class and not in another; an override takes the Ada name of what it overrides.
 - What a handler sets for the time of one declaration (`static_Flag`, the names of the accessors, `name_Accessors_as_Upstream`) it sets back to what it was, not to a fixed value.
 - A primitive of `ada_Language.Item` which the spec declares takes an `unbounded_String`, never an unconstrained `String`: the type is of convention CPP, so a `String` parameter arrives with no bounds.
+- With `-cpp-exceptions` (`passes_cpp_Exceptions`, 2026-12-25; `Doc/Ada/design/wrapper-and-library-4.md`) a class which C++ throws has an exception of Ada, imported by the symbol of its type information. Whether a class is thrown is said by the model (`is_Thrown`, the step `note_whether_it_is_Thrown` of the class handler), and the symbol is made once, there (`type_info_Symbol`, by `cpp_Mangling.type_Info_Symbol`): the generator writes what the record holds. A symbol which may be wrong is not made, and the class then has no exception, with a warning: a name of `std` is mangled only where the library file says that the standard library declares the class by that name (`feature:ada:std_class`). Nothing of the option may change what is written without it.
 
 ## Conventions
 
