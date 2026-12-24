@@ -211,4 +211,70 @@ inline int        decltype_deref (int *p, decltype (*p) v)     { return v = *p +
 inline int        vl_sized       (long n, char (*q) [sizeof (n)])                   { return (int) sizeof *q; }
 inline int        vl_declared    (short &r, int (*q) [sizeof (decltype (r)) * 2])   { return r + (int) sizeof *q; }
 
+
+/* 'std::declval' in a 'decltype' (2026-12-24), and the 'decltype's of an instance which name a parameter of its template, which the core
+   does not patch: each was a type which is not known, with warning 344, and what was declared with it was left out with 861. */
+
+#include <utility>
+
+struct Meter
+{
+   int    reading () const   { return 3; }
+   long   reading ()         { return 4; }
+   double scale   ()         { return 0.5; }
+   short  notch = 6;
+   static const int base = 7;
+};
+
+using reading_t = decltype (std::declval<const Meter &> ().reading ());
+
+inline reading_t meter_reading ()   { const Meter m {};   return m.reading (); }
+
+template <class T>
+struct Gauge
+{
+   using constant_t = decltype (std::declval<const T &> ().reading ());
+   using mutable_t  = decltype (std::declval<T &> ().reading ());
+   using scale_t    = decltype (std::declval<T *> ()->scale ());
+   using made_t     = decltype (T ().scale ());
+   using notch_t    = decltype (std::declval<T> ().notch);
+   using base_t     = decltype (T::base);
+
+   constant_t const_reading () const   { const T t {};   return t.reading (); }
+   mutable_t  plain_reading () const   { T t;   return t.reading (); }
+   scale_t    scaled        () const   { T t;   return t.scale (); }
+   made_t     made          () const   { return T ().scale () * 3; }
+   notch_t    notched       () const   { return T ().notch; }
+   base_t     based         () const   { return T::base; }
+
+   int                                       twice  (decltype (std::declval<T &> ().reading ()) n) const   { return (int) n * 2; }
+   decltype (std::declval<T &> ().reading ()) direct ()                                       const   { T t;   return t.reading () + 10; }
+};
+
+struct Probe { double reading () { return 1.5; } };     // Of the name of the parameter below, which is not to be taken for it.
+
+struct Probed { Probe probe () { return Probe (); } };
+
+template <class Probe>
+struct Shadowing
+{
+   using reading_t = decltype (std::declval<Probe &> ().reading ());
+   using probe_t   = decltype (std::declval<Probed &> ().probe ());     // The class, which is not the argument.
+
+   reading_t shadowed () const   { Probe p;   return p.reading (); }
+   double    probed   () const   { probe_t p;   return p.reading (); }
+   probe_t   made     () const   { return probe_t (); }
+};
+
+template <class T>
+decltype (std::declval<T &> ().reading ()) reading_of (T &t)   { return t.reading (); }
+
+template <int N>
+struct Sized
+{
+   using count_t = decltype (N);
+
+   count_t counted () const   { return N; }
+};
+
 #endif

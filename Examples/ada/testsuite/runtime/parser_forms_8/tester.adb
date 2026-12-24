@@ -1,5 +1,10 @@
 with
      parser_forms_8.Binding,
+     parser_forms_8.five_Sized,
+     parser_forms_8.Meter,
+     parser_forms_8.meter_Gauge,
+     parser_forms_8.meter_Shadowing,
+     parser_forms_8.Probe,
      parser_forms_8.Num,
      parser_forms_8.the_In,
      parser_forms_8.Vec,
@@ -132,6 +137,31 @@ begin
       check (vl_declared (a_Short'Unchecked_Access, null) = 3 + 2 * 2 * 4,
                                                           "through 'decltype' of a reference");
    end lengths_which_name_a_Parameter;
+
+   decltypes_of_an_Instance :
+   declare
+      the_Gauge     :         meter_Gauge    .Item := meter_Gauge    .construct;
+      the_Shadowing :         meter_Shadowing.Item := meter_Shadowing.construct;
+      the_Sized     :         five_Sized     .Item := five_Sized     .construct;
+      the_Meter     : aliased Meter          .Item := Meter          .construct;
+   begin
+      check (meter_reading = 3,                           "'std::declval' in a 'decltype' of a call");
+      check (    meter_Gauge.const_reading (the_Gauge) = 3
+             and meter_Gauge.plain_reading (the_Gauge) = 4,
+                                                          "the 'decltype' of an instance, of a constant object and of one which is not, each of the overload which it calls");
+      check (    meter_Gauge.scaled (the_Gauge) = 0.5
+             and meter_Gauge.made   (the_Gauge) = 1.5,    "through a pointer, and of an object which is made");
+      check (    meter_Gauge.notched (the_Gauge) = 6
+             and meter_Gauge.based   (the_Gauge) = 7,     "of a member, and of a static member which the parameter names");
+      check (    meter_Gauge.twice  (the_Gauge, 21) = 42
+             and meter_Gauge.direct (the_Gauge)     = 14, "as the type of a parameter and of a result");
+      check (meter_Shadowing.shadowed (the_Shadowing) = 4,  "of a parameter which has the name of a class, as the argument and not the class");
+      check (Probe.reading (meter_Shadowing.made (the_Shadowing)) = 1.5,
+                                                          "and of that class, where the instance names it");
+      check (meter_reading_of (the_Meter'Unchecked_Access) = 4,
+                                                          "the result of an instance of a function template");
+      check (five_Sized.counted (the_Sized) = 5,          "of a parameter which is a value");
+   end decltypes_of_an_Instance;
 
    Checks.finish;
 end Tester;

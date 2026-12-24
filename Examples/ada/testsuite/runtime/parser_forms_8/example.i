@@ -16,3 +16,8 @@
 %rename (plus)    operator+;
 
 %include "example.h"
+
+%template (meter_Gauge) Gauge<Meter>;
+%template (meter_Shadowing) Shadowing<Meter>;
+%template (meter_reading_of) reading_of<Meter>;
+%template (five_Sized) Sized<5>;
