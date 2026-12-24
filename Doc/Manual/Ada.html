@@ -3508,7 +3508,9 @@ package of such a class has a procedure for it, <tt>throw</tt>, beside its excep
 </pre></div>
 
 <p>
-It is for a function of Ada which C++ calls, and which is to fail as the library's own
+It is for a function of Ada which C++ calls (a function which is given to the library, or a
+virtual function which a type of Ada overrides, by itself or through a
+<a href="#Ada_directors">director</a>), and which is to fail as the library's own
 functions do, and for Ada code which adds failures of its own to those of a library, to be
 handled as they are:
 </p>
