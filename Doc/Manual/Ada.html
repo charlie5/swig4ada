@@ -2767,8 +2767,15 @@ it is private or as the interface file ignores it. The type inherits the functio
 by its name, and a call of it calls the one of the class: the package overrides it in its
 private part.
 (<tt>%ignore</tt> of a function of a class ignores that of each class below it too.)
-A type of Ada may override it in turn, but must not call that of its parent, as it may with
-any other function: the wrapper reaches a function which is not shown by the virtual call
+A type of Ada may override it in turn.
+Where the function is private, the override may call that of its parent
+(<tt>Shade.glow (Shade.Item (Self.all)'Access)</tt>), as it may with any other function:
+no call may name a private function, so the wrapper reaches it by its address, which GCC
+gives, where the wrapper is compiled by GCC as C++11 or later. So it is with the private
+definition of a pure function. The wrapper then needs the function of the library, as it
+does a public one, and <tt>%ignore</tt> of the function takes it out of the wrapper again.
+Where the function is ignored, or the wrapper is compiled by another compiler, the override
+must not call that of its parent: the wrapper reaches such a function by the virtual call
 alone, which would reach the function of Ada again, without end.
 A virtual function which returns, by value, a class that C++ constructs
 (<tt>virtual Status Put (...)</tt>), or which takes a plain structure by value, cannot be
