@@ -28,6 +28,8 @@ with
      nested.Panel_now_Word,
      nested.Panel_kept,
      nested.Pointers,
+     nested.secret,
+     nested.Hidden_b_secret,
 
      swig,
 
@@ -345,6 +347,16 @@ begin
       check (nested.Panel_kept.after (the_Kept).all = 5,                      "which reaches what is public of it");
       nested.Panel_kept.delete (the_Kept);
    end One_which_is_more_than_its_Members;
+
+
+   nested_Classes_of_one_Name_whose_Classes_are_ignored :
+   declare
+      the_First  : aliased nested.secret         .Item := nested.secret         .construct;
+      the_Second : aliased nested.Hidden_b_secret.Item := nested.Hidden_b_secret.construct;
+   begin
+      check (the_First.a  = 1 and secret_of_a (the_First 'unchecked_Access) = 1,   "a nested class of a class which is ignored is bound");
+      check (the_Second.b = 2 and secret_of_b (the_Second'unchecked_Access) = 2,   "and one of its name, of another which is, after the class which holds it");
+   end nested_Classes_of_one_Name_whose_Classes_are_ignored;
 
 
    finish;

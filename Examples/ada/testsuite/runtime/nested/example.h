@@ -402,3 +402,21 @@ public:
    Panel_kept () : after (5) { own.in.n = 4; }
    int told () const   { return own.in.n * 10 + other.one.v; }
 };
+
+
+/* Nested classes of one name, of two classes in two namespaces which the interface ignores (2026-12-25, boost hana's 'make_partial_t'
+   and 'placeholder', each with a 'struct secret'): each is bound, the second named after the class which holds it, as it is where that
+   class is bound. (The second kept its name, and the core ended the run: "'secret' is multiply defined".) */
+
+namespace geo
+{
+   struct Hidden_a { struct secret { int a = 1; };   int a; };
+
+   namespace d
+   {
+      struct Hidden_b { struct secret { int b = 2; };   int b; };
+   }
+}
+
+inline int secret_of_a (const geo::Hidden_a::secret &s)      { return s.a; }
+inline int secret_of_b (const geo::d::Hidden_b::secret &s)   { return s.b; }

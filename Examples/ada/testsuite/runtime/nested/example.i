@@ -13,6 +13,11 @@
 
 %rename (as_reading)   Dial::operator ::Reading;
 
+// Two classes which are ignored, each of which holds a class of one name, which is bound.
+
+%ignore geo::Hidden_a;
+%ignore geo::d::Hidden_b;
+
 %include "example.h"
 
 // A list of a structure which is nested in a class, and has a member of an enumeration of it.
