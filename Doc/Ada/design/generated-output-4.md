@@ -77,3 +77,12 @@ The specs of the 3,392 headers of the sweeps had been made and never compiled, u
   - A class derived from one which is left out is left out too (`derives_from_One`), with 861 saying that it `is derived from a class which is not known`; until then it reached the transformer without its base.
   - The function which names the class ahead of its declaration is still left out, as the type which the core gives it names no class (`p.Service`).
   - Found by the tenth round of the GUI's faults; checked by `runtime/namespaces`.
+
+## A typedef of a class of a ring, named by what the context asks for
+
+A spec named the package of a typedef of a class, and withed that of the class (the GUI's seventeenth round, 2026-12-25: TensorFlow's copy of oneDNN, `src/common/stream.hpp`, whose `memory_storage_t::map_data` takes a `stream_t *`, `using stream_t = dnnl_stream;`). It needs a ring of three classes: `storage::map (stream_t *)`, `stream::pad (memory *)` and `memory::get ()`, which returns a `storage *`. The spec of `storage` named `cycle_c.stream_t.Pointer`, and did not compile: `"stream_t" not declared in "cycle_c"`.
+
+- The context of a package asks, for a parameter or a result whose type is mutually dependent with the package, for the class which the pointer points to (`emit_Spec`), and not for the typedef, whose package is no part of the graph of `ada_Dependence`. The profile named the type as it is declared. Without the ring the context asked for the typedef.
+- Now the two agree: `named_through_its_Context` of the source generator, which `name_in` and the result of a profile ask, names a subtype of a pointer or a record of a package which the context does not ask for by what it is a subtype of, where the context asks for the whole of the package of that (`cycle_c.stream.Pointer`, which is the same type). An ancestor package is seen without a context, and a type of one is named as it was. Where the context has a limited view of the class, the profile writes an access to the class, as before.
+- No spec of the suite's 774 cases differs. Held by `runtime/mutual_classes` (three checks, 29 in all), with a parameter and a result of the typedef.
+
