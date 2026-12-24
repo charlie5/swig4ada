@@ -12,6 +12,9 @@ package swig.cpp_Exceptions
 -- function below. It is of GNAT alone, whose run-time handles the exceptions of C++, and a program which uses it
 -- is linked with the shared library of GCC's unwinder ('-shared-libgcc'), which that of C++ uses too.
 --
+-- It needs GNAT 15 or later: an earlier one has not the units of the run-time which the body uses
+-- ('file "g-cpp.ads" not found'), and does not match an exception of C++ by a base class.
+--
 is
 
    generic
