@@ -3046,7 +3046,12 @@ is
             gather_the_taken_Names;
          end if;
 
-         return taken_Names.contains (to_Lower (the_Name));
+         --  So is that of a literal which the package has by a renaming: one of an enumeration of the class of the package
+         --  which is declared in another ('renames_its_Literals'). (Until 2026-12-25 it was not asked, and a static member
+         --  whose name differs by its case alone from such a literal was declared beside the renaming.)
+         --
+         return        taken_Names.contains (to_Lower (the_Name))
+               or else the_Package.declares_a_Literal (the_Name);
       end is_the_Name_of_another;
 
 
@@ -4578,7 +4583,18 @@ is
                else
                   declare
                      the_Name             : constant a_namespace.Name_view := functions_Namespace.fetch_Name (the_Subprogram.Name);
-                     is_overloaded        : constant Boolean               := the_Name.overload_Count > 1   and then   not the_Subprogram.is_Abstract;
+
+                     --  A literal which the package has by a renaming is a function of it, of the name of the literal ('function
+                     --  IndexOfMethod return Call renames meta_c.IndexOfMethod;', of an enumeration of the class which is declared
+                     --  in another package). A subprogram of that name, which C++ tells from the literal by its case ('int
+                     --  indexOfMethod (const char *);'), is a further form of the name to Ada, and is imported as one is: a pragma
+                     --  which names it would name the renaming too, which is no entity of the package, and GNAT 16 does not end on
+                     --  such a spec, nor on a unit which has a limited view of it. (Until 2026-12-25 it was imported by a pragma:
+                     --  Qt 5's 'QMetaObject', with 'IndexOfMethod' of its 'Call' and its 'indexOfMethod'.)
+                     --
+                     is_overloaded        : constant Boolean               :=          (        the_Name.overload_Count > 1
+                                                                                        or else the_Package.renames_a_Literal (to_String (the_Subprogram.Name)))
+                                                                              and then not the_Subprogram.is_Abstract;
                      unique_function_Name :          unbounded_String;
 
                      --  A uniquely named twin of an overload would be a further primitive of a virtual class, and so take

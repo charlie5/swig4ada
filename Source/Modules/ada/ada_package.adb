@@ -1,6 +1,7 @@
 with
      ada_Utility,
      ada_Type.elementary.scalar.discrete.enumeration,
+     ada_Type.a_subType,
      ada.Characters.handling;
 
 
@@ -57,7 +58,8 @@ is
    procedure note_the_Names (Self : access Item)
    --
    --  Notes the names of the types, the variables and the subprograms which have been added since this was last done. The
-   --  name of each is settled when it is added, and the literals of an enumeration are whole.
+   --  name of each is settled when it is added, and the literals of an enumeration are whole, as are those of the
+   --  enumeration of another package which a subtype renames the literals of.
    --
    is
       Names : declared_Names renames Self.the_Names;
@@ -83,6 +85,26 @@ is
                      Names.Constants.include (to_Lower (to_String (Each.Name)));
                   end if;
                end loop;
+
+            elsif      the_Type.all in ada_Type.a_subType.item'Class
+              and then ada_Type.a_subType.view (the_Type).renames_its_Literals
+              and then ada_Type.a_subType.view (the_Type).base_Type.all in enumeration.item'Class
+            then
+               declare
+                  the_Enumeration : constant enumeration.view := enumeration.view (ada_Type.a_subType.view (the_Type).base_Type);
+               begin
+                  for Each of the_Enumeration.Literals
+                  loop
+                     Names.Literals.include (to_Lower (to_String (Each.Name)));
+
+                     if the_Enumeration.is_Open
+                     then
+                        Names.Constants.include (to_Lower (to_String (Each.Name)));
+                     else
+                        Names.Renamings.include (to_Lower (to_String (Each.Name)));
+                     end if;
+                  end loop;
+               end;
             end if;
          end;
       end loop;
@@ -566,6 +588,25 @@ is
       note_the_Names (Self);
       Self.the_Names.Literals.include (to_Lower (Name));
    end note_the_added_Literal;
+
+
+
+   procedure note_the_renamed_Literal (Self : access Item;   Name : in String)
+   is
+   begin
+      note_the_Names (Self);
+      Self.the_Names.Literals .include (to_Lower (Name));
+      Self.the_Names.Renamings.include (to_Lower (Name));
+   end note_the_renamed_Literal;
+
+
+
+   function renames_a_Literal (Self : access Item;   Name : in String) return Boolean
+   is
+   begin
+      note_the_Names (Self);
+      return Self.the_Names.Renamings.contains (to_Lower (Name));
+   end renames_a_Literal;
 
 
 

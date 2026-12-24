@@ -317,8 +317,11 @@ is
       the_names_told_Apart : name_Maps.Map;     -- The Ada name of each function which is renamed below, by its package and its own name.
 
       literal_less_Enumerations : ada_Type.elementary.scalar.discrete.enumeration.Vector;
+      their_class_Packages      : ada_Package.Vector;
       --
-      --  Each enumeration which C++ gives no literal, and Ada must give one ('give_each_literal_less_Enumeration_its_Literal').
+      --  Each enumeration which C++ gives no literal, and Ada must give one ('give_each_literal_less_Enumeration_its_Literal'),
+      --  and for each the package of its class, where the enumeration is moved out of it and that package renames its
+      --  literals, or null.
 
 
       procedure tell_apart_by_more_than_Case (the_subProgram : in ada_subProgram.view;   in_Package : access ada_Package.item'Class)
@@ -349,6 +352,14 @@ is
          function cannot_be_told_from_another return Boolean
          is (for some Each of in_Package.Subprograms_named (Name) =>          to_String (Each.Name) /= Name
                                                                      and then have_one_Profile (Each, the_subProgram));
+
+         --  A literal of an enumeration which is an integer type is a constant of its package, or a renaming of one in
+         --  the package of its class, where the enumeration is declared elsewhere. A function cannot have the name of
+         --  either, whatever its types, so it is prefixed too ('enum Call { InvokeMetaMethod = chosen (2), IndexOfMethod };'
+         --  beside 'int indexOfMethod (const char *);'. Until 2026-12-25 it kept its name, and the spec did not compile).
+         --
+         function has_the_Name_of_a_Constant return Boolean
+         is (in_Package.declares_a_Literal (Name, as_a_Constant => True));
       begin
          if        the_subProgram.is_Overriding
            or else the_subProgram.is_Destructor
@@ -362,7 +373,8 @@ is
             return;
          end if;
 
-         if not cannot_be_told_from_another
+         if not (        cannot_be_told_from_another
+                 or else has_the_Name_of_a_Constant)
          then
             return;
          end if;
@@ -1718,6 +1730,23 @@ is
 
                            the_c_Literals          : constant c_type.enum_literal_vectors.Vector := the_c_Type.Literals;
                            Cursor                  :          c_type.enum_literal_Vectors.Cursor := the_c_Literals.First;
+
+                           --  An enumeration which is moved out has a subtype in the package of its class, which is declared
+                           --  with a renaming of each literal, so that each may be named as one of the class. The subtype is
+                           --  added to that package once the literals are made, as the package then knows their names too
+                           --  ('renames_a_Literal'); and a literal is held against the names of that package as it is against
+                           --  those of the one which declares the enumeration ('is_taken_in_the_Package_of_its_Class').
+                           --
+                           the_class_Package       : constant ada_Package.view
+                             := (if is_moved_Out then c_namespace_Map_of_ada_Package.Element (c_nameSpace.view (the_c_Type.Namespace))
+                                                 else null);
+
+                           the_Subtype             : constant ada_Type.a_subType.view
+                             := (if is_moved_Out then ada_Type.a_subType.new_Subtype (the_class_Package,
+                                                                                      unique_type_Name (the_class_Package,
+                                                                                                        to_ada_Identifier (the_c_Type.bound_Name)),
+                                                                                      new_ada_Enumeration.all'Access)
+                                                 else null);
                         begin
                            new_ada_Enumeration.object_Size_is (the_c_Type.enum_Size);
 
@@ -1728,17 +1757,7 @@ is
 
                            if is_moved_Out
                            then
-                              declare
-                                 the_class_Package : constant ada_Package.view
-                                   := c_namespace_Map_of_ada_Package.Element (c_nameSpace.view (the_c_Type.Namespace));
-                                 the_Subtype       : constant ada_Type.a_subType.view
-                                   := ada_Type.a_subType.new_Subtype (the_class_Package,
-                                                                      unique_type_Name (the_class_Package, to_ada_Identifier (the_c_Type.bound_Name)),
-                                                                      new_ada_Enumeration.all'Access);
-                              begin
-                                 the_Subtype.renames_its_Literals;
-                                 the_class_Package.add (the_Subtype.all'Access);
-                              end;
+                              the_Subtype.renames_its_Literals;
                            end if;
 
                            declare
@@ -1814,15 +1833,30 @@ is
                                                                                                 as_a_Constant => not becomes_a_Constant)
                                            or else the_declaration_Package.declares_a_Variable (to_String (Name)));
 
+                                       function is_taken_in_the_Package_of_its_Class (Name : in unbounded_String) return Boolean
+                                       --
+                                       --  Of an enumeration which is moved out: whether the package of its class, which has a
+                                       --  renaming of each literal, has a type of the name ('enum Kind { Item, Pointer };', beside
+                                       --  the 'Item' and the 'Pointer' which each such package has), its subtype of the enumeration
+                                       --  among them, or a package within it. (Until 2026-12-25 the package which declares the
+                                       --  enumeration was asked alone, and the spec of the class did not compile.)
+                                       --
+                                       is (         is_moved_Out
+                                           and then (        to_Lower (to_String (Name)) = to_Lower (to_String (the_Subtype.Name))
+                                                     or else the_class_Package.declares_a_Type (to_String (Name))
+                                                     or else has_a_child_Package (the_class_Package, Name)));
+
                                        function is_Taken (Name : in unbounded_String) return Boolean
                                        is (        the_Names.contains (to_Lower (to_String (Name)))
-                                           or else is_a_Constant_or_hides_one (Name));
+                                           or else is_a_Constant_or_hides_one (Name)
+                                           or else is_taken_in_the_Package_of_its_Class (Name));
 
                                     begin
                                        if        to_Lower (to_String (the_Name)) = to_Lower (to_String (new_ada_Enumeration.Name))
                                          or else the_declaration_Package.declares_a_Type (to_String (the_Name))
                                          or else the_declaration_Package.hides_a_Package (to_String (the_Name))     -- Or from that of the module.
                                          or else has_a_child_Package (ada_Package.view (the_declaration_Package), the_Name)
+                                         or else is_taken_in_the_Package_of_its_Class (the_Name)
                                        then
                                           Candidate := Prefixed;
                                        else
@@ -1880,9 +1914,15 @@ is
                               end loop;
                            end;
 
+                           if is_moved_Out
+                           then
+                              the_class_Package.add (the_Subtype.all'Access);
+                           end if;
+
                            if new_ada_Enumeration.Literals.is_Empty
                            then
                               literal_less_Enumerations.append (new_ada_Enumeration);
+                              their_class_Packages     .append (the_class_Package);
                            end if;
 
                            new_ada_Enumeration.declaration_Package.add    (new_ada_Enumeration            .all'Access);
@@ -3200,10 +3240,14 @@ is
       --  declares where '__cpp_aligned_new' is defined, and the spec of the package did not compile.)
       --
       give_each_literal_less_Enumeration_its_Literal :
-      for the_Enumeration of literal_less_Enumerations
+      for Each in 1 .. Natural (literal_less_Enumerations.Length)
       loop
          declare
-            the_Package : constant ada_Package.view := ada_Package.view (the_Enumeration.declaration_Package);
+            use type ada_Package.view;
+
+            the_Enumeration   : constant ada_Type.elementary.scalar.discrete.enumeration.view := literal_less_Enumerations.Element (Each);
+            the_Package       : constant ada_Package.view := ada_Package.view (the_Enumeration.declaration_Package);
+            the_class_Package : constant ada_Package.view := their_class_Packages.Element (Each);
 
             function is_Taken (Name : in unbounded_String) return Boolean
             is (        the_Package.declares_a_Type      (to_String (Name))
@@ -3229,6 +3273,11 @@ is
 
             the_Enumeration.add_Literal          (the_Name,   Value => gmp.discrete.to_Integer (0));
             the_Package    .note_the_added_Literal (to_String (the_Name));
+
+            if the_class_Package /= null     -- Which has a renaming of it.
+            then
+               the_class_Package.note_the_renamed_Literal (to_String (the_Name));
+            end if;
          end;
       end loop give_each_literal_less_Enumeration_its_Literal;
 

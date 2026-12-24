@@ -146,6 +146,7 @@ is
    function declares_a_Literal          (Self : access Item;   Name          : in String;
                                                                as_a_Constant : in Boolean := False) return Boolean;
    function declares_a_Variable         (Self : access Item;   Name          : in String) return Boolean;
+   function renames_a_Literal           (Self : access Item;   Name          : in String) return Boolean;
    function Subprograms_named           (Self : access Item;   Name          : in String) return ada_Subprogram.Vector;
    --
    --  Whether a type of the package, a literal of one of its enumerations, or a variable of it has the name, in whatever case.
@@ -153,11 +154,20 @@ is
    --  type; and the subprograms of the package which have it. (Until 2026-12-21 whoever asked walked all
    --  which the package has: the time of a header with some thousands of
    --  classes or literals was as the square of their number.)
+   --
+   --  A literal which the package has by a renaming is one of its literals too: that of a subtype of an enumeration of
+   --  another package, which is declared with a renaming of each ('renames_its_Literals'). Where the enumeration is an
+   --  integer type the renaming is of a constant, and the literal is among the constants. Where it is not, the renaming
+   --  is a function of the package, and 'renames_a_Literal' is true of its name: a pragma which imports a subprogram of
+   --  that name would name the renaming too. (Until 2026-12-25 the package knew none of them, and nothing was held
+   --  against their names.)
 
    procedure note_the_added_Literal     (Self : access Item;   Name          : in String);
+   procedure note_the_renamed_Literal   (Self : access Item;   Name          : in String);
    --
    --  Notes a literal which is added to an enumeration of the package once the enumeration is in it: the one which the
-   --  transformer gives an enumeration that C++ gives none, once the names of the module are known.
+   --  transformer gives an enumeration that C++ gives none, once the names of the module are known. The second notes it
+   --  in the package which has a subtype of that enumeration, and so a renaming of the literal.
 
    function type_name_needs_Standard_prefix (Self : access Item'class;   Name     : in String;
                                                                          the_Type : in ada_Type.view) return Boolean;
@@ -180,6 +190,7 @@ private
          Types          : name_Sets.Set;     -- Each name is in lower case.
          Literals       : name_Sets.Set;
          Constants      : name_Sets.Set;     -- The literals of the enumerations which are integer types.
+         Renamings      : name_Sets.Set;     -- The literals which the package has by a renaming that is a function.
          Variables      : name_Sets.Set;
          Subprograms    : subprogram_Maps.Map;
 
