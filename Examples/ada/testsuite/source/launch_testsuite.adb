@@ -2541,6 +2541,8 @@ begin
       run ("constraints",                   -- The constraints of the members of instances: those which do not hold are none of them.
            Options     => "-std=c++20",
            Cxx_Options => "-std=c++20");
+      run ("native_exceptions",             -- Exceptions of C++ which reach Ada, each class which is thrown an exception of Ada.
+           Options => "-cpp-exceptions");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
@@ -3029,6 +3031,15 @@ begin
       --  of them ended so.)
       --
       run_Step ("that the typemaps which each case uses can be reported", "./check_tmused");
+
+      --  With '-cpp-exceptions' a class which C++ throws has an exception of Ada, which is imported by the symbol of
+      --  the type information of the class: the tool makes that symbol from the name of the class, and a wrong one is
+      --  found only when a program is linked. './check_thrown' generates each C++ case with the option, and holds each
+      --  such symbol against the object of the wrapper, which names the type information of each class that is thrown.
+      --  (When it was first run, 2026-12-25, it found one: that of 'std::wstring', a typedef of an instance in the
+      --  library, which an interface declares as a class.)
+      --
+      run_Step ("that the exception of each class which is thrown names its type information", "./check_thrown");
 
       --  The preprocessor of the core works a conditional out with an evaluator of its own, which is upstream's with
       --  local changes. './check_conditionals' holds it against the compiler's, over conditionals which a script makes

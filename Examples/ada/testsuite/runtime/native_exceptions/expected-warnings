@@ -1,0 +1,2 @@
+example.i:54: Warning 861: The class 'vector_Carrier' is thrown, and is given no exception of Ada: the symbol of its type information cannot be made.
+example.h:104: Warning 862: The base class 'Coded' of class 'Located_and_coded' is ignored, as multiple inheritance is not supported.

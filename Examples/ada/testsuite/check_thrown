@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+#
+#  Checks, for each C++ case of the suite, the exceptions of Ada which stand for the classes that C++ throws.
+#
+#  With the option '-cpp-exceptions' the package of a class which is thrown declares an exception, which is imported
+#  by the symbol of the type information of the class ('pragma Import (Cpp, Thrown, "_ZTI7Failure'Class");'). The
+#  tool makes that symbol itself, from the name of the class, and a symbol which is wrong is found only when a
+#  program is linked: the cases are generated without the option, and the one run-time case which has it throws
+#  some twenty classes.
+#
+#  So each case is generated with the option. One which is generated without it must be with it. Of a case with an
+#  exception, each spec which declares one must compile, the wrapper must compile, and each symbol which a spec
+#  imports for an exception must be one which the object of the wrapper defines or refers to: the wrapper names the
+#  type information of each class which is thrown, so the compiler says what its symbol is.
+#
+#  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
+#  run fails without the option too is passed over, as the launcher reports it.
+#
+#  Usage:  ./check_thrown [<case> ...]        (every case).
+#
+#  Writes what it finds to 'unit-build/thrown/report.txt', and exits with a failure status where a case fails, or
+#  where a run of every case finds no exception at all.
+#
+
+import os, re, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
+
+from the_cases import the_Cases, Here, Root
+
+Tool  = os.path.join(Root, "ada-build", "swig4ada")
+Build = os.path.join(Here, "unit-build", "thrown")
+Only  = sys.argv[1:]
+
+Imported = re.compile(r'pragma\s+Import\s*\(\s*Cpp\s*,\s*\w+\s*,\s*"([A-Za-z_]\w*)\'Class"\s*\)\s*;', re.I)
+
+
+def check(the_Case):
+    """Generates the case with the option, and checks its exceptions. Returns the name, how many exceptions its specs
+       declare, and what is wrong: nothing, or what failed; None where the case fails without the option too."""
+
+    Name, Input, is_Cpp, Options = the_Case
+
+    Folder = os.path.join(Build, Name)
+    shutil.rmtree(Folder, ignore_errors=True)
+    os.makedirs(Folder)
+
+    Environment = dict(os.environ, LC_ALL="C")
+
+    for Each in ("SWIG4ADA_DEBUG", "SWIG4ADA_IMPORTED_SPECS", "SWIG4ADA_CLASS_NAMES"):
+        Environment.pop(Each, None)
+
+    Wrapper = os.path.join(Folder, "the_wrap.cxx")
+
+    def run(Command):
+        return subprocess.run(Command, cwd=Folder, env=Environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+    def generate(Further):
+        return run([Tool, "-ada", "-c++"] + Further + Options + ["-outdir", Folder, "-o", Wrapper, Input])
+
+    def last_of(Text, Marking=""):
+        return " | ".join(Line.strip()[:160] for Line in [Each for Each in Text.split("\n") if Each.strip() and Marking in Each][-3:])
+
+    Generated = generate([] if "-cpp-exceptions" in Options else ["-cpp-exceptions"])
+
+    if Generated.returncode != 0:
+        Without = [Each for Each in Options if Each != "-cpp-exceptions"]
+        Plain   = run([Tool, "-ada", "-c++"] + Without + ["-outdir", Folder, "-o", Wrapper, Input])
+
+        if Plain.returncode != 0:
+            shutil.rmtree(Folder, ignore_errors=True)
+            return Name, 0, None
+
+        open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
+        return Name, 0, "it is not generated with the option: " + last_of(Generated.stdout)
+
+    Symbols = []     # Each with the spec which imports it.
+    Wrong   = []
+
+    for Spec in sorted(Each for Each in os.listdir(Folder) if Each.endswith(".ads")):
+        Found = Imported.findall(open(os.path.join(Folder, Spec), errors="replace").read())
+
+        if Found:
+            Symbols += [(Each, Spec) for Each in Found]
+            Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root, Spec])
+
+            if Compiled.returncode != 0:
+                Wrong.append("the spec '" + Spec + "' does not compile: " + last_of(Compiled.stdout, "error"))
+
+    if not Symbols:
+        shutil.rmtree(Folder, ignore_errors=True)     # Nothing to look at.
+        return Name, 0, ""
+
+    Object = os.path.join(Folder, "the_wrap.o")
+
+    for Standard in ([], ["-std=c++20"], ["-std=c++23"]):     # A case may need a later standard than the default of the compiler.
+        Compiled = run(["g++", "-c", "-w", "-fno-access-control", "-fkeep-inline-functions"] + Standard
+                       + ["-I" + os.path.join(Root, "Examples", "test-suite"), "-I" + os.path.dirname(Input), Wrapper, "-o", Object])
+
+        if Compiled.returncode == 0:
+            break
+
+    if Compiled.returncode != 0:
+        Wrong.append("the wrapper does not compile: " + last_of(Compiled.stdout, "error"))
+    else:
+        Emitted = set(Line.split()[-1] for Line in run(["nm", Object]).stdout.split("\n") if Line.strip())
+
+        for Symbol, Spec in Symbols:
+            if Symbol not in Emitted:
+                Wrong.append("'" + Symbol + "', which '" + Spec + "' imports, is no symbol of the wrapper")
+
+    if not Wrong:
+        shutil.rmtree(Folder, ignore_errors=True)
+
+    return Name, len(Symbols), "; ".join(Wrong)
+
+
+os.makedirs(Build, exist_ok=True)
+
+with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
+    Results = list(Pool.map(check, [Each for Each in the_Cases(Only) if Each[2]]))
+
+Passed_over = [Name for Name, Count, Wrong in Results if Wrong is None]
+Failures    = [(Name, Wrong) for Name, Count, Wrong in Results if Wrong]
+Exceptions  = sum(Count for Name, Count, Wrong in Results)
+With_one    = sum(1 for Name, Count, Wrong in Results if Count)
+
+if not Only and Exceptions == 0:
+    Failures.append(("every case", "no case has an exception, so nothing is checked"))
+
+with open(os.path.join(Build, "report.txt"), "w") as Report:
+    for Name, Wrong in Failures:
+        Report.write(Name + ": " + Wrong + "\n")
+
+    for Name in Passed_over:
+        Report.write(Name + ": passed over, as its run fails without the option too\n")
+
+    for Name, Count, Wrong in Results:
+        if Count:
+            Report.write(Name + ": %d exceptions\n" % Count)
+
+print("Cases generated with '-cpp-exceptions': %d (%d passed over).   Exceptions: %d, of %d cases.   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), Exceptions, With_one, len(Failures)))
+
+for Name, Wrong in Failures[:20]:
+    print("   " + Name + ": " + Wrong)
+
+sys.exit(1 if Failures else 0)

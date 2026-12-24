@@ -7,6 +7,7 @@ with
 procedure mangling_Test
 --
 --  Makes the C++ symbol of each name of a table, and checks it against the symbol which GCC gave the entity.
+--  The same of the symbol of the type information of a class.
 --
 is
    use ada.Strings.unbounded,
@@ -119,7 +120,58 @@ is
          +"Source<({int)>",
          +"operator +"];
 
+   --  The type information of a class, by which an exception of Ada stands for it where C++ throws it. A class of
+   --  'std' is dealt with where it is said to be one which the standard library declares by that name.
+   --
+   type type_info_Row is
+      record
+         Name        : unbounded_String;     -- As swig holds it.
+         is_Standard : Boolean;              -- Whether it is said to be of the standard library.
+         Symbol      : unbounded_String;     -- As GCC gives it, or null where none is made.
+      end record;
+
+   the_type_info_Table : constant array (Positive range <>) of type_info_Row
+     := [
+      (+"Failure",                                      False, +"_ZTI7Failure"),
+      (+"Outer::Inner",                                 False, +"_ZTIN5Outer5InnerE"),
+      (+"geometry::Item",                               False, +"_ZTIN8geometry4ItemE"),
+      (+"geometry::solid::Box",                         False, +"_ZTIN8geometry5solid3BoxE"),
+      (+"geometry::solid::Box::Lid",                    False, +"_ZTIN8geometry5solid3Box3LidE"),
+      (+"Carrier<(int)>",                               False, +"_ZTI7CarrierIiE"),
+      (+"Carrier<(unsigned long)>",                     False, +"_ZTI7CarrierImE"),
+      (+"Carrier<(Carrier<(int)>)>",                    False, +"_ZTI7CarrierIS_IiEE"),
+      (+"geometry::Source<(int)>",                      False, +"_ZTIN8geometry6SourceIiEE"),
+      (+"geometry::Source<(geometry::Item)>",           False, +"_ZTIN8geometry6SourceINS_4ItemEEE"),
+      (+"Pair<(geometry::Item,geometry::Item)>",        False, +"_ZTI4PairIN8geometry4ItemES1_E"),
+      (+"std::exception",                               True,  +"_ZTISt9exception"),
+      (+"std::runtime_error",                           True,  +"_ZTISt13runtime_error"),
+      (+"std::invalid_argument",                        True,  +"_ZTISt16invalid_argument"),
+      (+"std::bad_cast",                                True,  +"_ZTISt8bad_cast"),
+      (+"Failure",                                      True,  +"_ZTI7Failure"),                  -- Said of a class which is not of 'std', it changes nothing.
+      (+"std::exception",                               False, +""),                              -- Not said to be the class of that name.
+      (+"std::wstring",                                 False, +""),                              -- A typedef of an instance, in the library.
+      (+"std::vector<(int)>",                           True,  +""),                              -- A template of 'std', whose arguments have defaults.
+      (+"std::filesystem::filesystem_error",            True,  +""),                              -- In a namespace of 'std', where a namespace of the ABI may be.
+      (+"std::ios_base::failure",                       True,  +""),                              -- Within a class of 'std', with a tag of the ABI.
+      (+"std",                                          True,  +""),
+      (+"Carrier<(std::runtime_error)>",                True,  +""),                              -- An argument of 'std'.
+      (+"",                                             False, +"")
+        ];
+
 begin
+   for Each of the_type_info_Table
+   loop
+      declare
+         Name   : constant String := to_String (Each.Name);
+         Actual : constant String := cpp_Mangling.type_Info_Symbol (Name, is_of_the_standard_Library => Each.is_Standard);
+      begin
+         check (Actual = Each.Symbol,
+                "the type information of '" & Name & "'" & (if Each.is_Standard then ", of the standard library," else "")
+                & (if Each.Symbol = "" then " is given no symbol" else " is '" & to_String (Each.Symbol) & "'")
+                & (if Actual = Each.Symbol then "" else ", and not '" & Actual & "'"));
+      end;
+   end loop;
+
    for Each of the_Table
    loop
       declare

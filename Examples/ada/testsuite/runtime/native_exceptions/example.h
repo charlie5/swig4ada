@@ -1,0 +1,210 @@
+/* Exceptions of C++ which reach Ada: classes which are thrown, and functions which throw them. */
+
+#include <stdexcept>
+#include <vector>
+
+/* Classes which are derived from the standard exceptions, as those of most libraries are. */
+
+class Failure : public std::runtime_error {
+public:
+  Failure (const char* why, int code) : std::runtime_error (why), code_ (code) {}
+  int code () const          { return code_; }
+  virtual int level () const { return 2; }
+private:
+  int code_;
+};
+
+class Refusal : public Failure {
+public:
+  Refusal (const char* why) : Failure (why, 99) {}
+  int level () const override { return 3; }
+};
+
+class Misuse : public std::logic_error {
+public:
+  Misuse (const char* why) : std::logic_error (why) {}
+};
+
+/* Classes in namespaces, one of them nested. */
+
+namespace parsing {
+
+  class parse_error : public std::runtime_error {
+  public:
+    parse_error (const char* why, int line) : std::runtime_error (why), line_ (line) {}
+    int line () const { return line_; }
+  private:
+    int line_;
+  };
+
+  namespace detail {
+    class token_error : public parse_error {
+    public:
+      token_error (int line, int column) : parse_error ("a token is not known", line), column_ (column) {}
+      int column () const { return column_; }
+    private:
+      int column_;
+    };
+  }
+}
+
+/* A class with no virtual function, which is derived from nothing: a structure which is thrown by value. */
+
+struct Status {
+  int code;
+  int detail;
+};
+
+/* A class which the interface file does not say is thrown: a function which is said to throw it tells of it. */
+
+struct Oddity {
+  int number;
+};
+
+/* An instance of a template. */
+
+template <typename T>
+class Carrier {
+public:
+  Carrier (T the_Value) : value (the_Value) {}
+  T value;
+};
+
+/* A class which is nested in another. */
+
+class Machine {
+public:
+  class Fault {
+  public:
+    Fault (int the_Number) : number (the_Number) {}
+    int number;
+  };
+
+  void run (int the_Number) { throw Fault (the_Number); }
+};
+
+/* A class of two bases: an object which is caught as the second is at an offset in what was thrown. */
+
+class Located {
+public:
+  Located (int the_Line) : line (the_Line) {}
+  virtual ~Located () {}
+  virtual int where () const { return line; }
+  int line;
+};
+
+class Coded {
+public:
+  Coded (int the_Code) : code (the_Code) {}
+  virtual ~Coded () {}
+  virtual int which () const { return code; }
+  int code;
+};
+
+class Located_and_coded : public Located, public Coded {
+public:
+  Located_and_coded (int the_Line, int the_Code) : Located (the_Line), Coded (the_Code) {}
+  int which () const override { return code + 1000; }
+};
+
+/* A class whose constructor and whose virtual function throw: Ada calls the first where it declares an object, and
+   the second through the vtable, with no wrapper between. */
+
+class Reader {
+public:
+  Reader (int the_Limit) : limit (the_Limit)
+  {
+    if (the_Limit < 0)  throw std::invalid_argument ("the limit is negative");
+  }
+
+  virtual ~Reader () {}
+
+  virtual int read (int the_Line)
+  {
+    if (the_Line > limit)  throw parsing::parse_error ("past the last line", the_Line);
+    return the_Line * 2;
+  }
+
+  int limit;
+};
+
+/* Objects of C++ which are alive: each function below which throws has one, which the exception destructs. */
+
+inline int& guard_count ()
+{
+  static int the_Count = 0;
+  return the_Count;
+}
+
+struct Guard {
+  Guard ()  { ++guard_count (); }
+  ~Guard () { --guard_count (); }
+};
+
+inline int guards_alive ()   { return guard_count (); }
+
+/* The functions which throw. */
+
+inline void throw_failure     (const char* why, int code)   { Guard the_Guard;   throw Failure (why, code); }
+inline void throw_refusal     (const char* why)             { Guard the_Guard;   throw Refusal (why); }
+inline void throw_misuse      (const char* why)             { Guard the_Guard;   throw Misuse (why); }
+inline void throw_parse_error (int line)                    { Guard the_Guard;   throw parsing::parse_error ("the text is not read", line); }
+inline void throw_token_error (int line, int column)        { Guard the_Guard;   throw parsing::detail::token_error (line, column); }
+inline void throw_status      (int code, int detail)        { Guard the_Guard;   throw Status { code, detail }; }
+inline void throw_oddity      (int number)                  { Guard the_Guard;   throw Oddity { number }; }
+inline void throw_carrier     (int value)                   { Guard the_Guard;   throw Carrier <int> (value); }
+inline void throw_located     (int line, int code)          { Guard the_Guard;   throw Located_and_coded (line, code); }
+inline void throw_an_integer  (int value)                   { Guard the_Guard;   throw value; }
+
+inline int checked_divide (int a, int b)
+{
+  if (b == 0)  throw std::runtime_error ("division by zero");
+  return a / b;
+}
+
+inline int element (int index)
+{
+  static const int values [3] = { 10, 20, 30 };
+
+  if (index < 0 || index > 2)  throw std::out_of_range ("index is out of range");
+  return values [index];
+}
+
+/* Functions whose errors the interface file reports: by a contract, and by '%exception'. */
+
+inline int small_number (int value)   { return value; }
+
+inline int risky (int value)
+{
+  if (value < 0)  throw std::runtime_error ("the value is negative");
+  return value;
+}
+
+/* A function of Ada which C++ calls: an exception which it lets out passes through the function of C++ which called
+   it, and is caught by C++ or by Ada. */
+
+typedef void (*Action) (int the_Value);
+
+inline void call_through (Action the_Action, int the_Value)
+{
+  Guard the_Guard;
+  the_Action (the_Value);
+}
+
+inline int caught_by_cpp (Action the_Action, int the_Value)
+{
+  try
+  {
+    the_Action (the_Value);
+  }
+  catch (const Failure& the_Failure)
+  {
+    return the_Failure.code ();
+  }
+  catch (...)     // An exception of Ada among them.
+  {
+    return -1;
+  }
+
+  return 0;
+}
