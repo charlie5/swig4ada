@@ -3429,6 +3429,34 @@ nothing more said, and the exception of <tt>std::exception</tt>,
 </p>
 
 <p>
+A class has its exception by what its own module says, as the package of the class is
+written by that module's run of SWIG. A module which <a href="#Ada_modules">imports</a>
+another, both generated with <tt>-cpp-exceptions</tt>, has the exceptions of the classes of
+that one as its binding declares them: a class of its own which is derived from one of them
+has an exception, and an object of it is handled by the exception of its base too, of the
+other binding. Where a function of the importing module is said to throw a class of the
+imported one, and nothing of the imported module says that the class is thrown, the class
+has no exception, nor has a class which is derived from it for that alone, and a warning
+says so (861):
+</p>
+
+<div class="code"><pre>
+%module shapes
+%import "base.i"                      // Which declares 'Limit', and says nothing of it.
+
+%catches (Limit) resize;              // Warning 861: 'Limit' has no exception of Ada.
+</pre></div>
+
+<p>
+Say it in the interface file of the module which declares the class
+(<tt>%exceptionclass Limit;</tt> in <tt>base.i</tt>), and generate that module again. Until
+then an object of the class is handled by <tt>others</tt>, which
+<a href="#Ada_thrown_name">learns its name</a>. A directive of the importing module which
+is written ahead of the <tt>%import</tt> is no way to say it: SWIG applies it to the class
+as the importing module reads it, and the binding of the other module is as it was.
+</p>
+
+<p>
 Nothing is left pending. A function with a throw specification or <tt>%catches</tt> is called
 within no <tt>try</tt>, and the <tt>throws</tt> typemaps are not used. What the wrapper
 itself finds is thrown too, as the standard exception which is nearest to its kind, so
@@ -3741,7 +3769,9 @@ class of that one is <tt>access base.Parcel.Item'Class</tt> in the override too.
 
 <p>
 Both runs must be given the same input for the imported module: the same interface file,
-with the same options (<tt>-D</tt>, <tt>-namespace</tt>).
+with the same options (<tt>-D</tt>, <tt>-namespace</tt>, <tt>-cpp-exceptions</tt>), and
+no directive of the importing module ahead of the <tt>%import</tt> which changes what the
+imported one declares (<tt>%rename</tt>, <tt>%ignore</tt>, <tt>%exceptionclass</tt>).
 A function or a variable which the importing module adds to an imported class with
 <tt>%extend</tt> is a function of the <tt>Binding</tt> package of the importing module, which
 takes the object (<tt>thrice (Self : in base.Node.Item)</tt>, of
