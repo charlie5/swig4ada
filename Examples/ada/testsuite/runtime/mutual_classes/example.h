@@ -179,3 +179,26 @@ inline Clause *Verb::clause ()                { return &the_aside; }
 #endif
 
 inline bool is_the_warp (warp_p *w)           { return w == the_warps; }
+
+
+/* A typedef of a class of a ring of three, which another class of the ring names (2026-12-25, oneDNN's 'using stream_t = dnnl_stream;'
+   in TensorFlow): the context of the spec asked for the class which the pointer points to, and the profile named the package of the
+   typedef, which nothing asked for. */
+
+struct Stream;   struct Memory;
+
+typedef Stream stream_t;
+
+struct Storage { int map (stream_t *s);   stream_t *stream ();   int n;   Storage () : n (7) {} };
+struct Memory  { Storage *get ();                                  int n;   Memory  () : n (8) {} };
+struct Stream  { int pad (Memory *m);                              int n;   Stream  () : n (9) {} };
+
+#ifndef SWIG
+static Stream  the_stream;
+static Storage the_storage;
+
+inline int       Storage::map    (stream_t *s)   { return s->n + n; }
+inline stream_t *Storage::stream ()              { return &the_stream; }
+inline Storage  *Memory ::get    ()              { return &the_storage; }
+inline int       Stream ::pad    (Memory *m)     { return m->n + n; }
+#endif

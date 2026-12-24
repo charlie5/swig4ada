@@ -18,6 +18,9 @@ with
      mutual_classes.Phrase,
      mutual_classes.Verb,
      mutual_classes.Clause,
+     mutual_classes.Storage,
+     mutual_classes.Memory,
+     mutual_classes.Stream,
      mutual_classes.Binding,
 
      interfaces.C,
@@ -177,6 +180,22 @@ begin
       Clause.add (own_Clause, the_Phrase'Access);
       check (own_Clause.n = 6,                             "where that of the class itself is called for one of its own");
    end a_Ring_of_three_Classes_with_virtual_Functions;
+
+
+   --  A typedef of a class of a ring of three, which another class of the ring names, is named by the class which it is a
+   --  typedef of, as the context of the spec asks for that.
+   --
+   a_Typedef_of_a_Class_in_a_Ring :
+   declare
+      the_Storage : constant Storage.Item    := Storage.construct;
+      the_Memory  : aliased  Memory .Item    := Memory .construct;
+      the_Stream  : constant Stream .Pointer := Storage.stream (the_Storage);
+   begin
+      check (Storage.map (the_Storage, the_Stream) = 16,         "a class of a ring which takes a pointer to a typedef of another of it, and returns one");
+      check (Stream.pad (the_Stream.all, the_Memory'Access) = 17,
+                                                                 "and the class of the typedef, which takes the third");
+      check (Memory.get (the_Memory).all.n = 7,                  "which gives the first");
+   end a_Typedef_of_a_Class_in_a_Ring;
 
    finish;
 end Tester;
