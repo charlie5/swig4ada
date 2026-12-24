@@ -3399,15 +3399,32 @@ handler asks what it has caught: see
 <tt>throw new Failure (...);</tt>), whatever its class: the exception of a class handles an
 object of it, as <tt>catch (const Failure&amp;)</tt> of C++ does, and no pointer to one.
 <li>A function of C++ which is declared <tt>noexcept</tt> lets nothing out, as C++ has it:
-an exception which would leave one ends the program (<tt>std::terminate</tt>), whether C++
-threw it or a function of Ada which that function called raised it.
-<li>One which nothing handles is not reported as an exception of Ada is. No handler is found,
-so C++ ends the program (<tt>std::terminate</tt>), and it ends badly beside GNAT's run-time.
-Give the main program a handler of <tt>others</tt>, which says what was thrown.
+an exception which would leave one ends the program (<tt>std::terminate</tt>, as below),
+whether C++ threw it or a function of Ada which that function called raised it.
+<li>One which nothing handles ends the program as it ends a program of C++, and is not
+reported as an exception of Ada is. No handler is found, so C++ ends the program
+(<tt>std::terminate</tt>): the C++ library says what was thrown, in two lines
+(<tt>terminate called after throwing an instance of 'Failure'</tt>, and
+<tt>what():  the disk is full</tt> where the class is a standard exception), and the
+program is ended by the signal of <tt>abort</tt>, which a shell reports as the status 134.
+A main program which is to end otherwise has a handler of <tt>others</tt>, which
+<a href="#Ada_thrown_name">says what was thrown</a>.
 <li>The objects of the functions which the exception leaves are destructed, those of C++,
 and finalized, those of Ada. An exception of Ada passes likewise through a function of C++
 which called a function of Ada, and <tt>catch (...)</tt> of C++ catches it.
 </ul>
+
+<p>
+The wrapper sees to that ending. GNAT's run-time handles the signal of <tt>abort</tt>, in a
+program which has no tasks, by raising an exception of Ada, and that one cannot leave
+<tt>std::terminate</tt>: the program was ended again and again, with a line for each time
+(<tt>terminate called recursively</tt>, some five thousand of them), until its stack was
+used up. So each wrapper has C++ ask it first where the program is to be ended
+(<tt>std::set_terminate</tt>): it hands on to what was asked before it, and where it is
+asked a second time it leaves the signal to the system, which ends the program. A handler
+of that signal which the program has of its own, and which returns, is called as it would
+be. A binding which is generated without <tt>-cpp-exceptions</tt> has none of this.
+</p>
 
 <p>
 A class is one which is thrown where the interface file says so, where a function is said to
