@@ -30,6 +30,15 @@ with
      nested.Pointers,
      nested.secret,
      nested.Hidden_b_secret,
+     nested.Catalogue,
+     nested.Above,
+     nested.Registry,
+     nested.Over,
+     nested.Stock,
+     nested.Shelf,
+     nested.Depot,
+
+     interfaces.C.Strings,
 
      swig,
 
@@ -357,6 +366,79 @@ begin
       check (the_First.a  = 1 and secret_of_a (the_First 'unchecked_Access) = 1,   "a nested class of a class which is ignored is bound");
       check (the_Second.b = 2 and secret_of_b (the_Second'unchecked_Access) = 2,   "and one of its name, of another which is, after the class which holds it");
    end nested_Classes_of_one_Name_whose_Classes_are_ignored;
+
+
+   Members_of_the_Names_of_Literals :
+   --
+   --  A member whose name is that of a literal of an enumeration of its class, but for its case: the enumeration is declared
+   --  in the top package, and the package of the class has a renaming of each literal, which is a function. (GNAT did not
+   --  end on the spec of such a class.)
+   --
+   declare
+      use type nested.Catalogue_Call,
+               nested.Registry_Step;
+
+      the_Catalogue :         nested.Catalogue.Item := nested.Catalogue.construct;
+      the_Text      :         interfaces.C.Strings.chars_ptr := interfaces.C.Strings.new_String ("a");
+
+      a_Call        : constant nested.Catalogue.Call := nested.Catalogue.IndexOfMethod;
+      a_Step        : constant nested.Registry.Step  := nested.Registry.CreateInstance;
+
+      the_Registry  : aliased nested.Registry.Item;
+   begin
+      check (a_Call = nested.IndexOfMethod and nested.Catalogue.Call'Pos (a_Call) = 1,
+                                                                               "a literal is named as one of its class, where a function of the class has its name");
+      check (nested.Catalogue.indexOfMethod (the_Catalogue, the_Text) = 104,   "and the function is called by that name");
+      check (nested.Catalogue.Call'Pos (nested.Catalogue.InvokeMethod) = 0 and nested.Catalogue.invokeMethod (21) = 42,
+                                                                               "so with a static function");
+      check (nested.Catalogue.Call'Pos (nested.Catalogue.ReadProperty) = 2 and nested.Catalogue.the_readProperty = 31,
+                                                                               "a static variable of such a name is prefixed");
+
+      nested.Catalogue.the_readProperty := 32;
+      check (nested.Catalogue.the_readProperty = 32,                           "and is the variable of C++");
+      nested.Catalogue.the_readProperty := 31;
+
+      check (    nested.Catalogue.chosen (the_Catalogue, 0) = nested.Catalogue.the_Item
+             and nested.Catalogue.chosen (the_Catalogue, 1) = nested.Catalogue.the_Pointer
+             and nested.Catalogue.chosen (the_Catalogue, 2) = nested.Catalogue.IndexOfMethod,
+                                                                               "a literal of the name of a type of the package of its class is prefixed");
+      check (    nested.the_Item = nested.Catalogue.the_Item
+             and nested.Catalogue_Call'Pos (nested.the_Pointer) = 4,           "in the package which declares the enumeration too");
+      check (nested.Above.metacall (the_Catalogue.superdata, nested.Catalogue.ReadProperty) = 102,
+                                                                               "and what the class holds takes one");
+
+      interfaces.C.Strings.free (the_Text);
+
+      check (a_Step = nested.CreateInstance and nested.Registry.Step'Pos (nested.Registry.ResetProperty) = 1,
+                                                                               "the literals of a class with virtual functions are named so too");
+      check (nested.Registry.createInstance (the_Registry'Access, 4) = 5,      "beside a virtual function of the name of one");
+      check (nested.Registry.resetProperty  (the_Registry'Access, 4) = 6,      "and a function which is not virtual");
+      check (nested.Over.metacall (the_Registry.superdata, nested.Registry.ResetProperty) = 201,
+                                                                               "and what that class holds takes one");
+   end Members_of_the_Names_of_Literals;
+
+
+   Functions_of_the_Names_of_Constants :
+   --
+   --  A literal of an enumeration whose values the compiler alone knows is a constant, and a function of its name is prefixed.
+   --
+   declare
+      use type nested.Stock_Rank,
+               nested.Depot.Grade;
+
+      the_Stock : nested.Stock.Item := nested.Stock.construct;
+      the_Depot : nested.Depot.Item := nested.Depot.construct;
+   begin
+      check (nested.Stock.Reorder = 6 and nested.Stock.Surplus = 7,            "the constants of an enumeration which is declared in the top package are named as those of its class");
+      check (nested.Stock.the_reorder (the_Stock, 1) = 11,                     "beside a function of the name of one, which is prefixed");
+      check (nested.Shelf.ranked (the_Stock.shelf, nested.Stock.Surplus) = 7,  "and what the class holds takes one");
+      check (nested.Stock.the_surplus = 41,                                    "and a static member of the name of one, which is prefixed");
+
+      check (nested.Depot.Scarce = 9 and nested.Depot.Ample = 10,              "the constants of an enumeration of the package of its class");
+      check (nested.Depot.the_scarce (the_Depot, 1) = 21,                      "beside a function of the name of one, which is prefixed too");
+      check (nested.Depot.graded (the_Depot, nested.Depot.Ample) = 10,         "and a function of the class takes one");
+      check (nested.Depot.the_ample = 43,                                      "and a static member of the name of one, which is prefixed too");
+   end Functions_of_the_Names_of_Constants;
 
 
    finish;

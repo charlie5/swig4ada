@@ -420,3 +420,93 @@ namespace geo
 
 inline int secret_of_a (const geo::Hidden_a::secret &s)      { return s.a; }
 inline int secret_of_b (const geo::d::Hidden_b::secret &s)   { return s.b; }
+
+
+/* An enumeration of a class which is declared in the top package, as the class leads back to it through what it holds, has its
+   literals in the package of the class by a renaming of each, which is a function of that package. A member whose name is that
+   of a literal but for its case is one name with it to Ada (2026-12-25, Qt 5's 'QMetaObject', with 'IndexOfMethod' of its 'Call'
+   beside its 'indexOfMethod'): a function is a further form of the name, a static variable is prefixed, and a literal of the name
+   of a type which the package of each class has ('Item', 'Pointer') is prefixed itself. (The function was imported by a pragma,
+   which names the renaming too, and GNAT did not end on the spec, nor on a unit which had a limited view of it; the variable and
+   the literal were declared beside what has their names.) */
+
+class Catalogue
+{
+public:
+   enum Call { InvokeMethod, IndexOfMethod, ReadProperty, Item, Pointer };
+
+   struct Above
+   {
+      const Catalogue *direct;
+      int metacall (Call c) const   { return (int) c + 100; }
+   };
+
+   Above superdata;
+   int   added;
+
+   Catalogue () : added (7)   { superdata.direct = this; }
+
+   int        indexOfMethod (const char *method) const   { return method ? added + method [0] : -1; }
+   static int invokeMethod  (int a)                      { return a * 2; }
+   static int readProperty;
+   Call       chosen (int which) const                   { return which == 0 ? Item : which == 1 ? Pointer : IndexOfMethod; }
+};
+
+int Catalogue::readProperty = 31;
+
+class Registry                                           // So it is in a class with virtual functions,
+{
+public:
+   enum Step { CreateInstance, ResetProperty };
+
+   struct Over
+   {
+      const Registry *direct;
+      int metacall (Step s) const   { return (int) s + 200; }
+   };
+
+   Over superdata;
+
+   virtual ~Registry () {}
+
+   virtual int createInstance (int a) const   { return a + 1; }      // of a virtual function,
+   int         resetProperty  (int a) const   { return a + 2; }      // and of one which is none.
+};
+
+/* A literal of an enumeration whose values the compiler alone knows is a constant, which a function cannot have the name of,
+   whatever its types: the function is prefixed, in the package which declares the enumeration, and in the package of its class,
+   which has a renaming of each constant, where the enumeration is declared in the top package. (The function kept its name, and
+   the spec did not compile.) */
+
+constexpr int stock_base (int a)   { return a * 3; }
+
+class Stock
+{
+public:
+   enum Rank { Reorder = stock_base (2), Surplus };      // 6 and 7.
+
+   struct Shelf
+   {
+      const Stock *direct;
+      int ranked (Rank r) const   { return (int) r; }
+   };
+
+   Shelf shelf;
+
+   int        reorder (int a) const   { return a + 10; }
+   static int surplus;                                     // And so is a static member.
+};
+
+int Stock::surplus = 41;
+
+class Depot
+{
+public:
+   enum Grade { Scarce = stock_base (3), Ample };        // 9 and 10.
+
+   int        scarce (int a) const     { return a + 20; }
+   int        graded (Grade g) const   { return (int) g; }
+   static int ample;
+};
+
+int Depot::ample = 43;
