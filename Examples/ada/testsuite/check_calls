@@ -64,8 +64,10 @@ os.makedirs(Build, exist_ok=True)
 Traits = r'''
 #include <type_traits>
 
+template <class>                 struct swig_ada_void { typedef void type; };     // The 'std::void_t' of C++17, for a case which is compiled as C++11.
+
 template <class T, class = void> struct swig_ada_is_complete : std::false_type {};
-template <class T>               struct swig_ada_is_complete <T, std::void_t <decltype (sizeof (T))>> : std::true_type {};
+template <class T>               struct swig_ada_is_complete <T, typename swig_ada_void <decltype (sizeof (T))>::type> : std::true_type {};
 
 template <class T, bool = swig_ada_is_complete <T>::value> struct swig_ada_is_constructed
 {
