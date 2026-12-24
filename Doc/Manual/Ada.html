@@ -3485,9 +3485,13 @@ What it needs:
 </p>
 
 <ul>
-<li>GNAT, with a run-time which matches a C++ exception by a base class (the
-<tt>'Class</tt> after the symbol; it was made with GNAT 16). No other compiler of Ada is
-known to import an exception so.
+<li>GNAT 15 or later (GCC 15.1): the first whose run-time matches a C++ exception by a base
+class (the <tt>'Class</tt> after the symbol), and gives a handler the object which was
+thrown and its type. It was tried with GNAT 15.2 and 16.2. With GNAT 14 or earlier a program
+which uses such a binding is not built: the support package does not compile, as the units
+of the run-time which it uses are not there (<tt>file "g-cpp.ads" not found</tt>), and the
+symbol of an exception would not be found at the link, as <tt>'Class</tt> is taken for a
+part of it. No other compiler of Ada is known to import an exception so.
 <li>The support package <tt>swig.cpp_Exceptions</tt>, of which <tt>thrown_Object</tt> is an
 instance, and which tells any handler
 <a href="#Ada_thrown_name">the name and the message of what was thrown</a>.
