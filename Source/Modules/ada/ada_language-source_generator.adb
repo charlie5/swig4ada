@@ -5469,9 +5469,12 @@ is
 
          if is_Said
          then
-            warn (Layout,   (if Kind = is_a_constructed_Union
+            warn (Layout,   (if    Kind = is_a_constructed_Union
                              then   "The class '" & class_Name (the_Record) & "' is a union which C++ constructs, as it declares a destructor or"
                                   & " a copy constructor or holds an object of a class which does, and no record of Ada is such a union"
+                             elsif Kind = has_an_ineligible_Copy
+                             then   "The class '" & class_Name (the_Record) & "' can be neither copied nor moved, as the constraint of its copy"
+                                  & " constructor does not hold in it, and is passed in registers all the same"
                              else   "The layout of class '" & class_Name (the_Record) & "' is not known, as "
                                   & (case Kind
                                      is

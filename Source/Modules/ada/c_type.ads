@@ -552,6 +552,13 @@ is
    --  An attribute changes the place of a member of the class, or states an alignment which is not read, so that
    --  its layout is not worked out.
 
+   procedure has_an_ineligible_Copy              (Self : access Item);
+   function  has_an_ineligible_Copy              (Self : access Item) return Boolean;
+   --
+   --  The class is an instance of a template whose one copy constructor, or move constructor, has a constraint
+   --  which does not hold in it ('note_what_is_said_of_its_Layout' of the module): it can be neither copied nor
+   --  moved, and G++ passes it in registers all the same. C++ alone makes it.
+
    procedure cpp_Name_is                         (Self : access Item;   Now : in unbounded_String);
    function  cpp_Name                            (Self : access Item) return unbounded_String;
    --
@@ -659,6 +666,7 @@ private
                is_Packed                                 : Boolean := False;
                stated_Alignment                          : Natural := 0;
                layout_is_not_Followed                    : Boolean := False;
+               has_an_ineligible_Copy                    : Boolean := False;
                cpp_Name                                  : unbounded_String;
                has_lost_Layout                           : Boolean := False;
                has_an_unknown_Base                       : Boolean := False;

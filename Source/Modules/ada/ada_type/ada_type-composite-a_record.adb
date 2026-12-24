@@ -542,6 +542,22 @@ is
 
 
 
+   procedure has_an_ineligible_Copy (Self : access Item)
+   is
+   begin
+      Self.has_an_ineligible_Copy := True;
+   end has_an_ineligible_Copy;
+
+
+
+   function has_an_ineligible_Copy (Self : access Item) return Boolean
+   is
+   begin
+      return Self.has_an_ineligible_Copy;
+   end has_an_ineligible_Copy;
+
+
+
    procedure cpp_Name_is (Self : access Item;   Now : in unbounded_String)
    is
    begin

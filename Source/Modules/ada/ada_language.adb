@@ -5478,6 +5478,12 @@ is
    --  GCC does not pack a member which is a reference, and the model does not tell a reference from a pointer: a
    --  class which an attribute packs, and which has one, is not followed.
    --
+   --  An instance of a template whose one copy constructor, or move constructor, has a constraint which does not hold in
+   --  it ("ada:unweighed_copy", of 'swig4ada_weigh_the_constraints' of 'parser.y') can be neither copied nor moved, and
+   --  G++ passes it in registers all the same, as a constructor whose constraint does not hold is not eligible. The model
+   --  knows no other class which is so, nor does a trait of the compiler tell it from one which deletes its copy
+   --  constructor, which G++ passes by its address: C++ alone makes it ('has_an_ineligible_Copy' of 'c_Type').
+   --
    is
       function Bytes (Named : in String) return Natural
       is
@@ -5493,6 +5499,11 @@ is
       if Attribute (the_Class, "ada:packed") /= ""
       then
          the_c_Class.is_Packed;
+      end if;
+
+      if Attribute (the_Class, "ada:unweighed_copy") /= ""
+      then
+         the_c_Class.has_an_ineligible_Copy;
       end if;
 
       if        Attribute (the_Class, "ada:unfollowed") /= ""

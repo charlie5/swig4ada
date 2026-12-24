@@ -1488,6 +1488,11 @@ is
                               new_ada_Record.layout_is_not_Followed;
                            end if;
 
+                           if the_c_Type.has_an_ineligible_Copy
+                           then
+                              new_ada_Record.has_an_ineligible_Copy;
+                           end if;
+
                            new_ada_Record.cpp_Name_is    (the_c_Type.cpp_Name);
 
                            if the_c_Type.has_lost_Layout

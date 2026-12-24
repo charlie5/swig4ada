@@ -427,7 +427,7 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
   if (!n)
     return;
   nodeType = nodeType(n);
-  if (Getattr(n, "error"))
+  if (Getattr(n, "error") && !GetFlag(n, "swig4ada:constrained_twin"))     /* swig4ada: which an instance may take (parser.y). */
     return;
 
   if (Equal(nodeType, "template")) {
@@ -593,6 +593,11 @@ static void cparse_template_expand(Node *templnode, Node *n, String *tname, Stri
       if (symname)
         Replace(symname, tname, rname, DOH_REPLACE_ANY);
       Append(cpatchlist, Getattr(n, "code"));
+      {
+        Node *cs = Getattr(n, "constraint");     /* swig4ada: its requires-clause (parser.y). */
+        if (cs)
+          cparse_template_expand(templnode, cs, tname, rname, templateargs, patchlist, typelist, cpatchlist, unexpanded_variadic_parm, expanded_variadic_parms);
+      }
     }
   } else if (Equal(nodeType, "using")) {
     String *name = Getattr(n, "name");
@@ -831,7 +836,7 @@ static void cparse_postprocess_expanded_template(Node *n) {
   if (!n)
     return;
   nodeType = nodeType(n);
-  if (Getattr(n, "error"))
+  if (Getattr(n, "error") && !GetFlag(n, "swig4ada:constrained_twin"))     /* swig4ada: which an instance may take (parser.y). */
     return;
 
   if (Equal(nodeType, "cdecl")) {

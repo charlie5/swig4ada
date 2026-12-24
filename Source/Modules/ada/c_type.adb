@@ -2204,6 +2204,23 @@ is
 
 
 
+   procedure has_an_ineligible_Copy (Self : access Item)
+   is
+   begin
+      Self.my.has_an_ineligible_Copy := True;
+   end has_an_ineligible_Copy;
+
+
+
+   function has_an_ineligible_Copy (Self : access Item) return Boolean
+   is
+   begin
+      return         Self.my.c_type_Kind = c_Class
+            and then Self.my.has_an_ineligible_Copy;
+   end has_an_ineligible_Copy;
+
+
+
    function is_of_a_Class (Self : access Item) return Boolean
    is
       Each : c_Type.view := c_Type.view (Self);

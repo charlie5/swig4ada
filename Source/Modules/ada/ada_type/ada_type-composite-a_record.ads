@@ -78,6 +78,9 @@ is
    function  stated_Alignment       (Self : access Item) return Natural;              -- The alignment which an attribute states of its class, in bytes, or 0.
    procedure layout_is_not_Followed (Self : access Item);
    function  layout_is_not_Followed (Self : access Item) return Boolean;              -- An attribute places a member of its class as the layout engine does not.
+
+   procedure has_an_ineligible_Copy (Self : access Item);
+   function  has_an_ineligible_Copy (Self : access Item) return Boolean;              -- See 'has_an_ineligible_Copy' of 'c_Type'.
    procedure cpp_Name_is            (Self : access Item;   Now : in unbounded_String);
    function  cpp_Name               (Self : access Item) return unbounded_String;     -- The name by which C++ knows the class, or null.
    function  is_of_the_standard_Library (Self : access Item) return Boolean;          -- Its class is of the namespace 'std', which its name in the wrapper file begins with.
@@ -173,6 +176,7 @@ private
          is_Packed                                 : Boolean := False;
          stated_Alignment                          : Natural := 0;
          layout_is_not_Followed                    : Boolean := False;
+         has_an_ineligible_Copy                    : Boolean := False;
          cpp_Name                                  : unbounded_String;
          has_lost_Layout                           : Boolean := False;
          is_Opaque                                 : Boolean := False;

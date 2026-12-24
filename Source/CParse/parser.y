@@ -125,6 +125,159 @@ extern SwigType *Swig_cparse_template_alias(Node *alias, ParmList *arguments, Sy
 extern void     Swig_cparse_template_settle(Node *n);
 static void     settle_declaration(Node *n);
 
+/* swig4ada: whether a constraint of a member of an instance holds (1), fails (0) or is not worked out (-1). An atom which is an
+   expression is worked out by the module, as an argument of a template of the type 'bool' (Swig_symbol_argument_value), in the
+   scope of the template; a concept, a requires-expression and a fold are not worked out. Of 'A && B' one which fails decides,
+   and of 'A || B' one which holds, as C++ has it. */
+static int swig4ada_constraint_holds(Node *c, Symtab *scope) {
+  String *op = Getattr(c, "op");
+  String *kind = Getattr(c, "kind");
+  if (!op)
+    return -1;
+  if (Equal(op, "and") || Equal(op, "or")) {
+    int deciding = Equal(op, "and") ? 0 : 1;
+    int result = !deciding;
+    Node *e;
+    for (e = firstChild(c); e; e = nextSibling(e)) {
+      int holds = swig4ada_constraint_holds(e, scope);
+      if (holds == deciding)
+	return holds;
+      if (holds < 0)
+	result = -1;
+    }
+    return result;
+  }
+  if (kind && Equal(kind, "parens"))
+    return firstChild(c) ? swig4ada_constraint_holds(firstChild(c), scope) : -1;
+  if (kind && Equal(kind, "expression") && Getattr(c, "value")) {
+    String *worked = Swig_symbol_argument_value(Getattr(c, "value"), "bool", scope, scope);
+    int result = !worked ? -1 : Equal(worked, "true") || Equal(worked, "1") ? 1 : Equal(worked, "false") || Equal(worked, "0") ? 0 : -1;
+    Delete(worked);
+    return result;
+  }
+  return -1;
+}
+
+static int swig4ada_member_holds(Node *n, Symtab *scope) {
+  Node *c = Getattr(n, "constraint");
+  return c ? swig4ada_constraint_holds(c, scope) : 1;
+}
+
+static int swig4ada_alike(const String *a, const String *b) {
+  return (!a && !b) || (a && b && Equal(a, b));
+}
+
+/* swig4ada: whether a member is a constructor which copies or moves an object of its class: of one parameter, a reference to
+   the class itself. */
+static int swig4ada_copies_its_class(Node *n, Node *templ) {
+  Parm *p = Getattr(n, "parms");
+  SwigType *t;
+  String *base;
+  String *last;
+  String *own;
+  int copies;
+  if (!Equal(nodeType(n), "constructor") || !p || nextSibling(p))
+    return 0;
+  t = Copy(Getattr(p, "type"));
+  if (SwigType_isreference(t))
+    SwigType_del_reference(t);
+  else if (SwigType_isrvalue_reference(t))
+    SwigType_del_rvalue_reference(t);
+  else {
+    Delete(t);
+    return 0;
+  }
+  if (SwigType_isqualifier(t))
+    SwigType_del_qualifier(t);
+  base = SwigType_istemplate(t) ? SwigType_templateprefix(t) : Copy(t);
+  last = Swig_scopename_last(base);
+  own = Swig_scopename_last(Getattr(templ, "name"));
+  copies = Equal(last, own);
+  Delete(own);
+  Delete(last);
+  Delete(base);
+  Delete(t);
+  return copies;
+}
+
+/* swig4ada: whether a later member is a twin of one, which clashed with it in the template (warning 302): of the same kind, name
+   and declarator. */
+static int swig4ada_is_a_twin(Node *twin, Node *n) {
+  return GetFlag(twin, "swig4ada:constrained_twin") && Equal(nodeType(twin), nodeType(n)) && swig4ada_alike(Getattr(twin, "name"), Getattr(n, "name"))
+      && swig4ada_alike(Getattr(twin, "decl"), Getattr(n, "decl"));
+}
+
+static List *swig4ada_members_taken_out = 0;     /* Which hold each member that is taken out of an instance, as the tree no longer does. */
+
+static void swig4ada_take_out(List *out, Node *n) {
+  if (!GetFlag(n, "swig4ada:taken_out")) {
+    SetFlag(n, "swig4ada:taken_out");
+    Append(out, n);
+  }
+}
+
+/* swig4ada: the members of an instance of a class template whose constraints fail in it ('Hook () requires (M != normal_link)
+   { }' of 'Hook<normal_link>'), which C++ does not declare there. Each is taken out of the tree of the instance where a later member
+   which clashed with it in the template (warning 302), and whose own constraint does not fail, takes its place ('Hook () requires
+   (M == normal_link) = default;', of boost intrusive's generic_hook.hpp); and so is such a later member whose constraint fails, as
+   whatever walks the members of a class sees one which is an error too. Where no later member takes its place, it is a member which
+   is deleted, as its declaration keeps C++ from declaring a constructor or an assignment of its own. One which copies or moves an
+   object of its class leaves an instance which can be neither copied nor moved, and which G++ passes in registers all the same, as
+   it is not eligible: what the module knows of a class says no such thing, so the instance says it ('ada:unweighed_copy'), and the
+   module leaves it to C++ to make. A constraint which is not worked out holds, as in upstream: the first of two is kept. Only where
+   the module works the constraints out, as the template flags the twins only then ('swig4ada:constrained_twin', which templ.c patches
+   though it is an error). */
+static void swig4ada_weigh_the_constraints(Node *instance, Node *templ) {
+  Symtab *scope = Getattr(templ, "symtab") ? Getattr(templ, "symtab") : Getattr(templ, "sym:symtab");
+  List *out;
+  Node *n;
+  Iterator each;
+  if (!Swig_symbol_argument_value || !Equal(nodeType(instance), "class"))
+    return;
+  out = NewList();
+  for (n = firstChild(instance); n; n = nextSibling(n)) {
+    String *kind = nodeType(n);
+    Node *twin;
+    Node *taker = 0;
+    int holds;
+    if (!(Equal(kind, "cdecl") || Equal(kind, "constructor") || Equal(kind, "destructor")) || !Getattr(n, "constraint") || Getattr(n, "error")
+	|| GetFlag(n, "swig4ada:taken_out"))
+      continue;
+    holds = swig4ada_member_holds(n, scope);
+    if (holds == -1)
+      continue;
+    for (twin = nextSibling(n); twin; twin = nextSibling(twin)) {
+      if (swig4ada_is_a_twin(twin, n)) {
+	int twin_holds = swig4ada_member_holds(twin, scope);
+	if (twin_holds == 0)
+	  swig4ada_take_out(out, twin);
+	else if (holds == 0 && !taker)
+	  taker = twin;
+      }
+    }
+    if (holds == 1)
+      continue;
+    if (taker) {
+      Delattr(taker, "error");
+      Delattr(taker, "swig4ada:constrained_twin");
+      Setattr(taker, "sym:name", Getattr(n, "sym:name"));
+      swig4ada_take_out(out, n);
+    } else {
+      Setattr(n, "value", "delete");     /* add_symbols flags it 'deleted'. */
+      Delattr(n, "code");
+      if (swig4ada_copies_its_class(n, templ))
+	SetFlag(instance, "ada:unweighed_copy");
+    }
+  }
+  if (!swig4ada_members_taken_out)
+    swig4ada_members_taken_out = NewList();
+  for (each = First(out); each.item; each = Next(each)) {
+    Append(swig4ada_members_taken_out, each.item);     /* Ahead of 'removeNode', which would else free it. */
+    removeNode(each.item);
+  }
+  Delete(out);
+}
+
 /* Those of the instances which a name names. The parameters of the template which is being declared have no value yet. */
 static void swig4ada_work_out_arguments(String *name) {
   Swig_symbol_hiding_parameters = template_parameters;
@@ -2426,6 +2579,8 @@ static void add_symbols(Node *n) {
 	  Setattr(n,"sym:name",symname);
 	} else {
 	  Swig_symbol_conflict_warn(n, c, symname, inclass);
+	  if (Swig_symbol_argument_value && template_parameters && (Getattr(n, "constraint") || Getattr(c, "constraint")))
+	    SetFlag(n, "swig4ada:constrained_twin");     /* swig4ada: which an instance may take, 'swig4ada_weigh_the_constraints' */
         }
       }
     }
@@ -6372,6 +6527,7 @@ template_directive: SWIGTEMPLATE LPAREN idstringopt RPAREN idcolonnt LESSTHAN va
 			    SetFlag(templnode, "nested");
 			    Setattr(templnode, "nested:outer", outer_class);
 			  }
+                          swig4ada_weigh_the_constraints(templnode, nn);     /* swig4ada */
                           add_symbols_copy(templnode);
                           swig4ada_work_out_types(templnode);     /* swig4ada */
 
@@ -9177,6 +9333,8 @@ cpp_destructor_decl : storage_class NOT idtemplate LPAREN parms RPAREN cpp_vend 
 	       Setattr($$, "throw", $cpp_vend.throwf);
 	       Setattr($$, "noexcept", $cpp_vend.nexcept);
 	       Setattr($$, "final", $cpp_vend.final);
+	       if ($cpp_vend.constraint_node)
+		 Setattr($$, "constraint", $cpp_vend.constraint_node);     /* swig4ada: weighed in an instance, 'swig4ada_weigh_the_constraints'. */
 	       if ($cpp_vend.val) {
 		 if (Equal($cpp_vend.val, "0")) {
 		   /* swig4ada: one whose class has a base is virtual where that of the base is, with the word or without it
@@ -9214,6 +9372,8 @@ cpp_conversion_operator : storage_class CONVERSIONOPERATOR type pointer LPAREN p
 		   Setattr($$,"value",$cpp_vend.val);
 		 }
 		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 if ($cpp_vend.constraint_node)
+		   Setattr($$, "constraint", $cpp_vend.constraint_node);     /* swig4ada */
 		 Setattr($$,"decl",$pointer);
 		 Setattr($$,"parms",$parms);
 		 Setattr($$,"conversion_operator","1");
@@ -9237,6 +9397,8 @@ cpp_conversion_operator : storage_class CONVERSIONOPERATOR type pointer LPAREN p
 		   Setattr($$,"value",$cpp_vend.val);
 		 }
 		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 if ($cpp_vend.constraint_node)
+		   Setattr($$, "constraint", $cpp_vend.constraint_node);     /* swig4ada */
 		 Setattr($$,"decl",decl);
 		 Setattr($$,"parms",$parms);
 		 Setattr($$,"conversion_operator","1");
@@ -9260,6 +9422,8 @@ cpp_conversion_operator : storage_class CONVERSIONOPERATOR type pointer LPAREN p
 		   Setattr($$,"value",$cpp_vend.val);
 		 }
 		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 if ($cpp_vend.constraint_node)
+		   Setattr($$, "constraint", $cpp_vend.constraint_node);     /* swig4ada */
 		 Setattr($$,"decl",decl);
 		 Setattr($$,"parms",$parms);
 		 Setattr($$,"conversion_operator","1");
@@ -9285,6 +9449,8 @@ cpp_conversion_operator : storage_class CONVERSIONOPERATOR type pointer LPAREN p
 		   Setattr($$,"value",$cpp_vend.val);
 		 }
 		 Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		 if ($cpp_vend.constraint_node)
+		   Setattr($$, "constraint", $cpp_vend.constraint_node);     /* swig4ada */
 		 Setattr($$,"decl",decl);
 		 Setattr($$,"parms",$parms);
 		 Setattr($$,"conversion_operator","1");
@@ -9307,6 +9473,8 @@ cpp_conversion_operator : storage_class CONVERSIONOPERATOR type pointer LPAREN p
 		  Setattr($$,"value",$cpp_vend.val);
 		}
 		Setattr($$,"refqualifier",$cpp_vend.refqualifier);
+		if ($cpp_vend.constraint_node)
+		  Setattr($$, "constraint", $cpp_vend.constraint_node);     /* swig4ada */
 		Setattr($$,"decl",t);
 		Setattr($$,"parms",$parms);
 		Setattr($$,"conversion_operator","1");
@@ -12592,6 +12760,7 @@ ctor_end       : cpp_const ctor_initializer SEMI {
                /* swig4ada: a requires-clause ahead of '= default' or '= delete' ('hook () requires (M == normal) = default;', of boost
                   intrusive's generic_hook.hpp), which was a syntax error. The clause is kept as it is ahead of a body or a ';'. */
                | REQUIRES constraint EQUAL default_delete SEMI {
+                    Clear(scanner_ccode);     /* Of the brackets of the clause. */
 		    $$ = default_decl;
                     $$.defarg = $default_delete.val;
 		    $$.stringdefarg = $default_delete.stringval;
@@ -12599,6 +12768,7 @@ ctor_end       : cpp_const ctor_initializer SEMI {
 		    $$.constraint_node = $constraint;
                }
                | qualifiers_exception_specification REQUIRES constraint EQUAL default_delete SEMI {
+                    Clear(scanner_ccode);
 		    $$ = default_decl;
                     $$.defarg = $default_delete.val;
 		    $$.stringdefarg = $default_delete.stringval;
