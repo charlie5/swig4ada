@@ -46,6 +46,7 @@
 <li><a href="#Ada_pending_exceptions">Pending exceptions</a>
 <li><a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>
 <li><a href="#Ada_throwing">Throwing a C++ exception from Ada</a>
+<li><a href="#Ada_thrown_name">The name and the message of what was thrown</a>
 </ul>
 <li><a href="#Ada_layout">Layout</a>
 <li><a href="#Ada_modules">Modules</a>
@@ -428,6 +429,8 @@ A program may also use <tt>swig.Exceptions</tt> (see
 A binding which is generated with <tt>-cpp-exceptions</tt> needs one more,
 <tt>swig.cpp_Exceptions</tt>, and a program which uses it is linked with the shared library of
 GCC's unwinder (see <a href="#Ada_native_exceptions">C++ exceptions as Ada exceptions</a>).
+A program may use that package by itself too, to learn in a handler what C++ threw (see
+<a href="#Ada_thrown_name">The name and the message of what was thrown</a>).
 The wrapper file is compiled as C or C++ and linked with the program, most simply by a
 GNAT project which names both languages:
 </p>
@@ -3389,10 +3392,12 @@ its pointer is not to be kept.
 <li><tt>raise;</tt> in a handler raises the exception again, for an outer handler.
 <li>What is thrown and has no exception (a number, a string, a class which the binding does
 not have, or which is not said to be thrown) is handled by <tt>when others</tt> alone, as the
-exception <tt>System.Exceptions.Foreign_Exception</tt> of GNAT, with no message.
+exception <tt>System.Exceptions.Foreign_Exception</tt> of GNAT, with no message. Such a
+handler asks what it has caught: see
+<a href="#Ada_thrown_name">The name and the message of what was thrown</a>.
 <li>One which nothing handles is not reported as an exception of Ada is. No handler is found,
 so C++ ends the program (<tt>std::terminate</tt>), and it ends badly beside GNAT's run-time.
-Give the main program a handler of <tt>others</tt>.
+Give the main program a handler of <tt>others</tt>, which says what was thrown.
 <li>The objects of the functions which the exception leaves are destructed, those of C++,
 and finalized, those of Ada. An exception of Ada passes likewise through a function of C++
 which called a function of Ada, and <tt>catch (...)</tt> of C++ catches it.
@@ -3478,7 +3483,8 @@ What it needs:
 <tt>'Class</tt> after the symbol; it was made with GNAT 16). No other compiler of Ada is
 known to import an exception so.
 <li>The support package <tt>swig.cpp_Exceptions</tt>, of which <tt>thrown_Object</tt> is an
-instance.
+instance, and which tells any handler
+<a href="#Ada_thrown_name">the name and the message of what was thrown</a>.
 <li>One unwinder for the whole program: it is linked with the shared library of GCC's
 (<tt>-shared-libgcc</tt>), which the C++ library uses too. A project of Ada and C++ which
 <tt>gprbuild</tt> links has it. With the static one, an exception which reaches Ada ends
@@ -3565,6 +3571,71 @@ Of a class which holds, or is derived from, what the interface file does not sho
 cannot see whether it can be copied. It is given the procedure, and the compiler is asked
 when the wrapper is compiled: where the class cannot be copied, <tt>throw</tt> throws a
 <tt>std::runtime_error</tt> in its place, whose message says so.
+</p>
+
+<H3><a name="Ada_thrown_name">41.7.4 The name and the message of what was thrown</a></H3>
+
+
+<p>
+To a handler of <tt>others</tt> a C++ exception is
+<tt>System.Exceptions.Foreign_Exception</tt>, whatever was thrown, and has no message.
+Two functions of the support package <tt>swig.cpp_Exceptions</tt> tell a handler what it has
+caught:
+</p>
+
+<div class="targetlang"><pre>
+   function thrown_Name    (From : in ada.Exceptions.Exception_Occurrence) return String;
+   function thrown_Message (From : in ada.Exceptions.Exception_Occurrence) return String;
+</pre></div>
+
+<div class="targetlang"><pre>
+with swig.cpp_Exceptions, ada.Exceptions, ada.Text_IO;
+
+procedure Main
+is
+   use swig.cpp_Exceptions, ada.Exceptions, ada.Text_IO;
+begin
+   run;
+exception
+   when the_Occurrence : others =&gt;
+      if thrown_Name (the_Occurrence) /= ""
+      then                                                -- C++ threw std::out_of_range: the index is past the end
+         put_Line ("C++ threw " &amp; thrown_Name (the_Occurrence) &amp; ": " &amp; thrown_Message (the_Occurrence));
+      else
+         put_Line (Exception_Information (the_Occurrence));
+      end if;
+end Main;
+</pre></div>
+
+<ul>
+<li><tt>thrown_Name</tt> gives the name of the type of what was thrown, as C++ writes it:
+<tt>std::out_of_range</tt>, <tt>shapes::Failure</tt>, <tt>shapes::Grid&lt;int&gt;</tt>,
+<tt>int</tt>, <tt>char const*</tt>. It is the type of the object itself, whichever handler
+has the occurrence: in the handler of the exception of a base class, it is the name of the
+derived class which was thrown.
+<li><tt>thrown_Message</tt> gives the text which <tt>what</tt> of the object gives, where
+its class is derived from <tt>std::exception</tt> so that
+<tt>catch (const std::exception&amp;)</tt> of C++ would catch it: publicly, and by one path.
+The handler need not name such a class: an object which was caught as a base that is no
+<tt>std::exception</tt> gives the text of its other base. It gives "" for anything else which
+is thrown.
+<li>Both give "" for an exception of Ada, so a handler tells the two apart by the name.
+Neither raises an exception.
+<li>They are asked within the handler. What C++ threw is released when its handler is left,
+and is not kept with an occurrence which was saved (<tt>Save_Occurrence</tt>), for which
+both give "".
+<li>They ask the C++ library, and nothing of the binding: the class which was thrown need
+not be one which the binding has, or one which is said to be thrown, and
+<tt>std_except.i</tt> need not be included. The occurrence is left as it was, and
+<tt>raise;</tt> after them raises it again as before.
+<li><tt>thrown_Message</tt> raises the occurrence again within itself, and handles it there,
+to be given the object as a <tt>std::exception</tt>. So the exception which GNAT raised last
+(<tt>GNAT.Most_Recent_Exception</tt>) is then one of its own.
+</ul>
+
+<p>
+They need what <a href="#Ada_native_exceptions">the exceptions themselves</a> need, and a
+program which uses them need have no class with an exception.
 </p>
 
 <H2><a name="Ada_layout">41.8 Layout</a></H2>
