@@ -292,3 +292,66 @@ inline int after_the_comparisons ()
    return decltype (spelled (Word (), Indices<0, 1, 2> ()))::count * 100 + narrow<int> () * 10 + wide<long long> ()
           + (int) sizeof (Wider<short, int>::type) * 1000;
 }
+
+
+/* Forms of round 16 of the GUI's survey (2026-12-24). */
+
+/* A constructor whose requires-clause is followed by '= default' or '= delete' (boost intrusive's generic_hook.hpp), which was a
+   syntax error. The tool does not weigh a constraint, so it keeps the first of the two default constructors, with warning 302;
+   C++ chooses between them where the wrapper makes one. Nor does it see that the copy constructor of 'safe_Hook', which is not
+   deleted, is not declared: no instance has one ('known-faults-2.md'). */
+enum link_mode { normal_link, safe_link };
+
+template <class A, class B> concept same_kind = __is_same (A, B);
+
+template <link_mode Mode>
+struct Hook
+{
+   Hook () noexcept requires (Mode != normal_link) : kept (2) { }
+   Hook () requires (Mode == normal_link) = default;
+   Hook (int) requires (Mode == normal_link) = delete;
+   Hook (const Hook &) requires (Mode == normal_link) = delete;
+   int kept = 1;
+   int value () const   { return kept * 10 + (int) Mode; }
+
+   /* And a requires-clause after the type which follows an arrow (libcudacxx's '_CCCL_TRAILING_REQUIRES (int) (...)'). */
+   template <class T>
+   constexpr auto times (T by) const -> int requires (same_kind<T, int>)   { return value () * by; }
+   auto doubled () const -> int requires (Mode >= normal_link)              { return value () * 2; }
+   friend constexpr auto sum_of (const Hook & a, const Hook & b) noexcept -> int requires true   { return a.value () + b.value (); }
+};
+
+inline int hooks_summed ()   { Hook<safe_link> a;   Hook<safe_link> b;   return sum_of (a, b) + a.times (3); }
+
+/* A text which holds an instance of a template and is none, GCC's '__integer_pack (N)...' (boost mp11's make_integer_sequence),
+   which the core took for an instance: the null of its arguments ended the run. */
+template <class T, T... I> struct Int_sequence   { static constexpr int count = sizeof... (I); };
+template <class T, T N>    using  make_int_sequence = Int_sequence<T, __integer_pack (N)...>;
+template <class L>         struct Size_of   { typedef Size_of type;   static const int value = 3; };
+template <class L>         using  size_of_t = typename Size_of<L>::type;
+template <class S>         struct From_sequence   { typedef S type; };
+template <class S>         using  from_sequence = typename From_sequence<S>::type;
+template <class N>         using  iota = from_sequence<make_int_sequence<int, N::value>>;
+template <class A, class B> struct Pair_of   { };
+template <class L>         struct Counted   { typedef Pair_of<L, iota<size_of_t<L> > > type; };
+
+inline int counted_sequence ()   { return iota<Size_of<int> >::count; }
+
+/* GCC's '__underlying_type (E)', which was a syntax error, and a typedef of it, or of a 'decltype' which the parser does not work
+   out: a type which the compiler alone knows, and is not known, so that what takes or returns it is left out. It was a class
+   which is declared and not defined, an address, and a function which returns one was bound with an address for the number. */
+enum class Tint : unsigned char { pale = 1, deep = 200 };
+
+template <class E> struct Underlying   { typedef __underlying_type (E) type; };
+
+typedef __underlying_type (Tint) tint_int;
+
+inline tint_int tint_value (Tint t)   { return (tint_int) t; }
+inline int      tint_deep  ()         { return (int) tint_value (Tint::deep); }
+
+struct Tally   { short kept = 4;   short get () const   { return kept; } };
+
+typedef decltype (Tally {}.get () * 2) tally_t;
+
+inline tally_t  tally_twice ()        { return Tally {}.get () * 2; }
+inline int      tally_kept  ()        { return Tally {}.get (); }

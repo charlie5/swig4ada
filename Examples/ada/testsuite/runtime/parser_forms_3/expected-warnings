@@ -1,2 +1,4 @@
 example.h:139: Warning 861: Unable to bind the function 'counted', as C++ cannot tell a call of it from one of another of its name.
 example.h:160: Warning 861: Unable to bind a constructor of class 'Loose', as C++ cannot tell a call of it from one of another of its name.
+example.h:66: Warning 861: Unable to bind the type 'decltype(make<T> (0, 0))::type', which is not known.
+example.h:66: Warning 861: Unable to bind the type 'type', which is not known.

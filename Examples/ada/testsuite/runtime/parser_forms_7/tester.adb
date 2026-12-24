@@ -21,6 +21,9 @@ with
      parser_forms_7.second_part,
      parser_forms_7.On_left_to_it,
      parser_forms_7.On_not_copied,
+     parser_forms_7.normal_Hook,
+     parser_forms_7.safe_Hook,
+     parser_forms_7.Tally,
      parser_forms_7.Pointers,
 
      Encoders,
@@ -213,6 +216,24 @@ begin
 
 
    check (after_the_comparisons = 4_312,                         "an element of what a call gives, and a '<' after a template, among the arguments of one");
+
+
+
+   Forms_of_the_16th_Round :
+   declare
+      the_Normal : normal_Hook.Item := normal_Hook.construct;
+      the_Safe   : safe_Hook.Item   := safe_Hook.construct;
+      the_Tally  : Tally.Item       := Tally.construct;
+   begin
+      check (    normal_Hook.value (the_Normal) = 10
+             and safe_Hook.value   (the_Safe)   = 21,               "constructors whose requires-clause is followed by '= default', each chosen by C++");
+      check (    safe_Hook.doubled (the_Safe) = 42
+             and hooks_summed = 105,                              "functions whose requires-clause follows the type after the arrow");
+      check (counted_sequence = 3,                                  "a template whose argument is GCC's '__integer_pack', through aliases");
+      check (    tint_deep    = 200
+             and tally_kept   = 4
+             and the_Tally.kept = 4,                                "what stands beside a typedef of '__underlying_type', or of a 'decltype' which is not worked out");
+   end Forms_of_the_16th_Round;
 
 
    Checks.finish;
