@@ -2634,6 +2634,10 @@ The type which <tt>decltype</tt> gives of a name is the one which that is declar
 a pointer, an array, a function or a reference; that of an element, of a member and of what a
 pointer points to (<tt>decltype (*first)</tt>) is worked out too, and so is that of a call
 (<tt>decltype (ratio (1))</tt>, <tt>decltype (number.twice ().half ())</tt>) and of a comma.
+So is that of <tt>std::declval</tt>, an object of the type which it is given
+(<tt>decltype (std::declval&lt;const T &amp;&gt; ().count ())</tt>), and a <tt>decltype</tt>
+within a template which names a parameter of it is worked out in each instance, with the
+argument of that parameter.
 A variable which is <tt>auto</tt> has the type of its value, with one value in braces
 (<tt>auto size {5};</tt>) or a call (<tt>auto half = ratio (2);</tt>).
 A requires-clause is read ahead of <tt>= default</tt> and <tt>= delete</tt>, and after the
