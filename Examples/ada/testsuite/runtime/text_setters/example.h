@@ -376,4 +376,34 @@ inline bool sealed_afters_are_kept (const Sealed* the_Sealed)
 
 inline long hidden_Sum (const Sealed* the_Sealed)   { return (long) (the_Sealed->weights [0] + the_Sealed->weights [1] + the_Sealed->weights [2]); }
 
+
+/* A class with members which are private. Each is a component of its record, as the record must be laid out, and is no
+   part of what the class offers: it has no function and no procedure in 'Text', as what it holds follows rules which
+   the class alone knows (the array 'pin' has no nul, and 'pass_key' points to characters which are counted). What is
+   protected is offered to a class which is derived from this one, and has both. */
+
+class Guarded
+{
+public:
+  Guarded () {}
+
+  char         heading [8] = "shown";
+
+  std::string  heading_now  () const   { return shown (heading);  }
+  std::string  stamp_now    () const   { return shown (stamp);    }
+  std::string  pin_now      () const   { return shown (pin);      }
+  std::string  secret_now   () const   { return shown (secret);   }
+  std::string  wide_pin_now () const   { return shown (wide_pin); }
+
+protected:
+  char         stamp [4]    = "s1";
+
+private:
+  const char*  pass_key     = "a key, of which three characters are meant";
+  int          pass_count   = 3;
+  char         pin [4]      = {'1', '2', '3', '4'};
+  std::string  secret       = "a secret";
+  wchar_t      wide_pin [4] = L"w1";
+};
+
 #endif

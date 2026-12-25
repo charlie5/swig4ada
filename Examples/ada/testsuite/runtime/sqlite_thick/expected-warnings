@@ -1,0 +1,4 @@
+sqlite3.h: Warning 861: Unable to bind the type 'va_list', which is not known.
+sqlite3.h: Warning 861: Unable to bind the function 'sqlite3_str_vappendf', as the type 'va_list' of its parameter 'arg_3' is not known.
+sqlite3.h: Warning 861: Unable to bind the function 'sqlite3_vsnprintf', as the type 'va_list' of its parameter 'arg_4' is not known.
+sqlite3.h: Warning 861: Unable to bind the function 'sqlite3_vmprintf', as the type 'va_list' of its parameter 'arg_2' is not known.

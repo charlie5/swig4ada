@@ -9,8 +9,10 @@ with
      text_setters.Outer_part,
      text_setters.Packed,
      text_setters.Sealed,
+     text_setters.Guarded,
 
      Heavies,
+     Absent,
 
      ada.Characters.latin_1,
      interfaces.C,
@@ -554,6 +556,45 @@ begin
 
       check (live_blocks = At_first,                                           "C++ has freed every block which the strings of the object were assigned");
    end the_Members_which_Functions_reach;
+
+   --  A class with private members: each is a component of its record, and has neither a function nor a procedure in
+   --  'Text'. 'Absent' declares each with the profile which it would have, and is made visible beside 'Text', so
+   --  a call below is of what 'Absent' declares, and would be ambiguous were the binding to have it too.
+   --
+   the_private_Members :
+   declare
+      use text_setters.Guarded.Text,
+          Absent;
+
+      At_first    : constant int := live_blocks;
+      the_Guarded : aliased Guarded.Item;
+   begin
+      set_heading (the_Guarded, "public");
+      set_stamp   (the_Guarded, "s2");
+
+      check (heading (the_Guarded) = "public" and Guarded.heading_now (the_Guarded) = "public..",
+                                                                               "a public member of a class with private ones is set and read");
+      check (stamp   (the_Guarded) = "s2"     and Guarded.stamp_now   (the_Guarded) = "s2..",
+                                                                               "and so is a protected one, which a class that is derived may use");
+
+      check (    pass_key (the_Guarded) = Absent.Nothing
+             and pin      (the_Guarded) = Absent.Nothing
+             and secret   (the_Guarded) = Absent.Nothing
+             and wide_pin (the_Guarded) = Absent.wide_Nothing,                 "a private member has no function which reads it as a string");
+
+      set_pin      (the_Guarded, "x");
+      set_secret   (the_Guarded, Long);
+      set_wide_pin (the_Guarded, "y");
+
+      check (Absent.Sets = 3,                                                  "and no procedure which sets it");
+      check (    Guarded.pin_now      (the_Guarded) = "1234"
+             and Guarded.secret_now   (the_Guarded) = "a secret"
+             and Guarded.wide_pin_now (the_Guarded) = "w1..",                  "so each is as its class made it");
+
+      Guarded.destruct (the_Guarded);
+
+      check (live_blocks = At_first,                                           "and C++ has allocated nothing for one");
+   end the_private_Members;
 
    finish;
 end Tester;

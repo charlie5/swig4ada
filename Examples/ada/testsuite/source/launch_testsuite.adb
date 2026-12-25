@@ -2901,6 +2901,41 @@ begin
          pass_over ("snappy", absent => "snappy");
       end if;
 
+      --  Three of those libraries again, each bound with '-thicken' and used through the forms of its functions, which
+      --  the cases above are generated without: what a form gives a library and reads of it is tried on headers which
+      --  nobody wrote for the option. Snappy's bytes are compressed and expanded as strings of Ada, into unbounded
+      --  ones; SQLite's statements, names and messages are strings of Ada, with what its interface file says of the
+      --  texts which the header types as bytes and of the strings which the caller frees; and LevelDB's keys and
+      --  values are, by its slice, which its interface file says is the view of a string.
+      --
+      if ada.Directories.exists ("/usr/include/snappy.h")
+      then
+         run ("snappy_thick",
+              Options => "-thicken -I/usr/include",
+              Library => "snappy");
+      else
+         pass_over ("snappy_thick", absent => "snappy");
+      end if;
+
+      if ada.Directories.exists ("/usr/include/sqlite3.h")
+      then
+         run ("sqlite_thick",
+              use_CPP => False,
+              Options => "-thicken -I/usr/include",
+              Library => "sqlite3");
+      else
+         pass_over ("sqlite_thick", absent => "SQLite");
+      end if;
+
+      if ada.Directories.exists ("/usr/include/leveldb/db.h")
+      then
+         run ("leveldb_thick",
+              Options => "-thicken -I/usr/include",
+              Library => "leveldb");
+      else
+         pass_over ("leveldb_thick", absent => "LevelDB");
+      end if;
+
       --  Cases of upstream's suite, each with a tester written after upstream's test of it for Python.
       --
       note ("");
