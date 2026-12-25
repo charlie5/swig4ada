@@ -1893,15 +1893,6 @@ is
 
 
 
-   function is_a_String (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return Boolean
-   --
-   --  Whether a type is the string of C: the pointer to 'char', which Ada has as 'chars_ptr', or a typedef of it.
-   --
-   is (         the_Type /= null
-       and then the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"interfaces.c.strings.chars_ptr"));
-
-
-
    function is_a_standard_String (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return Boolean
    --
    --  Whether a type is the string of C++, 'std::string', which Ada has as 'swig.std_Strings.std_String', or a typedef
@@ -1923,20 +1914,64 @@ is
 
 
 
-   --  What a parameter is to the form of its subprogram which '-thicken' adds: a string of C; a string of C++ which
-   --  is taken by value, and so is an object of the caller; one which is taken by a reference to a constant, and so
-   --  is a pointer to such an object; or no string, which the form takes as the subprogram itself does. A pointer to
-   --  a string of C++, and a reference to one which is no constant, is no string to the form: the function may
-   --  change the string, or keep its address.
+   --  What a parameter is to the form of its subprogram which '-thicken' adds: a string of C, of 'char' or of one of
+   --  the three wide characters; a string of C++ which is taken by value, and so is an object of the caller; one which
+   --  is taken by a reference to a constant, and so is a pointer to such an object; or no string, which the form takes
+   --  as the subprogram itself does. A pointer to a string of C++, and a reference to one which is no constant, is no
+   --  string to the form: the function may change the string, or keep its address.
    --
-   type String_Kind is (not_a_String,  a_C_String,  a_Cpp_String,  a_Cpp_String_by_Reference);
+   type String_Kind is (not_a_String,
+                        a_C_String,  a_wide_C_String,  a_C_String_of_UTF_16,  a_C_String_of_UTF_32,
+                        a_Cpp_String,  a_Cpp_String_by_Reference);
+
+   subtype C_String_Kind      is String_Kind range a_C_String      .. a_C_String_of_UTF_32;
+   subtype wide_C_String_Kind is String_Kind range a_wide_C_String .. a_C_String_of_UTF_32;
+
+
+   function C_String_Kind_of (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return String_Kind
+   --
+   --  Which string of C a type is, or 'not_a_String': the pointer to 'char', which Ada has as 'chars_ptr', or the
+   --  pointer to a 'wchar_t', a 'char16_t' or a 'char32_t', which are those of 'swig.Pointers', or a typedef of one.
+   --  (Each of those three is a subtype in the model, of the pointer which an instance of 'interfaces.C.Pointers'
+   --  declares, so both are asked for the type which they are at last.)
+   --
+   is
+      function is_the_Type (Named : in String) return Boolean
+      is (the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+Named).resolved_Type);
+   begin
+      if the_Type = null
+      then
+         return not_a_String;
+      end if;
+
+      return (if    is_the_Type ("interfaces.c.strings.chars_ptr") then a_C_String
+              elsif is_the_Type ("swig.pointers.wchar_t_Pointer")  then a_wide_C_String
+              elsif is_the_Type ("swig.pointers.char16_t_Pointer") then a_C_String_of_UTF_16
+              elsif is_the_Type ("swig.pointers.char32_t_Pointer") then a_C_String_of_UTF_32
+              else  not_a_String);
+   end C_String_Kind_of;
+
+
+
+   function Ada_String_of (Kind : in String_Kind) return String
+   --
+   --  The type of Ada which a string of a kind has in a form: its equivalent, as 'interfaces.C' has it. A string of
+   --  'wchar_t' and one of 'char16_t' are each a 'Wide_String', and one of 'char32_t' is a 'Wide_Wide_String'.
+   --
+   is (case Kind
+       is
+          when a_wide_C_String
+             | a_C_String_of_UTF_16 => "standard.Wide_String",
+          when a_C_String_of_UTF_32 => "standard.Wide_Wide_String",
+          when others               => the_String);
+
 
 
    function Kind_of (the_Parameter : in ada_Parameter.view;   the_ada_Lang : access ada_Language.item) return String_Kind
-   is (if    is_a_String          (the_Parameter.my_Type, the_ada_Lang) then a_C_String
-       elsif is_a_standard_String (the_Parameter.my_Type, the_ada_Lang) then a_Cpp_String
+   is (if    C_String_Kind_of     (the_Parameter.my_Type, the_ada_Lang) /= not_a_String then C_String_Kind_of (the_Parameter.my_Type, the_ada_Lang)
+       elsif is_a_standard_String (the_Parameter.my_Type, the_ada_Lang)                 then a_Cpp_String
        elsif      the_Parameter.is_a_constant_Reference
-         and then points_to_a_standard_String (the_Parameter.my_Type, the_ada_Lang) then a_Cpp_String_by_Reference
+         and then points_to_a_standard_String (the_Parameter.my_Type, the_ada_Lang)     then a_Cpp_String_by_Reference
        else  not_a_String);
 
 
@@ -1966,14 +2001,35 @@ is
 
 
 
+   function returns_the_standard_Pointer (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return Boolean
+   --
+   --  Whether a function returns the pointer to a string of C++ which 'swig.std_Strings' declares, and no pointer of a
+   --  typedef of the string, which is a type of its own: a body which holds what the function returns names that type.
+   --
+   is (         Self.is_Function
+       and then Self.return_Type /= null
+       and then   Self.return_Type.resolved_Type
+                = the_ada_Lang.name_Map_of_ada_Type.Element (+"swig.std_Strings.std_string_Pointer").resolved_Type);
+
+
+
+   function result_Kind (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return String_Kind
+   --
+   --  What a subprogram returns, to its form which '-thicken' adds: a string of C, a string of C++ which it gives in
+   --  an object of its caller or by a reference, or no string.
+   --
+   is (if    returns_a_String_by_Parameter (Self, the_ada_Lang) then a_Cpp_String
+       elsif returns_a_String_by_Reference (Self, the_ada_Lang) then a_Cpp_String_by_Reference
+       elsif Self.is_Function                                   then C_String_Kind_of (Self.return_Type, the_ada_Lang)
+       else  not_a_String);
+
+
+
    function returns_a_thick_String (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return Boolean
    --
-   --  Whether the form of a subprogram which '-thicken' adds returns a 'String'.
+   --  Whether the form of a subprogram which '-thicken' adds returns a string of Ada.
    --
-   is (        (         Self.is_Function
-                and then is_a_String (Self.return_Type, the_ada_Lang))
-       or else returns_a_String_by_Reference (Self, the_ada_Lang)
-       or else returns_a_String_by_Parameter (Self, the_ada_Lang));
+   is (result_Kind (Self, the_ada_Lang) /= not_a_String);
 
 
 
@@ -2284,7 +2340,7 @@ is
 
                   if is_a_thick_String
                   then
-                     append (the_Source,  the_String);
+                     append (the_Source,  Ada_String_of (Kind_of (the_Parameter, the_ada_Lang)));
 
                   elsif is_an_Address
                   then
@@ -2400,7 +2456,7 @@ is
       if         Thick
         and then returns_a_thick_String (Self, the_ada_Lang)
       then
-         append (the_Source,  " return " & the_String);
+         append (the_Source,  " return " & Ada_String_of (result_Kind (Self, the_ada_Lang)));
 
       elsif Self.is_Function
       then
@@ -2556,10 +2612,11 @@ is
                                   the_ada_Lang : access ada_Language.item) return Boolean
    --
    --  Whether the forms of two subprograms of a package which '-thicken' adds would be one declaration to Ada: of one
-   --  name, both functions or both procedures, with as many parameters, each of which is a 'String' in both or of one
-   --  type, and with a result which is so too ('greet (const char *)' beside 'greet (const std::string &)', each of
-   --  which takes a 'String'). The modes are not asked, so two which Ada could tell apart by an access parameter are
-   --  taken for one.
+   --  name, both functions or both procedures, with as many parameters, each of which is one string of Ada in both or
+   --  of one type, and with a result which is so too ('greet (const char *)' beside 'greet (const std::string &)', each
+   --  of which takes a 'String', and 'find (const wchar_t *)' beside 'find (const char16_t *)', each of which takes a
+   --  'Wide_String'). The modes are not asked, so two which Ada could tell apart by an access parameter are taken for
+   --  one.
    --
    is
       function Count_of (the_Subprogram : access ada_Subprogram.item'Class) return Natural
@@ -2579,12 +2636,15 @@ is
       for Each in 1 .. Count_of (One)
       loop
          declare
-            its_One   : constant ada_Parameter.view := One  .Parameters.Element (Each);
-            its_Other : constant ada_Parameter.view := Other.Parameters.Element (Each);
-            one_Thick : constant Boolean            := Kind_of (its_One,   the_ada_Lang) /= not_a_String;
+            its_One    : constant ada_Parameter.view := One  .Parameters.Element (Each);
+            its_Other  : constant ada_Parameter.view := Other.Parameters.Element (Each);
+            one_Kind   : constant String_Kind        := Kind_of (its_One,   the_ada_Lang);
+            other_Kind : constant String_Kind        := Kind_of (its_Other, the_ada_Lang);
          begin
-            if        one_Thick /= (Kind_of (its_Other, the_ada_Lang) /= not_a_String)
-              or else (         not one_Thick
+            if        (one_Kind = not_a_String) /= (other_Kind = not_a_String)
+              or else (         one_Kind /= not_a_String
+                       and then Ada_String_of (one_Kind) /= Ada_String_of (other_Kind))
+              or else (         one_Kind = not_a_String
                        and then its_One.my_Type.resolved_Type /= its_Other.my_Type.resolved_Type)
             then
                return False;
@@ -2597,14 +2657,18 @@ is
          return True;
       end if;
 
-      if    returns_a_thick_String (One,   the_ada_Lang)
-        /= returns_a_thick_String (Other, the_ada_Lang)
-      then
-         return False;
-      end if;
+      declare
+         one_Kind   : constant String_Kind := result_Kind (One,   the_ada_Lang);
+         other_Kind : constant String_Kind := result_Kind (Other, the_ada_Lang);
+      begin
+         if (one_Kind = not_a_String) /= (other_Kind = not_a_String)
+         then
+            return False;
+         end if;
 
-      return        returns_a_thick_String (One, the_ada_Lang)
-             or else One.return_Type.resolved_Type = Other.return_Type.resolved_Type;
+         return (if one_Kind /= not_a_String then Ada_String_of (one_Kind) = Ada_String_of (other_Kind)
+                                             else One.return_Type.resolved_Type = Other.return_Type.resolved_Type);
+      end;
    end have_one_String_Form;
 
 
@@ -2623,10 +2687,16 @@ is
    --  empty string for a null pointer. 'the_Freer' is the procedure of the package which frees a result of the
    --  subprogram, where its caller owns that ('%newobject'), or "": the result is then freed once it is copied.
    --
+   --  A string of wide characters of C is copied so too, into an array of its characters, and the function is given
+   --  the first of them. What it returns is read by 'to_Ada' of the support package 'swig.wide_Strings', which raises
+   --  'Constraint_Error' for a character which the string of Ada cannot hold (a 'wchar_t' beyond 16 bits): a result
+   --  which the caller owns is freed then too.
+   --
    --  A string of C++ is an object of the body too, which C++ constructs of the characters, and which a guard
    --  destructs however the body is left ('Guard' of 'swig.std_Strings'): Ada calls no destructor of itself. One which
    --  is returned by value is given in such an object, as the subprogram itself has it ('Result'); of one which is
-   --  returned by a reference the text is copied while the arguments last, as it may be one of them.
+   --  returned by a reference the text is copied while the arguments last, as it may be one of them. A reference to a
+   --  new string, which the caller owns ('%attributestring' gives one), is freed by 'the_Freer' once its text is had.
    --
    --  Each name is written from its package. Where a parameter has the name of one of those packages, they are named
    --  from 'Standard', which no parameter of this form is named ('written_Names'); and a name which the body declares
@@ -2643,9 +2713,12 @@ is
       C                : constant String                := Root & "interfaces.c.";
       Strings          : constant String                := C & "strings.";
       Std              : constant String                := Root & "swig.std_Strings.";
+      Pointers         : constant String                := Root & "swig.pointers.";
+      Wides            : constant String                := Root & "swig.wide_Strings.";
+      its_result_Kind  : constant String_Kind           := result_Kind (Self, the_ada_Lang);
       by_Parameter     : constant Boolean               := returns_a_String_by_Parameter (Self, the_ada_Lang);
       by_Reference     : constant Boolean               := returns_a_String_by_Reference (Self, the_ada_Lang);
-      returns_a_String : constant Boolean               := Self.is_Function and then is_a_String (Self.return_Type, the_ada_Lang);
+      returns_a_String : constant Boolean               := its_result_Kind = a_C_String;
       Count            : constant Natural               := Natural (Self.Parameters.Length) - (if by_Parameter then 1 else 0);     -- Of the parameters which the form has.
       Taken            :          String_Vectors.Vector := the_Names;     -- The names which the body may not declare again.
       the_Source       :          unbounded_String;
@@ -2701,6 +2774,27 @@ is
       end the_Call;
 
 
+      function Characters_of (Kind : in wide_C_String_Kind) return String
+      --
+      --  The array of the wide characters of a kind of string, and the name of the type of its characters, of which
+      --  'swig.Pointers' makes the names of the pointer to one and of the package which declares that pointer.
+      --
+      is (case Kind
+          is
+             when a_wide_C_String      => "wchar",
+             when a_C_String_of_UTF_16 => "char16",
+             when a_C_String_of_UTF_32 => "char32");
+
+      function Array_of (Kind : in wide_C_String_Kind) return String
+      is (C & Characters_of (Kind) & "_array");
+
+      function Pointer_of (Kind : in wide_C_String_Kind) return String
+      is (Pointers & Characters_of (Kind) & "_t_Pointer");
+
+      function Pointers_of (Kind : in wide_C_String_Kind) return String
+      is (Pointers & "c_" & Characters_of (Kind) & "_t_Pointers.");
+
+
       function guarded_String (Named : in String;   Value : in String) return String
       --
       --  The name of a string of C++ which the body declares, with a guard which destructs it. 'Value' is the 'String'
@@ -2745,6 +2839,15 @@ is
                      Arguments.append (Argument & Strings & "to_chars_ptr (" & the_Copy & "'unchecked_Access)");
                   end;
 
+               when wide_C_String_Kind =>
+                  declare
+                     the_Kind : constant wide_C_String_Kind := Kind_of (Each, the_ada_Lang);
+                     the_Copy : constant String             := local_Name ("the_" & the_Name);
+                  begin
+                     append (the_Source,  "      " & the_Copy & " : aliased " & Array_of (the_Kind) & " := " & C & "to_C (" & the_Name & ");" & NL);
+                     Arguments.append (Argument & the_Copy & " (" & the_Copy & "'First)'unchecked_Access");
+                  end;
+
                when a_Cpp_String =>
                   Arguments.append (Argument & guarded_String ("the_" & the_Name, Value => the_Name));
 
@@ -2778,6 +2881,21 @@ is
          end;
 
       elsif by_Reference
+        and then the_Freer /= ""
+      then
+         declare
+            the_Result : constant String := local_Name ("the_Result");
+            the_Text   : constant String := local_Name ("the_Text");
+         begin
+            append (the_Source,   "      " & the_Result & " : constant " & Std & "std_string_Pointer"                                      & NL
+                                & "        := " & the_Call (Indent => "             ") & ";"                                              & NL
+                                & "      " & the_Text & " : constant " & the_String & " := " & Std & "to_Ada (" & the_Result & ".all);"   & NL
+                                & "   begin"                                                                                               & NL
+                                & "      " & its_Name & the_Freer & " (" & the_Result & ");"                                               & NL
+                                & "      return " & the_Text & ";"                                                                         & NL);
+         end;
+
+      elsif by_Reference
       then
          append (the_Source,   "   begin"                                                                         & NL
                              & "      return " & Std & "to_Ada (" & the_Call (Indent => "               ") & ".all);" & NL);
@@ -2808,6 +2926,41 @@ is
                                       & "         " & its_Name & the_Freer & " (" & the_Result & ");"                                           & NL
                                       & "         return " & the_Text & ";"                                                                     & NL
                                       & "      end;"                                                                                            & NL);
+               end;
+            end if;
+         end;
+
+      elsif its_result_Kind in wide_C_String_Kind
+      then
+         declare
+            the_Result : constant String := local_Name ("the_Result");
+         begin
+            append (the_Source,   "      " & the_Result & " : constant " & Pointer_of (its_result_Kind) & NL
+                                & "        := " & the_Call (Indent => "             ") & ";"            & NL
+                                & "   begin"                                                             & NL);
+            if the_Freer = ""
+            then
+               append (the_Source,   "      return " & Wides & "to_Ada (" & the_Result & ");" & NL);
+            else
+               declare
+                  the_Text : constant String := local_Name ("the_Text");
+               begin
+                  append (the_Source,   "      if " & Pointers_of (its_result_Kind) & """="" (" & the_Result & ", null)"                                      & NL
+                                      & "      then"                                                                                                          & NL
+                                      & "         return """";"                                                                                               & NL
+                                      & "      end if;"                                                                                                       & NL
+                                      &                                                                                                                         NL
+                                      & "      declare"                                                                                                       & NL
+                                      & "         " & the_Text & " : constant " & Ada_String_of (its_result_Kind) & " := " & Wides & "to_Ada (" & the_Result & ");" & NL
+                                      & "      begin"                                                                                                         & NL
+                                      & "         " & its_Name & the_Freer & " (" & the_Result & ");"                                                         & NL
+                                      & "         return " & the_Text & ";"                                                                                   & NL
+                                      & "      end;"                                                                                                          & NL
+                                      &                                                                                                                         NL
+                                      & "   exception"                                                                                                        & NL
+                                      & "      when standard.Constraint_Error =>"                                                                             & NL
+                                      & "         " & its_Name & the_Freer & " (" & the_Result & ");"                                                         & NL
+                                      & "         raise;"                                                                                                     & NL);
                end;
             end if;
          end;
@@ -3278,8 +3431,9 @@ is
       spec_Source_final   :          unbounded_String;     -- Placed at the end of the private part, after the import pragmas.
       body_Source         :          unbounded_String;     -- The bodies of the forms which take and return a 'String' ('-thicken'), for the body of the package.
       body_Withs          :          String_Vectors.Vector; -- The packages which the spec sees through a limited view, and those bodies need the whole of.
-      body_needs_C_Strings   :       Boolean := False;      -- Those bodies name 'interfaces.c.Strings',
-      body_needs_std_Strings :       Boolean := False;      -- and 'swig.std_Strings'.
+      body_needs_C_Strings    :      Boolean := False;      -- Those bodies name 'interfaces.c.Strings',
+      body_needs_std_Strings  :      Boolean := False;      -- 'swig.std_Strings',
+      body_needs_wide_Strings :      Boolean := False;      -- and 'swig.wide_Strings', with the pointers of 'swig.Pointers'.
       late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
 
       --  The symbol of the type information of the class of the package, where C++ throws the class and its exceptions
@@ -5095,17 +5249,26 @@ is
                      --  such a spec, nor on a unit which has a limited view of it. (Until 2026-12-25 it was imported by a pragma:
                      --  Qt 5's 'QMetaObject', with 'IndexOfMethod' of its 'Call' and its 'indexOfMethod'.)
                      --
-                     --  A function which frees its result has its form which returns a 'String' free what it copies, by the
-                     --  procedure of the package that frees one. Where the package has none (another declaration has taken its
-                     --  name, say), the function has no such form, as its result would never be freed.
+                     --  A function whose caller owns what it returns has its form which returns a string free what it copies,
+                     --  by the procedure of the package that frees one: a string of C, and a reference to a new string of C++
+                     --  where it is the pointer of 'swig.std_Strings' ('frees_by_its_Form'). Where the package has no such
+                     --  procedure (nothing says how the result is freed, as of a 'wchar_t *' with no 'newfree' typemap, or
+                     --  another declaration has taken its name), the function has no such form, as its result would never be
+                     --  freed.
                      --
                      --  Nor has it one where an earlier subprogram of the package has a form which Ada could not tell from
                      --  it: a string of C and one of C++ are each a 'String' ('find (const char *)' beside 'find (const
                      --  std::string &)').
                      --
-                     its_Result_is_freed  : constant Boolean               :=        the_Subprogram.freeing_Symbol = ""
-                                                                              or else not is_a_String (the_Subprogram.return_Type, the_ada_Lang)
-                                                                              or else Freers.contains (the_Subprogram.freeing_Symbol);
+                     frees_by_its_Form    : constant Boolean               :=        result_Kind (the_Subprogram, the_ada_Lang) in C_String_Kind
+                                                                              or else (         result_Kind (the_Subprogram, the_ada_Lang) = a_Cpp_String_by_Reference
+                                                                                       and then returns_the_standard_Pointer (the_Subprogram, the_ada_Lang));
+
+                     its_Result_is_freed  : constant Boolean               :=        not the_Subprogram.gives_a_new_Object
+                                                                              or else result_Kind (the_Subprogram, the_ada_Lang) = not_a_String
+                                                                              or else (         frees_by_its_Form
+                                                                                       and then the_Subprogram.freeing_Symbol /= ""
+                                                                                       and then Freers.contains (the_Subprogram.freeing_Symbol));
 
                      is_formed_as_Another : constant Boolean               :=          has_a_String_Form (the_Subprogram, the_ada_Lang)
                                                                               and then (for some Each of Formed
@@ -5285,11 +5448,15 @@ is
                               body_needs_std_Strings := True;
                            end if;
 
-                           if        (         the_Subprogram.is_Function
-                                      and then is_a_String (the_Subprogram.return_Type, the_ada_Lang))
+                           if        result_Kind (the_Subprogram, the_ada_Lang) = a_C_String
                              or else (for some Each of the_Subprogram.Parameters => Kind_of (Each, the_ada_Lang) = a_C_String)
                            then
                               body_needs_C_Strings := True;
+                           end if;
+
+                           if result_Kind (the_Subprogram, the_ada_Lang) in wide_C_String_Kind
+                           then
+                              body_needs_wide_Strings := True;
                            end if;
 
                            --  A class which the spec sees through a limited view may be named in a profile, and not in a call:
@@ -5341,7 +5508,7 @@ is
                                                                     declaration_Package => the_Package.all'Access,
                                                                     the_ada_Lang        => the_ada_Lang,
                                                                     the_Freer           => (if         the_Subprogram.freeing_Symbol /= ""
-                                                                                              and then is_a_String (the_Subprogram.return_Type, the_ada_Lang)
+                                                                                              and then frees_by_its_Form
                                                                                             then Freers.Element (the_Subprogram.freeing_Symbol)
                                                                                             else "")));
                         end if;
@@ -5505,6 +5672,16 @@ is
               and then not the_Package.Context.Withs (the_ada_Lang.Package_swig_std_strings)
             then
                body_Withs.append ("swig.std_Strings");
+            end if;
+
+            if body_needs_wide_Strings
+            then
+               body_Withs.append ("swig.wide_Strings");     -- Which no spec names.
+
+               if not the_Package.Context.Withs (the_ada_Lang.Package_swig_pointers)
+               then
+                  body_Withs.append ("swig.pointers");
+               end if;
             end if;
 
             Sorting.sort (body_Withs);

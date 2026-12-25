@@ -66,11 +66,13 @@ is
          value_Result     : unbounded_String;
          adapted_Symbol   : unbounded_String;
 
-         --  Of a function which gives its caller a new object, the function of the wrapper which frees a result of it;
-         --  and of the procedure which imports that one, that it frees a result of another (see 'c_Function').
+         --  Of a function which gives its caller a new object: that it does, and the function of the wrapper which frees
+         --  a result of it; and of the procedure which imports that one, that it frees a result of another (see
+         --  'c_Function').
          --
-         freeing_Symbol : unbounded_String;
-         frees_a_Result : Boolean := False;
+         gives_a_new_Object : Boolean := False;
+         freeing_Symbol     : unbounded_String;
+         frees_a_Result     : Boolean := False;
 
          --  How it gives what it returns, where that is no value: by a reference, or in the object which its last
          --  parameter, 'Result', points to (see 'c_Function').

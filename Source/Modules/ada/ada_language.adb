@@ -5574,6 +5574,8 @@ is
          return;
       end if;
 
+      the_Function.gives_a_new_Object := True;     -- Whether or not anything says how it is freed.
+
       declare
          function what_frees_it return String
          --
@@ -13679,8 +13681,9 @@ is
       the_ada_subProgram.value_Arguments  := the_c_Function.value_Arguments;
       the_ada_subProgram.value_Result     := the_c_Function.value_Result;
 
-      the_ada_subProgram.freeing_Symbol := the_c_Function.freeing_Symbol;
-      the_ada_subProgram.frees_a_Result := the_c_Function.frees_a_Result;
+      the_ada_subProgram.gives_a_new_Object := the_c_Function.gives_a_new_Object;
+      the_ada_subProgram.freeing_Symbol     := the_c_Function.freeing_Symbol;
+      the_ada_subProgram.frees_a_Result     := the_c_Function.frees_a_Result;
 
       the_ada_subProgram.returns_a_Reference           := the_c_Function.returns_a_Reference;
       the_ada_subProgram.gives_its_Result_by_Parameter := the_c_Function.gives_its_Result_by_Parameter;

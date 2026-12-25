@@ -77,12 +77,13 @@ is
          director_Symbol      : unbounded_String;
          director_is_Abstract : Boolean := False;
 
-         --  Of a function which gives its caller a new object ('%newobject'): the function of the wrapper which frees a
-         --  result of it, or "" where nothing says how one is freed (see 'bind_what_frees_its_Result'). And of the
-         --  function which imports that one, that it frees a result of another.
+         --  Of a function which gives its caller a new object ('%newobject'), by a pointer or a reference: that it does,
+         --  and the function of the wrapper which frees a result of it, or "" where nothing says how one is freed (see
+         --  'bind_what_frees_its_Result'). And of the function which imports that one, that it frees a result of another.
          --
-         freeing_Symbol : unbounded_String;
-         frees_a_Result : Boolean := False;
+         gives_a_new_Object : Boolean := False;
+         freeing_Symbol     : unbounded_String;
+         frees_a_Result     : Boolean := False;
 
          --  How it gives what it returns, where that is no value: by a reference, to an object which the function or
          --  its class still holds; or in an object of the caller, which its last parameter, 'Result', points to (a class
