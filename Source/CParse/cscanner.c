@@ -943,6 +943,46 @@ void scanner_clear_rename(void) {
 /* Used to push a fictitious token into the scanner */
 static int next_token = 0;
 static int yylex_of_upstream(void);     /* swig4ada */
+
+/* swig4ada: the comments which Doxygen reads, where a module asks for them ('scan_doxygen_comments'). Upstream's
+   scanner makes a token of each, and its grammar takes one in some places alone (ahead of a declaration, a member, a
+   parameter or an enumerator, and after one): anywhere else it is a syntax error, which ends the run
+   ('enum { A, B, <a comment> };' of Assimp, of an enumerator which the header hides; 'int a, <a comment> b;').
+   And a token of a comment is one more token to whatever notes the token before ('swig4ada_last_token'), so a
+   declaration was read otherwise after a comment than after none.
+
+   So a comment is no token to any of that. It is put aside as it is read ('swig4ada_put_aside', called by
+   'yylex_of_upstream'), and what reads on reads the token which follows, as it does where no comment is asked for.
+   The 'yylex' which the parser calls, at the end of this file, then offers the parser the comments which stand
+   ahead of that token, and hands on those which the parser takes where it stands, as its tables say
+   ('cparse_takes_tokens' of 'parser.y'); the others are dropped, as any other comment is. Whatever is read is thus
+   read with the option as it is without it, and no header is refused for a comment.
+
+   What is defined as 'yylex' below, around upstream's, and what upstream's own code calls by that name for the
+   token after a word which it passes over, is 'swig4ada_noted_token': the name is defined so up to the 'yylex' of
+   the parser, so that no line of upstream's need name it otherwise. */
+#define SWIG4ADA_COMMENTS 4     /* Those of one kind in a row are one already, so more than two stand between two tokens only where the kinds take turns. */
+static struct {
+  int token;
+  String *text;
+} swig4ada_comments[SWIG4ADA_COMMENTS];
+static int swig4ada_comments_count = 0;
+
+static void swig4ada_put_aside(int token, String *text) {
+  if (swig4ada_comments_count == SWIG4ADA_COMMENTS) {     /* The earliest gives way. */
+    int i;
+    Delete(swig4ada_comments[0].text);
+    for (i = 1; i < SWIG4ADA_COMMENTS; i++)
+      swig4ada_comments[i - 1] = swig4ada_comments[i];
+    swig4ada_comments_count--;
+  }
+  swig4ada_comments[swig4ada_comments_count].token = token;
+  swig4ada_comments[swig4ada_comments_count].text = text;
+  swig4ada_comments_count++;
+}
+
+static int swig4ada_noted_token(void);
+#define yylex swig4ada_noted_token
 void scanner_next_token(int tok) {
   next_token = tok;
 }
@@ -1801,6 +1841,11 @@ static int yylex_of_upstream(void) {
 
   l = yylook();
 
+  while (l == DOXYGENSTRING || l == DOXYGENPOSTSTRING) {     /* swig4ada: a comment is put aside for the parser, and is no token here (see 'swig4ada_put_aside'). */
+    swig4ada_put_aside(l, yylval.str);
+    l = yylook();
+  }
+
   /*   Swig_diagnostic(cparse_file, cparse_line, ":::%d: '%s'\n", l, Scanner_text(scan)); */
 
   if (l == NONID) {
@@ -2387,4 +2432,72 @@ num_common:
   default:
     return (l);
   }
+}
+
+#undef yylex
+
+/* swig4ada: the scanner of the parser. It hands on the token which 'swig4ada_noted_token' gives, and ahead of it those
+   of the comments which were put aside on the way to it that the parser takes there ('swig4ada_put_aside'): of the
+   sets of them, the first which the parser takes with that token after it, the fuller ahead of the less full, and
+   of two which are as full the one with the earlier comment, which stands nearer to what it follows (a parameter
+   with a comment after it, and then one which nothing follows, keeps its own). A comment which is in none is dropped.
+
+   The token which follows has been read by then, as it is where the scanner makes no token of a comment. Its value
+   is kept and given with it. */
+int yylex(void) {
+  static struct {
+    int token;
+    YYSTYPE value;
+  } handed[SWIG4ADA_COMMENTS + 1];
+  static int count = 0;
+  static int next = 0;
+  int tokens[SWIG4ADA_COMMENTS + 1];
+  int taken = 0;     /* A bit for each comment which is handed on. */
+  int token;
+  int size;
+  int set;
+  int i;
+
+  if (next < count) {
+    yylval = handed[next].value;
+    return handed[next++].token;
+  }
+  token = swig4ada_noted_token();
+  if (swig4ada_comments_count == 0)
+    return token;
+
+  for (size = swig4ada_comments_count; size > 0 && !taken; size--) {
+    for (set = 1; set < (1 << swig4ada_comments_count) && !taken; set++) {
+      int length = 0;
+      for (i = 0; i < swig4ada_comments_count; i++) {
+	if (set & (1 << i))
+	  tokens[length++] = swig4ada_comments[i].token;
+      }
+      if (length != size)
+	continue;
+      tokens[length++] = token;
+      if (cparse_takes_tokens(tokens, length))
+	taken = set;
+    }
+  }
+
+  count = 0;
+  for (i = 0; i < swig4ada_comments_count; i++) {
+    if (taken & (1 << i)) {
+      memset(&handed[count].value, 0, sizeof(YYSTYPE));
+      handed[count].value.str = swig4ada_comments[i].text;
+      handed[count].token = swig4ada_comments[i].token;
+      count++;
+    } else {
+      Delete(swig4ada_comments[i].text);
+    }
+  }
+  swig4ada_comments_count = 0;
+  handed[count].value = yylval;
+  handed[count].token = token;
+  count++;
+
+  next = 1;
+  yylval = handed[0].value;
+  return handed[0].token;
 }

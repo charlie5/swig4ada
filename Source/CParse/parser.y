@@ -63,6 +63,12 @@
 
 int  yyparse(void);
 
+/* swig4ada: the states which the parser has while it reads a token, for 'cparse_takes_tokens', below the grammar: the
+   call of 'yylex' in 'yyparse' notes where they begin and end. */
+static const void *swig4ada_states_first = 0;
+static const void *swig4ada_states_last = 0;
+#define yylex() (swig4ada_states_first = yyss, swig4ada_states_last = yyssp, yylex ())
+
 /* NEW Variables */
 
 static void    *top = 0;      /* Top of the generated parse tree */
@@ -9767,8 +9773,17 @@ cpp_member   : cpp_member_no_dox
 		 set_comment($cpp_member_no_dox, $DOXYGENSTRING);
 	     }
              | cpp_member_no_dox DOXYGENPOSTSTRING {
+		 /* swig4ada: the comment is of the last name which the declaration declares ('int b, c;  ///< of c'), as it
+		    is at the level of a file, and as Doxygen has it. Upstream gives it to the first. The forms which a default
+		    argument makes of a function follow it with its name, and have the comment from it. */
+		 Node *last = $cpp_member_no_dox;
+		 Node *each;
+		 for (each = last ? nextSibling(last) : 0; each; each = nextSibling(each)) {
+		   if (Getattr(each, "name") && Getattr(last, "name") && Strcmp(Getattr(each, "name"), Getattr(last, "name")) != 0)
+		     last = each;
+		 }
 	         $$ = $cpp_member_no_dox;
-		 set_comment($cpp_member_no_dox, $DOXYGENPOSTSTRING);
+		 set_comment(last, $DOXYGENPOSTSTRING);
 	     }
 	     | EXTEND LBRACE {
 	       extendmode = 1;
@@ -13646,3 +13661,70 @@ ParmList *Swig_cparse_parms(String *s, Node *file_line_node) {
    return (ParmList *)top;
 }
 
+/* swig4ada: whether the parser takes these tokens one after another, where it stands: whether each is shifted, after
+   the reductions which the parser makes ahead of it, with no syntax error. It is asked by the scanner while the
+   parser reads a token ('yylex' of 'cscanner.c'), of the comments which stand ahead of the token that follows and
+   of that token, as the grammar takes a comment in some places alone.
+
+   It does what 'yyparse' does with a token, by the tables of the parser, on the states which that had when it asked
+   for the token. None of those is changed: the states which the tokens would put on them are kept here, and those of
+   the parser are counted off from their end. Where it cannot follow the parser (more states than it keeps), it says
+   that the tokens are taken, and the parser says what it has to. */
+int cparse_takes_tokens(const int *tokens, int count) {
+  const yy_state_t *first = (const yy_state_t *) swig4ada_states_first;
+  const yy_state_t *last = (const yy_state_t *) swig4ada_states_last;     /* The last of the parser's own which is still there. */
+  yy_state_t made[512];     /* Those which are put on them. */
+  int made_count = 0;
+  int at = 0;
+  int steps = 0;
+
+  if (!first)
+    return 1;
+
+  while (at < count) {
+    int state = made_count ? made[made_count - 1] : *last;
+    int symbol = tokens[at] <= 0 ? YYSYMBOL_YYEOF : YYTRANSLATE(tokens[at]);
+    int n = yypact[state];
+    int rule = -1;     /* The rule by which it reduces, once that is known. */
+
+    if (++steps > 100000 || made_count == 512)
+      return 1;
+
+    if (!yypact_value_is_default(n)) {
+      n += symbol;
+      if (0 <= n && n <= YYLAST && yycheck[n] == symbol) {
+	n = yytable[n];
+	if (n > 0) {     /* It is shifted. */
+	  made[made_count++] = (yy_state_t) n;
+	  at++;
+	  continue;
+	}
+	if (yytable_value_is_error(n))
+	  return 0;
+	rule = -n;
+      }
+    }
+    if (rule < 0)
+      rule = yydefact[state];
+    if (rule == 0)
+      return 0;     /* A syntax error. */
+
+    {
+      int length = yyr2[rule];
+      int left = yyr1[rule] - YYNTOKENS;
+      int below;
+      int go;
+      while (length > 0 && made_count > 0) {
+	made_count--;
+	length--;
+      }
+      if (length > last - first)
+	return 1;
+      last -= length;
+      below = made_count ? made[made_count - 1] : *last;
+      go = yypgoto[left] + below;
+      made[made_count++] = (yy_state_t) (0 <= go && go <= YYLAST && yycheck[go] == below ? yytable[go] : yydefgoto[left]);
+    }
+  }
+  return 1;
+}
