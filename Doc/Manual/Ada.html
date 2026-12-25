@@ -353,8 +353,8 @@ By default none is defined.</td>
 <td>-thicken</td>
 <td>Give each subprogram which takes or returns a string of C (a <tt>char*</tt>, or a
 <tt>wchar_t*</tt>, a <tt>char16_t*</tt> or a <tt>char32_t*</tt>) or of C++
-(a <tt>std::string</tt>, or a <tt>std::wstring</tt>, a <tt>std::u16string</tt> or a
-<tt>std::u32string</tt>) a second
+(a <tt>std::string</tt> or a <tt>std::string_view</tt>, or a <tt>std::wstring</tt>, a
+<tt>std::u16string</tt> or a <tt>std::u32string</tt>) a second
 form, of the same name, which takes and returns a <tt>String</tt> (a <tt>Wide_String</tt> or a
 <tt>Wide_Wide_String</tt> for wide characters), and write the body of each
 package which has one (see <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
@@ -455,6 +455,10 @@ of C as a <tt>Wide_String</tt> or a <tt>Wide_Wide_String</tt>, and has the gener
 <tt>Guards</tt>, of a guard which destructs a string of wide characters of C++. The bodies
 which <tt>-thicken</tt> writes need it, where a subprogram returns a string of wide
 characters, or takes or returns one of C++.
+<li><tt>swig.string_Views</tt> (a spec and a body), which reads the characters of a
+<tt>std::string_view</tt> as a <tt>String</tt>, as many as the view counts. The bodies which
+<tt>-thicken</tt> writes need it, where a subprogram returns a view, and a program may call
+it of a view which it holds.
 </ul>
 
 <p>
@@ -1931,8 +1935,9 @@ X := shapes.Binding.measure (the_Square'Unchecked_Access, the_Area);
 With the option <tt>-thicken</tt>, a subprogram which takes or returns a string of C (a
 <tt>char*</tt> or a <tt>const char*</tt>, or a typedef of one) has a second form beside it,
 of the same name, which takes and returns a <tt>String</tt>. So has one which takes or returns
-a string of C++ (a <tt>std::string</tt>), and one which takes or returns a string of wide
-characters, of C or of C++ (each below). First the strings of C:
+a string of C++ (a <tt>std::string</tt>, or the view of one, a <tt>std::string_view</tt>),
+and one which takes or returns a string of wide characters, of C or of C++ (each below).
+First the strings of C:
 </p>
 
 <div class="code"><pre>
@@ -2277,6 +2282,62 @@ example.wstring.destruct);</tt>, and then <tt>the_Guard : wstring_Guards.Guard
 </ul>
 
 <p>
+<b>A view of a string of C++.</b>
+A <tt>std::string_view</tt> is a <tt>String</tt>, where the interface file includes
+<tt>std_string_view.i</tt>. A view which is taken by value, or by a reference to a constant,
+is given as a <tt>String</tt>; one which is returned by value, or by a reference, is returned
+as one; and a pointer to a view, and a reference to one which is no constant, stay the pointer.
+</p>
+
+<div class="code"><pre>
+%include &lt;std_string_view.i&gt;
+
+std::string_view first_word (std::string_view text);
+int              count      (const std::string_view&amp; text);
+void             shorten    (std::string_view&amp; text, int by);
+</pre></div>
+
+<div class="targetlang"><pre>
+function  first_word (text : in example.string_view.Item) return example.string_view.Item;
+function  first_word (text : in Standard.String)          return Standard.String;
+
+function  count      (text : in example.string_view.Pointer) return Interfaces.C.int;
+function  count      (text : in Standard.String)             return Interfaces.C.int;
+
+procedure shorten    (text : in example.string_view.Pointer;   by : in Interfaces.C.int);
+</pre></div>
+
+<ul>
+<li>
+<b>A view is a pointer to its characters and their number, and the form gives and reads as
+many characters as are counted.</b> A nul among the characters of a <tt>String</tt> is one of
+the characters of its view, and a view which is returned is read whole, where no nul ends its
+characters and where one is among them. (A <tt>std::string</tt> is cut at a nul, above.) The
+view of no characters is the empty string, whatever its pointer is.
+<li>
+The form makes its view of a copy of the <tt>String</tt>, which lasts for the call alone, and
+copies what is returned before the copy is gone, so a function may return a view of a part of
+what it was given (<tt>first_word</tt>). <b>A function which keeps the view which it is
+given</b> (a class whose constructor or setter stores a <tt>std::string_view</tt>) <b>is called
+by the function which takes the view itself</b>, of characters which the program keeps.
+<li>
+The function of the view which returns the pointer to its characters, <tt>data</tt>, has a
+form too, which returns as many of them as the view counts: it is how a program reads a view
+that it holds (<tt>the_Text : constant String := string_view.data (the_View);</tt>). So does
+<tt>to_Ada</tt> of the support package <tt>swig.string_Views</tt>, which is given the pointer
+and the number.
+<li>
+A function which takes a view beside one of its name which takes a <tt>char*</tt> or a
+<tt>std::string</tt>, with the same other types, has no form of its own where it is the later
+of the two, as each is a <tt>String</tt> (warning 861).
+<li>
+A typedef of the view, and one of a reference to it, are each the view. A reference to a new
+view, which the caller owns (<tt>%newobject</tt>), is freed by the form once it has its text,
+by the procedure <tt>free_&lt;function&gt;</tt> of its package; a function with no such
+procedure has no form.
+</ul>
+
+<p>
 What has no such form, and is as it is without the option:
 </p>
 
@@ -2288,9 +2349,8 @@ forms: the wrapper copies what a member is set to.)
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
 <li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
-<li>A pointer to a string of wide characters of C++, and a reference to one which is no
-constant, as of a <tt>std::string</tt>.
-<li>A <tt>std::string_view</tt>, which is the class of the library.
+<li>A pointer to a string of wide characters of C++ or to a view, and a reference to one
+which is no constant, as of a <tt>std::string</tt>.
 </ul>
 
 <p>
@@ -3500,7 +3560,11 @@ which the wrapper checks. It owns nothing: it is passed and returned by value, m
 assigned, and needs no destructing. It is made of a C string, or of some of its characters
 (<tt>string_view.construct (the_Text)</tt>, <tt>construct (the_Text, 5)</tt>), which
 must outlast it, and is read by <tt>data</tt> and <tt>size</tt>, as its characters need
-end with no nul (<tt>interfaces.C.Strings.Value (data (v), size (v))</tt>).
+end with no nul (<tt>swig.string_Views.to_Ada (data (v), size (v))</tt>, which gives as many
+characters as are counted, a nul among them too).
+With the option <tt>-thicken</tt> a function which takes or returns a view has a form which
+takes and returns a <tt>String</tt> (see <a href="#Ada_string_forms">Strings as Ada
+strings</a>).
 A library which names the view through a namespace of its own says so in the interface
 file (<tt>namespace absl { using std::string_view; }</tt>).
 </p>
