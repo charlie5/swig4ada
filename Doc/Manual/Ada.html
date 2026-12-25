@@ -76,9 +76,9 @@ pass it to the library, and read its public members directly.
 A binding which is more comfortable to use from Ada (a <em>thick</em> binding) is something
 which is written by hand, on top of the thin one.
 One part of it the module writes, where it is asked: with the option <tt>-thicken</tt>, each
-subprogram which takes or returns a string of C, or a <tt>std::string</tt>, has a form beside
-it which takes and returns a <tt>String</tt> (see <a href="#Ada_string_forms">Strings as Ada
-strings</a>).
+subprogram which takes or returns a string of C, of <tt>char</tt> or of wide characters, or a
+<tt>std::string</tt>, has a form beside it which takes and returns the string of Ada that is
+its equivalent (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
 </p>
 
 <p>
@@ -351,9 +351,11 @@ By default none is defined.</td>
 
 <tr>
 <td>-thicken</td>
-<td>Give each subprogram which takes or returns a string of C (a <tt>char*</tt>) or of C++
+<td>Give each subprogram which takes or returns a string of C (a <tt>char*</tt>, or a
+<tt>wchar_t*</tt>, a <tt>char16_t*</tt> or a <tt>char32_t*</tt>) or of C++
 (a <tt>std::string</tt>) a second
-form, of the same name, which takes and returns a <tt>String</tt>, and write the body of each
+form, of the same name, which takes and returns a <tt>String</tt> (a <tt>Wide_String</tt> or a
+<tt>Wide_Wide_String</tt> for wide characters), and write the body of each
 package which has one (see <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
 to a binding and changes nothing else of it: the subprograms which take and return pointers
 are as they are without it, and so is the wrapper file. By default no body is written.</td>
@@ -447,6 +449,9 @@ leaves its scope.
 interface file includes <tt>std_string.i</tt>. Its record has the layout which GNU
 libstdc++ gives a string, and the wrapper file checks that when it is compiled. It has a body
 (<tt>swig-std_strings.adb</tt>), for the guard which destructs a string.
+<li><tt>swig.wide_Strings</tt> (a spec and a body), which reads a string of wide characters
+of C as a <tt>Wide_String</tt> or a <tt>Wide_Wide_String</tt>. The bodies which
+<tt>-thicken</tt> writes need it, where a subprogram returns such a string.
 </ul>
 
 <p>
@@ -1923,7 +1928,8 @@ X := shapes.Binding.measure (the_Square'Unchecked_Access, the_Area);
 With the option <tt>-thicken</tt>, a subprogram which takes or returns a string of C (a
 <tt>char*</tt> or a <tt>const char*</tt>, or a typedef of one) has a second form beside it,
 of the same name, which takes and returns a <tt>String</tt>. So has one which takes or returns
-a string of C++ (a <tt>std::string</tt>; below). First the strings of C:
+a string of C++ (a <tt>std::string</tt>), and one which takes or returns a string of wide
+characters of C (both below). First the strings of C:
 </p>
 
 <div class="code"><pre>
@@ -1999,7 +2005,9 @@ A null pointer is the empty string, as a string of no characters is; the form wh
 the pointer tells the two apart.
 <li>
 A result which <tt>%newobject</tt> marks is copied and then freed, by the procedure
-<tt>free_&lt;function&gt;</tt> of its package.
+<tt>free_&lt;function&gt;</tt> of its package. Where the package has no such procedure, as
+nothing says how the result is freed, the function has no form which returns a string, and a
+warning (861) says so: its caller could never free what was made.
 <li>
 Each <tt>Character</tt> is the <tt>char</tt> of its position, and back: a string of UTF-8 is a
 <tt>String</tt> which holds its bytes (an <tt>Ada.Strings.UTF_Encoding.UTF_8_String</tt>).
@@ -2136,8 +2144,69 @@ function which C++ would choose for a string literal, where that is the first.
 A typedef of the string, one of a reference to it, and the string named through a
 <tt>using</tt> declaration or from the outermost scope, are each the string.
 <li>
+A reference to a <b>new</b> string, which the caller owns (<tt>%newobject</tt>; the functions
+which <tt>%attributestring</tt> of <tt>attribute.i</tt> makes return one), is freed by the
+form once it has its text, by the procedure <tt>free_&lt;function&gt;</tt> of its package; a
+function with no such procedure has no form.
+<li>
 The body needs the support package <tt>swig.std_Strings</tt> and its body, which are compiled
 as Ada 2012 or later.
+</ul>
+
+<p>
+<b>A string of wide characters of C.</b>
+Each has the string of Ada which <tt>Interfaces.C</tt> gives as its equivalent: a
+<tt>wchar_t*</tt> and a <tt>char16_t*</tt> are each a <tt>Wide_String</tt>, and a
+<tt>char32_t*</tt> is a <tt>Wide_Wide_String</tt>. A pointer which is not to a constant, and
+a typedef of the pointer, is the string too, as of <tt>char</tt>:
+</p>
+
+<div class="code"><pre>
+const wchar_t*  title  (const wchar_t* name);
+int             units  (const char16_t* text);
+const char32_t* symbol ();
+</pre></div>
+
+<div class="targetlang"><pre>
+function title  (name : in swig.pointers.wchar_t_Pointer) return swig.pointers.wchar_t_Pointer;
+function title  (name : in Standard.Wide_String)          return Standard.Wide_String;
+
+function units  (text : in swig.pointers.char16_t_Pointer) return Interfaces.C.int;
+function units  (text : in Standard.Wide_String)           return Interfaces.C.int;
+
+function symbol return swig.pointers.char32_t_Pointer;
+function symbol return Standard.Wide_Wide_String;
+</pre></div>
+
+<ul>
+<li>
+The function is given a copy of each string, which ends in a nul and lasts for the call alone,
+as of a <tt>String</tt>; a result is a copy of the characters up to their nul, and a null
+pointer is the empty string.
+<li>
+<b>A <tt>wchar_t</tt> is of 32 bits on most platforms, and a <tt>Wide_Character</tt> of 16.</b>
+A string which C returns with a character beyond those of a <tt>Wide_Character</tt>
+(<tt>L"\U0001F600"</tt>) has no <tt>Wide_String</tt>: the form raises
+<tt>Constraint_Error</tt>, where <tt>Interfaces.C.To_Ada</tt> would give another character
+in its place with nothing said. Such a string is read by the function which returns the
+pointer. A string of UTF-16 is given and returned unit for unit, so a character beyond 16
+bits is the two units of its pair; a <tt>Wide_Wide_String</tt> holds every character.
+<li>
+A result is read by <tt>to_Ada</tt> of the support package <tt>swig.wide_Strings</tt>, which a
+program may call too, of a pointer which it holds.
+<li>
+A result which <tt>%newobject</tt> marks is freed once it is copied, also where the copy
+raises, as one of <tt>char</tt> is. The core says how a <tt>char*</tt> is freed, and nothing
+says it of a string of wide characters: an interface file does, by a typemap
+(<tt>%typemap (newfree) wchar_t * "delete [] $1;"</tt>), and a function with none has no form
+which returns a string.
+<li>
+A <tt>String</tt>, a <tt>Wide_String</tt> and a <tt>Wide_Wide_String</tt> are three types, so
+functions of one name which take a <tt>char*</tt>, a <tt>wchar_t*</tt> and a
+<tt>char32_t*</tt> have a form each, and <b>a string literal does not say which is meant</b>:
+a call is written with a qualified expression (<tt>find (Wide_String'("x"))</tt>). One which
+takes a <tt>char16_t*</tt> beside one which takes a <tt>wchar_t*</tt> has no form, as both
+are a <tt>Wide_String</tt>.
 </ul>
 
 <p>
@@ -2152,8 +2221,9 @@ forms: the wrapper copies what a member is set to.)
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
 <li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
-<li>A string of wide characters (<tt>wchar_t*</tt>, <tt>std::wstring</tt>, the strings of
-UTF-16 and of UTF-32) and a <tt>std::string_view</tt>.
+<li>A string of wide characters of C++ (<tt>std::wstring</tt>, <tt>std::u16string</tt>,
+<tt>std::u32string</tt>) and a <tt>std::string_view</tt>, each of which is the class of the
+library.
 </ul>
 
 <p>
