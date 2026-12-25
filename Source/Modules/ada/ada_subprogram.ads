@@ -1,6 +1,7 @@
 with
      ada_Type,
      ada_Parameter,
+     ada_Variable,
      ada.Strings.unbounded,
      ada.Containers.Vectors;
 
@@ -44,6 +45,7 @@ is
          link_Symbol        : unbounded_String;
          is_in_Wrapper      : Boolean := False;     -- The link symbol is that of a function which the module adds to the wrapper file.
          reaches_a_Member   : Boolean := False;     -- It gives a pointer to a member of a class whose layout is not known (see 'reach_the_Members').
+         reached_Member     : ada_Variable.view;    -- That member, where the function returns a pointer to the member itself, or to the first of its elements: not where it gives a value, or what a reference refers to.
 
          director_Symbol      : unbounded_String;   -- That which the director of the class imports for this one (see 'c_Function').
          director_is_Abstract : Boolean := False;

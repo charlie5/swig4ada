@@ -2401,6 +2401,73 @@ is
 
 
 
+   function returns_the_Pointer_to_char (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return Boolean
+   --
+   --  Whether a function returns the pointer to 'char' of 'interfaces.C' ('chars_ptr'), which is no access type.
+   --
+   is
+      Returned : constant String_Kind := C_String_Kind_of (Self.return_Type, the_ada_Lang);
+   begin
+      return          Returned.Form       = a_C_String
+             and then Returned.Characters = plain_Characters;
+   end returns_the_Pointer_to_char;
+
+
+
+   function reached_String_of (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return held_String
+   --
+   --  The string which a member holds that a function reaches by a pointer ('reach_the_Members': a member of a class
+   --  which C++ alone makes, whose record has no component), where the form of the function which '-thicken' adds
+   --  can read it; or none. The function returns a pointer to the member, by which a pointer to characters and a
+   --  string of C++ are read, and so is an array of a type of its own (a typedef of the array). Of an array which the
+   --  member is declared as, it returns a pointer to the first element: the form reads as many as the array has, and
+   --  no more, where that pointer is the one of 'interfaces.C' for a 'char', or an access to the element (that of an
+   --  instance of 'interfaces.C.Pointers', which the pointer to a wide character and to a typedef of one are). An
+   --  array whose length is not known has no end to read to.
+   --
+   is
+   begin
+      if Self.reached_Member = null
+      then
+         return not_a_held_String;
+      end if;
+
+      declare
+         Held : constant held_String := held_String_of (Self.reached_Member, the_ada_Lang);
+      begin
+         if Held.Form /= as_an_Array
+         then
+            return Held;
+
+         elsif Held.is_Open
+         then
+            return not_a_held_String;
+
+         elsif Self.reached_Member.array_Bounds.is_Empty     -- An array type of the module, which the function returns a pointer to.
+         then
+            return Held;
+
+         elsif returns_the_Pointer_to_char (Self, the_ada_Lang)
+         then
+            return (if Held.Kind.Characters = plain_Characters then Held
+                                                               else not_a_held_String);
+         else
+            declare
+               Returned : constant String_Kind := C_String_Kind_of (Self.return_Type, the_ada_Lang);
+            begin
+               return (if        (         Returned.Form       = a_C_String
+                                  and then Returned.Characters = Held.Kind.Characters)
+                         or else (         Self.return_Type /= null
+                                  and then Self.return_Type.resolved_Type.all in ic_Pointer_class)
+                       then Held
+                       else not_a_held_String);
+            end;
+         end if;
+      end;
+   end reached_String_of;
+
+
+
    function Kind_of (the_Parameter : in ada_Parameter.view;   the_ada_Lang : access ada_Language.item) return String_Kind
    --
    --  The object of a member function of a string of wide characters, or of a view, is no string to the form of that
@@ -2478,6 +2545,15 @@ is
    --
    is
    begin
+      --  A function which reaches a member, by a pointer to it: its form returns the string which the member holds,
+      --  and it has none where the member holds no string, whatever the pointer is (one to the first of an array of
+      --  pointers, or of the rows of an array of two dimensions, is that of one string, and reaches several).
+      --
+      if Self.reached_Member /= null
+      then
+         return reached_String_of (Self, the_ada_Lang).Kind;
+      end if;
+
       if returns_a_String_by_Parameter (Self, the_ada_Lang)
       then
          return Kind : String_Kind := pointed_String_of (Self.Parameters.last_Element.my_Type, the_ada_Lang)
@@ -3558,6 +3634,110 @@ is
                                 & "            null;"                                                         & NL
                                 & "         end;"                                                             & NL
                                 & "      end return;"                                                         & NL);
+         end;
+
+      elsif Self.reached_Member /= null
+      then
+         --  The form of a function which reaches a member, by a pointer to it: the string which the member holds, read
+         --  as a function of the package of strings reads a component ('give_the_Function' of 'emit_Subprograms').
+         --  The pointer is never null, as it is the place of the member in its object.
+         --
+         declare
+            Held      : constant held_String := reached_String_of (Self, the_ada_Lang);
+            is_Wide   : constant Boolean     := Held.Kind.Characters /= plain_Characters;
+            the_Array : constant String      := local_Name ("the_Array");
+            its_Type  : constant String      := C & (case Held.Kind.Characters
+                                                     is
+                                                        when plain_Characters     => "char",
+                                                        when wide_Characters      => "wchar",
+                                                        when Characters_of_UTF_16 => "char16",
+                                                        when Characters_of_UTF_32 => "char32") & "_array";
+
+            procedure read_the_Array     -- Which the body has declared, of 'interfaces.C': up to its nul, or to its end.
+            is
+            begin
+               if is_Wide
+               then
+                  append (the_Source,  "      return " & Wides & "to_Ada (" & the_Array & ");" & NL);
+               else
+                  append (the_Source,   "      if " & C & "is_nul_Terminated (" & the_Array & ")"                & NL
+                                      & "      then"                                                             & NL
+                                      & "         return " & C & "to_Ada (" & the_Array & ");"                   & NL
+                                      & "      end if;"                                                          & NL
+                                      &                                                                            NL
+                                      & "      return " & C & "to_Ada (" & the_Array & ", Trim_Nul => False);"   & NL);
+               end if;
+            end read_the_Array;
+
+         begin
+            case Held.Form
+            is
+               when not_Held =>
+                  raise Program_Error;     -- It has no form.
+
+               when as_a_Pointer =>
+                  if is_Wide
+                  then
+                     append (the_Source,   "   begin"                                                                          & NL
+                                         & "      return " & Wides & "to_Ada (" & the_Call (Indent => "                ") & ".all);" & NL);
+                  else
+                     declare
+                        the_Characters : constant String := local_Name ("the_Characters");
+                     begin
+                        append (the_Source,   "      " & the_Characters & " : constant " & Strings & "chars_ptr"                     & NL
+                                            & "        := " & the_Call (Indent => "             ") & ".all;"                        & NL
+                                            & "   begin"                                                                             & NL
+                                            & "      if " & Strings & """="" (" & the_Characters & ", " & Strings & "null_Ptr)"      & NL
+                                            & "      then"                                                                           & NL
+                                            & "         return """";"                                                                & NL
+                                            & "      end if;"                                                                        & NL
+                                            &                                                                                          NL
+                                            & "      return " & Strings & "Value (" & the_Characters & ");"                          & NL);
+                     end;
+                  end if;
+
+               when as_an_Array =>
+                  if Self.reached_Member.array_Bounds.is_Empty
+                  then
+                     --  An array of a type of its own, which the function returns a pointer to: it is converted to the
+                     --  array of 'interfaces.C', and read up to its nul or to its end.
+                     --
+                     append (the_Source,   "      " & the_Array & " : constant " & its_Type                                        & NL
+                                         & "        := " & its_Type & " (" & the_Call (Indent => "             ") & ".all);"     & NL
+                                         & "   begin"                                                                             & NL);
+                     read_the_Array;
+
+                  elsif returns_the_Pointer_to_char (Self, the_ada_Lang)
+                  then
+                     --  An array of 'char' which the member is declared as, of whose elements the function returns the
+                     --  pointer to the first: as many are read as the array has, or fewer where a nul ends its string.
+                     --
+                     declare
+                        the_First : constant String := local_Name ("the_First");
+                     begin
+                        append (the_Source,   "      " & the_First & " : constant " & Strings & "chars_ptr"                                & NL
+                                            & "        := " & the_Call (Indent => "             ") & ";"                                   & NL
+                                            & "   begin"                                                                                    & NL
+                                            & "      return " & Strings & "Value (" & the_First & ", Length => "
+                                            & Image (Self.reached_Member.array_Bounds.first_Element + 1) & ");"                            & NL);
+                     end;
+                  else
+                     --  An array which the member is declared as, of whose elements the function returns an access to
+                     --  the first: the array of 'interfaces.C' of its length is laid over them, and read up to its nul
+                     --  or to its end. (The pointer of a typedef of a character is of a package of its own, whose array
+                     --  is another type: nothing of either is named.)
+                     --
+                     append (the_Source,   "      " & the_Array & " : " & its_Type & " (0 .. " & Image (Self.reached_Member.array_Bounds.first_Element) & ");" & NL
+                                         & "      for " & the_Array & "'Address use " & the_Call (Indent => "             ") & ".all'Address;"               & NL
+                                         & "      pragma Import (Ada, " & the_Array & ");"                                                                    & NL
+                                         & "   begin"                                                                                                          & NL);
+                     read_the_Array;
+                  end if;
+
+               when as_an_Object =>
+                  append (the_Source,   "   begin"                                                                                    & NL
+                                      & "      return " & Text_of (the_Call (Indent => "               ") & ".all", Held.Kind) & ";" & NL);
+            end case;
          end;
 
       elsif by_Parameter
@@ -6479,7 +6659,30 @@ is
                                  end case;
                               end note_what_it_needs;
                            begin
-                              if read_View_of (the_Subprogram, the_ada_Lang).Item /= null
+                              if the_Subprogram.reached_Member /= null
+                              then
+                                 --  The form of a function which reaches a member: what the function returns is of a
+                                 --  type which the spec names, and the member is read as a component is.
+                                 --
+                                 declare
+                                    Held : constant held_String := reached_String_of (the_Subprogram, the_ada_Lang);
+                                 begin
+                                    if Held.Form = as_an_Object
+                                    then
+                                       note_what_it_needs (Held.Kind, is_the_Result => True);
+
+                                    elsif Held.Kind.Characters /= plain_Characters
+                                    then
+                                       body_needs_wide_Strings := True;
+
+                                    elsif        Held.Form = as_a_Pointer
+                                         or else returns_the_Pointer_to_char (the_Subprogram, the_ada_Lang)
+                                    then
+                                       body_needs_C_Strings := True;
+                                    end if;
+                                 end;
+
+                              elsif read_View_of (the_Subprogram, the_ada_Lang).Item /= null
                               then
                                  body_needs_string_Views := True;
                               else
@@ -7663,6 +7866,16 @@ is
                the_Accessor.link_Symbol   := +the_Symbol;
                the_Accessor.is_in_Wrapper    := True;
                the_Accessor.reaches_a_Member := True;
+
+               --  What it reaches, where it returns a pointer to the member itself: the form of the function which
+               --  '-thicken' adds reads the string which that member holds ('reached_String_of').
+               --
+               if         not by_Value
+                 and then not is_a_Reference
+               then
+                  the_Accessor.reached_Member := the_Member.all'unchecked_Access;
+               end if;
+
                the_Accessor.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
 
                the_Package.add (the_Accessor);
