@@ -26,6 +26,12 @@ is
          --
          is_a_constant_Reference : Boolean := False;
 
+         --  It is a 'std::array', which the function takes by value, by a pointer or by a reference, or the place of
+         --  one which the function returns ('Result'): it is given by a pointer to the first of its elements, which
+         --  says nothing of their number, so one of characters is no string of C to a form which '-thicken' adds.
+         --
+         is_of_a_standard_Array : Boolean := False;
+
          --  Its default argument, where the function has one form alone, of all its arguments ('compactdefargs'), and it
          --  is worked out (see 'has_Default'). What kind of default it is, the parameter says: how it is written is for
          --  the Ada type of the parameter to say, and is not read out of its text.

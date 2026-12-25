@@ -33,6 +33,7 @@ with a_Namespace,
      ada.Containers.indefinite_hashed_Maps,
      ada.Containers.indefinite_hashed_Sets,
      ada.Containers.indefinite_Vectors,
+     ada.Containers.hashed_Maps,
      ada.Containers.hashed_Sets,
      ada.Containers.Vectors,
      ada.Strings.unbounded.Hash,
@@ -2440,7 +2441,9 @@ is
    function reached_String_of (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return held_String
    --
    --  The string which a member holds that a function reaches by a pointer ('reach_the_Members': a member of a class
-   --  which C++ alone makes, whose record has no component), where the form of the function which '-thicken' adds
+   --  which C++ alone makes, whose record has no component; and the function by which the core reads a member that a
+   --  class adds to its base, an array or an object of a class, whose component reserves its storage alone: the
+   --  transformer says which it reads), where the form of the function which '-thicken' adds
    --  can read it; or none. The function returns a pointer to the member, by which a pointer to characters and a
    --  string of C++ are read, and so is an array of a type of its own (a typedef of the array). Of an array which the
    --  member is declared as, it returns a pointer to the first element: the form reads as many as the array has, and
@@ -2640,9 +2643,19 @@ is
    --  function: it is the object which the function is called of ('c_str (Self : in Item)', whose form returns its
    --  text).
    --
+   --  Nor is a 'std::array' of characters one, which a function takes by a pointer to the first of its elements, or
+   --  gives its result in: C++ reads or writes as many characters as the array has, whatever the length of a string
+   --  which a form gave it. (Until 2026-12-26 it was taken for a string of C, as its pointer is that of one:
+   --  the form of a function which returns such an array wrote beyond the copy of a shorter string.)
+   --
    is
       of_C : constant String_Kind := C_String_Kind_of (the_Parameter.my_Type, the_ada_Lang);
    begin
+      if the_Parameter.is_of_a_standard_Array
+      then
+         return no_String;
+      end if;
+
       if of_C.Form /= not_a_String
       then
          return of_C;
@@ -3349,6 +3362,13 @@ is
    --  cannot give an object its first value: its form is in a package within that of its class, 'has_a_forged_Form'),
    --  a destructor, or the procedure which frees a result.
    --
+   --  Nor has the function by which the core sets a member that is an array, or an object of a class ('set_Member'):
+   --  the function of the wrapper copies as many characters as the array has from what it is given, or one fewer and
+   --  a nul, whatever the length of the string, so a form of it would read beyond a short string and cut a long one
+   --  with nothing said. Such a member is set by a procedure which is written from the member, beside the form of the
+   --  function which reads it ('emit_Subprograms'), where it holds one string; and one which holds none (an array of
+   --  two dimensions, of which the function takes the pointer to 'char' too) is set to no string.
+   --
    is
    begin
       return          the_ada_Lang.gives_String_Forms
@@ -3357,6 +3377,7 @@ is
              and then not Self.is_Overriding
              and then not Self.is_Hidden
              and then not Self.frees_a_Result
+             and then Self.set_Member = null
              and then not Self.is_to_view_Conversion
              and then not Self.is_to_pointer_Conversion
              and then Self.access_Mode /= ada_Subprogram.private_Access
@@ -4551,6 +4572,20 @@ is
       text_Body           :          unbounded_String;     -- and the bodies of both.
       text_Names          :          Name_Sets.Set;        -- The names which that package declares, in lower case.
       setter_Names        :          Name_Sets.Set;        -- Those of the procedures which set the members that functions reach, in lower case.
+
+      --  The function by which the core sets each member of the class of the package that another reads by its place
+      --  ('set_Member' of 'ada_Subprogram'), from which the procedure that sets such a member to a string has its
+      --  name. It is asked, and nothing is written in its order.
+      --
+      function Hashed is new pointer_Hash (ada_Variable.view);
+
+      package setter_Maps is new ada.Containers.hashed_Maps (Key_type        => ada_Variable.view,
+                                                             Element_type    => ada_Subprogram.view,
+                                                             Hash            => Hashed,
+                                                             equivalent_Keys => ada_Variable."=",
+                                                             "="             => ada_Subprogram."=");
+      core_Setters        :          setter_Maps.Map;
+      Readers_which_set   :          setter_Maps.Map;      -- The function of the package which reads each such member, where the procedure is written beside its form.
 
       --  A variable or a member which holds a string, and is to be given a function which reads it: the name which
       --  the function is wanted to have, its parameter (the object, of a member), and what its body reads; and for the
@@ -6474,6 +6509,26 @@ is
          --
          is (the_Subprogram.is_Hidden and then late_Variables = "");
 
+
+         function sets_its_Member_beside (the_Subprogram : in ada_Subprogram.view) return Boolean
+         --
+         --  Whether the function reads a member which holds its characters itself, by its place, so that the procedure
+         --  which sets that member to a string of Ada is written beside its form.
+         --
+         --  A function which the tool makes takes the pointer to its object ('reach_the_Members'). The function by
+         --  which the core reads a member (one that a class adds to its base, and one that a smart pointer reaches)
+         --  takes the object of its class, and nothing else.
+         --
+         is (         the_ada_Lang.gives_String_Forms
+             and then the_Subprogram.reached_Member /= null
+             and then the_Subprogram.reached_Member.may_be_Set
+             and then may_be_set_as_a_String (reached_String_of (the_Subprogram, the_ada_Lang))
+             and then (        the_Subprogram.reaches_a_Member
+                       or else (         the_Package.cpp_class_Type /= null
+                                and then Natural (the_Subprogram.Parameters.Length) = 1
+                                and then the_Subprogram.Parameters.first_Element.Name = "Self"
+                                and then the_Subprogram.Parameters.first_Element.my_Type = ada_Type.view (the_Package.cpp_class_Type))));
+
       begin
          while has_Element (Cursor)
          loop
@@ -6486,6 +6541,16 @@ is
               and then Element (Cursor).link_Symbol /= ""
             then
                Freers.include (Element (Cursor).link_Symbol,  to_String (Element (Cursor).Name));
+            end if;
+
+            if Element (Cursor).set_Member /= null
+            then
+               core_Setters.include (Element (Cursor).set_Member,  Element (Cursor));
+            end if;
+
+            if sets_its_Member_beside (Element (Cursor))
+            then
+               Readers_which_set.include (Element (Cursor).reached_Member,  Element (Cursor));
             end if;
 
             next (Cursor);
@@ -6608,12 +6673,20 @@ is
                                                                               and then not is_of_an_abstract_Class
                                                                               and then not is_forged_as_Another;
 
+                     --  The procedure which sets a member to a string of Ada has the name of the function by which the
+                     --  core sets that member, which has no form (see 'has_a_String_Form', and the procedure, below).
+                     --
+                     is_named_by_a_Setter : constant Boolean               :=          the_Subprogram.set_Member /= null
+                                                                              and then Readers_which_set.contains (the_Subprogram.set_Member);
+
                      --  The form which takes a 'String' is a further subprogram of the name, so the subprogram itself is
-                     --  imported as an overload is: a pragma which named it would name that form too.
+                     --  imported as an overload is: a pragma which named it would name that form too. And so with that
+                     --  procedure.
                      --
                      is_overloaded        : constant Boolean               :=          (        the_Name.overload_Count > 1
                                                                                         or else the_Package.renames_a_Literal (to_String (the_Subprogram.Name))
-                                                                                        or else is_thickened)
+                                                                                        or else is_thickened
+                                                                                        or else is_named_by_a_Setter)
                                                                               and then not the_Subprogram.is_Abstract;
                      unique_function_Name :          unbounded_String;
 
@@ -6936,17 +7009,32 @@ is
                            end;
 
                            --  A member which the function reaches, and which holds its characters itself, is set by a
-                           --  procedure beside the form, which takes the pointer to the object as the function does
-                           --  ('set_<name>', or that with a prefix where the package has the name). The function
-                           --  returns the pointer to the member, or to the first of its elements.
+                           --  procedure beside the form ('set_<name>', or that with a prefix where the package has the
+                           --  name). The function returns the pointer to the member, or to the first of its elements.
+                           --
+                           --  A function which the tool makes takes the pointer to its object, and the procedure takes
+                           --  it too ('sets_its_Member_beside'). The function by which the core reads a member takes
+                           --  the object of its class, and the procedure takes that object as the core's function
+                           --  which sets the member does (of a tagged type, the class or one which is derived from
+                           --  it): it has the name of that function, which has no form of its own
+                           --  ('has_a_String_Form'), where the package has no other subprogram of the name. (Until
+                           --  2026-12-26 such a member was set by the form of that function, which the wrapper has
+                           --  copy one character fewer than the array holds, or as many as it holds whatever the length
+                           --  of the string.)
                            --
                            if         not is_forged
-                             and then the_Subprogram.reached_Member /= null
-                             and then the_Subprogram.reached_Member.may_be_Set
-                             and then may_be_set_as_a_String (reached_String_of (the_Subprogram, the_ada_Lang))
+                             and then sets_its_Member_beside (the_Subprogram)
                            then
                               declare
-                                 Held : constant held_String := reached_String_of (the_Subprogram, the_ada_Lang);
+                                 Held            : constant held_String         := reached_String_of (the_Subprogram, the_ada_Lang);
+                                 by_the_Core     : constant Boolean             := not the_Subprogram.reaches_a_Member;
+                                 is_Controlling  : constant Boolean             :=          by_the_Core
+                                                                                   and then has_a_controlling_Self (the_Subprogram, the_Package);
+                                 its_Type        : constant String              := to_String (the_Subprogram.Parameters.first_Element.my_Type.qualified_Name);
+                                 the_core_Setter : constant ada_Subprogram.view := (if         by_the_Core
+                                                                                      and then core_Setters.contains (the_Subprogram.reached_Member)
+                                                                                    then core_Setters.Element (the_Subprogram.reached_Member)
+                                                                                    else null);
 
 
                                  function is_Free (the_Name : in String) return Boolean
@@ -6981,12 +7069,30 @@ is
                                  end free_Name;
 
 
-                                 the_Name : constant String := free_Name;
-                                 the_Head : constant String :=   "procedure " & the_Name & " (Object : in "
-                                                               & to_String (the_Subprogram.Parameters.first_Element.my_Type.qualified_Name)
+                                 function its_Name return String
+                                 is
+                                 begin
+                                    if         the_core_Setter /= null
+                                      and then the_Package.Subprograms_named (to_String (the_core_Setter.Name)).Length = 1
+                                      and then not setter_Names.contains (to_Lower (to_String (the_core_Setter.Name)))
+                                    then
+                                       return to_String (the_core_Setter.Name);
+                                    end if;
+
+                                    return free_Name;
+                                 end its_Name;
+
+
+                                 the_Name : constant String := its_Name;
+                                 the_Head : constant String :=   "procedure " & the_Name
+                                                               & (if    is_Controlling then " (Self : in out " & its_Type & "'Class"
+                                                                  elsif by_the_Core    then " (Self : in "     & its_Type
+                                                                  else                      " (Object : in "   & its_Type)
                                                                & ";   to : in " & Ada_String_of (Held.Kind) & ")";
                                  the_Call : constant String :=   to_String (the_Package.qualified_Name) & "." & to_String (the_Subprogram.Name)
-                                                               & " (Object)";
+                                                               & (if    is_Controlling then " (Self'Access)"
+                                                                  elsif by_the_Core    then " (Self)"
+                                                                  else                      " (Object)");
                                  by_First : constant Boolean :=          Held.Form = as_an_Array
                                                                 and then not the_Subprogram.reached_Member.array_Bounds.is_Empty;
                               begin

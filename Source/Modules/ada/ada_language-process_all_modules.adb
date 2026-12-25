@@ -126,6 +126,17 @@ is
    end process;
 
 begin
+   --  Each function by which a smart pointer reads or sets a member is told which member of the model that is, now
+   --  that every class has its members ('accessed_Member' of 'c_Function', which the transformer asks).
+   --
+   for Each of Self.reaching_Functions
+   loop
+      if Self.Members_made.contains (Each.the_Member)
+      then
+         Each.the_Function.accessed_Member := Self.Members_made.Element (Each.the_Member);
+      end if;
+   end loop;
+
    --  The function pointers of every module are resolved ahead of the pruning, which would otherwise remove them
    --  and the functions which use them.
    --

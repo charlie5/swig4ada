@@ -107,6 +107,9 @@ is
                                    Shim                     => <>,
                                    accessor_member_Name     => <>,
                                    accessor_Element         => <>,
+                                   accessor_Member          => null,
+                                   Members_made             => <>,
+                                   reaching_Functions       => <>,
                                    variable_wrapper_flag    => False,
                                    wrapping_member_flag     => False,
 

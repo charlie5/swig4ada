@@ -142,7 +142,8 @@ begin
            := new_c_Parameter (the_Name => to_unbounded_String ("Result"),
                                the_Type => Self.demand_c_Type_for (doh_swigType (to_Doh ("p." & String'(+doh_Item (the_swigType))))));
       begin
-         result_Parameter.is_Pointer := True;
+         result_Parameter.is_Pointer             := True;
+         result_Parameter.is_of_a_standard_Array := True;
          append (the_Parameters, result_Parameter);
          gives_its_Result_by_Parameter := True;
       end;

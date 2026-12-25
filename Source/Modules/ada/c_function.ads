@@ -2,6 +2,7 @@ with
      c_Declarable,
      c_Type,
      c_Parameter,
+     c_Variable,
 
      ada.Strings.unbounded,
      ada.Containers.Vectors;
@@ -91,6 +92,13 @@ is
          --
          returns_a_Reference           : Boolean := False;
          gives_its_Result_by_Parameter : Boolean := False;
+
+         --  Of the function by which the core reads or sets a member variable which is no component that Ada reaches
+         --  (one which a class adds to its base, whose component reserves its storage alone: see 'memberVariableHandler'):
+         --  the member, and whether the function sets it.
+         --
+         accessed_Member : c_Variable.view;
+         sets_its_Member : Boolean := False;
       end record;
 
    type View is access all item'Class;

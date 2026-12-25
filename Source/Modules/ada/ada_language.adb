@@ -4503,6 +4503,7 @@ is
       end has_virtual_Base;
 
       is_of_a_type_Extension : Boolean := False;     -- The member is an object of a class whose Ada type is a type extension.
+      the_Member             : c_Variable.view;      -- The member in the model, where one is made of it.
 
    begin
       indent_Log;
@@ -4665,6 +4666,9 @@ is
                Self.current_c_Class.add_Component_in_Order (new_Variable);
             end if;
 
+            the_Member := new_Variable;
+            Self.Members_made.include (N, new_Variable);     -- By which a smart pointer that reaches the member finds it.
+
             declare
                use type c_Type.view,
                         c_Type.a_c_type_Kind;
@@ -4751,6 +4755,7 @@ is
 
                      Self.accessor_member_Name  := variable_Name;
                      Self.accessor_Element      := "p." & unbounded_String'(+doh_Item (Element));
+                     Self.accessor_Member       := the_Member;
                      Self.variable_wrapper_flag := True;
 
                      set_Attribute (the_Node, "feature:immutable", "1");
@@ -4763,18 +4768,24 @@ is
                      end if;
 
                      Self.variable_wrapper_flag := False;
+                     Self.accessor_Member       := null;
                      Self.accessor_Element      := Prior;
                      Self.accessor_member_Name  := null_unbounded_String;
                   end;
 
                elsif not is_seen_not_to_be_Copied (swig_Type, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")))
                then
+                  --  The functions say which member of the model each reads and sets ('accessed_Member' of 'c_Function'),
+                  --  by which '-thicken' reads and sets a string which the member holds as it does that of a component.
+                  --
                   Self.accessor_member_Name  := variable_Name;
+                  Self.accessor_Member       := the_Member;
                   Self.variable_wrapper_flag := True;
 
                   Status := swigMod.Language.item (Self.all).memberVariableHandler (the_Node);
 
                   Self.variable_wrapper_flag := False;
+                  Self.accessor_Member       := null;
                   Self.accessor_member_Name  := null_unbounded_String;
                end if;
             end;
@@ -14188,6 +14199,29 @@ is
 
 
 
+   function is_of_a_standard_Array (Self : access Item;   the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether a parameter of the type is a 'std::array', which a function takes by value, by a pointer or by a
+   --  reference: it is given by a pointer to the first of its elements, which says nothing of their number (see
+   --  'c_Parameter').
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      Pointee : constant SwigType_Pointer := SwigType_Pointer (doh_Copy (doh_Item (SwigType_strip_qualifiers (the_Type))));
+      Unused  :          SwigType_Pointer with Unreferenced;
+   begin
+      if    SwigType_ispointer          (Pointee) /= 0 then   Unused := SwigType_del_pointer          (Pointee);
+      elsif SwigType_isreference        (Pointee) /= 0 then   Unused := SwigType_del_reference        (Pointee);
+      elsif SwigType_isrvalue_reference (Pointee) /= 0 then   Unused := SwigType_del_rvalue_reference (Pointee);
+      end if;
+
+      return standard_Array (Self, Pointee) /= null;
+   end is_of_a_standard_Array;
+
+
+
    function to_c_Parameters (Self : access Item;   swig_Parameters     : in doh_ParmList;
                                                    through_the_Wrapper : in Boolean     := False) return c_parameter.Vector
    --
@@ -14255,6 +14289,8 @@ is
                      --  Asked of the type as it is declared, ahead of its qualifiers being taken off.
                      --
                      refers_to_a_Constant : constant Boolean := is_a_Reference_to_a_Constant (param_swigType);
+                     of_a_standard_Array  : constant Boolean :=          Self.in_cpp_Mode
+                                                                and then is_of_a_standard_Array (Self, param_swigType);
                   begin
                      strip_all_qualifiers (doh_Item (param_swigType));
 
@@ -14342,6 +14378,7 @@ is
 
                            new_Parameter.is_a_constant_Reference :=          refers_to_a_Constant
                                                                     and then Attribute (the_Parameter, "tmap:in:byvalue") = "";
+                           new_Parameter.is_of_a_standard_Array  := of_a_standard_Array;
 
                            --  The default argument of a function which has one form alone, of all its arguments (as in C,
                            --  or with 'compactdefaultargs'), for which the core marks the parameters ('compactdefargs'),
@@ -14400,6 +14437,7 @@ is
             the_ada_Parameter.default_is_Literal := the_c_Parameter.default_is_Literal;
 
             the_ada_Parameter.is_a_constant_Reference := the_c_Parameter.is_a_constant_Reference;
+            the_ada_Parameter.is_of_a_standard_Array  := the_c_Parameter.is_of_a_standard_Array;
             the_ada_Parameters.append (the_ada_Parameter);
          exception
             when E : constraint_Error =>

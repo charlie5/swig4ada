@@ -36,6 +36,7 @@ with
      ada.Containers.indefinite_Vectors,
      ada.Containers.Vectors,
      ada.Strings.unbounded.Hash,
+     pointer_Hash,
 
      System;
 
@@ -228,6 +229,27 @@ private
    use type Node_Pointer;
 
    package node_Vectors is new ada.Containers.Vectors (Positive, Node_Pointer);
+
+
+   --  The member variable of the model which is made of each declaration of one in the parse tree, and the functions
+   --  by which a smart pointer reads and sets a member, each with the declaration of that member: its class may be
+   --  walked after the smart pointer is, so each function is told of its member once every class has its own
+   --  ('process_all_Modules'). The map is asked, and nothing is written in its order.
+   --
+   function Hashed is new pointer_Hash (Node_Pointer);
+   use type c_Variable.view;
+
+   package node_member_Maps is new ada.Containers.hashed_Maps (Key_type        => Node_Pointer,
+                                                               Element_type    => c_Variable.view,
+                                                               Hash            => Hashed,
+                                                               equivalent_Keys => "=");
+   type a_reaching_Function is
+      record
+         the_Function : c_Function.view;
+         the_Member   : Node_Pointer;
+      end record;
+
+   package reaching_function_Vectors is new ada.Containers.Vectors (Positive, a_reaching_Function);
 
    use type c_Type.name_Vector;
    package name_vector_Maps is new ada.Containers.hashed_Maps (unbounded_String,
@@ -449,7 +471,10 @@ private
          Shim                          : abstract_Shim;          -- The concrete class of the abstract class which is being bound, if any.
 
          accessor_member_Name          : unbounded_String;       -- The member variable whose 'get' and 'set' functions are being wrapped, if any.
-         accessor_Element              : unbounded_String;       -- The type of a pointer to its first element, where that member is a 'std::array'.
+         accessor_Element              : unbounded_String;       -- The type of a pointer to its first element, where that member is a 'std::array', or to the member, where it is of an array type of its own.
+         accessor_Member               : c_Variable.view;        -- That member in the model, where it is one of the class itself whose component reserves its storage alone.
+         Members_made                  : node_member_Maps.Map;   -- The member of the model which is made of each declaration of a member variable.
+         reaching_Functions            : reaching_function_Vectors.Vector;     -- The functions by which a smart pointer reads and sets a member, each with the declaration of the member.
          variable_wrapper_flag         : Boolean := False;       -- Flag for wrapping a nonstatic member variable. TODO: possibly oboslete.
          doing_constructorDeclaration  : Boolean := False;
          only_the_Model                : Boolean := False;       -- The members of a class of an imported module are being handed on: what is written of them is thrown away.

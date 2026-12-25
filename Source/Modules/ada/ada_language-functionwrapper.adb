@@ -890,6 +890,19 @@ begin
                                                        Self.namespace_of_a_Member,
                                                        is_Destructor => False);
 
+                  the_Accessor.accessed_Member := Self.accessor_Member;
+                  the_Accessor.sets_its_Member := is_Setter;
+
+                  --  A member which a smart pointer reaches is one of another class, which may be walked after this
+                  --  one: the function is told of its member once every class has its own ('process_all_Modules').
+                  --
+                  if         Self.accessor_Member = null
+                    and then Self.is_smart_Pointer /= 0
+                  then
+                     Self.reaching_Functions.append (a_reaching_Function'(the_Function => the_Accessor,
+                                                                          the_Member   => the_Node));
+                  end if;
+
                   note_what_is_Added (Self, the_Accessor);
 
                   if         not is_Setter

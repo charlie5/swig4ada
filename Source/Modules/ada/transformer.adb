@@ -23,9 +23,11 @@ with
      c_Variable,
 
      DOHs.Pointers,
+     pointer_Hash,
 
      ada.Containers.hashed_Maps,
      ada.Containers.hashed_Sets,
+     ada.Containers.Vectors,
      ada.Containers.indefinite_hashed_Maps,
      ada.Containers.indefinite_hashed_Sets,
      ada.Strings.fixed.Hash,
@@ -45,6 +47,32 @@ is
                  renames to_unbounded_String;
 
 
+   --  The component which is made of each member of a class, of this module and of those which were transformed
+   --  before it, by which a function that reads or sets a member finds the component of it: a function of the class
+   --  itself, and one of a smart pointer, whose member is of another class. It is asked, and nothing is written in
+   --  its order.
+   --
+   function Hashed is new pointer_Hash (c_Variable.view);
+
+   package component_Maps is new ada.Containers.hashed_Maps (Key_type        => c_Variable.view,
+                                                             Element_type    => ada_Variable.view,
+                                                             Hash            => Hashed,
+                                                             equivalent_Keys => c_Variable."=",
+                                                             "="             => ada_Variable."=");
+   the_Components_made : component_Maps.Map;
+
+   --  A function by which the core reads or sets a member, which is told of the component once every class of its
+   --  module has its components ('tell_each_Function_of_its_Member', at the end of 'transform').
+   --
+   type an_Accessor is
+      record
+         its_Subprogram : ada_Subprogram.view;
+         its_Function   : c_Function.view;
+      end record;
+
+   package accessor_Vectors is new ada.Containers.Vectors (Positive, an_Accessor);
+
+
    procedure transform (From                                       : in     c_Module    .item;
                         Self                                       : in out ada_Language.item;
                         name_Map_of_c_type                         : in out c_Type     .name_Maps_of_c_type    .Map;
@@ -58,6 +86,11 @@ is
 
                         Result                                     :    out ada_Module.item)
    is
+      use type c_Variable.view;
+
+      the_Accessors : accessor_Vectors.Vector;     -- The functions of this module by which the core reads or sets a member.
+
+
       function fetch_c_Type (Named : in unbounded_String) return c_Type.view
       is
       begin
@@ -2449,6 +2482,7 @@ is
 
                                     tell_apart_from_the_Components_so_far (the_Component);
                                     the_ada_Record.add_Component (the_Component);
+                                    the_Components_made.include (c_Variable.view (the_c_Components (Each)), the_Component);
                                  end;
                               else
                                  c_Declarable.warn (the_c_Type, Layout, "The member '" & the_c_Components (Each).Name & "' of class '" & the_c_Type.Name
@@ -2671,6 +2705,15 @@ is
                                     is_Overridable     :          Boolean             := True;
                                  begin
                                     the_ada_subProgram.Parameters := Self.to_ada_Parameters (the_c_function.Parameters);
+
+                                    --  The function by which the core reads or sets a member is told of the component of
+                                    --  that member once every class has its components ('tell_each_Function_of_its_Member').
+                                    --
+                                    if the_c_Function.accessed_Member /= null
+                                    then
+                                       the_Accessors.append (an_Accessor'(its_Subprogram => the_ada_subProgram,
+                                                                          its_Function   => the_c_Function));
+                                    end if;
 
                                     --  C is case sensitive, so a member function may differ only in case from a type which is
                                     --  declared in the class (a function 'mode' and a typedef 'Mode'). The function is prefixed.
@@ -3373,6 +3416,70 @@ is
             end if;
          end;
       end loop give_each_literal_less_Enumeration_its_Literal;
+
+
+      --  The function by which the core reads a member that Ada does not reach as a component (one which a class adds
+      --  to its base, whose component reserves its storage alone, and one which a smart pointer reaches, of another
+      --  class) says which component that is, where it reads the member by its place: it returns a pointer to the
+      --  member itself, an object of a class, or to the first of the elements of an array. And so does the function
+      --  which sets such a member, which takes what the other returns. One which gives the value of its member (a
+      --  number, a pointer) says nothing. With '-thicken' the string which such a member holds is read and set from
+      --  the member, as that of a component is ('reached_String_of' of the source generator).
+      --
+      tell_each_Function_of_its_Member :
+      for Each of the_Accessors
+      loop
+         if the_Components_made.contains (Each.its_Function.accessed_Member)
+         then
+            declare
+               use ada_Type.elementary.an_access;
+               use type ada.Containers.Count_type,
+                        ada_Type.view;
+
+               function resolved (the_Type : in ada_Type.view) return ada_Type.view
+               is (if         the_Type               /= null
+                     and then the_Type.resolved_Type /= null then the_Type.resolved_Type
+                                                             else the_Type);
+
+               the_Subprogram : constant ada_Subprogram.view := Each.its_Subprogram;
+               the_Component  : constant ada_Variable.view   := the_Components_made.Element (Each.its_Function.accessed_Member);
+               its_Type       : constant ada_Type.view       := resolved (the_Component.my_Type);
+
+               --  What the function returns, or takes to set the member to.
+               --
+               the_Given      : constant ada_Type.view
+                 := resolved (if    not Each.its_Function.sets_its_Member then the_Subprogram.return_Type
+                              elsif the_Subprogram.Parameters.Length = 2  then the_Subprogram.Parameters.last_Element.my_Type
+                              else                                             null);
+
+               is_an_Array    : constant Boolean
+                 :=        not the_Component.array_Bounds.is_Empty
+                   or else (         its_Type /= null
+                            and then its_Type.all in ada_Type.composite.an_array.item'Class);
+
+               is_Pointed_to  : constant Boolean
+                 :=          the_Given /= null
+                    and then its_Type  /= null
+                    and then the_Given.all in to_Type.item'Class
+                    and then resolved (to_Type.view (the_Given).accessed_Type) = its_Type;
+            begin
+               if        is_an_Array
+                 or else is_Pointed_to
+               then
+                  if Each.its_Function.sets_its_Member
+                  then
+                     the_Subprogram.set_Member := the_Component;
+
+                  elsif      the_Subprogram.is_Function     -- And none which gives a 'std::array' in an object of its caller.
+                    and then the_Subprogram.Parameters.Length = 1
+                    and then not the_Subprogram.gives_its_Result_by_Parameter
+                  then
+                     the_Subprogram.reached_Member := the_Component;
+                  end if;
+               end if;
+            end;
+         end if;
+      end loop tell_each_Function_of_its_Member;
 
    end transform;
 
