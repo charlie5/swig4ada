@@ -75,7 +75,7 @@ is
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
          new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)"),
-         new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body, and each constant which is such a string that string of Ada")];
+         new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body, each constant which is such a string that string of Ada, and each variable and member which holds one a function which reads it as one")];
 
    NL : constant String := new_line_Token;
 
@@ -6915,14 +6915,63 @@ is
 
    function variable_Suffix (swig_Type : in String) return String
    --
-   --  The end of the C++ symbol of a variable of the given type. GNU libstdc++ marks its strings with an 'ABI tag',
-   --  which the symbol of a variable whose type has a string in it then bears ('_ZN9Structure4nameB5cxx11E').
+   --  The end of the C++ symbol of a variable of the given type. GNU libstdc++ marks its strings and its list with an
+   --  'ABI tag', which the symbol of a variable whose type has one in it then bears ('_ZN9Structure4nameB5cxx11E'):
+   --  the type itself, a pointer to one, an array of them, or an instance with one among its arguments.
+   --
+   --  The type is asked less its typedefs, as the core resolves them, so a variable of a typedef of a string bears
+   --  the tag too ('typedef std::string label_t;'). And a name is that of such a class only where it is the whole of
+   --  a name: a 'std::string_view' is none, and the symbol of its variable has no tag. (Until 2026-12-25 the type was
+   --  asked as it is written, for the names of a string anywhere in it: a variable of such a typedef was imported by
+   --  a symbol with no tag, and one of a view by a symbol with one, neither of which any object has. The functions by
+   --  which '-thicken' reads a variable as a string of Ada name each such variable, and a program then did not link.)
    --
    is
+      Resolved : constant String := +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (to_Doh (swig_Type))));
+
+
+      function is_part_of_a_Name (the_Character : in Character) return Boolean
+      is (        ada.Characters.handling.is_Alphanumeric (the_Character)
+          or else the_Character = '_');
+
+
+      function names (the_Class : in String) return Boolean
+      --
+      --  Whether the type names the class: by the whole of a name, and not as a part of a longer one.
+      --
+      is
+         From : Positive := Resolved'First;
+      begin
+         while From <= Resolved'Last
+         loop
+            declare
+               Found : constant Natural := ada.Strings.fixed.Index (Resolved, the_Class, From => From);
+               After : constant Natural := Found + the_Class'Length;
+            begin
+               exit when Found = 0;
+
+               if          (        Found = Resolved'First
+                            or else not is_part_of_a_Name (Resolved (Found - 1)))
+                 and then (        After > Resolved'Last
+                           or else not is_part_of_a_Name (Resolved (After)))
+               then
+                  return True;
+               end if;
+
+               From := Found + 1;
+            end;
+         end loop;
+
+         return False;
+      end names;
+
    begin
-      if        ada.Strings.fixed.Index (swig_Type, "std::string")       /= 0
-        or else ada.Strings.fixed.Index (swig_Type, "std::wstring")      /= 0
-        or else ada.Strings.fixed.Index (swig_Type, "std::basic_string") /= 0
+      if        names ("std::string")
+        or else names ("std::wstring")
+        or else names ("std::u16string")
+        or else names ("std::u32string")
+        or else names ("std::basic_string")
+        or else names ("std::list")
       then
          return "B5cxx11E";
       else

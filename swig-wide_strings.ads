@@ -26,6 +26,15 @@ is
    function to_Ada (the_Text : in swig.Pointers.char32_t_Pointer) return Wide_Wide_String;
 
 
+   --  The string which an array of wide characters holds: its characters up to the first nul, or all of them
+   --  where no nul ends them, as an array may be filled by its string ('wchar_t code [4] = L"abcd";'). A variable
+   --  or a member which is such an array is read so.
+   --
+   function to_Ada (the_Text : in C.wchar_array)  return Wide_String;
+   function to_Ada (the_Text : in C.char16_array) return Wide_String;
+   function to_Ada (the_Text : in C.char32_array) return Wide_Wide_String;
+
+
    ----------
    --  Guards
    --

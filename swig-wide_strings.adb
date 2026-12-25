@@ -67,6 +67,90 @@ is
 
 
 
+   function to_Ada (the_Text : in C.wchar_array) return Wide_String
+   is
+      use type C.size_t,
+               C.wchar_t;
+
+      Count : Natural := 0;     -- Of the characters ahead of the nul.
+   begin
+      for Each of the_Text
+      loop
+         exit when Each = C.wide_nul;
+
+         if not Each'Valid
+         then
+            raise Constraint_Error with "a 'wchar_t' which is beyond the characters of 'Wide_Character'";
+         end if;
+
+         Count := Count + 1;
+      end loop;
+
+      return Result : Wide_String (1 .. Count)
+      do
+         for Index in Result'Range
+         loop
+            Result (Index) := C.to_Ada (the_Text (the_Text'First + C.size_t (Index - 1)));
+         end loop;
+      end return;
+   end to_Ada;
+
+
+
+   function to_Ada (the_Text : in C.char16_array) return Wide_String
+   is
+      use type C.size_t,
+               C.char16_t;
+
+      Count : Natural := 0;
+   begin
+      for Each of the_Text
+      loop
+         exit when Each = C.char16_nul;
+         Count := Count + 1;
+      end loop;
+
+      return Result : Wide_String (1 .. Count)
+      do
+         for Index in Result'Range
+         loop
+            Result (Index) := C.to_Ada (the_Text (the_Text'First + C.size_t (Index - 1)));
+         end loop;
+      end return;
+   end to_Ada;
+
+
+
+   function to_Ada (the_Text : in C.char32_array) return Wide_Wide_String
+   is
+      use type C.size_t,
+               C.char32_t;
+
+      Count : Natural := 0;
+   begin
+      for Each of the_Text
+      loop
+         exit when Each = C.char32_nul;
+
+         if not Each'Valid
+         then
+            raise Constraint_Error with "a 'char32_t' which is beyond the characters of 'Wide_Wide_Character'";
+         end if;
+
+         Count := Count + 1;
+      end loop;
+
+      return Result : Wide_Wide_String (1 .. Count)
+      do
+         for Index in Result'Range
+         loop
+            Result (Index) := C.to_Ada (the_Text (the_Text'First + C.size_t (Index - 1)));
+         end loop;
+      end return;
+   end to_Ada;
+
+
+
    package body Guards
    is
       overriding

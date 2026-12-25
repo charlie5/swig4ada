@@ -2230,6 +2230,177 @@ is
 
 
 
+   function Text_of_Object (the_Object : in String;   Kind : in String_Kind;   Root : in String) return String
+   --
+   --  The string of Ada which a string of C++ holds, as a body which '-thicken' writes has it, of an object which
+   --  'the_Object' names: a 'std::string' is read by its support package, a string of wide characters by the function
+   --  of its class which returns a pointer to its characters, and a view by the two which return that pointer and
+   --  the number of the characters, as those of a view need end in no nul. 'Root' is what the body names each
+   --  package from: nothing, or 'Standard'.
+   --
+   is
+      function Package_of (the_Class : in string_Class) return String
+      is (Root & to_String (the_Class.Item.declaration_Package.qualified_Name) & ".");
+   begin
+      return (if    Kind.Class.is_a_View
+              then   Root & "swig.string_Views.to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader .Name) & " (" & the_Object & "), "
+                                                         & Package_of (Kind.Class) & to_String (Kind.Class.Counter.Name) & " (" & the_Object & "))"
+              elsif Kind.Characters = plain_Characters
+              then Root & "swig.std_Strings.to_Ada (" & the_Object & ")"
+              else Root & "swig.wide_Strings.to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader.Name) & " (" & the_Object & "))");
+   end Text_of_Object;
+
+
+
+   --  What a variable of a package, or a member which is a component of the record of its class, holds, to the
+   --  function which reads it as a string of Ada ('-thicken'): a pointer to the characters of a string of C; an
+   --  array of characters, which holds a string up to its first nul, or is filled by one; an object which is a
+   --  string of C++, or the view of one; or no string.
+   --
+   type held_Form is (not_Held,  as_a_Pointer,  as_an_Array,  as_an_Object);
+
+   type held_String is
+      record
+         Form               : held_Form := not_Held;
+         Kind               : String_Kind;            -- Its characters, and its class where it is one of the module.
+         is_of_its_own_Type : Boolean   := False;     -- An array of a type of the module (a typedef of the array, or of its character), which is no array of 'interfaces.C'.
+         is_Open            : Boolean   := False;     -- An array whose length is not known, whose string a nul ends.
+      end record;
+
+   not_a_held_String : constant held_String := (others => <>);
+
+
+
+   function held_String_of (the_Variable : access ada_Variable.item'Class;   the_ada_Lang : access ada_Language.item) return held_String
+   --
+   --  What string a variable or a member holds, by its type: the model says what each type is, and the name of none
+   --  is read. A pointer to a string, of C or of C++, an array of pointers or of strings, and an array of more than
+   --  one dimension hold none; nor does an array of 'signed char' or of 'unsigned char', which is one of numbers.
+   --
+   is
+      use ada_Type.composite;
+
+      function Characters_of (the_Element : in ada_Type.view;   Found : out Boolean) return character_Kind
+      --
+      --  The characters which the elements of an array are, where they are those of 'char' or of one of the three
+      --  wide characters, or of a typedef of one: the first of those four which the type is, or is a subtype of in
+      --  turn. It is not asked what the type is at last, as 'interfaces.c.wchar_t' and 'interfaces.c.char16_t' are
+      --  each a subtype in the model of the one type of Ada.
+      --
+      is
+         function is_the_Type (the_Type : in ada_Type.view;   Named : in String) return Boolean
+         is (         the_ada_Lang.name_Map_of_ada_Type.contains (+Named)
+             and then the_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+Named));
+
+         Each : ada_Type.view := the_Element;
+      begin
+         Found := True;
+
+         while Each /= null
+         loop
+            if    is_the_Type (Each, "interfaces.c.char")      then   return plain_Characters;
+            elsif is_the_Type (Each, "interfaces.c.wchar_t")   then   return wide_Characters;
+            elsif is_the_Type (Each, "interfaces.c.char16_t")  then   return Characters_of_UTF_16;
+            elsif is_the_Type (Each, "interfaces.c.char32_t")  then   return Characters_of_UTF_32;
+            end if;
+
+            exit when Each.all not in ada_Type.a_subType.item'Class;
+
+            Each := ada_Type.a_subType.view (Each).base_Type;
+         end loop;
+
+         Found := False;
+         return plain_Characters;
+      end Characters_of;
+
+   begin
+      if        the_Variable.my_Type = null
+        or else the_Variable.is_Pointer
+        or else the_Variable.is_class_Pointer
+        or else the_Variable.bit_Field /= ada_Variable.undefined_Bitfield
+      then
+         return not_a_held_String;
+      end if;
+
+      declare
+         the_Type : constant ada_Type.view := (if the_Variable.my_Type.resolved_Type /= null then the_Variable.my_Type.resolved_Type
+                                               else                                              the_Variable.my_Type);
+      begin
+         if the_Type.all in an_array.item'Class
+         then
+            declare
+               the_Array  : constant an_array.view  := an_array.view (the_Type);
+               is_Found   :          Boolean;
+               Characters : constant character_Kind := Characters_of (the_Array.element_Type, is_Found);
+               Bounds     : constant Natural        := Natural (the_Variable.array_Bounds.Length);
+            begin
+               if        not is_Found
+                 or else the_Array.array_dimension_Count /= 1
+               then
+                  return not_a_held_String;
+
+               elsif      Bounds = 1
+                 and then the_Array.is_Unconstrained     -- An array whose bounds the variable states: that of 'interfaces.C',
+               then                                      -- or one of the module, of a typedef of the character.
+                  declare
+                     its_Name : constant String  := (case Characters
+                                                     is
+                                                        when plain_Characters     => "interfaces.c.char_array",
+                                                        when wide_Characters      => "interfaces.c.wchar_array",
+                                                        when Characters_of_UTF_16 => "interfaces.c.char16_array",
+                                                        when Characters_of_UTF_32 => "interfaces.c.char32_array");
+
+                     is_of_C  : constant Boolean :=          the_ada_Lang.name_Map_of_ada_Type.contains (+its_Name)
+                                                    and then the_Type = (if the_ada_Lang.name_Map_of_ada_Type.Element (+its_Name).resolved_Type /= null
+                                                                         then the_ada_Lang.name_Map_of_ada_Type.Element (+its_Name).resolved_Type
+                                                                         else the_ada_Lang.name_Map_of_ada_Type.Element (+its_Name));
+
+                     is_Open  : constant Boolean := the_Variable.array_Bounds.first_Element < 0;
+                  begin
+                     if         is_Open
+                       and then not is_of_C     -- It would be converted, and so copied, to be read, and has no end.
+                     then
+                        return not_a_held_String;
+                     end if;
+
+                     return (Form               => as_an_Array,
+                             Kind               => (Form => a_C_String,   Characters => Characters,   Class => no_Class),
+                             is_of_its_own_Type => not is_of_C,
+                             is_Open            => is_Open);
+                  end;
+
+               elsif      Bounds = 0
+                 and then not the_Array.is_Unconstrained     -- An array type of the module, which has its bounds.
+               then
+                  return (Form               => as_an_Array,
+                          Kind               => (Form => a_C_String,   Characters => Characters,   Class => no_Class),
+                          is_of_its_own_Type => True,
+                          is_Open            => False);
+               else
+                  return not_a_held_String;
+               end if;
+            end;
+         end if;
+      end;
+
+      if not the_Variable.array_Bounds.is_Empty
+      then
+         return not_a_held_String;
+      end if;
+
+      declare
+         of_C     : constant String_Kind := C_String_Kind_of (the_Variable.my_Type, the_ada_Lang);
+         by_Value : constant String_Kind := (if of_C.Form = not_a_String then cpp_String_of (the_Variable.my_Type, the_ada_Lang)
+                                                                         else no_String);
+      begin
+         return (if    of_C    .Form /= not_a_String then (Form => as_a_Pointer,   Kind => of_C,       others => <>)
+                 elsif by_Value.Form /= not_a_String then (Form => as_an_Object,   Kind => by_Value,   others => <>)
+                 else  not_a_held_String);
+      end;
+   end held_String_of;
+
+
+
    function Kind_of (the_Parameter : in ada_Parameter.view;   the_ada_Lang : access ada_Language.item) return String_Kind
    --
    --  The object of a member function of a string of wide characters, or of a view, is no string to the form of that
@@ -3239,12 +3410,7 @@ is
       --
       --  The string of Ada which a string of C++ holds, as the body writes it of an object which 'the_Object' names.
       --
-      is (if    Kind.Class.is_a_View
-          then   Views & "to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader .Name) & " (" & the_Object & "), "
-                                    & Package_of (Kind.Class) & to_String (Kind.Class.Counter.Name) & " (" & the_Object & "))"
-          elsif Kind.Characters = plain_Characters
-          then Std & "to_Ada (" & the_Object & ")"
-          else Wides & "to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader.Name) & " (" & the_Object & "))");
+      is (Text_of_Object (the_Object, Kind, Root));
 
 
       function guarded_String (Named : in String;   Value : in String;   Kind : in String_Kind) return String
@@ -4034,6 +4200,24 @@ is
       guard_Names         :          String_Vectors.Vector;         -- and the package of guards of each, which the body instantiates.
       late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
       text_Spec           :          unbounded_String;     -- The constants which are strings of C, each as a string of Ada ('-thicken'): of the package which is within this one ('text_Name').
+      text_Functions      :          unbounded_String;     -- The functions of that package, each of which reads a variable or a member as a string of Ada,
+      text_Body           :          unbounded_String;     -- and their bodies.
+      text_Names          :          Name_Sets.Set;        -- The names which that package declares, in lower case.
+
+      --  A variable or a member which holds a string, and is to be given a function which reads it: the name which
+      --  the function is wanted to have, its parameter (the object, of a member), and what its body reads.
+      --
+      type text_Reading is
+         record
+            Wanted     : unbounded_String;
+            Profile    : unbounded_String;
+            the_Object : unbounded_String;
+            Held       : held_String;
+         end record;
+
+      package text_reading_Vectors is new ada.Containers.Vectors (Positive, text_Reading);
+
+      text_Readings       :          text_reading_Vectors.Vector;
 
       --  The symbol of the type information of the class of the package, where C++ throws the class and its exceptions
       --  are to reach Ada ('-cpp-exceptions'): the package then declares the exception of Ada which stands for the class
@@ -5822,6 +6006,7 @@ is
                   is
                   begin
                      append (text_Spec,  NL & "      " & the_Name & " : constant " & of_Type & " := " & Value & ";");
+                     text_Names.include (to_Lower (the_Name));
                   end declare_it;
 
                begin
@@ -5842,6 +6027,21 @@ is
                         if as_Null.Form = a_C_String
                         then
                            declare_it (Ada_String_of (as_Null),  """""");
+                        else
+                           --  Its value is not known here: a variable, which may come to hold another string, or a
+                           --  constant which Ada imports. A function of its name reads it, where it holds a string.
+                           --
+                           declare
+                              Held : constant held_String := held_String_of (the_Variable, the_ada_Lang);
+                           begin
+                              if Held.Form /= not_Held
+                              then
+                                 text_Readings.append (text_Reading'(Wanted     => +the_Name,
+                                                                     Profile    => null_unbounded_String,
+                                                                     the_Object => the_Package.qualified_Name & "." & the_Name,
+                                                                     Held       => Held));
+                              end if;
+                           end;
                         end if;
                   end case;
                end;
@@ -6365,20 +6565,254 @@ is
             next (Cursor);
          end loop;
 
-         --  The constants which are strings of C, each as a string of Ada, in a package of their own within this one.
-         --  Each is given its value where it is declared, so the package has no body.
+         --  The members of the class of the package which hold a string, each of which a function of its name reads:
+         --  those which are components of the record, by their own names. One which the package has a function for is
+         --  reached by that, and has the form of the function (a member of a type extension, and one of a class which
+         --  C++ alone makes, whose records have no component for it). The function is no primitive of the type, as it
+         --  is declared in a package within that of the type, and takes an object of the class or of one which is
+         --  derived from it.
          --
-         if text_Spec /= ""
+         if          the_ada_Lang.gives_String_Forms
+           and then the_Package.cpp_class_Type /= null
+           and then not the_Package.cpp_class_Type.is_interface_Type
+           and then not the_Package.cpp_class_Type.is_Opaque
+           and then not is_Fitted (the_Package.cpp_class_Type)
+         then
+            declare
+               the_Record    : constant ada_Type.composite.a_record.view := the_Package.cpp_class_Type;
+               the_Places    :          component_Places (1 .. the_Record.component_Count);
+               the_Size      :          Natural;
+               the_Alignment :          Natural;
+               data_Size     :          Natural;
+               is_laid_Out   : constant Boolean :=          needs_Layout (the_Record)
+                                                   and then laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size);
+               the_Profile   : constant String  :=   " (Self : in " & to_String (the_Record.qualified_Name)
+                                                   & (if the_Record.is_tagged_Type then "'Class" else "") & ")";
+            begin
+               for Index in 1 .. the_Record.component_Count
+               loop
+                  declare
+                     the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
+
+                     --  One which the record declares as bytes, or not at all, is no object of its type.
+                     --
+                     is_Shown      : constant Boolean
+                       :=          not the_Component.is_anonymous_Bits
+                          and then not the_Component.is_anonymous_Part
+                          and then not the_Component.is_raw_Storage
+                          and then not the_Component.is_base_Class
+                          and then not the_Component.is_virtual_Base
+                          and then not (         is_laid_Out
+                                        and then (        is_reduced_Base (the_Record, Index, the_Places)
+                                                  or else Displacement (the_Record, Index) = as_Storage));
+
+                     Held          :          held_String := (if is_Shown then held_String_of (the_Component, the_ada_Lang)
+                                                                          else not_a_held_String);
+                  begin
+                     --  An array which a packing of the class puts out of the alignment of its elements is written as
+                     --  a type of its own, of elements which are not aliased.
+                     --
+                     if          Held.Form = as_an_Array
+                       and then is_laid_Out
+                       and then Displacement (the_Record, Index) = Displaced
+                     then
+                        Held.is_of_its_own_Type := True;
+                     end if;
+
+                     if          Held.Form /= not_Held
+                       and then not (         Held.Form = as_an_Array     -- It has no elements in the record.
+                                     and then Held.is_Open)
+                       and then the_Package.Subprograms_named (to_String (the_Component.Name)).is_Empty
+                     then
+                        text_Readings.append (text_Reading'(Wanted     => the_Component.Name,
+                                                            Profile    => +the_Profile,
+                                                            the_Object => "Self." & the_Component.Name,
+                                                            Held       => Held));
+                     end if;
+                  end;
+               end loop;
+            end;
+         end if;
+
+         --  The strings of the package, each as a string of Ada, in a package of their own within this one: a constant
+         --  for each constant which is a string of C, which is given its value where it is declared, and a function
+         --  for each variable and each member which holds a string, of C or of C++, which reads it. The package has a
+         --  body where it has a function.
+         --
+         if        text_Spec /= ""
+           or else not text_Readings.is_Empty
          then
             declare
                the_Text : constant String := text_Name;
+
+
+               function free_Name (Wanted : in String) return String
+               --
+               --  The name, or the first form of it with a prefix which nothing else of the package of strings has,
+               --  which is not the name of that package, and which hides no package that a spec names by.
+               --
+               is
+                  Count : Natural := 0;
+               begin
+                  loop
+                     declare
+                        Candidate : constant String := (case Count is
+                                                           when 0      => Wanted,
+                                                           when 1      => "the_" & Wanted,
+                                                           when others => "the_" & Wanted & "_" & Image (Count));
+                     begin
+                        if          not text_Names.contains (to_Lower (Candidate))
+                          and then to_Lower (Candidate) /= to_Lower (the_Text)
+                          and then not the_Package.hides_a_Package (Candidate)
+                        then
+                           text_Names.include (to_Lower (Candidate));
+                           return Candidate;
+                        end if;
+                     end;
+
+                     Count := Count + 1;
+                  end loop;
+               end free_Name;
+
+
+               procedure give_the_Function (Reading : in text_Reading)
+               --
+               --  Declares the function which reads a variable or a member as a string of Ada, and writes its body.
+               --
+               --  A pointer to the characters of a string of C is read up to their nul, and one which is null is the
+               --  string of no characters, as it is where the form of a function returns one. An array of characters
+               --  is read up to its first nul, or to its end where it has none, as a string may fill its array; one
+               --  whose length is not known ends in a nul. A string of C++ is read as the form of a function reads
+               --  one. Wide characters are read by the support package 'swig.wide_Strings', which raises for one that
+               --  a string of Ada cannot hold.
+               --
+               is
+                  the_Name   : constant String      := free_Name (to_String (Reading.Wanted));
+                  the_Object : constant String      := to_String (Reading.the_Object);
+                  the_Kind   : constant String_Kind := Reading.Held.Kind;
+                  Returned   : constant String      := Ada_String_of (the_Kind);
+                  the_Head   : constant String      := "      function " & the_Name & to_String (Reading.Profile) & " return " & Returned;
+
+                  Characters : constant String      := (case the_Kind.Characters
+                                                        is
+                                                           when plain_Characters     => "char",
+                                                           when wide_Characters      => "wchar",
+                                                           when Characters_of_UTF_16 => "char16",
+                                                           when Characters_of_UTF_32 => "char32");
+                  Source     :          unbounded_String;
+               begin
+                  append (text_Functions,  NL & the_Head & ";");
+
+                  append (Source,   NL & the_Head & NL
+                                  & "      is"    & NL);
+
+                  case Reading.Held.Form
+                  is
+                     when not_Held =>
+                        raise Program_Error;     -- None is noted.
+
+                     when as_a_Pointer =>
+                        if the_Kind.Characters = plain_Characters
+                        then
+                           body_needs_C_Strings := True;
+
+                           append (Source,   "         the_Characters : constant interfaces.c.strings.chars_ptr := " & the_Object & ";"         & NL
+                                           & "      begin"                                                                                      & NL
+                                           & "         if interfaces.c.strings.""="" (the_Characters, interfaces.c.strings.null_Ptr)"           & NL
+                                           & "         then"                                                                                    & NL
+                                           & "            return """";"                                                                         & NL
+                                           & "         end if;"                                                                                 & NL
+                                           &                                                                                                      NL
+                                           & "         return interfaces.c.strings.Value (the_Characters);"                                     & NL);
+                        else
+                           body_needs_wide_Strings := True;
+                           body_needs_Pointers     := body_needs_Pointers or else Reading.Profile /= "";
+
+                           --  The pointer of a member is of an anonymous access type in its record, and is given as
+                           --  the pointer of 'swig.Pointers'; that of a variable is of that type.
+                           --
+                           append (Source,   "      begin"                                                                                              & NL
+                                           & "         return swig.wide_Strings.to_Ada ("
+                                           & (if Reading.Profile = "" then the_Object
+                                                                      else "swig.pointers." & Characters & "_t_Pointer (" & the_Object & ")") & ");"    & NL);
+                        end if;
+
+                     when as_an_Array =>
+                        declare
+                           the_Array : constant String := (if Reading.Held.is_of_its_own_Type
+                                                           then "interfaces.c." & Characters & "_array (" & the_Object & ")"
+                                                           else the_Object);
+                        begin
+                           append (Source,  "      begin" & NL);
+
+                           if the_Kind.Characters /= plain_Characters
+                           then
+                              body_needs_wide_Strings := True;
+
+                              append (Source,  "         return swig.wide_Strings.to_Ada (" & the_Array & ");" & NL);
+
+                           elsif Reading.Held.is_Open
+                           then
+                              append (Source,  "         return interfaces.c.to_Ada (" & the_Array & ");" & NL);
+                           else
+                              append (Source,   "         if interfaces.c.is_nul_Terminated (" & the_Array & ")"             & NL
+                                              & "         then"                                                             & NL
+                                              & "            return interfaces.c.to_Ada (" & the_Array & ");"               & NL
+                                              & "         end if;"                                                          & NL
+                                              &                                                                               NL
+                                              & "         return interfaces.c.to_Ada (" & the_Array & ", Trim_Nul => False);" & NL);
+                           end if;
+                        end;
+
+                     when as_an_Object =>
+                        if the_Kind.Class.is_a_View
+                        then
+                           body_needs_string_Views := True;
+
+                        elsif the_Kind.Characters = plain_Characters
+                        then
+                           body_needs_std_Strings := True;
+                        else
+                           body_needs_wide_Strings := True;
+                        end if;
+
+                        if          the_Kind.Class.Item /= null
+                          and then not (for some Each of body_Classes => Each.Item = the_Kind.Class.Item)
+                        then
+                           body_Classes.append (the_Kind.Class);
+                        end if;
+
+                        append (Source,   "      begin"                                                                 & NL
+                                        & "         return " & Text_of_Object (the_Object, the_Kind, Root => "") & ";" & NL);
+                  end case;
+
+                  append (Source,  "      end " & the_Name & ";" & NL);
+                  append (text_Body, Source);
+               end give_the_Function;
+
             begin
-               append (spec_Source,                                                                                           NL & NL
-                                    & "   -- The constants of the package which are strings of C, each as a string of Ada." & NL
-                                    & "   --"                                                                               & NL
-                                    & "   package " & the_Text & " is"                                                      & NL
-                                    & text_Spec                                                                             & NL & NL
+               for Each of text_Readings
+               loop
+                  give_the_Function (Each);
+               end loop;
+
+               append (spec_Source,                                                                                                       NL & NL
+                                    & "   -- The strings of the package, of C and of C++, each as a string of Ada: a constant for each" & NL
+                                    & "   -- constant, and a function which reads each variable and each member."                       & NL
+                                    & "   --"                                                                                           & NL
+                                    & "   package " & the_Text & " is"                                                                  & NL
+                                    & text_Spec
+                                    & (if text_Spec /= "" and then text_Functions /= "" then NL else "")
+                                    & text_Functions                                                                                    & NL & NL
                                     & "   end " & the_Text & ";");
+
+               if text_Body /= ""
+               then
+                  append (body_Source,                                           NL & NL
+                                       & "   package body " & the_Text & " is" & NL
+                                       & text_Body                             & NL
+                                       & "   end " & the_Text & ";"            & NL);
+               end if;
             end;
          end if;
 
