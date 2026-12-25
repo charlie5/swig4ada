@@ -7497,6 +7497,12 @@ is
          --  is declared in a package within that of the type, and takes an object of the class or of one which is
          --  derived from it.
          --
+         --  A member which C++ declares private has none, and no procedure which sets it: it is a component, as the
+         --  record must be laid out, and no part of what its class offers. What it holds follows rules which the class
+         --  alone knows. (Until 2026-12-26 it had both, which LevelDB showed: the pointer of its slice, 'data_', was
+         --  read up to a nul which need not be there, and the string in which a batch keeps its changes, 'rep_', could
+         --  be set.)
+         --
          if          the_ada_Lang.gives_String_Forms
            and then the_Package.cpp_class_Type /= null
            and then not the_Package.cpp_class_Type.is_interface_Type
@@ -7520,10 +7526,12 @@ is
                   declare
                      the_Component : constant access ada_Variable.item'Class := the_Record.Components (Index);
 
-                     --  One which the record declares as bytes, or not at all, is no object of its type.
+                     --  One which the record declares as bytes, or not at all, is no object of its type; one which is
+                     --  private is not shown by its class.
                      --
                      is_Shown      : constant Boolean
-                       :=          not the_Component.is_anonymous_Bits
+                       :=          not the_Component.is_Private
+                          and then not the_Component.is_anonymous_Bits
                           and then not the_Component.is_anonymous_Part
                           and then not the_Component.is_raw_Storage
                           and then not the_Component.is_base_Class

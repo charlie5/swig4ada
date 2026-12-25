@@ -4563,6 +4563,7 @@ is
             new_Variable.is_Static        := False;
             new_Variable.is_class_Pointer := is_Pointer;
             new_Variable.may_be_Set       := may_be_Set (the_Node);
+            new_Variable.is_Private       := check_Attribute (the_Node, "access", "private");
 
             --  A member which is a smart pointer of the standard library is noted, with its size, for the prune step,
             --  which keeps its storage where its type is not known: it is known here, where the scope of the class
@@ -5847,6 +5848,7 @@ is
 
       new_Variable.is_class_Pointer := SwigType_isPointer (the_swig_Type) /= 0;
       new_Variable.may_be_Set       := may_be_Set (the_Node);
+      new_Variable.is_Private       := check_Attribute (the_Node, "access", "private");
 
       if bit_Field /= ""
       then
@@ -6139,6 +6141,8 @@ is
                   Self.seeking_Node      := null;
                   the_Member.member_Name := (if refers_to_a_Function (the_Child) then +""     -- G++ takes no 'offsetof' of it.
                                                                                  else +Attribute (the_Child, "name"));
+                  the_Member.is_Private  :=        the_Member.is_Private
+                                            or else check_Attribute (the_Node, "access", "private");     -- The class itself is a private part of its outer class.
 
                   add_hidden_Members (Self, before => the_Child, of_Class => the_Node);     -- Those which come before it.
                   new_c_Class.add_Component (the_Member);
@@ -14027,6 +14031,7 @@ is
       the_ada_Variable.bit_Field         := the_c_Variable.bit_Field;
       the_ada_Variable.is_read_Only      := the_c_Variable.is_read_Only;
       the_ada_Variable.may_be_Set        := the_c_Variable.may_be_Set;
+      the_ada_Variable.is_Private        := the_c_Variable.is_Private;
       the_ada_Variable.value_Type        := the_c_Variable.value_Type;
       the_ada_Variable.member_Name       := the_c_Variable.member_Name;
       the_ada_Variable.referent_Name     := the_c_Variable.referent_Name;

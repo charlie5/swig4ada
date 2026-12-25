@@ -324,11 +324,14 @@ begin
                         --
                         its_wrapper_Name : constant unbounded_String
                           := +(if Attribute (the_Member.the_Node, "access") in "private" | "protected" then "" else the_Name);
+
+                        is_declared_Private : constant Boolean := check_Attribute (the_Member.the_Node, "access", "private");
                      begin
                         if the_Decl = ""
                         then
                            new_Variable := c_Variable.new_c_Variable (+the_Name, Self.name_Map_of_c_type.Element (+the_type_Name));
                            new_Variable.member_Name := its_wrapper_Name;
+                           new_Variable.is_Private  := is_declared_Private;
                            Self.current_c_Class.add_Component (new_Variable);
 
                         elsif      the_Decl = "p."
@@ -337,6 +340,7 @@ begin
                            new_Variable := c_Variable.new_c_Variable (+the_Name, Self.name_Map_of_c_type.Element (+(the_type_Name & "*")));
                            new_Variable.is_class_Pointer := True;
                            new_Variable.member_Name      := its_wrapper_Name;
+                           new_Variable.is_Private       := is_declared_Private;
                            Self.current_c_Class.add_Component (new_Variable);
 
                         elsif      the_Decl'Length > 2
@@ -347,6 +351,7 @@ begin
                            new_Variable := c_Variable.new_c_Variable (+the_Name, Self.name_Map_of_c_type.Element (+(the_type_Name & "[]")));
                            Self.add_array_Bounds_to (new_Variable, doh_SwigType (to_Doh (the_Decl & the_type_Name)));
                            new_Variable.member_Name := its_wrapper_Name;
+                           new_Variable.is_Private  := is_declared_Private;
                            Self.current_c_Class.add_Component (new_Variable);
                         else
                            warn (Layout, "Unable to bind the member '" & the_Name & "' of class '" & Self.current_c_Class.Name
