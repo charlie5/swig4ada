@@ -1917,6 +1917,39 @@ parameters, and its access is taken as that of any other.
 </p>
 
 <p>
+<b>A callback takes its strings as C passes them</b>, with the option <tt>-thicken</tt> as
+without it (<a href="#Ada_string_forms">Strings as Ada strings</a>): a pointer to characters
+is an <tt>Interfaces.C.Strings.chars_ptr</tt>, and the function of Ada reads it, as its author
+alone knows what the library passes there. The type does not say, and a header says it in a
+comment, if at all:
+</p>
+
+<div class="code"><pre>
+typedef void (*on_name) (void* user, const char* name);               /* A string, which a nul ends.   */
+typedef void (*on_text) (void* user, const char* text, int length);   /* Characters which are counted. */
+typedef int  (*on_fill) (void* user, char* buffer, int room);         /* A buffer to be filled.        */
+</pre></div>
+
+<ul>
+<li>
+A string which a nul ends is read by <tt>Interfaces.C.Strings.Value (name)</tt>. A null
+pointer raises <tt>Dereference_Error</tt>, so one which may be null is asked first
+(<tt>name /= Null_Ptr</tt>).
+<li>
+Characters which are counted, and which no nul need end, are read by <tt>Value (text,
+Interfaces.C.size_t (length))</tt>, which stops at the count, or at a nul among them. Where a
+nul may be one of them (bytes), <tt>swig.string_Views.to_Ada (text, Interfaces.C.size_t
+(length))</tt> gives every one, and the empty string for a count of none, whatever the
+pointer. <b><tt>Value</tt> with no length reads on beyond such characters</b>, to whatever nul
+follows them in memory.
+<li>
+A buffer which the function is to fill is written through the pointer
+(<tt>Interfaces.C.Strings.Update (buffer, 0, To_C (the_Text, Append_Nul =&gt; False), Check
+=&gt; False)</tt>, as the buffer holds no string yet whose length could be checked), within
+the room which it is given, and is no string to read.
+</ul>
+
+<p>
 A pointer to a class member is a record of the package <tt>swig</tt>: a pointer to a member
 function is <tt>swig.member_function_Pointer</tt> (two words: the address of the function, or
 its place in the table of virtual functions, and the adjustment of <tt>this</tt>), and a
@@ -3126,7 +3159,12 @@ What has no such form, and is as it is without the option:
 <li>The setting of a pointer to characters and of a view, whether a variable or a member:
 each is set as it is without the option, and read as a string of Ada (above).
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
-is given to C by one.
+is given to C by one. <b>This is by design</b>, and not a thing which is yet to be done. A
+<tt>String</tt> which is given to C is always a string to it, but what a library passes to a
+callback through a pointer to characters is often none which a nul ends: characters which are
+counted, or a buffer to be filled. The type does not tell them apart, and a form would read
+each up to a nul, on every call, beyond the end of one which has none. How a callback reads
+each is in <a href="#Ada_callbacks">Pointers to functions</a>.
 <li>A pointer to a constant string of C++, an rvalue reference to one and an array of them,
 of <tt>char</tt> and of wide characters, each of which stays the pointer (above).
 <li>A pointer to a view, and a reference to one which is no constant.
