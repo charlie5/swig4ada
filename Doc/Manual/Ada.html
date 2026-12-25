@@ -2671,12 +2671,93 @@ A package with such a function has a body, as one with the form of a subprogram 
 What is reached by functions, and is no component, has the forms of those functions beside
 them and no function in <tt>Text</tt>: a member which a class adds to a base class with virtual
 functions (<tt>school (Self)</tt> and <tt>set_school (Self, school)</tt>, each with a form
-which takes or returns a <tt>String</tt>).
+which takes or returns a <tt>String</tt>), and a member of a class which C++ alone makes
+(below).
 <li>
 What is not read: a pointer to a string of C++, an array of pointers or of strings, an array of
-more than one dimension, a bit-field, a member whose record keeps its bytes alone, and a member
-of a class which C++ alone makes, which a function reaches by a pointer (see
-<a href="#Ada_layout">Layout</a> for both).
+more than one dimension, a bit-field, and a member whose record keeps its bytes alone, as its
+class is packed (see <a href="#Ada_layout">Layout</a>).
+</ul>
+
+<p>
+<b>A member of a class which C++ alone makes.</b>
+The record of such a class has no component, and each of its members is reached by a function
+of its name, which takes the pointer to the object and returns a pointer to the member (see
+<a href="#Ada_inheritance">Inheritance</a>). The function of a member which holds a string has a form
+beside it, which returns that string:
+</p>
+
+<div class="code"><pre>
+struct Sealed : Unshown                 // The interface does not show 'Unshown'.
+{
+  const char* name;
+  char        code [8];
+  wchar_t     wide_code [4];
+  std::string label;
+  int         age;
+};
+</pre></div>
+
+<div class="targetlang"><pre>
+package shapes.Sealed is
+
+   type Item (&lt;&gt;) is limited private;
+   ...
+
+   function name      (Object : in shapes.Sealed.Pointer) return swig.pointers.chars_ptr_Pointer;
+   function name      (Object : in shapes.Sealed.Pointer) return standard.String;
+
+   function code      (Object : in shapes.Sealed.Pointer) return interfaces.c.strings.chars_ptr;
+   function code      (Object : in shapes.Sealed.Pointer) return standard.String;
+
+   function wide_code (Object : in shapes.Sealed.Pointer) return swig.pointers.wchar_t_Pointer;
+   function wide_code (Object : in shapes.Sealed.Pointer) return standard.Wide_String;
+
+   function label     (Object : in shapes.Sealed.Pointer) return swig.std_Strings.std_string_Pointer;
+   function label     (Object : in shapes.Sealed.Pointer) return standard.String;
+
+   function age       (Object : in shapes.Sealed.Pointer) return swig.pointers.int_Pointer;
+   ...
+end shapes.Sealed;
+</pre></div>
+
+<div class="targetlang"><pre>
+declare
+   the_Sealed : constant shapes.Sealed.Pointer := shapes.Sealed.new_Item;
+begin
+   put_Line (shapes.Sealed.name (the_Sealed) &amp; ", " &amp; shapes.Sealed.code (the_Sealed));
+   shapes.Sealed.delete (the_Sealed);
+end;
+</pre></div>
+
+<ul>
+<li>
+The form reads what a function of <tt>Text</tt> reads of a component, and as that reads it: a
+pointer to characters up to its nul, a null one as the string of no characters; a string of
+C++, and a view as many characters as it counts; and an array of characters of one dimension,
+through a typedef of the array or of its character, up to its first nul or to its end.
+<li>
+The function of an array returns a pointer to the first of its elements, which says nothing of
+their number: the form reads as many as the array has, and no more. Of
+<tt>char full [4] = {'f', 'u', 'l', 'l'};</tt> the string is <tt>"full"</tt>, whatever follows
+the array in its class; the function itself, read as a string of C
+(<tt>interfaces.C.Strings.Value</tt>), would go on to a nul.
+<li>
+The function of a member which holds no one string has no form: a <tt>char</tt>, an array of
+more than one dimension, of pointers or of strings, an array whose length is not known
+(<tt>char tail [];</tt>, or a length which is not worked out), a pointer to a string of C++,
+and a member which is a reference, whose function returns the pointer to what it refers to.
+Nor have the two functions of a bit-field and of a pointer to a pointer.
+<li>
+Each call reads the member again, and returns a copy. To set the member, set what the function
+itself points to, as without the option
+(<tt>shapes.Sealed.name (the_Sealed).all := ...;</tt>).
+<li>
+A form has the name of its function, which is prefixed where the package of the class has the
+name of the member for a type (<tt>the_Item</tt>, <tt>the_Pointer</tt>).
+<li>
+A member whose record keeps its bytes alone, as Ada cannot construct its class, in a class whose
+layout is known, is reached by such a function too, and its function has such a form.
 </ul>
 
 <p>
@@ -2689,8 +2770,9 @@ What has no such form, and is as it is without the option:
 set as it is without the option, and read as a string of Ada by its function of <tt>Text</tt>
 (above). (The functions by which a member of a class is set and read, where it has them, have
 forms: the wrapper copies what a member is set to.)
-<li>A member of a class which C++ alone makes, which is reached by a function that returns a
-pointer to it.
+<li>The setting of a member of a class which C++ alone makes: it is set through the pointer
+which its function returns, as without the option, and read as a string of Ada by the form of
+that function (above).
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
 <li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
@@ -3282,6 +3364,8 @@ the object in the storage which Ada declares.
 Each of its public members is reached by a function of its name, which takes the pointer
 to the object and returns a pointer to the member, to read and to write
 (<tt>Guarded.held (the_Guarded).all</tt>).
+With <tt>-thicken</tt> the function of a member which holds a string has a form beside it,
+which returns the string as one of Ada (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
 That of a member which is an array returns a pointer to the first of its elements, which
 the others follow.
 That of a member which is a reference (<tt>int &amp;num;</tt>) returns the pointer to what it
