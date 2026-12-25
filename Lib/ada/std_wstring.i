@@ -33,5 +33,9 @@ namespace std {
         bool empty() const;
         void clear();
         const wchar_t* c_str() const;
+
+        // The characters up to a nul become those of the string, as 'assign' of 'swig.std_Strings' has it: with
+        // '-thicken' a variable or a member which is such a string is set by it.
+        void assign(const wchar_t* s);
     };
 }

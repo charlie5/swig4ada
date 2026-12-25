@@ -56,6 +56,7 @@ is
 
          bit_Field        : Integer                    := undefined_Bitfield;
          is_read_Only      : Boolean                   := False;     -- A bit-field or a pointer which is not set (see 'c_Variable').
+         may_be_Set        : Boolean                   := False;     -- What it holds may be set (see 'c_Variable'), which the setting of a string asks ('-thicken').
          value_Type        : unbounded_String;                        -- Its type as C writes it.
          is_anonymous_Bits : Boolean                   := False;     -- A bit-field with no name, which only takes part in the layout of its record.
          is_base_Class     : Boolean                   := False;     -- A record component which is a base class of the class.

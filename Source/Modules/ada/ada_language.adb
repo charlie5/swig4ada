@@ -75,7 +75,7 @@ is
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
          new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)"),
-         new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body, each constant which is such a string that string of Ada, and each variable and member which holds one a function which reads it as one")];
+         new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body, each constant which is such a string that string of Ada, and each variable and member which holds one a function which reads it as one, and a procedure which sets it where it holds its characters itself")];
 
    NL : constant String := new_line_Token;
 
@@ -1718,6 +1718,27 @@ is
 
 
 
+   function may_be_Set (the_Node : in Node_Pointer) return Boolean
+   --
+   --  Whether what a variable or a member holds may be set: neither it nor, where it is an array, its elements are
+   --  constant, as written or through a typedef, and the interface does not mark it '%immutable'. The procedures by
+   --  which '-thicken' sets a string ask it; a variable of which it is not noted is not set.
+   --
+   is
+      use type C.int;
+
+      the_Type : constant SwigType_Pointer := SwigType_Pointer (get_Attribute (the_Node, "type"));
+   begin
+      return          get_Attribute (the_Node, "type") /= null
+             and then SwigType_isConst (the_Type) = 0
+             and then SwigType_isConst (SwigType_typedef_resolve_all (the_Type)) = 0
+             and then not is_an_Array_of_Constants (the_Type, the_Node)
+             and then ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "constexpr") = 0
+             and then Attribute (the_Node, "feature:immutable") in "" | "0";
+   end may_be_Set;
+
+
+
    function is_Volatile (the_swig_Type : in SwigType_Pointer) return Boolean
    --
    --  An object which is volatile, or an array of such, as it is written or through a typedef ('const volatile int
@@ -1948,6 +1969,7 @@ is
       begin
          new_Variable.cpp_Name := +full_Name;     -- With its namespaces, by which two variables of one name are told apart.
          new_Variable.is_Static        := True;
+         new_Variable.may_be_Set       := may_be_Set (the_Node);
          new_Variable.is_class_Pointer := is_Pointer;                                         -- TODO: Simplify these 'is_pointer' variables.
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
                                           or else SwigType_isrvalue_reference (the_swig_Type) /= 0;     -- An rvalue reference ('T&&') is bound as a reference is.
@@ -4539,6 +4561,7 @@ is
 
             new_Variable.is_Static        := False;
             new_Variable.is_class_Pointer := is_Pointer;
+            new_Variable.may_be_Set       := may_be_Set (the_Node);
 
             --  A member which is a smart pointer of the standard library is noted, with its size, for the prune step,
             --  which keeps its storage where its type is not known: it is known here, where the scope of the class
@@ -4943,6 +4966,7 @@ is
 
       begin
          new_Variable.is_Static        := True;
+         new_Variable.may_be_Set       := may_be_Set (the_Node);
          new_Variable.is_class_Pointer := SwigType_isPointer   (the_swig_Type) /= 0;
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
                                           or else SwigType_isrvalue_reference (the_swig_Type) /= 0;     -- An rvalue reference ('T&&') is bound as a reference is.
@@ -5811,6 +5835,7 @@ is
       end if;
 
       new_Variable.is_class_Pointer := SwigType_isPointer (the_swig_Type) /= 0;
+      new_Variable.may_be_Set       := may_be_Set (the_Node);
 
       if bit_Field /= ""
       then
@@ -13988,6 +14013,7 @@ is
       --
       the_ada_Variable.bit_Field         := the_c_Variable.bit_Field;
       the_ada_Variable.is_read_Only      := the_c_Variable.is_read_Only;
+      the_ada_Variable.may_be_Set        := the_c_Variable.may_be_Set;
       the_ada_Variable.value_Type        := the_c_Variable.value_Type;
       the_ada_Variable.member_Name       := the_c_Variable.member_Name;
       the_ada_Variable.referent_Name     := the_c_Variable.referent_Name;

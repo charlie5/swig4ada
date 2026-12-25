@@ -35,6 +35,7 @@ is
 
                     bit_Field        => -1,
                     is_read_Only      => False,
+                    may_be_Set        => False,
                     value_Type        => <>,
                     is_anonymous_Bits => False,
                     is_base_Class     => False,

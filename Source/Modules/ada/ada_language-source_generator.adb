@@ -1928,6 +1928,7 @@ is
          Reader      : ada_Subprogram.view;
          Counter     : ada_Subprogram.view;     -- Of a view.
          Destructor  : ada_Subprogram.view;     -- Of a string of wide characters.
+         Assigner    : ada_Subprogram.view;     -- Of a string of wide characters, where its class has the function: it gives the string the characters which it is pointed to.
       end record;
 
    no_Class : constant string_Class := (others => <>);
@@ -2009,6 +2010,7 @@ is
          the_Class     :          string_Class;
          has_a_Default :          Boolean          := False;
          read_as       :          character_Kind   := plain_Characters;
+         assigned_as   :          character_Kind   := plain_Characters;
 
 
          function is_the_Record (the_Type : in ada_Type.view) return Boolean
@@ -2055,8 +2057,29 @@ is
             then
                the_Class.Reader := Each;
                read_as          := C_String_Kind_of (Each.return_Type, the_ada_Lang).Characters;
+
+            --  The function which assigns the characters up to a nul ('assign' of the standard, which the library file
+            --  declares): the procedure of that name which takes the object and a pointer to its characters. A variable
+            --  or a member which is such a string is set by it; a class which has none has no such procedure.
+            --
+            elsif      the_Class.Assigner = null
+              and then Each.is_Procedure
+              and then not Each.is_Destructor
+              and then Each.c_Name = "assign"
+              and then Natural (Each.Parameters.Length) = 2
+              and then is_the_Record (Each.Parameters.first_Element.my_Type)
+              and then C_String_Kind_of (Each.Parameters.last_Element.my_Type, the_ada_Lang).Characters in wide_character_Kind
+            then
+               the_Class.Assigner := Each;
+               assigned_as        := C_String_Kind_of (Each.Parameters.last_Element.my_Type, the_ada_Lang).Characters;
             end if;
          end loop;
+
+         if         the_Class.Assigner /= null
+           and then assigned_as /= the_Class.Characters
+         then
+            the_Class.Assigner := null;
+         end if;
 
          if        not has_a_Default
            or else the_Class.Constructor = null
@@ -2465,6 +2488,149 @@ is
          end if;
       end;
    end reached_String_of;
+
+
+
+   function may_be_set_as_a_String (Held : in held_String) return Boolean
+   --
+   --  Whether a procedure which '-thicken' adds can set what a variable or a member holds to a string of Ada: an
+   --  array of characters of a known length, which holds its characters itself, and a string of C++ which a function
+   --  assigns to (a 'std::string', by its support package, and a string of wide characters whose class has that
+   --  function). A pointer to characters and a view hold none of their own: who owns the characters which one is
+   --  set to, and who frees those which it pointed to, is a rule of the library, which the tool does not know.
+   --
+   is (case Held.Form
+       is
+          when not_Held
+             | as_a_Pointer => False,
+          when as_an_Array  => not Held.is_Open,
+          when as_an_Object =>          not Held.Kind.Class.is_a_View
+                               and then (        Held.Kind.Characters = plain_Characters
+                                         or else Held.Kind.Class.Assigner /= null));
+
+
+
+   --  How the procedure which sets a string comes to what it sets: an object which the body names (a variable, or
+   --  a component of the record of its class); an object which a function reaches by a pointer to it; or an array of
+   --  whose elements a function returns a pointer to the first, which is the 'chars_ptr' of 'interfaces.C' for a
+   --  'char', and an access to the element for any other.
+   --
+   type setting_Way is (by_its_Name,  by_a_Pointer_to_it,  by_the_chars_ptr_of_its_First,  by_an_Access_to_its_First);
+
+
+
+   function String_setter_Body (the_Head  : in String;
+                                the_Name  : in String;
+                                Indent    : in String;
+                                Held      : in held_String;
+                                the_Place : in String;
+                                Way       : in setting_Way;
+                                Length    : in Natural;
+                                of_Self   : in Boolean) return String
+   --
+   --  The body of a procedure which sets a variable or a member to a string of Ada, 'to' ('-thicken'). 'the_Head' is
+   --  its specification, and 'the_Place' what the body names: the object, or the call of the function which reaches
+   --  it. 'Length' is the number of the elements of an array which is reached by a pointer to the first of them, and
+   --  'of_Self' says that what is set is a part of the parameter 'Self' of the procedure.
+   --
+   --  An array is given the characters and then nuls to its end, so a string which fills it ends in no nul, as one
+   --  which is read may; a string which is longer than the array raises 'Constraint_Error', and nothing is set. The
+   --  characters are gathered in an array of 'interfaces.C', and each is then given to its element, whatever the
+   --  type of the array is (one of the module, or one whose elements a packing displaces); through a pointer to the
+   --  first they are written by 'update' of 'interfaces.C.Strings', or by an array which is laid over the elements.
+   --
+   --  A string of C++ is assigned the characters up to a nul, by C++: 'assign' of 'swig.std_Strings', and that of the
+   --  class of a string of wide characters, which is given the first of a copy that ends in a nul. The latter takes
+   --  its object as one which it does not change, as every function of a class which is no tagged type does, so the
+   --  body says that it knows 'Self' to be changed by none of its own statements, which GNAT would else warn of.
+   --
+   is
+      the_Kind   : constant String_Kind := Held.Kind;
+      Characters : constant String      := (case the_Kind.Characters
+                                            is
+                                               when plain_Characters     => "char",
+                                               when wide_Characters      => "wchar",
+                                               when Characters_of_UTF_16 => "char16",
+                                               when Characters_of_UTF_32 => "char32");
+      its_Array  : constant String      := "interfaces.c." & Characters & "_array";
+      its_Nul    : constant String      := "interfaces.c." & (case the_Kind.Characters
+                                                              is
+                                                                 when plain_Characters     => "nul",
+                                                                 when wide_Characters      => "wide_nul",
+                                                                 when Characters_of_UTF_16 => "char16_nul",
+                                                                 when Characters_of_UTF_32 => "char32_nul");
+      the_Object : constant String      := (if Way = by_its_Name then the_Place
+                                                                 else the_Place & ".all");
+      I          :          String renames Indent;
+      Source     :          unbounded_String;
+   begin
+      append (Source,   NL & I & the_Head & NL
+                      &      I & "is"     & NL);
+
+      case Held.Form
+      is
+         when not_Held
+            | as_a_Pointer =>
+            raise Program_Error;     -- It has no such procedure.
+
+         when as_an_Array =>
+            append (Source,   I & "   the_Characters : " & its_Array & " ("
+                                & (if Way in by_its_Name | by_a_Pointer_to_it then the_Object & "'Range"
+                                                                              else "0 .. " & Image (Length - 1))
+                                & ") := (others => " & its_Nul & ");"                                                                  & NL
+                            & I & "begin"                                                                                              & NL
+                            & I & "   if to'Length > the_Characters'Length"                                                            & NL
+                            & I & "   then"                                                                                            & NL
+                            & I & "      raise standard.Constraint_Error with ""the string is longer than its array"";"                & NL
+                            & I & "   end if;"                                                                                         & NL
+                            &                                                                                                            NL
+                            & I & "   if to'Length > 0"                                                                                & NL
+                            & I & "   then"                                                                                            & NL
+                            & I & "      the_Characters (the_Characters'First .. the_Characters'First + to'Length - 1)"                & NL
+                            & I & "        := interfaces.c.to_C (to, Append_Nul => False);"                                            & NL
+                            & I & "   end if;"                                                                                         & NL
+                            &                                                                                                            NL);
+
+            case Way
+            is
+               when by_its_Name =>
+                  append (Source,   I & "   for Each in the_Characters'Range"                          & NL
+                                  & I & "   loop"                                                      & NL
+                                  & I & "      " & the_Object & " (Each) := the_Characters (Each);"    & NL
+                                  & I & "   end loop;"                                                 & NL);
+
+               when by_the_chars_ptr_of_its_First =>
+                  append (Source,   I & "   interfaces.c.strings.update (" & the_Place & ",   Offset => 0,   Chars => the_Characters,   Check => False);" & NL);
+
+               when by_a_Pointer_to_it
+                  | by_an_Access_to_its_First =>
+                  append (Source,   I & "   declare"                                                             & NL
+                                  & I & "      the_Array : " & its_Array & " (the_Characters'Range);"            & NL
+                                  & I & "      for the_Array'Address use " & the_Place & ".all'Address;"         & NL
+                                  & I & "      pragma Import (Ada, the_Array);"                                  & NL
+                                  & I & "   begin"                                                               & NL
+                                  & I & "      the_Array := the_Characters;"                                     & NL
+                                  & I & "   end;"                                                                & NL);
+            end case;
+
+         when as_an_Object =>
+            if the_Kind.Characters = plain_Characters
+            then
+               append (Source,   I & "begin"                                                                           & NL
+                               & I & "   swig.std_Strings.assign (" & the_Object & ", interfaces.c.to_C (to));"        & NL);
+            else
+               append (Source,   I & "   the_Characters : aliased " & its_Array & " := interfaces.c.to_C (to);"        & NL
+                               & (if of_Self then I & "   pragma Unmodified (Self);" & NL else "")
+                               & I & "begin"                                                                           & NL
+                               & I & "   " & to_String (the_Kind.Class.Item.declaration_Package.qualified_Name) & "." & to_String (the_Kind.Class.Assigner.Name)
+                                   & " (" & the_Object & ", the_Characters (the_Characters'First)'unchecked_Access);"  & NL);
+            end if;
+      end case;
+
+      append (Source,  I & "end " & the_Name & ";" & NL);
+
+      return to_String (Source);
+   end String_setter_Body;
 
 
 
@@ -4381,18 +4547,23 @@ is
       late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
       text_Spec           :          unbounded_String;     -- The constants which are strings of C, each as a string of Ada ('-thicken'): of the package which is within this one ('text_Name').
       text_Functions      :          unbounded_String;     -- The functions of that package, each of which reads a variable or a member as a string of Ada,
-      text_Body           :          unbounded_String;     -- and their bodies.
+      text_Setters        :          unbounded_String;     -- its procedures, each of which sets one to such a string,
+      text_Body           :          unbounded_String;     -- and the bodies of both.
       text_Names          :          Name_Sets.Set;        -- The names which that package declares, in lower case.
+      setter_Names        :          Name_Sets.Set;        -- Those of the procedures which set the members that functions reach, in lower case.
 
       --  A variable or a member which holds a string, and is to be given a function which reads it: the name which
-      --  the function is wanted to have, its parameter (the object, of a member), and what its body reads.
+      --  the function is wanted to have, its parameter (the object, of a member), and what its body reads; and for the
+      --  procedure which sets it, the type of that object as it is written, and whether what is held may be set.
       --
       type text_Reading is
          record
             Wanted     : unbounded_String;
             Profile    : unbounded_String;
+            of_Type    : unbounded_String;
             the_Object : unbounded_String;
             Held       : held_String;
+            may_be_Set : Boolean := False;
          end record;
 
       package text_reading_Vectors is new ada.Containers.Vectors (Positive, text_Reading);
@@ -6218,8 +6389,12 @@ is
                               then
                                  text_Readings.append (text_Reading'(Wanted     => +the_Name,
                                                                      Profile    => null_unbounded_String,
+                                                                     of_Type    => null_unbounded_String,
                                                                      the_Object => the_Package.qualified_Name & "." & the_Name,
-                                                                     Held       => Held));
+                                                                     Held       => Held,
+                                                                     may_be_Set =>          the_Variable.may_be_Set     -- A constant is none to set.
+                                                                                   and then not the_Variable.is_Constant
+                                                                                   and then not the_Variable.from_Wrapper));
                               end if;
                            end;
                         end if;
@@ -6759,6 +6934,85 @@ is
                                  append (body_Source, the_Body);
                               end if;
                            end;
+
+                           --  A member which the function reaches, and which holds its characters itself, is set by a
+                           --  procedure beside the form, which takes the pointer to the object as the function does
+                           --  ('set_<name>', or that with a prefix where the package has the name). The function
+                           --  returns the pointer to the member, or to the first of its elements.
+                           --
+                           if         not is_forged
+                             and then the_Subprogram.reached_Member /= null
+                             and then the_Subprogram.reached_Member.may_be_Set
+                             and then may_be_set_as_a_String (reached_String_of (the_Subprogram, the_ada_Lang))
+                           then
+                              declare
+                                 Held : constant held_String := reached_String_of (the_Subprogram, the_ada_Lang);
+
+
+                                 function is_Free (the_Name : in String) return Boolean
+                                 is (         the_Package.Subprograms_named (the_Name).is_Empty
+                                     and then not the_Package.declares_a_Type     (the_Name)
+                                     and then not the_Package.declares_a_Variable (the_Name)
+                                     and then not the_Package.declares_a_Literal  (the_Name)
+                                     and then not the_Package.hides_a_Package     (the_Name)
+                                     and then not setter_Names.contains (to_Lower (the_Name)));
+
+
+                                 function free_Name return String
+                                 is
+                                    Wanted : constant String := "set_" & to_String (the_Subprogram.Name);
+                                    Count  :          Natural := 0;
+                                 begin
+                                    loop
+                                       declare
+                                          Candidate : constant String := (case Count is
+                                                                             when 0      => Wanted,
+                                                                             when 1      => "the_" & Wanted,
+                                                                             when others => "the_" & Wanted & "_" & Image (Count));
+                                       begin
+                                          if is_Free (Candidate)
+                                          then
+                                             return Candidate;
+                                          end if;
+                                       end;
+
+                                       Count := Count + 1;
+                                    end loop;
+                                 end free_Name;
+
+
+                                 the_Name : constant String := free_Name;
+                                 the_Head : constant String :=   "procedure " & the_Name & " (Object : in "
+                                                               & to_String (the_Subprogram.Parameters.first_Element.my_Type.qualified_Name)
+                                                               & ";   to : in " & Ada_String_of (Held.Kind) & ")";
+                                 the_Call : constant String :=   to_String (the_Package.qualified_Name) & "." & to_String (the_Subprogram.Name)
+                                                               & " (Object)";
+                                 by_First : constant Boolean :=          Held.Form = as_an_Array
+                                                                and then not the_Subprogram.reached_Member.array_Bounds.is_Empty;
+                              begin
+                                 setter_Names.include (to_Lower (the_Name));
+
+                                 if         by_First
+                                   and then returns_the_Pointer_to_char (the_Subprogram, the_ada_Lang)
+                                 then
+                                    body_needs_C_Strings := True;
+                                 end if;
+
+                                 append (spec_Source,  NL & NL & "   " & the_Head & ";");
+                                 append (body_Source,  NL & String_setter_Body
+                                                              (the_Head  => the_Head,
+                                                               the_Name  => the_Name,
+                                                               Indent    => "   ",
+                                                               Held      => Held,
+                                                               the_Place => the_Call,
+                                                               Way       => (if    not by_First                                                then by_a_Pointer_to_it
+                                                                             elsif returns_the_Pointer_to_char (the_Subprogram, the_ada_Lang)  then by_the_chars_ptr_of_its_First
+                                                                             else                                                                   by_an_Access_to_its_First),
+                                                               Length    => (if by_First then the_Subprogram.reached_Member.array_Bounds.first_Element + 1
+                                                                                         else 0),
+                                                               of_Self   => False));
+                              end;
+                           end if;
                         end if;
                      end if;
                   end;
@@ -6789,8 +7043,9 @@ is
                data_Size     :          Natural;
                is_laid_Out   : constant Boolean :=          needs_Layout (the_Record)
                                                    and then laid_Out (the_Record, the_Places, the_Size, the_Alignment, data_Size);
-               the_Profile   : constant String  :=   " (Self : in " & to_String (the_Record.qualified_Name)
-                                                   & (if the_Record.is_tagged_Type then "'Class" else "") & ")";
+               the_Type      : constant String  :=   to_String (the_Record.qualified_Name)
+                                                   & (if the_Record.is_tagged_Type then "'Class" else "");
+               the_Profile   : constant String  := " (Self : in " & the_Type & ")";
             begin
                for Index in 1 .. the_Record.component_Count
                loop
@@ -6829,8 +7084,10 @@ is
                      then
                         text_Readings.append (text_Reading'(Wanted     => the_Component.Name,
                                                             Profile    => +the_Profile,
+                                                            of_Type    => +the_Type,
                                                             the_Object => "Self." & the_Component.Name,
-                                                            Held       => Held));
+                                                            Held       => Held,
+                                                            may_be_Set => the_Component.may_be_Set));
                      end if;
                   end;
                end loop;
@@ -6993,20 +7250,77 @@ is
                   append (text_Body, Source);
                end give_the_Function;
 
+
+               procedure give_the_Setter (Reading : in text_Reading)
+               --
+               --  Declares the procedure which sets a variable or a member to a string of Ada, and writes its body
+               --  ('String_setter_Body'), where what is held holds its characters itself and may be set. It is named
+               --  'set_<name>' after the variable or the member, whatever its function is named.
+               --
+               is
+                  the_Kind : constant String_Kind := Reading.Held.Kind;
+               begin
+                  if        not Reading.may_be_Set
+                    or else not may_be_set_as_a_String (Reading.Held)
+                  then
+                     return;
+                  end if;
+
+                  declare
+                     the_Name : constant String := free_Name ("set_" & to_String (Reading.Wanted));
+                     the_Head : constant String :=   "procedure " & the_Name & " ("
+                                                   & (if Reading.of_Type = "" then ""
+                                                                              else "Self : in out " & to_String (Reading.of_Type) & ";   ")
+                                                   & "to : in " & Ada_String_of (the_Kind) & ")";
+                  begin
+                     if Reading.Held.Form = as_an_Object
+                     then
+                        if the_Kind.Characters = plain_Characters
+                        then
+                           body_needs_std_Strings := True;
+
+                        elsif not (for some Each of body_Classes => Each.Item = the_Kind.Class.Item)
+                        then
+                           body_Classes.append (the_Kind.Class);
+                        end if;
+                     end if;
+
+                     append (text_Setters,  NL & "      " & the_Head & ";");
+                     append (text_Body,     String_setter_Body (the_Head  => the_Head,
+                                                                the_Name  => the_Name,
+                                                                Indent    => "      ",
+                                                                Held      => Reading.Held,
+                                                                the_Place => to_String (Reading.the_Object),
+                                                                Way       => by_its_Name,
+                                                                Length    => 0,
+                                                                of_Self   => Reading.of_Type /= ""));
+                  end;
+               end give_the_Setter;
+
             begin
+               --  The functions are named first, so that none is named after a procedure.
+               --
                for Each of text_Readings
                loop
                   give_the_Function (Each);
                end loop;
 
+               for Each of text_Readings
+               loop
+                  give_the_Setter (Each);
+               end loop;
+
                append (spec_Source,                                                                                                       NL & NL
                                     & "   -- The strings of the package, of C and of C++, each as a string of Ada: a constant for each" & NL
-                                    & "   -- constant, and a function which reads each variable and each member."                       & NL
+                                    & "   -- constant, a function which reads each variable and each member, and a procedure which sets" & NL
+                                    & "   -- each of those which holds its characters itself."                                          & NL
                                     & "   --"                                                                                           & NL
                                     & "   package " & the_Text & " is"                                                                  & NL
                                     & text_Spec
                                     & (if text_Spec /= "" and then text_Functions /= "" then NL else "")
-                                    & text_Functions                                                                                    & NL & NL
+                                    & text_Functions
+                                    & (if text_Setters /= "" then NL else "")
+                                    & text_Setters                                                                                      & NL & NL
                                     & "   end " & the_Text & ";");
 
                if text_Body /= ""

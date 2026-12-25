@@ -30,6 +30,7 @@ is
                    cpp_Name         => <>,
                    owner_Class      => null,
                    is_read_Only      => False,
+                   may_be_Set        => False,
                    value_Type        => <>,
                    is_anonymous_Bits => False,
                    is_ignored_Member => False,

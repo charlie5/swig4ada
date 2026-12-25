@@ -72,6 +72,7 @@ is
 
          bit_Field        : Integer := undefined_Bitfield;
          is_read_Only      : Boolean := False;    -- A bit-field or a pointer which is constant, or which the interface marks so ('%immutable').
+         may_be_Set        : Boolean := False;    -- What it holds may be set: nothing of its type is constant, and the interface does not mark it '%immutable' (see 'may_be_Set' of 'ada_Language').
          value_Type        : unbounded_String;    -- The type of either as C writes it, by which the wrapper reads and sets it.
          is_anonymous_Bits : Boolean := False;    -- A bit-field with no name, which only takes part in the layout of its class.
          member_Name       : unbounded_String;    -- The name of a public member variable in the wrapper file, for a check of its place.
