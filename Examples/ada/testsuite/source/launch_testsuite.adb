@@ -3211,6 +3211,7 @@ begin
       run_Example ("std_string");
       run_Example ("std_vector");
       run_Example ("template");
+      run_Example ("thicken");            -- Generated with '-thicken', so its builder removes the package bodies of the run before too.
       run_Example ("typedef");
       run_Example ("variables");
    end if;

@@ -1,0 +1,40 @@
+#!/bin/bash
+#
+#  Regenerates the binding, builds the tester and runs it.
+#  To be run from within this directory.
+#
+#  The binding is generated with '-thicken', which writes a package body ('.adb') beside each spec
+#  whose package has a string. The generator removes no file, so the bodies of an earlier run are
+#  removed here with its specs: a body whose spec is generated without the option does not compile.
+
+set -e
+
+echo
+echo "Removing the prior build."
+
+rm -rf build
+rm -f  ./tester *.ads thick_example*.adb *_wrap.c *_wrap.cxx *.o *.ali
+
+
+echo
+echo "Generating the binding."
+
+../../../ada-build/swig4ada  -ada -c++  -thicken  example.i
+
+
+echo
+echo "Pretty printing."
+
+gnatpp  -rnb  -I../../..  *.ads
+
+
+echo
+echo "Compiling."
+
+gprbuild  -q  -p  -P test_example.gpr
+
+
+echo
+echo "Running the tester."
+
+./tester
