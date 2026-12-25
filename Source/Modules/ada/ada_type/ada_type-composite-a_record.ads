@@ -83,6 +83,9 @@ is
    procedure layout_is_not_Followed (Self : access Item);
    function  layout_is_not_Followed (Self : access Item) return Boolean;              -- An attribute places a member of its class as the layout engine does not.
 
+   procedure is_a_standard_wide_String (Self : access Item);
+   function  is_a_standard_wide_String (Self : access Item) return Boolean;           -- Its class is a string of wide characters of the standard library ('std::wstring').
+
    procedure has_an_ineligible_Copy (Self : access Item);
    function  has_an_ineligible_Copy (Self : access Item) return Boolean;              -- See 'has_an_ineligible_Copy' of 'c_Type'.
    procedure cpp_Name_is            (Self : access Item;   Now : in unbounded_String);
@@ -175,6 +178,7 @@ private
          is_an_abstract_Class                      : Boolean := False;
          has_nontrivial_Members                    : Boolean := False;
          is_not_layout_Pod                         : Boolean := False;
+         is_a_standard_wide_String                 : Boolean := False;
          layout_Name                               : unbounded_String;
          type_info_Symbol                          : unbounded_String;
          throw_Symbol                              : unbounded_String;

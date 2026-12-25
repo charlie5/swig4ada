@@ -1490,6 +1490,11 @@ is
                            new_ada_Record.Packing_is     (the_c_Type.Packing);
                            new_ada_Record.stated_Alignment_is (the_c_Type.stated_Alignment);
                            new_ada_Record.type_info_Symbol_is (the_c_Type.type_info_Symbol);
+
+                           if the_c_Type.is_a_standard_wide_String
+                           then
+                              new_ada_Record.is_a_standard_wide_String;
+                           end if;
                            new_ada_Record.throw_Symbol_is     (the_c_Type.throw_Symbol);
 
                            if the_c_Type.is_Packed

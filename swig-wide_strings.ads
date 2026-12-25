@@ -1,9 +1,11 @@
 with
-     swig.Pointers;
+     swig.Pointers,
+     ada.Finalization;
 
 package swig.wide_Strings
 --
--- The strings of wide characters of C, read as the strings of Ada which are their equivalents.
+-- The strings of wide characters of C, read as the strings of Ada which are their equivalents, and a guard for
+-- a string of wide characters of C++.
 --
 -- A string of 'wchar_t' or of 'char16_t' is a 'Wide_String', and one of 'char32_t' a 'Wide_Wide_String', as
 -- 'interfaces.C' has them. Each function gives the characters which a pointer points to, up to their nul, and
@@ -22,5 +24,35 @@ is
    function to_Ada (the_Text : in swig.Pointers.wchar_t_Pointer)  return Wide_String;
    function to_Ada (the_Text : in swig.Pointers.char16_t_Pointer) return Wide_String;
    function to_Ada (the_Text : in swig.Pointers.char32_t_Pointer) return Wide_Wide_String;
+
+
+   ----------
+   --  Guards
+   --
+   generic
+      type Item is limited private;
+      with procedure destruct (Self : in Item);
+   package Guards
+   --
+   -- A guard for a string of wide characters of C++ ('std::wstring', 'std::u16string', 'std::u32string'), each of
+   -- which is a class of the binding which declares it. Ada does not call the destructor of a C++ object: a guard
+   -- which is declared after a string destructs it when the guard leaves its own scope, however that is left.
+   --
+   --    package wstring_Guards is new swig.wide_Strings.Guards (wstring.Item, wstring.destruct);
+   --
+   --    the_Name  : aliased wstring.Item := wstring.construct (...);
+   --    the_Guard : wstring_Guards.Guard (the_Name'Access);
+   --
+   -- (The generic 'swig.Guards' is for a class which is a tagged type, which these strings are not.)
+   --
+   is
+      type Guard (Target : not null access Item) is new ada.Finalization.limited_Controlled with private;
+
+   private
+      type Guard (Target : not null access Item) is new ada.Finalization.limited_Controlled with null record;
+
+      overriding
+      procedure finalize (Self : in out Guard);
+   end Guards;
 
 end swig.wide_Strings;

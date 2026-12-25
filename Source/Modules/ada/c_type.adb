@@ -2874,6 +2874,21 @@ is
 
 
 
+   function is_a_standard_wide_String (Self : access Item) return Boolean
+   is
+   begin
+      return Self.my.c_type_Kind = c_Class and then Self.my.is_a_standard_wide_String;
+   end is_a_standard_wide_String;
+
+
+   procedure is_a_standard_wide_String (Self : access Item;   Now : in Boolean := True)
+   is
+   begin
+      Self.my.is_a_standard_wide_String := Now;
+   end is_a_standard_wide_String;
+
+
+
    function type_info_Symbol (Self : access Item) return unbounded_String
    is
    begin

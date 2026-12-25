@@ -12,6 +12,11 @@
 #include <string>
 %}
 
+// Each is a string of wide characters of the standard library: with '-thicken' a subprogram which takes or returns
+// one has a form which takes and returns a 'Wide_String' or a 'Wide_Wide_String'.
+%feature ("ada:wide_string") std::basic_string<char16_t>;
+%feature ("ada:wide_string") std::basic_string<char32_t>;
+
 namespace std {
 
     template <class Character> class basic_string;

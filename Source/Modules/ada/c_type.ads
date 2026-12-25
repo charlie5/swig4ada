@@ -627,6 +627,13 @@ is
    function  is_Thrown              (Self : access Item)     return Boolean;
    procedure is_Thrown              (Self : access Item;   Now : in Boolean := True);
 
+   --  Whether the class is a string of wide characters of the standard library ('std::wstring', 'std::u16string',
+   --  'std::u32string'), which the library file that declares it says of it ('%feature ("ada:wide_string")'): a
+   --  subprogram which takes or returns one has a form which takes and returns a string of Ada, with '-thicken'.
+   --
+   function  is_a_standard_wide_String (Self : access Item)     return Boolean;
+   procedure is_a_standard_wide_String (Self : access Item;   Now : in Boolean := True);
+
    function  type_info_Symbol       (Self : access Item)     return unbounded_String;
    procedure type_info_Symbol_is    (Self : access Item;   Now : in unbounded_String);
 
@@ -716,6 +723,7 @@ private
                has_virtual_Destructor                    : Boolean := False;
                is_an_abstract_Class                      : Boolean := False;
                is_Thrown                                 : Boolean := False;
+               is_a_standard_wide_String                 : Boolean := False;
                type_info_Symbol                          : unbounded_String;
                throw_Symbol                              : unbounded_String;
 

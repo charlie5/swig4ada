@@ -494,6 +494,22 @@ is
 
 
 
+   procedure is_a_standard_wide_String (Self : access Item)
+   is
+   begin
+      Self.is_a_standard_wide_String := True;
+   end is_a_standard_wide_String;
+
+
+
+   function is_a_standard_wide_String (Self : access Item) return Boolean
+   is
+   begin
+      return Self.is_a_standard_wide_String;
+   end is_a_standard_wide_String;
+
+
+
    procedure throw_Symbol_is (Self : access Item;   Now : in unbounded_String)
    is
    begin

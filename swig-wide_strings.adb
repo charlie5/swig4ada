@@ -65,4 +65,16 @@ is
       end;
    end to_Ada;
 
+
+
+   package body Guards
+   is
+      overriding
+      procedure finalize (Self : in out Guard)
+      is
+      begin
+         destruct (Self.Target.all);
+      end finalize;
+   end Guards;
+
 end swig.wide_Strings;

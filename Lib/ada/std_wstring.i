@@ -8,6 +8,10 @@
 #include <string>
 %}
 
+// The class is a string of wide characters of the standard library: with '-thicken' a subprogram which takes or
+// returns one has a form which takes and returns a 'Wide_String'.
+%feature ("ada:wide_string") std::wstring;
+
 namespace std {
 
     class wstring {

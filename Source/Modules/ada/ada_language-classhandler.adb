@@ -728,6 +728,22 @@ is
 
 
 
+   procedure note_whether_it_is_a_wide_String
+   --
+   --  Whether the class is a string of wide characters of the standard library, which the library file that declares
+   --  it says of it ('%feature ("ada:wide_string")' of 'std_wstring.i' and of 'std_u16string.i'). The source
+   --  generator asks it, for the forms which '-thicken' adds.
+   --
+   is
+   begin
+      if Attribute (the_Node, "feature:ada:wide_string") = "1"
+      then
+         new_c_Class.is_a_standard_wide_String;
+      end if;
+   end note_whether_it_is_a_wide_String;
+
+
+
    procedure note_whether_it_is_Thrown
    --
    --  Whether C++ throws the class, where its exceptions are to reach Ada ('-cpp-exceptions'). The interface file says
@@ -1020,6 +1036,7 @@ begin
 
    add_its_base_Classes;
    note_the_virtual_Destructor_of_its_Parent;
+   note_whether_it_is_a_wide_String;
    note_whether_it_is_Thrown;
    let_it_be_Thrown;
 
