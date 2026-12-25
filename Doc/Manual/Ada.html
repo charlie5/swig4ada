@@ -2680,11 +2680,10 @@ package which the spec names what it uses by (<tt>interfaces</tt>, <tt>swig</tt>
 <li>
 A package with such a function has a body, as one with the form of a subprogram has.
 <li>
-What is reached by functions, and is no component, has the forms of those functions beside
-them and no function in <tt>Text</tt>: a member which a class adds to a base class with virtual
-functions (<tt>school (Self)</tt> and <tt>set_school (Self, school)</tt>, each with a form
-which takes or returns a <tt>String</tt>), and a member of a class which C++ alone makes
-(below).
+What is reached by functions, and is no component, has its string beside those functions and
+no function in <tt>Text</tt>: a member of a class which C++ alone makes, a member which a class
+adds to a base class with virtual functions, and a member which a smart pointer reaches (each
+below).
 <li>
 What is not read: a pointer to a string of C++, an array of pointers or of strings, an array of
 more than one dimension, a bit-field, and a member whose record keeps its bytes alone, as its
@@ -2774,6 +2773,98 @@ layout is known, is reached by such a function too, and its function has such a 
 </ul>
 
 <p>
+<b>A member which a class adds to its base, and one which a smart pointer reaches.</b>
+A member which a class adds to a base class with virtual functions is no component of its
+record, and is read and set by a pair of functions, <tt>grade (Self)</tt> and
+<tt>set_grade (Self, grade)</tt> (see <a href="#Ada_inheritance">Inheritance</a>); and so is
+each member of the class which a smart pointer points to, through the smart pointer. The first
+function of a member which holds a string has a form beside it, which returns that string as
+the form of a function which reaches a member does (above): of an array it reads as many
+elements as the array has, and no more. A member which holds its characters itself is set by a
+procedure of the name of the second function, which takes the string as <tt>to</tt> and sets
+the member as a procedure of <tt>Text</tt> sets a component (below):
+</p>
+
+<div class="code"><pre>
+class Pupil : public Named              // 'Named' has virtual functions.
+{
+public:
+  char         grade [4];
+  std::string  motto;
+  const char*  school;
+};
+</pre></div>
+
+<div class="targetlang"><pre>
+package shapes.Pupil is
+   ...
+   procedure set_grade  (Self : in out shapes.Pupil.Item'Class;   grade : in interfaces.c.strings.chars_ptr);
+   function  grade      (Self : access shapes.Pupil.Item'Class) return interfaces.c.strings.chars_ptr;
+   function  grade      (Self : access shapes.Pupil.Item'Class) return standard.String;
+   procedure set_grade  (Self : in out shapes.Pupil.Item'Class;   to : in standard.String);
+
+   procedure set_motto  (Self : in out shapes.Pupil.Item'Class;   motto : in swig.std_Strings.std_string_Pointer);
+   function  motto      (Self : access shapes.Pupil.Item'Class) return swig.std_Strings.std_string_Pointer;
+   function  motto      (Self : access shapes.Pupil.Item'Class) return standard.String;
+   procedure set_motto  (Self : in out shapes.Pupil.Item'Class;   to : in standard.String);
+
+   procedure set_school (Self : in out shapes.Pupil.Item'Class;   school : in interfaces.c.strings.chars_ptr);
+   procedure set_school (Self : in out shapes.Pupil.Item'Class;   school : in standard.String);
+   function  school     (Self : access shapes.Pupil.Item'Class) return interfaces.c.strings.chars_ptr;
+   function  school     (Self : access shapes.Pupil.Item'Class) return standard.String;
+   ...
+end shapes.Pupil;
+</pre></div>
+
+<div class="targetlang"><pre>
+shapes.Pupil.set_grade (the_Pupil, "A1");
+shapes.Pupil.set_motto (the_Pupil, "festina lente");
+
+put_Line (shapes.Pupil.grade (the_Pupil'Access) &amp; ", " &amp; shapes.Pupil.motto (the_Pupil'Access));
+</pre></div>
+
+<ul>
+<li>
+The second function of such a member has no form which takes a <tt>String</tt>: the function of
+the wrapper copies what it is given as a string of C, into an array of <tt>char</tt> at most
+one fewer than the array has elements, and into any other array as many as it has, whatever
+the length of the string. The procedure gives the array the characters of the string and a nul
+in each element after them, fills it with a string of its length, and raises
+<tt>Constraint_Error</tt> for a longer one, setting nothing.
+<li>
+The procedure takes the object as the second function does: to change it and class-wide where
+the type is tagged (<tt>Self : in out shapes.Pupil.Item'Class</tt>), so an object of a class
+which is derived from the class, in C++ or in Ada, too; and by <tt>Self : in</tt> where it is
+not, as a smart pointer with no virtual function is. It is no primitive of the type.
+<li>
+It has the name of the second function, and is <tt>the_set_name</tt> where the package has
+another subprogram of that name (a member function <tt>set_name</tt> of the class).
+<li>
+A member of an array type of its own (<tt>name_t nickname;</tt>, of
+<tt>typedef char name_t [8];</tt>) has two subprograms <tt>set_nickname</tt> which a string
+literal may be given to, as the second function takes the array: name the parameter,
+<tt>set_nickname (the_Pupil, to =&gt; "nick")</tt>. A string which is no literal needs nothing.
+<li>
+A pointer to characters holds none of its own, and has no such procedure: it is read by the
+form of its first function, and its second function has its form too, which gives the function
+of the wrapper a copy of the string. That function has the member point to a copy of its own,
+which C++ allocates and the class must free (SWIG's warning 451 says so of a
+<tt>const char*</tt>).
+<li>
+What is read and not set has the form of its first function alone: a
+<tt>std::string_view</tt>, a constant, and what the interface marks <tt>%immutable</tt>.
+<li>
+A member which a smart pointer reaches is read and set through it in the same way
+(<tt>shapes.Handle.code (the_Handle)</tt>, <tt>shapes.Handle.set_code (the_Handle, "c2")</tt>),
+but for one which is a <tt>std::array</tt> of characters, whose first function gives the array
+through <tt>Result</tt>: it has neither form nor procedure there, and is read and set through
+the class itself (<tt>dereference</tt>).
+<li>
+A member which holds no one string has neither: a <tt>char</tt>, an array of more than one
+dimension, and an array of numbers.
+</ul>
+
+<p>
 <b>Setting a variable and a member.</b>
 A variable or a member which holds the characters of its string itself is set to a string of
 Ada by a procedure, named <tt>set_</tt> and its name: an array of characters of one dimension,
@@ -2847,13 +2938,10 @@ is <tt>the_set_name</tt> where <tt>set_name</tt> is taken: in <tt>Text</tt> by a
 reads a variable or a member of that name, and in the package of a class which C++ alone makes
 by anything else of that package (a member function <tt>set_name</tt> of the class).
 <li>
-A member which a class adds to a base class with virtual functions is neither a component nor
-reached by a pointer: it has the pair of functions by which a member of a class is read and
-set, <tt>school (Self)</tt> and <tt>set_school (Self, school)</tt>, each with its form, and no
-other procedure. The form of the second gives the function of the wrapper a copy of the string,
-and that function copies as it does without the option: into an array of characters at most
-one fewer than the array has elements, with a nul after them, so <b>a longer string is cut
-there, and nothing is raised</b>.
+A member which a class adds to a base class with virtual functions, and one which a smart
+pointer reaches, is neither a component nor reached by a pointer to its object: it is set by a
+procedure of the name of the function which sets it without the option, which takes the object
+as that function does (above), and sets the member by these rules.
 </ul>
 
 <p>
@@ -2869,6 +2957,10 @@ is given to C by one.
 <li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
 <li>A pointer to a string of wide characters of C++ or to a view, and a reference to one
 which is no constant, as of a <tt>std::string</tt>.
+<li>A <tt>std::array</tt> which a function takes or returns, of characters or of strings: it is
+given by a pointer to the first of its elements, which says nothing of their number, so it is
+no string to a form. (A member or a variable which is a <tt>std::array</tt> of characters is
+an array, and is read and set as one.)
 </ul>
 
 <p>
@@ -3389,6 +3481,11 @@ none (<tt>with null record</tt>).
 The record is so of the size of its class, and an array of such objects
 (<tt>Circle.Item_Array</tt>) is laid out as C++ has it.
 This is so for a class with a virtual base in it too.
+The first function of a member which is an array returns a pointer to the first of its
+elements, as C++ gives no array by its value, and that of a member of an array type of its
+own (<tt>typedef char name_t [8];</tt> and <tt>name_t nickname;</tt>) a pointer to that array:
+<tt>nickname (Self).all (0)</tt>. So it is of a member which a smart pointer reaches (see
+<a href="#Ada_overloading">Overloaded functions, templates and namespaces</a>).
 A member which cannot be assigned has the first function alone: one which is constant,
 and one of a class whose assignment is private or deleted, or which C++ deletes as the
 class holds what is not assigned (a <tt>std::mutex</tt>, a <tt>std::unique_ptr</tt>, or
@@ -3844,6 +3941,10 @@ functions and the member variables of the class which it points to, called and r
 through it: a member variable <tt>x</tt> is read by <tt>x (Self)</tt> and set by
 <tt>set_x (Self, ...)</tt>, the second where the smart pointer gives a pointer which is not
 constant.
+The first function of a member which is an array returns a pointer to the first of its
+elements, and that of a member of an array type of its own a pointer to the array.
+With <tt>-thicken</tt> a member which holds a string is read and set as a string of Ada
+through the smart pointer (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
 A virtual function of that class is called through the pointer too, a pure one among them, and is
 no virtual function of the smart pointer.
 A member variable which <tt>%extend</tt> adds to that class is not among them: it is left
