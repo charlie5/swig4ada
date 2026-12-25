@@ -70,4 +70,43 @@ inline char* draft (const char* text, int code)
 
 inline int live_drafts ()     { return live (); }
 
+
+#ifndef SWIG
+
+/* Each block which C++ allocates in the program is counted, so that the tester sees that a form leaves none: a
+   string of C++ which is longer than it holds within itself has its characters in such a block. (The sanitizer does
+   not always report a string which is left, as a frame which was left may still point to its characters.) */
+
+#include <cstdlib>
+#include <new>
+
+inline long& blocks ()   { static long the_Count = 0;   return the_Count; }
+
+void* operator new       (std::size_t size)                   { void* p = std::malloc (size ? size : 1);   if (!p) throw std::bad_alloc ();   blocks () += 1;   return p; }
+void* operator new []    (std::size_t size)                   { return operator new (size); }
+void  operator delete    (void* p) noexcept                   { if (p) blocks () -= 1;   std::free (p); }
+void  operator delete [] (void* p) noexcept                   { operator delete (p); }
+void  operator delete    (void* p, std::size_t) noexcept      { operator delete (p); }
+void  operator delete [] (void* p, std::size_t) noexcept      { operator delete (p); }
+
+#endif
+
+inline int live_blocks ()   { return (int) blocks (); }
+
+
+/* The same with strings of C++. The form makes a string of C++ of each 'String' which it is given, and has one for
+   its result: each is destructed as the exception leaves the form. */
+
+inline std::string settled (const std::string& text, int code)
+{
+  if (code != 0)   throw Failure (text.c_str (), code);
+
+  return "settled " + text;
+}
+
+inline void declined (std::string text, int code)
+{
+  if (code != 0)   throw Failure (text.c_str (), code);
+}
+
 #endif

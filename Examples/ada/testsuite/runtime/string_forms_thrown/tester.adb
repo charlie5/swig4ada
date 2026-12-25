@@ -102,5 +102,44 @@ begin
       check (Count = 200,                                               "each of many exceptions through a form with a long string is handled");
    end many_times;
 
+
+   --  A form which takes or returns a string of C++ makes such strings, each with a guard which destructs it
+   --  however the form is left.
+   --
+   strings_of_cpp :
+   declare
+      Count  :          Natural := 0;
+      Long   : constant String (1 .. 10_000) := [others => 'z'];
+      Before : constant int     := live_blocks;     -- The header counts each block which C++ allocates.
+   begin
+      check (settled ("it", 0) = "settled it",                          "a call with a string of C++ which does not throw returns its string");
+      declined (Long, 0);
+
+      for Each in 1 .. 200
+      loop
+         begin
+            if Each mod 2 = 0
+            then
+               declined (Long, int (Each));
+            else
+               declare
+                  Unused : constant String := settled (Long, int (Each));
+               begin
+                  null;
+               end;
+            end if;
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               if Failure.thrown_Object (the_Occurrence).code = int (Each)
+               then
+                  Count := Count + 1;
+               end if;
+         end;
+      end loop;
+
+      check (Count = 200,                                               "each of many exceptions through a form which made strings of C++ is handled");
+      check (live_blocks = Before,                                      "and each of those strings is destructed as the exception leaves the form");
+   end strings_of_cpp;
+
    finish;
 end Tester;

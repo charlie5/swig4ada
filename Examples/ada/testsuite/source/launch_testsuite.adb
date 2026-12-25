@@ -934,7 +934,7 @@ is
 
       if not run (  "mkdir -p " & Build
                   & " && cd " & Build
-                  & " && rm -rf obj tester *.ads *_wrap.cxx *_wrap.c *_wrap.classes"
+                  & " && rm -rf obj tester *.ads *.adb *_wrap.cxx *_wrap.c *_wrap.classes"     -- A body is of a case which is generated with '-thicken'.
                   & " && echo 'Generating.'"
                   & " && { true"
                   & (if Imported = "" then ""
@@ -2556,6 +2556,8 @@ begin
            Options => "-thicken");
       run ("string_forms_thrown",           -- The same with '-cpp-exceptions': an exception of C++ passes through such a form, and its message is read as a 'String'.
            Options => "-thicken -cpp-exceptions");
+      run ("standard_string_forms",         -- Subprograms which take and return a string of C++, each with such a form, whose body destructs the strings which it makes.
+           Options => "-thicken");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

@@ -38,6 +38,8 @@ Only  = sys.argv[1:]
 
 its_own_Imports = the_imported_Modules()
 
+No_Form = "is given no form which takes a 'String', as an earlier function of its name has that form."     # The tool's warning of a form which Ada could not tell from another.
+
 Declared = re.compile(r"^[ \t]*(?:overriding\s+)?(?:function|procedure)\b", re.M)
 Aspect   = re.compile(r"\s+with\s+Import\s*,\s*Convention\s*=>\s*\w+\s*,\s*External_Name\s*=>\s*\"[^\"]*\"")
 
@@ -148,13 +150,13 @@ def check(the_Case):
 
     if Thin.returncode != 0:
         shutil.rmtree(Folder, ignore_errors=True)
-        return Name, 0, 0, None
+        return Name, 0, 0, None, 0
 
     Generated = generate(["-thicken"], Folder)
 
     if Generated.returncode != 0:
         open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
-        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout)
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0
 
     Wrong  = []
     Beside = []     # Where the specs of a module which the case imports are.
@@ -213,15 +215,23 @@ def check(the_Case):
             Wrong.append("the spec '" + Spec + "' has no body, and is not what it is without the option")
 
     for Body in Bodies:
-        Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root] + Beside + [Body])
+        Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-gnatwa", "-I" + Root] + Beside + [Body])
 
         if Compiled.returncode != 0:
             Wrong.append("the body '" + Body + "' does not compile: " + last_of(Compiled.stdout, "error"))
 
+        elif (Body + ":") in Compiled.stdout:     # Of the body itself: a spec draws warnings of its own, with every one asked for.
+            Wrong.append("the body '" + Body + "' draws a warning: " + last_of(Compiled.stdout, Body + ":"))
+
+    Withheld = Generated.stdout.count(No_Form)
+
+    if Thin.stdout.count(No_Form):
+        Wrong.append("a form is said to be withheld without the option")
+
     if not Wrong:
         shutil.rmtree(Folder, ignore_errors=True)
 
-    return Name, len(Bodies), Forms, "; ".join(Wrong)
+    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld
 
 
 os.makedirs(Build, exist_ok=True)
@@ -229,11 +239,12 @@ os.makedirs(Build, exist_ok=True)
 with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
     Results = list(Pool.map(check, the_Cases(Only)))
 
-Passed_over = [Name for Name, Bodies, Forms, Wrong in Results if Wrong is None]
-Failures    = [(Name, Wrong) for Name, Bodies, Forms, Wrong in Results if Wrong]
-All_Bodies  = sum(Bodies for Name, Bodies, Forms, Wrong in Results)
-All_Forms   = sum(Forms  for Name, Bodies, Forms, Wrong in Results)
-With_one    = sum(1 for Name, Bodies, Forms, Wrong in Results if Bodies)
+Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld in Results if Wrong is None]
+Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld in Results if Wrong]
+All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld in Results)
+All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld in Results)
+All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld in Results)
+With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld in Results if Bodies)
 
 if not Only and All_Bodies == 0:
     Failures.append(("every case", "no case has a body, so nothing is checked"))
@@ -245,12 +256,13 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its run fails without the option too\n")
 
-    for Name, Bodies, Forms, Wrong in Results:
-        if Bodies:
-            Report.write(Name + ": %d bodies, %d forms which take or return a 'String'\n" % (Bodies, Forms))
+    for Name, Bodies, Forms, Wrong, Withheld in Results:
+        if Bodies or Withheld:
+            Report.write(Name + ": %d bodies, %d forms which take or return a 'String'" % (Bodies, Forms)
+                              + (", %d withheld as an earlier function has the form" % Withheld if Withheld else "") + "\n")
 
-print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d.   Cases which fail: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, len(Failures)))
+print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d (%d withheld, as an earlier function has the form).   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Withheld, len(Failures)))
 
 for Name, Wrong in Failures[:20]:
     print("   " + Name + ": " + Wrong)
