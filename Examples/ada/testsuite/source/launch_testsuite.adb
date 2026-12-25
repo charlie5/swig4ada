@@ -2572,6 +2572,12 @@ begin
       run ("text_constants_c",              -- The same of C, where a constant has a symbol and a string may fill its array.
            Options => "-thicken",
            use_CPP => False);
+      run ("text_readers",                  -- Variables and members which hold a string, of C or of C++, each read as a string of Ada by a function of its name, in the package of strings within its own, and those of a module which is imported.
+           Imported => "base",
+           Options  => "-thicken");
+      run ("text_readers_c",                -- The same of C, with the parts and the unions of a structure which have no name.
+           Options => "-thicken",
+           use_CPP => False);
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

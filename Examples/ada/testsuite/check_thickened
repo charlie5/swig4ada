@@ -12,7 +12,8 @@
 #  subprogram of its package, a spec which no longer allows a body.
 #
 #  A constant which is a string of C has that string as one of Ada too: a constant of its name, in a package within
-#  the package of the constant ('Text'), which needs no body.
+#  the package of the constant ('Text'). A variable and a member of a class which hold a string, of C or of C++, are
+#  each read as a string of Ada by a function of that package, which then has a body, within the body of its own.
 #
 #  So each case is generated with the option, beside a run without it. One which is generated without it must be with
 #  it. Each body must compile, with the specs which it names. The option adds to what is written and changes nothing
@@ -21,7 +22,10 @@
 #  subprogram which it declares without the option, as it does there: what it has more is its forms, the package of
 #  the forms of its constructors, which must hold nothing else, and its package of strings. That package must hold
 #  nothing but constants which are strings of 'Standard', each of the name of a constant which the spec declares
-#  beside it, and a spec which has one and no body must compile.
+#  beside it, and functions which return one, each of the name of a variable which the spec declares beside it or of
+#  a component of its record, of which it takes an object, class-wide where the type is tagged (the name may be
+#  prefixed, where it is taken); a spec which has a package with a function must have a body, which has the body of
+#  that package, and one which has a package and no body must compile.
 #
 #  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
 #  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
@@ -62,15 +66,19 @@ Emptied  = re.compile(r"\n   -- The constructors of the class which take a strin
                       r"\n   end \1;")
 
 
-#  The package of the constants which are strings of C, each as a string of Ada, as the tool writes it, and one of its
-#  constants. And the tool's warning of a constant which has no such string.
+#  The package of the strings of a package, each as a string of Ada, as the tool writes it: one of its constants, and
+#  one of its functions, which reads a variable, or a member of an object which it is given. And the tool's warning
+#  of a constant which has no such string.
 #
-Texts    = re.compile(r"\n\n   -- The constants of the package which are strings of C, each as a string of Ada\."
+Its_Mark = "The strings of the package, of C and of C++, each as a string of Ada"
+Texts    = re.compile(r"\n\n   -- " + re.escape(Its_Mark) + r": a constant for each"
+                      r"\n   -- constant, and a function which reads each variable and each member\."
                       r"\n   --"
                       r"\n   package (\w+) is"
-                      r"\n((?:\n      [^\n]+)+)"
+                      r"\n((?:\n(?:      [^\n]+)?)+?)"
                       r"\n\n   end \1;")
 A_Text   = re.compile(r"      (\w+) : constant standard\.(?:Wide_Wide_|Wide_)?String := .+;", re.S)
+A_Reader = re.compile(r"      function (\w+)(?: \(Self : in ([\w.]+?)\.Item('Class)?\))? return standard\.(?:Wide_Wide_|Wide_)?String;")
 No_Text  = "is given no string of Ada, as such a string cannot hold one of its characters."
 
 
@@ -140,18 +148,22 @@ def without_the_Forms(Text):
 
 
 def the_Texts(Text):
-    """The package of strings of a spec: the spec less that package, the name of each constant of the package, and what
-       is wrong of it. Each constant must be a string of 'Standard', and have the name of a constant which the spec
-       declares beside the package."""
+    """The package of strings of a spec: the spec less that package, the name of the package, the name of each constant
+       and of each function of it, and what is wrong of it. Each constant must be a string of 'Standard', and have the
+       name of a constant which the spec declares beside the package. Each function must return such a string, and
+       have the name of a variable which the spec declares beside the package, or take an object of the type of the
+       spec, class-wide where that is tagged, and have the name of a component of its record; a name which is taken
+       is prefixed. No two declarations of the package may differ by their case alone."""
 
     Found = list(Texts.finditer(Text))
 
     if not Found:
-        return Text, [], (["it is not as the tool writes one"] if "which are strings of C, each as a string of Ada" in Text else [])
+        return Text, "", [], [], (["it is not as the tool writes one"] if Its_Mark in Text else [])
 
-    Wrong = ["there is more than one"] if len(Found) > 1 else []
-    Names = []
-    Each  = []     # The declarations: the tool goes on with a long one on a further line, which begins with '&'.
+    Wrong   = ["there is more than one"] if len(Found) > 1 else []
+    Names   = []
+    Readers = []     # Each with the package of the object which it takes, or none, and whether it takes it class-wide.
+    Each    = []     # The declarations: the tool goes on with a long one on a further line, which begins with '&'.
 
     for Line in Found[0].group(2).split("\n"):
         if Line.startswith("      & ") and Each:
@@ -160,21 +172,52 @@ def the_Texts(Text):
             Each.append(Line)
 
     for Declaration in Each:
-        Is = A_Text.fullmatch(Declaration)
+        Is, Reads = A_Text.fullmatch(Declaration), A_Reader.fullmatch(Declaration)
 
-        if Is:
+        if Reads:
+            Readers.append((Reads.group(1), Reads.group(2), Reads.group(3) is not None))
+        elif Is:
+            if Readers:
+                Wrong.append("its constant '" + Is.group(1) + "' follows a function")
+
             Names.append(Is.group(1))
         else:
-            Wrong.append("it holds what is no constant string of 'Standard': " + Declaration.strip()[:100])
+            Wrong.append("it holds what is neither a constant string of 'Standard' nor a function which returns one: " + Declaration.strip()[:100])
 
-    Less   = Text[:Found[0].start()] + Text[Found[0].end():]
-    Beside = visible_Part(Less)
+    Less    = Text[:Found[0].start()] + Text[Found[0].end():]
+    Beside  = visible_Part(Less)
+    Package = re.search(r"^package\s+([\w.]+)\s+is", Less, re.M)
+    Tagged  = re.search(r"^\s*type\s+Item\s+is\b[^;]*?\b(?:tagged|new\b[^;]*?\bwith)\b", Less, re.M | re.S) is not None
+    Record  = re.search(r"^\s*type\s+Item\b.*?^\s*end record;", Beside, re.M | re.S)
 
     for Name in Names:
         if not re.search(r"^   " + re.escape(Name) + r" : ", Beside, re.M):
             Wrong.append("its constant '" + Name + "' has none of its name beside it")
 
-    return Less, Names, Wrong
+    for Name, Of, Class_wide in Readers:
+        Plain = re.sub(r"^the_(\w+?)(?:_\d+)?$", r"\1", Name) if Name.startswith("the_") else Name     # As it is, where no name was taken.
+        Read  = [Name] + ([Plain] if Plain != Name else [])
+
+        if Of is None:
+            if not any(re.search(r"^   " + re.escape(Each) + r" : ", Beside, re.M) for Each in Read):
+                Wrong.append("its function '" + Name + "' has no variable of its name beside it")
+
+        else:
+            if not Package or Of != Package.group(1):
+                Wrong.append("its function '" + Name + "' takes an object of another package")
+
+            if Class_wide != Tagged:
+                Wrong.append("its function '" + Name + "' takes " + ("a class-wide object of a type which is not tagged" if Class_wide else "an object of a tagged type which is not class-wide"))
+
+            if not Record or not any(re.search(r"^\s+" + re.escape(Each) + r" : ", Record.group(0), re.M) for Each in Read):
+                Wrong.append("its function '" + Name + "' has no component of its name in the record of the spec")
+
+    Declared_in_it = [Each.lower() for Each in Names] + [Name.lower() for Name, Of, Class_wide in Readers]
+
+    if len(set(Declared_in_it)) != len(Declared_in_it):
+        Wrong.append("two of its declarations have one name")
+
+    return Less, Found[0].group(1), Names, Readers, Wrong
 
 
 def is_a_Primitive(Form, Spec_Text):
@@ -264,6 +307,7 @@ def check(the_Case):
     Forms  = 0
     Forged = 0
     Texted = 0
+    Read   = 0
 
     if sorted(Each for Each in os.listdir(Plain) if Each.endswith(".ads")) != Specs:
         Wrong.append("it has other specs than without the option")
@@ -280,11 +324,12 @@ def check(the_Case):
 
         With, Before = read(os.path.join(Folder, Spec)), read(os.path.join(Plain, Spec))
 
-        With, Its_Texts, Amiss = the_Texts(With)     # The spec less its package of strings.
+        With, Its_Package, Its_Texts, Its_Readers, Amiss = the_Texts(With)     # The spec less its package of strings.
         Texted                += len(Its_Texts)
+        Read                  += len(Its_Readers)
         Wrong                 += ["the package of strings of the spec '" + Spec + "': " + Each for Each in Amiss]
 
-        if "which are strings of C, each as a string of Ada" in Before:
+        if Its_Mark in Before:
             Wrong.append("the spec '" + Spec + "' has a package of strings without the option")
 
         if Its_Texts and Spec[:-1] + "b" not in Bodies:     # No body compiles it.
@@ -293,13 +338,26 @@ def check(the_Case):
             if Compiled.returncode != 0:
                 Wrong.append("the spec '" + Spec + "', which has a package of strings, does not compile: " + last_of(Compiled.stdout, "error"))
 
+        #  A function of the package of strings has its body in the body of that package, which is within the body of
+        #  the package of the spec: the compiler requires it where the spec is compiled with its body, which a spec
+        #  with no body is not. And a package of constants alone allows no body.
+        #
+        Its_Body       = read(os.path.join(Folder, Spec[:-1] + "b")) if Spec[:-1] + "b" in Bodies else ""
+        has_a_Body_of_it = re.search(r"^   package body " + re.escape(Its_Package) + r" is\s*$", Its_Body, re.M) is not None if Its_Package else False
+
+        if Its_Readers and not has_a_Body_of_it:
+            Wrong.append("the spec '" + Spec + "' has a function in its package of strings, and no body of that package")
+
+        if has_a_Body_of_it and not Its_Readers:
+            Wrong.append("the body of the spec '" + Spec + "' has a body of its package of strings, which has no function")
+
         if Spec[:-1] + "b" in Bodies:
             Its     = the_Forms(With)
             Forms  += len(Its)
             Forged += sum(1 for Each, is_Within in Its if is_Within)
 
-            if not Its:
-                Wrong.append("the spec '" + Spec + "' has a body, and no form which takes or returns a 'String'")
+            if not Its and not Its_Readers:
+                Wrong.append("the spec '" + Spec + "' has a body, and neither a form which takes or returns a 'String' nor a function which reads a string")
 
             if the_Forms(Before):
                 Wrong.append("the spec '" + Spec + "' names a string of 'Standard' without the option, so its forms are not told")
@@ -338,7 +396,7 @@ def check(the_Case):
     if not Wrong:
         shutil.rmtree(Folder, ignore_errors=True)
 
-    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged, Texted, Generated.stdout.count(No_Text)
+    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged, Texted, Generated.stdout.count(No_Text), Read
 
 
 os.makedirs(Build, exist_ok=True)
@@ -346,22 +404,27 @@ os.makedirs(Build, exist_ok=True)
 with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
     Results = list(Pool.map(check, the_Cases(Only)))
 
-Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Wrong is None]
-Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Wrong]
-All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
-All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
-All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
-All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
-All_Texted   = sum(Texted   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
-All_Untexted = sum(Untexted for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
-With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Bodies)
-With_a_Text  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Texted)
+Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Wrong is None]
+Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Wrong]
+All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
+All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
+All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
+All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
+All_Texted   = sum(Texted   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
+All_Untexted = sum(Untexted for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
+With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Bodies)
+With_a_Text  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Texted)
+All_Read     = sum(Read     for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
+With_a_Read  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Read)
 
 if not Only and All_Bodies == 0:
     Failures.append(("every case", "no case has a body, so nothing is checked"))
 
 if not Only and All_Texted == 0:
     Failures.append(("every case", "no case has a constant which is given a string of Ada, so none is checked"))
+
+if not Only and All_Read == 0:
+    Failures.append(("every case", "no case has a variable or a member which is read as a string of Ada, so none is checked"))
 
 with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name, Wrong in Failures:
@@ -370,16 +433,17 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its run fails without the option too\n")
 
-    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results:
-        if Bodies or Withheld or Texted or Untexted:
+    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results:
+        if Bodies or Withheld or Texted or Untexted or Read:
             Report.write(Name + ": %d bodies, %d forms which take or return a 'String'" % (Bodies, Forms)
                               + (", %d of them of constructors" % Forged if Forged else "")
                               + (", %d withheld as an earlier function has the form, or as the class is abstract" % Withheld if Withheld else "")
                               + (", %d constants which are given a string of Ada" % Texted if Texted else "")
-                              + (", %d which are given none, as no such string holds their characters" % Untexted if Untexted else "") + "\n")
+                              + (", %d which are given none, as no such string holds their characters" % Untexted if Untexted else "")
+                              + (", %d variables and members which a function reads as a string of Ada" % Read if Read else "") + "\n")
 
-print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Constants which are given a string of Ada: %d, of %d cases (%d given none, as no such string holds their characters).   Cases which fail: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, All_Texted, With_a_Text, All_Untexted, len(Failures)))
+print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Constants which are given a string of Ada: %d, of %d cases (%d given none, as no such string holds their characters).   Variables and members which a function reads as a string of Ada: %d, of %d cases.   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, All_Texted, With_a_Text, All_Untexted, All_Read, With_a_Read, len(Failures)))
 
 for Name, Wrong in Failures[:20]:
     print("   " + Name + ": " + Wrong)
