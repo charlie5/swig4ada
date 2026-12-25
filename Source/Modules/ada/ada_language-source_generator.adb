@@ -2473,7 +2473,9 @@ is
    --  primitive of the type of its package, which would have a place in the vtable: it overrides nothing, is not
    --  abstract, and takes its 'Self' of the class-wide type, so that its call of the subprogram itself dispatches. Where
    --  the subprogram is a procedure which gives a string of C++ in an object of its caller, the form is a function, and
-   --  has no parameter for that object ('returns_a_String_by_Parameter').
+   --  has no parameter for that object ('returns_a_String_by_Parameter'). The form of a constructor, which is declared
+   --  in a package within that of its class ('has_a_forged_Form'), returns the type itself and never the class-wide
+   --  one, as it gives an object of the type its first value.
    --
    is
       use ada_Parameter.Vectors;
@@ -2905,7 +2907,8 @@ is
                 and then return_type_Package.cpp_class_Type.is_Virtual
                 and then return_type_Package /= declaration_Package)                         -- The return type is not the main type of the functions package.
               or (         Self.is_Constructor
-                  and then declaration_Package.models_a_virtual_cpp_Class)                   -- Only a virtual class is modelled as a tagged type.
+                  and then declaration_Package.models_a_virtual_cpp_Class                    -- Only a virtual class is modelled as a tagged type.
+                  and then not Thick)                                                        -- The form of a constructor is a function of Ada, which gives an object of the type itself.
             then
                append (the_Source,  "'Class");
             end if;
@@ -2928,9 +2931,10 @@ is
    --  Whether a subprogram is given a form which takes and returns a 'String' ('-thicken'): one of the interface which
    --  its package shows, and which takes or returns a string of C or of C++. A function which overrides has none of its own, as
    --  that of the function which it overrides is of the class-wide type, and reaches it: a second one, in the package
-   --  of a class below, would leave a call in the prefixed form ambiguous. Nor has a constructor (a function of Ada
-   --  which returned the type would be a primitive of it, and one which returned the class-wide type cannot give an
-   --  object its first value), a destructor, or the procedure which frees a result.
+   --  of a class below, would leave a call in the prefixed form ambiguous. Nor has a constructor one beside it (a
+   --  function of Ada which returned the type would be a primitive of it, and one which returned the class-wide type
+   --  cannot give an object its first value: its form is in a package within that of its class, 'has_a_forged_Form'),
+   --  a destructor, or the procedure which frees a result.
    --
    is
    begin
@@ -2946,6 +2950,25 @@ is
              and then (        returns_a_thick_String (Self, the_ada_Lang)
                        or else (for some Each of Self.Parameters => Kind_of (Each, the_ada_Lang).Form /= not_a_String));
    end has_a_String_Form;
+
+
+
+   function has_a_forged_Form (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return Boolean
+   --
+   --  Whether a constructor may be given a form which takes a string of Ada ('-thicken'): one which its package shows,
+   --  and which takes a string of C or of C++. The form is no subprogram beside it, but one of a package within the
+   --  package of its class ('forge_Name' of 'emit_Spec'), where it is no primitive of the type: so it returns the type
+   --  itself, and gives an object, the parent of an aggregate or what an allocator makes its first value, as the
+   --  constructor does. Whether its class lets it have one, the package says ('emit_Subprograms').
+   --
+   is
+   begin
+      return          the_ada_Lang.gives_String_Forms
+             and then Self.is_Constructor
+             and then not Self.is_Hidden
+             and then Self.access_Mode /= ada_Subprogram.private_Access
+             and then (for some Each of Self.Parameters => Kind_of (Each, the_ada_Lang).Form /= not_a_String);
+   end has_a_forged_Form;
 
 
 
@@ -3052,11 +3075,24 @@ is
    --  characters as it counts, read by 'to_Ada' of the support package 'swig.string_Views'. So is the text which the
    --  form of the function of a view that returns the pointer to its characters gives ('read_View_of').
    --
+   --  The form of a constructor of a class which C++ constructs returns an object which is built where its caller
+   --  has it, by the constructor itself: a function of Ada which returned what the constructor gives, by a return of
+   --  either kind, has the object built elsewhere and moved with GNAT 13 to 15 (C++ then has an object at a place
+   --  where none was constructed), and raises for an allocator of a tagged type with GNAT 16; and the constructor
+   --  must be the one which builds it, as GNAT learns the table of a class of C++ from the first object which a
+   --  constructor of it builds, and a type of Ada which is derived from the class takes its own table from that. So
+   --  the result is declared with its initialisation suppressed (a default constructor of the class would else build
+   --  it first), and a record of the body whose one component the constructor gives its first value is laid over it.
+   --  GNAT 12 to 16 each build it so wherever a constructor may be called: for an object, a component, the parent of an
+   --  aggregate and an allocator ('runtime/constructor_forms').
+   --
    --  Each name is written from its package. Where a parameter has the name of one of those packages, they are named
    --  from 'Standard', which no parameter of this form is named ('written_Names'); and a name which the body declares
    --  is one which no parameter has. The subprogram is called with each argument named: a subprogram of its name which
    --  takes another class of pointer in the place of 'Self' is told from it so ('ReadChar (stream : in Pointer; ...)'
-   --  beside 'readChar (Self : access Item; ...)' of PoDoFo, which GNAT could not choose between).
+   --  beside 'readChar (Self : access Item; ...)' of PoDoFo, which GNAT could not choose between). One which has the
+   --  very parameters of another of its name, in another order, is called with its arguments by position
+   --  ('is_permuted_by_Another').
    --
    is
       the_Names        : constant String_Vectors.Vector := written_Names (Self, declaration_Package, Thick => True);
@@ -3080,6 +3116,45 @@ is
       Taken            :          String_Vectors.Vector := the_Names;     -- The names which the body may not declare again.
       the_Source       :          unbounded_String;
       Arguments        :          String_Vectors.Vector;
+
+
+      function is_permuted_by_Another return Boolean
+      --
+      --  Whether another subprogram of the name, in the package, has the parameters of this one, each by its name
+      --  and of its type, in another order: a call which names its arguments is one of either. (TagLib's
+      --  'FLAC::File' has a constructor which takes a file, whether its properties are read, their style and a
+      --  factory of frames, and an older one which takes the factory second.)
+      --
+      is
+         function Name_of (the_Parameter : in ada_Parameter.view) return String
+         is (to_Lower (to_String (the_Parameter.Name)));
+      begin
+         for Other of ada_Package.view (declaration_Package).Subprograms_named (to_String (Self.Name))
+         loop
+            if         Natural (Other.Parameters.Length) = Natural (Self.Parameters.Length)
+              and then (for some Index in 1 .. Natural (Self.Parameters.Length)
+                        => Name_of (Other.Parameters.Element (Index)) /= Name_of (Self.Parameters.Element (Index)))
+              and then (for all Mine of Self.Parameters
+                        => (for some Theirs of Other.Parameters
+                            =>          Name_of (Theirs) = Name_of (Mine)
+                               and then Theirs.my_Type.resolved_Type = Mine.my_Type.resolved_Type))
+            then
+               return True;
+            end if;
+         end loop;
+
+         return False;
+      end is_permuted_by_Another;
+
+      --  The arguments of the call are given by the names of the subprogram's own parameters, which tells it from
+      --  one of its name whose parameters an argument would do for too ('Self', an access parameter). Where that
+      --  cannot tell it from another, they are given by position: the types of the two then differ in some place.
+      --
+      by_Position : constant Boolean := is_permuted_by_Another;
+
+      function Named (Index : in Positive) return String
+      is (if by_Position then ""
+                         else its_own_Names.Element (Index) & " => ");
 
 
       function local_Name (Wanted : in String) return String
@@ -3246,7 +3321,7 @@ is
          declare
             Each     : constant ada_Parameter.view := Self.Parameters.Element (Index);
             the_Name : constant String             := the_Names.Element (Index);
-            Argument : constant String             := its_own_Names.Element (Index) & " => ";
+            Argument : constant String             := Named (Index);
             the_Kind : constant String_Kind        := Kind_of (Each, the_ada_Lang);
          begin
             case the_Kind.Form
@@ -3289,12 +3364,42 @@ is
          end;
       end loop;
 
-      if by_Parameter
+      if         Self.is_Constructor
+        and then ada_Package.view (declaration_Package).models_a_constructed_cpp_Class
+      then
+         declare
+            the_Class   : constant String := Root & to_String (declaration_Package.cpp_class_Type.qualified_Name);
+            the_Shell   : constant String := local_Name ("Shell");
+            the_Part    : constant String := local_Name ("Object");
+            the_Result  : constant String := local_Name ("Result");
+            the_Overlay : constant String := local_Name ("the_Shell");
+         begin
+            append (the_Source,                                                                                 NL
+                                & "      type " & the_Shell & " is limited"                                   & NL
+                                & "         record"                                                           & NL
+                                & "            " & the_Part & " : " & the_Class                               & NL
+                                & "              := " & the_Call (Indent => "                   ") & ";"      & NL
+                                & "         end record;"                                                      & NL
+                                & "   begin"                                                                  & NL
+                                & "      return " & the_Result & " : " & the_Class                            & NL
+                                & "      do"                                                                  & NL
+                                & "         pragma Suppress_Initialization (" & the_Result & ");"             & NL
+                                &                                                                               NL
+                                & "         declare"                                                          & NL
+                                & "            " & the_Overlay & " : " & the_Shell & ";"                      & NL
+                                & "            for " & the_Overlay & "'Address use " & the_Result & "'Address;" & NL
+                                & "         begin"                                                            & NL
+                                & "            null;"                                                         & NL
+                                & "         end;"                                                             & NL
+                                & "      end return;"                                                         & NL);
+         end;
+
+      elsif by_Parameter
       then
          declare
             the_Result : constant String := guarded_String ("the_Result", Value => "", Kind => its_result_Kind);
          begin
-            Arguments.append (its_own_Names.last_Element & " => " & the_Result & "'unchecked_Access");
+            Arguments.append (Named (Natural (its_own_Names.Length)) & the_Result & "'unchecked_Access");
 
             append (the_Source,   "   begin"                                                  & NL
                                 & "      " & the_Call (Indent => "         ") & ";"           & NL
@@ -4237,6 +4342,36 @@ is
             end loop;
          end;
       end guards_of;
+
+
+
+      function forge_Name return String
+      --
+      --  The name of the package, within this one, which holds the forms of the constructors of its class that take a
+      --  string of Ada ('-thicken'): 'Forge', with a prefix where something else of the package has that name (a
+      --  function 'forge', a literal 'Forge'), or where it would hide a package which the spec names by (a module
+      --  'forge').
+      --
+      is
+         Count : Natural := 0;
+      begin
+         loop
+            declare
+               Candidate : constant String := (case Count is
+                                                  when 0      => "Forge",
+                                                  when 1      => "the_Forge",
+                                                  when others => "the_Forge_" & Image (Count));
+            begin
+               if          not is_the_Name_of_another (Candidate)
+                 and then not name_Owners.contains (+to_Lower (Candidate))     -- A variable.
+               then
+                  return Candidate;
+               end if;
+            end;
+
+            Count := Count + 1;
+         end loop;
+      end forge_Name;
 
 
 
@@ -5706,6 +5841,9 @@ is
          hidden_Overrides    : unbounded_String;
          Freers              : name_Maps.Map;     -- The name of each procedure of the package which frees a result, by the function of the wrapper which it imports.
          Formed              : ada_Subprogram.Vector;     -- The subprograms which are given a form that takes and returns a 'String', so far.
+         Forged              : ada_Subprogram.Vector;     -- The constructors which are given one, so far,
+         forge_Spec          : unbounded_String;          -- the declarations of those forms,
+         forge_Body          : unbounded_String;          -- and their bodies: of the package which is within this one ('forge_Name').
 
          function is_Private (the_Subprogram : in ada_Subprogram.view) return Boolean
          --
@@ -5815,6 +5953,39 @@ is
                      is_thickened         : constant Boolean               :=          has_a_String_Form (the_Subprogram, the_ada_Lang)
                                                                               and then its_Result_is_freed
                                                                               and then not is_formed_as_Another;
+
+                     --  A constructor has its form in a package within this one ('has_a_forged_Form'), so the constructor
+                     --  itself is declared and imported as it is without the option. A class which is abstract has none, as
+                     --  no function may return an abstract type, and what such a constructor gives is the parent of an
+                     --  aggregate alone. Nor has a view of a string, which would be a view of the copy that the form makes,
+                     --  and which ends with the form. Nor has the later of two which Ada could not tell apart. Nor has a
+                     --  constructor whose only strings are of its own class, which is the one that copies a string of wide
+                     --  characters of the standard library: its form would be that of the constructor which takes the
+                     --  characters, and would copy them twice.
+                     --
+                     function takes_a_String_of_another_Kind return Boolean
+                     is (for some Each of the_Subprogram.Parameters
+                         =>          Kind_of (Each, the_ada_Lang).Form /= not_a_String
+                            and then (        Kind_of (Each, the_ada_Lang).Class.Item = null
+                                      or else Kind_of (Each, the_ada_Lang).Class.Item /= ada_Type.view (the_Package.cpp_class_Type)));
+
+                     may_be_forged        : constant Boolean               :=          has_a_forged_Form (the_Subprogram, the_ada_Lang)
+                                                                              and then the_Package.cpp_class_Type /= null
+                                                                              and then not the_Package.models_an_interface_Type
+                                                                              and then not the_Package.cpp_class_Type.is_a_standard_string_View
+                                                                              and then takes_a_String_of_another_Kind;
+
+                     is_of_an_abstract_Class : constant Boolean            :=          may_be_forged
+                                                                              and then the_Package.cpp_class_Type.is_Abstract;
+
+                     is_forged_as_Another : constant Boolean               :=          may_be_forged
+                                                                              and then not is_of_an_abstract_Class
+                                                                              and then (for some Each of Forged
+                                                                                        => have_one_String_Form (Each, the_Subprogram, the_ada_Lang));
+
+                     is_forged            : constant Boolean               :=          may_be_forged
+                                                                              and then not is_of_an_abstract_Class
+                                                                              and then not is_forged_as_Another;
 
                      --  The form which takes a 'String' is a further subprogram of the name, so the subprogram itself is
                      --  imported as an overload is: a pragma which named it would name that form too.
@@ -5967,16 +6138,27 @@ is
                            warn (not_Bound,   "The function '" & to_String (the_Subprogram.Name) & "' of '" & to_String (the_Package.qualified_Name)
                                             & "' is given no form which returns a 'String', as the procedure which frees its result is not bound.");
 
-                        elsif      is_formed_as_Another
+                        elsif      (is_formed_as_Another or else is_forged_as_Another)
                           and then not is_Surveying
                         then
                            warn (not_Bound,   "The function '" & to_String (the_Subprogram.Name) & "' of '" & to_String (the_Package.qualified_Name)
                                             & "' is given no form which takes a 'String', as an earlier function of its name has that form.");
+
+                        elsif      is_of_an_abstract_Class
+                          and then not is_Surveying
+                        then
+                           warn (not_Bound,   "The function '" & to_String (the_Subprogram.Name) & "' of '" & to_String (the_Package.qualified_Name)
+                                            & "' is given no form which takes a 'String', as its class is abstract.");
                         end if;
 
-                        if is_thickened
+                        if is_thickened or else is_forged
                         then
-                           Formed.append (the_Subprogram);
+                           if is_forged
+                           then
+                              Forged.append (the_Subprogram);
+                           else
+                              Formed.append (the_Subprogram);
+                           end if;
 
                            --  What the body names for a string of each kind: a string of wide characters of C which is given
                            --  needs no more than 'interfaces.C', and one which is returned is read by 'swig.wide_Strings' and held
@@ -6080,23 +6262,34 @@ is
                               end loop;
                            end;
 
-                           append (spec_Source,   specification_Source (Self                => the_Subprogram,
-                                                                        declaration_package => the_Package.all'Access,
-                                                                        using_name          => the_Subprogram.Name,
-                                                                        namespace_Prefix    => null_unbounded_String,
-                                                                        the_ada_Lang        => the_ada_Lang,
-                                                                        with_Defaults       => True,
-                                                                        Thick               => True)
-                                                & ";");
+                           declare
+                              the_Declaration : constant unbounded_String :=   specification_Source (Self                => the_Subprogram,
+                                                                                                     declaration_package => the_Package.all'Access,
+                                                                                                     using_name          => the_Subprogram.Name,
+                                                                                                     namespace_Prefix    => null_unbounded_String,
+                                                                                                     the_ada_Lang        => the_ada_Lang,
+                                                                                                     with_Defaults       => True,
+                                                                                                     Thick               => True)
+                                                                             & ";";
 
-                           append (body_Source,   String_form_Body (Self                => the_Subprogram,
-                                                                    declaration_Package => the_Package.all'Access,
-                                                                    the_ada_Lang        => the_ada_Lang,
-                                                                    the_Freer           => (if         the_Subprogram.freeing_Symbol /= ""
-                                                                                              and then frees_by_its_Form
-                                                                                            then Freers.Element (the_Subprogram.freeing_Symbol)
-                                                                                            else ""),
-                                                                    guards_of           => guards_of'Access));
+                              the_Body        : constant unbounded_String := String_form_Body (Self                => the_Subprogram,
+                                                                                               declaration_Package => the_Package.all'Access,
+                                                                                               the_ada_Lang        => the_ada_Lang,
+                                                                                               the_Freer           => (if         the_Subprogram.freeing_Symbol /= ""
+                                                                                                                         and then frees_by_its_Form
+                                                                                                                       then Freers.Element (the_Subprogram.freeing_Symbol)
+                                                                                                                       else ""),
+                                                                                               guards_of           => guards_of'Access);
+                           begin
+                              if is_forged
+                              then
+                                 append (forge_Spec, the_Declaration);
+                                 append (forge_Body, the_Body);
+                              else
+                                 append (spec_Source, the_Declaration);
+                                 append (body_Source, the_Body);
+                              end if;
+                           end;
                         end if;
                      end if;
                   end;
@@ -6105,6 +6298,43 @@ is
 
             next (Cursor);
          end loop;
+
+         --  The forms of the constructors, in a package of their own within this one. That of a class which C++
+         --  constructs lays a record over the object which it returns, so that the constructor builds that object
+         --  ('String_form_Body'): GNAT warns that the first value of what is laid over an object may change it, which
+         --  is what is wanted.
+         --
+         if forge_Spec /= ""
+         then
+            declare
+               the_Forge : constant String  := forge_Name;
+               is_Laid   : constant Boolean := the_Package.models_a_constructed_cpp_Class;
+            begin
+               append (spec_Source,                                                                                           NL & NL
+                                    & "   -- The constructors of the class which take a string of C or of C++, each in the" & NL
+                                    & "   -- form which takes a string of Ada."                                             & NL
+                                    & "   --"                                                                               & NL
+                                    & "   package " & the_Forge & " is"
+                                    & forge_Spec                                                                            & NL & NL
+                                    & "   end " & the_Forge & ";");
+
+               append (body_Source,                                                                                           NL & NL
+                                    & "   package body " & the_Forge & " is"                                                & NL
+                                    & (if is_Laid
+                                       then   NL
+                                            & "   pragma Warnings (Off, ""*default initialization of*may modify*"");"       & NL
+                                            & "   pragma Warnings (Off, ""*use pragma Import for*to suppress initialization*"");" & NL
+                                       else "")
+                                    & forge_Body
+                                    & (if is_Laid
+                                       then   NL
+                                            & "   pragma Warnings (On, ""*default initialization of*may modify*"");"        & NL
+                                            & "   pragma Warnings (On, ""*use pragma Import for*to suppress initialization*"");" & NL
+                                       else "")
+                                    &                                                                                         NL
+                                    & "   end " & the_Forge & ";"                                                           & NL);
+            end;
+         end if;
 
          append (spec_Source,         NL & NL & NL & NL);
          append (spec_Source_private, hidden_Overrides);
