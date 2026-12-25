@@ -3144,6 +3144,11 @@ Some things to know:
 
 <ul>
 <li>
+<tt>Examples/ada/thicken</tt> is a small binding which is generated with the option: a header
+with each kind of string, a program which uses the form of each, the project which builds both,
+and the script which generates the binding and removes the bodies of an earlier run
+(<tt>./builder</tt>, run from within that folder).
+<li>
 A body which an earlier run with the option left beside specs that are now generated without
 it does not compile, as its spec allows no body. The module removes no file: remove the
 <tt>.adb</tt> files with the specs before a binding is generated again.
