@@ -2551,6 +2551,7 @@ begin
            Cxx_Options => "-std=c++11");
       run ("private_overrides",             -- Functions which override and are private, of a wrapper which is compiled with access closed: each is called by its address.
            Cxx_Options => "-faccess-control");
+      run ("covariant_places");             -- Functions whose result C++ must adjust to that of the function which they override: each has a place of its own.
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

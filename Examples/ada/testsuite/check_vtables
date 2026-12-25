@@ -363,7 +363,9 @@ if Unnamed:
     print("   (generate with the environment variable 'SWIG4ADA_CLASS_NAMES' set, as the launcher does)")
     sys.exit(1)
 
-Specs = {}     # By the name of the package, in lower case.
+Specs    = {}     # By the name of the package, in lower case.
+Types    = set()  # Each type which a spec declares, by its name with its package, in lower case.
+Subtypes = {}     # Each subtype which a spec declares, likewise, and what it is a subtype of, as it is written.
 
 for Each in os.listdir(Generated):
     if Each.endswith(".ads"):
@@ -372,16 +374,59 @@ for Each in os.listdir(Generated):
         if Class:
             Specs[Class[0].lower()] = Class
 
+        Text   = re.sub(r"--[^\n]*", "", open(os.path.join(Generated, Each), errors="replace").read())
+        Header = re.search(r"\npackage\s+([\w.]+)\s+is", Text)
+
+        if Header:
+            Package = Header.group(1).lower()
+
+            for Match in re.finditer(r"\n\s*type\s+(\w+)\b", Text, re.I):
+                Types.add(Package + "." + Match.group(1).lower())
+
+            #  An instance of the pointers of 'interfaces.C' declares a pointer type of its own.
+            #
+            for Match in re.finditer(r"\n\s*package\s+(\w+)\s+is\s+new\s+interfaces\.c\.pointers\b", Text, re.I):
+                Types.add(Package + "." + Match.group(1).lower() + ".pointer")
+
+            #  A subtype may be of what the package itself declares, which is then named from the package on.
+            #
+            for Match in re.finditer(r"\n\s*subtype\s+(\w+)\s+is\s+([\w.]+)\s*;", Text, re.I):
+                Target = Match.group(2).lower()
+                Subtypes[Package + "." + Match.group(1).lower()] = (Package + "." + Target if Package + "." + Target in Types | set(Subtypes)
+                                                                    else Target)
+
+
+def are_two_types(One, Other):
+    """Whether two types which are named differently are surely two: each is a type which a spec declares, once
+       the subtypes on the way to it are followed ('lamps.flare.pointer' and 'lamps.beam.pointer', each a subtype
+       of the pointer type of its own class, and 'lamps.beamptr.item', of a typedef, which is the second)."""
+    def followed(Name):
+        Seen = set()
+
+        while Name in Subtypes and Name not in Seen:
+            Seen.add(Name)
+            Name = Subtypes[Name]
+
+        return Name
+
+    Mine, Theirs = followed(One), followed(Other)
+
+    return Mine != Theirs and Mine in Types and Theirs in Types
+
 
 def may_be_same(Theirs, Ours):
     """Whether the parameters of two primitives of one name may be of the same types, though they are written
        otherwise. Two types of 'interfaces.C' which are named differently are different types ('int' and
        'chars_ptr'), so a function of them is an overload with a place of its own, and no override. So it is
-       with the result, the last of each (2026-12-20; until then a procedure was taken to override a function)."""
+       with the result, the last of each (2026-12-20; until then a procedure was taken to override a function).
+       And so it is with two types which the specs declare (2026-12-25): a function which returns a pointer to
+       another class than the one of its name which the type inherits is a further primitive, with a place of its
+       own, as C++ gives one to a function whose result it must adjust to that of the function which it overrides."""
     if len(Theirs) != len(Ours) or (Theirs[-1:] == ("procedure",)) != (Ours[-1:] == ("procedure",)):
         return False
 
-    return not any(One != Other and One.startswith("interfaces.c.") and Other.startswith("interfaces.c.")
+    return not any(One != Other and (   (One.startswith("interfaces.c.") and Other.startswith("interfaces.c."))
+                                     or are_two_types(One, Other))
                    for One, Other in zip(Theirs, Ours))
 
 
