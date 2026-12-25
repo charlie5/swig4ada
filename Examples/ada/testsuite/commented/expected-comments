@@ -1,0 +1,258 @@
+#
+#  What './check_commented' requires of the specs of 'example.i', generated with '-doxygen -thicken'.
+#
+#  Each group of lines names a spec, and then lines which that spec must have one after another, each less the blanks
+#  around it, with no line of nothing counted: a comment, and the declaration which it stands ahead of, of which the
+#  last line of the group need be no more than the beginning. The group 'absent' has text which no spec may have:
+#  that of the comments which Doxygen does not read.
+#
+
+absent
+   A plain remark
+
+commented.ads
+   --  The kind of a pet.
+   --
+   --  It says what the pet does.
+   --
+   type Kind is (--  it purrs
+   Cat,
+   --  it barks
+   Dog,
+   Fish);
+
+commented.ads
+   --  Marks, of which two are one value.
+   --
+   type Mark is (--  nothing is marked
+   Unset,
+   --  something is marked
+   Set);
+
+commented.ads
+   --  another name of it
+   --
+   None : aliased constant commented.Mark := Unset;
+
+commented.ads
+   --  A count of things.
+   --
+   subtype Count is interfaces.c.int;
+
+commented.ads
+   --  What is called for each pet.
+   --
+   type Visitor is access
+
+commented.ads
+   --  The largest number of pets.
+   --
+   MAX_PETS : constant  := 16;
+   MIN_PETS : constant  := 1;
+
+commented.ads
+   --  The name of the house.
+   --
+   HOUSE : aliased constant interfaces.c.strings.chars_ptr
+
+commented.ads
+   --  The total so far.
+   --
+   total : aliased interfaces.c.int;
+
+commented.ads
+   --  The oldest which a pet may be.
+   --
+   oldest : constant  := 40;
+
+commented.ads
+   --  The rooms of the house.
+   --
+   rooms : aliased interfaces.c.int;
+
+commented-binding.ads
+   --  Adds two numbers.
+   --
+   --      add (1, 2) = 3
+   --
+   --  @param a the first
+   --  @param b the second
+   --  @return their sum
+   --
+   function  add (a : in interfaces.c.int;
+
+commented-binding.ads
+   --  @param a what is taken from
+   --  @param b what is taken
+   --
+   function  sub (a : in interfaces.c.int;
+
+commented-binding.ads
+   --  Greets by a name.
+   --
+   function  greet (name : in interfaces.c.strings.chars_ptr) return interfaces.c.int;
+   --  Greets by a name.
+   --
+   function  greet (name : in standard.String) return interfaces.c.int;
+
+commented-binding.ads
+   --  Counts the rooms.
+   --
+   function  count_rooms  return interfaces.c.int;
+
+commented-pet.ads
+   --  A pet of the house.
+   --
+   type Item is
+   record
+   --  in years
+   age : aliased interfaces.c.int;
+   weight : aliased interfaces.c.c_float;
+   --  What it is called.
+   name : aliased interfaces.c.strings.chars_ptr;
+   end record;
+
+commented-pet.ads
+   --  Makes it older.
+   --  @param years how many years
+   --  @return the new age
+   --
+   function  grow (Self : in commented.Pet.Item;
+
+commented-shape.ads
+   --  A shape, which is drawn.
+   --
+   type Item is  tagged limited
+   record
+   --  how large it is
+   size : aliased interfaces.c.int;
+   end record;
+
+commented-shape.ads
+   --  How many shapes there are.
+   --
+   count : aliased interfaces.c.int;
+
+commented-shape.ads
+   --  Makes a shape of no size.
+   --
+   function  construct  return commented.Shape.Item'Class;
+
+commented-shape.ads
+   --  Makes a shape of a size.
+   --  @param size how large
+   --
+   function  construct (size : in interfaces.c.int) return commented.Shape.Item'Class;
+
+commented-shape.ads
+   procedure destruct_0 (Self : in out commented.Shape.Item);
+   --  Ends the shape.
+   --
+   procedure destruct (Self : in out commented.Shape.Item);
+   --  The area of the shape.
+   --
+   function  area (Self : access commented.Shape.Item) return interfaces.c.double;
+   --  Moves it along.
+   --
+   procedure move (Self : in out commented.Shape.Item'Class;
+   by : in interfaces.c.int)
+
+commented-shape.ads
+   --  Moves it along and up.
+   --
+   procedure move (Self : in out commented.Shape.Item'Class;
+   along : in interfaces.c.int;
+
+commented-shape.ads
+   --  Makes it none.
+   --
+   procedure clear
+
+commented-circle.ads
+   --  A round shape.
+   --
+   type Item is new commented.Shape.item with
+
+commented-circle.ads
+   --  The area of the circle.
+   --
+   overriding
+   function  area (Self : access commented.Circle.Item) return interfaces.c.double;
+
+commented-circle.ads
+   --  from its middle
+   --
+   procedure set_radius (Self : in out commented.Circle.Item'Class;
+
+commented-circle.ads
+   --  from its middle
+   --
+   function  radius (Self : access commented.Circle.Item'Class) return interfaces.c.double;
+
+commented-veiled.ads
+   --  The layout of this class is not known, so no object of it is Ada's: Ada has a pointer to one.
+   --
+   --  A class whose base is not shown.
+   --
+   type Item (<>) is limited private;
+
+commented-veiled.ads
+   --  how deep it is
+   --
+   function  depth (Object : in commented.Veiled.Pointer) return swig.pointers.int_Pointer;
+   --  Makes one of a depth.
+   --
+   function  new_Item (depth : in interfaces.c.int) return commented.Veiled.Pointer;
+
+#
+#  Of 'odd.h': the comments which stand where the grammar takes one, beside those which stand where it takes none.
+#  A remark is one of the latter, and is in no spec, ahead of no declaration.
+#
+
+absent
+   A remark
+   One which is hidden
+
+commented.ads
+   --  Places, the last of which the tool is not shown.
+   --
+   type Place is (--  at hand
+   Near,
+   --  out of reach
+   Far);
+
+commented.ads
+   --  the second of two
+   --
+   of_them : aliased
+
+commented-opened.ads
+   --  its first member
+   first : aliased interfaces.c.int;
+   left : aliased interfaces.c.int;
+   --  of the right one
+   right : aliased
+
+commented-marked.ads
+   --  the member which is shown
+   shown : aliased
+
+commented-binding.ads
+   --  Takes nothing.
+   --
+   procedure none
+
+# The comments of the parameters follow that of their function, with no line of nothing between the two.
+
+commented-binding.ads
+   --  Scales a number.
+   --  @return the number, scaled
+   --  @param number what is scaled
+   --  @param by by how much
+   --
+   function  scale
+
+commented.ads
+   --  The gates of the yard.
+   --
+   gates : aliased

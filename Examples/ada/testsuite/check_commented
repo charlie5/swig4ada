@@ -1,0 +1,310 @@
+#!/usr/bin/env python3
+#
+#  Checks, for each case of the suite, the comments which its declarations are given from their headers.
+#
+#  With the option '-doxygen' the core's scanner keeps each comment which Doxygen reads ('/** */', '/*! */', '///',
+#  '//!', and those which follow a declaration, '///<'), and the tool writes it ahead of the declaration which it is
+#  of: a type, a component of a record, a literal of an enumeration, a constant, a variable, a subprogram. The cases
+#  are generated without the option, and nothing else would say that a comment ends a line of a spec which goes on,
+#  or stands where no comment may.
+#
+#  So each case is generated with the option, beside a run without it. One which is generated without it must be
+#  with it. The option adds lines of comment to the specs and changes nothing else: the wrapper, and each package
+#  body of a case which has them ('-thicken'), must be byte for byte what it is without the option; the specs must
+#  be the same files, and the tool must say the same; and each spec must be what it is without the option once its comments are taken away, with no
+#  line counted where one ends, as a comment may begin a line of its own or follow an opening bracket: so whatever
+#  the option writes is a comment, and what a spec declares is declared as it was. No comment of the run without
+#  the option may be gone. Each spec which the option changes must compile.
+#
+#  What is written, and ahead of which declaration, is held by a sample of the suite's own ('commented/example.i',
+#  generated with '-thicken' too): its specs must have the lines of 'commented/expected-comments', which says how it
+#  is read, and none of the comments which Doxygen does not read. It has such comments where the core's grammar has
+#  no rule for one too ('commented/odd.h'), for which no header may be refused; and it is held with the option against
+#  itself without it as each case is.
+#
+#  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
+#  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
+#  imports ('Imported' of its 'run' call) is generated beside the case, as the specs of the case name its packages.
+#
+#  Usage:  ./check_commented [<case> ...]        (every case).
+#
+#  Writes what it finds to 'unit-build/commented/report.txt', and exits with a failure status where a case or the
+#  sample fails, or where a run of every case finds no comment at all.
+#
+
+import os, re, shutil, subprocess, sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
+
+from the_cases import the_Cases, the_imported_Modules, Here, Root
+
+Tool   = os.path.join(Root, "ada-build", "swig4ada")
+Build  = os.path.join(Here, "unit-build", "commented")
+Sample = os.path.join(Here, "commented")
+Only   = sys.argv[1:]
+
+its_own_Imports = the_imported_Modules()
+
+
+def environment():
+    Environment = dict(os.environ, LC_ALL="C")
+
+    for Each in ("SWIG4ADA_DEBUG", "SWIG4ADA_IMPORTED_SPECS", "SWIG4ADA_CLASS_NAMES"):
+        Environment.pop(Each, None)
+
+    return Environment
+
+
+def run(Command, Folder):
+    return subprocess.run(Command, cwd=Folder, env=environment(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+
+def last_of(Text, Marking=""):
+    return " | ".join(Line.strip()[:160] for Line in [Each for Each in Text.split("\n") if Each.strip() and Marking in Each][-3:])
+
+
+def parted(Line):
+    """What a line of a spec declares, and its comment: the comment begins at the first two hyphens which stand in
+       no string and are no character."""
+
+    At, Last = 0, len(Line) - 1
+
+    while At < Last:
+        if Line[At] == '"':                                           # A string, in which two quotes are one.
+            At = Line.find('"', At + 1)
+
+            if At < 0:
+                break
+
+        elif Line[At] == "'" and At + 2 <= Last and Line[At + 2] == "'":     # A character, and no attribute.
+            At += 2
+
+        elif Line[At] == "-" and Line[At + 1] == "-":
+            return Line[:At], Line[At:]
+
+        At += 1
+
+    return Line, ""
+
+
+def the_Comments(Text):
+    """The comments of a spec, each less the blanks around it."""
+
+    return [Its.strip() for Declared, Its in (parted(Line) for Line in Text.split("\n")) if Its]
+
+
+def less_its_Comments(Text):
+    """What a spec declares: its text less its comments, with one blank wherever it has blanks or the end of a
+       line, and none after an opening bracket, as a comment may follow one and end its line."""
+
+    return " ".join(" ".join(parted(Line)[0] for Line in Text.split("\n")).split()).replace("( ", "(")
+
+
+def said(Run, Folder):
+    """What a run of the tool said, line by line, with the folder which it wrote into named alike for every run."""
+
+    return Run.stdout.replace(Folder, "<folder>").split("\n")
+
+
+def read(Path):
+    return open(Path, "rb").read()
+
+
+def check(the_Case):
+    """Generates the case with the option and without, and compares the two. Returns the name, how many lines of
+       comment the option adds, to how many specs, and what is wrong: nothing, or what failed; None where the case
+       fails without the option too."""
+
+    Name, Input, is_Cpp, Options = the_Case
+
+    Folder = os.path.join(Build, Name)
+    Plain  = os.path.join(Folder, "plain")
+    shutil.rmtree(Folder, ignore_errors=True)
+    os.makedirs(Plain)
+
+    Language = ["-c++"] if is_Cpp else []
+    Suffix   = ".cxx"   if is_Cpp else ".c"
+    Without  = [Each for Each in Options if Each != "-doxygen"]
+
+    Thin      = run([Tool, "-ada"] + Language               + Without + ["-outdir", Plain,  "-o", os.path.join(Plain,  "the_wrap" + Suffix), Input], Plain)
+    Generated = run([Tool, "-ada"] + Language + ["-doxygen"] + Without + ["-outdir", Folder, "-o", os.path.join(Folder, "the_wrap" + Suffix), Input], Folder)
+
+    if Thin.returncode != 0:
+        shutil.rmtree(Folder, ignore_errors=True)
+        return Name, 0, 0, (None if Generated.returncode != 0 else "it is generated with the option, and not without it")
+
+    if Generated.returncode != 0:
+        open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout)
+
+    Wrong  = []
+    Beside = []     # Where the specs of a module which the case imports are.
+
+    if Name in its_own_Imports:
+        Imports = os.path.join(Folder, "imported")
+        os.makedirs(Imports)
+
+        Its = run([Tool, "-ada"] + Language + ["-doxygen"] + Without
+                  + ["-outdir", Imports, "-o", os.path.join(Imports, "the_wrap" + Suffix), its_own_Imports[Name]], Imports)
+
+        if Its.returncode != 0:
+            Wrong.append("the module which it imports is not generated: " + last_of(Its.stdout))
+
+        Beside = ["-I" + Imports]
+
+    def written(Where):
+        return sorted(Each for Each in os.listdir(Where) if os.path.isfile(os.path.join(Where, Each)) and Each != "generate.log")
+
+    if said(Generated, Folder) != said(Thin, Plain):
+        open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
+        open(os.path.join(Plain,  "generate.log"), "w").write(Thin.stdout)
+        Wrong.append("it says something else than without the option: "
+                     + (sorted(set(said(Generated, Folder)) ^ set(said(Thin, Plain))) + ["the same lines, in another order"])[0][:160])
+
+    if written(Folder) != written(Plain):
+        Wrong.append("it writes other files than without the option: "
+                     + ", ".join(sorted(set(written(Folder)) ^ set(written(Plain)))[:6]))
+
+    Added, Changed = 0, 0
+
+    for Each in written(Plain):
+        if not os.path.exists(os.path.join(Folder, Each)):
+            continue
+
+        if read(os.path.join(Folder, Each)) == read(os.path.join(Plain, Each)):
+            continue
+
+        if not Each.endswith(".ads"):
+            Wrong.append("'" + Each + "' is not what it is without the option")
+            continue
+
+        With   = open(os.path.join(Folder, Each), errors="replace").read()
+        Before = open(os.path.join(Plain,  Each), errors="replace").read()
+
+        if less_its_Comments(With) != less_its_Comments(Before):
+            Wrong.append("the spec '" + Each + "' declares something otherwise than without the option")
+            continue
+
+        Gone = Counter(the_Comments(Before)) - Counter(the_Comments(With))
+
+        if Gone:
+            Wrong.append("the spec '" + Each + "' has lost a comment which it has without the option: " + sorted(Gone)[0][:120])
+
+        Added   += len(the_Comments(With)) - len(the_Comments(Before))
+        Changed += 1
+
+        Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root] + Beside + [Each], Folder)
+
+        if Compiled.returncode != 0:
+            Wrong.append("the spec '" + Each + "' does not compile: " + last_of(Compiled.stdout, "error"))
+
+    if not Wrong:
+        shutil.rmtree(Folder, ignore_errors=True)
+
+    return Name, Added, Changed, "; ".join(Wrong)
+
+
+def check_the_Sample():
+    """Generates the sample, and holds its specs against what is expected of them. Returns how many groups of lines
+       were sought, and what is wrong."""
+
+    Folder = os.path.join(Build, "its-specs")
+    shutil.rmtree(Folder, ignore_errors=True)
+    os.makedirs(Folder)
+
+    Generated = run([Tool, "-ada", "-c++", "-doxygen", "-thicken", "-outdir", Folder, "-o", os.path.join(Folder, "the_wrap.cxx"),
+                     os.path.join(Sample, "example.i")], Folder)
+
+    if Generated.returncode != 0:
+        return 0, ["the sample is not generated: " + last_of(Generated.stdout)]
+
+    Specs = {}
+
+    for Each in os.listdir(Folder):
+        if Each.endswith(".ads"):
+            Specs[Each] = [Line.strip() for Line in open(os.path.join(Folder, Each), errors="replace").read().split("\n") if Line.strip()]
+
+    Groups, Group = [], []
+
+    for Line in open(os.path.join(Sample, "expected-comments")).read().split("\n") + [""]:
+        if Line.startswith("#"):
+            continue
+
+        if Line.strip():
+            Group.append(Line.strip())
+        elif Group:
+            Groups.append(Group)
+            Group = []
+
+    Wrong = []
+
+    for Group in Groups:
+        Where, Sought = Group[0], Group[1:]
+
+        if Where == "absent":
+            for Text in Sought:
+                for Spec in sorted(Specs):
+                    if any(Text in Line for Line in Specs[Spec]):
+                        Wrong.append("the spec '" + Spec + "' of the sample has '" + Text + "', of a comment which Doxygen does not read")
+
+        elif Where not in Specs:
+            Wrong.append("the sample has no spec '" + Where + "'")
+
+        elif not Sought:
+            Wrong.append("nothing is expected of the spec '" + Where + "' of the sample")
+
+        else:
+            Lines = Specs[Where]
+            Found = any(Lines[First : First + len(Sought) - 1] == Sought[:-1] and Lines[First + len(Sought) - 1].startswith(Sought[-1])
+                        for First in range(len(Lines) - len(Sought) + 1))
+
+            if not Found:
+                Wrong.append("the spec '" + Where + "' of the sample has not, one line after another: " + " / ".join(Sought)[:200])
+
+    if len(Groups) < 2:
+        Wrong.append("nothing is expected of the sample")
+
+    if not Wrong:
+        shutil.rmtree(Folder, ignore_errors=True)
+
+    return len(Groups), Wrong
+
+
+os.makedirs(Build, exist_ok=True)
+
+its_Sample = ("the-sample", os.path.join(Sample, "example.i"), True, ["-thicken"])
+
+with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
+    Results = list(Pool.map(check, the_Cases(Only) + [its_Sample]))
+
+Sought, Amiss = check_the_Sample()
+
+Passed_over = [Name for Name, Added, Changed, Wrong in Results if Wrong is None]
+Failures    = [(Name, Wrong) for Name, Added, Changed, Wrong in Results if Wrong] + [("the sample", Each) for Each in Amiss]
+All_Added   = sum(Added   for Name, Added, Changed, Wrong in Results)
+All_Changed = sum(Changed for Name, Added, Changed, Wrong in Results)
+With_one    = sum(1 for Name, Added, Changed, Wrong in Results if Added)
+
+if not Only and All_Added == 0:
+    Failures.append(("every case", "no case has a comment, so nothing is checked"))
+
+with open(os.path.join(Build, "report.txt"), "w") as Report:
+    for Name, Wrong in Failures:
+        Report.write(Name + ": " + Wrong + "\n")
+
+    for Name in Passed_over:
+        Report.write(Name + ": passed over, as its run fails without the option too\n")
+
+    for Name, Added, Changed, Wrong in Results:
+        if Added:
+            Report.write(Name + ": %d lines of comment, in %d specs\n" % (Added, Changed))
+
+print("Cases generated with '-doxygen': %d (%d passed over).   Lines of comment which it adds: %d, to %d specs of %d cases.   Groups of lines which the sample must have: %d.   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Added, All_Changed, With_one, Sought, len(Failures)))
+
+for Name, Wrong in Failures[:20]:
+    print("   " + Name + ": " + Wrong)
+
+sys.exit(1 if Failures else 0)

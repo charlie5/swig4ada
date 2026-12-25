@@ -3092,6 +3092,7 @@ begin
       run_Unit ("expressions");     -- The value of a C expression, against the value which a C compiler gives.
       run_Unit ("mangling");        -- The symbol of a C++ entity, against the symbol which a C++ compiler gives.
       run_Unit ("dependence");      -- Which package needs which, and the order in which a context is written.
+      run_Unit ("comments");        -- The comment of a header, made the lines of a comment of Ada.
 
       check_the_layout_Assertions;
       check_that_Arguments_can_differ;
@@ -3135,6 +3136,17 @@ begin
       --  that its spec sees through a limited view.)
       --
       run_Step ("that the body of each package with a form which takes a 'String' compiles", "./check_thickened");
+
+      --  With '-doxygen' each declaration is given the comment which its header has for it, where that is one which
+      --  Doxygen reads. The cases are generated without the option, and a comment which ends a line of a spec that
+      --  goes on, or which stands where none may, is found only by compiling the spec. './check_commented' generates
+      --  each case with the option and without, and holds the one against the other: the wrapper must be the same,
+      --  and each spec the same but for its comments, as the option adds those and changes nothing else; each spec
+      --  which it changes must compile. A sample of its own ('commented/example.i') holds what is written, and ahead
+      --  of which declaration. (When it was first run, 2026-12-26, it found one: the core refused a header of Assimp
+      --  for a comment which stands where its grammar takes none, ahead of the brace which closes an enumeration.)
+      --
+      run_Step ("that a comment of a header adds nothing to a spec but its lines", "./check_commented");
 
       --  The preprocessor of the core works a conditional out with an evaluator of its own, which is upstream's with
       --  local changes. './check_conditionals' holds it against the compiler's, over conditionals which a script makes
