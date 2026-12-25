@@ -13986,6 +13986,8 @@ is
       the_ada_subProgram.returns_a_Reference           := the_c_Function.returns_a_Reference;
       the_ada_subProgram.gives_its_Result_by_Parameter := the_c_Function.gives_its_Result_by_Parameter;
 
+      the_ada_subProgram.sets_a_Member := the_c_Function.sets_its_Member;
+
       return the_ada_subProgram;
 
    exception
@@ -14199,6 +14201,32 @@ is
 
 
 
+   function is_to_a_Variable (the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether a type is a pointer or a reference to an object which is no constant ('std::string &', 'std::string *'),
+   --  through its typedefs: a function which takes it may change the object of its caller. An array is none, nor is an
+   --  rvalue reference, nor a pointer to a function. The core is asked, of a copy.
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      Resolved : constant SwigType_Pointer := (if the_Type = null then null
+                                                                  else SwigType_typedef_resolve_all (the_Type));
+      Pointee  :          SwigType_Pointer;
+   begin
+      if    Resolved = null                      then   return False;
+      elsif SwigType_isreference (Resolved) /= 0 then   Pointee := SwigType_del_reference (Resolved);
+      elsif SwigType_ispointer   (Resolved) /= 0 then   Pointee := SwigType_del_pointer   (Resolved);
+      else                                              return False;
+      end if;
+
+      return          SwigType_isconst    (Pointee) = 0
+             and then SwigType_isfunction (Pointee) = 0;
+   end is_to_a_Variable;
+
+
+
    function is_of_a_standard_Array (Self : access Item;   the_Type : in SwigType_Pointer) return Boolean
    --
    --  Whether a parameter of the type is a 'std::array', which a function takes by value, by a pointer or by a
@@ -14289,6 +14317,7 @@ is
                      --  Asked of the type as it is declared, ahead of its qualifiers being taken off.
                      --
                      refers_to_a_Constant : constant Boolean := is_a_Reference_to_a_Constant (param_swigType);
+                     refers_to_a_Variable : constant Boolean := is_to_a_Variable             (param_swigType);
                      of_a_standard_Array  : constant Boolean :=          Self.in_cpp_Mode
                                                                 and then is_of_a_standard_Array (Self, param_swigType);
                   begin
@@ -14378,6 +14407,8 @@ is
 
                            new_Parameter.is_a_constant_Reference :=          refers_to_a_Constant
                                                                     and then Attribute (the_Parameter, "tmap:in:byvalue") = "";
+                           new_Parameter.may_change_its_Object   :=          refers_to_a_Variable
+                                                                    and then Attribute (the_Parameter, "tmap:in:byvalue") = "";
                            new_Parameter.is_of_a_standard_Array  := of_a_standard_Array;
 
                            --  The default argument of a function which has one form alone, of all its arguments (as in C,
@@ -14437,6 +14468,7 @@ is
             the_ada_Parameter.default_is_Literal := the_c_Parameter.default_is_Literal;
 
             the_ada_Parameter.is_a_constant_Reference := the_c_Parameter.is_a_constant_Reference;
+            the_ada_Parameter.may_change_its_Object   := the_c_Parameter.may_change_its_Object;
             the_ada_Parameter.is_of_a_standard_Array  := the_c_Parameter.is_of_a_standard_Array;
             the_ada_Parameters.append (the_ada_Parameter);
          exception

@@ -29,6 +29,7 @@ is
          return_Type        : ada_Type.view;
 
          is_Constructor     : Boolean := False;
+         makes_an_Object    : Boolean := False;      -- It is 'new_Item' of a class which C++ alone makes: it has C++ construct an object by a constructor of the class, and returns the pointer to it.
          is_Destructor      : Boolean := False;
          is_Virtual         : Boolean := False;
          is_Abstract        : Boolean := False;
@@ -46,6 +47,7 @@ is
          is_in_Wrapper      : Boolean := False;     -- The link symbol is that of a function which the module adds to the wrapper file.
          reaches_a_Member   : Boolean := False;     -- It gives a pointer to a member of a class whose layout is not known (see 'reach_the_Members').
          reached_Member     : ada_Variable.view;    -- That member, where the function returns a pointer to the member itself, or to the first of its elements: not where it gives a value, or what a reference refers to. And the member which the core's function reads so (see the transformer).
+         sets_a_Member      : Boolean := False;     -- It is the function by which the core sets a member variable, which keeps a pointer that it is given (see 'c_Function').
          set_Member         : ada_Variable.view;    -- The member which the core's function sets, where the one which reads it returns such a pointer: a member that a class adds to its base (see the transformer).
 
          director_Symbol      : unbounded_String;   -- That which the director of the class imports for this one (see 'c_Function').

@@ -1941,11 +1941,16 @@ is
    --  What a parameter is to the form of its subprogram which '-thicken' adds: a string of C, of 'char' or of one of
    --  the three wide characters; a string of C++ which is taken by value, and so is an object of the caller; one which
    --  is taken by a reference to a constant, and so is a pointer to such an object; or no string, which the form takes
-   --  as the subprogram itself does. A pointer to a string of C++, and a reference to one which is no constant, is no
-   --  string to the form: the function may change the string, or keep its address. A string of C++ is 'std::string',
-   --  or one of the three of wide characters or the view of a string, which then has its class.
+   --  as the subprogram itself does. A string of C++ is 'std::string', or one of the three of wide characters or the
+   --  view of a string, which then has its class.
    --
-   type string_Form is (not_a_String,  a_C_String,  a_Cpp_String,  a_Cpp_String_by_Reference);
+   --  A string of C++ which is taken by a pointer, or by a reference to one which is no constant, may be changed in its
+   --  place by the function: the form takes an unbounded string of Ada of mode 'in out', gives the function a string
+   --  of C++ of its characters, and gives the caller what the function leaves of that ('a_Cpp_String_in_Place', since
+   --  2026-12-26; until then such a parameter was no string to the form). A view is none, as a function which changes
+   --  one changes which characters it shows, and not the characters.
+   --
+   type string_Form is (not_a_String,  a_C_String,  a_Cpp_String,  a_Cpp_String_by_Reference,  a_Cpp_String_in_Place);
 
    type String_Kind is
       record
@@ -2240,17 +2245,49 @@ is
 
 
 
+   function Unbounded_of (Characters : in character_Kind) return String
+   --
+   --  The package of the unbounded strings of Ada which hold a kind of characters.
+   --
+   is (case Characters
+       is
+          when wide_Characters
+             | Characters_of_UTF_16 => "ada.Strings.wide_Unbounded",
+          when Characters_of_UTF_32 => "ada.Strings.wide_wide_Unbounded",
+          when plain_Characters     => "ada.Strings.Unbounded");
+
+
+
+   function Width_of (Characters : in character_Kind) return String
+   --
+   --  What the names of that package have, which those of 'ada.Strings.Unbounded' have not ('to_wide_String',
+   --  'unbounded_wide_String').
+   --
+   is (case Characters
+       is
+          when wide_Characters
+             | Characters_of_UTF_16 => "wide_",
+          when Characters_of_UTF_32 => "wide_wide_",
+          when plain_Characters     => "");
+
+
+
    function Ada_String_of (Kind : in String_Kind) return String
    --
    --  The type of Ada which a string of a kind has in a form: its equivalent, as 'interfaces.C' has it. A string of
    --  'wchar_t' and one of 'char16_t' are each a 'Wide_String', and one of 'char32_t' is a 'Wide_Wide_String'.
    --
-   is (case Kind.Characters
-       is
-          when wide_Characters
-             | Characters_of_UTF_16 => "standard.Wide_String",
-          when Characters_of_UTF_32 => "standard.Wide_Wide_String",
-          when plain_Characters     => the_String);
+   --  A string which the function may change in its place is the unbounded string of those characters, which is
+   --  named from 'Standard' too: a package of the binding may be named 'ada', as a namespace of C++ is.
+   --
+   is (if Kind.Form = a_Cpp_String_in_Place
+       then "standard." & Unbounded_of (Kind.Characters) & ".unbounded_" & Width_of (Kind.Characters) & "String"
+       else (case Kind.Characters
+             is
+                when wide_Characters
+                   | Characters_of_UTF_16 => "standard.Wide_String",
+                when Characters_of_UTF_32 => "standard.Wide_Wide_String",
+                when plain_Characters     => the_String));
 
 
 
@@ -2637,7 +2674,11 @@ is
 
 
 
-   function Kind_of (the_Parameter : in ada_Parameter.view;   the_ada_Lang : access ada_Language.item) return String_Kind
+   function Kind_of (the_Parameter  : in     ada_Parameter .view;
+                     the_Subprogram : access ada_Subprogram.item'Class;
+                     the_ada_Lang   : access ada_Language  .item) return String_Kind
+   --
+   --  What a parameter of a subprogram is to the form of that subprogram which '-thicken' adds.
    --
    --  The object of a member function of a string of wide characters, or of a view, is no string to the form of that
    --  function: it is the object which the function is called of ('c_str (Self : in Item)', whose form returns its
@@ -2673,8 +2714,39 @@ is
          end if;
       end;
 
-      return (if the_Parameter.is_a_constant_Reference then pointed_String_of (the_Parameter.my_Type, the_ada_Lang)
-                                                       else no_String);
+      if the_Parameter.is_a_constant_Reference
+      then
+         return pointed_String_of (the_Parameter.my_Type, the_ada_Lang);
+      end if;
+
+      --  A string of C++ which the function may change in its place: the model says that the parameter is a pointer or
+      --  a reference to what is no constant. A constructor which takes one keeps its address more often than it
+      --  changes the string, and so does 'new_Item', which stands in its place for a class that C++ alone makes; and
+      --  the function by which the core sets a member that is a pointer keeps the pointer which it is given: the form
+      --  of each would leave C++ with the address of an object of the body, which is gone when the form returns, so
+      --  none has such a form. Nor is the object of a member function of a string of wide characters a string to the
+      --  form of that function, where it is taken by a pointer.
+      --
+      if             the_Parameter.may_change_its_Object
+        and then not the_Subprogram.is_Constructor
+        and then not the_Subprogram.makes_an_Object
+        and then not the_Subprogram.sets_a_Member
+      then
+         return Kind : String_Kind := pointed_String_of (the_Parameter.my_Type, the_ada_Lang)
+         do
+            if        Kind.Form = not_a_String
+              or else Kind.Class.is_a_View
+              or else (         Kind.Class.Item /= null
+                       and then the_Parameter.Name = "Self")
+            then
+               Kind := no_String;
+            else
+               Kind.Form := a_Cpp_String_in_Place;
+            end if;
+         end return;
+      end if;
+
+      return no_String;
    end Kind_of;
 
 
@@ -2882,7 +2954,8 @@ is
                                   the_ada_Lang        : access ada_Language.item;
                                   with_Defaults       : in     Boolean := False;
                                   of_the_Director     : in     Boolean := False;
-                                  Thick               : in     Boolean := False) return unbounded_String
+                                  Thick               : in     Boolean := False;
+                                  Result_alone        : in     Boolean := False) return unbounded_String
    --
    --  'with_Defaults' gives the parameters of mode 'in' their default arguments ('ada_Parameter.Default'): the declaration
    --  of a subprogram which is called by its name, and the renaming which completes it, which must be fully conformant
@@ -2901,12 +2974,17 @@ is
    --  the subprogram is a procedure which gives a string of C++ in an object of its caller, the form is a function, and
    --  has no parameter for that object ('returns_a_String_by_Parameter'). The form of a constructor, which is declared
    --  in a package within that of its class ('has_a_forged_Form'), returns the type itself and never the class-wide
-   --  one, as it gives an object of the type its first value.
+   --  one, as it gives an object of the type its first value. A string of C++ which the function may change in its
+   --  place is an unbounded string of mode 'in out', of a function too (which Ada 2012 allows).
+   --
+   --  'Result_alone' gives no more than the type which the subprogram returns, as the declaration names it, or
+   --  nothing for a procedure: a body which holds the result declares an object of it.
    --
    is
       use ada_Parameter.Vectors;
 
       the_Source     :          unbounded_String;
+      result_First   :          Natural := 0;     -- Where the type of the result begins, in what is written.
 
       returns_by_Parameter : constant Boolean := Thick and then returns_a_String_by_Parameter (Self, the_ada_Lang);
       is_a_Function        : constant Boolean := Self.is_Function or else returns_by_Parameter;
@@ -2970,7 +3048,8 @@ is
                   the_Parameter          : constant        ada_Parameter.view     := Element (Cursor);
                   parameter_type_Package : constant access ada_Package.item'Class := the_Parameter.my_Type.resolved_Type.declaration_Package;
                   the_Mode               :                 unbounded_String;
-                  is_a_thick_String      : constant        Boolean                := Thick and then Kind_of (the_Parameter, the_ada_Lang).Form /= not_a_String;
+                  thick_Kind             : constant        String_Kind            := (if Thick then Kind_of (the_Parameter, Self, the_ada_Lang) else no_String);
+                  is_a_thick_String      : constant        Boolean                := thick_Kind.Form /= not_a_String;
 
                   using_access_Mode      : constant        Boolean
                     :=          the_Parameter.my_Type.resolved_Type.all in ada_type.elementary.an_Access.to_Subprogram.item'Class
@@ -3023,8 +3102,8 @@ is
                   is_the_self_Parameter := False;
 
                   if is_a_thick_String
-                  then
-                     append (the_Mode, "in");
+                  then   -- A string which the function may change in its place is given back to the caller.
+                     append (the_Mode,  (if thick_Kind.Form = a_Cpp_String_in_Place then "in out" else "in"));
 
                   elsif      the_Parameter          = Element (First (all_Parameters))     -- Is 1st parameter
                     and then the_Parameter.Name     = "Self"                               -- Is a class 'Self' parameter
@@ -3109,7 +3188,7 @@ is
 
                   if is_a_thick_String
                   then
-                     append (the_Source,  Ada_String_of (Kind_of (the_Parameter, the_ada_Lang)));
+                     append (the_Source,  Ada_String_of (thick_Kind));
 
                   elsif is_an_Address
                   then
@@ -3225,7 +3304,9 @@ is
       if         Thick
         and then returns_a_thick_String (Self, the_ada_Lang)
       then
-         append (the_Source,  " return " & Ada_String_of (result_Kind (Self, the_ada_Lang)));
+         append (the_Source,  " return ");
+         result_First := Length (the_Source) + 1;
+         append (the_Source,  Ada_String_of (result_Kind (Self, the_ada_Lang)));
 
       elsif Self.is_Function
       then
@@ -3258,6 +3339,7 @@ is
 
          begin
             append (the_Source, " return ");
+            result_First := Length (the_Source) + 1;
 
             if         using_access_Mode
               and then not returns_virtual_Class
@@ -3341,6 +3423,12 @@ is
          end;
       end if;
 
+      if Result_alone
+      then
+         return (if result_First = 0 then null_unbounded_String
+                                     else unbounded_Slice (the_Source, result_First, Length (the_Source)));
+      end if;
+
       if         Self.is_Abstract
         and then not Thick
       then
@@ -3382,7 +3470,7 @@ is
              and then not Self.is_to_pointer_Conversion
              and then Self.access_Mode /= ada_Subprogram.private_Access
              and then (        returns_a_thick_String (Self, the_ada_Lang)
-                       or else (for some Each of Self.Parameters => Kind_of (Each, the_ada_Lang).Form /= not_a_String));
+                       or else (for some Each of Self.Parameters => Kind_of (Each, Self, the_ada_Lang).Form /= not_a_String));
    end has_a_String_Form;
 
 
@@ -3401,7 +3489,7 @@ is
              and then Self.is_Constructor
              and then not Self.is_Hidden
              and then Self.access_Mode /= ada_Subprogram.private_Access
-             and then (for some Each of Self.Parameters => Kind_of (Each, the_ada_Lang).Form /= not_a_String);
+             and then (for some Each of Self.Parameters => Kind_of (Each, Self, the_ada_Lang).Form /= not_a_String);
    end has_a_forged_Form;
 
 
@@ -3414,7 +3502,9 @@ is
    --  of one type, and with a result which is so too ('greet (const char *)' beside 'greet (const std::string &)', each
    --  of which takes a 'String', and 'find (const wchar_t *)' beside 'find (const char16_t *)' or 'find (const
    --  std::wstring &)', each of which takes a 'Wide_String'). The modes are not asked, so two which Ada could tell
-   --  apart by an access parameter are taken for one.
+   --  apart by an access parameter are taken for one. A string which a function may change in its place is an
+   --  unbounded string, which is another type: 'trim (std::string &)' and 'trim (const std::string &)' each have
+   --  their form, and 'trim (std::string &)' and 'trim (std::string *)' have one between them.
    --
    is
       function Count_of (the_Subprogram : access ada_Subprogram.item'Class) return Natural
@@ -3436,8 +3526,8 @@ is
          declare
             its_One    : constant ada_Parameter.view := One  .Parameters.Element (Each);
             its_Other  : constant ada_Parameter.view := Other.Parameters.Element (Each);
-            one_Kind   : constant String_Kind        := Kind_of (its_One,   the_ada_Lang);
-            other_Kind : constant String_Kind        := Kind_of (its_Other, the_ada_Lang);
+            one_Kind   : constant String_Kind        := Kind_of (its_One,   One,   the_ada_Lang);
+            other_Kind : constant String_Kind        := Kind_of (its_Other, Other, the_ada_Lang);
          begin
             if        (one_Kind.Form = not_a_String) /= (other_Kind.Form = not_a_String)
               or else (         one_Kind.Form /= not_a_String
@@ -3509,6 +3599,16 @@ is
    --  characters as it counts, read by 'to_Ada' of the support package 'swig.string_Views'. So is the text which the
    --  form of the function of a view that returns the pointer to its characters gives ('read_View_of').
    --
+   --  A string of C++ which the function may change in its place ('std::string &', 'std::string *') is such an object
+   --  too, made of the characters which the caller's unbounded string holds: the function is given its address, and
+   --  once it has returned the unbounded string is given what the object then holds ('given_Back'). Where the function
+   --  raises (a C++ exception which passes through, with '-cpp-exceptions'), or where the text which it leaves cannot be
+   --  held (a 'wchar_t' beyond 16 bits), the unbounded string is as it was, or holds what an earlier one of several
+   --  was given. A procedure gives them back after its call. A function must hold what it returns meanwhile, and its
+   --  result may be a string whose reading has a handler of its own, so what follows the strings of the parameters is
+   --  a function within the body ('Called'), and the body returns what that returns, in a return statement which
+   --  gives the strings back: the result is then built once, where the caller has it.
+   --
    --  The form of a constructor of a class which C++ constructs returns an object which is built where its caller
    --  has it, by the constructor itself: a function of Ada which returned what the constructor gives, by a return of
    --  either kind, has the object built elsewhere and moved with GNAT 13 to 15 (C++ then has an object at a place
@@ -3547,9 +3647,12 @@ is
       returns_a_String : constant Boolean               :=          its_result_Kind.Form       = a_C_String
                                                            and then its_result_Kind.Characters = plain_Characters;
       Count            : constant Natural               := Natural (Self.Parameters.Length) - (if by_Parameter then 1 else 0);     -- Of the parameters which the form has.
+      is_a_Function    : constant Boolean               := Self.is_Function or else by_Parameter;                              -- As the form is.
       Taken            :          String_Vectors.Vector := the_Names;     -- The names which the body may not declare again.
       the_Source       :          unbounded_String;
       Arguments        :          String_Vectors.Vector;
+      given_Back       :          String_Vectors.Vector;                  -- The statements which give the caller each string that the function may have changed.
+      Called_from      :          Natural;                                -- Where what follows the strings of the parameters begins, in the source.
 
 
       function is_permuted_by_Another return Boolean
@@ -3735,6 +3838,27 @@ is
          return the_Object;
       end made_View;
 
+
+      function Indented (the_Lines : in String) return String
+      --
+      --  The lines of a part of the body, each a level deeper.
+      --
+      is
+         Source     : unbounded_String;
+         line_First : Positive := the_Lines'First;
+      begin
+         for Each in the_Lines'Range
+         loop
+            if the_Lines (Each) = NL (NL'First)     -- Each line of the body ends in one character.
+            then
+               append (Source,  (if Each > line_First then "   " else "") & the_Lines (line_First .. Each));
+               line_First := Each + 1;
+            end if;
+         end loop;
+
+         return to_String (Source);
+      end Indented;
+
    begin
       append (the_Source,  NL & specification_Source (Self                => Self,
                                                       declaration_Package => declaration_Package,
@@ -3751,7 +3875,7 @@ is
             Each     : constant ada_Parameter.view := Self.Parameters.Element (Index);
             the_Name : constant String             := the_Names.Element (Index);
             Argument : constant String             := Named (Index);
-            the_Kind : constant String_Kind        := Kind_of (Each, the_ada_Lang);
+            the_Kind : constant String_Kind        := Kind_of (Each, Self, the_ada_Lang);
          begin
             case the_Kind.Form
             is
@@ -3780,6 +3904,19 @@ is
                                                 else guarded_String ("the_" & the_Name, Value => the_Name, Kind => the_Kind))
                                              & "'unchecked_Access");
 
+               when a_Cpp_String_in_Place =>
+                  declare
+                     its_Package : constant String := Root & Unbounded_of (the_Kind.Characters) & ".";
+                     its_Width   : constant String := Width_of (the_Kind.Characters);
+                     the_Object  : constant String := guarded_String ("the_" & the_Name,
+                                                                      Value => its_Package & "to_" & its_Width & "String (" & the_Name & ")",
+                                                                      Kind  => the_Kind);
+                  begin
+                     Arguments .append (Argument & the_Object & "'unchecked_Access");
+                     given_Back.append (  the_Name & " := " & its_Package & "to_unbounded_" & its_Width & "String ("
+                                        & Text_of (the_Object, the_Kind) & ");");
+                  end;
+
                when not_a_String =>
                   --  The object of a tagged type is an access parameter of a function, and of mode 'in out' in a
                   --  procedure: the form which is a function of a procedure gives it what its own points to.
@@ -3792,6 +3929,8 @@ is
             end case;
          end;
       end loop;
+
+      Called_from := Length (the_Source) + 1;
 
       if         Self.is_Constructor
         and then ada_Package.view (declaration_Package).models_a_constructed_cpp_Class
@@ -4098,6 +4237,53 @@ is
       else
          append (the_Source,   "   begin"                                    & NL
                              & "      " & the_Call (Indent => "         ") & ";" & NL);
+      end if;
+
+      --  Each string which the function may have changed is given back to the caller.
+      --
+      if given_Back.is_Empty
+      then
+         null;
+
+      elsif not is_a_Function
+      then
+         append (the_Source,  NL);
+
+         for Each of given_Back
+         loop
+            append (the_Source,  "      " & Each & NL);
+         end loop;
+      else
+         declare
+            the_Type   : constant String := to_String (specification_Source (Self                => Self,
+                                                                             declaration_Package => declaration_Package,
+                                                                             using_Name          => Self.Name,
+                                                                             namespace_Prefix    => null_unbounded_String,
+                                                                             the_ada_Lang        => the_ada_Lang,
+                                                                             Thick               => True,
+                                                                             Result_alone        => True));
+            the_Called : constant String := local_Name ("Called");
+            the_Result : constant String := local_Name ("Result");
+            its_Lines  : constant String := Slice (the_Source, Called_from, Length (the_Source));
+         begin
+            delete (the_Source,  Called_from,  Length (the_Source));
+
+            append (the_Source,                                                                                         NL
+                                & "      function " & the_Called & " return " & the_Type                              & NL
+                                & "      is"                                                                          & NL
+                                & Indented (its_Lines)
+                                & "      end " & the_Called & ";"                                                     & NL
+                                &                                                                                       NL
+                                & "   begin"                                                                          & NL
+                                & "      return " & the_Result & " : constant " & the_Type & " := " & the_Called      & NL
+                                & "      do"                                                                          & NL);
+            for Each of given_Back
+            loop
+               append (the_Source,  "         " & Each & NL);
+            end loop;
+
+            append (the_Source,  "      end return;" & NL);
+         end;
       end if;
 
       append (the_Source,  "   end " & Self.Name & ";" & NL);
@@ -4557,6 +4743,8 @@ is
       spec_Source_final   :          unbounded_String;     -- Placed at the end of the private part, after the import pragmas.
       body_Source         :          unbounded_String;     -- The bodies of the forms which take and return a 'String' ('-thicken'), for the body of the package.
       body_Withs          :          String_Vectors.Vector; -- The packages which the spec sees through a limited view, and those bodies need the whole of.
+      spec_Withs          :          String_Vectors.Vector; -- The packages of unbounded strings which the forms of the spec name ('-thicken').
+      context_End         :          Natural := 0;          -- Where the context of the spec ends, in its source.
       body_needs_C_Strings    :      Boolean := False;      -- Those bodies name 'interfaces.c.Strings',
       body_needs_std_Strings  :      Boolean := False;      -- 'swig.std_Strings',
       body_needs_wide_Strings :      Boolean := False;      -- 'swig.wide_Strings',
@@ -5681,6 +5869,8 @@ is
          return;
       end if;
 
+      context_End := Length (spec_Source);
+
 
       -- Emit package specification.
       --
@@ -6651,9 +6841,9 @@ is
                      --
                      function takes_a_String_of_another_Kind return Boolean
                      is (for some Each of the_Subprogram.Parameters
-                         =>          Kind_of (Each, the_ada_Lang).Form /= not_a_String
-                            and then (        Kind_of (Each, the_ada_Lang).Class.Item = null
-                                      or else Kind_of (Each, the_ada_Lang).Class.Item /= ada_Type.view (the_Package.cpp_class_Type)));
+                         =>          Kind_of (Each, the_Subprogram, the_ada_Lang).Form /= not_a_String
+                            and then (        Kind_of (Each, the_Subprogram, the_ada_Lang).Class.Item = null
+                                      or else Kind_of (Each, the_Subprogram, the_ada_Lang).Class.Item /= ada_Type.view (the_Package.cpp_class_Type)));
 
                      may_be_forged        : constant Boolean               :=          has_a_forged_Form (the_Subprogram, the_ada_Lang)
                                                                               and then the_Package.cpp_class_Type /= null
@@ -6882,7 +7072,17 @@ is
                                        end if;
 
                                     when a_Cpp_String
-                                       | a_Cpp_String_by_Reference =>
+                                       | a_Cpp_String_by_Reference
+                                       | a_Cpp_String_in_Place =>
+                                       --  The unbounded string of a string which the function may change is named
+                                       --  by the spec, which is the one to name its package.
+                                       --
+                                       if          Kind.Form = a_Cpp_String_in_Place
+                                         and then not spec_Withs.contains (Unbounded_of (Kind.Characters))
+                                       then
+                                          spec_Withs.append (Unbounded_of (Kind.Characters));
+                                       end if;
+
                                        if Kind.Class.is_a_View
                                        then
                                           if is_the_Result
@@ -6939,7 +7139,7 @@ is
 
                               for Each of the_Subprogram.Parameters
                               loop
-                                 note_what_it_needs (Kind_of (Each, the_ada_Lang), is_the_Result => False);
+                                 note_what_it_needs (Kind_of (Each, the_Subprogram, the_ada_Lang), is_the_Result => False);
                               end loop;
                            end;
 
@@ -7599,6 +7799,25 @@ is
       end if;
 
       append (spec_Source,  NL & NL & "end " & the_Package.qualified_Name & ";");
+
+      --  The packages of the unbounded strings which a form of the spec takes ('-thicken'), which are known once the
+      --  subprograms are written, end its context. They are of the library of Ada, and no part of what the rings of
+      --  packages are cut by ('Context_alone').
+      --
+      declare
+         package Sorting is new String_Vectors.generic_Sorting;
+
+         the_Withs : unbounded_String;
+      begin
+         Sorting.sort (spec_Withs);
+
+         for Each of spec_Withs
+         loop
+            append (the_Withs,  "with " & Each & ";" & NL);
+         end loop;
+
+         insert (spec_Source,  Before => context_End + 1,  New_Item => to_String (the_Withs));
+      end;
 
       write_Spec (for_Package => the_Package.qualified_Name,
                   Source      => spec_Source);
@@ -8403,11 +8622,12 @@ is
                      the_Class     : constant String              := to_String (Each.construction_Class);
                      the_Allocator : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (+"new_Item", the_Pointer);
                   begin
-                     the_Allocator.c_Name        := +"new_Item";
-                     the_Allocator.Parameters    := Each.Parameters;
-                     the_Allocator.link_Symbol   := +the_Symbol;
-                     the_Allocator.is_in_Wrapper := True;
-                     the_Allocator.access_Mode   := Each.access_Mode;
+                     the_Allocator.c_Name          := +"new_Item";
+                     the_Allocator.makes_an_Object := True;
+                     the_Allocator.Parameters      := Each.Parameters;
+                     the_Allocator.link_Symbol     := +the_Symbol;
+                     the_Allocator.is_in_Wrapper   := True;
+                     the_Allocator.access_Mode     := Each.access_Mode;
 
                      the_Package.add (the_Allocator);
                      Made := Made + 1;
@@ -8476,9 +8696,10 @@ is
                the_Freer     : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (+"delete",
                                                                                                   Self.fetch_ada_Type (+"swig.void"));
             begin
-               the_Allocator.c_Name        := +"new_Item";
-               the_Allocator.link_Symbol   := +("ada_allocate_" & the_Stem);
-               the_Allocator.is_in_Wrapper := True;
+               the_Allocator.c_Name          := +"new_Item";
+               the_Allocator.makes_an_Object := True;
+               the_Allocator.link_Symbol     := +("ada_allocate_" & the_Stem);
+               the_Allocator.is_in_Wrapper   := True;
 
                the_Freer.c_Name            := +"delete";
                the_Freer.link_Symbol       := +("ada_free_" & the_Stem);

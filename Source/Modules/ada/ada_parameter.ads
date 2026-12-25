@@ -23,6 +23,7 @@ is
          is_Pointer       : Boolean         := False;
 
          is_a_constant_Reference : Boolean := False;     -- It is a reference to a constant (see 'c_Parameter').
+         may_change_its_Object   : Boolean := False;     -- It is a pointer or a reference to an object which is no constant, and which the function may change (see 'c_Parameter').
          is_of_a_standard_Array  : Boolean := False;     -- It is a 'std::array', given by a pointer to the first of its elements (see 'c_Parameter').
 
          --  Its default argument (see 'c_Parameter', and 'has_Default').

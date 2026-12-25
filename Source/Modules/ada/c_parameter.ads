@@ -26,6 +26,14 @@ is
          --
          is_a_constant_Reference : Boolean := False;
 
+         --  It is a pointer or a reference to an object which is no constant ('std::string &', 'std::string *'),
+         --  through its typedefs: the function may change the object of its caller. A parameter which is declared as
+         --  an array is none, nor is an rvalue reference, whose object the function takes for its own, nor a pointer to
+         --  a function. A form which '-thicken' adds gives such a string of C++ a copy of a string of Ada, and copies
+         --  what the function leaves of it back (see 'String_form_Body' of the source generator).
+         --
+         may_change_its_Object : Boolean := False;
+
          --  It is a 'std::array', which the function takes by value, by a pointer or by a reference, or the place of
          --  one which the function returns ('Result'): it is given by a pointer to the first of its elements, which
          --  says nothing of their number, so one of characters is no string of C to a form which '-thicken' adds.
