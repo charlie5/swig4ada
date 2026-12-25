@@ -2552,6 +2552,10 @@ begin
       run ("private_overrides",             -- Functions which override and are private, of a wrapper which is compiled with access closed: each is called by its address.
            Cxx_Options => "-faccess-control");
       run ("covariant_places");             -- Functions whose result C++ must adjust to that of the function which they override: each has a place of its own.
+      run ("string_forms",                  -- Subprograms which take and return a string of C, each with a form which takes and returns a 'String', in a package body.
+           Options => "-thicken");
+      run ("string_forms_thrown",           -- The same with '-cpp-exceptions': an exception of C++ passes through such a form, and its message is read as a 'String'.
+           Options => "-thicken -cpp-exceptions");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
@@ -3053,6 +3057,17 @@ begin
       --  such a class too: each which a spec imports must be one which the object of the wrapper defines.
       --
       run_Step ("that the exception of each class which is thrown names its type information", "./check_thrown");
+
+      --  With '-thicken' a subprogram which takes or returns a string of C has a form beside it which takes and returns
+      --  a 'String', and its package has a body, which the tool writes. The cases are generated without the option, and
+      --  a body which does not compile is found only by a program which uses its package. './check_thickened' generates
+      --  each case with the option and compiles each body, and holds the wrapper and whatever else the specs declare
+      --  against a run without it, as the option adds and changes nothing; and no form may be a primitive of a tagged
+      --  type, which would have a place in its vtable. (When it was first run, 2026-12-25, it found two bodies: one
+      --  called a subprogram which GNAT could not tell from another of its name, and one a function which returns a class
+      --  that its spec sees through a limited view.)
+      --
+      run_Step ("that the body of each package with a form which takes a 'String' compiles", "./check_thickened");
 
       --  The preprocessor of the core works a conditional out with an evaluator of its own, which is upstream's with
       --  local changes. './check_conditionals' holds it against the compiler's, over conditionals which a script makes

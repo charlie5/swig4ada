@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+#
+#  Checks, for each case of the suite, the forms of its subprograms which take and return a 'String'.
+#
+#  With the option '-thicken' a subprogram which takes or returns a string of C has a second form beside it, of the
+#  same name, which takes and returns a 'String', and the package which declares it has a body which the tool writes
+#  ('shapes-binding.adb'). No other language module writes a body, the cases are generated without the option, and a
+#  body which does not compile is found only by a program which uses its package: a parameter which has the name of
+#  a package that the body names, or of a name which the body declares, a form which Ada cannot tell from another
+#  subprogram of its package, a spec which no longer allows a body.
+#
+#  So each case is generated with the option, beside a run without it. One which is generated without it must be with
+#  it. Each body must compile, with the specs which it names. The option adds to what is written and changes nothing
+#  else: the wrapper must be, byte for byte, what it is without the option, and so must each spec of a package which
+#  has no body. And a spec of a package which has a body must declare each subprogram which it declares without the
+#  option, as it does there.
+#
+#  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
+#  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
+#  imports ('Imported' of its 'run' call) is generated beside the case, as the specs of the case name its packages.
+#
+#  Usage:  ./check_thickened [<case> ...]        (every case).
+#
+#  Writes what it finds to 'unit-build/thickened/report.txt', and exits with a failure status where a case fails, or
+#  where a run of every case finds no body at all.
+#
+
+import os, re, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+sys.dont_write_bytecode = True     # No cache of 'the_cases' is left beside the scripts.
+
+from the_cases import the_Cases, the_imported_Modules, Here, Root
+
+Tool  = os.path.join(Root, "ada-build", "swig4ada")
+Build = os.path.join(Here, "unit-build", "thickened")
+Only  = sys.argv[1:]
+
+its_own_Imports = the_imported_Modules()
+
+Declared = re.compile(r"^[ \t]*(?:overriding\s+)?(?:function|procedure)\b", re.M)
+Aspect   = re.compile(r"\s+with\s+Import\s*,\s*Convention\s*=>\s*\w+\s*,\s*External_Name\s*=>\s*\"[^\"]*\"")
+
+
+def visible_Part(Text):
+    """The text of a spec ahead of its private part."""
+
+    Found = re.search(r"^private\s*$", Text, re.M)
+    return Text[:Found.start()] if Found else Text
+
+
+def the_Subprograms(Text):
+    """Where each subprogram declaration of a text begins and ends: it ends at the first ';' which is within no
+       brackets."""
+
+    Found, Place = [], 0
+
+    while True:
+        Start = Declared.search(Text, Place)
+
+        if not Start:
+            return Found
+
+        Depth, End = 0, Start.end()
+
+        while End < len(Text) and not (Text[End] == ";" and Depth == 0):
+            Depth += {"(": 1, ")": -1}.get(Text[End], 0)
+            End   += 1
+
+        Found.append((Start.start(), End + 1))
+        Place = End + 1
+
+
+def is_a_Form(Declaration):
+    """Whether a subprogram declaration is a form which takes or returns a 'String'."""
+
+    return re.search(r"\bstandard\.String\b", Declaration) is not None
+
+
+def the_Forms(Text):
+    """The forms which take or return a 'String' of the visible part of a spec."""
+
+    Visible = visible_Part(Text)
+    return [Visible[Start:End] for Start, End in the_Subprograms(Visible) if is_a_Form(Visible[Start:End])]
+
+
+def without_the_Forms(Text):
+    """The visible part of a spec less the forms which take or return a 'String', and less what says how a subprogram
+       is imported, which a subprogram with such a form has by an aspect or by a twin, and less the blank lines."""
+
+    Visible = visible_Part(Text)
+    Kept    = []
+    Place   = 0
+
+    for Start, End in the_Subprograms(Visible):
+        if is_a_Form(Visible[Start:End]):
+            Kept.append(Visible[Place:Start])
+            Place = End
+
+    Kept.append(Visible[Place:])
+
+    return "\n".join(Line.rstrip() for Line in Aspect.sub("", "".join(Kept)).split("\n") if Line.strip())
+
+
+def is_a_Primitive(Form, Spec_Text):
+    """Whether a form would be a primitive of the tagged type of its package, with a place in its vtable which C++ has
+       not: one which takes or returns the type itself, where that is tagged."""
+
+    Package = re.search(r"^package\s+([\w.]+)\s+is", Spec_Text, re.M)
+
+    if not Package or not re.search(r"^\s*type\s+Item\s+is\b[^;]*?\b(?:tagged|new\b[^;]*?\bwith)\b", Spec_Text, re.M | re.S):
+        return False
+
+    return re.search(r"(?<![\w.])(?:" + re.escape(Package.group(1)) + r"\.)?Item\b(?!\s*')", Form, re.I) is not None
+
+
+def check(the_Case):
+    """Generates the case with the option and without it, and checks its bodies. Returns the name, how many bodies it
+       has, how many forms those declare, and what is wrong: nothing, or what failed; None where the case fails without
+       the option too."""
+
+    Name, Input, is_Cpp, Options = the_Case
+
+    Folder = os.path.join(Build, Name)
+    Plain  = os.path.join(Folder, "plain")
+    shutil.rmtree(Folder, ignore_errors=True)
+    os.makedirs(Plain)
+
+    Environment = dict(os.environ, LC_ALL="C")
+
+    for Each in ("SWIG4ADA_DEBUG", "SWIG4ADA_IMPORTED_SPECS", "SWIG4ADA_CLASS_NAMES"):
+        Environment.pop(Each, None)
+
+    Language = ["-c++"] if is_Cpp else []
+    Suffix   = "cxx"    if is_Cpp else "c"
+    Without  = [Each for Each in Options if Each != "-thicken"]
+
+    def run(Command, Where=Folder):
+        return subprocess.run(Command, cwd=Where, env=Environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+
+    def generate(Further, Into, the_Input=Input):
+        return run([Tool, "-ada"] + Language + Further + Without + ["-outdir", Into, "-o", os.path.join(Into, "the_wrap." + Suffix), the_Input], Into)
+
+    def last_of(Text, Marking=""):
+        return " | ".join(Line.strip()[:160] for Line in [Each for Each in Text.split("\n") if Each.strip() and Marking in Each][-3:])
+
+    Thin = generate([], Plain)
+
+    if Thin.returncode != 0:
+        shutil.rmtree(Folder, ignore_errors=True)
+        return Name, 0, 0, None
+
+    Generated = generate(["-thicken"], Folder)
+
+    if Generated.returncode != 0:
+        open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout)
+
+    Wrong  = []
+    Beside = []     # Where the specs of a module which the case imports are.
+
+    if Name in its_own_Imports:
+        Imports = os.path.join(Folder, "imported")
+        os.makedirs(Imports)
+
+        Its = generate(["-thicken"], Imports, its_own_Imports[Name])
+
+        if Its.returncode != 0:
+            Wrong.append("the module which it imports is not generated: " + last_of(Its.stdout))
+
+        Beside = ["-I" + Imports]
+
+    def read(Path):
+        return open(Path, errors="replace").read()
+
+    Bodies = sorted(Each for Each in os.listdir(Folder) if Each.endswith(".adb"))
+    Specs  = sorted(Each for Each in os.listdir(Folder) if Each.endswith(".ads"))
+    Forms  = 0
+
+    if sorted(Each for Each in os.listdir(Plain) if Each.endswith(".ads")) != Specs:
+        Wrong.append("it has other specs than without the option")
+
+    if [Each for Each in os.listdir(Plain) if Each.endswith(".adb")]:
+        Wrong.append("a body is written without the option")
+
+    if read(os.path.join(Folder, "the_wrap." + Suffix)) != read(os.path.join(Plain, "the_wrap." + Suffix)):
+        Wrong.append("the wrapper is not what it is without the option")
+
+    for Spec in Specs:
+        if not os.path.exists(os.path.join(Plain, Spec)):
+            continue
+
+        With, Before = read(os.path.join(Folder, Spec)), read(os.path.join(Plain, Spec))
+
+        if Spec[:-1] + "b" in Bodies:
+            Its    = the_Forms(With)
+            Forms += len(Its)
+
+            if not Its:
+                Wrong.append("the spec '" + Spec + "' has a body, and no form which takes or returns a 'String'")
+
+            if the_Forms(Before):
+                Wrong.append("the spec '" + Spec + "' names 'standard.String' without the option, so its forms are not told")
+
+            for Each in Its:
+                if is_a_Primitive(Each, With):
+                    Wrong.append("a form of the spec '" + Spec + "' is a primitive of its type: " + " ".join(Each.split())[:120])
+
+            if without_the_Forms(With) != without_the_Forms(Before):
+                Wrong.append("the spec '" + Spec + "' declares something otherwise than without the option")
+
+        elif With != Before:
+            Wrong.append("the spec '" + Spec + "' has no body, and is not what it is without the option")
+
+    for Body in Bodies:
+        Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root] + Beside + [Body])
+
+        if Compiled.returncode != 0:
+            Wrong.append("the body '" + Body + "' does not compile: " + last_of(Compiled.stdout, "error"))
+
+    if not Wrong:
+        shutil.rmtree(Folder, ignore_errors=True)
+
+    return Name, len(Bodies), Forms, "; ".join(Wrong)
+
+
+os.makedirs(Build, exist_ok=True)
+
+with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
+    Results = list(Pool.map(check, the_Cases(Only)))
+
+Passed_over = [Name for Name, Bodies, Forms, Wrong in Results if Wrong is None]
+Failures    = [(Name, Wrong) for Name, Bodies, Forms, Wrong in Results if Wrong]
+All_Bodies  = sum(Bodies for Name, Bodies, Forms, Wrong in Results)
+All_Forms   = sum(Forms  for Name, Bodies, Forms, Wrong in Results)
+With_one    = sum(1 for Name, Bodies, Forms, Wrong in Results if Bodies)
+
+if not Only and All_Bodies == 0:
+    Failures.append(("every case", "no case has a body, so nothing is checked"))
+
+with open(os.path.join(Build, "report.txt"), "w") as Report:
+    for Name, Wrong in Failures:
+        Report.write(Name + ": " + Wrong + "\n")
+
+    for Name in Passed_over:
+        Report.write(Name + ": passed over, as its run fails without the option too\n")
+
+    for Name, Bodies, Forms, Wrong in Results:
+        if Bodies:
+            Report.write(Name + ": %d bodies, %d forms which take or return a 'String'\n" % (Bodies, Forms))
+
+print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d.   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, len(Failures)))
+
+for Name, Wrong in Failures[:20]:
+    print("   " + Name + ": " + Wrong)
+
+sys.exit(1 if Failures else 0)
