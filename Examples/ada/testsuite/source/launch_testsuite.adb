@@ -2578,6 +2578,8 @@ begin
       run ("text_readers_c",                -- The same of C, with the parts and the unions of a structure which have no name.
            Options => "-thicken",
            use_CPP => False);
+      run ("text_reached",                  -- The members of a class which C++ alone makes, each reached by a function: that of a member which holds a string has a form which returns the string, as one of Ada.
+           Options => "-thicken");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.
