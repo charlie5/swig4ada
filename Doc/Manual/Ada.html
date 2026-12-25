@@ -2145,11 +2145,13 @@ one of them:
 <div class="targetlang"><pre>
 function greet (name : in Standard.String) return Standard.String
 is
-   the_name         : aliased swig.std_Strings.std_String := swig.std_Strings.to_std_String (Interfaces.C.To_C (name));
-   the_name_Guard   : swig.std_Strings.Guard (the_name'Access);
+   the_name_Characters : constant Interfaces.C.char_array := Interfaces.C.To_C (name);
+   the_name            : aliased swig.std_Strings.std_String
+     := swig.std_Strings.to_std_String (the_name_Characters, the_name_Characters'Length - 1);
+   the_name_Guard      : swig.std_Strings.Guard (the_name'Access);
    pragma Unreferenced (the_name_Guard);
-   the_Result       : aliased swig.std_Strings.std_String;
-   the_Result_Guard : swig.std_Strings.Guard (the_Result'Access);
+   the_Result          : aliased swig.std_Strings.std_String;
+   the_Result_Guard    : swig.std_Strings.Guard (the_Result'Access);
    pragma Unreferenced (the_Result_Guard);
 begin
    shapes.Binding.greet (name   =&gt; the_name'Unchecked_Access,
@@ -2160,10 +2162,13 @@ end greet;
 </pre></div>
 
 <li>
-A string is made of the characters of the <tt>String</tt> <b>up to its first nul</b>, and the
-text which is returned ends at the first nul of the string, as <tt>to_Ada</tt> of
-<tt>swig.std_Strings</tt> does. A string which holds a nul among its bytes is given and read
-by the subprogram which takes the string itself.
+<b>A string of C++ is its characters and their number, and a form gives and reads every one
+of them.</b> A nul among the characters of the <tt>String</tt> is one of the characters of the
+string which the function is given, and a string which is returned is read to its last
+character, a nul among them too, as <tt>to_Ada</tt> of <tt>swig.std_Strings</tt> reads it. So
+a function which takes or returns bytes (one which compresses, or reads a file) is called by
+its form. (Until 2026-12-26 a string was made of the characters ahead of the first nul, and
+read up to one. A string of C, a <tt>const char*</tt>, ends at its nul, as it does to C.)
 <li>
 Two functions of one name whose forms Ada could not tell apart, as a string of C and one of
 C++ are each a <tt>String</tt> (<tt>find (const char*)</tt> beside <tt>find (const
@@ -2180,7 +2185,10 @@ form once it has its text, by the procedure <tt>free_&lt;function&gt;</tt> of it
 function with no such procedure has no form.
 <li>
 The body needs the support package <tt>swig.std_Strings</tt> and its body, which are compiled
-as Ada 2012 or later.
+as Ada 2012 or later. A body gives the constructor of that package the number of the
+characters, so the package is the one of the tool which wrote the body: a program which keeps
+a copy of <tt>swig-std_strings.ads</tt> and <tt>.adb</tt> from before 2026-12-26 takes them
+anew.
 </ul>
 
 <p>
@@ -2273,12 +2281,18 @@ procedure append (text : in out Standard.Ada.Strings.Wide_Unbounded.Unbounded_Wi
 <ul>
 <li>
 The form makes a string of C++ of each string of Ada which it is given, and one for a result
-by value, each of which is destructed as the form is left, however it is left. A string of
-Ada is cut at a nul, as it is for a <tt>std::string</tt>.
+by value, each of which is destructed as the form is left, however it is left. <b>Every
+character of a string of Ada is given, and every character of a string which is returned is
+read, a nul among them too</b>, as of a <tt>std::string</tt>: the string is made by the
+constructor of its class which takes the number of the characters, and read by <tt>c_str</tt>
+and <tt>size</tt>, each of which the library file declares. A class of which an interface
+ignores the constructor, or the function which returns the number, is made or read up to a
+nul, as it was until 2026-12-26.
 <li>
 What is said above of a string of wide characters of C is so of these: a <tt>std::wstring</tt>
 which holds a character beyond the 16 bits of a <tt>Wide_Character</tt> raises
-<tt>Constraint_Error</tt>, and is read through its class (<tt>c_str</tt>, <tt>length</tt>); a
+<tt>Constraint_Error</tt>, also where the character follows a nul, and is read through its
+class (<tt>c_str</tt>, <tt>size</tt>); a
 <tt>std::u16string</tt> is given and returned unit for unit; and a literal does not say which
 of a <tt>String</tt>, a <tt>Wide_String</tt> and a <tt>Wide_Wide_String</tt> is meant, where
 functions of one name take each.
@@ -2294,8 +2308,12 @@ once it has its text, also where the reading of the text raises, by the procedur
 <tt>free_&lt;function&gt;</tt> of its package; a function with no such procedure has no form.
 <li>
 The member functions of the class itself take their object as it is: <tt>c_str</tt> of a
-<tt>std::wstring</tt> has a form which returns its text as a <tt>Wide_String</tt>, which is
-how a program reads a string that it holds.
+<tt>std::wstring</tt> has a form which returns its text as a <tt>Wide_String</tt>, every
+character of it, which is how a program reads a string that it holds. The constructor which
+takes the pointer to the characters and their number has a form in <tt>Forge</tt> too, which
+makes a string of the first characters of a <tt>Wide_String</tt>, a nul among them
+(<tt>wstring.Forge.construct (the_Text, the_Text'Length)</tt>), where the one which takes the
+text alone ends at a nul, as its constructor of C++ does.
 <li>
 A program which holds a string of its own destructs it by a guard of the generic package
 <tt>swig.wide_Strings.Guards</tt>, as the bodies do
@@ -2335,8 +2353,8 @@ procedure shorten    (text : in example.string_view.Pointer;   by : in Interface
 <b>A view is a pointer to its characters and their number, and the form gives and reads as
 many characters as are counted.</b> A nul among the characters of a <tt>String</tt> is one of
 the characters of its view, and a view which is returned is read whole, where no nul ends its
-characters and where one is among them. (A <tt>std::string</tt> is cut at a nul, above.) The
-view of no characters is the empty string, whatever its pointer is.
+characters and where one is among them, as a <tt>std::string</tt> is, above. The view of no
+characters is the empty string, whatever its pointer is.
 <li>
 The form makes its view of a copy of the <tt>String</tt>, which lasts for the call alone, and
 copies what is returned before the copy is gone, so a function may return a view of a part of
@@ -2427,9 +2445,11 @@ left, calls the function with its address, and then assigns to the unbounded str
 <div class="targetlang"><pre>
 procedure trim (text : in out Standard.Ada.Strings.Unbounded.Unbounded_String)
 is
-   the_text       : aliased swig.std_Strings.std_String
-     := swig.std_Strings.to_std_String (Interfaces.C.To_C (Ada.Strings.Unbounded.To_String (text)));
-   the_text_Guard : swig.std_Strings.Guard (the_text'Access);
+   the_text_Characters : constant Interfaces.C.char_array
+     := Interfaces.C.To_C (Ada.Strings.Unbounded.To_String (text));
+   the_text            : aliased swig.std_Strings.std_String
+     := swig.std_Strings.to_std_String (the_text_Characters, the_text_Characters'Length - 1);
+   the_text_Guard      : swig.std_Strings.Guard (the_text'Access);
    pragma Unreferenced (the_text_Guard);
 begin
    example.Binding.trim (text =&gt; the_text'Unchecked_Access);
@@ -2468,10 +2488,10 @@ leaves the function (<tt>-cpp-exceptions</tt>), or what the function left cannot
 raises <tt>Constraint_Error</tt>), <b>the unbounded string is as it was</b>. Of several which
 one subprogram changes, those ahead of the one which raises have been given back by then.
 <li>
-The text is cut at a nul on its way in and on its way out, as a <tt>String</tt> which a form
-takes and returns is. A function which writes bytes into its string, a nul among them (one
-which compresses, or reads a file), is called by the subprogram itself, and its string read by
-<tt>data</tt> and <tt>size</tt>.
+The text is given whole and given back whole, a nul among its characters too, as a
+<tt>String</tt> which a form takes and returns is: a function which writes bytes into its
+string (one which compresses, or reads a file) is called by its form. (Until 2026-12-26 the
+text was cut at a nul both ways.)
 <li>
 The text is copied into the string of C++ and out of it with each call. A program which
 changes one long string many times declares a <tt>swig.std_Strings.std_String</tt> of its own,
@@ -3058,12 +3078,14 @@ is longer than the array raises <tt>Constraint_Error</tt>, and nothing is set: i
 The string of no characters sets every element to a nul. A nul within the string is held as
 any character, and ends what is read.
 <li>
-A string of C++ is assigned the characters up to a nul, by C++, which frees or keeps what the
-string held as an assignment of C++ does: a <tt>std::string</tt> by <tt>assign</tt> of
-<tt>swig.std_Strings</tt>, and a string of wide characters by the function <tt>assign</tt> of
-its class, which the library file declares (<tt>std_wstring.i</tt>,
-<tt>std_u16string.i</tt>). A class of which an interface declares no such function has no such
-procedure.
+A string of C++ is assigned every character of the string of Ada, a nul among them too, by
+C++, which frees or keeps what the string held as an assignment of C++ does: a
+<tt>std::string</tt> by the <tt>assign</tt> of <tt>swig.std_Strings</tt> which is given the
+number of the characters, and a string of wide characters by the function <tt>assign</tt> of
+its class which is given it, which the library file declares (<tt>std_wstring.i</tt>,
+<tt>std_u16string.i</tt>). A class of which an interface declares the <tt>assign</tt> which
+takes the pointer alone is assigned the characters up to a nul, as every string of C++ was
+until 2026-12-26, and one which has neither has no such procedure.
 <li>
 The characters are given as they are read: a <tt>String</tt> byte for byte, a
 <tt>Wide_String</tt> character for character into a <tt>wchar_t</tt> or a <tt>char16_t</tt>, so
@@ -4297,6 +4319,13 @@ and says why (a static assertion). <tt>%ignore</tt> the function.
 with the layout of the GNU libstdc++ string, with functions to make one from a
 <tt>char_array</tt> and to read it (<tt>to_std_String</tt>, <tt>to_Ada</tt>,
 <tt>c_str</tt>, <tt>Length</tt>, <tt>assign</tt>, <tt>destruct</tt>).
+A string is its characters and their number, and need end at no nul: <tt>to_Ada</tt> gives
+every character of one, as many as <tt>Length</tt> counts (until 2026-12-26 it gave those
+ahead of the first nul), and <tt>to_std_String</tt> and <tt>assign</tt> each have a form which
+takes the number of the characters after them, where the form which takes the characters
+alone ends at a nul (<tt>to_std_String (the_Bytes, 5)</tt>, <tt>assign (the_Name, the_Bytes,
+5)</tt>). Those two import functions which a wrapper has since that day: a program which
+calls one is linked with a wrapper which this tool wrote.
 Ada calls no destructor of itself, so a string which was made is destructed by
 <tt>destruct</tt>, or by a guard which is declared after it and destructs it when it leaves
 its scope, however that is left (the generic <tt>swig.Guards</tt> is for a class which is a
@@ -4326,6 +4355,12 @@ layout of the GNU libstdc++ string, as <tt>wstring</tt> is, which is made of a p
 its characters, read by <tt>length</tt> and <tt>c_str</tt>, and given other characters by
 <tt>assign</tt>, which takes a pointer to them and copies them up to a nul (since 2026-12-25,
 of the three classes).
+Each of the three is made of a pointer to characters and their number too, and is given as
+many by a second <tt>assign</tt> (since 2026-12-26: <tt>construct (the_First, 5)</tt>,
+<tt>assign (the_String, the_First, 5)</tt>), so that a nul may be among them; such a string is
+read by <tt>c_str</tt> and <tt>size</tt>
+(<tt>swig.wide_Strings.to_Ada (c_str (the_String), size (the_String))</tt>, which gives as
+many characters as are counted).
 Each is declared as the instance of <tt>std::basic_string</tt> which it is, so that a class
 of a library which is derived from <tt>std::basic_string&lt;char16_t&gt;</tt> has it as its
 base, and is converted to it by <tt>as_u16string</tt>.
