@@ -2052,19 +2052,37 @@ end greet;
 <ul>
 <li>
 The function is given a copy of each <tt>String</tt>, which ends in a nul and <b>lasts for the
-call alone</b>. A function which keeps the pointer which it is given, and does not copy the
-characters, is called by the form which takes the pointer.
+call alone</b>. The copy has every character of the string, a nul among them: a function which
+is given the number of the characters beside the pointer (<tt>size_t Compress (const char*
+input, size_t input_length, std::string* compressed)</tt> of snappy) reads them all.
 The copy is an object of the body, so nothing is allocated, and nothing is left where the
 call does not return; a string of many megabytes may be more than the stack holds.
+<li>
+<b>A function which does more with the pointer than read the string during the call is called
+by the form which takes the pointer</b>, with characters which the program keeps. Nothing in a
+declaration tells such a function, so the module gives each its form. They are those which
+<ul>
+<li>keep the pointer, and do not copy the characters (<tt>sqlite3_bind_text</tt> of SQLite,
+    where its last argument is <tt>SQLITE_STATIC</tt>: with <tt>SQLITE_TRANSIENT</tt> SQLite
+    copies the text, and the form serves);
+<li>give back a pointer into the characters (the tail of a statement, which
+    <tt>sqlite3_prepare_v2</tt> gives through its last argument; that argument may be null);
+<li>free the characters, or take them over (<tt>sqlite3_free_filename</tt>).
+</ul>
 <li>
 A <tt>char*</tt> which is not constant is taken for a string which the function reads, as a
 <tt>const char*</tt> is. A function which writes into the characters which it is given
 (<tt>void fill (char* buffer, int size);</tt>) is called by the form which takes the pointer:
 what it wrote into the copy is lost.
 <li>
-A result is a copy of the characters which the pointer points to, with a lower bound of 1.
+A result is a copy of the characters which the pointer points to, up to their nul, with a
+lower bound of 1.
 A null pointer is the empty string, as a string of no characters is; the form which returns
 the pointer tells the two apart.
+<b>A function which returns characters that are counted</b>, and which no nul need end
+(<tt>const char* Peek (size_t* len)</tt> of snappy's <tt>Source</tt>, which gives their number
+through a pointer), <b>is called by the function itself</b>, as its form would read on to a
+nul.
 <li>
 A result which <tt>%newobject</tt> marks is copied and then freed, by the procedure
 <tt>free_&lt;function&gt;</tt> of its package. Where the package has no such procedure, as
@@ -2869,6 +2887,13 @@ a <tt>Wide_String</tt> cannot hold, raises <tt>Constraint_Error</tt> when it is 
 Each call reads the variable or the member again, and returns a copy: nothing is kept, and
 nothing is freed.
 <li>
+<b>A member which C++ declares private has no function in <tt>Text</tt>, and no procedure
+which sets it</b> (below). It is a component of the record all the same, as the record must be
+laid out, and is no part of what its class offers: what it holds follows rules which the class
+alone knows (the pointer of LevelDB's <tt>Slice</tt>, <tt>data_</tt>, points to characters
+which are counted and which no nul need end). A protected member, which the class offers to
+those which are derived from it, has both.
+<li>
 The function of a member is declared in a package within that of its class, so it is no
 primitive of the type: a type which is derived from the class in Ada inherits none, and the
 function takes an object of the class or of one derived from it
@@ -3177,6 +3202,74 @@ an array, and is read and set as one.)
 </ul>
 
 <p>
+What an interface file may say, so that a library's strings have their forms:
+
+<ul>
+<li>
+<b>Text which a header types otherwise.</b> A pointer to <tt>unsigned char</tt> is bytes to the
+module, and has no form. Where a library documents such a pointer to be a string which a nul
+ends, the interface file declares the function so, ahead of the header, whose own declaration
+then gives way (warning 302 says so, and the wrapper casts the result):
+
+<div class="code"><pre>
+const char* sqlite3_column_text (sqlite3_stmt*, int iCol);     /* The header has 'const unsigned char*'. */
+
+%include &lt;sqlite3.h&gt;
+</pre></div>
+
+<div class="targetlang"><pre>
+the_Name : constant String := sqlite3_column_text (the_Statement, 1);
+</pre></div>
+<li>
+<b>A string which the library makes for its caller.</b> <tt>%newobject</tt> says that the
+caller owns a result, and the typemap <tt>newfree</tt> how it is freed; the form then frees
+each once it has copied it, by the library's own function:
+
+<div class="code"><pre>
+%newobject sqlite3_expanded_sql;
+%newobject sqlite3_mprintf;
+%typemap (newfree) char* "sqlite3_free ($1);"
+</pre></div>
+
+Without the first, the form returns a copy and the pointer is lost, so what the library made
+is never freed: such a function is called by the one which returns the pointer.
+<li>
+<b>A class of the library which is the view of a string.</b> Many libraries have a class which
+is a pointer to characters that another holds, and their number, as <tt>std::string_view</tt>
+is (<tt>leveldb::Slice</tt>), and take and return their strings as it. The interface file says
+that the class is one, ahead of its declaration, as <tt>std_string_view.i</tt> says it of the
+standard class:
+
+<div class="code"><pre>
+%feature ("ada:string_view") leveldb::Slice;
+
+%include &lt;leveldb/slice.h&gt;
+</pre></div>
+
+<div class="targetlang"><pre>
+the_DB.Put (Writing'unchecked_Access, "cherry", "red", Outcome'unchecked_Access);     -- Status Put (const WriteOptions&amp;, const Slice&amp; key, const Slice&amp; value);
+the_DB.Get (Reading'unchecked_Access, "cherry", Found, Outcome'unchecked_Access);     -- 'Found' is an unbounded string, for 'std::string* value'.
+
+while Cursor.Valid /= 0
+loop
+   put_Line (Cursor.key &amp; " = " &amp; Cursor.value);                -- Slice key () const;
+   Cursor.Next;
+end loop;
+</pre></div>
+
+A subprogram which takes or returns the class, by value or by a reference to a constant, then
+has a form which takes and returns a <tt>String</tt>, as one of a <tt>std::string_view</tt>
+has: given and read by the number of its characters, a nul among them. The class must have a
+public constructor which takes a pointer to <tt>char</tt> and a <tt>size_t</tt>, a member
+function which returns the pointer, and one which returns the number as a <tt>size_t</tt>
+(the first of each which it declares); one which has not all three has no form. It must be a
+class which holds no characters itself and need not be destructed, as a form makes its object
+by that constructor, of a copy of the <tt>String</tt> which lasts for the call alone, and
+does no more with it: <b>a function or a constructor which keeps the view which it is given is
+called by the subprogram itself</b>, as one which keeps a pointer is. The class is bound as it
+is without the feature, and so is what has no form.
+</ul>
+
 Some things to know:
 </p>
 
