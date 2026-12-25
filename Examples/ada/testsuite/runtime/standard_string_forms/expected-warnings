@@ -1,1 +1,2 @@
 example.i:1: Warning 861: The function 'which' of 'standard_string_forms.Binding' is given no form which takes a 'String', as an earlier function of its name has that form.
+example.i:1: Warning 861: The function 'coined' of 'standard_string_forms.Binding' is given no form which returns a 'String', as the procedure which frees its result is not bound.

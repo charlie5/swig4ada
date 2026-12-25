@@ -2558,6 +2558,8 @@ begin
            Options => "-thicken -cpp-exceptions");
       run ("standard_string_forms",         -- Subprograms which take and return a string of C++, each with such a form, whose body destructs the strings which it makes.
            Options => "-thicken");
+      run ("wide_string_forms",             -- Subprograms which take and return a string of wide characters of C, each with a form which takes and returns a 'Wide_String' or a 'Wide_Wide_String'.
+           Options => "-thicken");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

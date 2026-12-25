@@ -2,9 +2,9 @@
 #
 #  Checks, for each case of the suite, the forms of its subprograms which take and return a 'String'.
 #
-#  With the option '-thicken' a subprogram which takes or returns a string of C has a second form beside it, of the
-#  same name, which takes and returns a 'String', and the package which declares it has a body which the tool writes
-#  ('shapes-binding.adb'). No other language module writes a body, the cases are generated without the option, and a
+#  With the option '-thicken' a subprogram which takes or returns a string of C or of C++ has a second form beside it,
+#  of the same name, which takes and returns a 'String' (a 'Wide_String' or a 'Wide_Wide_String' for a string of wide
+#  characters), and the package which declares it has a body which the tool writes ('shapes-binding.adb'). No other language module writes a body, the cases are generated without the option, and a
 #  body which does not compile is found only by a program which uses its package: a parameter which has the name of
 #  a package that the body names, or of a name which the body declares, a form which Ada cannot tell from another
 #  subprogram of its package, a spec which no longer allows a body.
@@ -74,9 +74,9 @@ def the_Subprograms(Text):
 
 
 def is_a_Form(Declaration):
-    """Whether a subprogram declaration is a form which takes or returns a 'String'."""
+    """Whether a subprogram declaration is a form which takes or returns a 'String', or a string of wide characters."""
 
-    return re.search(r"\bstandard\.String\b", Declaration) is not None
+    return re.search(r"\bstandard\.(?:Wide_Wide_|Wide_)?String\b", Declaration) is not None
 
 
 def the_Forms(Text):
@@ -202,7 +202,7 @@ def check(the_Case):
                 Wrong.append("the spec '" + Spec + "' has a body, and no form which takes or returns a 'String'")
 
             if the_Forms(Before):
-                Wrong.append("the spec '" + Spec + "' names 'standard.String' without the option, so its forms are not told")
+                Wrong.append("the spec '" + Spec + "' names a string of 'Standard' without the option, so its forms are not told")
 
             for Each in Its:
                 if is_a_Primitive(Each, With):

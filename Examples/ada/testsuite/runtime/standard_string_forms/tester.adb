@@ -177,6 +177,27 @@ begin
    end a_class_with_virtual_functions;
 
 
+   --  A reference to a new string, which the caller owns: the form frees the string once it has its text, where
+   --  the interface says how. (The header counts each block which C++ allocates.)
+   --
+   new_strings :
+   declare
+      the_Metal   : aliased std_String := to_std_String (to_C (Long));
+      metal_Guard :         Guard (the_Metal'Access) with Unreferenced;
+
+      Before      : constant int := live_blocks;
+      the_Coin    :          std_string_Pointer;
+   begin
+      check (minted (Long) = "minted of " & Long,                       "a reference to a new string is returned as its text");
+      check (live_blocks = Before,                                      "and the string is freed once its text is had");
+
+      the_Coin := coined (the_Metal'unchecked_Access);
+      check (to_Ada (the_Coin.all) = "coined of " & Long,               "a function whose new string nothing says how to free has no form, and returns the pointer");
+      uncoined (the_Coin);
+      check (live_blocks = Before,                                      "which the caller frees as the library does");
+   end new_strings;
+
+
    --  The header counts each block which C++ allocates. A form makes a string of C++ of each 'String' which it is
    --  given, and one for a result by value, each of which holds its characters in such a block where it is long.
    --

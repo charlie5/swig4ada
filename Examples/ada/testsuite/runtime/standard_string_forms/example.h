@@ -135,4 +135,10 @@ inline void        tell     (Speaker& whom, const std::string& words)           
 inline int         weighed  (const Speaker& by, const std::string& words)           { return by.weigh (words); }
 inline std::string spoken   (const Speaker& by, const std::string& to)              { return by.speak (to); }
 
+/* References to new strings, which the caller owns. */
+
+inline std::string& minted   (const std::string& metal)   { return *new std::string ("minted of " + metal); }
+inline std::string& coined   (const std::string& metal)   { return *new std::string ("coined of " + metal); }
+inline void         uncoined (std::string* coin)          { delete coin; }
+
 #endif
