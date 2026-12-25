@@ -76,8 +76,8 @@ pass it to the library, and read its public members directly.
 A binding which is more comfortable to use from Ada (a <em>thick</em> binding) is something
 which is written by hand, on top of the thin one.
 One part of it the module writes, where it is asked: with the option <tt>-thicken</tt>, each
-subprogram which takes or returns a string of C, of <tt>char</tt> or of wide characters, or a
-<tt>std::string</tt>, has a form beside it which takes and returns the string of Ada that is
+subprogram which takes or returns a string of C or of C++, of <tt>char</tt> or of wide
+characters, has a form beside it which takes and returns the string of Ada that is
 its equivalent (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
 </p>
 
@@ -353,7 +353,8 @@ By default none is defined.</td>
 <td>-thicken</td>
 <td>Give each subprogram which takes or returns a string of C (a <tt>char*</tt>, or a
 <tt>wchar_t*</tt>, a <tt>char16_t*</tt> or a <tt>char32_t*</tt>) or of C++
-(a <tt>std::string</tt>) a second
+(a <tt>std::string</tt>, or a <tt>std::wstring</tt>, a <tt>std::u16string</tt> or a
+<tt>std::u32string</tt>) a second
 form, of the same name, which takes and returns a <tt>String</tt> (a <tt>Wide_String</tt> or a
 <tt>Wide_Wide_String</tt> for wide characters), and write the body of each
 package which has one (see <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
@@ -450,8 +451,10 @@ interface file includes <tt>std_string.i</tt>. Its record has the layout which G
 libstdc++ gives a string, and the wrapper file checks that when it is compiled. It has a body
 (<tt>swig-std_strings.adb</tt>), for the guard which destructs a string.
 <li><tt>swig.wide_Strings</tt> (a spec and a body), which reads a string of wide characters
-of C as a <tt>Wide_String</tt> or a <tt>Wide_Wide_String</tt>. The bodies which
-<tt>-thicken</tt> writes need it, where a subprogram returns such a string.
+of C as a <tt>Wide_String</tt> or a <tt>Wide_Wide_String</tt>, and has the generic package
+<tt>Guards</tt>, of a guard which destructs a string of wide characters of C++. The bodies
+which <tt>-thicken</tt> writes need it, where a subprogram returns a string of wide
+characters, or takes or returns one of C++.
 </ul>
 
 <p>
@@ -1929,7 +1932,7 @@ With the option <tt>-thicken</tt>, a subprogram which takes or returns a string 
 <tt>char*</tt> or a <tt>const char*</tt>, or a typedef of one) has a second form beside it,
 of the same name, which takes and returns a <tt>String</tt>. So has one which takes or returns
 a string of C++ (a <tt>std::string</tt>), and one which takes or returns a string of wide
-characters of C (both below). First the strings of C:
+characters, of C or of C++ (each below). First the strings of C:
 </p>
 
 <div class="code"><pre>
@@ -2210,6 +2213,70 @@ are a <tt>Wide_String</tt>.
 </ul>
 
 <p>
+<b>A string of wide characters of C++.</b>
+A <tt>std::wstring</tt> and a <tt>std::u16string</tt> are each a <tt>Wide_String</tt>, and a
+<tt>std::u32string</tt> is a <tt>Wide_Wide_String</tt>, where the interface file includes the
+library file which declares the class (<tt>std_wstring.i</tt>, <tt>std_u16string.i</tt>). The
+rules are those of a <tt>std::string</tt>: a string which is taken by value, or by a reference
+to a constant, is given as a string of Ada; one which is returned by value, or by a reference,
+is returned as one; and a pointer to a string, and a reference to one which is no constant,
+stay the pointer.
+</p>
+
+<div class="code"><pre>
+%include &lt;std_wstring.i&gt;
+
+std::wstring        greet  (const std::wstring&amp; name);
+const std::wstring&amp; title  ();
+void                append (std::wstring&amp; text, const std::wstring&amp; more);
+</pre></div>
+
+<div class="targetlang"><pre>
+procedure greet  (name : in example.wstring.Pointer;   Result : in example.wstring.Pointer);
+function  greet  (name : in Standard.Wide_String) return Standard.Wide_String;
+
+function  title  return example.wstring.Pointer;
+function  title  return Standard.Wide_String;
+
+procedure append (text : in example.wstring.Pointer;   more : in example.wstring.Pointer);
+procedure append (text : in example.wstring.Pointer;   more : in Standard.Wide_String);
+</pre></div>
+
+<ul>
+<li>
+The form makes a string of C++ of each string of Ada which it is given, and one for a result
+by value, each of which is destructed as the form is left, however it is left. A string of
+Ada is cut at a nul, as it is for a <tt>std::string</tt>.
+<li>
+What is said above of a string of wide characters of C is so of these: a <tt>std::wstring</tt>
+which holds a character beyond the 16 bits of a <tt>Wide_Character</tt> raises
+<tt>Constraint_Error</tt>, and is read through its class (<tt>c_str</tt>, <tt>length</tt>); a
+<tt>std::u16string</tt> is given and returned unit for unit; and a literal does not say which
+of a <tt>String</tt>, a <tt>Wide_String</tt> and a <tt>Wide_Wide_String</tt> is meant, where
+functions of one name take each.
+<li>
+A function which takes a <tt>std::wstring</tt> beside one of its name which takes a
+<tt>wchar_t*</tt> or a <tt>std::u16string</tt>, with the same other types, has no form of its
+own where it is the later of the two, as each is a <tt>Wide_String</tt> (warning 861).
+<li>
+A typedef of the string, and one of a reference to it, are each the string.
+<li>
+A reference to a new string, which the caller owns (<tt>%newobject</tt>), is freed by the form
+once it has its text, also where the reading of the text raises, by the procedure
+<tt>free_&lt;function&gt;</tt> of its package; a function with no such procedure has no form.
+<li>
+The member functions of the class itself take their object as it is: <tt>c_str</tt> of a
+<tt>std::wstring</tt> has a form which returns its text as a <tt>Wide_String</tt>, which is
+how a program reads a string that it holds.
+<li>
+A program which holds a string of its own destructs it by a guard of the generic package
+<tt>swig.wide_Strings.Guards</tt>, as the bodies do
+(<tt>package wstring_Guards is new swig.wide_Strings.Guards (example.wstring.Item,
+example.wstring.destruct);</tt>, and then <tt>the_Guard : wstring_Guards.Guard
+(the_Text'Access);</tt> after the string).
+</ul>
+
+<p>
 What has no such form, and is as it is without the option:
 </p>
 
@@ -2221,9 +2288,9 @@ forms: the wrapper copies what a member is set to.)
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
 <li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
-<li>A string of wide characters of C++ (<tt>std::wstring</tt>, <tt>std::u16string</tt>,
-<tt>std::u32string</tt>) and a <tt>std::string_view</tt>, each of which is the class of the
-library.
+<li>A pointer to a string of wide characters of C++, and a reference to one which is no
+constant, as of a <tt>std::string</tt>.
+<li>A <tt>std::string_view</tt>, which is the class of the library.
 </ul>
 
 <p>
