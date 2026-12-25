@@ -1465,7 +1465,7 @@ template <typename T, typename Call> static void swig_ada_build (T* target, cons
 %fragment ("SwigAdaStdString", "header") %{
 #include <string>
 
-/* One copy of each function is shared by all of the wrapper files of a program. The two which construct a string
+/* One copy of each function is shared by all of the wrapper files of a program. Those which construct a string
    return it by value: C++ then takes the address of the new object as a hidden first argument, which is where a
    constructor takes it, so Ada may import them as constructors. */
 
@@ -1498,6 +1498,12 @@ SWIG_ADA_STRING_SHARED const char*  swig_ada_std_string_c_str    (const std::str
 SWIG_ADA_STRING_SHARED size_t       swig_ada_std_string_length   (const std::string* s)          { return s->length ();   }
 SWIG_ADA_STRING_SHARED void         swig_ada_std_string_assign   (std::string* s, const char* v) { s->assign (v ? v : ""); }
 SWIG_ADA_STRING_SHARED void         swig_ada_std_string_destruct (std::string* s)                { typedef std::string T;   s->~T (); }
+
+/* A string of as many characters as are counted, a nul among them too (2026-12-26): a string is its characters
+   and their number, so what a string of Ada holds is given whole by these, where the two above end at a nul. */
+
+SWIG_ADA_STRING_SHARED std::string  swig_ada_std_string_construct_counted (const char* s, size_t n)             { return n ? std::string (s, n) : std::string (); }
+SWIG_ADA_STRING_SHARED void         swig_ada_std_string_assign_counted (std::string* s, const char* v, size_t n) { if (n) s->assign (v, n); else s->clear (); }
 
 }
 %}

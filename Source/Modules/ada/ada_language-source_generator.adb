@@ -1920,16 +1920,24 @@ is
    --  to its characters and of their number, the function which returns the pointer, and the one which returns the
    --  number, as the characters of a view need end in no nul. 'Item' is null of what is no such class.
    --
+   --  A string of wide characters is its characters and their number too, and need end at no nul: where its class has
+   --  them, a form makes one by the constructor which takes the pointer and the number ('counted_Constructor'), reads
+   --  one by the function which returns the number, beside the pointer ('Counter'), and sets one by the function which
+   --  assigns as many characters as are counted ('counted_Assigner'), so that a nul among the characters is one of
+   --  them (since 2026-12-26). A class which has not one of the three is made, read or set up to a nul, as each was.
+   --
    type string_Class is
       record
-         Item        : ada_Type.view;
-         is_a_View   : Boolean        := False;
-         Characters  : character_Kind := plain_Characters;
-         Constructor : ada_Subprogram.view;
-         Reader      : ada_Subprogram.view;
-         Counter     : ada_Subprogram.view;     -- Of a view.
-         Destructor  : ada_Subprogram.view;     -- Of a string of wide characters.
-         Assigner    : ada_Subprogram.view;     -- Of a string of wide characters, where its class has the function: it gives the string the characters which it is pointed to.
+         Item                : ada_Type.view;
+         is_a_View           : Boolean        := False;
+         Characters          : character_Kind := plain_Characters;
+         Constructor         : ada_Subprogram.view;
+         counted_Constructor : ada_Subprogram.view;     -- Of a string of wide characters, where its class has one: it takes the pointer to the characters and their number.
+         Reader              : ada_Subprogram.view;
+         Counter             : ada_Subprogram.view;     -- Of a view, and of a string of wide characters where its class has the function.
+         Destructor          : ada_Subprogram.view;     -- Of a string of wide characters.
+         Assigner            : ada_Subprogram.view;     -- Of a string of wide characters, where its class has the function: it gives the string the characters which it is pointed to.
+         counted_Assigner    : ada_Subprogram.view;     -- Of a string of wide characters, where its class has the function: it gives the string as many characters as are counted.
       end record;
 
    no_Class : constant string_Class := (others => <>);
@@ -2000,6 +2008,11 @@ is
    --  string), the one which takes a pointer to the characters, a function which returns such a pointer, and the
    --  destructor. A class which C++ alone makes has no such constructors, and is none.
    --
+   --  What gives and reads a string by the number of its characters is found too, where the class has it: the
+   --  constructor which takes a pointer to the characters and their number, the function which returns the number
+   --  ('size' or 'length' of the standard, by its name of C++ too, as a class has other functions which return a
+   --  number), and the function which assigns as many characters as are counted.
+   --
    is
       use ada_Type.composite;
    begin
@@ -2017,11 +2030,20 @@ is
          has_a_Default :          Boolean          := False;
          read_as       :          character_Kind   := plain_Characters;
          assigned_as   :          character_Kind   := plain_Characters;
+         made_of       :          character_Kind   := plain_Characters;     -- By the constructor which is given a count.
+         set_to        :          character_Kind   := plain_Characters;     -- By the function which assigns as many as are counted.
 
 
          function is_the_Record (the_Type : in ada_Type.view) return Boolean
          is (         the_Type /= null
              and then the_Type.resolved_Type = the_Record);
+
+         function is_a_Count (the_Type : in ada_Type.view) return Boolean
+         is (         the_Type /= null
+             and then the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"interfaces.c.size_t").resolved_Type);
+
+         function Characters_of (the_Type : in ada_Type.view) return character_Kind
+         is (C_String_Kind_of (the_Type, the_ada_Lang).Characters);     -- Those which a type points to, which are plain ones of what is no pointer to characters.
 
       begin
          for Each of its_Package.Subprograms
@@ -2044,6 +2066,14 @@ is
                then
                   the_Class.Constructor := Each;
                   the_Class.Characters  := C_String_Kind_of (Each.Parameters.first_Element.my_Type, the_ada_Lang).Characters;
+
+               elsif      the_Class.counted_Constructor = null
+                 and then Natural (Each.Parameters.Length) = 2
+                 and then Characters_of (Each.Parameters.first_Element.my_Type) in wide_character_Kind
+                 and then is_a_Count    (Each.Parameters.last_Element .my_Type)
+               then
+                  the_Class.counted_Constructor := Each;
+                  made_of                       := Characters_of (Each.Parameters.first_Element.my_Type);
                end if;
 
             elsif      the_Class.Destructor = null
@@ -2064,6 +2094,19 @@ is
                the_Class.Reader := Each;
                read_as          := C_String_Kind_of (Each.return_Type, the_ada_Lang).Characters;
 
+            --  The function which returns the number of the characters, by which a string is read whole.
+            --
+            elsif      the_Class.Counter = null
+              and then Each.is_Function
+              and then not Each.is_Constructor
+              and then (        Each.c_Name = "size"
+                        or else Each.c_Name = "length")
+              and then Natural (Each.Parameters.Length) = 1
+              and then is_the_Record (Each.Parameters.first_Element.my_Type)
+              and then is_a_Count    (Each.return_Type)
+            then
+               the_Class.Counter := Each;
+
             --  The function which assigns the characters up to a nul ('assign' of the standard, which the library file
             --  declares): the procedure of that name which takes the object and a pointer to its characters. A variable
             --  or a member which is such a string is set by it; a class which has none has no such procedure.
@@ -2078,6 +2121,20 @@ is
             then
                the_Class.Assigner := Each;
                assigned_as        := C_String_Kind_of (Each.Parameters.last_Element.my_Type, the_ada_Lang).Characters;
+
+            --  And the one which assigns as many characters as are counted, which takes their number after them.
+            --
+            elsif      the_Class.counted_Assigner = null
+              and then Each.is_Procedure
+              and then not Each.is_Destructor
+              and then Each.c_Name = "assign"
+              and then Natural (Each.Parameters.Length) = 3
+              and then is_the_Record (Each.Parameters.first_Element.my_Type)
+              and then Characters_of (Each.Parameters.Element (2).my_Type) in wide_character_Kind
+              and then is_a_Count    (Each.Parameters.last_Element.my_Type)
+            then
+               the_Class.counted_Assigner := Each;
+               set_to                     := Characters_of (Each.Parameters.Element (2).my_Type);
             end if;
          end loop;
 
@@ -2085,6 +2142,18 @@ is
            and then assigned_as /= the_Class.Characters
          then
             the_Class.Assigner := null;
+         end if;
+
+         if         the_Class.counted_Constructor /= null
+           and then made_of /= the_Class.Characters
+         then
+            the_Class.counted_Constructor := null;
+         end if;
+
+         if         the_Class.counted_Assigner /= null
+           and then set_to /= the_Class.Characters
+         then
+            the_Class.counted_Assigner := null;
          end if;
 
          if        not has_a_Default
@@ -2299,6 +2368,11 @@ is
    --  the number of the characters, as those of a view need end in no nul. 'Root' is what the body names each
    --  package from: nothing, or 'Standard'.
    --
+   --  Every character of a string is read, as many as it counts, a nul among them too (since 2026-12-26): the support
+   --  package reads a 'std::string' so, and a string of wide characters is read by the two functions, as a view is,
+   --  where its class has the one which returns the number. 'the_Object' is then written twice, so what a call gives
+   --  is first held by the body ('is_read_by_two_Functions').
+   --
    is
       function Package_of (the_Class : in string_Class) return String
       is (Root & to_String (the_Class.Item.declaration_Package.qualified_Name) & ".");
@@ -2308,8 +2382,22 @@ is
                                                          & Package_of (Kind.Class) & to_String (Kind.Class.Counter.Name) & " (" & the_Object & "))"
               elsif Kind.Characters = plain_Characters
               then Root & "swig.std_Strings.to_Ada (" & the_Object & ")"
+              elsif Kind.Class.Counter /= null
+              then   Root & "swig.wide_Strings.to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader .Name) & " (" & the_Object & "), "
+                                                         & Package_of (Kind.Class) & to_String (Kind.Class.Counter.Name) & " (" & the_Object & "))"
               else Root & "swig.wide_Strings.to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader.Name) & " (" & the_Object & "))");
    end Text_of_Object;
+
+
+
+   function is_read_by_two_Functions (Kind : in String_Kind) return Boolean
+   --
+   --  Whether the text of a string of C++ is had by two functions of its object, the one which returns the pointer to
+   --  its characters and the one which returns their number: a view, and a string of wide characters whose class has
+   --  the latter.
+   --
+   is (         Kind.Class.Item    /= null
+       and then Kind.Class.Counter /= null);
 
 
 
@@ -2536,8 +2624,9 @@ is
    --  Whether a procedure which '-thicken' adds can set what a variable or a member holds to a string of Ada: an
    --  array of characters of a known length, which holds its characters itself, and a string of C++ which a function
    --  assigns to (a 'std::string', by its support package, and a string of wide characters whose class has that
-   --  function). A pointer to characters and a view hold none of their own: who owns the characters which one is
-   --  set to, and who frees those which it pointed to, is a rule of the library, which the tool does not know.
+   --  function, or the one which is given a count). A pointer to characters and a view hold none of their own: who
+   --  owns the characters which one is set to, and who frees those which it pointed to, is a rule of the library,
+   --  which the tool does not know.
    --
    is (case Held.Form
        is
@@ -2545,8 +2634,9 @@ is
              | as_a_Pointer => False,
           when as_an_Array  => not Held.is_Open,
           when as_an_Object =>          not Held.Kind.Class.is_a_View
-                               and then (        Held.Kind.Characters = plain_Characters
-                                         or else Held.Kind.Class.Assigner /= null));
+                               and then (        Held.Kind.Characters             = plain_Characters
+                                         or else Held.Kind.Class.Assigner         /= null
+                                         or else Held.Kind.Class.counted_Assigner /= null));
 
 
 
@@ -2579,10 +2669,13 @@ is
    --  type of the array is (one of the module, or one whose elements a packing displaces); through a pointer to the
    --  first they are written by 'update' of 'interfaces.C.Strings', or by an array which is laid over the elements.
    --
-   --  A string of C++ is assigned the characters up to a nul, by C++: 'assign' of 'swig.std_Strings', and that of the
-   --  class of a string of wide characters, which is given the first of a copy that ends in a nul. The latter takes
-   --  its object as one which it does not change, as every function of a class which is no tagged type does, so the
-   --  body says that it knows 'Self' to be changed by none of its own statements, which GNAT would else warn of.
+   --  A string of C++ is assigned every character of the string of Ada, a nul among them too, by C++ (since
+   --  2026-12-26; until then those up to a nul): 'assign' of 'swig.std_Strings' which is given a count, and that of
+   --  the class of a string of wide characters, which is given the first of a copy that ends in a nul, and the number
+   --  of those ahead of that nul; a class which has no such function is assigned the characters up to a nul by the
+   --  one which takes the pointer alone. Either takes its object as one which it does not change, as every function
+   --  of a class which is no tagged type does, so the body says that it knows 'Self' to be changed by none of its own
+   --  statements, which GNAT would else warn of.
    --
    is
       the_Kind   : constant String_Kind := Held.Kind;
@@ -2656,8 +2749,16 @@ is
          when as_an_Object =>
             if the_Kind.Characters = plain_Characters
             then
-               append (Source,   I & "begin"                                                                           & NL
-                               & I & "   swig.std_Strings.assign (" & the_Object & ", interfaces.c.to_C (to));"        & NL);
+               append (Source,   I & "begin"                                                                                  & NL
+                               & I & "   swig.std_Strings.assign (" & the_Object & ", interfaces.c.to_C (to), to'Length);"    & NL);
+
+            elsif the_Kind.Class.counted_Assigner /= null
+            then
+               append (Source,   I & "   the_Characters : aliased " & its_Array & " := interfaces.c.to_C (to);"        & NL
+                               & (if of_Self then I & "   pragma Unmodified (Self);" & NL else "")
+                               & I & "begin"                                                                           & NL
+                               & I & "   " & to_String (the_Kind.Class.Item.declaration_Package.qualified_Name) & "." & to_String (the_Kind.Class.counted_Assigner.Name)
+                                   & " (" & the_Object & ", the_Characters (the_Characters'First)'unchecked_Access, to'Length);" & NL);
             else
                append (Source,   I & "   the_Characters : aliased " & its_Array & " := interfaces.c.to_C (to);"        & NL
                                & (if of_Self then I & "   pragma Unmodified (Self);" & NL else "")
@@ -2836,12 +2937,16 @@ is
 
 
 
-   function read_View_of (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return string_Class
+   function read_Class_of (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return string_Class
    --
    --  The class of the view whose characters a subprogram returns a pointer to, where it is the function of that class
    --  by which a form reads a view ('data' of 'std::string_view'), or no class. The characters of a view need end in
    --  no nul, so the form of that function returns as many as its object counts, where the form of any other function
    --  which returns a pointer to characters reads them up to their nul.
+   --
+   --  So it is with the function by which a form reads a string of wide characters of C++ ('c_str'), where the class
+   --  of the string has the function which returns the number of its characters (since 2026-12-26): a nul among them
+   --  is one of them, and the form of the function gives the text of its object as every other form has it.
    --
    is
    begin
@@ -2853,14 +2958,20 @@ is
 
       declare
          use type ada_Subprogram.view;
-         the_Class : constant string_Class := view_Class_of (Self.Parameters.first_Element.my_Type, the_ada_Lang);
+         the_View   : constant string_Class := view_Class_of (Self.Parameters.first_Element.my_Type, the_ada_Lang);
+         the_String : constant string_Class := (if the_View.Item = null then wide_Class_of (Self.Parameters.first_Element.my_Type, the_ada_Lang)
+                                                                        else no_Class);
       begin
-         return (if         the_Class.Item /= null
-                   and then the_Class.Reader = ada_Subprogram.view (Self)
-                 then the_Class
+         return (if            the_View.Item   /= null
+                   and then    the_View.Reader  = ada_Subprogram.view (Self)
+                 then the_View
+                 elsif         the_String.Item    /= null
+                      and then the_String.Counter /= null
+                      and then the_String.Reader   = ada_Subprogram.view (Self)
+                 then the_String
                  else no_Class);
       end;
-   end read_View_of;
+   end read_Class_of;
 
 
 
@@ -3582,22 +3693,28 @@ is
    --  which the caller owns is freed then too.
    --
    --  A string of C++ is an object of the body too, which C++ constructs of the characters, and which a guard
-   --  destructs however the body is left ('Guard' of 'swig.std_Strings'): Ada calls no destructor of itself. One which
-   --  is returned by value is given in such an object, as the subprogram itself has it ('Result'); of one which is
-   --  returned by a reference the text is copied while the arguments last, as it may be one of them. A reference to a
-   --  new string, which the caller owns ('%attributestring' gives one), is freed by 'the_Freer' once its text is had.
+   --  destructs however the body is left ('Guard' of 'swig.std_Strings'): Ada calls no destructor of itself. It is its
+   --  characters and their number, and need end at no nul, so it is made of every character of the string of Ada and
+   --  read to its last (since 2026-12-26; until then to the first nul, both ways): the body holds a copy of the
+   --  characters, and gives the constructor that and their number. One which is returned by value is given in such an
+   --  object, as the subprogram itself has it ('Result'); of one which is returned by a reference the text is copied
+   --  while the arguments last, as it may be one of them. A reference to a new string, which the caller owns
+   --  ('%attributestring' gives one), is freed by 'the_Freer' once its text is had.
    --
    --  A string of wide characters of C++ is such an object too, of the class which its module declares: the body copies
    --  the string of Ada into an array of its characters, and the constructor of the class makes the object of the
-   --  first of them; its text is read by the function of the class which returns a pointer to its characters, as a
-   --  string of wide characters of C is; and its guard is of the package which the body instantiates for the class
-   --  ('guards_of' names it, within the package of the subprogram), as the class is no type of a support package.
+   --  first of them and of their number; its text is read by the function of the class which returns a pointer to its
+   --  characters and by the one which returns their number; and its guard is of the package which the body
+   --  instantiates for the class ('guards_of' names it, within the package of the subprogram), as the class is no type
+   --  of a support package. A class which has no constructor that takes the number, or no function which returns it,
+   --  is made or read up to a nul, as a string of wide characters of C is.
    --
    --  A view of a string is an object of the body too, of the class which its module declares, made of a copy of the
    --  characters and of their number, so that a nul among them is one of them. It holds nothing, and has no guard. One
    --  which is returned is held by the body, by value or by the pointer of its class, and its text is as many
    --  characters as it counts, read by 'to_Ada' of the support package 'swig.string_Views'. So is the text which the
-   --  form of the function of a view that returns the pointer to its characters gives ('read_View_of').
+   --  form of the function of a view that returns the pointer to its characters gives ('read_Class_of'), and that of
+   --  such a function of a string of wide characters.
    --
    --  A string of C++ which the function may change in its place ('std::string &', 'std::string *') is such an object
    --  too, made of the characters which the caller's unbounded string holds: the function is given its address, and
@@ -3641,7 +3758,7 @@ is
       Wides            : constant String                := Root & "swig.wide_Strings.";
       Views            : constant String                := Root & "swig.string_Views.";
       its_result_Kind  : constant String_Kind           := result_Kind (Self, the_ada_Lang);
-      read_View        : constant string_Class          := read_View_of (Self, the_ada_Lang);
+      read_Class       : constant string_Class          := read_Class_of (Self, the_ada_Lang);
       by_Parameter     : constant Boolean               := returns_a_String_by_Parameter (Self, the_ada_Lang);
       by_Reference     : constant Boolean               := returns_a_String_by_Reference (Self, the_ada_Lang);
       returns_a_String : constant Boolean               :=          its_result_Kind.Form       = a_C_String
@@ -3791,10 +3908,22 @@ is
       begin
          if Kind.Characters = plain_Characters
          then
-            append (the_Source,   "      " & the_Object & " : aliased " & Std & "std_String"
-                                & (if Value = "" then "" else " := " & Std & "to_std_String (" & C & "to_C (" & Value & "))") & ";" & NL
-                                & "      " & the_Guard & " : " & Std & "Guard (" & the_Object & "'Access);"                         & NL
-                                & "      pragma Unreferenced (" & the_Guard & ");"                                                  & NL);
+            --  The characters are held with a nul after them, as 'to_C' gives them, which the count leaves out.
+            --
+            declare
+               the_Copy : constant String := (if Value = "" then "" else local_Name (the_Object & "_Characters"));
+            begin
+               if Value /= ""
+               then
+                  append (the_Source,  "      " & the_Copy & " : constant " & C & "char_array := " & C & "to_C (" & Value & ");" & NL);
+               end if;
+
+               append (the_Source,   "      " & the_Object & " : aliased " & Std & "std_String"
+                                   & (if Value = "" then ""
+                                                    else " := " & Std & "to_std_String (" & the_Copy & ", " & the_Copy & "'Length - 1)") & ";" & NL
+                                   & "      " & the_Guard & " : " & Std & "Guard (" & the_Object & "'Access);"                              & NL
+                                   & "      pragma Unreferenced (" & the_Guard & ");"                                                       & NL);
+            end;
          else
             declare
                its_Package : constant String := Package_of (Kind.Class);
@@ -3806,9 +3935,13 @@ is
                end if;
 
                append (the_Source,   "      " & the_Object & " : aliased " & Root & to_String (Kind.Class.Item.qualified_Name)
-                                   & (if Value = "" then ""
-                                                    else   " := " & its_Package & to_String (Kind.Class.Constructor.Name)
-                                                         & " (" & the_Copy & " (" & the_Copy & "'First)'unchecked_Access)") & ";"        & NL
+                                   & (if    Value = ""
+                                      then  ""
+                                      elsif Kind.Class.counted_Constructor /= null
+                                      then    " := " & its_Package & to_String (Kind.Class.counted_Constructor.Name)
+                                            & " (" & the_Copy & " (" & the_Copy & "'First)'unchecked_Access, " & the_Copy & "'Length - 1)"
+                                      else    " := " & its_Package & to_String (Kind.Class.Constructor.Name)
+                                            & " (" & the_Copy & " (" & the_Copy & "'First)'unchecked_Access)") & ";"                     & NL
                                    & "      " & the_Guard & " : " & its_Name & guards_of (Kind.Class) & ".Guard (" & the_Object & "'Access);" & NL
                                    & "      pragma Unreferenced (" & the_Guard & ");"                                                    & NL);
             end;
@@ -4061,8 +4194,22 @@ is
                   end if;
 
                when as_an_Object =>
-                  append (the_Source,   "   begin"                                                                                    & NL
-                                      & "      return " & Text_of (the_Call (Indent => "               ") & ".all", Held.Kind) & ";" & NL);
+                  if is_read_by_two_Functions (Held.Kind)
+                  then
+                     --  The pointer which the function gives is held, as two functions are asked of its object.
+                     --
+                     declare
+                        the_Member : constant String := local_Name ("the_Member");
+                     begin
+                        append (the_Source,   "      " & the_Member & " : constant " & Package_of (Held.Kind.Class) & "Pointer"   & NL
+                                            & "        := " & the_Call (Indent => "             ") & ";"                          & NL
+                                            & "   begin"                                                                           & NL
+                                            & "      return " & Text_of (the_Member & ".all", Held.Kind) & ";"                    & NL);
+                     end;
+                  else
+                     append (the_Source,   "   begin"                                                                                    & NL
+                                         & "      return " & Text_of (the_Call (Indent => "               ") & ".all", Held.Kind) & ";" & NL);
+                  end if;
             end case;
          end;
 
@@ -4110,11 +4257,12 @@ is
             end if;
          end;
 
-      elsif read_View.Item /= null
+      elsif read_Class.Item /= null
       then
          append (the_Source,   "   begin"                                                                                                    & NL
-                             & "      return " & Views & "to_Ada (" & its_Name & Self.Name & " (" & Arguments.first_Element & "),"           & NL
-                             & "                    " & Package_of (read_View) & to_String (read_View.Counter.Name) & " (" & the_Names.first_Element & "));" & NL);
+                             & "      return " & (if read_Class.is_a_View then Views else Wides)
+                                               & "to_Ada (" & its_Name & Self.Name & " (" & Arguments.first_Element & "),"                   & NL
+                             & "                    " & Package_of (read_Class) & to_String (read_Class.Counter.Name) & " (" & the_Names.first_Element & "));" & NL);
 
       elsif by_Reference
         and then the_Freer /= ""
@@ -4158,6 +4306,20 @@ is
                                 & "   begin"                                                                                               & NL
                                 & "      " & its_Name & the_Freer & " (" & the_Result & ");"                                               & NL
                                 & "      return " & the_Text & ";"                                                                         & NL);
+         end;
+
+      elsif by_Reference
+        and then is_read_by_two_Functions (its_result_Kind)
+      then
+         --  The pointer which the function gives is held, as two functions are asked of its object.
+         --
+         declare
+            the_Result : constant String := local_Name ("the_Result");
+         begin
+            append (the_Source,   "      " & the_Result & " : constant " & Package_of (its_result_Kind.Class) & "Pointer"   & NL
+                                & "        := " & the_Call (Indent => "             ") & ";"                                & NL
+                                & "   begin"                                                                                 & NL
+                                & "      return " & Text_of (the_Result & ".all", its_result_Kind) & ";"                    & NL);
          end;
 
       elsif by_Reference
@@ -7130,7 +7292,7 @@ is
                                     end if;
                                  end;
 
-                              elsif read_View_of (the_Subprogram, the_ada_Lang).Item /= null
+                              elsif read_Class_of (the_Subprogram, the_ada_Lang).is_a_View
                               then
                                  body_needs_string_Views := True;
                               else

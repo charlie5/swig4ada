@@ -25,6 +25,11 @@ namespace std {
         wstring();
         wstring(const wchar_t* s);
         wstring(const wstring& other);
+
+        // As many characters as are counted, a nul among them too: a string is its characters and their number.
+        // With '-thicken' the form of a subprogram makes its string of all that a string of Ada holds by this one,
+        // and reads one by 'c_str' and 'size'.
+        wstring(const wchar_t* s, size_t n);
         ~wstring();
 
         // The types are named themselves, as a typedef nested in the class is not resolved.
@@ -34,8 +39,10 @@ namespace std {
         void clear();
         const wchar_t* c_str() const;
 
-        // The characters up to a nul become those of the string, as 'assign' of 'swig.std_Strings' has it: with
-        // '-thicken' a variable or a member which is such a string is set by it.
+        // The characters up to a nul become those of the string, as 'assign' of 'swig.std_Strings' has it.
         void assign(const wchar_t* s);
+
+        // And as many as are counted: with '-thicken' a variable or a member which is such a string is set by it.
+        void assign(const wchar_t* s, size_t n);
     };
 }

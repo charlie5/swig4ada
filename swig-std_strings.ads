@@ -34,6 +34,16 @@ is
    function  to_std_String (From : in C.char_array) return std_String;     -- 'From' is nul terminated, as 'interfaces.C.to_C' gives.
    pragma CPP_Constructor (to_std_String, "swig_ada_std_string_construct_from_chars");
 
+   function  to_std_String (From : in C.char_array;   Count : in C.size_t) return std_String;
+   pragma CPP_Constructor (to_std_String, "swig_ada_std_string_construct_counted");
+   --
+   -- A string of the first 'Count' characters of 'From', a nul among them too: a string of C++ is its characters
+   -- and their number, and need end at no nul. (2026-12-26; a wrapper which an earlier tool wrote has no such
+   -- function, and a program which calls this one is then not linked.)
+   --
+   --    the_Bytes : constant C.char_array := C.to_C (the_Text);                              -- With a nul after them.
+   --    the_Name  : aliased  std_String   := to_std_String (the_Bytes, the_Text'Length);     -- All of 'the_Text'.
+
 
    type std_string_Array         is array (C.size_t range <>) of aliased std_String;
 
@@ -55,9 +65,24 @@ is
 
    function  c_str    (Self : in     std_String) return C.Strings.chars_ptr;     -- The characters remain the property of 'Self'.
    function  Length   (Self : in     std_String) return C.size_t;
-   function  to_Ada   (Self : in     std_String) return String;
 
-   procedure assign   (Self : in out std_String;   From : in C.char_array);      -- 'From' is nul terminated.
+   function  to_Ada   (Self : in     std_String) return String;
+   --
+   -- Every character of the string, as many as 'Length' counts, a nul among them too. (Until 2026-12-26 it gave
+   -- those ahead of the first nul.)
+
+   procedure assign   (Self : in out std_String;   From : in C.char_array)       -- 'From' is nul terminated.
+     with Import        => True,
+          Convention    => C,
+          External_Name => "swig_ada_std_string_assign";
+
+   procedure assign   (Self : in out std_String;   From : in C.char_array;   Count : in C.size_t)
+     with Import        => True,
+          Convention    => C,
+          External_Name => "swig_ada_std_string_assign_counted";
+   --
+   -- The first 'Count' characters of 'From' become those of the string, a nul among them too (2026-12-26, as the
+   -- constructor which is given a count).
 
    procedure destruct (Self : in out std_String);
    --
@@ -84,11 +109,7 @@ private
 
    pragma Import (C, c_str,    "swig_ada_std_string_c_str");
    pragma Import (C, Length,   "swig_ada_std_string_length");
-   pragma Import (C, assign,   "swig_ada_std_string_assign");
    pragma Import (C, destruct, "swig_ada_std_string_destruct");
-
-   function to_Ada (Self : in std_String) return String
-   is (C.Strings.Value (c_str (Self)));
 
 
    type Guard (Target : not null access std_String) is new ada.Finalization.limited_Controlled with null record;

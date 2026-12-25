@@ -37,6 +37,11 @@ namespace std {
         basic_string();
         basic_string(const Character* s);
         basic_string(const basic_string& other);
+
+        // As many characters as are counted, a nul among them too: a string is its characters and their number.
+        // With '-thicken' the form of a subprogram makes its string of all that a string of Ada holds by this one,
+        // and reads one by 'c_str' and 'size'.
+        basic_string(const Character* s, size_t n);
         ~basic_string();
 
         // The types are named themselves, as a typedef nested in the class is not resolved.
@@ -46,9 +51,11 @@ namespace std {
         void clear();
         const Character* c_str() const;
 
-        // The characters up to a nul become those of the string, as 'assign' of 'swig.std_Strings' has it: with
-        // '-thicken' a variable or a member which is such a string is set by it.
+        // The characters up to a nul become those of the string, as 'assign' of 'swig.std_Strings' has it.
         void assign(const Character* s);
+
+        // And as many as are counted: with '-thicken' a variable or a member which is such a string is set by it.
+        void assign(const Character* s, size_t n);
     };
     %enddef
 
