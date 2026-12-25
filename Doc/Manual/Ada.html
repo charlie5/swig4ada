@@ -28,6 +28,7 @@
 <li><a href="#Ada_structures">Structures and unions</a>
 <li><a href="#Ada_pointers">Pointers, arrays and strings</a>
 <li><a href="#Ada_callbacks">Pointers to functions</a>
+<li><a href="#Ada_string_forms">Strings as Ada strings</a>
 </ul>
 <li><a href="#Ada_basic_cpp_wrapping">Basic C++ wrapping</a>
 <ul>
@@ -74,6 +75,9 @@ An Ada program can therefore declare an object of a C++ class as a variable of i
 pass it to the library, and read its public members directly.
 A binding which is more comfortable to use from Ada (a <em>thick</em> binding) is something
 which is written by hand, on top of the thin one.
+One part of it the module writes, where it is asked: with the option <tt>-thicken</tt>, each
+subprogram which takes or returns a string of C has a form beside it which takes and returns
+a <tt>String</tt> (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
 </p>
 
 <p>
@@ -81,7 +85,9 @@ Two files of each kind are generated:
 </p>
 
 <ul>
-<li>A set of Ada package specifications (<tt>.ads</tt> files). There are no package bodies.
+<li>A set of Ada package specifications (<tt>.ads</tt> files). There are no package bodies,
+unless <tt>-thicken</tt> is given: a package with a subprogram which takes or returns a string
+then has one (an <tt>.adb</tt> file).
 <li>A wrapper file in C or C++ (<tt>example_wrap.c</tt> or <tt>example_wrap.cxx</tt>),
 which holds a small function for each function of the library, and is compiled and
 linked with the Ada program.
@@ -340,6 +346,15 @@ By default none is defined.</td>
 <tt>__x86_64__</tt>, <tt>__linux__</tt>), and the limits of <tt>&lt;limits.h&gt;</tt> and
 <tt>&lt;stdint.h&gt;</tt> (<tt>INT_MAX</tt>), each as the compiler which built SWIG has it.
 By default none is defined.</td>
+</tr>
+
+<tr>
+<td>-thicken</td>
+<td>Give each subprogram which takes or returns a string of C (a <tt>char*</tt>) a second
+form, of the same name, which takes and returns a <tt>String</tt>, and write the body of each
+package which has one (see <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
+to a binding and changes nothing else of it: the subprograms which take and return pointers
+are as they are without it, and so is the wrapper file. By default no body is written.</td>
 </tr>
 
 </table>
@@ -743,6 +758,12 @@ char* make_name ();        // which is made by 'new []'
 function  make_name       return Interfaces.C.Strings.chars_ptr;
 procedure free_make_name (Result : in Interfaces.C.Strings.chars_ptr);
 </pre></div>
+
+<p>
+With <tt>-thicken</tt> the form of such a function which returns a <tt>String</tt> copies the
+result and gives it to that procedure itself
+(see <a href="#Ada_string_forms">Strings as Ada strings</a>).
+</p>
 
 <p>
 SWIG has a <tt>newfree</tt> typemap for a <tt>char*</tt> (<tt>delete [] $1;</tt> in C++,
@@ -1712,6 +1733,8 @@ of Windows). A pointer to a typedef of <tt>signed char</tt> or <tt>unsigned char
 for a pointer to bytes, and has a pointer type of its own.
 The binding does not convert strings: the caller makes one with <tt>New_String</tt> and
 frees it, and reads one with <tt>Value</tt>.
+With the option <tt>-thicken</tt> each subprogram has a form which does
+(see <a href="#Ada_string_forms">Strings as Ada strings</a>).
 </p>
 
 <p>
@@ -1889,6 +1912,181 @@ the_Area : constant shapes.Measure := shapes.Binding.area_of;
 ...
 X := shapes.Binding.measure (the_Square'Unchecked_Access, the_Area);
 </pre></div>
+
+<H3><a name="Ada_string_forms">41.4.7 Strings as Ada strings</a></H3>
+
+
+<p>
+With the option <tt>-thicken</tt>, a subprogram which takes or returns a string of C (a
+<tt>char*</tt> or a <tt>const char*</tt>, or a typedef of one) has a second form beside it,
+of the same name, which takes and returns a <tt>String</tt>:
+</p>
+
+<div class="code"><pre>
+const char* greet (const char* name);
+void        note  (char* text);
+int         count (const char* text, const char* other, int from);
+</pre></div>
+
+<div class="targetlang"><pre>
+function  greet (name : in Interfaces.C.Strings.chars_ptr) return Interfaces.C.Strings.chars_ptr;
+function  greet (name : in Standard.String)                return Standard.String;
+
+procedure note  (text : in Interfaces.C.Strings.chars_ptr);
+procedure note  (text : in Standard.String);
+
+function  count (text  : in Interfaces.C.Strings.chars_ptr;
+                 other : in Interfaces.C.Strings.chars_ptr;
+                 from  : in Interfaces.C.int) return Interfaces.C.int;
+function  count (text  : in Standard.String;
+                 other : in Standard.String;
+                 from  : in Interfaces.C.int) return Interfaces.C.int;
+</pre></div>
+
+<div class="targetlang"><pre>
+Put_Line (shapes.Binding.greet ("world"));
+</pre></div>
+
+<p>
+The subprogram which takes and returns pointers is as it is without the option, and the
+compiler chooses between the two by the types of the arguments and of what is done with the
+result: a string literal can only be a <tt>String</tt>.
+Where neither says, as where the result of a function with no string among its parameters is
+given straight to another subprogram of the binding, a qualified expression does
+(<tt>note (String'(noted));</tt>).
+</p>
+
+<p>
+The form is a subprogram of Ada, so its package has a body, which the module writes beside the
+spec (<tt>shapes-binding.adb</tt>) and which is compiled with the program:
+</p>
+
+<div class="targetlang"><pre>
+function greet (name : in Standard.String) return Standard.String
+is
+   the_name   : aliased  Interfaces.C.char_array := Interfaces.C.To_C (name);
+   the_Result : constant Interfaces.C.Strings.chars_ptr
+     := shapes.Binding.greet (name =&gt; Interfaces.C.Strings.To_Chars_Ptr (the_name'Unchecked_Access));
+begin
+   if Interfaces.C.Strings."=" (the_Result, Interfaces.C.Strings.Null_Ptr)
+   then
+      return "";
+   end if;
+
+   return Interfaces.C.Strings.Value (the_Result);
+end greet;
+</pre></div>
+
+<ul>
+<li>
+The function is given a copy of each <tt>String</tt>, which ends in a nul and <b>lasts for the
+call alone</b>. A function which keeps the pointer which it is given, and does not copy the
+characters, is called by the form which takes the pointer.
+The copy is an object of the body, so nothing is allocated, and nothing is left where the
+call does not return; a string of many megabytes may be more than the stack holds.
+<li>
+A <tt>char*</tt> which is not constant is taken for a string which the function reads, as a
+<tt>const char*</tt> is. A function which writes into the characters which it is given
+(<tt>void fill (char* buffer, int size);</tt>) is called by the form which takes the pointer:
+what it wrote into the copy is lost.
+<li>
+A result is a copy of the characters which the pointer points to, with a lower bound of 1.
+A null pointer is the empty string, as a string of no characters is; the form which returns
+the pointer tells the two apart.
+<li>
+A result which <tt>%newobject</tt> marks is copied and then freed, by the procedure
+<tt>free_&lt;function&gt;</tt> of its package.
+<li>
+Each <tt>Character</tt> is the <tt>char</tt> of its position, and back: a string of UTF-8 is a
+<tt>String</tt> which holds its bytes (an <tt>Ada.Strings.UTF_Encoding.UTF_8_String</tt>).
+C reads a string up to its first nul.
+<li>
+A parameter which is a string has no default argument in the form, as the value of one is a
+pointer; the other parameters keep theirs.
+</ul>
+
+<p>
+A member function of a class has its form in the package of the class. Of a class with virtual
+functions it takes the object of the class-wide type, and is no primitive of the type, so it
+has no place in the vtable: a type which is derived in Ada overrides the function which takes
+and returns pointers, and the form reaches that override, as it calls the function by
+dispatching.
+A function which overrides one of a base class has no form of its own, as that of the base
+class serves every class below it:
+</p>
+
+<div class="code"><pre>
+struct Named {
+  virtual const char* title () const = 0;
+  virtual const char* speak (const char* word);
+  static  const char* kind  ();
+};
+
+struct Person : Named {
+  Person (const char* name);
+  virtual const char* title () const;
+};
+</pre></div>
+
+<div class="targetlang"><pre>
+--  In 'shapes.Named':
+--
+function title (Self : access shapes.Named.Item) return Interfaces.C.Strings.chars_ptr is abstract;
+function title (Self : access shapes.Named.Item'Class) return Standard.String;
+
+function speak (Self : access shapes.Named.Item;   word : in Interfaces.C.Strings.chars_ptr) return Interfaces.C.Strings.chars_ptr;
+function speak (Self : access shapes.Named.Item'Class;   word : in Standard.String) return Standard.String;
+
+function kind return Interfaces.C.Strings.chars_ptr;
+function kind return Standard.String;
+</pre></div>
+
+<div class="targetlang"><pre>
+Ann : aliased shapes.Person.Item := shapes.Person.construct (the_Name);     -- A 'chars_ptr'.
+...
+Put_Line (Ann.title);            -- "ann", by the override of 'Person'.
+Put_Line (Ann.speak ("hi"));
+Put_Line (shapes.Named.kind);
+</pre></div>
+
+<p>
+What has no such form, and is as it is without the option:
+</p>
+
+<ul>
+<li>A constructor, which takes a <tt>chars_ptr</tt>.
+<li>A member of a structure, a variable and a constant which are strings, each of which is the
+pointer. (The functions by which a member of a class is set and read, where it has them, have
+forms: the wrapper copies what a member is set to.)
+<li>A pointer to a function which takes or returns a string, and the function of Ada which
+is given to C by one.
+<li>A <tt>std::string</tt>, which is the record of <tt>swig.std_Strings</tt>
+(see <a href="#Ada_stl">The C++ standard library</a>), and a string of wide characters.
+</ul>
+
+<p>
+Some things to know:
+</p>
+
+<ul>
+<li>
+A body which an earlier run with the option left beside specs that are now generated without
+it does not compile, as its spec allows no body. The module removes no file: remove the
+<tt>.adb</tt> files with the specs before a binding is generated again.
+<li>
+A module which imports another has the forms of the imported module's subprograms where that
+module was generated with the option too, as each run writes the packages of its own module
+alone.
+<li>
+With <tt>-cpp-exceptions</tt> a C++ exception passes through a form as it does through the
+function itself, and the message of a standard exception is read as a <tt>String</tt>
+(<tt>the_Failure.what</tt>).
+<li>
+Where a class has a member function and a function with no object whose names differ in the
+case of a letter alone (<tt>readChar (const char*)</tt> beside <tt>static ReadChar (Stream*,
+const char*)</tt>), GNAT warns that calls of their forms may be ambiguous. A call which names
+its parameters, or one in the prefixed form (<tt>the_Stream.readChar ("x")</tt>), is not.
+</ul>
 
 <H2><a name="Ada_basic_cpp_wrapping">41.5 Basic C++ wrapping</a></H2>
 
