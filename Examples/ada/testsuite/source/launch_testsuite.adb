@@ -2580,6 +2580,8 @@ begin
            use_CPP => False);
       run ("text_reached",                  -- The members of a class which C++ alone makes, each reached by a function: that of a member which holds a string has a form which returns the string, as one of Ada.
            Options => "-thicken");
+      run ("text_setters",                  -- The variables and the members which hold the characters of a string themselves, each set to a string of Ada by a procedure.
+           Options => "-thicken");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

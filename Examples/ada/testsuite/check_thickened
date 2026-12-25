@@ -14,6 +14,9 @@
 #  A constant which is a string of C has that string as one of Ada too: a constant of its name, in a package within
 #  the package of the constant ('Text'). A variable and a member of a class which hold a string, of C or of C++, are
 #  each read as a string of Ada by a function of that package, which then has a body, within the body of its own.
+#  One which holds its characters itself, an array of characters or a string of C++, is set to a string of Ada too,
+#  by a procedure of that package ('set_<name>'); and a member which a function reaches by a pointer, as its record
+#  has no component for it, by a procedure beside the form of that function.
 #
 #  So each case is generated with the option, beside a run without it. One which is generated without it must be with
 #  it. Each body must compile, with the specs which it names. The option adds to what is written and changes nothing
@@ -24,8 +27,13 @@
 #  nothing but constants which are strings of 'Standard', each of the name of a constant which the spec declares
 #  beside it, and functions which return one, each of the name of a variable which the spec declares beside it or of
 #  a component of its record, of which it takes an object, class-wide where the type is tagged (the name may be
-#  prefixed, where it is taken); a spec which has a package with a function must have a body, which has the body of
-#  that package, and one which has a package and no body must compile.
+#  prefixed, where it is taken), and procedures which take one ('to'), each named 'set_' and the name of a variable
+#  or of a component which a function of the package reads as that kind of string, and taking the object as that
+#  function does, to change it; a spec which has a package with a function must have a body, which has the body of
+#  that package, and one which has a package and no body must compile. A form whose name no subprogram of the spec
+#  has without the option is the procedure which sets a member that a function reaches: it takes a pointer to the
+#  object and a string, and is named 'set_' and the name of a function of the spec which takes that pointer alone
+#  and whose form returns that kind of string.
 #
 #  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
 #  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
@@ -72,13 +80,31 @@ Emptied  = re.compile(r"\n   -- The constructors of the class which take a strin
 #
 Its_Mark = "The strings of the package, of C and of C++, each as a string of Ada"
 Texts    = re.compile(r"\n\n   -- " + re.escape(Its_Mark) + r": a constant for each"
-                      r"\n   -- constant, and a function which reads each variable and each member\."
+                      r"\n   -- constant, a function which reads each variable and each member, and a procedure which sets"
+                      r"\n   -- each of those which holds its characters itself\."
                       r"\n   --"
                       r"\n   package (\w+) is"
                       r"\n((?:\n(?:      [^\n]+)?)+?)"
                       r"\n\n   end \1;")
 A_Text   = re.compile(r"      (\w+) : constant standard\.(?:Wide_Wide_|Wide_)?String := .+;", re.S)
-A_Reader = re.compile(r"      function (\w+)(?: \(Self : in ([\w.]+?)\.Item('Class)?\))? return standard\.(?:Wide_Wide_|Wide_)?String;")
+A_Reader = re.compile(r"      function (\w+)(?: \(Self : in ([\w.]+?)\.Item('Class)?\))? return standard\.((?:Wide_Wide_|Wide_)?String);")
+A_Setter = re.compile(r"      procedure (\w+) \((?:Self : in out ([\w.]+?)\.Item('Class)?;   )?to : in standard\.((?:Wide_Wide_|Wide_)?String)\);")
+
+#  The procedure which sets a member that a function reaches, beside the form of that function, and the name of a
+#  subprogram declaration.
+#
+A_reached_Setter = re.compile(r"\s*procedure\s+(\w+)\s+\(Object : in ([\w.]+?)\.Pointer;   to : in standard\.((?:Wide_Wide_|Wide_)?String)\);")
+Its_Name         = re.compile(r"\s*(?:overriding\s+)?(?:function|procedure)\s+(\w+|\"[^\"]*\")")     # An operator is named by its symbol.
+
+
+def set_Names(Name):
+    """The names of what a procedure of the name may set: the name less 'set_', or less the prefix which the tool gives
+       a name that is taken ('the_set_<name>', 'the_set_<name>_2')."""
+
+    if Name.startswith("the_set_"):
+        return [Name[len("the_set_"):], re.sub(r"_\d+$", "", Name[len("the_set_"):])]
+
+    return [Name[len("set_"):]] if Name.startswith("set_") else []
 No_Text  = "is given no string of Ada, as such a string cannot hold one of its characters."
 
 
@@ -148,21 +174,25 @@ def without_the_Forms(Text):
 
 
 def the_Texts(Text):
-    """The package of strings of a spec: the spec less that package, the name of the package, the name of each constant
-       and of each function of it, and what is wrong of it. Each constant must be a string of 'Standard', and have the
-       name of a constant which the spec declares beside the package. Each function must return such a string, and
-       have the name of a variable which the spec declares beside the package, or take an object of the type of the
-       spec, class-wide where that is tagged, and have the name of a component of its record; a name which is taken
-       is prefixed. No two declarations of the package may differ by their case alone."""
+    """The package of strings of a spec: the spec less that package, the name of the package, the name of each constant,
+       of each function and of each procedure of it, and what is wrong of it. Each constant must be a string of
+       'Standard', and have the name of a constant which the spec declares beside the package. Each function must
+       return such a string, and have the name of a variable which the spec declares beside the package, or take an
+       object of the type of the spec, class-wide where that is tagged, and have the name of a component of its
+       record; a name which is taken is prefixed. Each procedure must take such a string, and be named 'set_' and the
+       name of a variable or of a component which a function of the package reads as that kind of string, whose
+       object it takes as that function does, to change it. The constants come first and the procedures last, and no
+       two declarations of the package may differ by their case alone."""
 
     Found = list(Texts.finditer(Text))
 
     if not Found:
-        return Text, "", [], [], (["it is not as the tool writes one"] if Its_Mark in Text else [])
+        return Text, "", [], [], [], (["it is not as the tool writes one"] if Its_Mark in Text else [])
 
     Wrong   = ["there is more than one"] if len(Found) > 1 else []
     Names   = []
-    Readers = []     # Each with the package of the object which it takes, or none, and whether it takes it class-wide.
+    Readers = []     # Each with the package of the object which it takes, or none, whether it takes it class-wide, and the string which it returns.
+    Setters = []     # Each with the same, and the string which it takes.
     Each    = []     # The declarations: the tool goes on with a long one on a further line, which begins with '&'.
 
     for Line in Found[0].group(2).split("\n"):
@@ -172,17 +202,22 @@ def the_Texts(Text):
             Each.append(Line)
 
     for Declaration in Each:
-        Is, Reads = A_Text.fullmatch(Declaration), A_Reader.fullmatch(Declaration)
+        Is, Reads, Sets = A_Text.fullmatch(Declaration), A_Reader.fullmatch(Declaration), A_Setter.fullmatch(Declaration)
 
-        if Reads:
-            Readers.append((Reads.group(1), Reads.group(2), Reads.group(3) is not None))
+        if Sets:
+            Setters.append((Sets.group(1), Sets.group(2), Sets.group(3) is not None, Sets.group(4)))
+        elif Reads:
+            if Setters:
+                Wrong.append("its function '" + Reads.group(1) + "' follows a procedure")
+
+            Readers.append((Reads.group(1), Reads.group(2), Reads.group(3) is not None, Reads.group(4)))
         elif Is:
-            if Readers:
-                Wrong.append("its constant '" + Is.group(1) + "' follows a function")
+            if Readers or Setters:
+                Wrong.append("its constant '" + Is.group(1) + "' follows a function or a procedure")
 
             Names.append(Is.group(1))
         else:
-            Wrong.append("it holds what is neither a constant string of 'Standard' nor a function which returns one: " + Declaration.strip()[:100])
+            Wrong.append("it holds what is neither a constant string of 'Standard', nor a function which returns one, nor a procedure which takes one: " + Declaration.strip()[:100])
 
     Less    = Text[:Found[0].start()] + Text[Found[0].end():]
     Beside  = visible_Part(Less)
@@ -194,9 +229,14 @@ def the_Texts(Text):
         if not re.search(r"^   " + re.escape(Name) + r" : ", Beside, re.M):
             Wrong.append("its constant '" + Name + "' has none of its name beside it")
 
-    for Name, Of, Class_wide in Readers:
+    def read_by(Name):
+        """The names of what a function of a name may read: the name, and the name less the prefix of one which is taken."""
+
         Plain = re.sub(r"^the_(\w+?)(?:_\d+)?$", r"\1", Name) if Name.startswith("the_") else Name     # As it is, where no name was taken.
-        Read  = [Name] + ([Plain] if Plain != Name else [])
+        return [Name] + ([Plain] if Plain != Name else [])
+
+    for Name, Of, Class_wide, Kind in Readers:
+        Read  = read_by(Name)
 
         if Of is None:
             if not any(re.search(r"^   " + re.escape(Each) + r" : ", Beside, re.M) for Each in Read):
@@ -212,12 +252,80 @@ def the_Texts(Text):
             if not Record or not any(re.search(r"^\s+" + re.escape(Each) + r" : ", Record.group(0), re.M) for Each in Read):
                 Wrong.append("its function '" + Name + "' has no component of its name in the record of the spec")
 
-    Declared_in_it = [Each.lower() for Each in Names] + [Name.lower() for Name, Of, Class_wide in Readers]
+    #  A procedure sets what a function of the package reads: a variable or a component of the name which follows
+    #  'set_', read as the kind of string which the procedure takes, of the same object.
+    #
+    for Name, Of, Class_wide, Kind in Setters:
+        Set = set_Names(Name)
+
+        if not Set:
+            Wrong.append("its procedure '" + Name + "' is not named 'set_' and a name")
+
+        elif not any(    (Its_Of, Its_Class_wide, Its_Kind) == (Of, Class_wide, Kind)
+                     and any(Each in read_by(Reader) for Each in Set)
+                     for Reader, Its_Of, Its_Class_wide, Its_Kind in Readers):
+            Wrong.append("its procedure '" + Name + "' sets what no function of the package reads as that kind of string, of that object")
+
+        elif Of is None:
+            if not any(re.search(r"^   " + re.escape(Each) + r" : ", Beside, re.M) for Each in Set):
+                Wrong.append("its procedure '" + Name + "' has no variable of its name beside it")
+
+        elif not Record or not any(re.search(r"^\s+" + re.escape(Each) + r" : ", Record.group(0), re.M) for Each in Set):
+            Wrong.append("its procedure '" + Name + "' has no component of its name in the record of the spec")
+
+    Declared_in_it = (  [Each.lower() for Each in Names]
+                      + [Name.lower() for Name, Of, Class_wide, Kind in Readers]
+                      + [Name.lower() for Name, Of, Class_wide, Kind in Setters])
 
     if len(set(Declared_in_it)) != len(Declared_in_it):
         Wrong.append("two of its declarations have one name")
 
-    return Less, Found[0].group(1), Names, Readers, Wrong
+    return Less, Found[0].group(1), Names, Readers, Setters, Wrong
+
+
+def the_reached_Setters(Forms, With, Before):
+    """The forms of a spec which are procedures that set a member which a function reaches, and what is wrong of them. A
+       form has the name of the subprogram which it is a form of, which the spec declares without the option: one of a
+       name which the spec has not there is such a procedure. It must take a pointer to an object of the spec and a
+       string of 'Standard', and be named 'set_' and the name of a function of the spec which takes that pointer alone,
+       and whose form returns that kind of string."""
+
+    Package  = re.search(r"^package\s+([\w.]+)\s+is", With, re.M)
+    Old      = visible_Part(Before)
+    Declared = set(Found.group(1).lower()     # What has no name is the profile of an access type, and no subprogram.
+                   for Found in (Its_Name.match(Old[Start:End]) for Start, End in the_Subprograms(Old)) if Found)
+    Found    = []
+    Wrong    = []
+
+    for Form, is_Within in Forms:
+        Named = Its_Name.match(Form)
+        Name  = Named.group(1) if Named else ""
+
+        if is_Within or not Named or Name.lower() in Declared:
+            continue
+
+        Sets = A_reached_Setter.fullmatch(Form)
+        Found.append(Name)
+
+        if not Sets:
+            Wrong.append("a form has the name of no subprogram of the spec, and is no procedure which sets a member that a function reaches: " + " ".join(Form.split())[:120])
+            continue
+
+        if not Package or Sets.group(2) != Package.group(1):
+            Wrong.append("the procedure '" + Name + "' takes a pointer to an object of another package")
+
+        Reaches = [re.compile(r"\s*function\s+" + re.escape(Each) + r"\s+\(Object : in " + re.escape(Sets.group(2)) + r"\.Pointer\) return ")
+                   for Each in set_Names(Name)]
+
+        if not any(Each.match(Old[Start:End]) for Each in Reaches for Start, End in the_Subprograms(Old)):
+            Wrong.append("the procedure '" + Name + "' is named after no function of the spec which takes the pointer alone")
+
+        elif not any(    Each.match(Its_Form)
+                     and re.search(r"\breturn standard\." + Sets.group(3) + r";\s*$", Its_Form)
+                     for Each in Reaches for Its_Form, Its_Within in Forms if not Its_Within):
+            Wrong.append("the procedure '" + Name + "' sets what the form of its function does not read as that kind of string")
+
+    return Found, Wrong
 
 
 def is_a_Primitive(Form, Spec_Text):
@@ -277,13 +385,13 @@ def check(the_Case):
 
     if Thin.returncode != 0:
         shutil.rmtree(Folder, ignore_errors=True)
-        return Name, 0, 0, None, 0, 0, 0, 0
+        return Name, 0, 0, None, 0, 0, 0, 0, 0, 0
 
     Generated = generate(["-thicken"], Folder)
 
     if Generated.returncode != 0:
         open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
-        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0, 0, 0, 0
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0, 0, 0, 0, 0, 0
 
     Wrong  = []
     Beside = []     # Where the specs of a module which the case imports are.
@@ -308,6 +416,7 @@ def check(the_Case):
     Forged = 0
     Texted = 0
     Read   = 0
+    Set    = 0
 
     if sorted(Each for Each in os.listdir(Plain) if Each.endswith(".ads")) != Specs:
         Wrong.append("it has other specs than without the option")
@@ -324,9 +433,10 @@ def check(the_Case):
 
         With, Before = read(os.path.join(Folder, Spec)), read(os.path.join(Plain, Spec))
 
-        With, Its_Package, Its_Texts, Its_Readers, Amiss = the_Texts(With)     # The spec less its package of strings.
+        With, Its_Package, Its_Texts, Its_Readers, Its_Setters, Amiss = the_Texts(With)     # The spec less its package of strings.
         Texted                += len(Its_Texts)
         Read                  += len(Its_Readers)
+        Set                   += len(Its_Setters)
         Wrong                 += ["the package of strings of the spec '" + Spec + "': " + Each for Each in Amiss]
 
         if Its_Mark in Before:
@@ -362,6 +472,11 @@ def check(the_Case):
             if the_Forms(Before):
                 Wrong.append("the spec '" + Spec + "' names a string of 'Standard' without the option, so its forms are not told")
 
+            Reached_set, Amiss = the_reached_Setters(Its, With, Before)
+            Set               += len(Reached_set)
+            Forms             -= len(Reached_set)     # Each is counted as what it is, and not as a form of a subprogram.
+            Wrong             += ["the spec '" + Spec + "': " + Each for Each in Amiss]
+
             for Each, is_Within in Its:
                 if is_Within:     # No primitive, wherever it is declared within another package.
                     if not is_of_a_Constructor(Each, With):
@@ -396,7 +511,7 @@ def check(the_Case):
     if not Wrong:
         shutil.rmtree(Folder, ignore_errors=True)
 
-    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged, Texted, Generated.stdout.count(No_Text), Read
+    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged, Texted, Generated.stdout.count(No_Text), Read, Set
 
 
 os.makedirs(Build, exist_ok=True)
@@ -404,18 +519,20 @@ os.makedirs(Build, exist_ok=True)
 with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
     Results = list(Pool.map(check, the_Cases(Only)))
 
-Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Wrong is None]
-Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Wrong]
-All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
-All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
-All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
-All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
-All_Texted   = sum(Texted   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
-All_Untexted = sum(Untexted for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
-With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Bodies)
-With_a_Text  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Texted)
-All_Read     = sum(Read     for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results)
-With_a_Read  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results if Read)
+Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Wrong is None]
+Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Wrong]
+All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+All_Texted   = sum(Texted   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+All_Untexted = sum(Untexted for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Bodies)
+With_a_Text  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Texted)
+All_Read     = sum(Read     for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+With_a_Read  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Read)
+All_Set      = sum(Set      for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
+With_a_Set   = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Set)
 
 if not Only and All_Bodies == 0:
     Failures.append(("every case", "no case has a body, so nothing is checked"))
@@ -426,6 +543,9 @@ if not Only and All_Texted == 0:
 if not Only and All_Read == 0:
     Failures.append(("every case", "no case has a variable or a member which is read as a string of Ada, so none is checked"))
 
+if not Only and All_Set == 0:
+    Failures.append(("every case", "no case has a variable or a member which is set to a string of Ada, so none is checked"))
+
 with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name, Wrong in Failures:
         Report.write(Name + ": " + Wrong + "\n")
@@ -433,17 +553,18 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its run fails without the option too\n")
 
-    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read in Results:
+    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results:
         if Bodies or Withheld or Texted or Untexted or Read:
             Report.write(Name + ": %d bodies, %d forms which take or return a 'String'" % (Bodies, Forms)
                               + (", %d of them of constructors" % Forged if Forged else "")
                               + (", %d withheld as an earlier function has the form, or as the class is abstract" % Withheld if Withheld else "")
                               + (", %d constants which are given a string of Ada" % Texted if Texted else "")
                               + (", %d which are given none, as no such string holds their characters" % Untexted if Untexted else "")
-                              + (", %d variables and members which a function reads as a string of Ada" % Read if Read else "") + "\n")
+                              + (", %d variables and members which a function reads as a string of Ada" % Read if Read else "")
+                              + (", %d which a procedure sets to one" % Set if Set else "") + "\n")
 
-print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Constants which are given a string of Ada: %d, of %d cases (%d given none, as no such string holds their characters).   Variables and members which a function reads as a string of Ada: %d, of %d cases.   Cases which fail: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, All_Texted, With_a_Text, All_Untexted, All_Read, With_a_Read, len(Failures)))
+print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Constants which are given a string of Ada: %d, of %d cases (%d given none, as no such string holds their characters).   Variables and members which a function reads as a string of Ada: %d, of %d cases.   Variables and members which a procedure sets to one: %d, of %d cases.   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, All_Texted, With_a_Text, All_Untexted, All_Read, With_a_Read, All_Set, With_a_Set, len(Failures)))
 
 for Name, Wrong in Failures[:20]:
     print("   " + Name + ": " + Wrong)

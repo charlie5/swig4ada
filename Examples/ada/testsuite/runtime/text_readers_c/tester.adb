@@ -112,5 +112,57 @@ begin
       interfaces.C.Strings.free (the_Marked.label);
    end Structures_which_hold_others;
 
+
+   --  An array of characters holds its characters itself, and is set to a string of Ada by a procedure of 'Text'
+   --  beside the function which reads it: a pointer has none.
+   --
+   Arrays_which_Ada_sets :
+   declare
+      Ann    : aliased person.Item;
+      Raised : Boolean := False;
+   begin
+      text_readers_c.Binding.fill (Ann'unchecked_Access);
+
+      Text.set_name_buffer ("set by Ada");
+
+      check (Text.name_buffer = "set by Ada",                                  "a variable of C which is an array is set to a string of Ada");
+      check (      text_readers_c.name_buffer (0)  = 's'
+             and  text_readers_c.name_buffer (10) = nul
+             and  text_readers_c.name_buffer (15) = nul,                       "with a nul in each element after it");
+
+      Text.set_filled ("xyz");
+
+      check (Text.filled = "xyz",                                              "one which the string fills has no nul");
+
+      begin
+         Text.set_filled ("wxyz");
+      exception
+         when Constraint_Error =>
+            Raised := True;
+      end;
+
+      check (Raised,                                                           "and a longer string raises 'Constraint_Error'");
+      check (Text.filled = "xyz",                                              "with nothing set");
+
+      Text.set_nickname    ("nicky");
+      Text.set_wide_buffer ("wide " & Euro);
+
+      check (Text.nickname    = "nicky",                                       "an array of a typedef is set");
+      check (Text.wide_buffer = "wide " & Euro,                                "and one of wide characters, to a 'Wide_String'");
+
+      person.Text.set_code      (Ann, "B2");
+      person.Text.set_nickname  (Ann, "");
+      person.Text.set_wide_code (Ann, "W" & Euro);
+
+      check (person.Text.code (Ann) = "B2" and Ann.code (2) = nul,             "a member of a structure of C is set");
+      check (person.Text.nickname (Ann) = "" and Ann.nickname (0) = nul,       "one of a typedef to the string of no characters");
+      check (person.Text.wide_code (Ann) = "W" & Euro,                         "and one of wide characters");
+
+      person_part.Text.set_tag (Ann.part, "T");
+
+      check (person_part.Text.tag (Ann.part) = "T" and Ann.part.tag (3) = nul, "a member of a part with no name is set, in the package of the part");
+      check (person.Text.name (Ann) = "ann" and Ann.age = 33,                  "and what is beside them is as it was");
+   end Arrays_which_Ada_sets;
+
    finish;
 end Tester;
