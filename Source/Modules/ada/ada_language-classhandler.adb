@@ -744,6 +744,22 @@ is
 
 
 
+   procedure note_whether_it_is_a_string_View
+   --
+   --  Whether the class is the view of a string of the standard library, which the library file that declares it says
+   --  of it ('%feature ("ada:string_view")' of 'std_string_view.i'). The source generator asks it, for the forms which
+   --  '-thicken' adds.
+   --
+   is
+   begin
+      if Attribute (the_Node, "feature:ada:string_view") = "1"
+      then
+         new_c_Class.is_a_standard_string_View;
+      end if;
+   end note_whether_it_is_a_string_View;
+
+
+
    procedure note_whether_it_is_Thrown
    --
    --  Whether C++ throws the class, where its exceptions are to reach Ada ('-cpp-exceptions'). The interface file says
@@ -1037,6 +1053,7 @@ begin
    add_its_base_Classes;
    note_the_virtual_Destructor_of_its_Parent;
    note_whether_it_is_a_wide_String;
+   note_whether_it_is_a_string_View;
    note_whether_it_is_Thrown;
    let_it_be_Thrown;
 

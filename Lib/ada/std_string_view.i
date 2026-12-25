@@ -13,6 +13,10 @@
 #include <string_view>
 %}
 
+// The class is the view of a string of the standard library: with '-thicken' a subprogram which takes or returns
+// one has a form which takes and returns a 'String', of as many characters as the view counts.
+%feature ("ada:string_view") std::string_view;
+
 namespace std {
 
     class string_view {

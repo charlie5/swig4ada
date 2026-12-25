@@ -634,6 +634,13 @@ is
    function  is_a_standard_wide_String (Self : access Item)     return Boolean;
    procedure is_a_standard_wide_String (Self : access Item;   Now : in Boolean := True);
 
+   --  Whether the class is the view of a string of the standard library ('std::string_view'), which the library file
+   --  that declares it says of it ('%feature ("ada:string_view")'): a subprogram which takes or returns one has a
+   --  form which takes and returns a 'String', with '-thicken'.
+   --
+   function  is_a_standard_string_View (Self : access Item)     return Boolean;
+   procedure is_a_standard_string_View (Self : access Item;   Now : in Boolean := True);
+
    function  type_info_Symbol       (Self : access Item)     return unbounded_String;
    procedure type_info_Symbol_is    (Self : access Item;   Now : in unbounded_String);
 
@@ -724,6 +731,7 @@ private
                is_an_abstract_Class                      : Boolean := False;
                is_Thrown                                 : Boolean := False;
                is_a_standard_wide_String                 : Boolean := False;
+               is_a_standard_string_View                 : Boolean := False;
                type_info_Symbol                          : unbounded_String;
                throw_Symbol                              : unbounded_String;
 

@@ -1495,6 +1495,11 @@ is
                            then
                               new_ada_Record.is_a_standard_wide_String;
                            end if;
+
+                           if the_c_Type.is_a_standard_string_View
+                           then
+                              new_ada_Record.is_a_standard_string_View;
+                           end if;
                            new_ada_Record.throw_Symbol_is     (the_c_Type.throw_Symbol);
 
                            if the_c_Type.is_Packed

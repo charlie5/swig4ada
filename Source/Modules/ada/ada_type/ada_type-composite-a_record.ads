@@ -86,6 +86,9 @@ is
    procedure is_a_standard_wide_String (Self : access Item);
    function  is_a_standard_wide_String (Self : access Item) return Boolean;           -- Its class is a string of wide characters of the standard library ('std::wstring').
 
+   procedure is_a_standard_string_View (Self : access Item);
+   function  is_a_standard_string_View (Self : access Item) return Boolean;           -- Its class is the view of a string of the standard library ('std::string_view').
+
    procedure has_an_ineligible_Copy (Self : access Item);
    function  has_an_ineligible_Copy (Self : access Item) return Boolean;              -- See 'has_an_ineligible_Copy' of 'c_Type'.
    procedure cpp_Name_is            (Self : access Item;   Now : in unbounded_String);
@@ -179,6 +182,7 @@ private
          has_nontrivial_Members                    : Boolean := False;
          is_not_layout_Pod                         : Boolean := False;
          is_a_standard_wide_String                 : Boolean := False;
+         is_a_standard_string_View                 : Boolean := False;
          layout_Name                               : unbounded_String;
          type_info_Symbol                          : unbounded_String;
          throw_Symbol                              : unbounded_String;

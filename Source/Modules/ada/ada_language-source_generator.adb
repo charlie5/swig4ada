@@ -1911,23 +1911,28 @@ is
 
 
 
-   --  What a form needs of a class which is a string of wide characters of the standard library ('std::wstring',
-   --  'std::u16string', 'std::u32string'), each of which a library file declares in the module: its record, the
-   --  characters which it is made of, the constructor which makes one of a pointer to its characters, the function
-   --  which returns such a pointer, and its destructor. 'Item' is null of what is no such class.
+   --  What a form needs of a class of the module which is a string of the standard library, each of which a library
+   --  file declares: a string of wide characters ('std::wstring', 'std::u16string', 'std::u32string'), or the view of
+   --  a string ('std::string_view'). Of the first: its record, the characters which it is made of, the constructor
+   --  which makes one of a pointer to its characters, the function which returns such a pointer, and its destructor.
+   --  Of a view, which holds nothing and is not destructed: its record, the constructor which makes one of a pointer
+   --  to its characters and of their number, the function which returns the pointer, and the one which returns the
+   --  number, as the characters of a view need end in no nul. 'Item' is null of what is no such class.
    --
-   type wide_Class is
+   type string_Class is
       record
          Item        : ada_Type.view;
+         is_a_View   : Boolean        := False;
          Characters  : character_Kind := plain_Characters;
          Constructor : ada_Subprogram.view;
          Reader      : ada_Subprogram.view;
-         Destructor  : ada_Subprogram.view;
+         Counter     : ada_Subprogram.view;     -- Of a view.
+         Destructor  : ada_Subprogram.view;     -- Of a string of wide characters.
       end record;
 
-   no_Class : constant wide_Class := (others => <>);
+   no_Class : constant string_Class := (others => <>);
 
-   package wide_class_Vectors is new ada.Containers.Vectors (Positive, wide_Class);
+   package string_class_Vectors is new ada.Containers.Vectors (Positive, string_Class);
 
 
 
@@ -1936,7 +1941,7 @@ is
    --  is taken by a reference to a constant, and so is a pointer to such an object; or no string, which the form takes
    --  as the subprogram itself does. A pointer to a string of C++, and a reference to one which is no constant, is no
    --  string to the form: the function may change the string, or keep its address. A string of C++ is 'std::string',
-   --  or one of the three of wide characters, which then has its class.
+   --  or one of the three of wide characters or the view of a string, which then has its class.
    --
    type string_Form is (not_a_String,  a_C_String,  a_Cpp_String,  a_Cpp_String_by_Reference);
 
@@ -1944,7 +1949,7 @@ is
       record
          Form       : string_Form    := not_a_String;
          Characters : character_Kind := plain_Characters;
-         Class      : wide_Class;                             -- Of a string of wide characters of C++.
+         Class      : string_Class;                           -- Of a string of wide characters of C++, and of a view.
       end record;
 
    no_String : constant String_Kind := (others => <>);
@@ -1979,7 +1984,7 @@ is
 
 
 
-   function wide_Class_of (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return wide_Class
+   function wide_Class_of (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return string_Class
    --
    --  The class which a type is, or is a typedef of, where that is a string of wide characters of the standard library
    --  of which a form can make an object: the model says that it is one ('is_a_standard_wide_String'), and its package
@@ -2001,7 +2006,7 @@ is
       declare
          the_Record    : constant ada_Type.view    := the_Type.resolved_Type;
          its_Package   : constant ada_Package.view := ada_Package.view (the_Record.declaration_Package);
-         the_Class     :          wide_Class;
+         the_Class     :          string_Class;
          has_a_Default :          Boolean          := False;
          read_as       :          character_Kind   := plain_Characters;
 
@@ -2070,10 +2075,103 @@ is
 
 
 
+   function view_Class_of (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return string_Class
+   --
+   --  The class which a type is, or is a typedef of, where that is the view of a string of the standard library of
+   --  which a form can make an object and read the text: the model says that it is one ('is_a_standard_string_View'),
+   --  and its package has what the form needs, each found by what it takes and returns, as of a string of wide
+   --  characters: the constructor which takes a pointer to the characters and their number, a function of the object
+   --  which returns such a pointer, and one which returns such a number (the first, as a view has its 'size' and its
+   --  'length').
+   --
+   is
+      use ada_Type.composite;
+   begin
+      if        the_Type = null
+        or else the_Type.resolved_Type.all not in a_record.item'Class
+        or else not a_record.view (the_Type.resolved_Type).is_a_standard_string_View
+      then
+         return no_Class;
+      end if;
+
+      declare
+         the_Record  : constant ada_Type.view    := the_Type.resolved_Type;
+         its_Package : constant ada_Package.view := ada_Package.view (the_Record.declaration_Package);
+         the_Class   :          string_Class;
+
+
+         function is_the_Record (the_Type : in ada_Type.view) return Boolean
+         is (         the_Type /= null
+             and then the_Type.resolved_Type = the_Record);
+
+         function is_a_Count (the_Type : in ada_Type.view) return Boolean
+         is (         the_Type /= null
+             and then the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"interfaces.c.size_t").resolved_Type);
+
+         function points_to_plain_Characters (the_Type : in ada_Type.view) return Boolean
+         is
+            the_Kind : constant String_Kind := C_String_Kind_of (the_Type, the_ada_Lang);
+         begin
+            return          the_Kind.Form       = a_C_String
+                   and then the_Kind.Characters = plain_Characters;
+         end points_to_plain_Characters;
+
+      begin
+         for Each of its_Package.Subprograms
+         loop
+            if Each.access_Mode in ada_Subprogram.private_access | ada_Subprogram.protected_access
+            then
+               null;
+
+            elsif Each.is_Constructor
+            then
+               if         the_Class.Constructor = null
+                 and then Each.is_Function
+                 and then is_the_Record (Each.return_Type)
+                 and then Natural (Each.Parameters.Length) = 2
+                 and then points_to_plain_Characters (Each.Parameters.first_Element.my_Type)
+                 and then is_a_Count                 (Each.Parameters.last_Element .my_Type)
+               then
+                  the_Class.Constructor := Each;
+               end if;
+
+            elsif      Each.is_Function
+              and then Natural (Each.Parameters.Length) = 1
+              and then is_the_Record (Each.Parameters.first_Element.my_Type)
+            then
+               if         the_Class.Reader = null
+                 and then points_to_plain_Characters (Each.return_Type)
+               then
+                  the_Class.Reader := Each;
+
+               elsif      the_Class.Counter = null
+                 and then is_a_Count (Each.return_Type)
+               then
+                  the_Class.Counter := Each;
+               end if;
+            end if;
+         end loop;
+
+         if        the_Class.Constructor = null
+           or else the_Class.Reader      = null
+           or else the_Class.Counter     = null
+         then
+            return no_Class;
+         end if;
+
+         the_Class.Item      := the_Record;
+         the_Class.is_a_View := True;
+
+         return the_Class;
+      end;
+   end view_Class_of;
+
+
+
    function cpp_String_of (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return String_Kind
    --
    --  The string of C++ which a type is, as one that is taken by value, or no string: 'std::string', which Ada has as
-   --  'swig.std_Strings.std_String', one of the strings of wide characters, or a typedef of either.
+   --  'swig.std_Strings.std_String', one of the strings of wide characters, the view of a string, or a typedef of any.
    --
    is
    begin
@@ -2083,10 +2181,12 @@ is
       end if;
 
       declare
-         the_Class : constant wide_Class := wide_Class_of (the_Type, the_ada_Lang);
+         the_Class : constant string_Class := wide_Class_of (the_Type, the_ada_Lang);
+         the_View  : constant string_Class := view_Class_of (the_Type, the_ada_Lang);
       begin
-         return (if the_Class.Item = null then no_String
-                                          else (Form => a_Cpp_String,   Characters => the_Class.Characters,   Class => the_Class));
+         return (if    the_Class.Item /= null then (Form => a_Cpp_String,   Characters => the_Class.Characters,   Class => the_Class)
+                 elsif the_View .Item /= null then (Form => a_Cpp_String,   Characters => plain_Characters,       Class => the_View)
+                 else  no_String);
       end;
    end cpp_String_of;
 
@@ -2132,8 +2232,9 @@ is
 
    function Kind_of (the_Parameter : in ada_Parameter.view;   the_ada_Lang : access ada_Language.item) return String_Kind
    --
-   --  The object of a member function of a string of wide characters is no string to the form of that function: it
-   --  is the object which the function is called of ('c_str (Self : in Item)', whose form returns its text).
+   --  The object of a member function of a string of wide characters, or of a view, is no string to the form of that
+   --  function: it is the object which the function is called of ('c_str (Self : in Item)', whose form returns its
+   --  text).
    --
    is
       of_C : constant String_Kind := C_String_Kind_of (the_Parameter.my_Type, the_ada_Lang);
@@ -2148,7 +2249,7 @@ is
       begin
          if by_Value.Form /= not_a_String
          then
-            return (if         by_Value.Characters /= plain_Characters
+            return (if         by_Value.Class.Item /= null
                       and then the_Parameter.Name = "Self"
                     then no_String
                     else by_Value);
@@ -2201,7 +2302,8 @@ is
    function result_Kind (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return String_Kind
    --
    --  What a subprogram returns, to its form which '-thicken' adds: a string of C, a string of C++ which it gives in
-   --  an object of its caller or by a reference, or no string.
+   --  an object of its caller or by a reference, a view which it returns by value, as any structure is returned, or
+   --  no string.
    --
    is
    begin
@@ -2218,11 +2320,49 @@ is
 
       elsif Self.is_Function
       then
-         return C_String_Kind_of (Self.return_Type, the_ada_Lang);
+         declare
+            of_C     : constant String_Kind := C_String_Kind_of (Self.return_Type, the_ada_Lang);
+            by_Value : constant String_Kind := (if        of_C.Form /= not_a_String
+                                                  or else Self.is_Constructor
+                                                then no_String
+                                                else cpp_String_of (Self.return_Type, the_ada_Lang));
+         begin
+            return (if    of_C.Form /= not_a_String then of_C
+                    elsif by_Value.Class.is_a_View  then by_Value
+                    else  no_String);
+         end;
       else
          return no_String;
       end if;
    end result_Kind;
+
+
+
+   function read_View_of (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return string_Class
+   --
+   --  The class of the view whose characters a subprogram returns a pointer to, where it is the function of that class
+   --  by which a form reads a view ('data' of 'std::string_view'), or no class. The characters of a view need end in
+   --  no nul, so the form of that function returns as many as its object counts, where the form of any other function
+   --  which returns a pointer to characters reads them up to their nul.
+   --
+   is
+   begin
+      if        not Self.is_Function
+        or else Natural (Self.Parameters.Length) /= 1
+      then
+         return no_Class;
+      end if;
+
+      declare
+         use type ada_Subprogram.view;
+         the_Class : constant string_Class := view_Class_of (Self.Parameters.first_Element.my_Type, the_ada_Lang);
+      begin
+         return (if         the_Class.Item /= null
+                   and then the_Class.Reader = ada_Subprogram.view (Self)
+                 then the_Class
+                 else no_Class);
+      end;
+   end read_View_of;
 
 
 
@@ -2878,7 +3018,7 @@ is
                               declaration_Package : access ada_Package   .item'Class;
                               the_ada_Lang        : access ada_Language.item;
                               the_Freer           : in     String;
-                              guards_of           : not null access function (the_Class : in wide_Class) return String) return unbounded_String
+                              guards_of           : not null access function (the_Class : in string_Class) return String) return unbounded_String
    --
    --  The body of the form of a subprogram which takes and returns a 'String' ('-thicken'), for the body of its
    --  package. It gives the subprogram itself a copy of each 'String', which lasts for the call alone, and returns a
@@ -2906,6 +3046,12 @@ is
    --  string of wide characters of C is; and its guard is of the package which the body instantiates for the class
    --  ('guards_of' names it, within the package of the subprogram), as the class is no type of a support package.
    --
+   --  A view of a string is an object of the body too, of the class which its module declares, made of a copy of the
+   --  characters and of their number, so that a nul among them is one of them. It holds nothing, and has no guard. One
+   --  which is returned is held by the body, by value or by the pointer of its class, and its text is as many
+   --  characters as it counts, read by 'to_Ada' of the support package 'swig.string_Views'. So is the text which the
+   --  form of the function of a view that returns the pointer to its characters gives ('read_View_of').
+   --
    --  Each name is written from its package. Where a parameter has the name of one of those packages, they are named
    --  from 'Standard', which no parameter of this form is named ('written_Names'); and a name which the body declares
    --  is one which no parameter has. The subprogram is called with each argument named: a subprogram of its name which
@@ -2923,7 +3069,9 @@ is
       Std              : constant String                := Root & "swig.std_Strings.";
       Pointers         : constant String                := Root & "swig.pointers.";
       Wides            : constant String                := Root & "swig.wide_Strings.";
+      Views            : constant String                := Root & "swig.string_Views.";
       its_result_Kind  : constant String_Kind           := result_Kind (Self, the_ada_Lang);
+      read_View        : constant string_Class          := read_View_of (Self, the_ada_Lang);
       by_Parameter     : constant Boolean               := returns_a_String_by_Parameter (Self, the_ada_Lang);
       by_Reference     : constant Boolean               := returns_a_String_by_Reference (Self, the_ada_Lang);
       returns_a_String : constant Boolean               :=          its_result_Kind.Form       = a_C_String
@@ -3004,9 +3152,10 @@ is
       is (Pointers & "c_" & Characters_of (Kind) & "_t_Pointers.");
 
 
-      function Package_of (the_Class : in wide_Class) return String
+      function Package_of (the_Class : in string_Class) return String
       --
-      --  The package of a class which is a string of wide characters of C++, from which each name of it is written.
+      --  The package of a class which is a string of wide characters of C++, or a view, from which each name of it is
+      --  written.
       --
       is (Root & to_String (the_Class.Item.declaration_Package.qualified_Name) & ".");
 
@@ -3015,7 +3164,10 @@ is
       --
       --  The string of Ada which a string of C++ holds, as the body writes it of an object which 'the_Object' names.
       --
-      is (if Kind.Characters = plain_Characters
+      is (if    Kind.Class.is_a_View
+          then   Views & "to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader .Name) & " (" & the_Object & "), "
+                                    & Package_of (Kind.Class) & to_String (Kind.Class.Counter.Name) & " (" & the_Object & "))"
+          elsif Kind.Characters = plain_Characters
           then Std & "to_Ada (" & the_Object & ")"
           else Wides & "to_Ada (" & Package_of (Kind.Class) & to_String (Kind.Class.Reader.Name) & " (" & the_Object & "))");
 
@@ -3058,6 +3210,27 @@ is
          return the_Object;
       end guarded_String;
 
+
+      function made_View (Named : in String;   Value : in String;   Kind : in String_Kind;   is_pointed_to : in Boolean) return String
+      --
+      --  The name of a view which the body declares, of the characters of the string of Ada 'Value': of a copy of
+      --  them, which the body declares too, and of their number. One which the subprogram is given a pointer to is no
+      --  constant.
+      --
+      is
+         the_Object  : constant String := local_Name (Named);
+         the_Copy    : constant String := local_Name (the_Object & "_Characters");
+         its_Package : constant String := Package_of (Kind.Class);
+      begin
+         append (the_Source,   "      " & the_Copy & " : aliased " & C & "char_array := " & C & "to_C (" & Value & ");"                   & NL
+                             & "      " & the_Object & " : " & (if is_pointed_to then "aliased " else "constant ")
+                             & Root & to_String (Kind.Class.Item.qualified_Name)
+                             & " := " & its_Package & to_String (Kind.Class.Constructor.Name)
+                             & " (" & Strings & "to_chars_ptr (" & the_Copy & "'unchecked_Access), " & Value & "'Length);"               & NL);
+
+         return the_Object;
+      end made_View;
+
    begin
       append (the_Source,  NL & specification_Source (Self                => Self,
                                                       declaration_Package => declaration_Package,
@@ -3093,10 +3266,15 @@ is
                   end;
 
                when a_Cpp_String =>
-                  Arguments.append (Argument & guarded_String ("the_" & the_Name, Value => the_Name, Kind => the_Kind));
+                  Arguments.append (Argument & (if the_Kind.Class.is_a_View
+                                                then made_View      ("the_" & the_Name, Value => the_Name, Kind => the_Kind, is_pointed_to => False)
+                                                else guarded_String ("the_" & the_Name, Value => the_Name, Kind => the_Kind)));
 
                when a_Cpp_String_by_Reference =>
-                  Arguments.append (Argument & guarded_String ("the_" & the_Name, Value => the_Name, Kind => the_Kind) & "'unchecked_Access");
+                  Arguments.append (Argument & (if the_Kind.Class.is_a_View
+                                                then made_View      ("the_" & the_Name, Value => the_Name, Kind => the_Kind, is_pointed_to => True)
+                                                else guarded_String ("the_" & the_Name, Value => the_Name, Kind => the_Kind))
+                                             & "'unchecked_Access");
 
                when not_a_String =>
                   --  The object of a tagged type is an access parameter of a function, and of mode 'in out' in a
@@ -3123,6 +3301,43 @@ is
                                 &                                                               NL
                                 & "      return " & Text_of (the_Result, its_result_Kind) & ";" & NL);
          end;
+
+      elsif its_result_Kind.Class.is_a_View
+      then
+         --  A view is held by the body, as two functions of it give its text: the object itself where it is returned
+         --  by value, and the pointer of its class where a reference to one is. A reference to a new view, which the
+         --  caller owns, is freed by 'the_Freer' once its text is had.
+         --
+         declare
+            the_Result : constant String := local_Name ("the_Result");
+            its_Type   : constant String := (if by_Reference then Package_of (its_result_Kind.Class) & "Pointer"
+                                                             else Root & to_String (its_result_Kind.Class.Item.qualified_Name));
+            its_Text   : constant String := Text_of (the_Result & (if by_Reference then ".all" else ""),  its_result_Kind);
+         begin
+            append (the_Source,   "      " & the_Result & " : constant " & its_Type            & NL
+                                & "        := " & the_Call (Indent => "             ") & ";"  & NL);
+
+            if the_Freer = ""
+            then
+               append (the_Source,   "   begin"                       & NL
+                                   & "      return " & its_Text & ";" & NL);
+            else
+               declare
+                  the_Text : constant String := local_Name ("the_Text");
+               begin
+                  append (the_Source,   "      " & the_Text & " : constant " & the_String & " := " & its_Text & ";" & NL
+                                      & "   begin"                                                                  & NL
+                                      & "      " & its_Name & the_Freer & " (" & the_Result & ");"                  & NL
+                                      & "      return " & the_Text & ";"                                            & NL);
+               end;
+            end if;
+         end;
+
+      elsif read_View.Item /= null
+      then
+         append (the_Source,   "   begin"                                                                                                    & NL
+                             & "      return " & Views & "to_Ada (" & its_Name & Self.Name & " (" & Arguments.first_Element & "),"           & NL
+                             & "                    " & Package_of (read_View) & to_String (read_View.Counter.Name) & " (" & the_Names.first_Element & "));" & NL);
 
       elsif by_Reference
         and then the_Freer /= ""
@@ -3707,9 +3922,10 @@ is
       body_needs_C_Strings    :      Boolean := False;      -- Those bodies name 'interfaces.c.Strings',
       body_needs_std_Strings  :      Boolean := False;      -- 'swig.std_Strings',
       body_needs_wide_Strings :      Boolean := False;      -- 'swig.wide_Strings',
+      body_needs_string_Views :      Boolean := False;      -- 'swig.string_Views',
       body_needs_Pointers     :      Boolean := False;      -- and the pointers of 'swig.Pointers'.
-      body_Classes        :          wide_class_Vectors.Vector;     -- The strings of wide characters of C++ which those bodies name,
-      guarded_Classes     :          wide_class_Vectors.Vector;     -- those of which they make an object, which a guard destructs,
+      body_Classes        :          string_class_Vectors.Vector;     -- The strings of wide characters of C++ and the views which those bodies name,
+      guarded_Classes     :          string_class_Vectors.Vector;     -- those of which they make an object, which a guard destructs,
       guard_Names         :          String_Vectors.Vector;         -- and the package of guards of each, which the body instantiates.
       late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
 
@@ -3982,7 +4198,7 @@ is
 
 
 
-      function guards_of (the_Class : in wide_Class) return String
+      function guards_of (the_Class : in string_Class) return String
       --
       --  The package of guards for a class which is a string of wide characters of C++, which the body of this package
       --  instantiates of 'swig.wide_Strings.Guards' ahead of its subprograms: one for each class of which a form of the
@@ -5570,7 +5786,7 @@ is
                      --
                      --  A function whose caller owns what it returns has its form which returns a string free what it copies,
                      --  by the procedure of the package that frees one: a string of C, and a reference to a new string of C++
-                     --  where it is the pointer of 'swig.std_Strings', or to one of wide characters ('frees_by_its_Form'). Where the package has no such
+                     --  where it is the pointer of 'swig.std_Strings', or to one of wide characters or to a view ('frees_by_its_Form'). Where the package has no such
                      --  procedure (nothing says how the result is freed, as of a 'wchar_t *' with no 'newfree' typemap, or
                      --  another declaration has taken its name), the function has no such form, as its result would never be
                      --  freed.
@@ -5583,7 +5799,7 @@ is
 
                      frees_by_its_Form    : constant Boolean               :=        its_result_Kind.Form = a_C_String
                                                                               or else (         its_result_Kind.Form = a_Cpp_String_by_Reference
-                                                                                       and then (        its_result_Kind.Characters /= plain_Characters
+                                                                                       and then (        its_result_Kind.Class.Item /= null
                                                                                                  or else returns_the_standard_Pointer (the_Subprogram, the_ada_Lang)));
 
                      its_Result_is_freed  : constant Boolean               :=        not the_Subprogram.gives_a_new_Object
@@ -5765,7 +5981,9 @@ is
                            --  What the body names for a string of each kind: a string of wide characters of C which is given
                            --  needs no more than 'interfaces.C', and one which is returned is read by 'swig.wide_Strings' and held
                            --  by its pointer; a string of wide characters of C++ is read and guarded by that package too, and is
-                           --  of a class whose package the body needs the whole of.
+                           --  of a class whose package the body needs the whole of. So is a view, which is made of a pointer to
+                           --  its characters and read by 'swig.string_Views', as the function of a view which returns that
+                           --  pointer is.
                            --
                            declare
                               procedure note_what_it_needs (Kind : in String_Kind;   is_the_Result : in Boolean)
@@ -5789,21 +6007,36 @@ is
 
                                     when a_Cpp_String
                                        | a_Cpp_String_by_Reference =>
-                                       if Kind.Characters = plain_Characters
+                                       if Kind.Class.is_a_View
+                                       then
+                                          if is_the_Result
+                                          then
+                                             body_needs_string_Views := True;
+                                          else
+                                             body_needs_C_Strings := True;
+                                          end if;
+
+                                       elsif Kind.Characters = plain_Characters
                                        then
                                           body_needs_std_Strings := True;
                                        else
                                           body_needs_wide_Strings := True;
+                                       end if;
 
-                                          if not (for some Each of body_Classes => Each.Item = Kind.Class.Item)
-                                          then
-                                             body_Classes.append (Kind.Class);
-                                          end if;
+                                       if          Kind.Class.Item /= null
+                                         and then not (for some Each of body_Classes => Each.Item = Kind.Class.Item)
+                                       then
+                                          body_Classes.append (Kind.Class);
                                        end if;
                                  end case;
                               end note_what_it_needs;
                            begin
-                              note_what_it_needs (its_result_Kind, is_the_Result => True);
+                              if read_View_of (the_Subprogram, the_ada_Lang).Item /= null
+                              then
+                                 body_needs_string_Views := True;
+                              else
+                                 note_what_it_needs (its_result_Kind, is_the_Result => True);
+                              end if;
 
                               for Each of the_Subprogram.Parameters
                               loop
@@ -6033,6 +6266,11 @@ is
                body_Withs.append ("swig.wide_Strings");     -- Which no spec names.
             end if;
 
+            if body_needs_string_Views
+            then
+               body_Withs.append ("swig.string_Views");     -- Nor this.
+            end if;
+
             if         body_needs_Pointers
               and then not the_Package.Context.Withs (the_ada_Lang.Package_swig_pointers)
             then
@@ -6057,7 +6295,7 @@ is
             for Each in 1 .. Natural (guarded_Classes.Length)
             loop
                declare
-                  the_Class : constant wide_Class := guarded_Classes.Element (Each);
+                  the_Class : constant string_Class := guarded_Classes.Element (Each);
                begin
                   append (the_Guards,   NL
                                       & "   package " & guard_Names.Element (Each) & " is new swig.wide_Strings.Guards ("
