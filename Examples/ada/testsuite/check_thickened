@@ -4,7 +4,9 @@
 #
 #  With the option '-thicken' a subprogram which takes or returns a string of C or of C++ has a second form beside it,
 #  of the same name, which takes and returns a 'String' (a 'Wide_String' or a 'Wide_Wide_String' for a string of wide
-#  characters), and the package which declares it has a body which the tool writes ('shapes-binding.adb'). No other language module writes a body, the cases are generated without the option, and a
+#  characters), and the package which declares it has a body which the tool writes ('shapes-binding.adb'). A
+#  constructor has its form in a package within the package of its class ('Forge'), where it is no primitive of the
+#  type, and returns the type itself. No other language module writes a body, the cases are generated without the option, and a
 #  body which does not compile is found only by a program which uses its package: a parameter which has the name of
 #  a package that the body names, or of a name which the body declares, a form which Ada cannot tell from another
 #  subprogram of its package, a spec which no longer allows a body.
@@ -13,7 +15,8 @@
 #  it. Each body must compile, with the specs which it names. The option adds to what is written and changes nothing
 #  else: the wrapper must be, byte for byte, what it is without the option, and so must each spec of a package which
 #  has no body. And a spec of a package which has a body must declare each subprogram which it declares without the
-#  option, as it does there.
+#  option, as it does there: what it has more is its forms, and the package of the forms of its constructors, which
+#  must hold nothing else.
 #
 #  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
 #  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
@@ -38,10 +41,20 @@ Only  = sys.argv[1:]
 
 its_own_Imports = the_imported_Modules()
 
-No_Form = "is given no form which takes a 'String', as an earlier function of its name has that form."     # The tool's warning of a form which Ada could not tell from another.
+No_Form     = "is given no form which takes a 'String', as an earlier function of its name has that form."     # The tool's warning of a form which Ada could not tell from another.
+No_Abstract = "is given no form which takes a 'String', as its class is abstract."                              # And of the constructor of a class of which no function may return an object.
 
 Declared = re.compile(r"^[ \t]*(?:overriding\s+)?(?:function|procedure)\b", re.M)
 Aspect   = re.compile(r"\s+with\s+Import\s*,\s*Convention\s*=>\s*\w+\s*,\s*External_Name\s*=>\s*\"[^\"]*\"")
+Nested   = re.compile(r"^[ \t]+package\s+(\w+)\s+is[ \t]*\n.*?^[ \t]+end\s+\1\s*;", re.M | re.S)     # A package within the package of a spec, and no instance.
+
+#  What is left of the package of the forms of the constructors once its forms are taken away, as the tool writes it.
+#
+Emptied  = re.compile(r"\n   -- The constructors of the class which take a string of C or of C\+\+, each in the"
+                      r"\n   -- form which takes a string of Ada\."
+                      r"\n   --"
+                      r"\n   package (\w+) is"
+                      r"\n   end \1;")
 
 
 def visible_Part(Text):
@@ -80,15 +93,20 @@ def is_a_Form(Declaration):
 
 
 def the_Forms(Text):
-    """The forms which take or return a 'String' of the visible part of a spec."""
+    """The forms which take or return a 'String' of the visible part of a spec, each with whether it is declared in a
+       package within that of the spec, as the form of a constructor is."""
 
     Visible = visible_Part(Text)
-    return [Visible[Start:End] for Start, End in the_Subprograms(Visible) if is_a_Form(Visible[Start:End])]
+    Within  = [(Found.start(), Found.end()) for Found in Nested.finditer(Visible)]
+
+    return [(Visible[Start:End], any(First <= Start < Last for First, Last in Within))
+            for Start, End in the_Subprograms(Visible) if is_a_Form(Visible[Start:End])]
 
 
 def without_the_Forms(Text):
     """The visible part of a spec less the forms which take or return a 'String', and less what says how a subprogram
-       is imported, which a subprogram with such a form has by an aspect or by a twin, and less the blank lines."""
+       is imported, which a subprogram with such a form has by an aspect or by a twin, and less the blank lines; and
+       less the package of the forms of its constructors, where nothing but those forms was in it."""
 
     Visible = visible_Part(Text)
     Kept    = []
@@ -101,7 +119,7 @@ def without_the_Forms(Text):
 
     Kept.append(Visible[Place:])
 
-    return "\n".join(Line.rstrip() for Line in Aspect.sub("", "".join(Kept)).split("\n") if Line.strip())
+    return Emptied.sub("", "\n".join(Line.rstrip() for Line in Aspect.sub("", "".join(Kept)).split("\n") if Line.strip()))
 
 
 def is_a_Primitive(Form, Spec_Text):
@@ -116,10 +134,20 @@ def is_a_Primitive(Form, Spec_Text):
     return re.search(r"(?<![\w.])(?:" + re.escape(Package.group(1)) + r"\.)?Item\b(?!\s*')", Form, re.I) is not None
 
 
+def is_of_a_Constructor(Form, Spec_Text):
+    """Whether a form is one of a constructor: a function which returns the type of its spec."""
+
+    Package = re.search(r"^package\s+([\w.]+)\s+is", Spec_Text, re.M)
+
+    return (        Package is not None
+            and re.match(r"\s*function\b", Form) is not None
+            and re.search(r"\breturn\s+" + re.escape(Package.group(1)) + r"\.Item\s*;\s*$", Form, re.I) is not None)
+
+
 def check(the_Case):
     """Generates the case with the option and without it, and checks its bodies. Returns the name, how many bodies it
-       has, how many forms those declare, and what is wrong: nothing, or what failed; None where the case fails without
-       the option too."""
+       has, how many forms those declare, what is wrong (nothing, or what failed; None where the case fails without
+       the option too), how many forms are withheld, and how many of the forms are of constructors."""
 
     Name, Input, is_Cpp, Options = the_Case
 
@@ -150,13 +178,13 @@ def check(the_Case):
 
     if Thin.returncode != 0:
         shutil.rmtree(Folder, ignore_errors=True)
-        return Name, 0, 0, None, 0
+        return Name, 0, 0, None, 0, 0
 
     Generated = generate(["-thicken"], Folder)
 
     if Generated.returncode != 0:
         open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
-        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0, 0
 
     Wrong  = []
     Beside = []     # Where the specs of a module which the case imports are.
@@ -178,6 +206,7 @@ def check(the_Case):
     Bodies = sorted(Each for Each in os.listdir(Folder) if Each.endswith(".adb"))
     Specs  = sorted(Each for Each in os.listdir(Folder) if Each.endswith(".ads"))
     Forms  = 0
+    Forged = 0
 
     if sorted(Each for Each in os.listdir(Plain) if Each.endswith(".ads")) != Specs:
         Wrong.append("it has other specs than without the option")
@@ -195,8 +224,9 @@ def check(the_Case):
         With, Before = read(os.path.join(Folder, Spec)), read(os.path.join(Plain, Spec))
 
         if Spec[:-1] + "b" in Bodies:
-            Its    = the_Forms(With)
-            Forms += len(Its)
+            Its     = the_Forms(With)
+            Forms  += len(Its)
+            Forged += sum(1 for Each, is_Within in Its if is_Within)
 
             if not Its:
                 Wrong.append("the spec '" + Spec + "' has a body, and no form which takes or returns a 'String'")
@@ -204,8 +234,12 @@ def check(the_Case):
             if the_Forms(Before):
                 Wrong.append("the spec '" + Spec + "' names a string of 'Standard' without the option, so its forms are not told")
 
-            for Each in Its:
-                if is_a_Primitive(Each, With):
+            for Each, is_Within in Its:
+                if is_Within:     # No primitive, wherever it is declared within another package.
+                    if not is_of_a_Constructor(Each, With):
+                        Wrong.append("a form within a package of the spec '" + Spec + "' is not one of a constructor: " + " ".join(Each.split())[:120])
+
+                elif is_a_Primitive(Each, With):
                     Wrong.append("a form of the spec '" + Spec + "' is a primitive of its type: " + " ".join(Each.split())[:120])
 
             if without_the_Forms(With) != without_the_Forms(Before):
@@ -223,15 +257,15 @@ def check(the_Case):
         elif (Body + ":") in Compiled.stdout:     # Of the body itself: a spec draws warnings of its own, with every one asked for.
             Wrong.append("the body '" + Body + "' draws a warning: " + last_of(Compiled.stdout, Body + ":"))
 
-    Withheld = Generated.stdout.count(No_Form)
+    Withheld = Generated.stdout.count(No_Form) + Generated.stdout.count(No_Abstract)
 
-    if Thin.stdout.count(No_Form):
+    if Thin.stdout.count(No_Form) or Thin.stdout.count(No_Abstract):
         Wrong.append("a form is said to be withheld without the option")
 
     if not Wrong:
         shutil.rmtree(Folder, ignore_errors=True)
 
-    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld
+    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged
 
 
 os.makedirs(Build, exist_ok=True)
@@ -239,12 +273,13 @@ os.makedirs(Build, exist_ok=True)
 with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
     Results = list(Pool.map(check, the_Cases(Only)))
 
-Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld in Results if Wrong is None]
-Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld in Results if Wrong]
-All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld in Results)
-All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld in Results)
-All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld in Results)
-With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld in Results if Bodies)
+Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged in Results if Wrong is None]
+Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged in Results if Wrong]
+All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
+All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
+All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
+All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
+With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged in Results if Bodies)
 
 if not Only and All_Bodies == 0:
     Failures.append(("every case", "no case has a body, so nothing is checked"))
@@ -256,13 +291,14 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its run fails without the option too\n")
 
-    for Name, Bodies, Forms, Wrong, Withheld in Results:
+    for Name, Bodies, Forms, Wrong, Withheld, Forged in Results:
         if Bodies or Withheld:
             Report.write(Name + ": %d bodies, %d forms which take or return a 'String'" % (Bodies, Forms)
-                              + (", %d withheld as an earlier function has the form" % Withheld if Withheld else "") + "\n")
+                              + (", %d of them of constructors" % Forged if Forged else "")
+                              + (", %d withheld as an earlier function has the form, or as the class is abstract" % Withheld if Withheld else "") + "\n")
 
-print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d (%d withheld, as an earlier function has the form).   Cases which fail: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Withheld, len(Failures)))
+print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, len(Failures)))
 
 for Name, Wrong in Failures[:20]:
     print("   " + Name + ": " + Wrong)

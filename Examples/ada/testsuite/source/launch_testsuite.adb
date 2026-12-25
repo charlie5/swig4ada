@@ -2564,6 +2564,8 @@ begin
            Options => "-thicken");
       run ("string_view_forms",             -- Subprograms which take and return the view of a string of C++, each with such a form, which gives and reads as many characters as the view counts.
            Options => "-thicken");
+      run ("constructor_forms",             -- Constructors which take a string of C or of C++, each with a form which takes a string of Ada, in a package within that of its class, and which builds the object where it is.
+           Options => "-thicken");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

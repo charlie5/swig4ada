@@ -109,4 +109,21 @@ inline void declined (std::string text, int code)
   if (code != 0)   throw Failure (text.c_str (), code);
 }
 
+
+/* A class whose constructor throws where the name which it is given begins with '!'. The form of the constructor
+   which takes a 'String' has made a string of C++ by then, and C++ has built the name of the object: the exception
+   leaves the form, which destructs its string, and no object is made. */
+
+struct Fragile
+{
+  std::string name;
+
+  Fragile (const std::string& the_name) : name (the_name)
+  {
+    if (!the_name.empty () && the_name [0] == '!')   throw Failure (the_name.c_str (), 9);
+  }
+
+  const std::string& title () const   { return name; }
+};
+
 #endif

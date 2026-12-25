@@ -1,6 +1,7 @@
 with
      string_forms_thrown.Binding,
      string_forms_thrown.Failure,
+     string_forms_thrown.Fragile,
      string_forms_thrown.runtime_error,
 
      interfaces.C.Strings,
@@ -140,6 +141,46 @@ begin
       check (Count = 200,                                               "each of many exceptions through a form which made strings of C++ is handled");
       check (live_blocks = Before,                                      "and each of those strings is destructed as the exception leaves the form");
    end strings_of_cpp;
+
+
+   --  The form of a constructor, which is a function of the package 'Forge' of its class, builds the object where
+   --  its caller has it. Where the constructor throws there is no object, and the form has its string to destruct.
+   --
+   a_constructor :
+   declare
+      Count  :          Natural := 0;
+      Long   : constant String (1 .. 10_000) := [1 => '!',   others => 'w'];
+      Before : constant int     := live_blocks;
+   begin
+      declare
+         the_Object : aliased Fragile.Item := Fragile.Forge.construct ("sound");
+      begin
+         check (Fragile.title (the_Object) = "sound",                   "a constructor which does not throw gives the object, by its form which takes a 'String'");
+         Fragile.destruct_0 (the_Object);
+      end;
+
+      for Each in 1 .. 200
+      loop
+         begin
+            declare
+               the_Object : aliased Fragile.Item := Fragile.Forge.construct (Long);
+            begin
+               Fragile.destruct_0 (the_Object);     -- Not reached.
+               Count := 0;
+            end;
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               if         Failure.thrown_Object (the_Occurrence).code = 9
+                 and then Each > Count
+               then
+                  Count := Count + 1;
+               end if;
+         end;
+      end loop;
+
+      check (Count = 200,                                               "each of many exceptions which a constructor throws passes through its form");
+      check (live_blocks = Before,                                      "and the string which the form made is destructed, with what the constructor had built");
+   end a_constructor;
 
    finish;
 end Tester;
