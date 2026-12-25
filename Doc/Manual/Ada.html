@@ -51,6 +51,7 @@
 </ul>
 <li><a href="#Ada_layout">Layout</a>
 <li><a href="#Ada_modules">Modules</a>
+<li><a href="#Ada_comments">The comments of a header</a>
 <li><a href="#Ada_warnings">Warnings</a>
 </ul>
 </div>
@@ -304,6 +305,15 @@ pending.</td>
 <td>-debug-log</td>
 <td>Write a record of what the module does to <tt>swig4ada-debug.log</tt>, in the current
 directory. Setting the environment variable <tt>SWIG4ADA_DEBUG</tt> does the same.</td>
+</tr>
+
+<tr>
+<td>-doxygen</td>
+<td>Write, ahead of each declaration of a spec, the comment which the header has for it,
+where that is a comment which Doxygen reads (<tt>/** */</tt>, <tt>///</tt>; see
+<a href="#Ada_comments">The comments of a header</a>). It adds lines of comment
+to a binding and changes nothing else of it. By default no comment of a header is
+written.</td>
 </tr>
 
 <tr>
@@ -5329,7 +5339,134 @@ Its functions, variables and constants of no class are not bound; the wrapper mu
 the file, as the header of the module does where it includes it.
 </p>
 
-<H2><a name="Ada_warnings">41.10 Warnings</a></H2>
+<H2><a name="Ada_comments">41.10 The comments of a header</a></H2>
+
+
+<p>
+With the option <tt>-doxygen</tt>, a declaration of a binding has the comment which its
+header has for it, written ahead of it in its spec:
+</p>
+
+<div class="code"><pre>
+/**
+ * The kind of a pet.
+ */
+enum Kind
+{
+  Cat,     ///&lt; it purrs
+  Dog      ///&lt; it barks
+};
+
+/** A pet of the house. */
+struct Pet
+{
+  int  age;      ///&lt; in years
+  Kind kind;     // of which kind
+};
+
+/**
+ * Adds two numbers.
+ *
+ * \param a the first
+ * \param b the second
+ * \return their sum
+ */
+int add (int a, int b);
+</pre></div>
+
+<p>
+is, in the specs of the module:
+</p>
+
+<div class="targetlang"><pre>
+--  The kind of a pet.
+--
+type Kind is
+  (--  it purrs
+   Cat,
+   --  it barks
+   Dog);
+
+--  A pet of the house.
+--
+type Item is record
+   --  in years
+   age  : aliased Interfaces.C.int;
+   kind : aliased shapes.Kind;
+end record;
+
+--  Adds two numbers.
+--
+--  @param a the first
+--  @param b the second
+--  @return their sum
+--
+function add (a : in Interfaces.C.int;
+              b : in Interfaces.C.int) return Interfaces.C.int;
+</pre></div>
+
+<p>
+<b>Which comments.</b>
+Those which Doxygen reads: a comment which begins <tt>/**</tt>, <tt>/*!</tt>, <tt>///</tt>
+or <tt>//!</tt> and stands ahead of a declaration, and one which begins <tt>/**&lt;</tt>,
+<tt>/*!&lt;</tt>, <tt>///&lt;</tt> or <tt>//!&lt;</tt> and follows it.
+SWIG's scanner keeps those and passes over every other comment, so a plain one
+(<tt>/* */</tt>, <tt>//</tt>, as that of <tt>kind</tt> above) is in no spec.
+Nor is a comment which documents a file, a page or a group (<tt>@file</tt>,
+<tt>@defgroup</tt>, <tt>@name</tt>), which is of no declaration, nor the line which opens
+or closes a group of members (<tt>@{</tt>, <tt>@}</tt>).
+</p>
+
+<p>
+<b>What has one.</b>
+A type (a class, a structure, a union, an enumeration, a typedef), each member which is a
+component of the record of its class, each literal of an enumeration, a constant (one of a
+<tt>#define</tt> too), a variable, and a subprogram: a function, a member function, a
+constructor, a destructor.
+A member which the record does not show (one which a class adds to its base, or one of a class
+that C++ alone makes) has its comment ahead of each function which reads or sets it.
+The form of a subprogram which <tt>-thicken</tt> adds has the comment of the subprogram.
+The comments of the parameters of a function (<tt>int a /**&lt; the first */</tt>) are
+written with that of the function, each as a line <tt>@param</tt> with the name of its
+parameter; a function with no comment of its own has those alone.
+A comment which follows a declaration of several names (<tt>int b, c;  ///&lt; of c</tt>) is
+of the last of them.
+</p>
+
+<p>
+<b>How it is written.</b>
+As the header has it, less what marks it as a comment of C: the asterisks which begin the lines
+of a block, and the blanks which all its lines begin with, so a line which is indented beyond
+the others (an item of a list, a line of code) stays so.
+The commands of Doxygen are not translated, and stand as they are written
+(<tt>@see</tt>, <tt>\c</tt>, <tt>&lt;pre&gt;</tt>), but that a command which begins a line
+with a backslash is written with <tt>@</tt> (<tt>\param</tt> is <tt>@param</tt>), which is
+one to Doxygen and the form which GNATdoc reads too.
+The comment of a type, a constant, a variable or a subprogram ends with a line of
+<tt>--</tt> alone, and that of a component or of a literal stands directly ahead of it;
+that of the first literal of an enumeration follows the bracket, on its line.
+A tab is written as blanks, and any other control character as a blank.
+</p>
+
+<p>
+<b>Where a comment stands where none is expected.</b>
+SWIG's grammar takes such a comment ahead of a declaration, a member, a parameter or an
+enumerator, and after one.
+One which stands elsewhere (after the last enumerator and its comma, between the names of a
+declaration, right after the brace which opens a class) is passed over, as a plain comment is:
+no header is refused for a comment.
+The header is read as it is without the option, so a binding which is generated without it is
+generated with it.
+</p>
+
+<p>
+The option adds lines of comment to the specs and changes nothing else: each declaration is
+as it is without it, and so is the wrapper file.
+A comment ahead of a declaration whose storage class does not come first
+(<tt>int static count;</tt>) is not kept.
+</p>
+
+<H2><a name="Ada_warnings">41.11 Warnings</a></H2>
 
 
 <p>
