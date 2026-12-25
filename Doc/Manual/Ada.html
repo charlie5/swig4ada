@@ -2777,6 +2777,32 @@ does a public one, and <tt>%ignore</tt> of the function takes it out of the wrap
 Where the function is ignored, or the wrapper is compiled by another compiler, the override
 must not call that of its parent: the wrapper reaches such a function by the virtual call
 alone, which would reach the function of Ada again, without end.
+A function which overrides may return a pointer or a reference to a class which is derived
+from what the function of the base returns (<tt>Beam *lit ()</tt> in <tt>Shade</tt>, over
+<tt>virtual Flare *lit ()</tt> in <tt>Lamp</tt>). Where a <tt>Beam</tt> begins with its
+<tt>Flare</tt>, the function overrides as any other does, and returns what that of the base
+returns. Where it does not (<tt>Flare</tt> is a second base class of <tt>Beam</tt>, or is
+inherited virtually), C++ must adjust the result, and has two places for the function among
+the virtual functions of <tt>Shade</tt>. The type then has two functions of the one name,
+which differ in what they return: the package of the class declares
+<tt>function lit (Self : access Item) return Beam.Pointer</tt>, and inherits that of the base,
+which returns a <tt>Flare.Pointer</tt> and which it overrides in its private part. Ada chooses
+by the type which a call is to give, so a call must say it:
+<tt>the_Beam : constant Beam.Pointer := Shade.lit (the_Shade'Access);</tt>.
+A type which is derived from such a class in Ada overrides both functions. C++ calls a lamp
+by the place of the class by which it knows the lamp, and finds a function of Ada in a place
+which the type overrides alone: a type which overrides the one that returns a
+<tt>Beam.Pointer</tt> and no other is called where C++ has a <tt>Shade</tt>, and where it has
+a <tt>Lamp</tt> the function of <tt>Shade</tt> is called.
+Where the function of the class is pure, both are abstract. Where it is private or ignored,
+the type has the function of the base alone, and an <tt>unbound_virtual_&lt;n&gt;</tt> has
+the place of the other; a public function of a class below which overrides it is then a
+function of the class-wide type, which C++ dispatches.
+Where SWIG is not shown the class which is returned, with its base classes, ahead of the
+function, the tool cannot tell whether the result is adjusted, and says so with warning 862.
+It takes the function to have the one place; if it has two, a call of a virtual function which
+the class declares after it reaches another function. Show SWIG the class first, by an
+<tt>%include</tt> or an <tt>%import</tt> of its header ahead of the class which returns it.
 A virtual function which returns, by value, a class that C++ constructs
 (<tt>virtual Status Put (...)</tt>), or which takes a plain structure by value, cannot be
 called through the table of virtual functions from Ada, as C++ takes its arguments
