@@ -1,3 +1,4 @@
+example.h:1368: Warning 862: The virtual function 'lit' of class 'Smoky' returns a 'Ember', where the function which it overrides returns a 'Flame': whether C++ must adjust that result, and so gives the function a place of its own among the virtual functions of its class, is not known, as the interface does not show class 'Ember' ahead of it. It is taken to have none: if it has one, a call of a virtual function which is declared after it reaches another function.
 example.h:1386: Warning 862: The base class 'Orphaned<(Destination)>' of class 'Destination' is not known, and is ignored. The layout of the record does not match that of the class.
 example.h:489: Warning 862: The base class 'Unshown' of class 'Fronted' is not known, and is ignored. The layout of the record does not match that of the class.
 example.h:1368: Warning 861: Unable to bind the type 'Ember', which is not known.

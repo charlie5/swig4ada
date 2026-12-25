@@ -1965,6 +1965,191 @@ is
 
 
 
+   function place_of_Base (Self : access Item;   the_Base : in c_Type.view) return a_base_Place
+   is
+      type a_Truth is (Yes, No, Unsure);
+
+      function is_Empty (the_Class : in c_Type.view) return a_Truth
+      --
+      --  Whether an object of the class takes no room in an object of a class which is derived from it: it has no
+      --  members, no pointer to a table, and no base which has either.
+      --
+      is
+         Result : a_Truth := Yes;
+      begin
+         if the_Class.c_type_Kind /= c_Class
+         then
+            return Unsure;
+         end if;
+
+         if        the_Class.component_Count /= 0
+           or else the_Class.has_a_table_Pointer
+         then
+            return No;
+         end if;
+
+         if the_Class.my.has_an_unknown_Base
+         then
+            Result := Unsure;
+         end if;
+
+         for Each of the_Class.base_Classes
+         loop
+            case is_Empty (Each)
+            is
+               when Yes    => null;
+               when No     => return No;
+               when Unsure => Result := Unsure;
+            end case;
+         end loop;
+
+         return Result;
+      end is_Empty;
+
+
+      function Step (the_Class : in c_Type.view;   its_Base : in c_Type.view) return a_base_Place
+      --
+      --  Where the class has a base which it names itself.
+      --
+      is
+         Primary  : c_Type.view;     -- Its first base with a pointer to a table which it does not inherit virtually.
+         is_First : Boolean := True;
+         Before   : a_Truth := Yes;  -- Whether each base ahead of this one is empty.
+      begin
+         if the_Class.is_a_virtual_Base (its_Base)
+         then
+            return Displaced;
+         end if;
+
+         if the_Class.my.has_an_unknown_Base     -- Which may be its primary base, or lie ahead of this one.
+         then
+            return not_Known;
+         end if;
+
+         for Each of the_Class.base_Classes
+         loop
+            if         not the_Class.is_a_virtual_Base (Each)
+              and then Each.has_a_table_Pointer
+            then
+               Primary := Each;
+               exit;
+            end if;
+         end loop;
+
+         if Primary = its_Base
+         then
+            return at_the_Start;
+         end if;
+
+         --  A class with a pointer to a table begins with it, or with its primary base. A base which is empty takes
+         --  no room, and is at the start all the same.
+         --
+         if        Primary /= null
+           or else the_Class.has_a_table_Pointer
+         then
+            return (case is_Empty (its_Base)
+                    is
+                       when Yes    => at_the_Start,
+                       when No     => Displaced,
+                       when Unsure => not_Known);
+         end if;
+
+         --  One with none has its bases in their order.
+         --
+         for Each of the_Class.base_Classes
+         loop
+            exit when Each = its_Base;
+
+            is_First := False;
+
+            case is_Empty (Each)
+            is
+               when Yes    => null;
+               when No     => Before := No;   exit;
+               when Unsure => Before := Unsure;
+            end case;
+         end loop;
+
+         case is_Empty (its_Base)
+         is
+            when Unsure =>
+               return (if is_First then at_the_Start else not_Known);
+
+            when Yes =>
+               return (if Before = Yes then at_the_Start     -- Each of another class, or the base would be one of two.
+                                       else not_Known);      -- A member of the one ahead may be of its class, and at the start.
+            when No =>
+               return (if    is_First     then at_the_Start
+                       elsif Before = No  then Displaced
+                       else                    not_Known);   -- It may hold a class of one ahead, and be moved for it.
+         end case;
+      end Step;
+
+
+      Walked : c_Type.Vector;
+
+      function Place (the_Class : in c_Type.view;   is_Found : out Boolean) return a_base_Place
+      --
+      --  Where the class has the base, by the first way to it which is found: C++ takes a covariant result only where
+      --  there is one way, or where each way is through a class which is inherited virtually.
+      --
+      is
+         Result : a_base_Place;
+      begin
+         is_Found := False;
+
+         if        the_Class.c_type_Kind /= c_Class
+           or else Walked.contains (the_Class)
+         then
+            return not_Known;
+         end if;
+
+         Walked.append (the_Class);
+
+         for Each of the_Class.base_Classes
+         loop
+            if Each = the_Base
+            then
+               is_Found := True;
+               return Step (the_Class, Each);
+            end if;
+
+            Result := Place (Each, is_Found);
+
+            if is_Found
+            then
+               declare
+                  the_Step : constant a_base_Place := Step (the_Class, Each);
+               begin
+                  return (if    Displaced in the_Step | Result then Displaced     -- Whatever the other is: no offset is less than none.
+                          elsif not_Known in the_Step | Result then not_Known
+                          else                                      at_the_Start);
+               end;
+            end if;
+         end loop;
+
+         return not_Known;
+      end Place;
+
+      is_Found : Boolean;
+
+   begin
+      if        the_Base = null
+        or else Self.my.c_type_Kind /= c_Class
+      then
+         return not_Known;
+      end if;
+
+      if the_Base = Self.all'Access
+      then
+         return at_the_Start;
+      end if;
+
+      return Place (Self.all'Access, is_Found);
+   end place_of_Base;
+
+
+
    procedure add_unknown_Base (Self : access Item;   Name : in String)
    is
    begin

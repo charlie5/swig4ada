@@ -3317,17 +3317,40 @@ is
 
 
 
+   function what_is_Overridden (the_Member : in Node_Pointer) return String
+   --
+   --  What C++ goes by, beside its name, to tell whether a member function overrides another: its parameters, with
+   --  each typedef resolved, and whether it is constant. What it returns is no part of that, and the declarator has a
+   --  part of it ('f().p.' of 'Flare *lit ();', and 'f().' of 'BeamPtr lit ();', which overrides it where 'BeamPtr'
+   --  is a pointer to a class derived from 'Flare'): the function is taken alone. (Until 2026-12-25 the whole was
+   --  compared, and the second was no override of the first to this module, where the core does not say so: of a
+   --  private function, or below a base which is ignored.)
+   --
+   is
+      use type C.int;
+   begin
+      if get_Attribute (the_Member, "decl") = null
+      then
+         return "";
+      end if;
+
+      declare
+         the_Decl : constant SwigType_Pointer := SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Member, "decl")));
+      begin
+         return +doh_Item (if SwigType_isfunction (the_Decl) /= 0 then SwigType_pop_function (the_Decl)
+                                                                  else the_Decl);
+      end;
+   end what_is_Overridden;
+
+
+
    function virtual_in_the_Class (the_Function : in Node_Pointer;   the_Class : in Node_Pointer) return Node_Pointer
    --
    --  The virtual function of the name and the parameters of the given one which the class itself declares, or null.
    --
    is
       function resolved (the_Member : in Node_Pointer) return String
-      is
-      begin
-         return (if get_Attribute (the_Member, "decl") = null then ""
-                 else +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Member, "decl")))));
-      end resolved;
+      renames what_is_Overridden;
 
       its_Name   : constant String       := plain (Attribute (the_Function, "name"));     -- The name of a member which has been dealt with is qualified.
       its_Decl   : constant String       := resolved (the_Function);                      -- A parameter may be named by a typedef in one of the two.
@@ -3465,6 +3488,261 @@ is
 
 
 
+   function overridden_in_a_Parent (Self : access Item;   the_Function : in Node_Pointer;
+                                                          the_Class    : in Node_Pointer) return Node_Pointer
+   --
+   --  The virtual function which the given one overrides, in the nearest class above the given one which the Ada type
+   --  of the current class is derived from, or null: as 'bound_in_a_Parent', whether or not it is a primitive of its
+   --  type, and whatever its access. The class is the current one, or one which its Ada type is derived from.
+   --
+   is
+      use type DOH_Pointer;
+      use type C.int;
+
+      Bases : constant DOH_Pointer := DOH_Pointer (get_Attribute (the_Class, "allbases"));
+   begin
+      if Bases = null
+      then
+         return null;
+      end if;
+
+      for Each in 0 .. DohLen (Bases) - 1
+      loop
+         declare
+            the_Base : constant Node_Pointer := Node_Pointer (DohGetitem (Bases, Each));
+            Owner    : constant String       := Attribute (the_Base, "sym:name");
+            Found    :          Node_Pointer := virtual_in_the_Class (the_Function, the_Base);
+         begin
+            if        Found = null
+              or else Attribute (Found, "feature:extend") /= ""
+              or else not (        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
+                           or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False))     -- Not known by this name.
+            then
+               Found := overridden_in_a_Parent (Self, the_Function, the_Base);
+            end if;
+
+            if Found /= null
+            then
+               return Found;
+            end if;
+         end;
+      end loop;
+
+      return null;
+   end overridden_in_a_Parent;
+
+
+
+   function class_of_a_Member (the_Member : in Node_Pointer) return Node_Pointer
+   --
+   --  The class which declares the member, or null.
+   --
+   is
+      the_Parent : Node_Pointer := parent_Node (the_Member);
+   begin
+      while      the_Parent /= null
+        and then Attribute (the_Parent, "nodeType") /= "class"
+      loop
+         the_Parent := parent_Node (the_Parent);
+      end loop;
+
+      return the_Parent;
+   end class_of_a_Member;
+
+
+
+   function is_placed_by_its_Result (Self : access Item;   the_Function : in Node_Pointer;
+                                                           the_Class    : in Node_Pointer;
+                                                           is_handed_on : in Boolean := False) return Boolean;
+   --
+   --  Whether the function, which overrides a virtual one of a class that the Ada type of its class is derived from,
+   --  has a place of its own in the table of its class all the same, for what it returns.
+   --
+   --  C++ lets a function which overrides return a pointer or a reference to a class which is derived from the class
+   --  of the result of the function that it overrides. Where a pointer to the one is no pointer to the other as it
+   --  stands (the base is at an offset, or is inherited virtually: 'place_of_Base' of the model), the place which is
+   --  overridden is given a function which adjusts the result, and the function itself a place among those which its
+   --  class adds, in the order of its declaration (Itanium C++ ABI, 2.5.2). A class below which overrides it in turn
+   --  has that place, where its result needs no adjusting to this one, and so on.
+   --
+   --  (Until 2026-12-25 such a function had the place which it overrides alone: each virtual function which its class
+   --  or a class below declares after it was called one place early, and a call of it with no dispatching gave a
+   --  pointer which was not adjusted, with nothing said.)
+   --
+   --  Where the model cannot tell, the function is taken to have none, as it was, with a warning.
+   --
+   --  'is_handed_on' says that the core is handing the declaration on, for which time its type is whole. It is noted
+   --  on the node, as a class below asks it again.
+
+
+   function the_Place_of (Self : access Item;   the_Function : in Node_Pointer) return Node_Pointer
+   --
+   --  The function which declares the place that the given one has in the table of its class, by which the result of
+   --  that place is typed: itself, where it overrides nothing of a parent of the Ada type or is placed by its
+   --  result, and else that of the function which it overrides.
+   --
+   is
+      the_Class  : constant Node_Pointer := class_of_a_Member (the_Function);
+      Overridden : constant Node_Pointer := (if the_Class = null then null
+                                                                 else overridden_in_a_Parent (Self, the_Function, the_Class));
+   begin
+      if        Overridden = null
+        or else is_placed_by_its_Result (Self, the_Function, the_Class)
+      then
+         return the_Function;
+      end if;
+
+      return the_Place_of (Self, Overridden);
+   end the_Place_of;
+
+
+
+   function is_placed_by_its_Result (Self : access Item;   the_Function : in Node_Pointer;
+                                                           the_Class    : in Node_Pointer;
+                                                           is_handed_on : in Boolean := False) return Boolean
+   is
+      use type C.int;
+      use type DOH_Pointer;
+      use type SwigType_Pointer;
+      use type c_Type.a_c_type_Kind;
+
+      the_Mark : constant String := "ada:placed_by_result";     -- "1" or "0", once it is asked.
+      Noted    : constant String := Attribute (the_Function, the_Mark);
+
+
+      function result_of (the_Member : in Node_Pointer;   is_Whole : in Boolean) return SwigType_Pointer
+      --
+      --  What the function returns, with each typedef resolved and no qualifier. The core keeps the type of a
+      --  declaration apart from what its declarator adds to it ('f().p.'), but for the time in which it hands it on.
+      --
+      is
+         the_Type : SwigType_Pointer;
+         Dropped  : SwigType_Pointer with Unreferenced;
+      begin
+         if get_Attribute (the_Member, "type") = null
+         then
+            return null;
+         end if;
+
+         the_Type := SwigType_Pointer (doh_Copy (DOH_Pointer (get_Attribute (the_Member, "type"))));
+
+         if         not is_Whole
+           and then get_Attribute (the_Member, "decl") /= null
+         then
+            SwigType_push (the_Type, String_Pointer (get_Attribute (the_Member, "decl")));
+            Dropped := SwigType_pop_function (the_Type);
+         end if;
+
+         return SwigType_strip_qualifiers (SwigType_typedef_resolve_all (the_Type));
+      end result_of;
+
+
+      function pointed_to (the_Result : in SwigType_Pointer) return String
+      --
+      --  The name of what the type is a pointer or a reference to, where that is a name alone; else "".
+      --
+      is
+         the_Type : SwigType_Pointer;
+         Dropped  : String_Pointer with Unreferenced;
+      begin
+         if        the_Result = null
+           or else (         SwigType_ispointer          (the_Result) = 0
+                    and then SwigType_isreference        (the_Result) = 0
+                    and then SwigType_isrvalue_reference (the_Result) = 0)
+         then
+            return "";
+         end if;
+
+         the_Type := SwigType_Pointer (doh_Copy (DOH_Pointer (the_Result)));
+         Dropped  := SwigType_pop (the_Type);
+
+         return (if SwigType_issimple (the_Type) /= 0 then +doh_Item (the_Type) else "");
+      end pointed_to;
+
+
+      function class_of (Name : in String) return c_Type.view
+      --
+      --  The class of the name, as the model has it, or null.
+      --
+      is
+      begin
+         if         Self.swig_type_Map_of_c_type.contains (+Name)
+           and then Self.swig_type_Map_of_c_type.Element  (+Name).c_type_Kind = c_Type.c_Class
+         then
+            return Self.swig_type_Map_of_c_type.Element (+Name);
+         end if;
+
+         return null;
+      end class_of;
+
+
+      Overridden : Node_Pointer;
+      Result     : Boolean := False;
+
+   begin
+      if Noted /= ""
+      then
+         return Noted = "1";
+      end if;
+
+      Overridden := overridden_in_a_Parent (Self, the_Function, the_Class);
+
+      if Overridden /= null
+      then
+         declare
+            the_Place : constant Node_Pointer := the_Place_of (Self, Overridden);
+            Mine      : constant String       := pointed_to (result_of (the_Function, is_Whole => is_handed_on));
+            Theirs    : constant String       := pointed_to (result_of (the_Place,    is_Whole => False));
+         begin
+            if         Mine   /= ""
+              and then Theirs /= ""
+              and then Mine   /= Theirs
+            then
+               declare
+                  my_Class    : constant c_Type.view        := class_of (Mine);
+                  their_Class : constant c_Type.view        := class_of (Theirs);
+                  the_Answer  : constant c_Type.a_base_Place := (if        my_Class    = null
+                                                                   or else their_Class = null then c_Type.not_Known
+                                                                                              else my_Class.place_of_Base (their_Class));
+               begin
+                  case the_Answer
+                  is
+                     when c_Type.at_the_Start => null;
+                     when c_Type.Displaced    => Result := True;
+                     when c_Type.not_Known    =>
+                        --  The warning is of the function, which may not be the declaration which is now being read (it
+                        --  may be one which is ignored, or of a class above).
+                        --
+                        declare
+                           the_File : constant DOH_Pointer := DohGetfile (DOH_Pointer (the_Function));
+                        begin
+                           warn (Layout,
+                                   "The virtual function '" & plain (Attribute (the_Function, "name")) & "' of class '" & Attribute (the_Class, "name")
+                                 & "' returns a '" & Mine & "', where the function which it overrides returns a '" & Theirs
+                                 & "': whether C++ must adjust that result, and so gives the function a place of its own among the virtual"
+                                 & " functions of its class, is not known"
+                                 & (if    my_Class    = null then ", as the interface does not show class '" & Mine   & "' ahead of it"
+                                    elsif their_Class = null then ", as the interface does not show class '" & Theirs & "' ahead of it"
+                                    else                          "")
+                                 & ". It is taken to have none: if it has one, a call of a virtual function which is declared"
+                                 & " after it reaches another function.",
+                                 File   => (if the_File = null then Logger.current_File else +the_File),
+                                 Line   => (if the_File = null then Logger.current_Line else Natural (DohGetline (DOH_Pointer (the_Function)))),
+                                 Filter => Attribute (the_Function, "feature:warnfilter"));
+                        end;
+                  end case;
+               end;
+            end if;
+         end;
+      end if;
+
+      set_Attribute (the_Function, the_Mark, (if Result then "1" else "0"));
+
+      return Result;
+   end is_placed_by_its_Result;
+
+
+
    overriding
    function memberFunctionHandler (Self : access Item;
                                    N    : in     Node_Pointer) return C.int
@@ -3532,6 +3810,25 @@ is
       --  The virtual function of the name and the parameters of this one which a base class of the class, or
       --  one of those, has. Null where there is none.
 
+      function has_a_Place_by_its_Result return Boolean
+      --
+      --  True where the function overrides one of a class which the Ada type is derived from, and has a place of its
+      --  own in the table of its class all the same, for what it returns ('is_placed_by_its_Result'). It is then a
+      --  new primitive of the type, which returns what C++ has it return, and the function which it overrides is
+      --  overridden in the private part of the package, by one which returns what that one does
+      --  ('bind_the_hidden_Overrides').
+      --
+      --  The core is not asked whether the function is virtual: it says so of one which overrides only where it knows
+      --  the class of the result to be derived from that of the other, which it does not where the interface does not
+      --  show that class. What is asked finds the function which is overridden by its name and its parameters.
+      --
+      is (         C."=" (Self.is_smart_Pointer, 0)
+          and then Attribute (the_Node, "feature:extend")    = ""
+          and then get_Attribute (the_Node, "defaultargs")   = null
+          and then not Self.following_a_using_Declaration
+          and then ada.Strings.fixed.Index (Attribute (the_Node, "storage"), "static") = 0
+          and then is_placed_by_its_Result (Self, the_Node, Self.getCurrentClass, is_handed_on => True));
+
       function has_a_hidden_Place return Boolean
       --
       --  True where the virtual function which this one overrides is first declared private, in a base class or in
@@ -3547,11 +3844,35 @@ is
       --  of its class by the same name but for its case, as that had a place holder. It has a name of its own now, by
       --  which it is overridden: 'tell_apart_by_more_than_Case' of the transformer.)
       --
+      --  So it is where the place which this one has is that of a function of a class between, which has it for
+      --  what it returns ('is_placed_by_its_Result') and is no primitive of its type: one which is private, or which
+      --  the interface file ignores. One which has such a place of its own has none which a base holds.
+      --
       is
          the_Class : Node_Pointer := Self.getCurrentClass;
          Found     : Node_Pointer := virtual_in_a_Base (the_Class);
          the_First : Node_Pointer := null;
       begin
+         if has_a_Place_by_its_Result
+         then
+            return False;
+         end if;
+
+         declare
+            Nearest : constant Node_Pointer := (if         is_declared_Virtual (the_Node)
+                                                  and then C."=" (Self.is_smart_Pointer, 0)
+                                                  and then Attribute (the_Node, "feature:extend") = ""
+                                                then overridden_in_a_Parent (Self, the_Node, the_Class)
+                                                else null);
+            Holder  : constant Node_Pointer := (if Nearest = null then null else the_Place_of (Self, Nearest));
+         begin
+            if         Holder /= null
+              and then is_placed_by_its_Result (Self, Holder, class_of_a_Member (Holder))
+            then
+               return Attribute (Holder, "ada:primitive") = "";
+            end if;
+         end;
+
          while Found /= null
          loop
             the_First := Found;
@@ -3685,6 +4006,7 @@ is
                                                    and then has_a_hidden_Place
                                                  then ""
                                                  else get_Namespace);
+      is_Placed           :          Boolean with Unreferenced;
    begin
       indent_Log;
       dlog (+"");
@@ -3725,6 +4047,12 @@ is
          add_hidden_Virtuals (Self, before => the_Node);
       end if;
 
+      --  Whether the function has a place of its own for what it returns is asked of each one here, as it may be that
+      --  it is not known, of which a warning is given. The core says of no function that it is virtual where the
+      --  interface does not show the class of what it returns, and nothing below asks of one which is not virtual.
+      --
+      is_Placed := has_a_Place_by_its_Result;
+
       --  A function to which no object of the caller can be given is left out. Where it is virtual and overrides
       --  nothing its place among the virtual functions is held, as that of a private function is; one which
       --  overrides has the place of the function which it overrides, which is left out as it is, with its place.
@@ -3744,8 +4072,9 @@ is
               and then get_Attribute (the_Node, "defaultargs") = null     -- C++ has one virtual function, that of all its arguments.
               and then Attribute (the_Node, "feature:extend")  = ""
               and then not Self.following_a_using_Declaration
-              and then not is_Overriding
-              and then virtual_in_a_Base (Self.getCurrentClass) = null
+              and then (        (         not is_Overriding
+                                 and then virtual_in_a_Base (Self.getCurrentClass) = null)
+                        or else has_a_Place_by_its_Result)
             then
                declare
                   the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
@@ -3782,6 +4111,8 @@ is
          --    the package ('bind_the_hidden_Overrides').
          --  - One which overrides a pure virtual function is declared, as the Ada type would else be abstract, and
          --    imports the function of the wrapper of that one, which makes the virtual call.
+         --  - One which overrides and has a place of its own all the same, for what it returns, has that place held
+         --    too ('has_a_Place_by_its_Result').
          --
          --  The core does not say of a private function that it overrides, so the base classes are looked through.
          --
@@ -3806,7 +4137,8 @@ is
                                                     and then (        owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => True)
                                                               or else not owner_is_among_Bases (Self.current_c_Class, Owner, parents_only => False)));
             begin
-               if not of_the_Parent
+               if        not of_the_Parent
+                 or else has_a_Place_by_its_Result
                then
                   declare
                      the_Placeholder : constant c_Function.view := c_Function.new_c_Function (+function_Name,
@@ -3868,7 +4200,8 @@ is
                                                                    and then get_Attribute (the_Node, "defaultargs") = null     -- Only the form of all its arguments is virtual.
                                                                    and then not Self.following_a_using_Declaration             -- Nor is a function which a 'using' declaration names.
                                                                    and then not through_its_Wrapper                            -- Nor one which Ada cannot call through the vtable.
-                                                                   and then Attribute (the_Node, "feature:extend") = "");      -- neither overrides nor is overridden.
+                                                                   and then Attribute (the_Node, "feature:extend") = ""        -- neither overrides nor is overridden.
+                                                                   and then not has_a_Place_by_its_Result);                    -- Nor one which has a place of its own for what it returns.
 
          if         c_Function."/=" (the_new_Function, null)
            and then is_declared_Virtual (the_Node)
@@ -3922,7 +4255,8 @@ is
             Self.prior_c_Declaration := the_new_Function.all'Access;
 
          elsif      is_one_of_its_Virtuals
-           and then not is_Overriding          -- One which overrides a function of the parent of the Ada type has its place.
+           and then (        not is_Overriding          -- One which overrides a function of the parent of the Ada type has its place,
+                     or else has_a_Place_by_its_Result)     -- but for one which has its own for what it returns.
            and then get_Attribute (the_Node, "defaultargs") = null
            and then Attribute (the_Node, "feature:extend")  = ""
            and then not has_a_hidden_Place     -- Which has its place already.
@@ -5995,11 +6329,7 @@ is
          use type C.int;
 
          function resolved (the_Function : in Node_Pointer) return String
-         is
-         begin
-            return (if get_Attribute (the_Function, "decl") = null then ""
-                    else +doh_Item (SwigType_typedef_resolve_all (SwigType_Pointer (get_Attribute (the_Function, "decl")))));
-         end resolved;
+         renames what_is_Overridden;
 
          function declared_above (the_Class : in Node_Pointer) return Boolean
          is
@@ -6112,10 +6442,13 @@ is
                                                      and then has_no_Name_of_Ada (the_Child));
          begin
             if         Kind = "cdecl"
-              and then is_Virtual
               and then is_Hidden
-              and then not overrides_one_of_the_Parent (the_Child)
-              and then get_Attribute (the_Child, "defaultargs") = null
+              and then get_Attribute (the_Child, "defaultargs")  = null
+              and then (        (         is_Virtual
+                                 and then not overrides_one_of_the_Parent (the_Child))
+                        or else (         Attribute (the_Child, "feature:extend") = ""     -- One which overrides, and has a place of
+                                 and then declares_a_Function (the_Child)                  -- its own all the same, for what it returns.
+                                 and then is_placed_by_its_Result (Self, the_Child, the_Class)))
             then
                hold_a_Place (Attribute (the_Child, "name"), is_Abstract => Attribute (the_Child, "abstract") /= "");
 
@@ -6184,6 +6517,11 @@ is
    --  itself with no end. (Until 2026-12-25 it was so of each which is private.)
    --
    --  A function which no package comes to import is taken out of the wrapper again ('top').
+   --
+   --  A function may override more places than one: where it has a place of its own for what it returns
+   --  ('is_placed_by_its_Result'), or overrides one which has, the table has an older place for each result, and each
+   --  but the one which the package declares the function to override is overridden here too, whatever the access of
+   --  the function (2026-12-25, at the loop below).
    --
    is
       Quiet     :          Logger.Silence (Wanted => True) with Unreferenced;     -- What there is to say was said of the function of the parent.
@@ -6450,7 +6788,8 @@ is
          then
             Self.current_c_Class.nameSpace.add_hidden_Override ((overridden_Symbol => +Attribute (the_Primitive, "ada:primitive"),
                                                                  link_Symbol       => Self.current_linkage_Symbol,
-                                                                 reaches_its_Class => is_Named or else is_Reached));
+                                                                 reaches_its_Class => is_Named or else is_Reached,
+                                                                 is_Pure           => False));
          end if;
       end override;
 
@@ -6460,20 +6799,76 @@ is
          return;
       end if;
 
+      --  A function overrides each place which the table has for it. There is one as a rule, that of the function which
+      --  first declares it. There is a further one for each function on the way up which has a place of its own for
+      --  what it returns ('is_placed_by_its_Result'), and C++ puts in each of the older ones a function which adjusts
+      --  the result to the type of that place. So each is overridden here, from the nearest up, by a copy of the
+      --  nearest function of that place which is a primitive of its type, whose result the function of the wrapper
+      --  converts to. The nearest place is left where the package declares the function as what overrides it; and a
+      --  place which no primitive has (it is held, as its function is private or ignored) has nothing to override.
+      --
+      --  The transformer takes the first function of a name and its parameters which the nearest parent has for the
+      --  one that a function of the package overrides, so those of one function are asked for from the nearest up.
+      --
+      --  Where the function is pure, each older place is abstract as it is, so that a type of Ada must override it
+      --  too: C++ has nothing there to call, and Ada would else have the function of the parent.
+      --
       while the_Child /= null
       loop
-         if         is_a_member_Function (the_Child)
-           and then Attribute (the_Child, "ada:primitive") = ""     -- Else the package declares it.
+         if is_a_member_Function (the_Child)
          then
             declare
-               the_Primitive : constant Node_Pointer := bound_in_a_Parent (Self, the_Child, the_Class);
+               is_Declared : constant Boolean      :=          Attribute (the_Child, "ada:primitive") /= ""
+                                                      and then not is_placed_by_its_Result (Self, the_Child, the_Class);
+               From        :          Node_Pointer := the_Child;
+               its_Class   :          Node_Pointer := the_Class;
+               is_Nearest  :          Boolean      := True;
             begin
-               if         the_Primitive /= null
-                 and then Attribute (the_Primitive, "feature:extend")         = ""
-                 and then Attribute (parent_Node (the_Primitive), "nodeType") = "class"
-               then
-                  override (the_Primitive);
-               end if;
+               loop
+                  declare
+                     Overridden    : constant Node_Pointer := (if its_Class = null then null
+                                                                                   else overridden_in_a_Parent (Self, From, its_Class));
+                     the_Place     :          Node_Pointer;
+                     the_Primitive :          Node_Pointer;
+                  begin
+                     exit when Overridden = null;
+
+                     the_Place     := the_Place_of (Self, Overridden);
+                     the_Primitive := Overridden;
+
+                     while      the_Primitive /= null
+                       and then the_Primitive /= the_Place
+                       and then Attribute (the_Primitive, "ada:primitive") = ""
+                     loop
+                        the_Primitive := overridden_in_a_Parent (Self, the_Primitive, class_of_a_Member (the_Primitive));
+                     end loop;
+
+                     if         not (is_Nearest and is_Declared)
+                       and then the_Primitive /= null
+                       and then Attribute (the_Primitive, "ada:primitive")         /= ""
+                       and then Attribute (the_Primitive, "feature:extend")         = ""
+                       and then Attribute (parent_Node (the_Primitive), "nodeType") = "class"
+                     then
+                        if         Attribute (the_Child, "ada:primitive") /= ""
+                          and then Attribute (the_Child, "value")          = "0"
+                        then
+                           --  A pure function which the package declares is abstract, and so is each older place of it:
+                           --  C++ puts nothing there which can be called.
+                           --
+                           Self.current_c_Class.nameSpace.add_hidden_Override ((overridden_Symbol => +Attribute (the_Primitive, "ada:primitive"),
+                                                                                link_Symbol       => null_unbounded_String,
+                                                                                reaches_its_Class => False,
+                                                                                is_Pure           => True));
+                        else
+                           override (the_Primitive);
+                        end if;
+                     end if;
+
+                     is_Nearest := False;
+                     From       := the_Place;
+                     its_Class  := class_of_a_Member (the_Place);
+                  end;
+               end loop;
             end;
          end if;
 

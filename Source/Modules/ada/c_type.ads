@@ -457,6 +457,27 @@ is
    --  with 'struct M : virtual Tag', or one which has a base, had no parent: its primitives were declared in another
    --  order than the table of C++ has them, and a dispatching call reached another function.)
 
+   type a_base_Place is (at_the_Start,     -- A pointer to the class is one to the base too, as it stands.
+                         Displaced,        -- It is not: the base is at an offset, or is found through the table of the object.
+                         not_Known);       -- The model cannot tell which.
+
+   function  place_of_Base                       (Self : access Item;   the_Base : in c_Type.view) return a_base_Place;
+   --
+   --  Where an object of the class has the base class, which may be a base of one of its bases, at any depth. It is
+   --  what C++ goes by where a virtual function returns a pointer or a reference to the class and overrides one which
+   --  returns that of the base: the result is adjusted where the base is displaced, and the function then has a place
+   --  of its own in the table (Itanium C++ ABI, 2.5.2).
+   --
+   --  A base which is inherited virtually, at any step of the way to it, is displaced, though it be at the start: the
+   --  compiler finds it through the table. Of the others, a class has at its start its primary base (the first with a
+   --  pointer to a table); where it has none and no pointer of its own, its first base; and a base which is empty. Any
+   --  other is displaced.
+   --
+   --  It is not known where the base is not among those which the model has of the class, where a class on the way to it
+   --  has a base which the interface does not show, and in the two forms in which a base may be moved out of the way
+   --  of an empty class of its own kind, which the layout alone tells ('ada_Layout'): a base which follows empty ones
+   --  alone, and an empty one which follows one that is not, each in a class with no pointer to a table.
+
    procedure add_unknown_Base                    (Self : access Item;   Name : in String);
    function  unknown_Bases                       (Self : access Item) return name_Vector;
    procedure forget_unknown_Bases                (Self : access Item);

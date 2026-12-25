@@ -2725,6 +2725,12 @@ is
                                              --  that one was taken, and this function then took the name which it has been given
                                              --  since that day, 'the_get'.)
                                              --
+                                             --  A class may have several which differ in what they return alone, where a function
+                                             --  has a place of its own for its result. The first is taken, which is that of the
+                                             --  nearest place, the one which C++ has this function in: the function which the
+                                             --  package shows is ahead of those of its private part, and those are in the order
+                                             --  of their places, from the nearest ('bind_the_hidden_Overrides' of the module body).
+                                             --
                                              for Each of the_Class.declaration_Package.Subprograms
                                              loop
                                                 if         Each.is_Virtual
@@ -3050,22 +3056,81 @@ is
                                  Held               : constant ada_subProgram.view := inherited_Primitive;
                                  the_self_Parameter :          c_Parameter.Vector;
                                  the_Override       :          ada_subProgram.view;
-                              begin
-                                 if         Held /= null
-                                   and then not Held.is_Abstract     -- A pure function is overridden above, where the class is no abstract one.
-                                 then
+
+                                 function as_of_this_Class return ada_subProgram.view
+                                 --
+                                 --  A copy of the function which the type inherits, for the type itself.
+                                 --
+                                 is
+                                    the_Copy : constant ada_subProgram.view := new ada_subProgram.item'(ada_subProgram.item (Held.all));
+                                 begin
                                     the_self_Parameter.append (c_Parameter.new_c_Parameter (the_Name => +"Self",
                                                                                             the_Type => the_c_Type));
 
-                                    the_Override := new ada_subProgram.item'(ada_subProgram.item (Held.all));
+                                    the_Copy.Parameters.replace_Element (1, Self.to_ada_Parameters (the_self_Parameter).first_Element);
+                                    the_Copy.is_Overriding        := True;
+                                    the_Copy.Overridden           := Held;
+                                    the_Copy.director_Symbol      := null_unbounded_String;     -- Nothing of a director is written for it.
+                                    the_Copy.director_is_Abstract := False;
 
-                                    the_Override.Parameters.replace_Element (1, Self.to_ada_Parameters (the_self_Parameter).first_Element);
-                                    the_Override.link_Symbol          := Each.link_Symbol;
-                                    the_Override.is_Overriding        := True;
-                                    the_Override.is_Hidden            := True;
-                                    the_Override.Overridden           := Held;
-                                    the_Override.director_Symbol      := null_unbounded_String;     -- Nothing of a director is written for it.
-                                    the_Override.director_is_Abstract := False;
+                                    return the_Copy;
+                                 end as_of_this_Class;
+
+
+                                 function is_defined_by_Another return Boolean
+                                 --
+                                 --  Whether the pure function is taken to be defined by a function of the package which is
+                                 --  another to Ada ('unimplemented_pure_virtual_Functions' goes by the name and the number
+                                 --  of the parameters), where the package declares none of its profile: the definition has
+                                 --  a place of its own for what it returns, or overrides one which has, and its result is
+                                 --  of another type than that of the pure one.
+                                 --
+                                 is
+                                    use type ada.Containers.Count_type;
+                                 begin
+                                    return          (for some Declared of the_ada_Record.declaration_Package.Subprograms_named (to_String (Held.Name))
+                                                     =>          Declared.is_Virtual
+                                                        and then not Declared.is_Abstract
+                                                        and then Declared.Parameters.Length = Held.Parameters.Length)
+                                           and then not is_already_Declared (the_ada_Record.declaration_Package, the_Override);
+                                 end is_defined_by_Another;
+
+                              begin
+                                 if Held /= null
+                                 then
+                                    the_Override := as_of_this_Class;
+                                 end if;
+
+                                 --  A pure function which the package declares leaves each older place of it abstract: it
+                                 --  is declared so with the others, as an abstract function may not be declared in the
+                                 --  private part where the one which it overrides is not abstract (RM 3.9.3).
+                                 --
+                                 if Each.is_Pure
+                                 then
+                                    if         Held /= null
+                                      and then not Held.is_Abstract
+                                    then
+                                       the_Override.is_Abstract := True;
+
+                                       if not is_already_Declared (the_ada_Record.declaration_Package, the_Override)
+                                       then
+                                          the_ada_Record.declaration_Package.add (the_Override);
+                                       end if;
+                                    end if;
+
+                                 --  A pure function is overridden above, where the class is no abstract one. But one which
+                                 --  the class defines by a function that has a place of its own for what it returns is taken
+                                 --  to be defined, and is not overridden there: the function of the package is another to
+                                 --  Ada, which has that of the parent abstract still. (Until 2026-12-25 such a class did
+                                 --  not compile, 'type must be declared abstract or "f" overridden'.)
+                                 --
+                                 elsif      Held /= null
+                                   and then (        not Held.is_Abstract
+                                             or else is_defined_by_Another)
+                                 then
+                                    the_Override.link_Symbol := Each.link_Symbol;
+                                    the_Override.is_Abstract := False;
+                                    the_Override.is_Hidden   := True;
 
                                     if not is_already_Declared (the_ada_Record.declaration_Package, the_Override)
                                     then
