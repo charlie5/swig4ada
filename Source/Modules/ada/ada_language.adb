@@ -67,14 +67,15 @@ is
    --- Globals
    --
 
-   usage_help_Text : constant array (1 .. 7) of access String
+   usage_help_Text : constant array (1 .. 8) of access String
      := [new String'("Ada Options (available with -ada)"),
          new String'("       -compiler-macros - Define the macros by which GCC tells what it is (__GNUC__), and those of '-platform-macros'"),
          new String'("       -cpp-exceptions - Let a C++ exception reach Ada, and give each class which is thrown an exception of Ada (GNAT)"),
          new String'("       -debug-log      - Write a record of what the module does to 'swig4ada-debug.log'"),
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
-         new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)")];
+         new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)"),
+         new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body")];
 
    NL : constant String := new_line_Token;
 
@@ -660,6 +661,11 @@ is
             elsif the_Command = "-cpp-exceptions"
             then
                Self.passes_cpp_Exceptions := True;
+               swig_mark_Arg (Each);
+
+            elsif the_Command = "-thicken"
+            then
+               Self.gives_String_Forms := True;
                swig_mark_Arg (Each);
 
             elsif the_Command in "-std=c++20" | "-std=c++23"     -- Which the core reads too, and marks.
@@ -5636,13 +5642,16 @@ is
          Key      : constant unbounded_String :=   (if in_Class then Self.current_c_Class.Name else +"") & "::" & the_Name
                                                  & " " & the_Function.return_Type.Name;
       begin
-         if        the_Code = ""
-           or else Self.results_Freed.contains (Key)
+         if the_Code = ""
          then
             return;
          end if;
 
-         Self.results_Freed.insert (Key);
+         if Self.results_Freed.contains (Key)     -- Another form of the function, which shares the procedure of the first.
+         then
+            the_Function.freeing_Symbol := Self.results_Freed.Element (Key);
+            return;
+         end if;
 
          declare
             the_Symbol : constant unbounded_String := wrapper_Symbol (Self, "ada_free_" & Attribute (the_Node, "wrap:name"));
@@ -5658,9 +5667,13 @@ is
 
             the_Freer.Parameters.append (c_Parameter.new_c_Parameter (the_Name => +"Result",
                                                                       the_Type => the_Function.return_Type));
-            the_Freer.link_Symbol   := the_Symbol;
-            the_Freer.is_in_Wrapper := True;
-            the_Freer.is_Static     := True;
+            the_Freer.link_Symbol    := the_Symbol;
+            the_Freer.is_in_Wrapper  := True;
+            the_Freer.is_Static      := True;
+            the_Freer.frees_a_Result := True;
+
+            Self.results_Freed.insert (Key, the_Symbol);
+            the_Function.freeing_Symbol := the_Symbol;
 
             if in_Class
             then
@@ -13665,6 +13678,9 @@ is
       the_ada_subProgram.value_Parameters := the_c_Function.value_Parameters;
       the_ada_subProgram.value_Arguments  := the_c_Function.value_Arguments;
       the_ada_subProgram.value_Result     := the_c_Function.value_Result;
+
+      the_ada_subProgram.freeing_Symbol := the_c_Function.freeing_Symbol;
+      the_ada_subProgram.frees_a_Result := the_c_Function.frees_a_Result;
 
       return the_ada_subProgram;
 

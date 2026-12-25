@@ -76,6 +76,13 @@ is
          --
          director_Symbol      : unbounded_String;
          director_is_Abstract : Boolean := False;
+
+         --  Of a function which gives its caller a new object ('%newobject'): the function of the wrapper which frees a
+         --  result of it, or "" where nothing says how one is freed (see 'bind_what_frees_its_Result'). And of the
+         --  function which imports that one, that it frees a result of another.
+         --
+         freeing_Symbol : unbounded_String;
+         frees_a_Result : Boolean := False;
       end record;
 
    type View is access all item'Class;

@@ -1885,13 +1885,81 @@ is
 
 
 
+   --  The type of Ada which a string of C has in the form of a subprogram which '-thicken' adds (see 'String_form_Body').
+   --  It is named from 'Standard', as a declaration of the module may have its name ('#define STRING 1', a class 'String'):
+   --  a parameter 'standard' of such a form is therefore always written 'the_standard' (see 'written_Names').
+   --
+   the_String : constant String := "standard.String";
+
+
+
+   function is_a_String (the_Type : in ada_Type.view;   the_ada_Lang : access ada_Language.item) return Boolean
+   --
+   --  Whether a type is the string of C: the pointer to 'char', which Ada has as 'chars_ptr', or a typedef of it.
+   --
+   is (         the_Type /= null
+       and then the_Type.resolved_Type = the_ada_Lang.name_Map_of_ada_Type.Element (+"interfaces.c.strings.chars_ptr"));
+
+
+
+   function written_Names (Self                : access ada_Subprogram.item'Class;
+                           declaration_Package : access ada_Package   .item'Class;
+                           Thick               : in     Boolean := False) return String_Vectors.Vector
+   --
+   --  The name by which each parameter of a subprogram is written, in their order. 'Thick' gives those of the form of
+   --  the subprogram which takes and returns a 'String' (see 'specification_Source').
+   --
+   is
+      the_Names            : String_Vectors.Vector;
+      parameters_Namespace : a_Namespace.item;
+   begin
+      for Each of Self.Parameters
+      loop
+         parameters_Namespace.add_Name (Each.Name);
+      end loop;
+
+      for Each of Self.Parameters
+      loop
+         declare
+            the_Name           : constant a_namespace.Name_view := parameters_Namespace.fetch_Name (Each.Name);
+            the_parameter_Name :          unbounded_String      := Each.Name;
+            name_is_overloaded : constant Boolean               := the_name.overload_Count > 1;  -- todo: overload_Count suggests the number of times a name has been overloaded ... whereas this is the acutal number of times a name has been used
+         begin
+            if name_is_overloaded
+            then
+               the_name.used_Count := the_name.used_Count + 1;
+               append (the_parameter_Name,  "_" & Image (the_name.used_Count));
+
+            --  A parameter 'standard' hides what the types are named from where another parameter hides their package
+            --  ('int interfaces, int standard, unsigned n'). (Until 2026-12-20 such a spec did not compile.) So it does
+            --  in a form which takes a 'String', which is always named from there.
+            --
+            elsif      to_Lower (to_String (the_parameter_Name)) = "standard"
+              and then (        Thick
+                        or else (for some Other of Self.Parameters
+                                 =>          to_Lower (to_String (Other.Name)) /= "standard"
+                                    and then ada_Package.view (declaration_Package).hides_a_Package (to_String (Other.Name))))
+            then
+               the_parameter_Name := "the_" & the_parameter_Name;
+            end if;
+
+            the_Names.append (to_String (to_ada_Identifier (the_parameter_Name)));
+         end;
+      end loop;
+
+      return the_Names;
+   end written_Names;
+
+
+
    function specification_Source (Self                : access ada_Subprogram.item'Class;
                                   declaration_Package : access ada_Package   .item'Class;
                                   using_Name          : in     unbounded_String;
                                   namespace_Prefix    : in     unbounded_String;
                                   the_ada_Lang        : access ada_Language.item;
                                   with_Defaults       : in     Boolean := False;
-                                  of_the_Director     : in     Boolean := False) return unbounded_String
+                                  of_the_Director     : in     Boolean := False;
+                                  Thick               : in     Boolean := False) return unbounded_String
    --
    --  'with_Defaults' gives the parameters of mode 'in' their default arguments ('ada_Parameter.Default'): the declaration
    --  of a subprogram which is called by its name, and the renaming which completes it, which must be fully conformant
@@ -1902,6 +1970,11 @@ is
    --  2026-11-27 the profile was written for the class, and the name of the type was then sought in its text, after
    --  "Self : " or " return ": a constructor with a parameter 'mySelf' of the class had the type of that parameter
    --  changed, and not its result, and did not compile.)
+   --
+   --  'Thick' writes the form of the subprogram which '-thicken' adds beside it (see 'String_form_Body'): each string of
+   --  C which it takes or returns is a 'String', which has no default. That form is a subprogram of Ada and no primitive
+   --  of the type of its package, which would have a place in the vtable: it overrides nothing, is not abstract, and takes
+   --  its 'Self' of the class-wide type, so that its call of the subprogram itself dispatches.
    --
    is
       use ada_Parameter.Vectors;
@@ -1924,7 +1997,8 @@ is
    begin
       append (the_Source,  NL & NL);
 
-      if Self.is_Overriding
+      if         Self.is_Overriding
+        and then not Thick
       then
          append (the_Source,  "   overriding" & NL);
       end if;
@@ -1942,29 +2016,19 @@ is
       then
          do_Parameters :
          declare
-            parameters_Namespace : a_Namespace.item;
-            Cursor               : ada_parameter.Cursor := First (all_Parameters);
+            the_Names : constant String_Vectors.Vector := written_Names (Self, declaration_Package, Thick);
+            Cursor    :          ada_parameter.Cursor  := First (all_Parameters);
 
          begin
-            while has_Element (Cursor)
-            loop
-               parameters_Namespace.add_Name (Element (Cursor).Name);
-               next (Cursor);
-            end loop;
-
             append (the_Source, "(");
-
-            Cursor := First (all_Parameters);
 
             while has_Element (Cursor)
             loop
                declare
                   the_Parameter          : constant        ada_Parameter.view     := Element (Cursor);
                   parameter_type_Package : constant access ada_Package.item'Class := the_Parameter.my_Type.resolved_Type.declaration_Package;
-                  the_Name               : constant        a_namespace.Name_view  := parameters_Namespace.fetch_Name (the_Parameter.Name);
-                  the_parameter_Name     :                 unbounded_String       := the_Parameter.Name;
-                  name_is_overloaded     : constant        Boolean                := the_name.overload_Count > 1;  -- todo: overload_Count suggests the number of times a name has been overloaded ... whereas this is the acutal number of times a name has been used
                   the_Mode               :                 unbounded_String;
+                  is_a_thick_String      : constant        Boolean                := Thick and then is_a_String (the_Parameter.my_Type, the_ada_Lang);
 
                   using_access_Mode      : constant        Boolean
                     :=          the_Parameter.my_Type.resolved_Type.all in ada_type.elementary.an_Access.to_Subprogram.item'Class
@@ -2012,23 +2076,7 @@ is
 
 
                begin
-                  if name_is_overloaded
-                  then
-                     the_name.used_Count := the_name.used_Count + 1;
-                     append (the_parameter_Name,  "_" & Image (the_name.used_Count));
-
-                  --  A parameter 'standard' hides what the types are named from where another parameter hides their package
-                  --  ('int interfaces, int standard, unsigned n'). (Until 2026-12-20 such a spec did not compile.)
-                  --
-                  elsif      to_Lower (to_String (the_parameter_Name)) = "standard"
-                    and then (for some Each of all_Parameters
-                              =>          to_Lower (to_String (Each.Name)) /= "standard"
-                                 and then ada_Package.view (declaration_Package).hides_a_Package (to_String (Each.Name)))
-                  then
-                     the_parameter_Name := "the_" & the_parameter_Name;
-                  end if;
-
-                  append (the_Source,  to_ada_Identifier (the_parameter_Name) & " : ");
+                  append (the_Source,  the_Names.Element (to_Index (Cursor)) & " : ");
 
                   is_the_self_Parameter := False;
 
@@ -2094,11 +2142,15 @@ is
                   --  (Until 2026-12-05 the second alone was asked of, so 'curl_ws_send (CURL *curl, ..., curl_off_t
                   --  fragsize, ...)', of a module 'curl', did not compile. Found by libcurl.)
                   --
-                  if (for some Index in all_Parameters.first_Index .. ada_Parameter.Vectors.to_Index (Cursor)
-                      =>        declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
-                                                                                     the_Parameter.my_Type.resolved_Type)
-                        or else declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
-                                                                                     the_Parameter.my_Type))
+                  if is_a_thick_String
+                  then
+                     null;     -- Which is named from 'Standard' in any case.
+
+                  elsif (for some Index in all_Parameters.first_Index .. ada_Parameter.Vectors.to_Index (Cursor)
+                         =>        declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
+                                                                                        the_Parameter.my_Type.resolved_Type)
+                           or else declaration_Package.type_name_needs_Standard_prefix (to_String (all_Parameters.Element (Index).Name),
+                                                                                        the_Parameter.my_Type))
                   then
                      if namespace_Prefix = ""
                      then
@@ -2109,7 +2161,11 @@ is
                   end if;
 
 
-                  if is_an_Address
+                  if is_a_thick_String
+                  then
+                     append (the_Source,  the_String);
+
+                  elsif is_an_Address
                   then
                      append (the_Source,  "system.Address");
 
@@ -2154,8 +2210,9 @@ is
                      end if;
                   end if;
 
-                  if        is_the_self_Parameter
-                    and not Self.is_Virtual
+                  if         is_the_self_Parameter
+                    and then (        not Self.is_Virtual
+                              or else Thick)
                   then
                      append (the_Source,  "'Class");
 
@@ -2181,6 +2238,7 @@ is
                     and then the_Parameter.has_Default
                     and then the_Mode = "in"
                     and then not is_the_self_Parameter
+                    and then not is_a_thick_String
                   then
                      if the_Parameter.default_is_Literal
                      then   -- A literal of an enumeration, by its number, of the type as it is named above.
@@ -2218,7 +2276,13 @@ is
       end if;
 
 
-      if Self.is_Function
+      if         Self.is_Function
+        and then Thick
+        and then is_a_String (Self.return_Type, the_ada_Lang)
+      then
+         append (the_Source,  " return " & the_String);
+
+      elsif Self.is_Function
       then
          declare
             return_type_Package   : constant access ada_Package.item'Class := Self.return_Type.resolved_Type.declaration_Package;
@@ -2331,13 +2395,196 @@ is
          end;
       end if;
 
-      if Self.is_Abstract
+      if         Self.is_Abstract
+        and then not Thick
       then
          append (the_Source,  " is abstract");
       end if;
 
       return the_Source;
    end specification_Source;
+
+
+
+   function has_a_String_Form (Self : access ada_Subprogram.item'Class;   the_ada_Lang : access ada_Language.item) return Boolean
+   --
+   --  Whether a subprogram is given a form which takes and returns a 'String' ('-thicken'): one of the interface which
+   --  its package shows, and which takes or returns a string of C. A function which overrides has none of its own, as
+   --  that of the function which it overrides is of the class-wide type, and reaches it: a second one, in the package
+   --  of a class below, would leave a call in the prefixed form ambiguous. Nor has a constructor (a function of Ada
+   --  which returned the type would be a primitive of it, and one which returned the class-wide type cannot give an
+   --  object its first value), a destructor, or the procedure which frees a result.
+   --
+   is
+   begin
+      return          the_ada_Lang.gives_String_Forms
+             and then not Self.is_Constructor
+             and then not Self.is_Destructor
+             and then not Self.is_Overriding
+             and then not Self.is_Hidden
+             and then not Self.frees_a_Result
+             and then not Self.is_to_view_Conversion
+             and then not Self.is_to_pointer_Conversion
+             and then Self.access_Mode /= ada_Subprogram.private_Access
+             and then (        is_a_String (Self.return_Type, the_ada_Lang)
+                       or else (for some Each of Self.Parameters => is_a_String (Each.my_Type, the_ada_Lang)));
+   end has_a_String_Form;
+
+
+
+   function String_form_Body (Self                : access ada_Subprogram.item'Class;
+                              declaration_Package : access ada_Package   .item'Class;
+                              the_ada_Lang        : access ada_Language.item;
+                              the_Freer           : in     String) return unbounded_String
+   --
+   --  The body of the form of a subprogram which takes and returns a 'String' ('-thicken'), for the body of its
+   --  package. It gives the subprogram itself a copy of each 'String', which ends in a nul and lasts for the call
+   --  alone, and returns a copy of the string which that returns: the empty one for a null pointer. 'the_Freer' is
+   --  the procedure of the package which frees a result of the subprogram, where its caller owns that ('%newobject'),
+   --  or "": the result is then freed once it is copied.
+   --
+   --  The copies are objects of the body, so nothing is allocated, and nothing is left where the call raises (a C++
+   --  exception which passes through, with '-cpp-exceptions').
+   --
+   --  Each name is written from its package. Where a parameter has the name of one of those packages, they are named
+   --  from 'Standard', which no parameter of this form is named ('written_Names'); and a name which the body declares
+   --  is one which no parameter has. The subprogram is called with each argument named: a subprogram of its name which
+   --  takes another class of pointer in the place of 'Self' is told from it so ('ReadChar (stream : in Pointer; ...)'
+   --  beside 'readChar (Self : access Item; ...)' of PoDoFo, which GNAT could not choose between).
+   --
+   is
+      the_Names        : constant String_Vectors.Vector := written_Names (Self, declaration_Package, Thick => True);
+      its_own_Names    : constant String_Vectors.Vector := written_Names (Self, declaration_Package, Thick => False);     -- As the subprogram itself has them.
+      Root             : constant String                := (if (for some Each of the_Names => ada_Package.view (declaration_Package).hides_a_Package (Each))
+                                                            then "standard."
+                                                            else "");
+      C                : constant String                := Root & "interfaces.c.";
+      Strings          : constant String                := C & "strings.";
+      returns_a_String : constant Boolean               := Self.is_Function and then is_a_String (Self.return_Type, the_ada_Lang);
+      Taken            :          String_Vectors.Vector := the_Names;     -- The names which the body may not declare again.
+      the_Source       :          unbounded_String;
+      Arguments        :          String_Vectors.Vector;
+      Index            :          Natural               := 0;
+
+
+      function local_Name (Wanted : in String) return String
+      --
+      --  'Wanted', or the first of 'Wanted_2', 'Wanted_3' and so on which neither a parameter nor the body has, and
+      --  which hides no package.
+      --
+      is
+         Count : Positive := 1;
+      begin
+         loop
+            declare
+               Candidate : constant String := Wanted & (if Count = 1 then "" else "_" & Image (Count));
+            begin
+               if          not (for some Each of Taken => to_Lower (Each) = to_Lower (Candidate))
+                 and then not ada_Package.view (declaration_Package).hides_a_Package (Candidate)
+               then
+                  Taken.append (Candidate);
+                  return Candidate;
+               end if;
+            end;
+
+            Count := Count + 1;
+         end loop;
+      end local_Name;
+
+
+      its_Name : constant String := Root & to_String (declaration_Package.qualified_Name) & ".";
+
+
+      function the_Call (Indent : in String) return String
+      --
+      --  The call of the subprogram itself, each argument on a line of its own.
+      --
+      is
+         Source : unbounded_String := to_unbounded_String (its_Name) & Self.Name;
+      begin
+         for Each in 1 .. Natural (Arguments.Length)
+         loop
+            append (Source,  (if Each = 1 then NL & Indent & "(" else "," & NL & Indent & " ") & Arguments.Element (Each));
+         end loop;
+
+         if not Arguments.is_Empty
+         then
+            append (Source,  ")");
+         end if;
+
+         return to_String (Source);
+      end the_Call;
+
+   begin
+      append (the_Source,  NL & specification_Source (Self                => Self,
+                                                      declaration_Package => declaration_Package,
+                                                      using_Name          => Self.Name,
+                                                      namespace_Prefix    => null_unbounded_String,
+                                                      the_ada_Lang        => the_ada_Lang,
+                                                      with_Defaults       => True,
+                                                      Thick               => True));
+      append (the_Source,  NL & "   is" & NL);
+
+      for Each of Self.Parameters
+      loop
+         Index := Index + 1;
+
+         if is_a_String (Each.my_Type, the_ada_Lang)
+         then
+            declare
+               the_Copy : constant String := local_Name ("the_" & the_Names.Element (Index));
+            begin
+               append (the_Source,  "      " & the_Copy & " : aliased " & C & "char_array := " & C & "to_C (" & the_Names.Element (Index) & ");" & NL);
+               Arguments.append (its_own_Names.Element (Index) & " => " & Strings & "to_chars_ptr (" & the_Copy & "'unchecked_Access)");
+            end;
+         else
+            Arguments.append (its_own_Names.Element (Index) & " => " & the_Names.Element (Index));
+         end if;
+      end loop;
+
+      if returns_a_String
+      then
+         declare
+            the_Result : constant String := local_Name ("the_Result");
+         begin
+            append (the_Source,   "      " & the_Result & " : constant " & Strings & "chars_ptr"                   & NL
+                                & "        := " & the_Call (Indent => "             ") & ";"                      & NL
+                                & "   begin"                                                                       & NL
+                                & "      if " & Strings & """="" (" & the_Result & ", " & Strings & "null_Ptr)"    & NL
+                                & "      then"                                                                     & NL
+                                & "         return """";"                                                          & NL
+                                & "      end if;"                                                                  & NL
+                                &                                                                                    NL);
+            if the_Freer = ""
+            then
+               append (the_Source,   "      return " & Strings & "Value (" & the_Result & ");" & NL);
+            else
+               declare
+                  the_Text : constant String := local_Name ("the_Text");
+               begin
+                  append (the_Source,   "      declare"                                                                                         & NL
+                                      & "         " & the_Text & " : constant " & the_String & " := " & Strings & "Value (" & the_Result & ");" & NL
+                                      & "      begin"                                                                                           & NL
+                                      & "         " & its_Name & the_Freer & " (" & the_Result & ");"                                           & NL
+                                      & "         return " & the_Text & ";"                                                                     & NL
+                                      & "      end;"                                                                                            & NL);
+               end;
+            end if;
+         end;
+
+      elsif Self.is_Function
+      then
+         append (the_Source,   "   begin"                                           & NL
+                             & "      return " & the_Call (Indent => "         ") & ";" & NL);
+      else
+         append (the_Source,   "   begin"                                    & NL
+                             & "      " & the_Call (Indent => "         ") & ";" & NL);
+      end if;
+
+      append (the_Source,  "   end " & Self.Name & ";" & NL);
+
+      return the_Source;
+   end String_form_Body;
 
 
 
@@ -2642,10 +2889,14 @@ is
 
 
    procedure write_Spec (for_Package : in unbounded_String;
-                         Source      : in unbounded_String)
+                         Source      : in unbounded_String;
+                         is_Body     : in Boolean := False)
    --
    --  The spec of a package of an imported module is not written: it was, by the run of its own module. It is made for
    --  what it says of the other packages alone (see 'survey'), and is written only where the suite asks to see it.
+   --
+   --  'is_Body' writes the body of the package, which holds the forms of its subprograms that take and return a 'String'
+   --  ('-thicken'), beside its spec.
    --
    is
       use swigMod.Binding;
@@ -2735,7 +2986,7 @@ is
       replace_All (lowcase_Name,  ".",  "-");
 
       declare
-         file_Name : constant String := to_String (output_Directory & "/" & lowcase_Name & ".ads");
+         file_Name : constant String := to_String (output_Directory & "/" & lowcase_Name & (if is_Body then ".adb" else ".ads"));
       begin
          create (the_File,  out_File,  file_Name);
          put    (the_File,  with_no_Line_too_long (to_String (Source)));
@@ -2785,6 +3036,8 @@ is
       spec_Source_private : aliased  unbounded_String;
       spec_Source_opaque  :          unbounded_String;     -- The record of a class which C++ alone makes, which heads the private part.
       spec_Source_final   :          unbounded_String;     -- Placed at the end of the private part, after the import pragmas.
+      body_Source         :          unbounded_String;     -- The bodies of the forms which take and return a 'String' ('-thicken'), for the body of the package.
+      body_Withs          :          String_Vectors.Vector; -- The packages which the spec sees through a limited view, and those bodies need the whole of.
       late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
 
       --  The symbol of the type information of the class of the package, where C++ throws the class and its exceptions
@@ -4520,6 +4773,7 @@ is
          functions_Namespace : a_Namespace.item;
          Cursor              : ada_subprogram.Cursor := First (all_Subprograms);
          hidden_Overrides    : unbounded_String;
+         Freers              : name_Maps.Map;     -- The name of each procedure of the package which frees a result, by the function of the wrapper which it imports.
 
          function is_Private (the_Subprogram : in ada_Subprogram.view) return Boolean
          --
@@ -4535,6 +4789,12 @@ is
             if not is_Private (Element (Cursor))
             then
                functions_Namespace.add_Name (Element (Cursor).Name);             -- Build functions 'namespace' to help with overloading.
+            end if;
+
+            if         Element (Cursor).frees_a_Result
+              and then Element (Cursor).link_Symbol /= ""
+            then
+               Freers.include (Element (Cursor).link_Symbol,  to_String (Element (Cursor).Name));
             end if;
 
             next (Cursor);
@@ -4592,8 +4852,21 @@ is
                      --  such a spec, nor on a unit which has a limited view of it. (Until 2026-12-25 it was imported by a pragma:
                      --  Qt 5's 'QMetaObject', with 'IndexOfMethod' of its 'Call' and its 'indexOfMethod'.)
                      --
+                     --  A function which frees its result has its form which returns a 'String' free what it copies, by the
+                     --  procedure of the package that frees one. Where the package has none (another declaration has taken its
+                     --  name, say), the function has no such form, as its result would never be freed.
+                     --
+                     is_thickened         : constant Boolean               :=          has_a_String_Form (the_Subprogram, the_ada_Lang)
+                                                                              and then (        the_Subprogram.freeing_Symbol = ""
+                                                                                        or else not is_a_String (the_Subprogram.return_Type, the_ada_Lang)
+                                                                                        or else Freers.contains (the_Subprogram.freeing_Symbol));
+
+                     --  The form which takes a 'String' is a further subprogram of the name, so the subprogram itself is
+                     --  imported as an overload is: a pragma which named it would name that form too.
+                     --
                      is_overloaded        : constant Boolean               :=          (        the_Name.overload_Count > 1
-                                                                                        or else the_Package.renames_a_Literal (to_String (the_Subprogram.Name)))
+                                                                                        or else the_Package.renames_a_Literal (to_String (the_Subprogram.Name))
+                                                                                        or else is_thickened)
                                                                               and then not the_Subprogram.is_Abstract;
                      unique_function_Name :          unbounded_String;
 
@@ -4731,6 +5004,67 @@ is
                                                                            in_cpp_Mode          => in_cpp_Mode));
                            end if;
                         end;
+
+                        if          has_a_String_Form (the_Subprogram, the_ada_Lang)
+                          and then not is_thickened
+                        then
+                           warn (not_Bound,   "The function '" & to_String (the_Subprogram.Name) & "' of '" & to_String (the_Package.qualified_Name)
+                                            & "' is given no form which returns a 'String', as the procedure which frees its result is not bound.");
+                        end if;
+
+                        if is_thickened
+                        then
+                           --  A class which the spec sees through a limited view may be named in a profile, and not in a call:
+                           --  the body, which calls the subprogram, withs its package ('children (...) return xml_named_node_range.Item'
+                           --  of pugixml).
+                           --
+                           declare
+                              procedure with_the_Package_of (the_Type : in ada_Type.view)
+                              is
+                              begin
+                                 if the_Type = null
+                                 then
+                                    return;
+                                 end if;
+
+                                 for Each of ada_Type.views' [the_Type, the_Type.resolved_Type]
+                                 loop
+                                    if          Each /= null
+                                      and then Each.declaration_Package /= null
+                                      and then ada_Package.view (Each.declaration_Package) /= ada_Package.view (the_Package)
+                                      and then the_Package.Context.limited_Withs (ada_Package.view (Each.declaration_Package))
+                                      and then not body_Withs.contains (to_String (Each.declaration_Package.qualified_Name))
+                                    then
+                                       body_Withs.append (to_String (Each.declaration_Package.qualified_Name));
+                                    end if;
+                                 end loop;
+                              end with_the_Package_of;
+                           begin
+                              with_the_Package_of (the_Subprogram.return_Type);
+
+                              for Each of the_Subprogram.Parameters
+                              loop
+                                 with_the_Package_of (Each.my_Type);
+                              end loop;
+                           end;
+
+                           append (spec_Source,   specification_Source (Self                => the_Subprogram,
+                                                                        declaration_package => the_Package.all'Access,
+                                                                        using_name          => the_Subprogram.Name,
+                                                                        namespace_Prefix    => null_unbounded_String,
+                                                                        the_ada_Lang        => the_ada_Lang,
+                                                                        with_Defaults       => True,
+                                                                        Thick               => True)
+                                                & ";");
+
+                           append (body_Source,   String_form_Body (Self                => the_Subprogram,
+                                                                    declaration_Package => the_Package.all'Access,
+                                                                    the_ada_Lang        => the_ada_Lang,
+                                                                    the_Freer           => (if         the_Subprogram.freeing_Symbol /= ""
+                                                                                              and then is_a_String (the_Subprogram.return_Type, the_ada_Lang)
+                                                                                            then Freers.Element (the_Subprogram.freeing_Symbol)
+                                                                                            else "")));
+                        end if;
                      end if;
                   end;
                end if;
@@ -4865,6 +5199,40 @@ is
 
       write_Spec (for_Package => the_Package.qualified_Name,
                   Source      => spec_Source);
+
+      --  The body of the package, where a subprogram of it has a form which takes and returns a 'String' ('-thicken').
+      --  That of a package of an imported module is in the care of its own run.
+      --
+      if         body_Source /= ""
+        and then not is_Surveying
+      then
+         log ("Creating package body '" & to_String (the_Package.qualified_Name) & "'");
+
+         declare
+            package Sorting is new String_Vectors.generic_Sorting;
+
+            the_Withs : unbounded_String;
+         begin
+            Sorting.sort (body_Withs);
+
+            for Each of body_Withs
+            loop
+               append (the_Withs,  "with " & Each & ";" & NL);
+            end loop;
+
+            write_Spec (for_Package => the_Package.qualified_Name,
+                        Source      =>   "-- This file is generated by SWIG. Please do not modify by hand." & NL
+                                       & "--"                                                               & NL
+                                       & "with interfaces.C.Strings;"                                       & NL
+                                       & the_Withs
+                                       &                                                                      NL
+                                       & "package body " & the_Package.qualified_Name & " is"               & NL
+                                       & body_Source
+                                       &                                                                      NL
+                                       & "end " & the_Package.qualified_Name & ";"                          & NL,
+                        is_Body     => True);
+         end;
+      end if;
    end emit_Spec;
 
 

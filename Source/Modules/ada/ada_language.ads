@@ -405,7 +405,8 @@ private
          overload_Names       : namespace_Sets.Set;         -- The names of the overloaded functions which have a function of the wrapper, each with its module.
          member_Functions     : member_Maps.Map;            -- The functions of each class which has been asked for them, by their name in C++ ('is_called_as_Another').
          given_a_Passing      : namespace_Sets.Set;         -- The types which the module has given the typemap that moves an object which is passed by value, or asks.
-         results_Freed        : namespace_Sets.Set;         -- The functions, each by its class, name and type of result, for which a procedure that frees a result is bound.
+         results_Freed        : keyword_Maps.Map;           -- The functions, each by its class, name and type of result, for which a procedure that frees a result is bound,
+                                                            -- with the function of the wrapper which that procedure imports.
 
          a_Namespaces      : namespace_sets.Set;                 -- TODO: Make a hashed set, as length ordering is no longer important.
 
@@ -475,6 +476,7 @@ private
          uses_std_Strings  : Boolean := False;                      -- A spec of the module needs 'swig.std_Strings', whose functions the wrapper must then hold.
          all_layout_Checks : Boolean := True;                       -- Check the layout of every class in the wrapper file (unless '-no-check-layout').
          passes_cpp_Exceptions : Boolean := False;                  -- A C++ exception leaves the wrapper, for Ada to handle ('-cpp-exceptions').
+         gives_String_Forms    : Boolean := False;                  -- A subprogram which takes or returns a string of C has a form which takes and returns a 'String' ('-thicken').
          is_of_Cpp_20      : Boolean := False;                      -- The interface is of C++20 or later ('-std=c++20'), as its wrapper is then compiled.
          is_before_Cpp_17  : Boolean := False;                      -- The interface is said to be of a standard before C++17 ('-std=c++11'), likewise.
 

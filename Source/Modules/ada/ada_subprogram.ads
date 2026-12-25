@@ -65,6 +65,12 @@ is
          value_Arguments  : unbounded_String;
          value_Result     : unbounded_String;
          adapted_Symbol   : unbounded_String;
+
+         --  Of a function which gives its caller a new object, the function of the wrapper which frees a result of it;
+         --  and of the procedure which imports that one, that it frees a result of another (see 'c_Function').
+         --
+         freeing_Symbol : unbounded_String;
+         frees_a_Result : Boolean := False;
       end record;
 
    type View is access all item'Class;
