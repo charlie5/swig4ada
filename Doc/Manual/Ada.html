@@ -81,7 +81,8 @@ characters, has a form beside it which takes and returns the string of Ada that 
 its equivalent, each constructor which takes one has such a form in a package within that
 of its class, each constant which is a string of C is given as a string of Ada too, in a
 package within that of the constant, and each variable and each member of a class which holds a
-string is read as one of Ada by a function of that package (see
+string is read as one of Ada by a function of that package, and set to one by a procedure
+where it holds its characters itself (see
 <a href="#Ada_string_forms">Strings as Ada strings</a>).
 </p>
 
@@ -364,7 +365,8 @@ form, of the same name, which takes and returns a <tt>String</tt> (a <tt>Wide_St
 form in a package <tt>Forge</tt> within the package of its class, give each constant which is
 a string of C that string as one of Ada, in a package <tt>Text</tt> within the package of the
 constant, give that package a function which reads each variable and each member of a class
-that holds a string, and write the body of each package which has any of those (see
+that holds a string, and a procedure which sets each of those that is an array of characters
+or a string of C++, and write the body of each package which has any of those (see
 <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
 to a binding and changes nothing else of it: the subprograms which take and return pointers
 are as they are without it, and so is the wrapper file. By default no body is written.</td>
@@ -2584,13 +2586,17 @@ package shapes is
    ...
 
    -- The strings of the package, of C and of C++, each as a string of Ada: a constant for each
-   -- constant, and a function which reads each variable and each member.
+   -- constant, a function which reads each variable and each member, and a procedure which sets
+   -- each of those which holds its characters itself.
    --
    package Text is
 
       function title    return standard.String;
       function name     return standard.String;
       function greeting return standard.String;
+
+      procedure set_name     (to : in standard.String);
+      procedure set_greeting (to : in standard.String);
 
    end Text;
 
@@ -2613,6 +2619,9 @@ package shapes.Person is
       function code  (Self : in shapes.Person.Item) return standard.String;
       function label (Self : in shapes.Person.Item) return standard.Wide_String;
 
+      procedure set_code  (Self : in out shapes.Person.Item;   to : in standard.String);
+      procedure set_label (Self : in out shapes.Person.Item;   to : in standard.Wide_String);
+
    end Text;
 
    ...
@@ -2624,6 +2633,9 @@ declare
    Ann : shapes.Person.Item;
 begin
    put_Line (shapes.Text.title &amp; ": " &amp; shapes.Person.Text.name (Ann));     -- "a title: Ann".
+
+   shapes.Person.Text.set_code (Ann, "B2");
+   shapes.Text.set_greeting ("good day");
 end;
 </pre></div>
 
@@ -2651,7 +2663,7 @@ The characters are as they are in a constant: a <tt>String</tt> of the bytes of 
 a <tt>Wide_String</tt> cannot hold, raises <tt>Constraint_Error</tt> when it is read.
 <li>
 Each call reads the variable or the member again, and returns a copy: nothing is kept, and
-nothing is freed. To set one, set the variable or the component itself, as without the option.
+nothing is freed.
 <li>
 The function of a member is declared in a package within that of its class, so it is no
 primitive of the type: a type which is derived from the class in Ada inherits none, and the
@@ -2749,8 +2761,9 @@ more than one dimension, of pointers or of strings, an array whose length is not
 and a member which is a reference, whose function returns the pointer to what it refers to.
 Nor have the two functions of a bit-field and of a pointer to a pointer.
 <li>
-Each call reads the member again, and returns a copy. To set the member, set what the function
-itself points to, as without the option
+Each call reads the member again, and returns a copy. A member which holds its characters
+itself is set by a procedure beside its function (below); a pointer is set through what the
+function itself returns, as without the option
 (<tt>shapes.Sealed.name (the_Sealed).all := ...;</tt>).
 <li>
 A form has the name of its function, which is prefixed where the package of the class has the
@@ -2761,18 +2774,96 @@ layout is known, is reached by such a function too, and its function has such a 
 </ul>
 
 <p>
+<b>Setting a variable and a member.</b>
+A variable or a member which holds the characters of its string itself is set to a string of
+Ada by a procedure, named <tt>set_</tt> and its name: an array of characters of one dimension,
+of <tt>char</tt> or of wide characters, through a typedef of the array or of its character, and
+a string of C++ (a <tt>std::string</tt>, a <tt>std::wstring</tt>, a <tt>std::u16string</tt> or
+a <tt>std::u32string</tt>, through any typedef). The procedure is beside what reads the string:
+in <tt>Text</tt>, for a variable and for a member which is a component of its record, where it
+takes the object to change it (<tt>Self : in out</tt>, of the class-wide type where the type is
+tagged, as it is no primitive either); and beside the function which reaches the member, for a
+member of a class which C++ alone makes, where it takes the pointer to the object as that
+function does:
+</p>
+
+<div class="targetlang"><pre>
+package shapes.Sealed is
+   ...
+   function  code      (Object : in shapes.Sealed.Pointer) return interfaces.c.strings.chars_ptr;
+   function  code      (Object : in shapes.Sealed.Pointer) return standard.String;
+   procedure set_code  (Object : in shapes.Sealed.Pointer;   to : in standard.String);
+
+   function  label     (Object : in shapes.Sealed.Pointer) return swig.std_Strings.std_string_Pointer;
+   function  label     (Object : in shapes.Sealed.Pointer) return standard.String;
+   procedure set_label (Object : in shapes.Sealed.Pointer;   to : in standard.String);
+   ...
+end shapes.Sealed;
+</pre></div>
+
+<div class="targetlang"><pre>
+shapes.Sealed.set_code  (the_Sealed, "S2");
+shapes.Sealed.set_label (the_Sealed, "a label which Ada gave");
+</pre></div>
+
+<ul>
+<li>
+An array is given the characters of the string, and a nul in each element after them, so
+nothing of what it held is left. A string of as many characters as the array has elements fills
+it, and is held with no nul, as C allows and as it is then read: of <tt>char code [4]</tt>,
+<tt>set_code (Ann, "abcd")</tt> sets the four elements and nothing beyond them. A string which
+is longer than the array raises <tt>Constraint_Error</tt>, and nothing is set: it is not cut.
+The string of no characters sets every element to a nul. A nul within the string is held as
+any character, and ends what is read.
+<li>
+A string of C++ is assigned the characters up to a nul, by C++, which frees or keeps what the
+string held as an assignment of C++ does: a <tt>std::string</tt> by <tt>assign</tt> of
+<tt>swig.std_Strings</tt>, and a string of wide characters by the function <tt>assign</tt> of
+its class, which the library file declares (<tt>std_wstring.i</tt>,
+<tt>std_u16string.i</tt>). A class of which an interface declares no such function has no such
+procedure.
+<li>
+The characters are given as they are read: a <tt>String</tt> byte for byte, a
+<tt>Wide_String</tt> character for character into a <tt>wchar_t</tt> or a <tt>char16_t</tt>, so
+a surrogate pair of UTF-16 as its two units, and a <tt>Wide_Wide_String</tt> into a
+<tt>char32_t</tt>.
+<li>
+A pointer to characters (<tt>char*</tt>, <tt>const char*</tt>, and those to wide characters)
+has no such procedure, of a variable or of a member. It holds no characters: to set it is to
+have it point to others, and who owns those, and who frees the ones which it pointed to, is a
+rule of the library, which differs from one member to the next and which the module cannot
+know. Set the pointer itself, as without the option
+(<tt>Ann.name := interfaces.C.Strings.new_String ("Bob");</tt>, and free what the program
+allocated). Nor has a <tt>std::string_view</tt>, which holds none either: the characters of a
+<tt>String</tt> which a procedure were given would be gone when it returned.
+<li>
+A constant is none to set: a variable or a member whose type is constant, as it is written or
+through a typedef (<tt>extern const char banner [16];</tt>, <tt>const std::string id;</tt>), or
+whose elements are, has its function and no procedure. Nor has one which the interface marks
+<tt>%immutable</tt>, or an array whose length the declaration does not show.
+<li>
+The procedure is named after the variable or the member, whatever its function is named, and
+is <tt>the_set_name</tt> where <tt>set_name</tt> is taken: in <tt>Text</tt> by a function which
+reads a variable or a member of that name, and in the package of a class which C++ alone makes
+by anything else of that package (a member function <tt>set_name</tt> of the class).
+<li>
+A member which a class adds to a base class with virtual functions is neither a component nor
+reached by a pointer: it has the pair of functions by which a member of a class is read and
+set, <tt>school (Self)</tt> and <tt>set_school (Self, school)</tt>, each with its form, and no
+other procedure. The form of the second gives the function of the wrapper a copy of the string,
+and that function copies as it does without the option: into an array of characters at most
+one fewer than the array has elements, with a nul after them, so <b>a longer string is cut
+there, and nothing is raised</b>.
+</ul>
+
+<p>
 What has no such form, and is as it is without the option:
 </p>
 
 <ul>
 <li>A constructor of an abstract class, and one of a <tt>std::string_view</tt> (above).
-<li>The setting of a variable, and of a member which is a component of its record: each is
-set as it is without the option, and read as a string of Ada by its function of <tt>Text</tt>
-(above). (The functions by which a member of a class is set and read, where it has them, have
-forms: the wrapper copies what a member is set to.)
-<li>The setting of a member of a class which C++ alone makes: it is set through the pointer
-which its function returns, as without the option, and read as a string of Ada by the form of
-that function (above).
+<li>The setting of a pointer to characters and of a view, whether a variable or a member:
+each is set as it is without the option, and read as a string of Ada (above).
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
 <li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
@@ -3365,7 +3456,9 @@ Each of its public members is reached by a function of its name, which takes the
 to the object and returns a pointer to the member, to read and to write
 (<tt>Guarded.held (the_Guarded).all</tt>).
 With <tt>-thicken</tt> the function of a member which holds a string has a form beside it,
-which returns the string as one of Ada (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
+which returns the string as one of Ada, and a procedure which sets the member to one where it
+is an array of characters or a string of C++ (see
+<a href="#Ada_string_forms">Strings as Ada strings</a>).
 That of a member which is an array returns a pointer to the first of its elements, which
 the others follow.
 That of a member which is a reference (<tt>int &amp;num;</tt>) returns the pointer to what it
@@ -3976,7 +4069,9 @@ A header which names a string as an instance of its template
 <tt>std::u16string</tt> and <tt>std::u32string</tt> (<tt>std_u16string.i</tt>) are the
 packages <tt>u16string</tt> and <tt>u32string</tt> of the module, each a record with the
 layout of the GNU libstdc++ string, as <tt>wstring</tt> is, which is made of a pointer to
-its characters and read by <tt>length</tt> and <tt>c_str</tt>.
+its characters, read by <tt>length</tt> and <tt>c_str</tt>, and given other characters by
+<tt>assign</tt>, which takes a pointer to them and copies them up to a nul (since 2026-12-25,
+of the three classes).
 Each is declared as the instance of <tt>std::basic_string</tt> which it is, so that a class
 of a library which is derived from <tt>std::basic_string&lt;char16_t&gt;</tt> has it as its
 base, and is converted to it by <tt>as_u16string</tt>.
