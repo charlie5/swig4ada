@@ -22,6 +22,13 @@ is
                                              or else SwigType_isrvalue_reference (the_swigType) /= 0;
    return_by_Pointer   : constant Boolean := SwigType_isPointer   (the_swigType) /= 0;
 
+   --  Through its typedefs, and no reference to what is moved: the function still holds what it refers to.
+   --
+   returns_a_Reference           : constant Boolean :=          get_Attribute (the_Node, "type") /= null
+                                                       and then SwigType_isReference (SwigType_typedef_resolve_all (the_swigType)) /= 0;
+
+   gives_its_Result_by_Parameter :          Boolean := False;     -- In an object of the caller, which the last parameter, 'Result', points to.
+
    --  A 'std::array' which is returned by value is given through a pointer to it (see 'returns_by_Parameter').
    --
    returns_an_Array    : constant Boolean :=          not is_Constructor
@@ -127,6 +134,7 @@ begin
       begin
          result_Parameter.is_Pointer := True;
          append (the_Parameters, result_Parameter);
+         gives_its_Result_by_Parameter := True;
       end;
 
    elsif      Self.in_cpp_Mode
@@ -145,6 +153,7 @@ begin
       begin
          result_Parameter.is_Pointer := True;
          append (the_Parameters, result_Parameter);
+         gives_its_Result_by_Parameter := True;
       end;
 
       the_return_Type := Self.swig_type_Map_of_c_type.Element (+"void");
@@ -182,6 +191,9 @@ begin
          end if;
 
          new_Function.returns_an_Access := return_by_Reference or return_by_Pointer;
+
+         new_Function.returns_a_Reference           := returns_a_Reference;
+         new_Function.gives_its_Result_by_Parameter := gives_its_Result_by_Parameter;
 
          if the_return_Type.is_declared_and_not_Defined
          then

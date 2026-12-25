@@ -83,6 +83,13 @@ is
          --
          freeing_Symbol : unbounded_String;
          frees_a_Result : Boolean := False;
+
+         --  How it gives what it returns, where that is no value: by a reference, to an object which the function or
+         --  its class still holds; or in an object of the caller, which its last parameter, 'Result', points to (a class
+         --  which C++ constructs, returned by value: see 'new_c_Function').
+         --
+         returns_a_Reference           : Boolean := False;
+         gives_its_Result_by_Parameter : Boolean := False;
       end record;
 
    type View is access all item'Class;

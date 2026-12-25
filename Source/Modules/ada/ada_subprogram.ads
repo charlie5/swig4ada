@@ -71,6 +71,12 @@ is
          --
          freeing_Symbol : unbounded_String;
          frees_a_Result : Boolean := False;
+
+         --  How it gives what it returns, where that is no value: by a reference, or in the object which its last
+         --  parameter, 'Result', points to (see 'c_Function').
+         --
+         returns_a_Reference           : Boolean := False;
+         gives_its_Result_by_Parameter : Boolean := False;
       end record;
 
    type View is access all item'Class;

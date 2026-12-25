@@ -13682,6 +13682,9 @@ is
       the_ada_subProgram.freeing_Symbol := the_c_Function.freeing_Symbol;
       the_ada_subProgram.frees_a_Result := the_c_Function.frees_a_Result;
 
+      the_ada_subProgram.returns_a_Reference           := the_c_Function.returns_a_Reference;
+      the_ada_subProgram.gives_its_Result_by_Parameter := the_c_Function.gives_its_Result_by_Parameter;
+
       return the_ada_subProgram;
 
    exception
@@ -13869,6 +13872,29 @@ is
 
 
 
+   function is_a_Reference_to_a_Constant (the_Type : in SwigType_Pointer) return Boolean
+   --
+   --  Whether a type is a reference to a constant ('const std::string &'), through its typedefs: the core is asked,
+   --  of a copy.
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      Resolved : constant SwigType_Pointer := (if the_Type = null then null
+                                                                  else SwigType_typedef_resolve_all (the_Type));
+   begin
+      if        Resolved = null
+        or else SwigType_isreference (Resolved) = 0
+      then
+         return False;
+      end if;
+
+      return SwigType_isconst (SwigType_del_reference (Resolved)) /= 0;
+   end is_a_Reference_to_a_Constant;
+
+
+
    function to_c_Parameters (Self : access Item;   swig_Parameters     : in doh_ParmList;
                                                    through_the_Wrapper : in Boolean     := False) return c_parameter.Vector
    --
@@ -13932,6 +13958,10 @@ is
                      use type SwigType_Pointer;
 
                      param_swigType : SwigType_Pointer :=SwigType_Pointer (doh_Copy (doh_Item (get_Attribute (the_parameter, "type"))));
+
+                     --  Asked of the type as it is declared, ahead of its qualifiers being taken off.
+                     --
+                     refers_to_a_Constant : constant Boolean := is_a_Reference_to_a_Constant (param_swigType);
                   begin
                      strip_all_qualifiers (doh_Item (param_swigType));
 
@@ -14017,6 +14047,9 @@ is
                                                              or else SwigType_isrvalue_reference (param_swigType) /= 0
                                                              or else SwigType_ispointer   (param_swigType) /= 0;
 
+                           new_Parameter.is_a_constant_Reference :=          refers_to_a_Constant
+                                                                    and then Attribute (the_Parameter, "tmap:in:byvalue") = "";
+
                            --  The default argument of a function which has one form alone, of all its arguments (as in C,
                            --  or with 'compactdefaultargs'), for which the core marks the parameters ('compactdefargs'),
                            --  is given in Ada, where it is worked out: the caller may then leave it out, as in C
@@ -14072,6 +14105,8 @@ is
             the_ada_Parameter.Default            := the_c_Parameter.Default;
             the_ada_Parameter.default_is_Null    := the_c_Parameter.default_is_Null;
             the_ada_Parameter.default_is_Literal := the_c_Parameter.default_is_Literal;
+
+            the_ada_Parameter.is_a_constant_Reference := the_c_Parameter.is_a_constant_Reference;
             the_ada_Parameters.append (the_ada_Parameter);
          exception
             when E : constraint_Error =>

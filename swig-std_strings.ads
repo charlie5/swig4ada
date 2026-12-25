@@ -1,6 +1,7 @@
 with
      interfaces.C.Pointers,
-     interfaces.C.Strings;
+     interfaces.C.Strings,
+     ada.Finalization;
 
 package swig.std_Strings
 --
@@ -61,7 +62,21 @@ is
    procedure destruct (Self : in out std_String);
    --
    -- Ada does not call the destructor of a C++ object, so a string which has been constructed
-   -- is destructed by this call, or else by a 'swig.Guards' guard.
+   -- is destructed by this call, or else by a guard.
+
+
+   ----------
+   --  Guards
+   --
+
+   type Guard (Target : not null access std_String) is new ada.Finalization.limited_Controlled with private;
+   --
+   -- A guard which is declared after a string destructs it when the guard leaves its own scope, however that is left.
+   --
+   --    the_Name  : aliased std_String := to_std_String (to_C ("abc"));
+   --    the_Guard : Guard (the_Name'Access);
+   --
+   -- (The generic 'swig.Guards' is for a class which is a tagged type, which this string is not.)
 
 
 
@@ -74,5 +89,11 @@ private
 
    function to_Ada (Self : in std_String) return String
    is (C.Strings.Value (c_str (Self)));
+
+
+   type Guard (Target : not null access std_String) is new ada.Finalization.limited_Controlled with null record;
+
+   overriding
+   procedure finalize (Self : in out Guard);
 
 end swig.std_Strings;

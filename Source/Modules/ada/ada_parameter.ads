@@ -22,6 +22,8 @@ is
 
          is_Pointer       : Boolean         := False;
 
+         is_a_constant_Reference : Boolean := False;     -- It is a reference to a constant (see 'c_Parameter').
+
          --  Its default argument (see 'c_Parameter', and 'has_Default').
          --
          Default            : unbounded_String;     -- A value as Ada writes it, or the number of a literal; or "".

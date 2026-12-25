@@ -20,6 +20,12 @@ is
 
          is_Pointer       : Boolean         := False;
 
+         --  It is a reference to a constant ('const std::string &'), through its typedefs: the function reads what it is
+         --  given, so a caller may give it an object of its own which lasts for the call (see 'String_form_Body' of the
+         --  source generator).
+         --
+         is_a_constant_Reference : Boolean := False;
+
          --  Its default argument, where the function has one form alone, of all its arguments ('compactdefargs'), and it
          --  is worked out (see 'has_Default'). What kind of default it is, the parameter says: how it is written is for
          --  the Ada type of the parameter to say, and is not read out of its text.
