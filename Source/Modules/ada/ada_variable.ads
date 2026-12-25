@@ -25,6 +25,14 @@ is
                          a_Size,           -- The size of a C type, which is given by the size of the Ada type, 'sized_Type'.
                          an_Aggregate);    -- The elements of an array, in which one of an enumeration is marked.
 
+   --  What string of Ada the value of a constant is, where that value is a string literal (see 'c_Variable').
+   --
+   type a_text_Kind is (no_Text,            -- Its value is no string literal.
+                        plain_Text,         -- A 'String'.
+                        wide_Text,          -- A 'Wide_String'.
+                        wide_wide_Text,     -- A 'Wide_Wide_String'.
+                        unstated_Text);     -- One with a character which its string of Ada cannot hold.
+
    type Item is tagged
       record
          Name      : unbounded_String;
@@ -35,6 +43,8 @@ is
          is_empty_String : Boolean := False; -- A constant whose value is a string of no characters, which 'Value' cannot tell from no value.
          is_null_Pointer : Boolean := False; -- A constant pointer which is null, which is written as its type has it (see 'null_of').
          from_Wrapper    : Boolean := False; -- A constant which the wrapper defines, which is imported (see 'c_Variable').
+         text_Kind       : a_text_Kind := no_Text;     -- What string of Ada a constant is, whose value is a string literal,
+         Text            : unbounded_String;           -- and that string as Ada writes it, an expression of its type.
          link_Symbol : unbounded_String;     -- The C++ symbol of a variable which is declared in a namespace.
          is_of_no_known_Size : Boolean := False;     -- It is of an enumeration whose size is not known (see 'c_Type.size_is_not_Known').
          is_Labelled : Boolean := False;     -- Its symbol is the name which '__asm__' gives the linker (see 'c_Variable').

@@ -20,6 +20,8 @@ is
                    is_empty_String  => False,
                    is_null_Pointer  => False,
                    from_Wrapper     => False,
+                   text_Kind        => no_Text,
+                   Text             => <>,
                    link_Symbol      => <>,
                    is_Atomic        => False,
                    length_is_not_Known => False,

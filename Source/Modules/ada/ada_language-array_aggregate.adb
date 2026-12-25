@@ -186,6 +186,8 @@ is
    Elements    : unbounded_String;
    Count       : Natural := 0;
 
+   string_Element : unbounded_String;     -- The type of the characters of an array whose value is a string, 'char' or a wide one.
+
    procedure add (Element : in String)
    is
    begin
@@ -554,6 +556,8 @@ begin
          add (character_Value (Natural'Image (Character'Pos (Each))));
       end loop;
 
+      string_Element := +"char";
+
       if        Bound = -1             -- An array of no given length holds the nul, be it all that it holds ('char s [] = "";').
         or else Count /= Bound + 1     -- C leaves out the nul where the string fills the array ('char s [3] = "abc";').
       then
@@ -568,16 +572,15 @@ begin
       --  and its nul too, each given by its position, as an element of an array of wide characters is. (Until
       --  2026-12-18 such an array was left out, with a warning.)
       --
-      --  The core holds the text of the literal as UTF-8: the bytes of a character which the source holds so, and of
-      --  a universal character name. A hexadecimal escape of more than a byte it holds as the universal character
-      --  name of its number, of eight digits, with its backslash (a local change to the scanner). A byte which
-      --  begins no character of UTF-8 is an escape of that number. A character beyond the 65,536 of UTF-16 is the
-      --  two of its surrogate pair there; in a 'wchar_t' it is one which Ada cannot state, and the array is left out.
+      --  The characters are read from the text which the core holds of the literal ('Positions_of' of the module
+      --  body). A character beyond the 65,536 of UTF-16 is the two of its surrogate pair there ('in_UTF_16'); in a
+      --  'wchar_t' it is one which Ada cannot state, and the array is left out.
       --
       declare
-         the_Text  : constant String  := Attribute (the_Node, "stringval");
-         is_UTF_16 : constant Boolean := to_String (the_Element.less_its_Typedefs.Name) = "char16_t";
-         Index     :          Natural := the_Text'First;
+         the_Text      : constant String              := Attribute (the_Node, "stringval");
+         is_UTF_16     : constant Boolean             := to_String (the_Element.less_its_Typedefs.Name) = "char16_t";
+         the_Positions : constant character_Positions := (if is_UTF_16 then in_UTF_16 (Positions_of (the_Text))
+                                                                        else            Positions_of (the_Text));
 
          procedure add_Position (Position : in Long_Long_Integer)
          is
@@ -593,53 +596,9 @@ begin
          end add_Position;
 
       begin
-         while Index <= the_Text'Last
+         for Position of the_Positions
          loop
-            declare
-               Lead     : constant Natural   := Character'Pos (the_Text (Index));
-               Bytes    : constant Natural   := (if    Lead >= 16#F0# then 4
-                                                 elsif Lead >= 16#E0# then 3
-                                                 elsif Lead >= 16#C0# then 2
-                                                 else                      1);
-               Length   :          Positive          := 1;
-               Position :          Long_Long_Integer := Long_Long_Integer (Lead);
-            begin
-               if         the_Text (Index) = '\'
-                 and then Index + 9 <= the_Text'Last
-                 and then the_Text (Index + 1) = 'U'
-                 and then (for all Each of the_Text (Index + 2 .. Index + 9) => Each in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F')
-               then
-                  Position := Long_Long_Integer'Value ("16#" & the_Text (Index + 2 .. Index + 9) & "#");
-                  Length   := 10;
-
-               elsif      Bytes > 1
-                 and then Index + Bytes - 1 <= the_Text'Last
-                 and then (for all Each of the_Text (Index + 1 .. Index + Bytes - 1) => Character'Pos (Each) in 16#80# .. 16#BF#)
-               then
-                  Position := Long_Long_Integer (Lead - (case Bytes is
-                                                            when 2      => 16#C0#,
-                                                            when 3      => 16#E0#,
-                                                            when others => 16#F0#));
-
-                  for Each of the_Text (Index + 1 .. Index + Bytes - 1)
-                  loop
-                     Position := Position * 64 + (Character'Pos (Each) - 16#80#);
-                  end loop;
-
-                  Length := Bytes;
-               end if;
-
-               if         is_UTF_16
-                 and then Position > 16#FFFF#
-               then
-                  add_Position (16#D800# + (Position - 16#1_0000#) /   16#400#);
-                  add_Position (16#DC00# + (Position - 16#1_0000#) mod 16#400#);
-               else
-                  add_Position (Position);
-               end if;
-
-               Index := Index + Length;
-            end;
+            add_Position (Position);
          end loop;
 
          if        Bound = -1             -- As for a narrow string, above.
@@ -647,6 +606,8 @@ begin
          then
             add_Position (0);
          end if;
+
+         string_Element := the_Element.less_its_Typedefs.Name;
       end;
    else
       return braced_Aggregate (value_Text, Dimension => 1);
@@ -663,6 +624,11 @@ begin
    elsif Count > Bound + 1
    then
       return "";
+   end if;
+
+   if string_Element /= ""
+   then   -- The array is a string, and says what string of Ada it is.
+      note_the_Text (the_Variable, Attribute (the_Node, "stringval"), the_Element => to_String (string_Element));
    end if;
 
    return closed (to_String (Elements), Count, Bound => the_Bounds.First_Element, Dimension => 1);

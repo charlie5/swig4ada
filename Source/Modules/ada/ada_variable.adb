@@ -22,6 +22,8 @@ is
                     is_empty_String => False,
                     is_null_Pointer => False,
                     from_Wrapper    => False,
+                    text_Kind       => no_Text,
+                    Text            => <>,
                     link_Symbol => <>,
                     is_of_no_known_Size => False,
                     is_Labelled => False,

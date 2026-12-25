@@ -476,7 +476,7 @@ private
          uses_std_Strings  : Boolean := False;                      -- A spec of the module needs 'swig.std_Strings', whose functions the wrapper must then hold.
          all_layout_Checks : Boolean := True;                       -- Check the layout of every class in the wrapper file (unless '-no-check-layout').
          passes_cpp_Exceptions : Boolean := False;                  -- A C++ exception leaves the wrapper, for Ada to handle ('-cpp-exceptions').
-         gives_String_Forms    : Boolean := False;                  -- A subprogram which takes or returns a string of C has a form which takes and returns a 'String' ('-thicken').
+         gives_String_Forms    : Boolean := False;                  -- A subprogram which takes or returns a string of C has a form which takes and returns a 'String', and a constant which is one has it as a string of Ada ('-thicken').
          is_of_Cpp_20      : Boolean := False;                      -- The interface is of C++20 or later ('-std=c++20'), as its wrapper is then compiled.
          is_before_Cpp_17  : Boolean := False;                      -- The interface is said to be of a standard before C++17 ('-std=c++11'), likewise.
 

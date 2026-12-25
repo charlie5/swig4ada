@@ -1601,6 +1601,7 @@ begin
 
    new_c_Constant      := c_variable.new_c_Variable (Name    => the_Name,
                                                      of_Type => the_Type);
+   note_the_Text_of_a_Pointer (the_Node, new_c_Constant);     -- Where it points to the characters of a string literal.
    dlog ("the_Type.Name => '" & the_Type.Name & "'");
 
    declare

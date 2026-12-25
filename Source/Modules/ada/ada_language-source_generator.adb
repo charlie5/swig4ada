@@ -4033,6 +4033,7 @@ is
       guarded_Classes     :          string_class_Vectors.Vector;     -- those of which they make an object, which a guard destructs,
       guard_Names         :          String_Vectors.Vector;         -- and the package of guards of each, which the body instantiates.
       late_Variables      :          unbounded_String;     -- Those which follow the subprograms: see 'freezes_its_own_Type'.
+      text_Spec           :          unbounded_String;     -- The constants which are strings of C, each as a string of Ada ('-thicken'): of the package which is within this one ('text_Name').
 
       --  The symbol of the type information of the class of the package, where C++ throws the class and its exceptions
       --  are to reach Ada ('-cpp-exceptions'): the package then declares the exception of Ada which stands for the class
@@ -4345,12 +4346,11 @@ is
 
 
 
-      function forge_Name return String
+      function nested_Name (Wanted : in String) return String
       --
-      --  The name of the package, within this one, which holds the forms of the constructors of its class that take a
-      --  string of Ada ('-thicken'): 'Forge', with a prefix where something else of the package has that name (a
-      --  function 'forge', a literal 'Forge'), or where it would hide a package which the spec names by (a module
-      --  'forge').
+      --  The name of a package which is declared within this one: the name which is wanted, with a prefix where
+      --  something else of the package has that name (a function, a literal, a variable, a child package), or where it
+      --  would hide a package which the spec names by.
       --
       is
          Count : Natural := 0;
@@ -4358,9 +4358,9 @@ is
          loop
             declare
                Candidate : constant String := (case Count is
-                                                  when 0      => "Forge",
-                                                  when 1      => "the_Forge",
-                                                  when others => "the_Forge_" & Image (Count));
+                                                  when 0      => Wanted,
+                                                  when 1      => "the_" & Wanted,
+                                                  when others => "the_" & Wanted & "_" & Image (Count));
             begin
                if          not is_the_Name_of_another (Candidate)
                  and then not name_Owners.contains (+to_Lower (Candidate))     -- A variable.
@@ -4371,7 +4371,28 @@ is
 
             Count := Count + 1;
          end loop;
-      end forge_Name;
+      end nested_Name;
+
+
+
+      function forge_Name return String
+      --
+      --  The name of the package, within this one, which holds the forms of the constructors of its class that take a
+      --  string of Ada ('-thicken'): 'Forge', or 'the_Forge' where something else of the package has that name (a
+      --  function 'forge', a literal 'Forge'), or where it would hide a package which the spec names by (a module
+      --  'forge').
+      --
+      is (nested_Name ("Forge"));
+
+
+
+      function text_Name return String
+      --
+      --  The name of the package, within this one, which holds the constants of the package that are strings of C,
+      --  each as a string of Ada ('-thicken'): 'Text', or 'the_Text' where something else has that name (a class
+      --  'Text', whose package is a child of this one, a function 'text', a constant 'TEXT').
+      --
+      is (nested_Name ("Text"));
 
 
 
@@ -5781,6 +5802,51 @@ is
 
             append (spec_Source,  ";");
 
+            --  A constant which is a string of C has that string as one of Ada too, where it is asked for ('-thicken'):
+            --  a constant of its name in a package within this one ('text_Name'), as a constant cannot be overloaded,
+            --  and so cannot stand beside the other as the form of a function does. The model says what string it is,
+            --  and has its text ('text_Kind' of the variable), where its value is a string literal: a pointer to the
+            --  characters, of 'char' or of wide ones, or an array of them. A pointer to characters which is null is the
+            --  string of no characters, as it is where the form of a function returns one.
+            --
+            if the_ada_Lang.gives_String_Forms
+            then
+               declare
+                  the_Name : constant String      := variable_Names.Element (Key_of (the_Variable));
+                  as_Null  : constant String_Kind := (if         the_Variable.is_null_Pointer
+                                                        and then not the_Variable.is_Pointer
+                                                        and then is_Empty (the_Variable.array_Bounds) then C_String_Kind_of (the_Variable.my_Type, the_ada_Lang)
+                                                                                                       else no_String);
+
+                  procedure declare_it (of_Type : in String;   Value : in String)
+                  is
+                  begin
+                     append (text_Spec,  NL & "      " & the_Name & " : constant " & of_Type & " := " & Value & ";");
+                  end declare_it;
+
+               begin
+                  case the_Variable.text_Kind
+                  is
+                     when ada_Variable.plain_Text     => declare_it (the_String,                  to_String (the_Variable.Text));
+                     when ada_Variable.wide_Text      => declare_it ("standard.Wide_String",      to_String (the_Variable.Text));
+                     when ada_Variable.wide_wide_Text => declare_it ("standard.Wide_Wide_String", to_String (the_Variable.Text));
+
+                     when ada_Variable.unstated_Text =>
+                        if not is_Surveying
+                        then
+                           warn (not_Bound,   "The constant '" & the_Name & "' of '" & to_String (the_Package.qualified_Name)
+                                            & "' is given no string of Ada, as such a string cannot hold one of its characters.");
+                        end if;
+
+                     when ada_Variable.no_Text =>
+                        if as_Null.Form = a_C_String
+                        then
+                           declare_it (Ada_String_of (as_Null),  """""");
+                        end if;
+                  end case;
+               end;
+            end if;
+
             if freezes_its_own_Type
             then
                append (late_Variables, Slice (spec_Source, Start + 1, Length (spec_Source)));
@@ -6298,6 +6364,23 @@ is
 
             next (Cursor);
          end loop;
+
+         --  The constants which are strings of C, each as a string of Ada, in a package of their own within this one.
+         --  Each is given its value where it is declared, so the package has no body.
+         --
+         if text_Spec /= ""
+         then
+            declare
+               the_Text : constant String := text_Name;
+            begin
+               append (spec_Source,                                                                                           NL & NL
+                                    & "   -- The constants of the package which are strings of C, each as a string of Ada." & NL
+                                    & "   --"                                                                               & NL
+                                    & "   package " & the_Text & " is"                                                      & NL
+                                    & text_Spec                                                                             & NL & NL
+                                    & "   end " & the_Text & ";");
+            end;
+         end if;
 
          --  The forms of the constructors, in a package of their own within this one. That of a class which C++
          --  constructs lays a record over the object which it returns, so that the constructor builds that object

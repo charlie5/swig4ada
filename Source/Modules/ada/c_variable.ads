@@ -29,6 +29,17 @@ is
                          a_Size,           -- The size of a C type ('sizeof(int)'), which 'sized_Type' is.
                          an_Aggregate);    -- The elements of an array, in which one of an enumeration is marked.
 
+   --  What string of Ada the value of a constant is, where that value is a string literal: the constant is then a
+   --  pointer to the characters of the literal, or an array of them ('#define NAME "abc"', 'const wchar_t* const name
+   --  = L"abc";', 'const char name [] = "abc";'). The source generator gives such a constant that string beside it,
+   --  where it is asked to ('-thicken'), and never reads the value of the constant to find one.
+   --
+   type a_text_Kind is (no_Text,            -- Its value is no string literal.
+                        plain_Text,         -- Of 'char': a 'String', of which each character is a byte of the literal.
+                        wide_Text,          -- Of 'wchar_t' or of 'char16_t': a 'Wide_String'.
+                        wide_wide_Text,     -- Of 'char32_t': a 'Wide_Wide_String'.
+                        unstated_Text);     -- One with a character which its string of Ada cannot hold.
+
    --  What a member whose type is not known is, where its size is known all the same, so that it keeps its storage
    --  in the record of its class.
    --
@@ -49,6 +60,8 @@ is
          is_empty_String  : Boolean := False;     -- A constant whose value is a string of no characters, which 'Value' cannot tell from no value.
          is_null_Pointer  : Boolean := False;     -- A constant pointer which is null, which is written as its Ada type has it.
          from_Wrapper     : Boolean := False;     -- A constant with no value which Ada can state, which the wrapper defines and Ada imports.
+         text_Kind        : a_text_Kind := no_Text;     -- What string of Ada a constant is, whose value is a string literal,
+         Text             : unbounded_String;           -- and that string as Ada writes it, an expression of its type (see 'note_the_Text').
          link_Symbol      : unbounded_String;     -- The C++ symbol of a variable which is declared in a namespace.
          is_Atomic        : Boolean := False;     -- A member which is declared with '_Atomic': GCC aligns a structure which is so otherwise than the structure.
          length_is_not_Known : Boolean := False;  -- An array of which a dimension is not worked out ('char pad [64 - sizeof (struct head)];'): its bounds are those of no elements.

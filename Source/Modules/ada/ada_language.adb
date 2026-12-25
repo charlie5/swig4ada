@@ -75,7 +75,7 @@ is
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
          new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)"),
-         new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body")];
+         new String'("       -thicken        - Give each subprogram which takes or returns a string of C a form which takes and returns a 'String', in a package body, and each constant which is such a string that string of Ada")];
 
    NL : constant String := new_line_Token;
 
@@ -222,6 +222,13 @@ is
    function  without_leading_Qualifiers (swig_Type : in String) return String;
    function  without_the_outermost_Scope (swig_Type : in String) return String;
    function  as_Ada_string_Text  (the_String : in String) return String;
+
+   type character_Positions is array (Positive range <>) of Long_Long_Integer;     -- The characters of a string, each by its number.
+
+   function  Positions_of               (the_Literal   : in String)              return character_Positions;
+   function  in_UTF_16                  (the_Positions : in character_Positions) return character_Positions;
+   procedure note_the_Text              (the_Variable  : in c_Variable.view;   the_Literal  : in String;   the_Element : in String);
+   procedure note_the_Text_of_a_Pointer (the_Node      : in Node_Pointer;      the_Variable : in c_Variable.view);
 
    type a_smart_Pointer is
       record
@@ -1962,6 +1969,12 @@ is
                  & "'");
             new_Variable.my_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (the_swig_type_Name))));     -- An unknown type is pruned later.
          end;
+
+         if         is_Constant
+           and then not is_a_Volatile
+         then
+            note_the_Text_of_a_Pointer (the_Node, new_Variable);     -- Where it points to the characters of a string literal.
+         end if;
 
          --  A constant with a value ('const int Size = 2;') has no symbol in C++, so it is given its value, as is one
          --  which is 'static' in C ('static const int Size = 2;'; until 2026-11-26 it was left out). Any other constant
@@ -4958,6 +4971,11 @@ is
          end if;
 
          new_Variable.my_Type := Self.demand_c_Type_for (doh_swigType (to_Doh (to_String (strip_array_Bounds (doh_Copy (DOH_Pointer (the_swig_Type)))))));
+
+         if is_Constant
+         then
+            note_the_Text_of_a_Pointer (the_Node, new_Variable);     -- Where it points to the characters of a string literal.
+         end if;
 
          if         is_Constant
            and then value_Text /= ""
@@ -12012,6 +12030,201 @@ is
 
 
 
+   function Positions_of (the_Literal : in String) return character_Positions
+   --
+   --  The characters of a wide string literal, each by its number, from the text which the core holds of the literal
+   --  ('stringval'). The core holds it as UTF-8: the bytes of a character which the source holds so, and of a
+   --  universal character name. A hexadecimal escape of more than a byte it holds as the universal character name of
+   --  its number, of eight digits, with its backslash (a local change to the scanner). A byte which begins no
+   --  character of UTF-8 is an escape of that number.
+   --
+   is
+      Result : character_Positions (1 .. the_Literal'Length);     -- A character takes a byte of the text at the least.
+      Count  : Natural := 0;
+      Index  : Natural := the_Literal'First;
+   begin
+      while Index <= the_Literal'Last
+      loop
+         declare
+            Lead     : constant Natural   := Character'Pos (the_Literal (Index));
+            Bytes    : constant Natural   := (if    Lead >= 16#F0# then 4
+                                              elsif Lead >= 16#E0# then 3
+                                              elsif Lead >= 16#C0# then 2
+                                              else                      1);
+            Length   :          Positive          := 1;
+            Position :          Long_Long_Integer := Long_Long_Integer (Lead);
+         begin
+            if         the_Literal (Index) = '\'
+              and then Index + 9 <= the_Literal'Last
+              and then the_Literal (Index + 1) = 'U'
+              and then (for all Each of the_Literal (Index + 2 .. Index + 9) => Each in '0' .. '9' | 'a' .. 'f' | 'A' .. 'F')
+            then
+               Position := Long_Long_Integer'Value ("16#" & the_Literal (Index + 2 .. Index + 9) & "#");
+               Length   := 10;
+
+            elsif      Bytes > 1
+              and then Index + Bytes - 1 <= the_Literal'Last
+              and then (for all Each of the_Literal (Index + 1 .. Index + Bytes - 1) => Character'Pos (Each) in 16#80# .. 16#BF#)
+            then
+               Position := Long_Long_Integer (Lead - (case Bytes is
+                                                         when 2      => 16#C0#,
+                                                         when 3      => 16#E0#,
+                                                         when others => 16#F0#));
+
+               for Each of the_Literal (Index + 1 .. Index + Bytes - 1)
+               loop
+                  Position := Position * 64 + (Character'Pos (Each) - 16#80#);
+               end loop;
+
+               Length := Bytes;
+            end if;
+
+            Count          := Count + 1;
+            Result (Count) := Position;
+            Index          := Index + Length;
+         end;
+      end loop;
+
+      return Result (1 .. Count);
+   end Positions_of;
+
+
+
+   function in_UTF_16 (the_Positions : in character_Positions) return character_Positions
+   --
+   --  Those characters as a string of UTF-16 has them: one beyond its 65,536 is the two of its surrogate pair.
+   --
+   is
+      Result : character_Positions (1 .. 2 * the_Positions'Length);
+      Count  : Natural := 0;
+   begin
+      for Each of the_Positions
+      loop
+         if Each > 16#FFFF#
+         then
+            Result (Count + 1) := 16#D800# + (Each - 16#1_0000#) /   16#400#;
+            Result (Count + 2) := 16#DC00# + (Each - 16#1_0000#) mod 16#400#;
+            Count              := Count + 2;
+         else
+            Count          := Count + 1;
+            Result (Count) := Each;
+         end if;
+      end loop;
+
+      return Result (1 .. Count);
+   end in_UTF_16;
+
+
+
+   procedure note_the_Text (the_Variable : in c_Variable.view;   the_Literal : in String;   the_Element : in String)
+   --
+   --  Notes what string of Ada a constant is, whose value is a string literal, and writes that string: the literal is
+   --  the text which the core holds of it ('stringval'), and the element is the type of its characters ('char',
+   --  'wchar_t', 'char16_t' or 'char32_t'). The source generator gives the constant that string beside it, where it
+   --  is asked to ('-thicken').
+   --
+   --  A string of 'char' is a 'String' of its bytes, whatever its encoding, as 'interfaces.C' gives it. One of
+   --  'wchar_t' or of 'char16_t' is a 'Wide_String', and one of 'char32_t' a 'Wide_Wide_String', of its characters. A
+   --  character beyond the 65,536 of UTF-16 is the two of its surrogate pair in a string of 'char16_t'; in one of
+   --  'wchar_t' it is a character which a 'Wide_String' cannot hold, and the constant says that it has no such string.
+   --
+   --  The string is written as an expression: its printable characters of ASCII between quotes, and any other
+   --  character by its position, of a type which is named from 'Standard', as a declaration of a spec may have the
+   --  name of the type and none has that of the package.
+   --
+   is
+      use type c_Variable.a_text_Kind;
+
+      Kind           : constant c_Variable.a_text_Kind := (if    the_Element = "char"                   then c_Variable.plain_Text
+                                                           elsif the_Element in "wchar_t" | "char16_t" then c_Variable.wide_Text
+                                                           else                                              c_Variable.wide_wide_Text);
+      character_Type : constant String                 := (case Kind is
+                                                              when c_Variable.plain_Text => "standard.Character",
+                                                              when c_Variable.wide_Text  => "standard.Wide_Character",
+                                                              when others                => "standard.Wide_Wide_Character");
+      Last           : constant Long_Long_Integer      := (case Kind is
+                                                              when c_Variable.plain_Text => 16#FF#,
+                                                              when c_Variable.wide_Text  => 16#FFFF#,
+                                                              when others                => 16#7FFF_FFFF#);     -- The last position of that type.
+
+      the_Positions  : constant character_Positions    := (if    Kind = c_Variable.plain_Text  then [for Each of the_Literal => Character'Pos (Each)]
+                                                           elsif the_Element = "char16_t"     then in_UTF_16 (Positions_of (the_Literal))
+                                                           else                                    Positions_of (the_Literal));
+      Result         : unbounded_String;
+      is_Quoted      : Boolean := False;     -- The expression ends within the quotes of a literal.
+   begin
+      for Each of the_Positions
+      loop
+         if Each not in 0 .. Last
+         then
+            the_Variable.text_Kind := c_Variable.unstated_Text;
+            the_Variable.Text      := null_unbounded_String;
+            return;
+         end if;
+
+         if Each in Character'Pos (' ') .. Character'Pos ('~')
+         then
+            if not is_Quoted
+            then
+               append (Result, (if Result = "" then """" else " & """));
+               is_Quoted := True;
+            end if;
+
+            append (Result, (if Each = Character'Pos ('"') then """""" else [1 => Character'Val (Each)]));
+
+         else
+            if is_Quoted
+            then
+               append (Result, '"');
+               is_Quoted := False;
+            end if;
+
+            append (Result,   (if Result = "" then """"" & " else " & ")     -- A character alone is no string.
+                            & character_Type & "'Val (" & ada.Strings.fixed.Trim (Each'Image, ada.Strings.Left) & ")");
+         end if;
+      end loop;
+
+      if is_Quoted
+      then
+         append (Result, '"');
+
+      elsif Result = ""
+      then
+         Result := +"""""";
+      end if;
+
+      the_Variable.text_Kind := Kind;
+      the_Variable.Text      := Result;
+   end note_the_Text;
+
+
+
+   procedure note_the_Text_of_a_Pointer (the_Node : in Node_Pointer;   the_Variable : in c_Variable.view)
+   --
+   --  A constant which is a pointer to the characters of a string literal ('#define NAME "abc"', 'const wchar_t*
+   --  const name = L"abc";') says what string of Ada it is. An array of characters whose value is a string says it
+   --  where its value is made ('array_Aggregate').
+   --
+   is
+      use type c_Type.view;
+   begin
+      if         get_Attribute (the_Node, "stringval") /= null
+        and then the_Variable.array_Bounds.is_Empty
+        and then the_Variable.my_Type /= null
+      then
+         if the_Variable.my_Type.is_a_String
+         then
+            note_the_Text (the_Variable, Attribute (the_Node, "stringval"), the_Element => "char");
+
+         elsif the_Variable.my_Type.wide_string_Element /= ""
+         then
+            note_the_Text (the_Variable, Attribute (the_Node, "stringval"), the_Element => the_Variable.my_Type.wide_string_Element);
+         end if;
+      end if;
+   end note_the_Text_of_a_Pointer;
+
+
+
    function character_Value (Position : in String) return String
    --
    --  A constant of type 'char' as Ada states it, given the number which C gives it. A negative
@@ -13751,6 +13964,8 @@ is
       end if;
       the_ada_Variable.cpp_Name          := the_c_Variable.cpp_Name;
       the_ada_Variable.from_Wrapper      := the_c_Variable.from_Wrapper;
+      the_ada_Variable.text_Kind         := ada_Variable.a_text_Kind'Val (c_Variable.a_text_Kind'Pos (the_c_Variable.text_Kind));        -- And so are these.
+      the_ada_Variable.Text              := the_c_Variable.Text;
       the_ada_Variable.is_Labelled       := the_c_Variable.is_Labelled;
       the_ada_Variable.stated_Alignment  := the_c_Variable.stated_Alignment;
 
