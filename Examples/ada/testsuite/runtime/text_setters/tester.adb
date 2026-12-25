@@ -183,9 +183,9 @@ begin
 
       check (label_now = "",                                                   "and the string of no characters");
 
-      Text.set_label ("cut" & Zero & "here");
+      Text.set_label ("not" & Zero & "cut");
 
-      check (label_now = "cut",                                                "a string of C++ is assigned the characters up to a nul");
+      check (label_now = "not.cut",                                            "a string of C++ is assigned every character, a nul among them");
 
       Text.set_typed_label ("typed");
 

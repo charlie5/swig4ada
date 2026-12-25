@@ -281,9 +281,9 @@ begin
 
          check (String'(Pupil.motto (the_Pupil'Access)) = Long,                "a string which C++ allocates is set");
 
-         Pupil.set_motto (the_Pupil, "cut" & Zero & "here");
+         Pupil.set_motto (the_Pupil, "not" & Zero & "cut");
 
-         check (motto_of (the_Pupil'unchecked_Access) = "cut",                 "a string of C++ is assigned the characters up to a nul");
+         check (motto_of (the_Pupil'unchecked_Access) = "not.cut",             "a string of C++ is assigned every character, a nul among them");
 
          Pupil.set_motto (the_Pupil, "");
 

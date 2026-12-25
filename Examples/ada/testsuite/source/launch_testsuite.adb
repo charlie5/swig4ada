@@ -2586,6 +2586,8 @@ begin
            Options => "-thicken");
       run ("changed_string_forms",          -- The strings of C++ which a function may change in their place, each an unbounded string of Ada, of mode 'in out', in the form of the function.
            Options => "-thicken");
+      run ("whole_string_forms",            -- Strings of C++ with a nul among their characters, each given, read and set whole, by the number of its characters.
+           Options => "-thicken");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

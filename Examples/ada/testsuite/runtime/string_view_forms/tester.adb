@@ -130,7 +130,7 @@ begin
       check (joined ("a", "b", "c") = "a+b+c",                          "a view beside a string of C++ and one of C");
       check (measured ("a", "bb", "ccc", "dddd") = 4321,                "views by value and by a reference beside them");
       check (as_string ("of a view") = "of a view",                     "a string of C++ which is made of a view");
-      check (as_string ("cut" & Nul & "here") = "cut",                  "which is read up to a nul, as any string of C++ is");
+      check (as_string ("not" & Nul & "cut") = "not" & Nul & "cut",     "which is read whole, a nul among its characters too");
       check (as_view ("of a string") = "of a string",                   "a view of a string of C++ which the form made is read while that lasts");
       check (as_view (Long) = Long,                                     "a long one too");
    end beside_other_strings;

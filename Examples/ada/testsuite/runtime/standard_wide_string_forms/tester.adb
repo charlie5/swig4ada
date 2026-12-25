@@ -58,7 +58,7 @@ begin
       check (unit_at (Euro & "", 0) = 16#20AC#,                         "a character beyond those of a 'Character'");
       check (greet (Euro & "") = "hello " & Euro,                       "which is returned too");
       check (greet (Long (3 .. 5)) = "hello cde",                       "a slice is given");
-      check (length_of ("ab" & Wide_Character'Val (0) & "cd") = 2,      "a string ends at a nul, as one of C does");
+      check (length_of ("ab" & Wide_Character'Val (0) & "cd") = 5,      "a nul among the characters of a string is one of them");
    end functions;
 
 
@@ -150,6 +150,9 @@ begin
              and then Wide_Character'Pos (the_Face (2)) = 16#DE00#,     "a character beyond 16 bits is the two units of its pair");
       check (         units_of (the_Face) = 2
              and then unit_16_at (the_Face, 1) = 16#DE00#,              "which are given as they are");
+      check (units_of ("ab" & Wide_Character'Val (0) & "cd") = 5,       "a nul among the units of a string is one of them");
+      check (greet_16 ("a" & Wide_Character'Val (0) & "b")
+             = "hello a" & Wide_Character'Val (0) & "b",                "and is returned among them");
    end strings_of_UTF_16;
 
 
@@ -164,6 +167,9 @@ begin
       check (the_Face'Length = 1 and then the_Face (1) = Face,          "a character beyond 16 bits is one character of it");
       check (point_at (Face & "", 0) = 16#1F600#,                       "and is given as one");
       check (greet_32 (Face & "") = "hello " & Face,                    "and returned");
+      check (points_of ("ab" & Wide_Wide_Character'Val (0) & "cd") = 5, "a nul among the characters of a string is one of them");
+      check (greet_32 ("a" & Wide_Wide_Character'Val (0) & "b")
+             = "hello a" & Wide_Wide_Character'Val (0) & "b",           "and is returned among them");
    end strings_of_UTF_32;
 
 

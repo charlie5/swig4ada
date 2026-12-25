@@ -47,7 +47,7 @@ begin
       check (joined ("left", "right") = "left+right",                   "one by value beside one by a reference");
       check (byte_at (Character'Val (200) & "", 0) = 200,               "a byte above 127");
       check (greet (Long (3 .. 5)) = "hello cde",                       "a slice is given");
-      check (length_of ("ab" & Character'Val (0) & "cd") = 2,           "a string ends at a nul, as one of C does");
+      check (length_of ("ab" & Character'Val (0) & "cd") = 5,           "a nul among the characters of a string is one of them");
    end functions;
 
 

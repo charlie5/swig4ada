@@ -76,7 +76,7 @@ begin
 
       Text := +"abcd";
       halved (Text);
-      check (Text = "ab",                                               "what is given back ends at a nul, as a string of C does");
+      check (Text = "ab" & Character'Val (0) & "cd",                    "what is given back is whole, a nul among its characters too");
 
       Text := +("left" & Character'Val (200));
       left (Text);
