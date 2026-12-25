@@ -78,8 +78,9 @@ which is written by hand, on top of the thin one.
 One part of it the module writes, where it is asked: with the option <tt>-thicken</tt>, each
 subprogram which takes or returns a string of C or of C++, of <tt>char</tt> or of wide
 characters, has a form beside it which takes and returns the string of Ada that is
-its equivalent, and each constructor which takes one has such a form in a package within that
-of its class (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
+its equivalent, each constructor which takes one has such a form in a package within that
+of its class, and each constant which is a string of C is given as a string of Ada too, in a
+package within that of the constant (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
 </p>
 
 <p>
@@ -358,8 +359,10 @@ By default none is defined.</td>
 <tt>std::u16string</tt> or a <tt>std::u32string</tt>) a second
 form, of the same name, which takes and returns a <tt>String</tt> (a <tt>Wide_String</tt> or a
 <tt>Wide_Wide_String</tt> for wide characters), give each constructor which takes one such a
-form in a package <tt>Forge</tt> within the package of its class, and write the body of each
-package which has one (see <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
+form in a package <tt>Forge</tt> within the package of its class, write the body of each
+package which has one, and give each constant which is a string of C that string as one of Ada,
+in a package <tt>Text</tt> within the package of the constant (see
+<a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
 to a binding and changes nothing else of it: the subprograms which take and return pointers
 are as they are without it, and so is the wrapper file. By default no body is written.</td>
 </tr>
@@ -2455,12 +2458,104 @@ leaves the constructor: no object is made, and the form destructs the strings wh
 </ul>
 
 <p>
+<b>A constant.</b>
+A constant which is a string of C is the pointer to its characters, or the array of them, as
+it is without the option. A constant cannot be overloaded, so its string of Ada cannot stand
+beside it under its name as the form of a function does: it is a constant of the same name in
+a package <tt>Text</tt> within the package of the constant.
+</p>
+
+<div class="code"><pre>
+#define GREETING  "hello"
+#define TITLE     L"caf\u00e9"
+
+const char*     const MOTTO     = "festina lente";
+const char32_t* const EMBLEM    = U"\U0001F600";
+const char            banner [] = "banner";
+
+struct Tag {
+  static constexpr const char* label = "a label";
+  int number;
+};
+</pre></div>
+
+<div class="targetlang"><pre>
+package shapes is
+
+   GREETING : aliased constant interfaces.c.strings.chars_ptr := interfaces.c.strings.new_String ("hello");
+   TITLE    : aliased constant swig.pointers.wchar_t_Pointer;
+   ...
+
+   -- The constants of the package which are strings of C, each as a string of Ada.
+   --
+   package Text is
+
+      GREETING : constant standard.String           := "hello";
+      TITLE    : constant standard.Wide_String      := "caf" &amp; standard.Wide_Character'Val (233);
+      MOTTO    : constant standard.String           := "festina lente";
+      EMBLEM   : constant standard.Wide_Wide_String := "" &amp; standard.Wide_Wide_Character'Val (128512);
+      banner   : constant standard.String           := "banner";
+
+   end Text;
+
+   ...
+end shapes;
+</pre></div>
+
+<div class="targetlang"><pre>
+put_Line (shapes.Text.GREETING &amp; ", " &amp; shapes.Tag.Text.label);     -- "hello, a label".
+</pre></div>
+
+<ul>
+<li>
+A constant has one where its value is a string literal: a macro, a <tt>%constant</tt>, a
+pointer which is itself constant (<tt>const char* const</tt>, or one which is
+<tt>constexpr</tt>), such a static member of a class, and an array of characters whose value is
+a string. The string is written in the spec, so the package has no body, nothing is allocated
+or read for it when the program starts, and it is a static constant of Ada.
+<li>
+A string of <tt>char</tt> is a <tt>String</tt> of its bytes, as
+<tt>Interfaces.C.Strings.Value</tt> gives them: those of UTF-8 are not decoded, and a string
+with a nul within it ends there, as it does to C. One of <tt>wchar_t</tt> or of
+<tt>char16_t</tt> is a <tt>Wide_String</tt>, and one of <tt>char32_t</tt> a
+<tt>Wide_Wide_String</tt>. A character beyond 16 bits is the two units of its surrogate pair
+in a string of <tt>char16_t</tt>; in one of <tt>wchar_t</tt> it is a character which a
+<tt>Wide_String</tt> cannot hold, and the constant has no string of Ada, with a warning (861).
+Its pointer is there all the same.
+<li>
+A character which is not a printable one of ASCII is written by its position
+(<tt>standard.Character'Val (9)</tt> for a tab).
+<li>
+A constant pointer to characters which is null (<tt>const char* const none = nullptr;</tt>) is
+the string of no characters, as it is where the form of a function returns one.
+<li>
+An array which is longer than its string is the string, up to its nul: of
+<tt>const char roomy [16] = "roomy";</tt> it is <tt>"roomy"</tt>.
+<li>
+The package of a class has a <tt>Text</tt> of its own, for the static members of the class
+(<tt>shapes.Tag.Text.label</tt>). Where a use clause names two packages which each have one
+(that of the module, and that of its functions, <tt>Binding</tt>, which has the constant of a
+typedef of the pointer), neither is seen by the name <tt>Text</tt> alone, as with any two
+declarations of one name: name the one which is meant from its package.
+<li>
+The package is named <tt>the_Text</tt> where the package of the constant has something else of
+the name: a class <tt>Text</tt> of the module, whose package is a child of the module's, a
+function <tt>text</tt>, a constant <tt>TEXT</tt>.
+<li>
+What is no such constant has none: a pointer which is not itself constant
+(<tt>const char* title = "...";</tt>), which is a variable and may come to point elsewhere; a
+constant whose value is no literal, and which Ada imports; a constant <tt>std::string</tt>; and
+an array which Ada imports by its symbol and not by its value (in C, one which is not
+<tt>static</tt>).
+</ul>
+
+<p>
 What has no such form, and is as it is without the option:
 </p>
 
 <ul>
 <li>A constructor of an abstract class, and one of a <tt>std::string_view</tt> (above).
-<li>A member of a structure, a variable and a constant which are strings, each of which is the
+<li>A member of a structure and a variable which are strings, each of which is the
 pointer. (The functions by which a member of a class is set and read, where it has them, have
 forms: the wrapper copies what a member is set to.)
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
