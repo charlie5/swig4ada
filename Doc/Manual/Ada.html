@@ -78,7 +78,8 @@ which is written by hand, on top of the thin one.
 One part of it the module writes, where it is asked: with the option <tt>-thicken</tt>, each
 subprogram which takes or returns a string of C or of C++, of <tt>char</tt> or of wide
 characters, has a form beside it which takes and returns the string of Ada that is
-its equivalent, each constructor which takes one has such a form in a package within that
+its equivalent (an unbounded string, where the function may change a string of C++ in its
+place), each constructor which takes one has such a form in a package within that
 of its class, each constant which is a string of C is given as a string of Ada too, in a
 package within that of the constant, and each variable and each member of a class which holds a
 string is read as one of Ada by a function of that package, and set to one by a procedure
@@ -361,7 +362,8 @@ By default none is defined.</td>
 (a <tt>std::string</tt> or a <tt>std::string_view</tt>, or a <tt>std::wstring</tt>, a
 <tt>std::u16string</tt> or a <tt>std::u32string</tt>) a second
 form, of the same name, which takes and returns a <tt>String</tt> (a <tt>Wide_String</tt> or a
-<tt>Wide_Wide_String</tt> for wide characters), give each constructor which takes one such a
+<tt>Wide_Wide_String</tt> for wide characters; an unbounded string of mode <tt>in out</tt> for a
+string of C++ which the function may change in its place), give each constructor which takes one such a
 form in a package <tt>Forge</tt> within the package of its class, give each constant which is
 a string of C that string as one of Ada, in a package <tt>Text</tt> within the package of the
 constant, give that package a function which reads each variable and each member of a class
@@ -2108,8 +2110,8 @@ function  longer    (a, b : in Standard.String)                     return Stand
 
 procedure append_to (text : in swig.std_Strings.std_string_Pointer;
                      more : in swig.std_Strings.std_string_Pointer);
-procedure append_to (text : in swig.std_Strings.std_string_Pointer;
-                     more : in Standard.String);
+procedure append_to (text : in out Standard.Ada.Strings.Unbounded.Unbounded_String;
+                     more : in     Standard.String);
 
 function  title_at return swig.std_Strings.std_string_Pointer;     -- No second form.
 </pre></div>
@@ -2120,10 +2122,11 @@ The form of a function which returns a string <b>by value</b> is a function, whe
 subprogram itself is a procedure which gives the string in an object of its caller
 (<tt>Result</tt>): the form has no such parameter.
 <li>
-A <tt>std::string&amp;</tt> which is no constant, and a <tt>std::string*</tt>, is the pointer in
-the form too: the function may change the string, which a <tt>String</tt> could not show, or
-keep its address. A function which returns a <tt>std::string*</tt> returns the pointer in
-its form too, as it may be null, or the caller's to delete.
+A <tt>std::string&amp;</tt> which is no constant, and a <tt>std::string*</tt>, is a string
+which the function may change, and which a <tt>String</tt> could not show: the form takes an
+unbounded string there, of mode <tt>in out</tt> (see <em>A string of C++ which a function
+changes in its place</em>, below). A function which returns a <tt>std::string*</tt> returns the
+pointer in its form too, as it may be null, or the caller's to delete.
 <li>
 The body makes a string of C++ of each <tt>String</tt> which it is given, and has one for a
 result by value, each with a guard (<tt>swig.std_Strings.Guard</tt>) which destructs it when
@@ -2236,7 +2239,7 @@ library file which declares the class (<tt>std_wstring.i</tt>, <tt>std_u16string
 rules are those of a <tt>std::string</tt>: a string which is taken by value, or by a reference
 to a constant, is given as a string of Ada; one which is returned by value, or by a reference,
 is returned as one; and a pointer to a string, and a reference to one which is no constant,
-stay the pointer.
+is an unbounded string of those characters, which the function may change (below).
 </p>
 
 <div class="code"><pre>
@@ -2255,7 +2258,8 @@ function  title  return example.wstring.Pointer;
 function  title  return Standard.Wide_String;
 
 procedure append (text : in example.wstring.Pointer;   more : in example.wstring.Pointer);
-procedure append (text : in example.wstring.Pointer;   more : in Standard.Wide_String);
+procedure append (text : in out Standard.Ada.Strings.Wide_Unbounded.Unbounded_Wide_String;
+                  more : in     Standard.Wide_String);
 </pre></div>
 
 <ul>
@@ -2346,6 +2350,145 @@ A typedef of the view, and one of a reference to it, are each the view. A refere
 view, which the caller owns (<tt>%newobject</tt>), is freed by the form once it has its text,
 by the procedure <tt>free_&lt;function&gt;</tt> of its package; a function with no such
 procedure has no form.
+</ul>
+
+<p>
+<b>A string of C++ which a function changes in its place.</b>
+A function which takes a <tt>std::string&amp;</tt> that is no constant, or a
+<tt>std::string*</tt>, may change the string of its caller, and many give their result so. Its
+form takes an <b>unbounded string</b> there, of mode <tt>in out</tt>: an
+<tt>Ada.Strings.Unbounded.Unbounded_String</tt> for a <tt>std::string</tt>, an
+<tt>Ada.Strings.Wide_Unbounded.Unbounded_Wide_String</tt> for a <tt>std::wstring</tt> and a
+<tt>std::u16string</tt>, and an
+<tt>Ada.Strings.Wide_Wide_Unbounded.Unbounded_Wide_Wide_String</tt> for a
+<tt>std::u32string</tt>. The function is given a string of C++ of the text which the
+unbounded string holds, and once it returns, the unbounded string is given the text which
+that string then holds.
+</p>
+
+<div class="code"><pre>
+void trim    (std::string&amp; text);
+bool get     (const std::string&amp; key, std::string* value);
+int  replace (std::string&amp; text, const char* from, const char* to);
+void widen   (std::wstring* text);
+</pre></div>
+
+<div class="targetlang"><pre>
+procedure trim    (text : in swig.std_Strings.std_string_Pointer);
+procedure trim    (text : in out Standard.Ada.Strings.Unbounded.Unbounded_String);
+
+function  get     (key   : in swig.std_Strings.std_string_Pointer;
+                   value : in swig.std_Strings.std_string_Pointer) return swig.bool;
+function  get     (key   : in     Standard.String;
+                   value : in out Standard.Ada.Strings.Unbounded.Unbounded_String) return swig.bool;
+
+function  replace (text : in swig.std_Strings.std_string_Pointer;
+                   from : in Interfaces.C.Strings.chars_ptr;
+                   to   : in Interfaces.C.Strings.chars_ptr) return Interfaces.C.int;
+function  replace (text : in out Standard.Ada.Strings.Unbounded.Unbounded_String;
+                   from : in     Standard.String;
+                   to   : in     Standard.String) return Interfaces.C.int;
+
+procedure widen   (text : in example.wstring.Pointer);
+procedure widen   (text : in out Standard.Ada.Strings.Wide_Unbounded.Unbounded_Wide_String);
+</pre></div>
+
+<div class="targetlang"><pre>
+use Ada.Strings.Unbounded;
+
+Line  : Unbounded_String := To_Unbounded_String ("  a line  ");
+Value : Unbounded_String;
+Found : swig.bool;
+Count : Interfaces.C.int;
+...
+trim (Line);                              -- Line = "a line"
+Found := get ("colour", Value);           -- Value is what the library found.
+Count := replace (Line, "line", "word");  -- Line = "a word"
+</pre></div>
+
+<ul>
+<li>
+The spec of a package which has such a form names the package of its unbounded strings in its
+context (<tt>with Ada.Strings.Unbounded;</tt>). That line, the forms and the packages
+<tt>Forge</tt> and <tt>Text</tt> are all that the option adds to a spec.
+<li>
+<b>The string which the function is given is the form's own, and ends with the call.</b> The
+body makes a string of C++ of the text, with a guard which destructs it however the form is
+left, calls the function with its address, and then assigns to the unbounded string:
+
+<div class="targetlang"><pre>
+procedure trim (text : in out Standard.Ada.Strings.Unbounded.Unbounded_String)
+is
+   the_text       : aliased swig.std_Strings.std_String
+     := swig.std_Strings.to_std_String (Interfaces.C.To_C (Ada.Strings.Unbounded.To_String (text)));
+   the_text_Guard : swig.std_Strings.Guard (the_text'Access);
+   pragma Unreferenced (the_text_Guard);
+begin
+   example.Binding.trim (text =&gt; the_text'Unchecked_Access);
+
+   text := Ada.Strings.Unbounded.To_Unbounded_String (swig.std_Strings.to_Ada (the_text));
+end trim;
+</pre></div>
+
+<b>A function which keeps the pointer or the reference which it is given</b> (an object which
+is told where to write a text later), <b>and one which takes the string over and deletes
+it, is called by the subprogram itself</b>, with a string which the program keeps, or which
+<tt>new</tt> made. Through the form the first would be left with a pointer to a string which
+is gone, and the second would delete what was never allocated. Nothing in a declaration tells
+such a function from one which changes its string, so the module gives each the form: read
+what the library says of a function which takes a <tt>std::string*</tt> before calling it so.
+<li>
+A <b>null pointer</b>, by which some functions let a result be left out
+(<tt>get (key, nullptr)</tt>), cannot be given through the form: the subprogram itself takes
+one.
+<li>
+A subprogram has <b>one form</b>, in which each of its strings is a string of Ada: one which
+it reads is a <tt>String</tt>, and one which it may change is an unbounded string
+(<tt>get</tt>, <tt>replace</tt>). There is no form which takes a pointer for the one and a
+<tt>String</tt> for the other; the subprogram itself takes the pointers. (A binding which was
+generated before 2026-12-26 had such a form, of a function which takes both.)
+<li>
+The form of a function is a function, which Ada allows a parameter of mode <tt>in out</tt>
+since Ada 2012. As of every such function, the unbounded string may not be named a second
+time in the expression which calls the form (<tt>Total := replace (Line, "a", "b") + Length
+(Line);</tt> is refused by the compiler, as the order in which the two are worked out is not
+fixed): use a statement for each.
+<li>
+The unbounded string is assigned to once the function has returned. Where a C++ exception
+leaves the function (<tt>-cpp-exceptions</tt>), or what the function left cannot be given back
+(a <tt>std::wstring</tt> with a character beyond the 16 bits of a <tt>Wide_Character</tt>
+raises <tt>Constraint_Error</tt>), <b>the unbounded string is as it was</b>. Of several which
+one subprogram changes, those ahead of the one which raises have been given back by then.
+<li>
+The text is cut at a nul on its way in and on its way out, as a <tt>String</tt> which a form
+takes and returns is. A function which writes bytes into its string, a nul among them (one
+which compresses, or reads a file), is called by the subprogram itself, and its string read by
+<tt>data</tt> and <tt>size</tt>.
+<li>
+The text is copied into the string of C++ and out of it with each call. A program which
+changes one long string many times declares a <tt>swig.std_Strings.std_String</tt> of its own,
+with its guard, and calls the subprograms themselves.
+<li>
+What is no string to change, and stays the pointer in a form: a pointer to a <b>constant</b>
+string (<tt>const std::string*</tt>), which may be null, or the first of several; an rvalue
+reference (<tt>std::string&amp;&amp;</tt>), which the function may empty; an array of strings
+(<tt>std::string texts [2]</tt>), which is the pointer to its first; and a pointer or a
+reference to a <tt>std::string_view</tt>, which holds no characters.
+<li>
+<b>A constructor keeps the pointer</b> in its form of the package <tt>Forge</tt>, as a class
+which is constructed of a <tt>std::string&amp;</tt> or a <tt>std::string*</tt> commonly keeps
+its address; and so do <tt>new_Item</tt> of a class which C++ alone makes, and the function
+which sets a member that is a pointer to a string.
+<li>
+An unbounded string is another type than a <tt>String</tt>, so <tt>find (std::string&amp;)</tt>
+beside <tt>find (const std::string&amp;)</tt> each have a form, which the type of the argument
+chooses between. <tt>find (std::string&amp;)</tt> beside <tt>find (std::string*)</tt> have one
+between them, that of the first, and a warning (861) names the later.
+<li>
+A typedef of the string, of the pointer to it and of the reference to it are each what they
+name. A virtual function which changes a string has its form as any other has, which is no
+primitive; a type of Ada which overrides the function overrides the subprogram itself, and is
+given the pointer.
 </ul>
 
 <p>
@@ -2954,9 +3097,11 @@ What has no such form, and is as it is without the option:
 each is set as it is without the option, and read as a string of Ada (above).
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
-<li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
-<li>A pointer to a string of wide characters of C++ or to a view, and a reference to one
-which is no constant, as of a <tt>std::string</tt>.
+<li>A pointer to a constant string of C++, an rvalue reference to one and an array of them,
+of <tt>char</tt> and of wide characters, each of which stays the pointer (above).
+<li>A pointer to a view, and a reference to one which is no constant.
+<li>A string of C++ which a constructor, <tt>new_Item</tt>, or the function which sets a member
+that is a pointer to one, is given by a pointer or by a reference which is no constant (above).
 <li>A <tt>std::array</tt> which a function takes or returns, of characters or of strings: it is
 given by a pointer to the first of its elements, which says nothing of their number, so it is
 no string to a form. (A member or a variable which is a <tt>std::array</tt> of characters is
