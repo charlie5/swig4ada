@@ -20,7 +20,7 @@ def the_Cases(Only=()):
     Cases  = []
 
     def option(Call, Name):
-        Found = re.search(Name + r'\s*=>\s*"([^"]*)"', Call)
+        Found = re.search(r"(?<![A-Za-z_])" + Name + r'\s*=>\s*"([^"]*)"', Call)     # 'Options', and not the 'Cxx_Options' of the compiler.
         return Found.group(1) if Found else ""
 
     for Call in re.finditer(r'^\s*generate\s*\("([^"]+)\.i"([^;]*)\);', Source, re.M):
