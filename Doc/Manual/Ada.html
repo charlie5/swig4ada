@@ -79,8 +79,10 @@ One part of it the module writes, where it is asked: with the option <tt>-thicke
 subprogram which takes or returns a string of C or of C++, of <tt>char</tt> or of wide
 characters, has a form beside it which takes and returns the string of Ada that is
 its equivalent, each constructor which takes one has such a form in a package within that
-of its class, and each constant which is a string of C is given as a string of Ada too, in a
-package within that of the constant (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
+of its class, each constant which is a string of C is given as a string of Ada too, in a
+package within that of the constant, and each variable and each member of a class which holds a
+string is read as one of Ada by a function of that package (see
+<a href="#Ada_string_forms">Strings as Ada strings</a>).
 </p>
 
 <p>
@@ -89,8 +91,8 @@ Two files of each kind are generated:
 
 <ul>
 <li>A set of Ada package specifications (<tt>.ads</tt> files). There are no package bodies,
-unless <tt>-thicken</tt> is given: a package with a subprogram which takes or returns a string
-then has one (an <tt>.adb</tt> file).
+unless <tt>-thicken</tt> is given: a package with a subprogram which takes or returns a string,
+or with a variable or a member which holds one, then has one (an <tt>.adb</tt> file).
 <li>A wrapper file in C or C++ (<tt>example_wrap.c</tt> or <tt>example_wrap.cxx</tt>),
 which holds a small function for each function of the library, and is compiled and
 linked with the Ada program.
@@ -359,9 +361,10 @@ By default none is defined.</td>
 <tt>std::u16string</tt> or a <tt>std::u32string</tt>) a second
 form, of the same name, which takes and returns a <tt>String</tt> (a <tt>Wide_String</tt> or a
 <tt>Wide_Wide_String</tt> for wide characters), give each constructor which takes one such a
-form in a package <tt>Forge</tt> within the package of its class, write the body of each
-package which has one, and give each constant which is a string of C that string as one of Ada,
-in a package <tt>Text</tt> within the package of the constant (see
+form in a package <tt>Forge</tt> within the package of its class, give each constant which is
+a string of C that string as one of Ada, in a package <tt>Text</tt> within the package of the
+constant, give that package a function which reads each variable and each member of a class
+that holds a string, and write the body of each package which has any of those (see
 <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
 to a binding and changes nothing else of it: the subprograms which take and return pointers
 are as they are without it, and so is the wrapper file. By default no body is written.</td>
@@ -459,7 +462,8 @@ libstdc++ gives a string, and the wrapper file checks that when it is compiled. 
 of C as a <tt>Wide_String</tt> or a <tt>Wide_Wide_String</tt>, and has the generic package
 <tt>Guards</tt>, of a guard which destructs a string of wide characters of C++. The bodies
 which <tt>-thicken</tt> writes need it, where a subprogram returns a string of wide
-characters, or takes or returns one of C++.
+characters, or takes or returns one of C++, and where a variable or a member which holds one
+is read.
 <li><tt>swig.string_Views</tt> (a spec and a body), which reads the characters of a
 <tt>std::string_view</tt> as a <tt>String</tt>, as many as the view counts. The bodies which
 <tt>-thicken</tt> writes need it, where a subprogram returns a view, and a program may call
@@ -2486,7 +2490,8 @@ package shapes is
    TITLE    : aliased constant swig.pointers.wchar_t_Pointer;
    ...
 
-   -- The constants of the package which are strings of C, each as a string of Ada.
+   -- The strings of the package, of C and of C++, each as a string of Ada: a constant for each
+   -- constant, and a function which reads each variable and each member.
    --
    package Text is
 
@@ -2511,8 +2516,8 @@ put_Line (shapes.Text.GREETING &amp; ", " &amp; shapes.Tag.Text.label);     -- "
 A constant has one where its value is a string literal: a macro, a <tt>%constant</tt>, a
 pointer which is itself constant (<tt>const char* const</tt>, or one which is
 <tt>constexpr</tt>), such a static member of a class, and an array of characters whose value is
-a string. The string is written in the spec, so the package has no body, nothing is allocated
-or read for it when the program starts, and it is a static constant of Ada.
+a string. The string is written in the spec, so nothing is allocated or read for it when the
+program starts, and it is a static constant of Ada.
 <li>
 A string of <tt>char</tt> is a <tt>String</tt> of its bytes, as
 <tt>Interfaces.C.Strings.Value</tt> gives them: those of UTF-8 are not decoded, and a string
@@ -2542,11 +2547,136 @@ The package is named <tt>the_Text</tt> where the package of the constant has som
 the name: a class <tt>Text</tt> of the module, whose package is a child of the module's, a
 function <tt>text</tt>, a constant <tt>TEXT</tt>.
 <li>
-What is no such constant has none: a pointer which is not itself constant
-(<tt>const char* title = "...";</tt>), which is a variable and may come to point elsewhere; a
-constant whose value is no literal, and which Ada imports; a constant <tt>std::string</tt>; and
-an array which Ada imports by its symbol and not by its value (in C, one which is not
+What is no such constant has none, and is read by a function of the package instead (below): a
+pointer which is not itself constant (<tt>const char* title = "...";</tt>), which is a variable
+and may come to point elsewhere; a constant whose value is no literal, and which Ada imports;
+and an array which Ada imports by its symbol and not by its value (in C, one which is not
 <tt>static</tt>).
+</ul>
+
+<p>
+<b>A variable and a member.</b>
+A variable which holds a string is the pointer to its characters, the array of them, or the
+string of C++, as it is without the option, and so is a member of a class which is a component
+of its record. The same package <tt>Text</tt> has a function of the name of each, which reads
+it as a string of Ada: what it holds when the function is called. That of a member takes the
+object.
+</p>
+
+<div class="code"><pre>
+const char*  title     = "a title";
+char         name [16] = "a name";
+std::string  greeting  = "hello";
+
+struct Person {
+  const char*   name     = "Ann";
+  char          code [8] = "A1";
+  std::wstring  label    = L"a label";
+};
+</pre></div>
+
+<div class="targetlang"><pre>
+package shapes is
+
+   title    : aliased interfaces.c.strings.chars_ptr;
+   name     : aliased interfaces.c.char_array (0 .. 15);
+   greeting : aliased swig.std_Strings.std_String;
+   ...
+
+   -- The strings of the package, of C and of C++, each as a string of Ada: a constant for each
+   -- constant, and a function which reads each variable and each member.
+   --
+   package Text is
+
+      function title    return standard.String;
+      function name     return standard.String;
+      function greeting return standard.String;
+
+   end Text;
+
+   ...
+end shapes;
+
+package shapes.Person is
+
+   type Item is limited
+      record
+         name  : aliased interfaces.c.strings.chars_ptr;
+         code  : aliased interfaces.c.char_array (0 .. 7);
+         label : aliased shapes.wstring.Item;
+      end record;
+   ...
+
+   package Text is
+
+      function name  (Self : in shapes.Person.Item) return standard.String;
+      function code  (Self : in shapes.Person.Item) return standard.String;
+      function label (Self : in shapes.Person.Item) return standard.Wide_String;
+
+   end Text;
+
+   ...
+end shapes.Person;
+</pre></div>
+
+<div class="targetlang"><pre>
+declare
+   Ann : shapes.Person.Item;
+begin
+   put_Line (shapes.Text.title &amp; ": " &amp; shapes.Person.Text.name (Ann));     -- "a title: Ann".
+end;
+</pre></div>
+
+<ul>
+<li>
+A pointer to characters (<tt>char*</tt>, <tt>const char*</tt>, and those to wide characters,
+through any typedef) is read up to its nul, and one which is null is the string of no
+characters, as it is where the form of a function returns one.
+<li>
+An array of characters of one dimension (<tt>char name [16]</tt>, through a typedef of the array
+or of its character) is read up to its first nul, or to its end where it has none, as a string
+may fill its array: of <tt>char code [4] = {'a', 'b', 'c', 'd'};</tt> the string is
+<tt>"abcd"</tt>. One whose length the declaration does not show
+(<tt>extern const char version [];</tt>) is read up to its nul. An array of
+<tt>signed char</tt> or of <tt>unsigned char</tt> is one of numbers, and is not read.
+<li>
+A string of C++ which the variable or the member is (a <tt>std::string</tt>, a
+<tt>std::wstring</tt>, a <tt>std::u16string</tt>, a <tt>std::u32string</tt> or a
+<tt>std::string_view</tt>, through any typedef) is read as the form of a function which returns
+one reads it: a view as many characters as it counts.
+<li>
+The characters are as they are in a constant: a <tt>String</tt> of the bytes of a string of
+<tt>char</tt>, a <tt>Wide_String</tt> of one of <tt>wchar_t</tt> or of <tt>char16_t</tt>, and a
+<tt>Wide_Wide_String</tt> of one of <tt>char32_t</tt>. A <tt>wchar_t</tt> beyond 16 bits, which
+a <tt>Wide_String</tt> cannot hold, raises <tt>Constraint_Error</tt> when it is read.
+<li>
+Each call reads the variable or the member again, and returns a copy: nothing is kept, and
+nothing is freed. To set one, set the variable or the component itself, as without the option.
+<li>
+The function of a member is declared in a package within that of its class, so it is no
+primitive of the type: a type which is derived from the class in Ada inherits none, and the
+function takes an object of the class or of one derived from it
+(<tt>Self : in shapes.Named.Item'Class</tt>, where the type is tagged).
+<li>
+A static member is a variable of the package of its class, and is read so
+(<tt>shapes.Person.Text.kind</tt>). A constant which Ada imports, as its value is no literal
+(<tt>const char* const made = pick ();</tt>), is read by a function too.
+<li>
+A function is named <tt>the_name</tt> where its name is taken in <tt>Text</tt>: by a constant
+of the class which differs from the member by its case alone, by the package itself, or by a
+package which the spec names what it uses by (<tt>interfaces</tt>, <tt>swig</tt>, the module).
+<li>
+A package with such a function has a body, as one with the form of a subprogram has.
+<li>
+What is reached by functions, and is no component, has the forms of those functions beside
+them and no function in <tt>Text</tt>: a member which a class adds to a base class with virtual
+functions (<tt>school (Self)</tt> and <tt>set_school (Self, school)</tt>, each with a form
+which takes or returns a <tt>String</tt>).
+<li>
+What is not read: a pointer to a string of C++, an array of pointers or of strings, an array of
+more than one dimension, a bit-field, a member whose record keeps its bytes alone, and a member
+of a class which C++ alone makes, which a function reaches by a pointer (see
+<a href="#Ada_layout">Layout</a> for both).
 </ul>
 
 <p>
@@ -2555,9 +2685,12 @@ What has no such form, and is as it is without the option:
 
 <ul>
 <li>A constructor of an abstract class, and one of a <tt>std::string_view</tt> (above).
-<li>A member of a structure and a variable which are strings, each of which is the
-pointer. (The functions by which a member of a class is set and read, where it has them, have
+<li>The setting of a variable, and of a member which is a component of its record: each is
+set as it is without the option, and read as a string of Ada by its function of <tt>Text</tt>
+(above). (The functions by which a member of a class is set and read, where it has them, have
 forms: the wrapper copies what a member is set to.)
+<li>A member of a class which C++ alone makes, which is reached by a function that returns a
+pointer to it.
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
 <li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
