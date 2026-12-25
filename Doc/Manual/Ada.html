@@ -76,8 +76,9 @@ pass it to the library, and read its public members directly.
 A binding which is more comfortable to use from Ada (a <em>thick</em> binding) is something
 which is written by hand, on top of the thin one.
 One part of it the module writes, where it is asked: with the option <tt>-thicken</tt>, each
-subprogram which takes or returns a string of C has a form beside it which takes and returns
-a <tt>String</tt> (see <a href="#Ada_string_forms">Strings as Ada strings</a>).
+subprogram which takes or returns a string of C, or a <tt>std::string</tt>, has a form beside
+it which takes and returns a <tt>String</tt> (see <a href="#Ada_string_forms">Strings as Ada
+strings</a>).
 </p>
 
 <p>
@@ -350,7 +351,8 @@ By default none is defined.</td>
 
 <tr>
 <td>-thicken</td>
-<td>Give each subprogram which takes or returns a string of C (a <tt>char*</tt>) a second
+<td>Give each subprogram which takes or returns a string of C (a <tt>char*</tt>) or of C++
+(a <tt>std::string</tt>) a second
 form, of the same name, which takes and returns a <tt>String</tt>, and write the body of each
 package which has one (see <a href="#Ada_string_forms">Strings as Ada strings</a>). It adds
 to a binding and changes nothing else of it: the subprograms which take and return pointers
@@ -443,7 +445,8 @@ standard C types).
 leaves its scope.
 <li><tt>swig.std_Strings</tt>, the binding of <tt>std::string</tt>, needed where the
 interface file includes <tt>std_string.i</tt>. Its record has the layout which GNU
-libstdc++ gives a string, and the wrapper file checks that when it is compiled.
+libstdc++ gives a string, and the wrapper file checks that when it is compiled. It has a body
+(<tt>swig-std_strings.adb</tt>), for the guard which destructs a string.
 </ul>
 
 <p>
@@ -1919,7 +1922,8 @@ X := shapes.Binding.measure (the_Square'Unchecked_Access, the_Area);
 <p>
 With the option <tt>-thicken</tt>, a subprogram which takes or returns a string of C (a
 <tt>char*</tt> or a <tt>const char*</tt>, or a typedef of one) has a second form beside it,
-of the same name, which takes and returns a <tt>String</tt>:
+of the same name, which takes and returns a <tt>String</tt>. So has one which takes or returns
+a string of C++ (a <tt>std::string</tt>; below). First the strings of C:
 </p>
 
 <div class="code"><pre>
@@ -2050,6 +2054,93 @@ Put_Line (shapes.Named.kind);
 </pre></div>
 
 <p>
+<b>A string of C++.</b>
+A function which takes a <tt>std::string</tt> by value, or by a reference to a constant, reads
+what it is given, and its form takes a <tt>String</tt> there. A function which returns one, by
+value or by a reference, has a form which returns a <tt>String</tt>:
+</p>
+
+<div class="code"><pre>
+std::string        greet     (const std::string&amp; name);
+int                length_of (std::string text);
+const std::string&amp; longer    (const std::string&amp; a, const std::string&amp; b);
+void               append_to (std::string&amp; text, const std::string&amp; more);
+std::string*       title_at  ();
+</pre></div>
+
+<div class="targetlang"><pre>
+procedure greet     (name   : in swig.std_Strings.std_string_Pointer;
+                     Result : in swig.std_Strings.std_string_Pointer);
+function  greet     (name   : in Standard.String) return Standard.String;
+
+function  length_of (text : in swig.std_Strings.std_String) return Interfaces.C.int;
+function  length_of (text : in Standard.String)             return Interfaces.C.int;
+
+function  longer    (a, b : in swig.std_Strings.std_string_Pointer) return swig.std_Strings.std_string_Pointer;
+function  longer    (a, b : in Standard.String)                     return Standard.String;
+
+procedure append_to (text : in swig.std_Strings.std_string_Pointer;
+                     more : in swig.std_Strings.std_string_Pointer);
+procedure append_to (text : in swig.std_Strings.std_string_Pointer;
+                     more : in Standard.String);
+
+function  title_at return swig.std_Strings.std_string_Pointer;     -- No second form.
+</pre></div>
+
+<ul>
+<li>
+The form of a function which returns a string <b>by value</b> is a function, where the
+subprogram itself is a procedure which gives the string in an object of its caller
+(<tt>Result</tt>): the form has no such parameter.
+<li>
+A <tt>std::string&amp;</tt> which is no constant, and a <tt>std::string*</tt>, is the pointer in
+the form too: the function may change the string, which a <tt>String</tt> could not show, or
+keep its address. A function which returns a <tt>std::string*</tt> returns the pointer in
+its form too, as it may be null, or the caller's to delete.
+<li>
+The body makes a string of C++ of each <tt>String</tt> which it is given, and has one for a
+result by value, each with a guard (<tt>swig.std_Strings.Guard</tt>) which destructs it when
+the form is left, also where a C++ exception leaves it (<tt>-cpp-exceptions</tt>). Of a
+reference which is returned the text is copied while the arguments last, as it may refer to
+one of them:
+
+<div class="targetlang"><pre>
+function greet (name : in Standard.String) return Standard.String
+is
+   the_name         : aliased swig.std_Strings.std_String := swig.std_Strings.to_std_String (Interfaces.C.To_C (name));
+   the_name_Guard   : swig.std_Strings.Guard (the_name'Access);
+   pragma Unreferenced (the_name_Guard);
+   the_Result       : aliased swig.std_Strings.std_String;
+   the_Result_Guard : swig.std_Strings.Guard (the_Result'Access);
+   pragma Unreferenced (the_Result_Guard);
+begin
+   shapes.Binding.greet (name   =&gt; the_name'Unchecked_Access,
+                         Result =&gt; the_Result'Unchecked_Access);
+
+   return swig.std_Strings.to_Ada (the_Result);
+end greet;
+</pre></div>
+
+<li>
+A string is made of the characters of the <tt>String</tt> <b>up to its first nul</b>, and the
+text which is returned ends at the first nul of the string, as <tt>to_Ada</tt> of
+<tt>swig.std_Strings</tt> does. A string which holds a nul among its bytes is given and read
+by the subprogram which takes the string itself.
+<li>
+Two functions of one name whose forms Ada could not tell apart, as a string of C and one of
+C++ are each a <tt>String</tt> (<tt>find (const char*)</tt> beside <tt>find (const
+std::string&amp;)</tt>), have one form between them, that of the first; the later one is called
+by the string itself, and a warning (861) names it. A <tt>String</tt> then reaches the
+function which C++ would choose for a string literal, where that is the first.
+<li>
+A typedef of the string, one of a reference to it, and the string named through a
+<tt>using</tt> declaration or from the outermost scope, are each the string.
+<li>
+The body needs the support package <tt>swig.std_Strings</tt> and its body, which are compiled
+as Ada 2012 or later.
+</ul>
+
+<p>
 What has no such form, and is as it is without the option:
 </p>
 
@@ -2060,8 +2151,9 @@ pointer. (The functions by which a member of a class is set and read, where it h
 forms: the wrapper copies what a member is set to.)
 <li>A pointer to a function which takes or returns a string, and the function of Ada which
 is given to C by one.
-<li>A <tt>std::string</tt>, which is the record of <tt>swig.std_Strings</tt>
-(see <a href="#Ada_stl">The C++ standard library</a>), and a string of wide characters.
+<li>A pointer to a <tt>std::string</tt>, and a reference to one which is no constant (above).
+<li>A string of wide characters (<tt>wchar_t*</tt>, <tt>std::wstring</tt>, the strings of
+UTF-16 and of UTF-32) and a <tt>std::string_view</tt>.
 </ul>
 
 <p>
@@ -3232,6 +3324,21 @@ and says why (a static assertion). <tt>%ignore</tt> the function.
 with the layout of the GNU libstdc++ string, with functions to make one from a
 <tt>char_array</tt> and to read it (<tt>to_std_String</tt>, <tt>to_Ada</tt>,
 <tt>c_str</tt>, <tt>Length</tt>, <tt>assign</tt>, <tt>destruct</tt>).
+Ada calls no destructor of itself, so a string which was made is destructed by
+<tt>destruct</tt>, or by a guard which is declared after it and destructs it when it leaves
+its scope, however that is left (the generic <tt>swig.Guards</tt> is for a class which is a
+tagged type, which this record is not):
+</p>
+
+<div class="targetlang"><pre>
+the_Name  : aliased swig.std_Strings.std_String := swig.std_Strings.to_std_String (To_C ("ann"));
+the_Guard :         swig.std_Strings.Guard (the_Name'Access);
+</pre></div>
+
+<p>
+With the option <tt>-thicken</tt> a function which takes or returns a string has a form
+which takes and returns a <tt>String</tt>, and makes and destructs the strings itself (see
+<a href="#Ada_string_forms">Strings as Ada strings</a>).
 The functions which that package needs are added to the wrapper wherever a binding uses
 a string, whether or not the interface file includes <tt>std_string.i</tt>.
 A header which names a string as an instance of its template
