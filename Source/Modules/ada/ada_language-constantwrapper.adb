@@ -47,6 +47,7 @@ is
       use type c_Type.view;
    begin
       new_c_Constant.cpp_Name := +current_Scope (Self) & the_Name;     -- The scope has its '::'.
+      new_c_Constant.Comment_is (Comment_of (Self, the_Node));         -- Where the tool is asked to keep it ('-doxygen').
 
       if        not is_of_a_taken_Name
         or else (for all Each of Self.current_Module.C.new_c_Variables =>         Each.Name    /= new_c_Constant.Name

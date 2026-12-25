@@ -80,6 +80,12 @@ is
    --
    --  The file and the line which were being read when the declaration was made.
 
+   procedure Comment_is (Self : access Item'Class;   Now : in ada.Strings.unbounded.unbounded_String);
+   function  Comment    (Self : access Item'Class)     return ada.Strings.unbounded.unbounded_String;
+   --
+   --  The comment which the header or the interface file has for the declaration, as the lines of a comment of Ada
+   --  ('Lines_of' of 'c_Comments'), where the tool is asked to keep it ('-doxygen'); "" otherwise, and where it has none.
+
 
 
 private
@@ -90,6 +96,8 @@ private
          Line : Natural                                := Logger.current_Line;
 
          warning_Filter : ada.Strings.unbounded.unbounded_String := ada.Strings.unbounded.to_unbounded_String (Logger.current_Filter);
+
+         Comment : ada.Strings.unbounded.unbounded_String;
       end record;
 
 end c_Declarable;

@@ -84,6 +84,11 @@ is
          --
          returns_a_Reference           : Boolean := False;
          gives_its_Result_by_Parameter : Boolean := False;
+
+         --  The comment which the header or the interface file has for the function, as the lines of a comment of Ada,
+         --  where the tool is asked to keep it ('-doxygen'): see 'c_Declarable'.
+         --
+         Comment : unbounded_String;
       end record;
 
    type View is access all item'Class;

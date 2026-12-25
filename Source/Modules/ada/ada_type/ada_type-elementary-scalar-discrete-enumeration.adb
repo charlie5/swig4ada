@@ -26,14 +26,16 @@ is
    procedure add_Literal (Self : access Item;   Name     : in unbounded_String;
                                                 Value    : in gmp.discrete.Integer;
                                                 is_Known : in Boolean          := True;
-                                                Symbol   : in unbounded_String := null_unbounded_String)
+                                                Symbol   : in unbounded_String := null_unbounded_String;
+                                                Comment  : in unbounded_String := null_unbounded_String)
    is
       use enum_literal_Vectors;
    begin
       append (Self.Literals, enum_Literal'(Name     => Name,
                                            Value    => Value,
                                            is_Known => is_Known,
-                                           Symbol   => Symbol));
+                                           Symbol   => Symbol,
+                                           Comment  => Comment));
    end add_Literal;
 
 

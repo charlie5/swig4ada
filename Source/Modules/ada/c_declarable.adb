@@ -50,4 +50,20 @@ is
       return Self.Line;
    end its_Line;
 
+
+
+   procedure Comment_is (Self : access Item'Class;   Now : in ada.Strings.unbounded.unbounded_String)
+   is
+   begin
+      Self.Comment := Now;
+   end Comment_is;
+
+
+
+   function Comment (Self : access Item'Class) return ada.Strings.unbounded.unbounded_String
+   is
+   begin
+      return Self.Comment;
+   end Comment;
+
 end c_Declarable;

@@ -1931,7 +1931,8 @@ is
                                        new_ada_Enumeration.add_Literal (Name     => the_literal_Name,
                                                                         Value    => the_Literal.Value,
                                                                         is_Known => the_Literal.is_Known,
-                                                                        Symbol   => the_Literal.Symbol);
+                                                                        Symbol   => the_Literal.Symbol,
+                                                                        Comment  => the_Literal.Comment);
 
                                     elsif the_literal_value_Map_of_literal_Name.Contains (the_Literal.Value)
                                     then   -- Transform the duplicate valued literal to a constant enumeration variable.
@@ -1942,12 +1943,14 @@ is
                                                                  ada_Type.view (new_ada_Enumeration),
                                                                  the_literal_value_Map_of_literal_Name.Element (the_Literal.Value));
                                        begin
+                                          the_ada_Variable.Comment := the_Literal.Comment;
                                           the_declaration_Package.add (the_ada_Variable);
                                        end;
 
                                     else -- Add the literal to the enumeration.
-                                       new_ada_Enumeration.add_Literal (name  => the_literal_Name,
-                                                                        value => the_Literal.Value);
+                                       new_ada_Enumeration.add_Literal (name    => the_literal_Name,
+                                                                        value   => the_Literal.Value,
+                                                                        Comment => the_Literal.Comment);
                                        the_literal_value_Map_of_literal_Name.insert (the_Literal.Value,
                                                                                      the_literal_Name);
                                     end if;
@@ -2125,6 +2128,23 @@ is
          is_Final := c_type_Map_of_ada_type.Length + c_type_Map_of_ada_subprogram.Length = Bound;     -- No more was done: what waits now is left.
          end loop;
       end add_ada_Type_for_each_c_Type;
+
+
+      --  Each type has the comment of its declaration, where the tool is asked to keep it ('-doxygen'). Two types of C
+      --  may be one of Ada (a typedef of a class by the name which the class is bound by declares nothing), which then
+      --  has the comment of the first of them which has one, in the order of the module: never in that of the map,
+      --  which is hashed by addresses.
+      --
+      give_each_Type_its_Comment :
+      for Each of From.new_c_Types
+      loop
+         if         Each.Comment /= ""
+           and then c_type_Map_of_ada_type.contains (Each)
+           and then c_type_Map_of_ada_type.Element (Each).Comment = ""
+         then
+            c_type_Map_of_ada_type.Element (Each).Comment_is (Each.Comment);
+         end if;
+      end loop give_each_Type_its_Comment;
 
 
       --  Pass 2: Fill in class members, now that an ada type exists for each c type.

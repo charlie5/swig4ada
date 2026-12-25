@@ -67,6 +67,12 @@ is
    --  The array type of this type which the module declares beside it, where the transformer has noted it: its name
    --  is that of the type with '_array', but where that name is taken (below, and 'array_Name_of' of the transformer).
 
+   procedure Comment_is             (Self : access Item'Class;   Now : in unbounded_String);
+   function  Comment                (Self : access Item'Class)     return unbounded_String;
+   --
+   --  The comment which the header or the interface file has for the declaration of the type, as the lines of a
+   --  comment of Ada, where the tool is asked to keep it ('-doxygen'): see 'c_Declarable'.
+
    function  is_ultimately_Unsigned (Self : access Item'Class) return Boolean;
    function  resolved_Type          (Self : access Item)       return ada_Type.view   is abstract;
 
@@ -90,6 +96,7 @@ private
          declaration_Package : access ada_Package.item'Class;
          Name                :        unbounded_String;
          array_Type          :        ada_Type.view;
+         Comment             :        unbounded_String;
       end record;
 
 end ada_Type;

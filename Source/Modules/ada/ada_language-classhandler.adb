@@ -282,6 +282,18 @@ is
 
 
 
+   procedure note_its_Comment
+   --
+   --  The comment which the header has for the class, where the tool is asked to keep it ('-doxygen'). It is noted
+   --  once the class is made, as a class which was declared ahead becomes what its declaration says, the whole of it.
+   --
+   is
+   begin
+      new_c_Class.Comment_is (Comment_of (Self, the_Node));
+   end note_its_Comment;
+
+
+
    procedure note_its_virtual_Members
    --
    --  Whether the class has a virtual function.
@@ -991,6 +1003,7 @@ begin
    yield_the_Name (Self, +String'(+DOH_Pointer (node_Type)));
 
    make_the_Class;
+   note_its_Comment;
 
    if keeps_Keyword
    then

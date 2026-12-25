@@ -46,7 +46,8 @@ is
                     is_named_as_a_Macro => False,
                     array_Bounds     => <>,
                     is_Pointer       => False,
-                    is_class_pointer => False);
+                    is_class_pointer => False,
+                    Comment          => <>);
    end construct;
 
 

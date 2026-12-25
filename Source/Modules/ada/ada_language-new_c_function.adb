@@ -180,6 +180,7 @@ begin
                                                                     the_return_Type);
       begin
          new_Function.Parameters     := the_Parameters;
+         new_Function.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
          new_Function.is_Overriding  := is_Overriding;
          new_Function.is_Constructor := is_Constructor;
          new_Function.is_Destructor  := is_Destructor;

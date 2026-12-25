@@ -338,6 +338,7 @@ begin
                                                                         is_Overriding => is_Overriding);
    begin
       the_Destructor.is_Static   := False;
+      the_Destructor.Comment_is (null_unbounded_String);                        -- The comment of the destructor is said once, of 'destruct'.
       the_Destructor.is_Virtual  := the_Destructor.is_Virtual or by_a_Base;     -- An implicit destructor is virtual when a base class destructor is.
       the_Destructor.link_Symbol   := (if destruct_Symbol /= "" then destruct_Symbol
                                                                 else +cpp_Symbol (Self, class_cpp_Name, Suffix => "D1Ev"));     -- The complete object destructor.

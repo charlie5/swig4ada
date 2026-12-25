@@ -14,6 +14,7 @@ with
      ada_Dependence,
      ada_Rings,
      ada_Utility,
+     c_Comments,
      Logger,
      GMP.discrete;
 
@@ -425,6 +426,36 @@ is
 
 
 
+   function Comment_ahead (the_Comment : in unbounded_String;   Indent : in String  := "   ";
+                                                                 Closed : in Boolean := True;
+                                                                 Led    : in Boolean := False) return String
+   --
+   --  The comment which a declaration has from its header, where the tool is asked for it ('-doxygen'), as the lines
+   --  which stand ahead of that declaration in a spec, each after 'Indent'; "" where it has none, as it has without
+   --  the option: nothing is then written, and the spec is what it was.
+   --
+   --  It is 'Closed' by a line of '--' alone ahead of a declaration of a package, and not ahead of a component or a
+   --  literal. Each line is ended by a line end, or follows one where the text which it is written into is 'Led' by
+   --  its line ends.
+   --
+   --  Whatever comes to write a declaration which the interface declares writes this ahead of it, and nothing else of a
+   --  spec may differ by the option: './check_commented' of the suite holds a spec less its comments against the
+   --  spec which is written without it.
+   --
+   is
+      the_Lines : constant String := c_Comments.as_Ada (to_String (the_Comment),  Indent,  Closed);
+   begin
+      if        the_Lines = ""
+        or else not Led
+      then
+         return the_Lines;
+      else
+         return NL & the_Lines (the_Lines'First .. the_Lines'Last - NL'Length);
+      end if;
+   end Comment_ahead;
+
+
+
    function macro_of_a_Class (the_Class : in String) return String
    --
    --  The last name of the class, where a macro that takes arguments has it, or "" (see 'put_aside_the_Macro' of the module).
@@ -811,7 +842,8 @@ is
    begin
       if Self.is_interface_Type
       then
-         return to_String (  NL & "type " & Self.Name & " is limited interface;"
+         return to_String (  Comment_ahead (Self.Comment, Led => True)
+                           & NL & "type " & Self.Name & " is limited interface;"
                            & NL
                            & NL & "   pragma Convention (CPP, " & Self.Name & ");");
       end if;
@@ -876,6 +908,11 @@ is
                             & NL & "   --  A type derived from it in Ada has a table which GNAT makes, which does not have the place of that"
                             & NL & "   --  base, so no type may be derived from this one in Ada."
                             & NL & "   --");
+      end if;
+
+      if not Self.is_Opaque     -- Whose comment is with the type which its package shows (see 'opaque_declaration_Text').
+      then
+         append (the_Source,  Comment_ahead (Self.Comment, Led => True));
       end if;
 
       append (the_Source,  NL  &  "type "  &  Self.Name);
@@ -1068,7 +1105,8 @@ is
                               append (the_Source,  NL & "         when " & the_Component.Name & "_variant =>");
                            end if;
 
-                           append (the_Source,   NL & "         " & placed_Name (Self, Each, the_Places) & " : aliased interfaces.C.char_array (1 .."
+                           append (the_Source,   Comment_ahead (the_Component.Comment, Indent => "         ", Closed => False, Led => True)
+                                               & NL & "         " & placed_Name (Self, Each, the_Places) & " : aliased interfaces.C.char_array (1 .."
                                                & Natural'Image (the_Places (Each).Size / 8) & ");");
                            Shown := Shown + 1;
                         end if;
@@ -1329,6 +1367,7 @@ is
                         end if;
                      end;
 
+                     append (the_Source,  Comment_ahead (the_Component.Comment, Indent => "         ", Closed => False, Led => True));
                      append (the_Source,  NL & "         " & the_Component.Name  & " : " & type_Modifier & " " & type_Name);
 
 
@@ -1479,6 +1518,7 @@ is
    begin
       append (the_Source,   NL & "   --  The layout of this class is not known, so no object of it is Ada's: Ada has a pointer to one."
                           & NL & "   --"
+                          & Comment_ahead (Self.Comment, Led => True)
                           & NL & "type " & Self.Name & " (<>) is ");
 
       if not Self.base_Classes.is_Empty
@@ -1564,10 +1604,12 @@ is
             loop
                if Each.is_Known
                then
+                  append (the_Source,  Comment_ahead (Each.Comment, Closed => False));
                   append (the_Source,  "   " & Each.Name & " : constant " & Self.Name & " := " & Image (Each.Value) & ";" & NL);
 
                elsif Each.Symbol /= ""
                then
+                  append (the_Source,  Comment_ahead (Each.Comment, Closed => False));
                   append (the_Source,  "   " & Each.Name & " : constant " & Self.Name & ";" & NL);
                   append (the_Imports, "   pragma Import (C, " & Each.Name & ", """ & Each.Symbol & """);" & NL);
                else
@@ -1598,6 +1640,20 @@ is
             if Each > 1
             then
                append (the_Source,  "," & NL);
+            end if;
+
+            --  The comment of a literal stands ahead of it, on lines of its own. That of the first follows the bracket
+            --  on its line, as a pretty printer then keeps the bracket and the literals together ('gnatpp', which
+            --  otherwise leaves the first literal where the type begins and the others far to the right of it).
+            --
+            if element (the_Literals,  each).Comment /= ""
+            then
+               declare
+                  the_Lines : constant String := Comment_ahead (element (the_Literals,  each).Comment, Closed => False);
+               begin
+                  append (the_Source,  (if Each = 1 then the_Lines (the_Lines'First + 3 .. the_Lines'Last)
+                                                    else the_Lines));
+               end;
             end if;
 
             append (the_Source,  "   " & element (the_Literals,  each).Name);
@@ -3066,7 +3122,12 @@ is
                                   with_Defaults       : in     Boolean := False;
                                   of_the_Director     : in     Boolean := False;
                                   Thick               : in     Boolean := False;
-                                  Result_alone        : in     Boolean := False) return unbounded_String
+                                  Result_alone        : in     Boolean := False;
+                                  with_its_Comment    : in     Boolean := False) return unbounded_String
+   --
+   --  'with_its_Comment' writes the comment which the subprogram has from its header ahead of it ('-doxygen'): the
+   --  declaration which a package shows of the subprogram has it, and so has the form which '-thicken' adds, and nothing
+   --  else which is written of the subprogram (the twin by which it is imported, a renaming, a body, a profile).
    --
    --  'with_Defaults' gives the parameters of mode 'in' their default arguments ('ada_Parameter.Default'): the declaration
    --  of a subprogram which is called by its name, and the renaming which completes it, which must be fully conformant
@@ -3127,6 +3188,11 @@ is
 
    begin
       append (the_Source,  NL & NL);
+
+      if with_its_Comment
+      then
+         append (the_Source,  Comment_ahead (Self.Comment));
+      end if;
 
       if         Self.is_Overriding
         and then not Thick
@@ -6387,6 +6453,11 @@ is
                   append (spec_Source, "   -- "                       & NL);
                end if;
 
+               if the_Type.all not in a_Record_class     -- The comment of a record is written with it, ahead of its 'type'.
+               then
+                  append (spec_Source,  Comment_ahead (the_Type.Comment));
+               end if;
+
                append (spec_Source,  declaration_Text (the_Type, the_ada_Lang) & NL & NL);
 
                declare
@@ -6529,6 +6600,11 @@ is
             variable_Names.include (Key_of (the_Variable), unique_Name_of (the_Variable));
 
             verify (the_Variable);
+
+            if the_Variable.Comment /= ""
+            then   -- After a line of nothing, so that it is seen to be of what follows it.
+               append (spec_Source,  NL & Comment_ahead (the_Variable.Comment, Led => True));
+            end if;
 
             append (spec_Source,  NL & "   " & variable_Names.Element (Key_of (the_Variable)) & " : ");
 
@@ -7118,7 +7194,8 @@ is
                                                                     using_name          => the_Subprogram.Name,
                                                                     namespace_Prefix    => null_unbounded_String,
                                                                     the_ada_Lang        => the_ada_Lang,
-                                                                    with_Defaults       => True));
+                                                                    with_Defaults       => True,
+                                                                    with_its_Comment    => True));
                         if imported_by_Aspect
                         then
                            if the_Package.models_an_interface_Type
@@ -7348,7 +7425,8 @@ is
                                                                                                      namespace_Prefix    => null_unbounded_String,
                                                                                                      the_ada_Lang        => the_ada_Lang,
                                                                                                      with_Defaults       => True,
-                                                                                                     Thick               => True)
+                                                                                                     Thick               => True,
+                                                                                                     with_its_Comment    => True)
                                                                              & ";";
 
                               the_Body        : constant unbounded_String := String_form_Body (Self                => the_Subprogram,
@@ -8675,6 +8753,7 @@ is
                the_Accessor.link_Symbol   := +the_Symbol;
                the_Accessor.is_in_Wrapper    := True;
                the_Accessor.reaches_a_Member := True;
+               the_Accessor.Comment          := the_Member.Comment;     -- That of the member, which the record does not show ('-doxygen').
 
                --  What it reaches, where it returns a pointer to the member itself: the form of the function which
                --  '-thicken' adds reads the string which that member holds ('reached_String_of').
@@ -8697,6 +8776,7 @@ is
                      the_Setter : constant ada_Subprogram.view := ada_Subprogram.new_ada_subProgram (set_Name, Self.fetch_ada_Type (+"swig.void"));
                   begin
                      the_Setter.c_Name        := set_Name;
+                     the_Setter.Comment       := the_Member.Comment;
                      the_Setter.link_Symbol   := +set_Symbol;
                      the_Setter.is_in_Wrapper := True;
                      the_Setter.Parameters.append (ada_Parameter.new_ada_Parameter (+"Object", the_Pointer));
@@ -8794,6 +8874,7 @@ is
                   begin
                      the_Allocator.c_Name          := +"new_Item";
                      the_Allocator.makes_an_Object := True;
+                     the_Allocator.Comment         := Each.Comment;     -- That of the constructor in whose place it stands ('-doxygen').
                      the_Allocator.Parameters      := Each.Parameters;
                      the_Allocator.link_Symbol     := +the_Symbol;
                      the_Allocator.is_in_Wrapper   := True;

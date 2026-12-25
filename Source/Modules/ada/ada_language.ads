@@ -502,6 +502,7 @@ private
          all_layout_Checks : Boolean := True;                       -- Check the layout of every class in the wrapper file (unless '-no-check-layout').
          passes_cpp_Exceptions : Boolean := False;                  -- A C++ exception leaves the wrapper, for Ada to handle ('-cpp-exceptions').
          gives_String_Forms    : Boolean := False;                  -- A subprogram which takes or returns a string of C has a form which takes and returns a 'String', and a constant which is one has it as a string of Ada ('-thicken').
+         keeps_Comments        : Boolean := False;                  -- A declaration of a spec has the comment which the header or the interface file has for it, where that is one of Doxygen ('-doxygen').
          is_of_Cpp_20      : Boolean := False;                      -- The interface is of C++20 or later ('-std=c++20'), as its wrapper is then compiled.
          is_before_Cpp_17  : Boolean := False;                      -- The interface is said to be of a standard before C++17 ('-std=c++11'), likewise.
 

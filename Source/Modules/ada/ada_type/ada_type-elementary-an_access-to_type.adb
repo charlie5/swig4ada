@@ -12,6 +12,7 @@ is
       return new ada_Type.elementary.an_access.to_type.item' (declaration_Package => declaration_Package,
                                                               Name                => Name,
                                                               array_Type          => null,
+                                                              Comment             => <>,
                                                               accessed_Type       => accessed_Type);
    end new_Item;
 

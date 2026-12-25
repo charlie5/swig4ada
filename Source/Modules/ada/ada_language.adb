@@ -6,6 +6,7 @@ with
      ada_Language.Forge,
 
      ada_Utility,
+     c_Comments,
      cpp_Mangling,
      Logger,
 
@@ -67,11 +68,12 @@ is
    --- Globals
    --
 
-   usage_help_Text : constant array (1 .. 8) of access String
+   usage_help_Text : constant array (1 .. 9) of access String
      := [new String'("Ada Options (available with -ada)"),
          new String'("       -compiler-macros - Define the macros by which GCC tells what it is (__GNUC__), and those of '-platform-macros'"),
          new String'("       -cpp-exceptions - Let a C++ exception reach Ada, and give each class which is thrown an exception of Ada (GNAT)"),
          new String'("       -debug-log      - Write a record of what the module does to 'swig4ada-debug.log'"),
+         new String'("       -doxygen        - Give each declaration the comment which its header has for it, where that is one which Doxygen reads ('/** */', '///')"),
          new String'("       -namespace <package> - Make the packages of the module children of <package>, which must exist"),
          new String'("       -no-check-layout - Check the layout of a class, when the wrapper is compiled, only where its record is laid out here"),
          new String'("       -platform-macros - Define the macros by which GCC tells the data of the platform (__SIZEOF_LONG__, __LP64__, __x86_64__, __linux__)"),
@@ -111,6 +113,82 @@ is
                         Filter => Attribute (Node_Pointer (the_Node), "feature:warnfilter"));
       end if;
    end locate;
+
+
+
+   function Comment_of (Self : access Item;   the_Node : in doh_Node) return unbounded_String
+   --
+   --  The comment which the header or the interface file has for the declaration of the node, as the lines of a
+   --  comment of Ada ('Lines_of' of 'c_Comments'), where the tool is asked to keep it ('-doxygen'); "" otherwise,
+   --  and where the declaration has none.
+   --
+   --  The core's scanner keeps a comment only where the module asks it to (see 'main'), and only one which Doxygen
+   --  reads ('/** */', '/*! */', '///', '//!', and those which follow what they are of, '/**< */' and '///<'): any
+   --  other is gone before the parser, as it is for every module. The parser notes the comment on the node of its
+   --  declaration ('doxygen'), and adds that of each parameter to the comment of its function, as '@param <name>' and
+   --  the text. It adds none where the function has no comment of its own, so the comments of the parameters of
+   --  such a function are gathered here, in the same form.
+   --
+   --  Where the parser has added them, the two are parted again, by what it added, and each is made lines by itself:
+   --  the lines of a block have an edge of asterisks and blanks which they share, and those which the parser adds
+   --  have neither, so the two as one text would be read as a comment with no edge.
+   --
+   --  Whatever makes a declaration of the model from a node which the interface declares asks this, and notes what it
+   --  gives ('Comment_is' of 'c_Declarable', 'Comment' of a literal).
+   --
+   is
+      its_Own : unbounded_String;     -- The comment of the declaration, as its node has it.
+      Theirs  : unbounded_String;     -- Those of its parameters, a line '@param <name><text>' for each.
+   begin
+      if not Self.keeps_Comments
+      then
+         return null_unbounded_String;
+      end if;
+
+      its_Own := +Attribute (the_Node, "doxygen");
+
+      gather_those_of_its_Parameters:
+      declare
+         the_Parameter : doh_Node := get_Attribute (the_Node, "parms");
+      begin
+         while the_Parameter /= null
+         loop
+            if         Attribute (the_Parameter, "doxygen") /= ""
+              and then Attribute (the_Parameter, "name")    /= ""
+            then
+               append (Theirs,   (if Theirs = "" then "" else NL)
+                               & "@param " & Attribute (the_Parameter, "name") & Attribute (the_Parameter, "doxygen"));
+            end if;
+
+            the_Parameter := next_Sibling (the_Parameter);
+         end loop;
+      end gather_those_of_its_Parameters;
+
+      if its_Own = ""
+      then
+         return +c_Comments.Lines_of (to_String (Theirs));
+      end if;
+
+      part_what_the_Parser_joined:
+      declare
+         Whole : constant String := to_String (its_Own);
+         Added : constant String := NL & to_String (Theirs);
+      begin
+         if         Theirs /= ""
+           and then Whole'Length >= Added'Length
+           and then Whole (Whole'Last - Added'Length + 1 .. Whole'Last) = Added
+         then
+            declare
+               the_Lines   : constant String := c_Comments.Lines_of (Whole (Whole'First .. Whole'Last - Added'Length));
+               their_Lines : constant String := c_Comments.Lines_of (to_String (Theirs));
+            begin
+               return +(if the_Lines = "" then their_Lines else the_Lines & NL & their_Lines);
+            end;
+         end if;
+      end part_what_the_Parser_joined;
+
+      return +c_Comments.Lines_of (to_String (its_Own));
+   end Comment_of;
 
 
 
@@ -604,6 +682,12 @@ is
       --  And the core asks the evaluator of the module for the value of an argument of a template.
       --
       ask_for_the_Value : argument_Evaluator with Import, Convention => C, External_Name => "Swig_symbol_argument_value";
+
+      --  And the scanner keeps each comment which Doxygen reads, for the parser to note on the node of the declaration
+      --  which it is of, where the module is asked for the comments ('-doxygen', see 'Comment_of'). It is the core's
+      --  own, which the modules of Java, Python and C# set for their option of that name.
+      --
+      keep_the_Comments : C.int with Import, Convention => C, External_Name => "scan_doxygen_comments";
    begin
       keep_unnamed_nested_Classes := 1;
       keep_private_nested_Classes := 1;
@@ -673,6 +757,12 @@ is
             elsif the_Command = "-thicken"
             then
                Self.gives_String_Forms := True;
+               swig_mark_Arg (Each);
+
+            elsif the_Command = "-doxygen"
+            then
+               Self.keeps_Comments := True;
+               keep_the_Comments   := 1;
                swig_mark_Arg (Each);
 
             elsif the_Command in "-std=c++20" | "-std=c++23"     -- Which the core reads too, and marks.
@@ -1970,6 +2060,7 @@ is
          new_Variable.cpp_Name := +full_Name;     -- With its namespaces, by which two variables of one name are told apart.
          new_Variable.is_Static        := True;
          new_Variable.may_be_Set       := may_be_Set (the_Node);
+         new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
          new_Variable.is_class_Pointer := is_Pointer;                                         -- TODO: Simplify these 'is_pointer' variables.
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
                                           or else SwigType_isrvalue_reference (the_swig_Type) /= 0;     -- An rvalue reference ('T&&') is bound as a reference is.
@@ -3062,6 +3153,8 @@ is
             end;
          end if;
 
+         new_c_Enum.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
+
          Self.current_c_Enum        := new_c_Enum;
          Self.last_c_enum_rep_Value := to_Integer (-1);
          Self.last_c_enum_Type      := c_Expressions.an_int;
@@ -3266,8 +3359,9 @@ is
                                                                                              then Self.current_c_enum_Type
                                                                                              else Self.last_c_enum_Type)));
 
-            Self.current_c_Enum.add_Literal (Name  => symName,
-                                             Value => to_Integer (Self.last_c_enum_rep_Value));
+            Self.current_c_Enum.add_Literal (Name    => symName,
+                                             Value   => to_Integer (Self.last_c_enum_rep_Value),
+                                             Comment => Comment_of (Self, the_Node));
          else
             --  A constant of the wrapper holds the value, of the type which the enumeration is bound as, unless a wrapper
             --  cannot name the literal (it is of a class, and is not public).
@@ -3296,7 +3390,8 @@ is
                Self.current_c_Enum.add_Literal (Name     => symName,
                                                 Value    => to_Integer (0),
                                                 is_Known => False,
-                                                Symbol   => the_Symbol);
+                                                Symbol   => the_Symbol,
+                                                Comment  => Comment_of (Self, the_Node));
             end;
          end if;
 
@@ -4563,6 +4658,7 @@ is
             new_Variable.is_Static        := False;
             new_Variable.is_class_Pointer := is_Pointer;
             new_Variable.may_be_Set       := may_be_Set (the_Node);
+            new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
             new_Variable.is_Private       := check_Attribute (the_Node, "access", "private");
 
             --  A member which is a smart pointer of the standard library is noted, with its size, for the prune step,
@@ -4979,6 +5075,7 @@ is
       begin
          new_Variable.is_Static        := True;
          new_Variable.may_be_Set       := may_be_Set (the_Node);
+         new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
          new_Variable.is_class_Pointer := SwigType_isPointer   (the_swig_Type) /= 0;
          new_Variable.is_Pointer       :=        SwigType_isReference        (the_swig_Type) /= 0
                                           or else SwigType_isrvalue_reference (the_swig_Type) /= 0;     -- An rvalue reference ('T&&') is bound as a reference is.
@@ -5848,6 +5945,7 @@ is
 
       new_Variable.is_class_Pointer := SwigType_isPointer (the_swig_Type) /= 0;
       new_Variable.may_be_Set       := may_be_Set (the_Node);
+      new_Variable.Comment_is (Comment_of (Self, the_Node));     -- Where the tool is asked to keep it ('-doxygen').
       new_Variable.is_Private       := check_Attribute (the_Node, "access", "private");
 
       if bit_Field /= ""
@@ -13991,6 +14089,7 @@ is
       the_ada_subProgram.gives_its_Result_by_Parameter := the_c_Function.gives_its_Result_by_Parameter;
 
       the_ada_subProgram.sets_a_Member := the_c_Function.sets_its_Member;
+      the_ada_subProgram.Comment       := the_c_Function.Comment;
 
       return the_ada_subProgram;
 
@@ -14067,6 +14166,7 @@ is
 
       the_ada_Variable.link_Symbol := (if the_c_Variable.link_Symbol /= "" then the_c_Variable.link_Symbol
                                                                            else the_c_Variable.Name);
+      the_ada_Variable.Comment     := the_c_Variable.Comment;
 
       return the_ada_Variable;
 

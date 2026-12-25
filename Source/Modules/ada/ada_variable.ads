@@ -68,6 +68,7 @@ is
          array_Bounds     : array_bounds_vectors.Vector;
          is_Pointer       : Boolean                    := False;
          is_class_Pointer : Boolean                    := False;
+         Comment          : unbounded_String;                         -- The comment which the header has for it, where the tool is asked to keep it ('-doxygen'): see 'c_Declarable'.
       end record;
 
    type View is access all item'Class;

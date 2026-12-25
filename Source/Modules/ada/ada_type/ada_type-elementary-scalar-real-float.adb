@@ -10,7 +10,8 @@ is
    begin
       return new Item' (declaration_Package => declaration_Package,
                         Name                => Name,
-                        array_Type          => null);
+                        array_Type          => null,
+                        Comment             => <>);
    end new_Item;
 
 

@@ -337,6 +337,21 @@ is
    end note_whether_it_is_Atomic;
 
 
+   procedure note_its_Comment
+   --
+   --  The comment which the header has for the typedef, where the tool is asked to keep it ('-doxygen'), of the type
+   --  which this call has made.
+   --
+   is
+   begin
+      if         not was_Known
+        and then Self.swig_type_Map_of_c_type.contains (known_Name)
+      then
+         Self.swig_type_Map_of_c_type.Element (known_Name).Comment_is (Comment_of (Self, the_Node));
+      end if;
+   end note_its_Comment;
+
+
    procedure name_as_Chosen (the_Type : in c_Type.view)
    --
    --  Gives the type which this typedef makes the name which 'top' chose for it, where another type of the module
@@ -954,6 +969,7 @@ begin
 
    note_the_Alignment_which_it_states;
    note_whether_it_is_Atomic;
+   note_its_Comment;
 
    --  A pointer to a structure with no name, which the parser gives as one to what is not known ('typedef struct { int a; }
    --  *P;'). (Until 2026-12-20 the typedef was dropped, with nothing said, and what takes one was left out.)

@@ -286,6 +286,7 @@ is
          Value    : gmp.discrete.Integer;
          is_Known : Boolean := True;      -- Its value is worked out. Where it is not, the compiler alone knows it, and
          Symbol   : unbounded_String;     -- this constant of the wrapper holds it (none, where a wrapper cannot name the literal).
+         Comment  : unbounded_String;     -- The comment which the header has for it, as that of a declaration is kept (see 'c_Declarable').
       end record;
 
    package enum_literal_Vectors is new ada.containers.Vectors (Positive, enum_Literal);
@@ -294,7 +295,8 @@ is
    procedure add_Literal                  (Self : access Item;   Name         : in unbounded_String;
                                                                  Value        : in gmp.discrete.Integer;
                                                                  is_Known     : in Boolean          := True;
-                                                                 Symbol       : in unbounded_String := null_unbounded_String);
+                                                                 Symbol       : in unbounded_String := null_unbounded_String;
+                                                                 Comment      : in unbounded_String := null_unbounded_String);
    function  is_open_Enum                 (Self : access Item) return Boolean;
    --
    --  Whether a literal of the enumeration has a value which is not worked out (it is given by the call of a function,

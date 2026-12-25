@@ -37,6 +37,22 @@ is
 
 
 
+   procedure Comment_is (Self : access Item'Class;   Now : in unbounded_String)
+   is
+   begin
+      Self.Comment := Now;
+   end Comment_is;
+
+
+
+   function Comment (Self : access Item'Class) return unbounded_String
+   is
+   begin
+      return Self.Comment;
+   end Comment;
+
+
+
    function Name (Self : access Item) return unbounded_String
    is
    begin
