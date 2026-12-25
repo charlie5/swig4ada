@@ -112,6 +112,16 @@ begin
 
                   the_return_Type := Self.demand_c_Type_for (doh_swigType (to_Doh ("p." & to_String (element_Type))));
                end;
+
+            elsif      Self.accessor_member_Name /= ""
+              and then SwigType_isArray (SwigType_typedef_resolve_all (SwigType_Pointer (the_swigType))) /= 0
+            then
+               --  And the function which returns a member of an array type of its own (a typedef of an array) returns
+               --  a pointer to that array: the function of the wrapper gives the place of its first element, as C++
+               --  gives no array by its value. (Until 2026-12-26 it was declared to return the array itself: what a
+               --  program had of it was the bytes of that address, and nothing said so.)
+               --
+               the_return_Type := Self.demand_c_Type_for (doh_swigType (to_Doh ("p." & String'(+doh_Item (the_swigType)))));
             else
                the_return_Type := Self.demand_c_Type_for (doh_Item (the_swigType));
             end if;
