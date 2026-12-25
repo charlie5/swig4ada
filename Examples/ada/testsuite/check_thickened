@@ -90,10 +90,14 @@ A_Text   = re.compile(r"      (\w+) : constant standard\.(?:Wide_Wide_|Wide_)?St
 A_Reader = re.compile(r"      function (\w+)(?: \(Self : in ([\w.]+?)\.Item('Class)?\))? return standard\.((?:Wide_Wide_|Wide_)?String);")
 A_Setter = re.compile(r"      procedure (\w+) \((?:Self : in out ([\w.]+?)\.Item('Class)?;   )?to : in standard\.((?:Wide_Wide_|Wide_)?String)\);")
 
-#  The procedure which sets a member that a function reaches, beside the form of that function, and the name of a
-#  subprogram declaration.
+#  The procedure which sets a member that a function reaches, beside the form of that function: it takes the pointer
+#  to its object, as a function which the tool makes does, or the object, as a function of the core's does (of a
+#  member which a class adds to its base, and of one which a smart pointer reaches). And the name of a subprogram
+#  declaration.
 #
 A_reached_Setter = re.compile(r"\s*procedure\s+(\w+)\s+\(Object : in ([\w.]+?)\.Pointer;   to : in standard\.((?:Wide_Wide_|Wide_)?String)\);")
+A_core_Setter    = re.compile(r"\s*procedure\s+(\w+)\s+\(Self : in (out )?([\w.]+?)\.Item('Class)?;   to : in standard\.((?:Wide_Wide_|Wide_)?String)\);")
+A_tagged_Item    = re.compile(r"^\s*type\s+Item\s+is\b[^;]*?\b(?:tagged|new\b[^;]*?\bwith)\b", re.M | re.S)
 Its_Name         = re.compile(r"\s*(?:overriding\s+)?(?:function|procedure)\s+(\w+|\"[^\"]*\")")     # An operator is named by its symbol.
 
 
@@ -288,24 +292,61 @@ def the_reached_Setters(Forms, With, Before):
        form has the name of the subprogram which it is a form of, which the spec declares without the option: one of a
        name which the spec has not there is such a procedure. It must take a pointer to an object of the spec and a
        string of 'Standard', and be named 'set_' and the name of a function of the spec which takes that pointer alone,
-       and whose form returns that kind of string."""
+       and whose form returns that kind of string.
 
-    Package  = re.search(r"^package\s+([\w.]+)\s+is", With, re.M)
-    Old      = visible_Part(Before)
-    Declared = set(Found.group(1).lower()     # What has no name is the profile of an access type, and no subprogram.
-                   for Found in (Its_Name.match(Old[Start:End]) for Start, End in the_Subprograms(Old)) if Found)
-    Found    = []
-    Wrong    = []
+       The procedure of a member which a function of the core's reads takes the object as that function does, and the
+       string as 'to', on one line, as no form of a subprogram is written: it is known by that, as it has the name of
+       the core's function which sets the member where no other subprogram has that name. It takes the object to
+       change it and class-wide exactly where the type of the spec is tagged, is named 'set_' and the name of a
+       function of the spec which takes the object alone, and whose form returns that kind of string; and the core's
+       function which sets the member has no form which takes the string by the name of the member."""
+
+    Package   = re.search(r"^package\s+([\w.]+)\s+is", With, re.M)
+    is_Tagged = A_tagged_Item.search(With) is not None
+    Old       = visible_Part(Before)
+    Declared  = set(Found.group(1).lower()     # What has no name is the profile of an access type, and no subprogram.
+                    for Found in (Its_Name.match(Old[Start:End]) for Start, End in the_Subprograms(Old)) if Found)
+    Found     = []
+    Wrong     = []
 
     for Form, is_Within in Forms:
-        Named = Its_Name.match(Form)
-        Name  = Named.group(1) if Named else ""
+        Named   = Its_Name.match(Form)
+        Name    = Named.group(1) if Named else ""
+        By_Core = A_core_Setter.fullmatch(Form)
 
-        if is_Within or not Named or Name.lower() in Declared:
+        if is_Within or not Named or (Name.lower() in Declared and not By_Core):
             continue
 
         Sets = A_reached_Setter.fullmatch(Form)
         Found.append(Name)
+
+        if By_Core:
+            Owner, Kind = By_Core.group(3), By_Core.group(5)
+
+            if not Package or Owner != Package.group(1):
+                Wrong.append("the procedure '" + Name + "' takes an object of another package")
+
+            if (By_Core.group(2) is not None) != is_Tagged or (By_Core.group(4) is not None) != is_Tagged:
+                Wrong.append("the procedure '" + Name + "' does not take its object as the function which sets its member does")
+
+            Taken   = r"\s+\(Self : (?:access " + re.escape(Owner) + r"\.Item'Class|in " + re.escape(Owner) + r"\.Item)\) return "
+            Reaches = [re.compile(r"\s*function\s+" + re.escape(Each) + Taken) for Each in set_Names(Name)]
+
+            if not any(Each.match(Old[Start:End]) for Each in Reaches for Start, End in the_Subprograms(Old)):
+                Wrong.append("the procedure '" + Name + "' is named after no function of the spec which takes the object alone")
+
+            elif not any(    Each.match(Its_Form)
+                         and re.search(r"\breturn standard\." + Kind + r";\s*$", Its_Form)
+                         for Each in Reaches for Its_Form, Its_Within in Forms if not Its_Within):
+                Wrong.append("the procedure '" + Name + "' sets what the form of its function does not read as that kind of string")
+
+            for Each in set_Names(Name):
+                Cut = re.compile(r"\s*procedure\s+set_" + re.escape(Each) + r"\s+\(Self : [^;]+;\s*" + re.escape(Each) + r" : in standard\.")
+
+                if any(Cut.match(Its_Form) for Its_Form, Its_Within in Forms if not Its_Within):
+                    Wrong.append("the function which sets '" + Each + "' has a form beside the procedure '" + Name + "'")
+
+            continue
 
         if not Sets:
             Wrong.append("a form has the name of no subprogram of the spec, and is no procedure which sets a member that a function reaches: " + " ".join(Form.split())[:120])

@@ -2582,6 +2582,8 @@ begin
            Options => "-thicken");
       run ("text_setters",                  -- The variables and the members which hold the characters of a string themselves, each set to a string of Ada by a procedure.
            Options => "-thicken");
+      run ("text_derived",                  -- The members which a class adds to its base, and those which a smart pointer reaches, each read and set as a string of Ada from the member itself.
+           Options => "-thicken");
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

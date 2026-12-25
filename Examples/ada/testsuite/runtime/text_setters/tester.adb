@@ -369,6 +369,7 @@ begin
       the_Named : aliased Named.Item;
       the_Pupil : aliased Pupil.Item;
       the_Heavy : aliased Heavies.Heavy;
+      Raised    :         Boolean := False;
    begin
       Named.Text.set_code  (the_Named, "N2");
       Named.Text.set_label (the_Named, "named again");
@@ -390,20 +391,27 @@ begin
       check (the_Heavy.Load = 40,                                              "its own component is as it was");
       check (named_code_of (the_Named'unchecked_Access) = "N2..",                               "and so is each other object");
 
-      --  What a derived class adds has no component in its record: the core's pair of functions reads and sets it,
-      --  each with its form. That of an array copies as the function of the wrapper does, which keeps the last
-      --  element for a nul, and cuts a longer string.
+      --  What a derived class adds has no component in its record: the core's pair of functions reads and sets it.
+      --  The form of the one which reads it reads the member, and a procedure of the name of the one which sets it
+      --  sets the member to a string of Ada, as a procedure of 'Text' does ('text_derived' has the whole of it).
+      --  (Until 2026-12-26 it was set by the form of the core's function, which cut a longer string.)
       --
       Pupil.set_grade (the_Pupil, "g2");
       Pupil.set_motto (the_Pupil, "another motto");
 
-      check (grade_of       (the_Pupil'unchecked_Access) = "g2..",                              "a member which a derived class adds is set by the form of its function");
+      check (grade_of       (the_Pupil'unchecked_Access) = "g2..",                              "a member which a derived class adds is set by the procedure beside its function");
       check (pupil_motto_of (the_Pupil'unchecked_Access) = "another motto",                     "and so is one which is a 'std::string'");
       check (String'(Pupil.grade (the_Pupil'Access)) = "g2",                   "each is read by the form of the function which gets it");
 
-      Pupil.set_grade (the_Pupil, "grade");
+      begin
+         Pupil.set_grade (the_Pupil, "grade");
+      exception
+         when Constraint_Error =>
+            Raised := True;
+      end;
 
-      check (grade_of (the_Pupil'unchecked_Access) = "gra.",                                    "a longer string is cut there, as the function of the wrapper copies it");
+      check (Raised,                                                           "a longer string raises there too");
+      check (grade_of (the_Pupil'unchecked_Access) = "g2..",                                    "and sets nothing: it is not cut");
 
       Named.destruct_0 (the_Named);
       Pupil.destruct_0 (the_Pupil);
