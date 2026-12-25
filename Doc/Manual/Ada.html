@@ -1985,6 +1985,14 @@ result: a string literal can only be a <tt>String</tt>.
 Where neither says, as where the result of a function with no string among its parameters is
 given straight to another subprogram of the binding, a qualified expression does
 (<tt>note (String'(noted));</tt>).
+The compiler refuses such a call as ambiguous, and names both forms: it never takes it for
+one of them. A function which reads what another sets is the common one
+(<tt>set_title (the_Copy, title (the_Page));</tt>).
+<b>A program which was written for a binding without the option meets this too</b>: where it
+gives the pointer which one subprogram returns straight to another, that call is ambiguous
+once the binding is generated with <tt>-thicken</tt>, and is then written with the type of
+the pointer (<tt>set_title (the_Copy, Interfaces.C.Strings.chars_ptr'(title (the_Page)));</tt>),
+or with a constant of it between the two calls.
 </p>
 
 <p>
