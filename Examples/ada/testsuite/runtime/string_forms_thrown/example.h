@@ -110,6 +110,28 @@ inline void declined (std::string text, int code)
 }
 
 
+/* Functions which change a string of C++ in its place, and throw once they have: the form has given each a string
+   of C++ of what the unbounded string of its caller holds, and gives nothing back as the exception leaves it. */
+
+inline void amended (std::string& text, int code)
+{
+  text += " (amended), which is longer than a string holds within itself";
+
+  if (code != 0)   throw Failure (text.c_str (), code);
+}
+
+inline std::string revised (std::string* text, int code)
+{
+  std::string old = *text;
+
+  *text = "revised " + old;
+
+  if (code != 0)   throw Failure (old.c_str (), code);
+
+  return old;
+}
+
+
 /* A class whose constructor throws where the name which it is given begins with '!'. The form of the constructor
    which takes a 'String' has made a string of C++ by then, and C++ has built the name of the object: the exception
    leaves the form, which destructs its string, and no object is made. */

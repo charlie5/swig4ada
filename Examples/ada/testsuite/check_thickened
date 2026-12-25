@@ -35,6 +35,13 @@
 #  object and a string, and is named 'set_' and the name of a function of the spec which takes that pointer alone
 #  and whose form returns that kind of string.
 #
+#  A string of C++ which a function may change in its place ('std::string &', 'std::string *') is an unbounded string
+#  of Ada in the form of that function, of mode 'in out': a form is known by such a parameter too. The spec then names
+#  the package of those strings in its context, which is the one thing that the option adds there: the context must
+#  ask for each such package which a form of the spec names, and for no other. A form takes an unbounded string to
+#  change it and never returns one, takes no 'String' to change it, and the form of a constructor takes none, as a
+#  constructor keeps the address of what it is given.
+#
 #  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
 #  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
 #  imports ('Imported' of its 'run' call) is generated beside the case, as the specs of the case name its packages.
@@ -100,6 +107,13 @@ A_core_Setter    = re.compile(r"\s*procedure\s+(\w+)\s+\(Self : in (out )?([\w.]
 A_tagged_Item    = re.compile(r"^\s*type\s+Item\s+is\b[^;]*?\b(?:tagged|new\b[^;]*?\bwith)\b", re.M | re.S)
 Its_Name         = re.compile(r"\s*(?:overriding\s+)?(?:function|procedure)\s+(\w+|\"[^\"]*\")")     # An operator is named by its symbol.
 
+#  The unbounded string which a form takes for a string of C++ that the function may change in its place, the package
+#  of each kind, and the line of a context which asks for one.
+#
+Unbounded   = r"standard\.(ada\.Strings\.(?:wide_wide_|wide_)?Unbounded)\.unbounded_(?:wide_wide_|wide_)?String\b"
+An_Unbounded = re.compile(r"\b" + Unbounded)
+Asked_for    = re.compile(r"^with (ada\.Strings\.(?:wide_wide_|wide_)?Unbounded);[ \t]*\n", re.M)
+
 
 def set_Names(Name):
     """The names of what a procedure of the name may set: the name less 'set_', or less the prefix which the tool gives
@@ -142,9 +156,29 @@ def the_Subprograms(Text):
 
 
 def is_a_Form(Declaration):
-    """Whether a subprogram declaration is a form which takes or returns a 'String', or a string of wide characters."""
+    """Whether a subprogram declaration is a form which takes or returns a 'String', or a string of wide characters,
+       or takes an unbounded string of either."""
 
-    return re.search(r"\bstandard\.(?:Wide_Wide_|Wide_)?String\b", Declaration) is not None
+    return (   re.search(r"\bstandard\.(?:Wide_Wide_|Wide_)?String\b", Declaration) is not None
+            or An_Unbounded.search(Declaration) is not None)
+
+
+def what_is_amiss_of_its_unbounded_Strings(Form, is_Within):
+    """What is wrong of the unbounded strings which a form takes, or nothing: each is a parameter of mode 'in out',
+       no 'String' is, and the form of a constructor, which is within a package, takes none."""
+
+    Shown = " ".join(Form.split())[:120]
+
+    if re.search(r":\s*in\s+out\s+standard\.(?:Wide_Wide_|Wide_)?String\b", Form):
+        return "a form takes a 'String' of mode 'in out': " + Shown
+
+    if len(An_Unbounded.findall(Form)) != len(re.findall(r":\s*in\s+out\s+" + Unbounded, Form)):
+        return "a form names an unbounded string which is no parameter of mode 'in out': " + Shown
+
+    if is_Within and An_Unbounded.search(Form):
+        return "the form of a constructor takes an unbounded string: " + Shown
+
+    return ""
 
 
 def the_Forms(Text):
@@ -161,7 +195,8 @@ def the_Forms(Text):
 def without_the_Forms(Text):
     """The visible part of a spec less the forms which take or return a 'String', and less what says how a subprogram
        is imported, which a subprogram with such a form has by an aspect or by a twin, and less the blank lines; and
-       less the package of the forms of its constructors, where nothing but those forms was in it."""
+       less the package of the forms of its constructors, where nothing but those forms was in it; and less the lines
+       of its context which ask for a package of unbounded strings, which 'check' holds against the forms."""
 
     Visible = visible_Part(Text)
     Kept    = []
@@ -174,7 +209,7 @@ def without_the_Forms(Text):
 
     Kept.append(Visible[Place:])
 
-    return Emptied.sub("", "\n".join(Line.rstrip() for Line in Aspect.sub("", "".join(Kept)).split("\n") if Line.strip()))
+    return Emptied.sub("", "\n".join(Line.rstrip() for Line in Aspect.sub("", Asked_for.sub("", "".join(Kept))).split("\n") if Line.strip()))
 
 
 def the_Texts(Text):
@@ -426,13 +461,13 @@ def check(the_Case):
 
     if Thin.returncode != 0:
         shutil.rmtree(Folder, ignore_errors=True)
-        return Name, 0, 0, None, 0, 0, 0, 0, 0, 0
+        return Name, 0, 0, None, 0, 0, 0, 0, 0, 0, 0
 
     Generated = generate(["-thicken"], Folder)
 
     if Generated.returncode != 0:
         open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
-        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0, 0, 0, 0, 0, 0
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0, 0, 0, 0, 0, 0, 0
 
     Wrong  = []
     Beside = []     # Where the specs of a module which the case imports are.
@@ -458,6 +493,7 @@ def check(the_Case):
     Texted = 0
     Read   = 0
     Set    = 0
+    Changing = 0     # The forms which take an unbounded string, to change it.
 
     if sorted(Each for Each in os.listdir(Plain) if Each.endswith(".ads")) != Specs:
         Wrong.append("it has other specs than without the option")
@@ -518,6 +554,19 @@ def check(the_Case):
             Forms             -= len(Reached_set)     # Each is counted as what it is, and not as a form of a subprogram.
             Wrong             += ["the spec '" + Spec + "': " + Each for Each in Amiss]
 
+            #  The unbounded strings which the forms take: each as it must be, and the context of the spec asks for
+            #  the package of each kind which a form names, and for no other.
+            #
+            Changing += sum(1 for Each, is_Within in Its if An_Unbounded.search(Each))
+            Wrong    += ["the spec '" + Spec + "': " + Amiss
+                         for Amiss in (what_is_amiss_of_its_unbounded_Strings(Each, is_Within) for Each, is_Within in Its) if Amiss]
+
+            if set(Asked_for.findall(With)) != {Package for Each, is_Within in Its for Package in An_Unbounded.findall(Each)}:
+                Wrong.append("the context of the spec '" + Spec + "' asks for other packages of unbounded strings than its forms name")
+
+            if Asked_for.search(Before):
+                Wrong.append("the context of the spec '" + Spec + "' asks for a package of unbounded strings without the option")
+
             for Each, is_Within in Its:
                 if is_Within:     # No primitive, wherever it is declared within another package.
                     if not is_of_a_Constructor(Each, With):
@@ -552,7 +601,7 @@ def check(the_Case):
     if not Wrong:
         shutil.rmtree(Folder, ignore_errors=True)
 
-    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged, Texted, Generated.stdout.count(No_Text), Read, Set
+    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged, Texted, Generated.stdout.count(No_Text), Read, Set, Changing
 
 
 os.makedirs(Build, exist_ok=True)
@@ -560,20 +609,22 @@ os.makedirs(Build, exist_ok=True)
 with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
     Results = list(Pool.map(check, the_Cases(Only)))
 
-Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Wrong is None]
-Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Wrong]
-All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-All_Texted   = sum(Texted   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-All_Untexted = sum(Untexted for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Bodies)
-With_a_Text  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Texted)
-All_Read     = sum(Read     for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-With_a_Read  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Read)
-All_Set      = sum(Set      for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results)
-With_a_Set   = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results if Set)
+Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results if Wrong is None]
+Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results if Wrong]
+All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+All_Texted   = sum(Texted   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+All_Untexted = sum(Untexted for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results if Bodies)
+With_a_Text  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results if Texted)
+All_Read     = sum(Read     for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+With_a_Read  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results if Read)
+All_Set      = sum(Set      for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+With_a_Set   = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results if Set)
+All_Changing = sum(Changing for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results)
+With_a_Change = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results if Changing)
 
 if not Only and All_Bodies == 0:
     Failures.append(("every case", "no case has a body, so nothing is checked"))
@@ -587,6 +638,9 @@ if not Only and All_Read == 0:
 if not Only and All_Set == 0:
     Failures.append(("every case", "no case has a variable or a member which is set to a string of Ada, so none is checked"))
 
+if not Only and All_Changing == 0:
+    Failures.append(("every case", "no case has a form which takes an unbounded string, so none is checked"))
+
 with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name, Wrong in Failures:
         Report.write(Name + ": " + Wrong + "\n")
@@ -594,7 +648,7 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its run fails without the option too\n")
 
-    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set in Results:
+    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted, Read, Set, Changing in Results:
         if Bodies or Withheld or Texted or Untexted or Read:
             Report.write(Name + ": %d bodies, %d forms which take or return a 'String'" % (Bodies, Forms)
                               + (", %d of them of constructors" % Forged if Forged else "")
@@ -602,10 +656,11 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
                               + (", %d constants which are given a string of Ada" % Texted if Texted else "")
                               + (", %d which are given none, as no such string holds their characters" % Untexted if Untexted else "")
                               + (", %d variables and members which a function reads as a string of Ada" % Read if Read else "")
-                              + (", %d which a procedure sets to one" % Set if Set else "") + "\n")
+                              + (", %d which a procedure sets to one" % Set if Set else "")
+                              + (", %d forms which take an unbounded string, to change it" % Changing if Changing else "") + "\n")
 
-print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Constants which are given a string of Ada: %d, of %d cases (%d given none, as no such string holds their characters).   Variables and members which a function reads as a string of Ada: %d, of %d cases.   Variables and members which a procedure sets to one: %d, of %d cases.   Cases which fail: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, All_Texted, With_a_Text, All_Untexted, All_Read, With_a_Read, All_Set, With_a_Set, len(Failures)))
+print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Constants which are given a string of Ada: %d, of %d cases (%d given none, as no such string holds their characters).   Variables and members which a function reads as a string of Ada: %d, of %d cases.   Variables and members which a procedure sets to one: %d, of %d cases.   Forms which take an unbounded string, to change it: %d, of %d cases.   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, All_Texted, With_a_Text, All_Untexted, All_Read, With_a_Read, All_Set, With_a_Set, All_Changing, With_a_Change, len(Failures)))
 
 for Name, Wrong in Failures[:20]:
     print("   " + Name + ": " + Wrong)

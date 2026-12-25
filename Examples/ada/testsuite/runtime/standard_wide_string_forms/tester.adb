@@ -12,6 +12,7 @@ with
      interfaces.C,
      ada.Strings.wide_fixed,
      ada.Strings.wide_wide_fixed,
+     ada.Strings.wide_unbounded,
 
      Checks;
 
@@ -85,22 +86,39 @@ begin
    end a_character_beyond_16_bits;
 
 
+   --  A string which a function may change is an unbounded string in its form, which is given what the function
+   --  leaves (the case 'changed_string_forms' has the whole of that). The function itself takes the pointer.
+   --
    what_a_function_may_change :
    declare
+      use ada.Strings.wide_unbounded;
+
       the_Characters : aliased wchar_array  := to_C (Wide_String' ("abc"));
       the_Text       : aliased wstring.Item := wstring.construct (the_Characters (the_Characters'First)'unchecked_Access);
       the_Guard      :         wstring_Guards.Guard (the_Text'Access) with Unreferenced;
-   begin
-      append_to (the_Text'unchecked_Access, "def");
-      check (wstring.c_str (the_Text) = Wide_String' ("abcdef"),        "a string which the function changes is given by its pointer, beside a 'Wide_String'");
 
-      append_to (the_Text'unchecked_Access, Long);
-      check (wstring.length (the_Text) = 406,                           "and a long one");
-      check (size_at (the_Text'unchecked_Access) = 406,                 "a pointer to a constant string is a pointer");
+      more_Characters : aliased wchar_array  := to_C (Long);
+      the_More        : aliased wstring.Item := wstring.construct (more_Characters (more_Characters'First)'unchecked_Access);
+      more_Guard      :         wstring_Guards.Guard (the_More'Access) with Unreferenced;
+
+      Changed        : unbounded_wide_String := to_unbounded_wide_String ("abc");
+   begin
+      append_to (Changed, "def");
+      check (Changed = Wide_String' ("abcdef"),                         "a string which the function changes is an unbounded string of wide characters, beside a 'Wide_String'");
+
+      append_to (Changed, Long);
+      check (Length (Changed) = 406,                                    "and a long one");
+
+      append_to (the_Text'unchecked_Access, the_More'unchecked_Access);
+      check (wstring.length (the_Text) = 403,                           "the function itself takes each string by its pointer");
+      check (size_at (the_Text'unchecked_Access) = 403,                 "a pointer to a constant string is a pointer");
 
       clear_it (the_Text'unchecked_Access);
-      check (wstring.length (the_Text) = 0,                             "and so is a pointer to a string");
-   end what_a_function_may_change;     -- The guard of the support package destructs the string here.
+      check (wstring.length (the_Text) = 0,                             "and so is a pointer to a string, to the function itself");
+
+      clear_it (Changed);
+      check (Length (Changed) = 0,                                      "whose form takes the unbounded string");
+   end what_a_function_may_change;     -- The guard of the support package destructs each string here.
 
 
    a_string_which_the_library_holds :

@@ -9,6 +9,7 @@ with
      swig.std_Strings,
      interfaces.C,
      ada.Strings.fixed,
+     ada.Strings.unbounded,
 
      Checks;
 
@@ -50,21 +51,36 @@ begin
    end functions;
 
 
+   --  A string which a function may change is an unbounded string in its form, which is given what the function
+   --  leaves (the case 'changed_string_forms' has the whole of that). The function itself takes the pointer.
+   --
    what_a_function_may_change :
    declare
-      the_Text  : aliased std_String := to_std_String (to_C ("abc"));
-      the_Guard :         Guard (the_Text'Access) with Unreferenced;
-   begin
-      append_to (the_Text'unchecked_Access, "def");
-      check (to_Ada (the_Text) = "abcdef",                              "a string which the function changes is given by its pointer, beside a 'String'");
+      use ada.Strings.unbounded;
 
-      append_to (the_Text'unchecked_Access, Long);
-      check (Length (the_Text) = 406,                                   "and a long one");
-      check (size_at (the_Text'unchecked_Access) = 406,                 "a pointer to a constant string is a pointer");
+      the_Text   : aliased std_String := to_std_String (to_C ("abc"));
+      the_Guard  :         Guard (the_Text'Access) with Unreferenced;
+      the_More   : aliased std_String := to_std_String (to_C (Long));
+      more_Guard :         Guard (the_More'Access) with Unreferenced;
+
+      Changed    : unbounded_String := to_unbounded_String ("abc");
+   begin
+      append_to (Changed, "def");
+      check (Changed = "abcdef",                                        "a string which the function changes is an unbounded string, beside a 'String'");
+
+      append_to (Changed, Long);
+      check (Length (Changed) = 406,                                    "and a long one");
+
+      append_to (the_Text'unchecked_Access, the_More'unchecked_Access);
+      check (Length (the_Text) = 403,                                   "the function itself takes each string by its pointer");
+      check (size_at (the_Text'unchecked_Access) = 403,                 "a pointer to a constant string is a pointer");
 
       clear_it (the_Text'unchecked_Access);
-      check (Length (the_Text) = 0,                                     "and so is a pointer to a string");
-   end what_a_function_may_change;     -- The guard of the support package destructs the string here.
+      check (Length (the_Text) = 0,                                     "and so is a pointer to a string, to the function itself");
+
+      clear_it (Changed);
+      check (Length (Changed) = 0,                                      "whose form takes the unbounded string");
+   end what_a_function_may_change;     -- The guard of the support package destructs each string here.
 
 
    a_string_which_the_library_holds :

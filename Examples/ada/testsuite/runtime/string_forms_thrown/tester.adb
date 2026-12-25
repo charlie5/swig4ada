@@ -5,6 +5,7 @@ with
      string_forms_thrown.runtime_error,
 
      interfaces.C.Strings,
+     ada.Strings.unbounded,
 
      Checks;
 
@@ -141,6 +142,52 @@ begin
       check (Count = 200,                                               "each of many exceptions through a form which made strings of C++ is handled");
       check (live_blocks = Before,                                      "and each of those strings is destructed as the exception leaves the form");
    end strings_of_cpp;
+
+
+   --  A function which changes a string of C++ in its place, and throws once it has: the form has given it a string
+   --  of C++ of what the unbounded string of its caller holds, and gives nothing back.
+   --
+   strings_which_are_changed :
+   declare
+      use ada.Strings.unbounded;
+
+      Count  :          Natural          := 0;
+      Text   :          unbounded_String := to_unbounded_String ("draft");
+      Before : constant int              := live_blocks;
+   begin
+      amended (Text, 0);
+      check (Text = "draft (amended), which is longer than a string holds within itself",
+                                                                        "a call which changes a string and does not throw gives the string back");
+      Text := to_unbounded_String ("draft");
+
+      for Each in 1 .. 200
+      loop
+         begin
+            if Each mod 2 = 0
+            then
+               amended (Text, int (Each));
+            else
+               declare
+                  Unused : constant String := revised (Text, int (Each));
+               begin
+                  null;
+               end;
+            end if;
+         exception
+            when the_Occurrence : Failure.Thrown =>
+               if Failure.thrown_Object (the_Occurrence).code = int (Each)
+               then
+                  Count := Count + 1;
+               end if;
+         end;
+      end loop;
+
+      check (Count = 200,                                               "each of many exceptions through a form which changes a string is handled");
+      check (Text = "draft",                                            "and the unbounded string is as it was");
+      check (revised (Text, 0) = "draft",                               "the function which returns a string too returns it where it does not throw");
+      check (Text = "revised draft",                                    "and gives the string back");
+      check (live_blocks = Before,                                      "and each string of C++ is destructed as the exception leaves the form");
+   end strings_which_are_changed;
 
 
    --  The form of a constructor, which is a function of the package 'Forge' of its class, builds the object where
