@@ -2566,6 +2566,12 @@ begin
            Options => "-thicken");
       run ("constructor_forms",             -- Constructors which take a string of C or of C++, each with a form which takes a string of Ada, in a package within that of its class, and which builds the object where it is.
            Options => "-thicken");
+      run ("text_constants",                -- Constants which are strings of C, each given as a string of Ada too, in a package within that of the constant, and those of a module which is imported.
+           Imported => "base",
+           Options  => "-thicken");
+      run ("text_constants_c",              -- The same of C, where a constant has a symbol and a string may fill its array.
+           Options => "-thicken",
+           use_CPP => False);
 
       --  A class library which nobody wrote as a test, bound from its own headers: LevelDB, where it is installed.
       --  Its tester writes, reads and walks a database, and gives it a comparator which is declared in Ada.

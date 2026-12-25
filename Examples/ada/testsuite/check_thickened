@@ -11,12 +11,17 @@
 #  a package that the body names, or of a name which the body declares, a form which Ada cannot tell from another
 #  subprogram of its package, a spec which no longer allows a body.
 #
+#  A constant which is a string of C has that string as one of Ada too: a constant of its name, in a package within
+#  the package of the constant ('Text'), which needs no body.
+#
 #  So each case is generated with the option, beside a run without it. One which is generated without it must be with
 #  it. Each body must compile, with the specs which it names. The option adds to what is written and changes nothing
 #  else: the wrapper must be, byte for byte, what it is without the option, and so must each spec of a package which
-#  has no body. And a spec of a package which has a body must declare each subprogram which it declares without the
-#  option, as it does there: what it has more is its forms, and the package of the forms of its constructors, which
-#  must hold nothing else.
+#  has no body, its package of strings taken away. And a spec of a package which has a body must declare each
+#  subprogram which it declares without the option, as it does there: what it has more is its forms, the package of
+#  the forms of its constructors, which must hold nothing else, and its package of strings. That package must hold
+#  nothing but constants which are strings of 'Standard', each of the name of a constant which the spec declares
+#  beside it, and a spec which has one and no body must compile.
 #
 #  The cases are those of the launcher ('the_cases.py'), each with the options which it is given there. A case whose
 #  run fails without the option too is passed over, as the launcher reports it. The module which a run-time case
@@ -55,6 +60,18 @@ Emptied  = re.compile(r"\n   -- The constructors of the class which take a strin
                       r"\n   --"
                       r"\n   package (\w+) is"
                       r"\n   end \1;")
+
+
+#  The package of the constants which are strings of C, each as a string of Ada, as the tool writes it, and one of its
+#  constants. And the tool's warning of a constant which has no such string.
+#
+Texts    = re.compile(r"\n\n   -- The constants of the package which are strings of C, each as a string of Ada\."
+                      r"\n   --"
+                      r"\n   package (\w+) is"
+                      r"\n((?:\n      [^\n]+)+)"
+                      r"\n\n   end \1;")
+A_Text   = re.compile(r"      (\w+) : constant standard\.(?:Wide_Wide_|Wide_)?String := .+;", re.S)
+No_Text  = "is given no string of Ada, as such a string cannot hold one of its characters."
 
 
 def visible_Part(Text):
@@ -122,6 +139,44 @@ def without_the_Forms(Text):
     return Emptied.sub("", "\n".join(Line.rstrip() for Line in Aspect.sub("", "".join(Kept)).split("\n") if Line.strip()))
 
 
+def the_Texts(Text):
+    """The package of strings of a spec: the spec less that package, the name of each constant of the package, and what
+       is wrong of it. Each constant must be a string of 'Standard', and have the name of a constant which the spec
+       declares beside the package."""
+
+    Found = list(Texts.finditer(Text))
+
+    if not Found:
+        return Text, [], (["it is not as the tool writes one"] if "which are strings of C, each as a string of Ada" in Text else [])
+
+    Wrong = ["there is more than one"] if len(Found) > 1 else []
+    Names = []
+    Each  = []     # The declarations: the tool goes on with a long one on a further line, which begins with '&'.
+
+    for Line in Found[0].group(2).split("\n"):
+        if Line.startswith("      & ") and Each:
+            Each[-1] += "\n" + Line
+        elif Line:
+            Each.append(Line)
+
+    for Declaration in Each:
+        Is = A_Text.fullmatch(Declaration)
+
+        if Is:
+            Names.append(Is.group(1))
+        else:
+            Wrong.append("it holds what is no constant string of 'Standard': " + Declaration.strip()[:100])
+
+    Less   = Text[:Found[0].start()] + Text[Found[0].end():]
+    Beside = visible_Part(Less)
+
+    for Name in Names:
+        if not re.search(r"^   " + re.escape(Name) + r" : ", Beside, re.M):
+            Wrong.append("its constant '" + Name + "' has none of its name beside it")
+
+    return Less, Names, Wrong
+
+
 def is_a_Primitive(Form, Spec_Text):
     """Whether a form would be a primitive of the tagged type of its package, with a place in its vtable which C++ has
        not: one which takes or returns the type itself, where that is tagged."""
@@ -147,7 +202,8 @@ def is_of_a_Constructor(Form, Spec_Text):
 def check(the_Case):
     """Generates the case with the option and without it, and checks its bodies. Returns the name, how many bodies it
        has, how many forms those declare, what is wrong (nothing, or what failed; None where the case fails without
-       the option too), how many forms are withheld, and how many of the forms are of constructors."""
+       the option too), how many forms are withheld, how many of the forms are of constructors, how many constants
+       are given a string of Ada, and how many are given none as no such string holds their characters."""
 
     Name, Input, is_Cpp, Options = the_Case
 
@@ -178,13 +234,13 @@ def check(the_Case):
 
     if Thin.returncode != 0:
         shutil.rmtree(Folder, ignore_errors=True)
-        return Name, 0, 0, None, 0, 0
+        return Name, 0, 0, None, 0, 0, 0, 0
 
     Generated = generate(["-thicken"], Folder)
 
     if Generated.returncode != 0:
         open(os.path.join(Folder, "generate.log"), "w").write(Generated.stdout)
-        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0, 0
+        return Name, 0, 0, "it is not generated with the option: " + last_of(Generated.stdout), 0, 0, 0, 0
 
     Wrong  = []
     Beside = []     # Where the specs of a module which the case imports are.
@@ -207,6 +263,7 @@ def check(the_Case):
     Specs  = sorted(Each for Each in os.listdir(Folder) if Each.endswith(".ads"))
     Forms  = 0
     Forged = 0
+    Texted = 0
 
     if sorted(Each for Each in os.listdir(Plain) if Each.endswith(".ads")) != Specs:
         Wrong.append("it has other specs than without the option")
@@ -222,6 +279,19 @@ def check(the_Case):
             continue
 
         With, Before = read(os.path.join(Folder, Spec)), read(os.path.join(Plain, Spec))
+
+        With, Its_Texts, Amiss = the_Texts(With)     # The spec less its package of strings.
+        Texted                += len(Its_Texts)
+        Wrong                 += ["the package of strings of the spec '" + Spec + "': " + Each for Each in Amiss]
+
+        if "which are strings of C, each as a string of Ada" in Before:
+            Wrong.append("the spec '" + Spec + "' has a package of strings without the option")
+
+        if Its_Texts and Spec[:-1] + "b" not in Bodies:     # No body compiles it.
+            Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-I" + Root] + Beside + [Spec])
+
+            if Compiled.returncode != 0:
+                Wrong.append("the spec '" + Spec + "', which has a package of strings, does not compile: " + last_of(Compiled.stdout, "error"))
 
         if Spec[:-1] + "b" in Bodies:
             Its     = the_Forms(With)
@@ -246,7 +316,7 @@ def check(the_Case):
                 Wrong.append("the spec '" + Spec + "' declares something otherwise than without the option")
 
         elif With != Before:
-            Wrong.append("the spec '" + Spec + "' has no body, and is not what it is without the option")
+            Wrong.append("the spec '" + Spec + "' has no body, and is not what it is without the option, its package of strings taken away")
 
     for Body in Bodies:
         Compiled = run(["gcc", "-c", "-gnatc", "-gnat2012", "-gnatwa", "-I" + Root] + Beside + [Body])
@@ -262,10 +332,13 @@ def check(the_Case):
     if Thin.stdout.count(No_Form) or Thin.stdout.count(No_Abstract):
         Wrong.append("a form is said to be withheld without the option")
 
+    if Thin.stdout.count(No_Text):
+        Wrong.append("a constant is said to have no string of Ada without the option")
+
     if not Wrong:
         shutil.rmtree(Folder, ignore_errors=True)
 
-    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged
+    return Name, len(Bodies), Forms, "; ".join(Wrong), Withheld, Forged, Texted, Generated.stdout.count(No_Text)
 
 
 os.makedirs(Build, exist_ok=True)
@@ -273,16 +346,22 @@ os.makedirs(Build, exist_ok=True)
 with ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as Pool:
     Results = list(Pool.map(check, the_Cases(Only)))
 
-Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged in Results if Wrong is None]
-Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged in Results if Wrong]
-All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
-All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
-All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
-All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged in Results)
-With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged in Results if Bodies)
+Passed_over  = [Name for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Wrong is None]
+Failures     = [(Name, Wrong) for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Wrong]
+All_Bodies   = sum(Bodies   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
+All_Forms    = sum(Forms    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
+All_Withheld = sum(Withheld for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
+All_Forged   = sum(Forged   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
+All_Texted   = sum(Texted   for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
+All_Untexted = sum(Untexted for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results)
+With_one     = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Bodies)
+With_a_Text  = sum(1 for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results if Texted)
 
 if not Only and All_Bodies == 0:
     Failures.append(("every case", "no case has a body, so nothing is checked"))
+
+if not Only and All_Texted == 0:
+    Failures.append(("every case", "no case has a constant which is given a string of Ada, so none is checked"))
 
 with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name, Wrong in Failures:
@@ -291,14 +370,16 @@ with open(os.path.join(Build, "report.txt"), "w") as Report:
     for Name in Passed_over:
         Report.write(Name + ": passed over, as its run fails without the option too\n")
 
-    for Name, Bodies, Forms, Wrong, Withheld, Forged in Results:
-        if Bodies or Withheld:
+    for Name, Bodies, Forms, Wrong, Withheld, Forged, Texted, Untexted in Results:
+        if Bodies or Withheld or Texted or Untexted:
             Report.write(Name + ": %d bodies, %d forms which take or return a 'String'" % (Bodies, Forms)
                               + (", %d of them of constructors" % Forged if Forged else "")
-                              + (", %d withheld as an earlier function has the form, or as the class is abstract" % Withheld if Withheld else "") + "\n")
+                              + (", %d withheld as an earlier function has the form, or as the class is abstract" % Withheld if Withheld else "")
+                              + (", %d constants which are given a string of Ada" % Texted if Texted else "")
+                              + (", %d which are given none, as no such string holds their characters" % Untexted if Untexted else "") + "\n")
 
-print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Cases which fail: %d."
-      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, len(Failures)))
+print("Cases generated with '-thicken': %d (%d passed over).   Bodies: %d, of %d cases.   Forms which take or return a 'String': %d, %d of them of constructors (%d withheld, as an earlier function has the form or the class is abstract).   Constants which are given a string of Ada: %d, of %d cases (%d given none, as no such string holds their characters).   Cases which fail: %d."
+      % (len(Results) - len(Passed_over), len(Passed_over), All_Bodies, With_one, All_Forms, All_Forged, All_Withheld, All_Texted, With_a_Text, All_Untexted, len(Failures)))
 
 for Name, Wrong in Failures[:20]:
     print("   " + Name + ": " + Wrong)
