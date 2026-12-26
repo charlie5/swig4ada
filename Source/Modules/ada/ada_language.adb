@@ -12379,7 +12379,13 @@ is
    --      and is asked of by its node);
    --    - and the tool does not know it otherwise: a typedef of a smart pointer or of a 'std::array' which the
    --      interface does not show is such a typedef to the model, and is a class which C++ constructs, or an array,
-   --      to the tool, which gives its result through a parameter ('returns_by_Parameter').
+   --      to the tool, which gives its result through a parameter ('returns_by_Parameter');
+   --    - nor is it a class which a type names by its keyword and nothing declares ('class Sealed get ();'): the
+   --      keyword says that the compiler has a class, and the model says so only once every declaration is read
+   --      ('prune_unknown_C_Types' marks those of 'declared_by_Keyword'), which is after the functions of the
+   --      wrapper are written. What takes or returns one is left out, as its size is not known. (For the first
+   --      hours of 2026-12-26 a member function which returns one was bound, with a wrapper function which asks:
+   --      a sweep of the headers of '/usr/include' found it, in poppler's 'Function.h'.)
    --
    --  The function of the wrapper which takes or returns such a type asks the compiler which it is (see
    --  'ask_the_Compiler_of_what_may_be_a_Handle').
@@ -12401,6 +12407,7 @@ is
       begin
          return          Found /= null
                 and then Found.may_be_a_Handle
+                and then not Self.declared_by_Keyword.contains (Found.ultimate_base_Type)
                 and then class_Node_of (Plain, in_Scope) = null
                 and then not is_a_cpp_constructed_Type (Self, Plain, in_Scope)
                 and then standard_Array (Self, Plain, in_Scope) = null;
