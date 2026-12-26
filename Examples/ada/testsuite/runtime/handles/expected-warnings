@@ -1,0 +1,1 @@
+example.i:95: Warning 861: Unable to let Ada override the function 'seen' of class 'Watcher', as it returns or takes a type which the interface file alone declares.

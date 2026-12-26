@@ -2546,6 +2546,9 @@ begin
       run ("wide_integers");                -- The integers of 128 bits of GCC and Clang ('__int128'), each a number of its own, taken and returned by value.
       run ("wide_integers_c",               -- The same in C.
            use_CPP => False);
+      run ("handles");                      -- Types which the interface file alone declares, taken and returned by value: the handle itself, or the address of an object, as the compiler has the type.
+      run ("handles_c",                     -- The same in C.
+           use_CPP => False);
       run ("constraints",                   -- The constraints of the members of instances: those which do not hold are none of them.
            Options     => "-std=c++20",
            Cxx_Options => "-std=c++20");
