@@ -3138,13 +3138,18 @@ begin
       run_Step ("that the body of each package with a form which takes a 'String' compiles", "./check_thickened");
 
       --  With '-doxygen' each declaration is given the comment which its header has for it, where that is one which
-      --  Doxygen reads. The cases are generated without the option, and a comment which ends a line of a spec that
-      --  goes on, or which stands where none may, is found only by compiling the spec. './check_commented' generates
-      --  each case with the option and without, and holds the one against the other: the wrapper must be the same,
-      --  and each spec the same but for its comments, as the option adds those and changes nothing else; each spec
-      --  which it changes must compile. A sample of its own ('commented/example.i') holds what is written, and ahead
-      --  of which declaration. (When it was first run, 2026-12-26, it found one: the core refused a header of Assimp
-      --  for a comment which stands where its grammar takes none, ahead of the brace which closes an enumeration.)
+      --  Doxygen reads, and with '-comments' a plain one too, which stands against it. The cases are generated with
+      --  neither, and a comment which ends a line of a spec that goes on, or which stands where none may, is found
+      --  only by compiling the spec. './check_commented' generates each case with each option and without, and holds
+      --  each against the latter: the wrapper must be the same, and each spec the same but for its comments, as an
+      --  option adds those and changes nothing else; each spec which it changes must compile; and what '-doxygen'
+      --  writes, '-comments' must write too. A sample of its own ('commented/example.i') holds what is written with
+      --  each, and ahead of which declaration. (When it was first run, 2026-12-26, it found one: the core refused a
+      --  header of Assimp for a comment which stands where its grammar takes none, ahead of the brace which closes an
+      --  enumeration. With '-comments' it found two in Exiv2: the mark of a group of members, written as a plain
+      --  comment, was taken for the comment of the member above it, and a form which a default argument makes of a
+      --  function lost the comment ahead of it for the one after it; and in jsoncpp a fault of the core's
+      --  '#pragma pack', which freed a packing that it still held, and which the option only showed.)
       --
       run_Step ("that a comment of a header adds nothing to a spec but its lines", "./check_commented");
 

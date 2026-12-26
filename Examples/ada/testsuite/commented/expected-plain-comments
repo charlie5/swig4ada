@@ -1,0 +1,285 @@
+#
+#  What './check_commented' requires of the specs of 'example.i', generated with '-comments -thicken'.
+#
+#  It is read as 'expected-comments' is: each group of lines names a spec, and then lines which that spec must have
+#  one after another, each less the blanks around it, with no line of nothing counted, of which the last line of the
+#  group need be no more than the beginning. The group 'absent' has text which no spec may have.
+#
+#  The comments are those of 'plain.h', and the plain ones of 'example.h': a remark is of a declaration, by the place
+#  where it stands, and a heading is of none. What '-doxygen' writes is written with '-comments' too, which the check
+#  holds for each case.
+#
+
+#  A comment which stands against no declaration: one with a blank line on both sides, one after a closing brace
+#  which begins its line or which ends a body of several lines, and one beside a comment which Doxygen reads.
+#
+absent
+   A plain heading
+
+#  A notice of copyright or of a licence which leads its file, in either form, against its first declaration or
+#  parted from it.
+#
+absent
+   Copyright
+   A notice
+
+#  A comment which Doxygen reads, where the grammar takes none ('odd.h').
+#
+absent
+   A remark
+   One which is hidden
+
+#  Ahead of a declaration: lines of two slashes with a line of nothing among them, a block with an edge of two
+#  asterisks, and one in a box of rules.
+#
+commented.ads
+   --  A plain remark, of the speed:
+   --  in knots.
+   --
+   --  It is never below nothing.
+   --
+   speed : aliased interfaces.c.int;
+
+commented.ads
+   --  A plain remark, of the distance,
+   --  with an edge of two asterisks.
+   --
+   distance : aliased interfaces.c.int;
+
+commented.ads
+   --  A plain remark, of the depth, in a box.
+   --
+   depth : aliased interfaces.c.int;
+
+commented.ads
+   --  A plain remark, of the least number.
+   --
+   MIN_PETS : constant  := 1;
+
+#  After a declaration, on its line: a block and two slashes.
+#
+commented.ads
+   --  A plain remark, of the first code.
+   --
+   FIRST_CODE : constant  := 1;
+
+commented.ads
+   --  A plain remark, of the next code.
+   --
+   NEXT_CODE : constant  := 2;
+
+#  Below a declaration, with a blank line after it.
+#
+commented.ads
+   --  A plain remark, of the last code, below it.
+   --
+   LAST_CODE : constant  := 3;
+
+commented-binding.ads
+   --    A plain remark, of measuring: below it,
+   --  as zlib has each.
+   --
+   function  measure (what : in interfaces.c.int) return interfaces.c.int;
+
+#  After a declaration and below it: the two are one comment.
+#
+commented-binding.ads
+   --  A plain remark, of weighing,
+   --  which goes on below it.
+   --
+   function  weigh (what : in interfaces.c.int) return interfaces.c.int;
+
+#  Between two declarations, with no blank line on either side: of the one below.
+#
+commented.ads
+   above_it : aliased interfaces.c.int;
+   --  A plain remark, of the one below it.
+   --
+   below_it : aliased interfaces.c.int;
+
+#  Ahead of a declaration and after it: both, the second on a line of its own.
+#
+commented.ads
+   --  A plain remark, ahead of the limit,
+   --  and after it.
+   --
+   limit : aliased interfaces.c.int;
+
+commented-crate.ads
+   --  A plain remark, of opening it.
+   --  A plain remark after it too.
+   --
+   procedure open (Self : in commented.Crate.Item);
+
+#  The literals of an enumeration: after one, and ahead of one.
+#
+commented.ads
+   --  A plain remark, of the colours.
+   --
+   type Colour is (--  A plain remark: as blood.
+   Red,
+   --  A plain remark: as grass.
+   Green,
+   --  A plain remark: as the sky.
+   Blue);
+
+commented.ads
+   Dog,
+   --  A plain remark, of the fish.
+   Fish);
+
+#  The members of a class.
+#
+commented-carton.ads
+   --  A plain remark, of the carton.
+   --
+   type Item is
+   record
+   --  A plain remark: how wide.
+   width : aliased interfaces.c.int;
+   --  A plain remark: how tall.
+   height : aliased interfaces.c.int;
+   end record;
+
+commented-crate.ads
+   --  A plain remark, of the lid.
+   lid : aliased interfaces.c.int;
+
+commented-pet.ads
+   --  A plain remark, of the weight.
+   weight : aliased interfaces.c.c_float;
+
+#  A comment which Doxygen reads is the comment of its declaration alone, where a plain one stands beside it.
+#
+commented-binding.ads
+   --  Read by Doxygen, of the sum.
+   --
+   function  sum_of (a : in interfaces.c.int;
+
+#  A plain comment ahead of a function whose parameters have comments which Doxygen reads has them after it.
+#
+commented-binding.ads
+   --  A plain remark, of the difference.
+   --  @param a what is taken from
+   --  @param b what is taken
+   --
+   function  sub (a : in interfaces.c.int;
+
+#  One which names a copyright and leads nothing is kept, and the form of '-thicken' has it too.
+#
+commented-binding.ads
+   --  A plain remark, of what gives the notice of copyright of the sample.
+   --
+   function  notice  return interfaces.c.strings.chars_ptr;
+   --  A plain remark, of what gives the notice of copyright of the sample.
+   --
+   function  notice  return standard.String;
+
+#  After the body of a function which is of one line, and after none of several lines.
+#
+commented-binding.ads
+   --  A plain remark, of one.
+   --
+   function  one  return interfaces.c.int;
+   function  two  return interfaces.c.int;
+
+#  Within a namespace.
+#
+commented.ads
+   --  A plain remark, of the tools.
+   --
+   tools : aliased interfaces.c.int;
+
+#  What follows a notice which leads its file, and what stands after a notice against the first declaration.
+#
+commented.ads
+   --  What follows the notice.
+   --
+   after_the_notice : aliased interfaces.c.int;
+   licensed : aliased interfaces.c.int;
+   --  Says which licence the sample has: a comment which names one, and leads nothing.
+   --
+   which_licence : aliased interfaces.c.int;
+
+#  A comment which Doxygen reads and a plain one after its declaration: each is made lines by itself, so the first
+#  keeps the blanks which its own lines do not share, whatever the second has.
+#
+commented.ads
+   --  Read by Doxygen, of the height: indented more than what is below it.
+   --    Its second line.
+   --  A plain remark below the height.
+   --
+   height_of_it : aliased interfaces.c.int;
+
+#  The marks of a group of members ('//@{', '//@}') are of no declaration, and part what stands on their two sides:
+#  the one below a declaration is no comment after it. Each form which a default argument makes of a function has
+#  both comments of the function.
+#
+commented-crate.ads
+   procedure open (Self : in commented.Crate.Item);
+   --  @brief Read by Doxygen, of closing it: indented, where nothing after it is.
+   --         And its second line.
+   --
+   procedure close (Self : in commented.Crate.Item);
+   --  Read by Doxygen, of filling it.
+   --  A plain remark after the filling.
+   --
+   function  fill (Self : in commented.Crate.Item;
+   amount : in interfaces.c.int) return interfaces.c.int;
+   --  Read by Doxygen, of filling it.
+   --  A plain remark after the filling.
+   --
+   function  fill (Self : in commented.Crate.Item) return interfaces.c.int;
+
+#  A comment of a file of the tool's library is of no declaration ('cdata.i', which 'example.i' includes: one of its
+#  comments stands against the function which it declares).
+#
+absent
+   Memory move function
+
+commented-binding.ads
+   procedure memmove
+
+#  The parameters of a function: a comment after one is its own, and so is one after the semicolon which begins on
+#  the line of the last parameter, where the first is on a line ahead of it; each is written with the comment of
+#  the function, as '-doxygen' writes those which Doxygen reads. On one line the comment is the function's, and a
+#  parameter with no name has none.
+#
+commented-binding.ads
+   --  A plain remark, of scaling.
+   --  @param number A plain remark, of what is scaled.
+   --  @param by A plain remark, of by how much.
+   --
+   function  scale_it (number : in interfaces.c.int;
+
+commented-binding.ads
+   --  @param by A plain remark, of the shift.
+   --
+   function  shift_it (number : in interfaces.c.int;
+
+commented-binding.ads
+   --  A plain remark, of the function on one line.
+   --
+   function  on_one_line (a : in interfaces.c.int;
+
+commented-binding.ads
+   b : in interfaces.c.int) return interfaces.c.int;
+   function  unnamed
+
+#  A comment which Doxygen reads and which waits for its declaration keeps its side: the plain one against that
+#  declaration gives way to it, a token between the two or none, so that what '-doxygen' writes is written. The
+#  declaration after it has its own. And a plain comment ahead of a parameter or an argument of a template is of no
+#  declaration: each is a heading, which is absent, and the header is read as it is without them.
+#
+commented-binding.ads
+   --  Read by Doxygen, of the first thing of the pen: it waits for it past the brace.
+   --
+   function  latch_of_it
+
+commented-binding.ads
+   --  A plain remark, of the next thing of the pen.
+   --
+   function  bolt_of_it
+
+commented.ads
+   subtype bounded_t is

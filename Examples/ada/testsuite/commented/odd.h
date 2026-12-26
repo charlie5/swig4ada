@@ -36,6 +36,25 @@ int after_all () /**< A remark after a declarator. */;
 
 template <class T /**< A remark of a parameter of a template. */> class Box { public: T held; };
 
+struct Stamp { typedef int Value; };
+
+template <typename Kind,
+          /** A remark ahead of a parameter of a template, whose default is a type of a class. */
+          typename Held = typename Kind::Value,
+          /** A remark ahead of a parameter of a template which is a number. */
+          int count = 2>
+struct Stamped { Held held [count]; };
+
+template <typename T, T low, T high> struct Ranged { T held; };
+
+typedef unsigned range_t;
+
+typedef Ranged<range_t,
+               /** A remark ahead of an argument of a template which is a value. */
+               range_t (0),
+               /** A remark ahead of another. */
+               range_t (9)> ranged_t;
+
 class Marked
 {
 public:          ///< A remark after an access specifier.

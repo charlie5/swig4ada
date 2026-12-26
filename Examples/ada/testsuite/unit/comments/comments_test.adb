@@ -152,7 +152,39 @@ is
 
          (+"@param a the first|@param b the second",
           +"@param a the first|@param b the second",
-          +"the comments of parameters, as the tool gathers them")
+          +"the comments of parameters, as the tool gathers them"),
+
+         --  A plain comment ('-comments'): what stands between '/*' and '*/', or after the slashes of each line.
+         --
+         (+"|** CAPI3REF: Closing A Database|**|** The connection is closed.|",
+          +"CAPI3REF: Closing A Database||The connection is closed.",
+          +"a plain block whose edge is two asterisks, from the first column"),
+
+         (+"---------------------| * Initialise the thing.| *--------------------",
+          +"Initialise the thing.",
+          +"the rules which box a comment in are left out"),
+
+         (+"***********| * Text in a box of asterisks.| ***********",
+          +"Text in a box of asterisks.",
+          +"a box of asterisks"),
+
+         (+" ======| A heading within.| ======| The text.",
+          +"A heading within.|======|The text.",
+          +"a rule which begins the text is left out, and one within it stays"),
+
+         (+" Section| -------| Text of it.",
+          +"Section|-------|Text of it.",
+          +"a rule which underlines stays"),
+
+         (+" --| two hyphens are no rule",
+          +"--|two hyphens are no rule",
+          +"a rule is of three or more"),
+
+         (+" -=-=-=-| Text.",
+          +"-=-=-=-|Text.",
+          +"a line of two characters in turn is no rule"),
+
+         (+" ----",            +"",   +"a rule alone")
         ];
 
 

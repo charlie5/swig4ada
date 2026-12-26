@@ -4,11 +4,12 @@
 #  Each group of lines names a spec, and then lines which that spec must have one after another, each less the blanks
 #  around it, with no line of nothing counted: a comment, and the declaration which it stands ahead of, of which the
 #  last line of the group need be no more than the beginning. The group 'absent' has text which no spec may have:
-#  that of the comments which Doxygen does not read.
+#  that of the comments which Doxygen does not read ('plain.h', which './check_commented' holds with '-comments'
+#  against 'expected-plain-comments').
 #
 
 absent
-   A plain remark
+   A plain
 
 commented.ads
    --  The kind of a pet.
@@ -256,3 +257,65 @@ commented.ads
    --  The gates of the yard.
    --
    gates : aliased
+
+#  A notice of copyright or of a licence which leads its file is the comment of no declaration, whether a blank line
+#  parts it from the first ('notice.h') or none does ('licence.h'); what follows it is a comment as any other, and so
+#  is one which names a licence and leads nothing.
+#
+absent
+   A notice
+   Copyright
+
+commented.ads
+   --  What follows the notice.
+   --
+   after_the_notice : aliased interfaces.c.int;
+   licensed : aliased interfaces.c.int;
+   --  Says which licence the sample has: a comment which names one, and leads nothing.
+   --
+   which_licence : aliased interfaces.c.int;
+
+#  A block whose lines are indented keeps what they do not share, and each form which a default argument makes of a
+#  function has the comment of the function ('plain.h').
+#
+commented-crate.ads
+   procedure open (Self : in commented.Crate.Item);
+   --  @brief Read by Doxygen, of closing it: indented, where nothing after it is.
+   --         And its second line.
+   --
+   procedure close (Self : in commented.Crate.Item);
+   --  Read by Doxygen, of filling it.
+   --
+   function  fill (Self : in commented.Crate.Item;
+   amount : in interfaces.c.int) return interfaces.c.int;
+   --  Read by Doxygen, of filling it.
+   --
+   function  fill (Self : in commented.Crate.Item) return interfaces.c.int;
+
+commented.ads
+   --  Read by Doxygen, of the height: indented more than what is below it.
+   --    Its second line.
+   --
+   height_of_it : aliased interfaces.c.int;
+
+#  A comment of a file of the tool's library is of no declaration ('cdata.i', which 'example.i' includes: one of its
+#  comments stands against the function which it declares).
+#
+absent
+   Memory move function
+
+commented-binding.ads
+   procedure memmove
+
+#  A comment which waits for its declaration past the opening brace of a namespace is of the first thing within it,
+#  as upstream has it. And one ahead of a parameter or an argument of a template, for which the grammar has no rule,
+#  is passed over ('odd.h': each is a remark, which is absent).
+#
+commented-binding.ads
+   --  Read by Doxygen, of the first thing of the pen: it waits for it past the brace.
+   --
+   function  latch_of_it
+
+commented-binding.ads
+   function  latch_of_it  return interfaces.c.int;
+   function  bolt_of_it
