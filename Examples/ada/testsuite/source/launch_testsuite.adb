@@ -1432,6 +1432,36 @@ is
 
 
 
+   procedure check_that_a_held_pure_Function_is_asked_for
+   --
+   --  A pure virtual function which Ada cannot define (one which is called through its wrapper, one to which no
+   --  object of the caller can be given, an overload which Ada cannot tell from another, a private one, one which the
+   --  interface file ignores, one which cannot be bound) has its place among those of its class held, by a place
+   --  holder which is abstract. The case 'pure_places' shows that a type of Ada which is derived from a class that
+   --  defines such a function is taken, and that C++ then calls its own definition. This shows that one which is
+   --  derived from the class where the function is pure is not: each spec of 'runtime/pure_places/refused' declares
+   --  such a type, with every function which the package of its class shows defined, and the compiler must refuse
+   --  it, as its place holder is not overridden. (Until 2026-12-27 it took most of them, and C++'s call of the
+   --  function ended the program: "pure virtual method called".)
+   --
+   is
+      Source : constant String := "../../runtime/pure_places";
+   begin
+      run_Step ("that a type which leaves a held pure function is refused",
+                  "mkdir -p unit-build/pure_places && cd unit-build/pure_places"
+                & " && rm -f *.ads *.log"
+                & " && ../../../../../ada-build/swig4ada -ada -c++ -outdir . -o ./example_wrap.cxx -I" & Source & " " & Source & "/example.i > generate.log 2>&1"
+                & " && for Each in " & Source & "/refused/*.ads; do"
+                &    " Log=$(basename $Each .ads).log;"
+                &    " if gcc -c -gnatc -gnat2022 -I. -I../../../../.. $Each > $Log 2>&1;"
+                &    " then echo $Each: 'a type which defines nothing of a pure function whose place is held is taken.'; exit 1; fi;"
+                &    " if ! grep -q 'type must be declared abstract or .[Uu]nbound_[Vv]irtual_[0-9]*. overridden' $Log;"
+                &    " then echo $Each 'is refused, and not for its place holder:'; cat $Log; exit 1; fi;"
+                & " done");
+   end check_that_a_held_pure_Function_is_asked_for;
+
+
+
    procedure check_the_Bootstrap
    --
    --  The tool is built with bindings to the swig core which it generated itself. This generates the
@@ -2627,6 +2657,7 @@ begin
       run ("private_overrides",             -- Functions which override and are private, of a wrapper which is compiled with access closed: each is called by its address.
            Cxx_Options => "-faccess-control");
       run ("covariant_places");             -- Functions whose result C++ must adjust to that of the function which they override: each has a place of its own.
+      run ("pure_places");                  -- Pure functions whose place is held: a class which defines one overrides the place holder, and a type of Ada which is derived from it has the definition of C++.
       run ("string_forms",                  -- Subprograms which take and return a string of C, each with a form which takes and returns a 'String', in a package body.
            Options => "-thicken");
       run ("string_forms_thrown",           -- The same with '-cpp-exceptions': an exception of C++ passes through such a form, and its message is read as a 'String'.
@@ -3172,6 +3203,7 @@ begin
       check_the_layout_Assertions;
       check_the_handle_Assertions;
       check_that_Arguments_can_differ;
+      check_that_a_held_pure_Function_is_asked_for;
       check_the_Bootstrap;
 
       --  What the tool writes of a module depends on what it knows of the modules which that one imports: the layout of
