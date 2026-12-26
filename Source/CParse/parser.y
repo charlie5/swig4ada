@@ -879,7 +879,7 @@ void cparse_pack(String *value) {
     } else {
       String *pushed = NewStringf("%d", swig4ada_packing);
       Setitem(swig4ada_pushed_packings, depth - 1, pushed);
-      Delete(pushed);
+      /* The list takes it as it is given ('List_set' of DOH adds no reference of its own), so it is not deleted here. */
     }
   }
 }
