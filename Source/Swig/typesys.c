@@ -389,6 +389,11 @@ void SwigType_scope_alias(String *aliasname, Typetab *ttab) {
  * ----------------------------------------------------------------------------- */
 
 void SwigType_using_scope(Typetab *scope) {
+  /* swig4ada: a namespace which uses itself ('namespace N {}  namespace N { using namespace N; }', which C++ takes)
+     gains nothing by it, as the parser has it for the symbols ('current != symtab'). Upstream ends on the assertion
+     of 'SwigType_inherit_scope'. */
+  if (scope == current_scope)
+    return;
   SwigType_inherit_scope(scope);
   {
     List *ulist;
