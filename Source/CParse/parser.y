@@ -6334,6 +6334,14 @@ fragment_directive: FRAGMENT LPAREN fname COMMA kwargs RPAREN HBLOCK {
    ------------------------------------------------------------ */
 
 include_directive: includetype options string BEGINFILE <loc>{
+		     /* swig4ada: a comment which waits for its declaration here stands ahead of this directive, in the file
+		        which has the directive, and is of no declaration of the file which is read: upstream gives it to the
+		        first of those (as a comment ahead of any other directive is that directive's, and is seen no more).
+		        A tool which drafts an interface file writes such comments ahead of its '%include's. */
+		     if (currentDeclComment) {
+		       Delete(currentDeclComment);
+		       currentDeclComment = NULL;
+		     }
 		     $$.filename = Copy(cparse_file);
 		     $$.line = cparse_line;
 		     scanner_set_location($string,1);

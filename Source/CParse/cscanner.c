@@ -553,7 +553,8 @@ void cparse_end_of_braces(void) {
      - where a blank line follows them instead, and they begin on the line after the token before them, they are of
        what that token ends, with what follows it on its line ('int f (void);' and its comment below it, as zlib has
        each function): never after a line which a closing brace begins;
-     - any other is of nothing (one with a blank line on both sides: a heading, a notice).
+     - any other is of nothing (one with a blank line on both sides: a heading, a notice), and so is one which follows
+       a directive that read a file, on its line.
 
    A line of the preprocessor is a blank line here, as the preprocessor leaves one in its place.
 
@@ -651,7 +652,12 @@ static void swig4ada_plain_end_group(int by_a_blank_line) {
 }
 
 /* A comment which is no plain one of a declaration stands here (one which Doxygen reads, the mark of a group, one of
-   a file of the library): no plain one is of a declaration across it. */
+   a file of the library): no plain one is of a declaration across it. So a row below the last token is dropped here
+   also where a blank line parts it from this comment, though it is that token's where a plain comment or a declaration
+   follows the blank line. That is meant: a header whose next declaration has a comment which Doxygen reads is written
+   for Doxygen, and a plain comment below a declaration of such a header is seldom of it. (Tried on 2026-12-26 over the
+   headers of '/usr/include': what keeping the row wrote was '@endcond', 'clang-format on', notes of what is to be
+   done and headings, in all but a few.) */
 static void swig4ada_plain_parted(void) {
   swig4ada_plain_end_group(0);
   swig4ada_plain.last = 0;
@@ -677,6 +683,7 @@ static void swig4ada_plain_comment(String *comment) {
   String *text = swig4ada_plain_text(comment);
   int follows_a_token = swig4ada_plain.count == 0 && swig4ada_last_token != 0 && swig4ada_last_token != BEGINFILE && swig4ada_last_token != ENDOFFILE;
   int follows_what_is_after = swig4ada_plain.count > 0 && swig4ada_plain.last == 1;
+  int follows_a_file = swig4ada_plain.count == 0 && swig4ada_last_token == ENDOFFILE;
   if (swig4ada_is_a_group_mark(text)) {     /* It parts what is on its two sides, as a comment which Doxygen reads does. */
     Delete(text);
     swig4ada_plain_parted();
@@ -684,6 +691,11 @@ static void swig4ada_plain_comment(String *comment) {
   }
   swig4ada_plain.count++;
   if (swig4ada_lines_passed == 0 && follows_a_token && swig4ada_closing_brace) {     /* It names what is closed. */
+    Delete(text);
+    swig4ada_plain.last = 0;
+    return;
+  }
+  if (swig4ada_lines_passed == 0 && follows_a_file) {     /* It follows a directive which read a file, on its line, and is of that directive ('%import "a.h"  // its types'): it begins no row. */
     Delete(text);
     swig4ada_plain.last = 0;
     return;
