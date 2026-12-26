@@ -24,6 +24,7 @@ with
      c_library.again_first,
      c_library.again_second,
      c_library.again_second_ptr,
+     c_library.fe_holder,
      c_library.plot_t,
      c_library.plot_state,
      c_library.plot_stack,
@@ -3273,10 +3274,27 @@ begin
    end A_Structure_which_is_defined_again;
 
    --  'fe_level' is declared and never defined: 'fe_set', 'fe_get' and 'fe_set_t' take or return one as it is, and
-   --  'fe_at' points to one. Each is left out, with its function of the wrapper. (Until 2026-12-26 the first three
-   --  were bound, and the wrapper file of this case would not have compiled.)
+   --  are left out, each with its function of the wrapper, as are 'fe_put' and 'fe_put_tag', of an enumeration which
+   --  only its typedef declares. (Until 2026-12-26 they were bound, and the wrapper file of this case would not have
+   --  compiled.) A pointer to one is handed on, as one to a structure which is only declared.
    --
-   check (fe_other (2) = 42,     "a function is bound beside those which take or return an enumeration that is declared and never defined");
+   An_Enumeration_which_is_never_defined :
+   declare
+      the_Holder : aliased c_library.fe_holder.Item := (where => fe_where, n => 3);
+   begin
+      check (fe_other (2) = 42,                                    "a function is bound beside those which take or return an enumeration that is declared and never defined");
+      check (fe_at (fe_where) = 7,                                 "a pointer to such an enumeration is returned and taken");
+      check (fe_at (null) = -1,                                    "and may be null");
+      check (fe_at (fe_current) = 7,                               "a variable is one");
+      check (fe_read_by (fe_at'Access, fe_where) = 8,              "a function which takes one is called through a pointer");
+      check (fe_held_in (the_Holder'unchecked_Access) = 10,        "and a member is one");
+   end An_Enumeration_which_is_never_defined;
+
+   --  'ie_level_t' is declared by a typedef of the interface file alone, and the compiler has its definition: it is
+   --  an enumeration, which a function takes and returns as a number. (Until 2026-12-26 it was an address.)
+   --
+   check (ie_lowest = nil,                                         "an enumeration which a typedef of the interface file alone declares is returned");
+   check (ie_number (nil) = 5 and ie_tagged (nil) = 6,             "and taken, by its typedef and by its tag");
 
    finish;
 end Tester;

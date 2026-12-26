@@ -2834,16 +2834,42 @@ static int again_after_those    (void)                    { return 17; }
 
 /* An enumeration which is declared and never defined ('enum fe_level;', which GNU C takes): the compiler has no
    size for it, so a function which takes or returns one as it is, or by a typedef of it, is left out (861) with its
-   function of the wrapper, as is one which points to it, and what stands beside them is bound. (Until 2026-12-26
-   the first three were bound, and the wrapper did not compile: it declared an object of the enumeration. Found by
-   'credentials.h' of Samba, whose 'enum smb_signing_setting;' no header defines.) Each is declared alone here, as
-   nothing can define a function of such a parameter. */
+   function of the wrapper, and what stands beside them is bound. (Until 2026-12-26 the three were bound, and the
+   wrapper did not compile: it declared an object of the enumeration. Found by 'credentials.h' of Samba, whose 'enum
+   smb_signing_setting;' no header defines.) Each is declared alone here, as nothing can define a function of such a
+   parameter.
+
+   A pointer to one needs no size of what it points to, and is bound, as one to a structure which is only declared:
+   as a parameter, a result, a member, a variable, and the parameter of a function which a pointer names. (For some
+   hours of 2026-12-26 each was left out.)
+
+   One which only its typedef declares ('typedef enum fe_only fe_only_t;') is such an enumeration too. (Until
+   2026-12-26 it was a structure which is declared and not defined, and the wrapper of what takes one did not
+   compile.) */
 
 enum fe_level;
 typedef enum fe_level fe_level_t;
 
-int                fe_set       (int* held, enum fe_level l);
-enum fe_level      fe_get       (int* held);
-int                fe_set_t     (fe_level_t l);
-int                fe_at        (enum fe_level* l);
-static int         fe_other     (int x)                          { return x + 40; }
+int                    fe_set       (int* held, enum fe_level l);
+enum fe_level          fe_get       (int* held);
+int                    fe_set_t     (fe_level_t l);
+static int             fe_other     (int x)                              { return x + 40; }
+
+extern int             fe_stored;                                        /* What the pointers of this part point to. */
+extern enum fe_level*  fe_current;
+
+int                    fe_stored  = 7;
+enum fe_level*         fe_current = (enum fe_level*) &fe_stored;
+
+typedef int          (*fe_reader)   (enum fe_level* l);
+struct fe_holder     { enum fe_level* where;   int n; };
+
+static enum fe_level*  fe_where     (void)                               { return (enum fe_level*) &fe_stored; }
+static int             fe_at        (enum fe_level* l)                   { return l == 0 ? -1 : *(int*) l; }
+static int             fe_read_by   (fe_reader r, enum fe_level* l)      { return r (l) + 1; }
+static int             fe_held_in   (struct fe_holder* h)                { return fe_at (h->where) + h->n; }
+
+typedef enum fe_only fe_only_t;
+
+int                    fe_put       (fe_only_t l);
+int                    fe_put_tag   (enum fe_only l);

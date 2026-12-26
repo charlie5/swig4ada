@@ -103,6 +103,22 @@ long long sunk_by (int16_t n = -2, int64_t far = -5000000000LL, intptr_t before 
 %constant void*           LAST_OF_THEM = (void*) -1;
 %constant const char*     LATE_NAME    = a_late_name;
 
+// An enumeration which a typedef of the interface file alone declares, and which the compiler is given whole: it is an
+// enumeration to Ada, of the one literal which Ada gives one that has none, and is taken and returned as the number which
+// it is. (Until 2026-12-26 it was a structure which is declared and not defined, an address, which Ada gave for the number.)
+
+%{
+enum ie_level { IE_LOW, IE_HIGH = 7 };
+%}
+
+%inline %{
+typedef enum ie_level ie_level_t;
+
+static ie_level_t ie_lowest (void)              { return IE_LOW; }
+static int        ie_number (ie_level_t l)      { return (int) l + 5; }
+static int        ie_tagged (enum ie_level l)   { return (int) l + 6; }
+%}
+
 // The text of '%begin' is the first of the wrapper, wherever the interface file has it.
 
 %begin %{
