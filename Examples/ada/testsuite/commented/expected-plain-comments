@@ -23,6 +23,24 @@ absent
    Copyright
    A notice
 
+#  A comment of the interface file which stands ahead of an '%include' is of that directive, and of no declaration
+#  of the file which is read ('included.h', 'included_too.h'): the first declaration of each has none, and a later
+#  one has its own. So is a plain one which follows the directive on its line, and stands on the line ahead of a
+#  constant of the interface file.
+#
+absent
+   A remark of the interface file
+
+commented.ads
+   --  Read by Doxygen, of the second of the included.
+   --
+   second_of_the_included : aliased interfaces.c.int;
+
+commented.ads
+   --  A plain remark, of the fourth of the included.
+   --
+   fourth_of_the_included : aliased interfaces.c.int;
+
 #  A comment which Doxygen reads, where the grammar takes none ('odd.h').
 #
 absent
@@ -88,6 +106,21 @@ commented-binding.ads
    --  which goes on below it.
    --
    function  weigh (what : in interfaces.c.int) return interfaces.c.int;
+
+#  Below a declaration, with a blank line after it, where what follows the blank line is a comment which Doxygen
+#  reads, or the mark of a group: of no declaration, though it is of the one above where a plain comment or a
+#  declaration follows the blank line. A header whose next declaration has a comment for Doxygen is written for
+#  Doxygen, and what its plain comments say below a declaration is seldom of it ('@endcond', 'clang-format on').
+#
+commented-binding.ads
+   function  weigh (what : in interfaces.c.int) return interfaces.c.int;
+   function  gauge (what : in interfaces.c.int) return interfaces.c.int;
+   --  Read by Doxygen, of sounding.
+   --
+   function  sound (what : in interfaces.c.int) return interfaces.c.int;
+   --  Read by Doxygen, of plumbing.
+   --
+   function  plumb (what : in interfaces.c.int) return interfaces.c.int;
 
 #  Between two declarations, with no blank line on either side: of the one below.
 #

@@ -444,7 +444,10 @@ is
                Command : unbounded_String;
                After   : unbounded_String;     -- The step which must be done first, as this one uses what it makes; none, as a rule.
 
-            when a_Note | an_Example | a_Unit =>
+            when an_Example =>
+               Also_with : unbounded_String;     -- An option which its builder is run with too, ahead of the run with none; none, as a rule.
+
+            when a_Note | a_Unit =>
                null;
          end case;
       end record;
@@ -1005,13 +1008,14 @@ is
 
 
 
-   procedure run_Example (the_Example : in String)
+   procedure run_Example (the_Example : in String;   Also_with : in String := "")
    --
-   --  Notes an example of 'Examples/ada', to be run.
+   --  Notes an example of 'Examples/ada', to be run: its builder with no argument, and where an option is named
+   --  with that one first, so that the example is left as its builder leaves it when it is given none.
    --
    is
    begin
-      Pending.append (a_Job'(Kind => an_Example, Name => +the_Example));
+      Pending.append (a_Job'(Kind => an_Example, Name => +the_Example, Also_with => +Also_with));
    end run_Example;
 
 
@@ -1022,11 +1026,15 @@ is
    --
    is
       the_Example : constant String := to_String (the_Job.Name);
+      Also_with   : constant String := to_String (the_Job.Also_with);
       Log         : constant String := "runtime-build/" & the_Example & "-example.log";
    begin
       forget ("generated/" & the_Example & "-example.log");
 
-      if not run ("cd ../" & the_Example & " && ./builder", Log)
+      if not run (  "cd ../" & the_Example
+                  & (if Also_with = "" then "" else " && ./builder " & Also_with)
+                  & " && ./builder",
+                  Log)
       then
          keep (Log, as_Log => "generated/" & the_Example & "-example.log");
          Outcome.has_Failed := True;
@@ -3253,6 +3261,7 @@ begin
       run_Example ("anonymous_bitfield");
       run_Example ("char_constants");
       run_Example ("class");
+      run_Example ("comments", Also_with => "-doxygen");     -- Generated with '-comments', and ahead of that with '-doxygen': its tester is told which.
       run_Example ("enum");
       run_Example ("funcptr");
       run_Example ("import_tree");

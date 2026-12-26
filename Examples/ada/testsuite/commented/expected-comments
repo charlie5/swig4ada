@@ -298,6 +298,19 @@ commented.ads
    --
    height_of_it : aliased interfaces.c.int;
 
+#  A comment of the interface file which stands ahead of an '%include' is of that directive, and of no declaration
+#  of the file which is read ('included.h', 'included_too.h'): the first declaration of each has none, and a later
+#  one has its own. So is a plain one which follows the directive on its line, and stands on the line ahead of a
+#  constant of the interface file.
+#
+absent
+   A remark of the interface file
+
+commented.ads
+   --  Read by Doxygen, of the second of the included.
+   --
+   second_of_the_included : aliased interfaces.c.int;
+
 #  A comment of a file of the tool's library is of no declaration ('cdata.i', which 'example.i' includes: one of its
 #  comments stands against the function which it declares).
 #

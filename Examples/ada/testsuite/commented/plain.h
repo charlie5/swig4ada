@@ -58,6 +58,18 @@ int measure (int what);
 int weigh (int what);     /* A plain remark, of weighing, */
 /* which goes on below it. */
 
+int gauge (int what);
+/* A plain heading below the gauging: after its blank line stands a comment which Doxygen reads, so it is of none. */
+
+/** Read by Doxygen, of sounding. */
+int sound (int what);
+// A plain heading below the sounding, which the mark of a group follows after its blank line: of none either.
+
+//@{
+/** Read by Doxygen, of plumbing. */
+int plumb (int what);
+//@}
+
 extern int above_it;
 /* A plain remark, of the one below it. */
 extern int below_it;
