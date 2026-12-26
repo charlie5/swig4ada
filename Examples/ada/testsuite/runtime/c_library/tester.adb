@@ -681,6 +681,41 @@ begin
                                                                    "a parameter of the name of the module, ahead of one of a typedef of the module");
    end names_which_would_hide_a_Package;
 
+   a_Name_which_hides_a_Type_of_Standard :
+   declare
+      use type interfaces.C.int,
+               interfaces.C.size_t,
+               interfaces.C.char;
+
+      --  'Character' is '#define Character "c"', ahead of two strings which each have a character that Ada writes by
+      --  its position. (Until 2026-12-27 the value of each named the type alone, which the constant hides: no spec of
+      --  the binding compiled.)
+      --
+      the_Tabbed : constant String := interfaces.C.Strings.Value (TABBED);
+      the_High   : constant String := interfaces.C.Strings.Value (HIGH_BYTE);
+   begin
+      check (String'(interfaces.C.Strings.Value (c_library.Character)) = "c",
+                                                                   "a constant which has the name of a type of 'Standard' keeps it");
+      check (         the_Tabbed = "a" & ascii.HT & "b"
+             and then (for all i in the_Tabbed'Range => Standard.Character'Pos (the_Tabbed (i)) = Integer (tabbed_at (interfaces.C.int (i - the_Tabbed'First)))),
+                                                                   "and a string after it which has a control character is the string of C");
+      check (         the_High'Length = 4
+             and then (for all i in the_High'Range => Standard.Character'Pos (the_High (i)) = Integer (high_byte_at (interfaces.C.int (i - the_High'First)))),
+                                                                   "and so is one with a byte above 127");
+
+      --  'nul_parts' is 'static const char nul_parts [] = "ab\0cd";', and 'nul_filled' the same in an array of five.
+      --  (Until 2026-12-27 each was as long as its string up to the nul.)
+      --
+      check (         nul_parts'Length = interfaces.C.size_t (nul_parts_size)
+             and then nul_parts'Length = 6
+             and then (for all i in nul_parts'Range => interfaces.C.char'Pos (nul_parts (i)) = Integer (nul_part_at (interfaces.C.int (i - nul_parts'First)))),
+                                                                   "an array whose string has a nul within it has what follows the nul too, in C");
+      check (         nul_filled'Length = interfaces.C.size_t (nul_filled_size)
+             and then nul_filled'Length = 5
+             and then (for all i in nul_filled'Range => interfaces.C.char'Pos (nul_filled (i)) = Integer (nul_filled_at (interfaces.C.int (i - nul_filled'First)))),
+                                                                   "and one which its string fills has no nul after it");
+   end a_Name_which_hides_a_Type_of_Standard;
+
    --  'STATE_AT_START' is '#define STATE_AT_START STOPPED'. (Until 2026-12-05 the core dropped a macro which names a
    --  literal, with no warning.)
    --

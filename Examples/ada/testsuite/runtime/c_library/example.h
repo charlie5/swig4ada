@@ -250,6 +250,33 @@ static void          keeper_fill    (struct keeper* k, struct Node* n)   { k->in
 static off_t         keeper_take    (int c_library, struct keeper* k, off_t place)   { return c_library + k->c_library + place; }
 
 
+/* A constant which has the name of a type of 'Standard' hides that type from what follows it, in every spec of the
+   binding, as one of the name of a package hides the package. The value of a string constant which has a control
+   character, or a byte above 127, names the type of that character, by whose position Ada writes it: from 'Standard'.
+   (Until 2026-12-27 it named the type alone, and the spec did not compile: "prefix of 'Val' attribute must be a
+   type".) */
+
+#define Character   "c"
+#define TABBED      "a\tb"
+#define HIGH_BYTE   "caf\xe9"
+
+static int   tabbed_at    (int i)   { return (unsigned char) TABBED    [i]; }
+static int   high_byte_at (int i)   { return (unsigned char) HIGH_BYTE [i]; }
+
+
+/* A string with a nul within it is all of its characters to an array which it is the value of, in C as in C++ (the
+   case 'typed_constants'), and in C it may fill its array, which then has no nul after it. (Until 2026-12-27 the
+   array was as long as the string up to its first nul.) */
+
+static const char   nul_parts  []    = "ab\0cd";
+static const char   nul_filled [5]   = "ab\0cd";
+
+static int   nul_parts_size  (void)    { return (int) sizeof (nul_parts); }
+static int   nul_filled_size (void)    { return (int) sizeof (nul_filled); }
+static int   nul_part_at     (int i)   { return (unsigned char) nul_parts  [i]; }
+static int   nul_filled_at   (int i)   { return (unsigned char) nul_filled [i]; }
+
+
 /* A '#define' which names a literal of an enumeration is a constant of that enumeration, in C as in C++; one which
    names a function is none. */
 

@@ -16,6 +16,7 @@ with
      typed_constants.Kept_mark,
      typed_constants.mark_ref,
      typed_constants.label_t,
+     typed_constants.Parted,
 
      interfaces,
 
@@ -510,6 +511,84 @@ begin
              and then an_array_32'Length = 3
              and then an_array_32 (1) = char32_t'Val (16#1F600#),                    "one of UTF-16, with a surrogate pair, and one of UTF-32");
    end characters_and_strings_which_were_left_out;
+
+
+   strings_with_a_nul_within :
+   declare
+      use type interfaces.C.long;
+
+      --  Each array has as many elements as the compiler counts, and each element is the compiler's.
+      --
+      function agrees (the_Array : in char_array;   Which : in int) return Boolean
+      is (         the_Array'Length = size_t (parts_length (Which))
+          and then (for all i in the_Array'Range => long (char'Pos (the_Array (i))) = part_of (Which, int (i - the_Array'First))));
+
+      function agrees (the_Array : in wchar_array;   Which : in int) return Boolean
+      is (         the_Array'Length = size_t (parts_length (Which))
+          and then (for all i in the_Array'Range => long (wchar_t'Pos (the_Array (i))) = part_of (Which, int (i - the_Array'First))));
+
+      function agrees (the_Array : in char16_array;   Which : in int) return Boolean
+      is (         the_Array'Length = size_t (parts_length (Which))
+          and then (for all i in the_Array'Range => long (char16_t'Pos (the_Array (i))) = part_of (Which, int (i - the_Array'First))));
+
+      function agrees (the_Array : in char32_array;   Which : in int) return Boolean
+      is (         the_Array'Length = size_t (parts_length (Which))
+          and then (for all i in the_Array'Range => long (char32_t'Pos (the_Array (i))) = part_of (Which, int (i - the_Array'First))));
+   begin
+      --  (Until 2026-12-27 each array was as long as its string up to the first nul: 'two_parts' was of three
+      --  elements where C has six, and 'starts_at_nul' of one where C has four.)
+      --
+      check (         two_parts'Length = 6
+             and then two_parts (3) = char'Val (Character'Pos ('c'))
+             and then two_parts (5) = nul
+             and then agrees (two_parts, 0),                                         "an array whose string has a nul within it has what follows the nul too");
+      check (         parts_in_room'Length = 8
+             and then parts_in_room (4) = char'Val (Character'Pos ('d'))
+             and then agrees (parts_in_room, 1),                                     "and so has one which is longer than its string");
+      check (         ends_twice'Length = 4
+             and then agrees (ends_twice, 2),                                        "a string which ends in a nul has that nul and its own");
+      check (         starts_at_nul'Length = 4
+             and then starts_at_nul (1) = char'Val (Character'Pos ('a'))
+             and then agrees (starts_at_nul, 3),                                     "one which begins with a nul has what follows it");
+      check (         nul_alone'Length = 2
+             and then agrees (nul_alone, 4),                                         "and one which is a nul alone is two of them");
+      check (         joined_parts'Length = 9
+             and then joined_parts (7) = char'Val (Character'Pos ('f'))
+             and then agrees (joined_parts, 5),                                      "literals which are joined are one string, with each nul among them");
+      check (         octal_parts'Length = 6
+             and then octal_parts (4) = char'Val (Character'Pos ('1'))
+             and then agrees (octal_parts, 6),                                       "a nul which is written by three digits, and a digit after one");
+      check (         high_parts'Length = 4
+             and then high_parts (2) = char'Val (255)
+             and then agrees (high_parts, 7),                                        "bytes above 127 on either side of a nul");
+      check (         wide_parts'Length = 6
+             and then wide_parts (4) = wchar_t'Val (Character'Pos ('d'))
+             and then agrees (wide_parts, 8),                                        "a wide string with a nul within it");
+      check (         wide_in_room'Length = 8
+             and then wide_in_room (2) = wchar_t'Val (Character'Pos ('b'))
+             and then agrees (wide_in_room, 9),                                      "and one in an array which is longer");
+      check (         parts_16'Length = 5
+             and then parts_16 (2) = char16_t'Val (16#D83D#)
+             and then agrees (parts_16, 10),                                         "one of UTF-16, with a surrogate pair after the nul");
+      check (         parts_32'Length = 4
+             and then agrees (parts_32, 11),                                         "and one of UTF-32");
+      check (         fixed_parts'Length = 4
+             and then agrees (fixed_parts, 12),                                      "an array which 'constexpr' declares");
+      check (         Parted.held'Length = 5
+             and then Parted.held (3) = char'Val (Character'Pos ('z'))
+             and then agrees (Parted.held, 13),                                      "and a static member of a class");
+
+      check (         String'(interfaces.C.Strings.Value (pointed_parts)) = "ab"
+             and then length_of_text (pointed_parts) = 2
+             and then String'(interfaces.C.Strings.Value (PARTS_TEXT)) = "ab"
+             and then length_of_text (PARTS_TEXT) = 2,                               "a pointer to such a string ends at the nul, as a string of C does");
+      check (         wide_length (PARTS_WIDE_TEXT) = 2
+             and then wide_at (PARTS_WIDE_TEXT, 3) = Character'Pos ('c')
+             and then wide_at (PARTS_WIDE_TEXT, 5) = 0,                              "the pointer to a wide one points to the whole of what the header has");
+      check (         wide_length (OWN_PARTS_WIDE_TEXT) = 1
+             and then wide_at (OWN_PARTS_WIDE_TEXT, 2) = Character'Pos ('q')
+             and then wide_at (OWN_PARTS_WIDE_TEXT, 3) = 0,                          "and to the whole of the literal which the wrapper writes for one of the interface file alone");
+   end strings_with_a_nul_within;
 
 
    arrays_which_constexpr_declares :

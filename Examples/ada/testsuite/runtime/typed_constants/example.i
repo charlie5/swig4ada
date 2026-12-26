@@ -37,6 +37,11 @@
 
 #define BEYOND_A_LONG_DOUBLE 1e10000L
 
+// A wide string of the interface file alone, with a nul within it: the wrapper writes its literal, from the text
+// which the core holds, and that is of every character too. (Until 2026-12-27 it ended at the nul.)
+
+#define OWN_PARTS_WIDE_TEXT L"p\0q"
+
 %template (Pool8) Pool<8>;     // Whose literals depend on its parameter.
 
 // The size of a pointer to a class, whose type of Ada is declared in a package which that of the module cannot name:

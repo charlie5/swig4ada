@@ -574,6 +574,79 @@ const char16_t   an_array_16    []    = u"s\U0001F600";     /* Whose last charac
 const char32_t   an_array_32    []    = U"t\U0001F600";
 
 
+/* A string with a nul within it is all of its characters to an array which it is the value of, as 'sizeof' counts
+   them: what follows that nul too, and the nul which ends the string. (Until 2026-12-27 the array was as long as the
+   string up to its first nul, with nothing said: the module read the text of the literal as a string of C, and the
+   core's own copy of that text held what the heap had in the place of what follows the nul.) A pointer to such a
+   string is as it was: a string of C ends at its nul. */
+
+const char          two_parts     []    = "ab\0cd";
+const char          parts_in_room [8]   = "ab\0cd";
+const char          ends_twice    []    = "ab\0";
+const char          starts_at_nul []    = "\0ab";
+const char          nul_alone     []    = "\0";
+const char          joined_parts  []    = "ab\0" "cd" "\x00" "ef";     /* Three literals, which are one string. */
+const char          octal_parts   []    = "a\000b\0001";               /* An escape of three digits, and a '1' after the second. */
+const char          high_parts    []    = "\xe9\0\xff";
+const wchar_t       wide_parts    []    = L"ab\0cd";
+const wchar_t       wide_in_room  [8]   = L"a\0b";
+const char16_t      parts_16      []    = u"a\0\U0001F600";            /* A surrogate pair after the nul. */
+const char32_t      parts_32      []    = U"a\0b";
+constexpr char      fixed_parts   []    = "x\0y";
+const char* const   pointed_parts       = "ab\0cd";
+
+#define PARTS_TEXT        "ab\0cd"
+#define PARTS_WIDE_TEXT   L"ab\0cd"
+
+struct Parted   { static constexpr char held [] = "xy\0z"; };
+
+#define PARTS_LENGTH(the_Array)   ((int) (sizeof (the_Array) / sizeof (the_Array [0])))
+
+inline int   parts_length (int which)     /* The number of the elements of each, as the compiler has it. */
+{
+  switch (which)
+  {
+    case  0:   return PARTS_LENGTH (two_parts);
+    case  1:   return PARTS_LENGTH (parts_in_room);
+    case  2:   return PARTS_LENGTH (ends_twice);
+    case  3:   return PARTS_LENGTH (starts_at_nul);
+    case  4:   return PARTS_LENGTH (nul_alone);
+    case  5:   return PARTS_LENGTH (joined_parts);
+    case  6:   return PARTS_LENGTH (octal_parts);
+    case  7:   return PARTS_LENGTH (high_parts);
+    case  8:   return PARTS_LENGTH (wide_parts);
+    case  9:   return PARTS_LENGTH (wide_in_room);
+    case 10:   return PARTS_LENGTH (parts_16);
+    case 11:   return PARTS_LENGTH (parts_32);
+    case 12:   return PARTS_LENGTH (fixed_parts);
+    case 13:   return PARTS_LENGTH (Parted::held);
+    default:   return -1;
+  }
+}
+
+inline long   part_of (int which, int i)     /* And each element, by its number. */
+{
+  switch (which)
+  {
+    case  0:   return (unsigned char) two_parts     [i];
+    case  1:   return (unsigned char) parts_in_room [i];
+    case  2:   return (unsigned char) ends_twice    [i];
+    case  3:   return (unsigned char) starts_at_nul [i];
+    case  4:   return (unsigned char) nul_alone     [i];
+    case  5:   return (unsigned char) joined_parts  [i];
+    case  6:   return (unsigned char) octal_parts   [i];
+    case  7:   return (unsigned char) high_parts    [i];
+    case  8:   return (long)          wide_parts    [i];
+    case  9:   return (long)          wide_in_room  [i];
+    case 10:   return (long)          parts_16      [i];
+    case 11:   return (long)          parts_32      [i];
+    case 12:   return (unsigned char) fixed_parts   [i];
+    case 13:   return (unsigned char) Parted::held  [i];
+    default:   return -1;
+  }
+}
+
+
 /* An array which 'constexpr' declares is constant, though its type has no qualifier, and is given its value as one
    which 'const' declares is. (Until 2026-12-18 it was left out, with a warning.) */
 
