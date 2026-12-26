@@ -59,6 +59,8 @@ static int rename_active = 0;
 /* Doxygen comments scanning */
 int scan_doxygen_comments = 0;
 
+static int swig4ada_closing_brace;     /* swig4ada: defined below, with the plain comments ('cparse_plain_comments'). */
+
 static int isStructuralDoxygen(String *s) {
   static const char *const structuralTags[] = {
     "addtogroup", "callgraph", "callergraph",   "category", "def",     "defgroup", "dir",      "example", "file",        "headerfile",      "internal",
@@ -170,6 +172,8 @@ int skip_balanced(int startchar, int endchar) {
   if (endchar == '}') {
     num_brace--;
     cparse_inline(2);     /* swig4ada: the body of a function, or the value of a variable. */
+    if (Scanner_line(scan) != start_line)
+      swig4ada_closing_brace = 1;     /* swig4ada: a comment after it on its line names what is closed (see 'cparse_plain_comments'). */
   } else if (endchar == ')') {
     num_paren--;     /* swig4ada */
   }
@@ -243,6 +247,8 @@ void skip_decl(void) {
       if (Scanner_skip_balanced(scan, '{', '}') < 0) {
         Swig_error(cparse_file, start_line, "Missing closing brace ('}'). Reached end of input.\n");
       }
+      if (Scanner_line(scan) != start_line)
+        swig4ada_closing_brace = 1;     /* swig4ada: as in 'skip_balanced'. */
       break;
     }
     if (tok == SWIG_TOKEN_SEMI) {
@@ -535,6 +541,167 @@ void cparse_end_of_braces(void) {
   scanner_next_token(Scanner_is_followed_by(scan, ',') ? BRACES_AND_MORE : END_OF_BRACES);
 }
 
+/* swig4ada: the comments which Doxygen does not read (a plain block comment, and one of two slashes), where a module asks
+   for them too ('cparse_plain_comments', which the Ada module sets for '-comments'; no header declares it, so the tool's
+   binding to the core has none of it). Nothing in such a comment says what it is of, so its place does:
+
+     - one which begins on the line of the token before it follows what that token ends, and is its comment
+       ('int a;  // of a'). But not where a closing brace begins that line, or the body of a function which is of several
+       lines ends on it ('};  // class X', '}  // namespace n'): that one names what is closed, and is dropped;
+     - those which stand together, each beginning on the line after the one before it, or on its line, are one comment,
+       and are of the declaration which begins on the line after them, or on their last line;
+     - where a blank line follows them instead, and they begin on the line after the token before them, they are of
+       what that token ends, with what follows it on its line ('int f (void);' and its comment below it, as zlib has
+       each function): never after a line which a closing brace begins;
+     - any other is of nothing (one with a blank line on both sides: a heading, a notice).
+
+   A line of the preprocessor is a blank line here, as the preprocessor leaves one in its place.
+
+   Each is made a comment of one of the two kinds which the grammar has, the one ahead of its declaration (DOXYGENSTRING)
+   or the one after it (DOXYGENPOSTSTRING), once the token which follows has been read ('swig4ada_settle_plain_comments'),
+   and is put aside with those, so that the parser is offered it only where it takes one ('swig4ada_put_aside'). A
+   declaration which has a comment that Doxygen reads on the same side keeps that one alone.
+
+   The marks of a group of members which are written as plain comments ('//@{', '//@}') are of no declaration, and
+   part what stands on their two sides as a comment which Doxygen reads does.
+
+   And a notice of copyright or of a licence which leads its file is the comment of no declaration, in either form
+   ('swig4ada_is_a_notice'): one ahead of the first token of the file which has one of the words of such a notice.
+   Nor is a comment of a file of the library, in either form, which says what that file does for the tool. */
+int cparse_plain_comments = 0;
+extern int Swig_file_is_of_library(const_String_or_char_ptr file);     /* Of 'Modules/main.cxx', which knows the folder of the library. */
+
+static int swig4ada_last_token;           /* The token which the parser was handed last: defined below, with what notes it. */
+
+static int swig4ada_lines_passed = 0;     /* The line ends since the last token or comment. */
+static int swig4ada_token_was_given = 1;  /* A token has been given since they were counted, so the count begins anew. */
+static int swig4ada_closing_brace = 0;    /* A closing brace begins the line of the last token, or the body of several lines of a function ends on it. */
+
+static struct {
+  String *after;       /* What follows the last token on its line. */
+  String *below;       /* Those which began on the line after that, and which a blank line ended. */
+  String *group;       /* Those which stand together since. */
+  int group_is_below;  /* They began on the line after the last token, or after what follows it on its line. */
+  int last;            /* What the last comment was added to: 1 'after', 2 'group', and 0 nothing (there is none yet, it was dropped, or it is one which Doxygen reads). */
+  int count;           /* The comments since the last token, of either form. */
+} swig4ada_plain = {0, 0, 0, 0, 0, 0};
+
+static int swig4ada_leads_its_file(void) {
+  return swig4ada_last_token == 0 || swig4ada_last_token == BEGINFILE;
+}
+
+/* Whether the text is a notice of copyright or of a licence, by its words, whatever their case. */
+static int swig4ada_is_a_notice(String *text) {
+  static const char *const words[] = {"copyright", "licence", "license", "licensing", "all rights reserved", "public domain"};
+  const char *c = Char(text);
+  int length = Len(text);
+  char *lower = (char *) Malloc(length + 1);
+  int found = 0;
+  unsigned n;
+  int i;
+  for (i = 0; i < length; i++)
+    lower[i] = (char) tolower((unsigned char) c[i]);
+  lower[length] = 0;
+  for (n = 0; n < sizeof(words) / sizeof(words[0]) && !found; n++)
+    found = strstr(lower, words[n]) != 0;
+  Free(lower);
+  return found;
+}
+
+/* A plain comment less what marks it as one: what opens and closes a block, or the slashes which begin the line. */
+static String *swig4ada_plain_text(String *comment) {
+  const char *c = Char(comment);
+  int length = Len(comment);
+  int first = 2;
+  if (c[1] == '/') {
+    while (first < length && c[first] == '/')
+      first++;
+  } else if (length >= 4 && c[length - 1] == '/' && c[length - 2] == '*') {
+    length -= 2;
+  }
+  {
+    /* It says that it is a plain one, and where it begins: the parser gives one which follows the last parameter of
+       a function on its line to that parameter ('set_comment_after' of 'parser.y'). */
+    String *text = NewStringWithSize(c + first, length - first);
+    Setmeta(text, "ada:plain", "1");
+    Setfile(text, Scanner_file(scan));
+    Setline(text, Scanner_start_line(scan));
+    return text;
+  }
+}
+
+static void swig4ada_plain_add(String **to, String *text) {
+  if (*to) {
+    Append(*to, "\n");
+    Append(*to, text);
+    Delete(text);
+  } else {
+    *to = text;
+  }
+}
+
+/* Those which stand together are at their end: a blank line follows them, or a comment which Doxygen reads. */
+static void swig4ada_plain_end_group(int by_a_blank_line) {
+  if (swig4ada_plain.group && by_a_blank_line && swig4ada_plain.group_is_below)
+    swig4ada_plain.below = swig4ada_plain.group;
+  else
+    Delete(swig4ada_plain.group);
+  swig4ada_plain.group = 0;
+  swig4ada_plain.group_is_below = 0;
+}
+
+/* A comment which is no plain one of a declaration stands here (one which Doxygen reads, the mark of a group, one of
+   a file of the library): no plain one is of a declaration across it. */
+static void swig4ada_plain_parted(void) {
+  swig4ada_plain_end_group(0);
+  swig4ada_plain.last = 0;
+  swig4ada_plain.count++;
+}
+
+/* Whether the text does no more than open or close a group of members, as Doxygen has them ('//@{', '//@}'): it is
+   written as a plain comment too, and is of no declaration. */
+static int swig4ada_is_a_group_mark(String *text) {
+  const char *c = Char(text);
+  int length = Len(text);
+  while (length > 0 && isspace((unsigned char) c[length - 1]))
+    length--;
+  while (length > 0 && isspace((unsigned char) *c)) {
+    c++;
+    length--;
+  }
+  return length == 2 && (c[0] == '@' || c[0] == '\\') && (c[1] == '{' || c[1] == '}');
+}
+
+/* A plain comment has been read, 'swig4ada_lines_passed' line ends after the token or the comment before it. */
+static void swig4ada_plain_comment(String *comment) {
+  String *text = swig4ada_plain_text(comment);
+  int follows_a_token = swig4ada_plain.count == 0 && swig4ada_last_token != 0 && swig4ada_last_token != BEGINFILE && swig4ada_last_token != ENDOFFILE;
+  int follows_what_is_after = swig4ada_plain.count > 0 && swig4ada_plain.last == 1;
+  if (swig4ada_is_a_group_mark(text)) {     /* It parts what is on its two sides, as a comment which Doxygen reads does. */
+    Delete(text);
+    swig4ada_plain_parted();
+    return;
+  }
+  swig4ada_plain.count++;
+  if (swig4ada_lines_passed == 0 && follows_a_token && swig4ada_closing_brace) {     /* It names what is closed. */
+    Delete(text);
+    swig4ada_plain.last = 0;
+    return;
+  }
+  if (swig4ada_lines_passed == 0 && (follows_a_token || follows_what_is_after)) {
+    swig4ada_plain_add(&swig4ada_plain.after, text);
+    swig4ada_plain.last = 1;
+    return;
+  }
+  if (swig4ada_plain.last != 2 || swig4ada_lines_passed > 1) {
+    swig4ada_plain_end_group(swig4ada_plain.last == 2);
+    swig4ada_plain.group_is_below = swig4ada_lines_passed == 1 && ((follows_a_token && !swig4ada_closing_brace) || follows_what_is_after);
+  }
+  swig4ada_plain_add(&swig4ada_plain.group, text);
+  swig4ada_plain.last = 2;
+}
+
+
 /* ----------------------------------------------------------------------------
  * int yylook()
  *
@@ -544,6 +711,11 @@ void cparse_end_of_braces(void) {
 static int yylook(void) {
 
   int tok = 0;
+
+  if (swig4ada_token_was_given) {     /* swig4ada: the line ends are counted from the token which was given last. */
+    swig4ada_lines_passed = 0;
+    swig4ada_token_was_given = 0;
+  }
 
   while (1) {
     if ((tok = Scanner_token(scan)) == 0)
@@ -781,6 +953,7 @@ static int yylook(void) {
 
     case SWIG_TOKEN_POUND:
       Scanner_skip_line(scan);
+      swig4ada_lines_passed++;     /* swig4ada: its line end is passed over with it. */
       yylval.id = Swig_copy_string(Char(Scanner_text(scan)));
       {
         /* swig4ada: a '#pragma pack(...)' is one which the preprocessor has handed on for the Ada module, with
@@ -812,10 +985,15 @@ static int yylook(void) {
           String *cmt = Scanner_text(scan);
           String *cmt_modified = 0;
           char *loc = Char(cmt);
+          int read_by_doxygen = 0;     /* swig4ada */
+          int names_a_place = 0;       /* swig4ada: it is the core's own, of a file and a line. */
+          int of_the_library;          /* swig4ada: it is of a file of the library, and says what that file does for the tool: the comment of no declaration. */
           if ((strncmp(loc, "/*@SWIG", 7) == 0) && (loc[Len(cmt) - 3] == '@')) {
             Scanner_locator(scan, cmt);
+            names_a_place = 1;
           }
-          if (scan_doxygen_comments) { /* else just skip this node, to avoid crashes in parser module*/
+          of_the_library = (scan_doxygen_comments || cparse_plain_comments) && Swig_file_is_of_library(Scanner_file(scan));
+          if (scan_doxygen_comments && !of_the_library) { /* else just skip this node, to avoid crashes in parser module*/
 
             int slashStyle = 0; /* Flag for "///" style doxygen comments */
             if (strncmp(loc, "///", 3) == 0) {
@@ -841,6 +1019,7 @@ static int yylook(void) {
                 /* We can't concatenate together Doxygen pre- and post-comments. */
                 break;
               }
+              read_by_doxygen = 1;     /* swig4ada */
 
               if (this_comment == DOX_COMMENT_PRE && existing_comment == DOX_COMMENT_NONE && isStructuralDoxygen(loc)) {
                 /* @file and similar page-level commands mark the whole block as file-scope
@@ -880,6 +1059,15 @@ static int yylook(void) {
             }
           }
 
+          /* swig4ada: a plain comment is noted with its place, where a module asks for those too (see
+             'cparse_plain_comments'), and one which Doxygen reads parts those on its two sides. */
+          if (cparse_plain_comments && !names_a_place) {
+            if (read_by_doxygen || of_the_library)
+              swig4ada_plain_parted();
+            else
+              swig4ada_plain_comment(cmt);
+          }
+
           int endlines = 0;
           for (;;) {
             tok = Scanner_token(scan);
@@ -887,6 +1075,17 @@ static int yylook(void) {
               break;
 
             endlines++;
+          }
+          swig4ada_lines_passed = endlines;     /* swig4ada: those since this comment. */
+
+          /* swig4ada: a notice of copyright or of a licence which leads its file is the comment of no declaration. What
+             has been gathered is asked at its end, and at a blank line, so that a comment which a blank line parts
+             from the notice is kept. */
+          if (existing_comment == DOX_COMMENT_PRE && swig4ada_leads_its_file() && (endlines >= 2 || tok != SWIG_TOKEN_COMMENT)
+              && swig4ada_is_a_notice(yylval.str)) {
+            Delete(yylval.str);
+            yylval.str = 0;
+            existing_comment = DOX_COMMENT_NONE;
           }
 
           if (scan_doxygen_comments) {
@@ -918,6 +1117,7 @@ static int yylook(void) {
       }
       break;
     case SWIG_TOKEN_ENDLINE:
+      swig4ada_lines_passed++;     /* swig4ada */
       break;
     case SWIG_TOKEN_BACKSLASH:
       break;
@@ -979,6 +1179,55 @@ static void swig4ada_put_aside(int token, String *text) {
   swig4ada_comments[swig4ada_comments_count].token = token;
   swig4ada_comments[swig4ada_comments_count].text = text;
   swig4ada_comments_count++;
+}
+
+/* swig4ada: the plain comments which have been read since the last token are settled, now that the token which
+   follows them has been read, 'swig4ada_lines_passed' line ends after the last of them (see 'cparse_plain_comments'):
+   what follows the last token, with what stands below it, is put aside as a comment after its declaration, ahead of
+   the others, and those which stand above the token which was read as one ahead of its declaration, after the others.
+   Neither is, where one which Doxygen reads is put aside as that already. */
+static int swig4ada_is_put_aside(int token) {
+  int i;
+  for (i = 0; i < swig4ada_comments_count; i++) {
+    if (swig4ada_comments[i].token == token)
+      return 1;
+  }
+  return 0;
+}
+
+static void swig4ada_settle_plain_comments(void) {
+  String *ahead = 0;
+  if (swig4ada_plain.group && swig4ada_lines_passed <= 1) {
+    ahead = swig4ada_plain.group;
+    swig4ada_plain.group = 0;
+  } else {
+    swig4ada_plain_end_group(1);
+  }
+  if (swig4ada_plain.below)
+    swig4ada_plain_add(&swig4ada_plain.after, swig4ada_plain.below);
+  if (ahead && swig4ada_leads_its_file() && swig4ada_is_a_notice(ahead)) {
+    Delete(ahead);
+    ahead = 0;
+  }
+  if (swig4ada_plain.after) {
+    if (swig4ada_is_put_aside(DOXYGENPOSTSTRING) || swig4ada_comments_count == SWIG4ADA_COMMENTS) {
+      Delete(swig4ada_plain.after);
+    } else {
+      int i;
+      for (i = swig4ada_comments_count; i > 0; i--)
+	swig4ada_comments[i] = swig4ada_comments[i - 1];
+      swig4ada_comments[0].token = DOXYGENPOSTSTRING;
+      swig4ada_comments[0].text = swig4ada_plain.after;
+      swig4ada_comments_count++;
+    }
+  }
+  if (ahead) {
+    if (swig4ada_is_put_aside(DOXYGENSTRING))
+      Delete(ahead);
+    else
+      swig4ada_put_aside(DOXYGENSTRING, ahead);
+  }
+  memset(&swig4ada_plain, 0, sizeof(swig4ada_plain));
 }
 
 static int swig4ada_noted_token(void);
@@ -1844,6 +2093,14 @@ static int yylex_of_upstream(void) {
   while (l == DOXYGENSTRING || l == DOXYGENPOSTSTRING) {     /* swig4ada: a comment is put aside for the parser, and is no token here (see 'swig4ada_put_aside'). */
     swig4ada_put_aside(l, yylval.str);
     l = yylook();
+  }
+
+  if (l != POUND) {     /* swig4ada: a token has been read, and ends what is counted and gathered since the one before it (see 'cparse_plain_comments'). */
+    if (cparse_plain_comments)
+      swig4ada_settle_plain_comments();
+    if (swig4ada_lines_passed > 0)
+      swig4ada_closing_brace = l == RBRACE;
+    swig4ada_token_was_given = 1;
   }
 
   /*   Swig_diagnostic(cparse_file, cparse_line, ":::%d: '%s'\n", l, Scanner_text(scan)); */

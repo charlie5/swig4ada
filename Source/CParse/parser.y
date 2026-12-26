@@ -2039,14 +2039,32 @@ static void set_comment(Node *n, String *comment) {
   if (!n || !comment)
     return;
 
-  if (Getattr(n, "doxygen"))
-    Append(Getattr(n, "doxygen"), comment);
-  else {
+  if (Getattr(n, "doxygen")) {
+    /* swig4ada: the two are two comments, one ahead of the declaration and one after it, and the second begins a line:
+       upstream joins them with nothing between. Where the first ends is noted ('ada:comment_ahead', the number of
+       its characters), as each has an edge and blanks of its own which a module may take off. And the forms which a
+       default argument makes of the function share the comment already, so they have what is added and are told
+       where it begins: upstream gives each the second comment in the place of both. */
+    String *both = Getattr(n, "doxygen");
+    String *ahead = NewStringf("%d", Len(both));
+    Node *each;
+    Append(both, "\n");
+    Append(both, comment);
+    if (!Getattr(n, "ada:comment_ahead"))
+      Setattr(n, "ada:comment_ahead", ahead);
+    name = Getattr(n, "name");
+    for (each = nextSibling(n); name && each && Getattr(each, "name") && Strcmp(Getattr(each, "name"), name) == 0; each = nextSibling(each)) {
+      if (Getattr(each, "doxygen") == both && !Getattr(each, "ada:comment_ahead"))
+	Setattr(each, "ada:comment_ahead", ahead);
+    }
+    Delete(ahead);
+    return;
+  } else {
     Setattr(n, "doxygen", comment);
     /* This is the first comment, populate it with @params, if any */
     p = Getattr(n, "parms");
     while (p) {
-      if (Getattr(p, "doxygen"))
+      if (Getattr(p, "doxygen") && Getattr(p, "name"))     /* swig4ada: one with no name has no line. Upstream writes '@param' alone for it, as 'Printv' ends at a name which is null. */
 	Printv(comment, "\n@param ", Getattr(p, "name"), Getattr(p, "doxygen"), NIL);
       p=nextSibling(p);
     }
@@ -2061,6 +2079,29 @@ static void set_comment(Node *n, String *comment) {
     Setattr(n, "doxygen", comment);
     n = nextSibling(n);
   }
+}
+
+/* swig4ada: gives a declaration the comment which follows it. A plain one (the meta attribute 'ada:plain' of its
+   text, which the scanner sets where a module asks for plain comments) which begins on the line of the last parameter
+   of a function, whose first parameter is on a line ahead of that, is the comment of that parameter, as headers have
+   it ('int a,     // the first', 'int b);    // the second'): of 872 such lines of the headers of a system, all but
+   a few. It is added to the comment of the function as those of the other parameters are. One which Doxygen reads
+   is the function's there, as Doxygen has it. */
+static void set_comment_after(Node *n, String *comment) {
+  Parm *first = n && comment && Getmeta(comment, "ada:plain") ? Getattr(n, "parms") : 0;
+  Parm *last = first;
+  while (last && nextSibling(last))
+    last = nextSibling(last);
+  if (first && last != first && Getattr(last, "name") && !Getattr(last, "doxygen")
+      && Getline(last) == Getline(comment) && Getline(first) < Getline(comment)
+      && Getfile(last) && Getfile(comment) && Equal(Getfile(last), Getfile(comment))) {
+    String *its_own = Getattr(n, "doxygen");
+    Setattr(last, "doxygen", comment);
+    if (its_own && !Getattr(n, "ada:comment_ahead"))
+      Printv(its_own, "\n@param ", Getattr(last, "name"), comment, NIL);
+    return;
+  }
+  set_comment(n, comment);
 }
 
 /* -----------------------------------------------------------------------------
@@ -5925,14 +5966,21 @@ interface      : interface[in] declaration {
                    $$ = $in;
                }
                | interface[in] DOXYGENSTRING {
-		   Delete(currentDeclComment);
-                   currentDeclComment = $DOXYGENSTRING; 
+		   /* swig4ada: a plain comment (the meta attribute 'ada:plain' of its text, see 'set_comment_after') does not
+		      take the place of one which Doxygen reads and which waits for its declaration: that one keeps its side,
+		      as it does where the two stand together, with no token between them (the scanner sees to that). */
+		   if (currentDeclComment && Getmeta($DOXYGENSTRING, "ada:plain") && !Getmeta(currentDeclComment, "ada:plain")) {
+		     Delete($DOXYGENSTRING);
+		   } else {
+		     Delete(currentDeclComment);
+		     currentDeclComment = $DOXYGENSTRING;
+		   }
                    $$ = $in;
                }
                | interface[in] DOXYGENPOSTSTRING {
                    Node *node = lastChild($in);
                    if (node) {
-                     set_comment(node, $DOXYGENPOSTSTRING);
+                     set_comment_after(node, $DOXYGENPOSTSTRING);     /* swig4ada: it may be of the last parameter. */
 		   } else {
 		     Delete($DOXYGENPOSTSTRING);
 		   }
@@ -9330,10 +9378,16 @@ templateparameter : templcpptype def_args {
 		      Setattr($$, "value", $def_args.val);
 		    }
 		  }
-		  | parm {
-		    Parm *p = $parm;
-		    String *name = Getattr(p, "name");
-		    $$ = $parm;
+		  | parm_no_dox {
+		    /* swig4ada: 'parm_no_dox', where upstream has 'parm', which takes a comment ahead of it: the parser then
+		       required a parameter of a function after the comment, where a parameter of a template may be
+		       'typename T = ...', and ended at a syntax error. No rule takes a comment here now, so none is offered
+		       ('cparse_takes_tokens'). The parameter is noted as 'parm' notes one. */
+		    Parm *p = $parm_no_dox;
+		    String *name;
+		    swig4ada_note_a_parameter(p);
+		    name = Getattr(p, "name");
+		    $$ = $parm_no_dox;
 
 		    /* Correct the 'type name' parameter string, split into the appropriate "name" and "type" attributes */
 		    if (!name) {
@@ -9783,7 +9837,20 @@ cpp_member   : cpp_member_no_dox
 		     last = each;
 		 }
 	         $$ = $cpp_member_no_dox;
-		 set_comment(last, $DOXYGENPOSTSTRING);
+		 set_comment_after(last, $DOXYGENPOSTSTRING);
+	     }
+             | DOXYGENSTRING cpp_member_no_dox DOXYGENPOSTSTRING {
+		 /* swig4ada: a member with a comment ahead of it and one after it has both, as a declaration at the level
+		    of a file has. Upstream has no rule for the two, so the second was passed over. */
+		 Node *last = $cpp_member_no_dox;
+		 Node *each;
+		 for (each = last ? nextSibling(last) : 0; each; each = nextSibling(each)) {
+		   if (Getattr(each, "name") && Getattr(last, "name") && Strcmp(Getattr(each, "name"), Getattr(last, "name")) != 0)
+		     last = each;
+		 }
+	         $$ = $cpp_member_no_dox;
+		 set_comment($cpp_member_no_dox, $DOXYGENSTRING);
+		 set_comment_after(last, $DOXYGENPOSTSTRING);
 	     }
 	     | EXTEND LBRACE {
 	       extendmode = 1;
@@ -10354,13 +10421,16 @@ valparms_builder : valparm {
 		  }
 		  ;
 
-valparm        : parm {
-		  $$ = $parm;
+valparm        : parm_no_dox {
+		  /* swig4ada: 'parm_no_dox', where upstream has 'parm', as for a parameter of a template ('templateparameter'):
+		     after a comment the parser required a parameter, where an argument may be an expression ('r_type(0)'). */
+		  $$ = $parm_no_dox;
+		  swig4ada_note_a_parameter($$);
 		  /* swig4ada: an argument of a template has no name, so 'void (error_code)' is a function, whatever is known of the word. */
-		  if (Getattr($parm, "ada:written")) {
-		    Setattr($parm, "type", Getattr($parm, "ada:written"));
-		    Delattr($parm, "ada:written");
-		    Delattr($parm, "name");
+		  if (Getattr($parm_no_dox, "ada:written")) {
+		    Setattr($parm_no_dox, "type", Getattr($parm_no_dox, "ada:written"));
+		    Delattr($parm_no_dox, "ada:written");
+		    Delattr($parm_no_dox, "name");
 		  }
 		  {
 		    /* We need to make a possible adjustment for integer parameters. */
@@ -10368,7 +10438,7 @@ valparm        : parm {
 		    Node     *n = 0;
 
 		    while (!n) {
-		      type = Getattr($parm,"type");
+		      type = Getattr($parm_no_dox,"type");
 		      if (swig4ada_is_a_parameter(type)) break;     /* swig4ada: which hides a constant of its name. */
 		      n = Swig_symbol_clookup(type,0);     /* See if we can find a node that matches the typename */
 		      if ((n) && (Strcmp(nodeType(n),"cdecl") == 0)) {
@@ -10379,7 +10449,7 @@ valparm        : parm {
 			    /* swig4ada: the names of its value are those of the scope which declares it. */
 			    String *worked = Swig_symbol_argument_value ? Swig_symbol_argument_value(type, "auto", 0, 0) : 0;
 			    String *v = worked ? worked : Copy(value);
-			    Setattr($parm,"type",v);
+			    Setattr($parm_no_dox,"type",v);
 			    Delete(v);
 			    n = 0;
 			  }

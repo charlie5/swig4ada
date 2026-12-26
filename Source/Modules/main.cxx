@@ -214,6 +214,20 @@ static List *all_output_files = 0;
 static const char *stdcpp_define = NULL;
 static const char *stdc_define = NULL;
 
+/* swig4ada: whether a file is one of the library, as the list of the dependencies has it below ('-MM'), for the
+   scanner, which keeps no comment of such a file for a declaration. No header declares it, so that the tool's own
+   binding to the core has none of it. */
+extern "C" int Swig_file_is_of_library(const_String_or_char_ptr file) {
+  String *folders[2] = { SwigLib, SwigLibWinUnix };
+  const char *name = file ? Char(file) : 0;
+  for (int i = 0; name && i < 2; i++) {
+    int length = folders[i] ? Len(folders[i]) : 0;
+    if (length > 0 && strncmp(name, Char(folders[i]), length) == 0 && (name[length] == '/' || name[length] == '\\' || Char(folders[i])[length - 1] == '/'))
+      return 1;
+  }
+  return 0;
+}
+
 /* -----------------------------------------------------------------------------
  * check_extension()
  *
