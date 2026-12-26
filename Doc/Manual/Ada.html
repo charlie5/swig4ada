@@ -1698,11 +1698,49 @@ returns by a typemap, here the address of an object which the program is to dele
 </div>
 
 <p>
-(Where the interface file itself declares the structure, <tt>struct engine;</tt>, a function
-which takes or returns one is bound, with an address in the place of the structure. A result
-is right only where the type is in truth a pointer, which an interface file may declare so to
-have a handle of it. A parameter takes the address of an object: for such a handle, that of a
-variable which holds it.)
+Where the interface file itself declares the type, and no header which the tool reads does
+(<tt>class LISP;</tt>, <tt>struct TF_Buffer;</tt>, or a typedef of a name which nothing
+declares), the tool does not know what it is. An interface file declares so a type which is in
+truth a pointer or a number, to have a handle of it, and also a structure whose shape it does
+not show. A function which takes or returns one by value is bound, with an address in the place
+of the type (<tt>swig.opaque_structure</tt>, <tt>swig.incomplete_class</tt>), and its wrapper
+function asks the compiler, which reads the headers, what the type is:
+</p>
+
+<ul>
+<li>
+A type which is no structure, class or union, and is no larger than an address (a pointer, a
+number, an enumeration), is a <i>handle</i>: the address holds its value itself. A result is
+the handle, and a parameter takes it, so what one function returns is given to another as it
+is, and a handle which is null is <tt>System.Null_Address</tt>.
+</li>
+<li>
+Any other is an <i>object</i>. A parameter takes the address of one, which is copied (or moved
+from, where its class cannot be copied). A result is the address of a copy of what the function
+returned, on the heap, which the program owns: C++ makes it by <tt>new</tt>, and C by
+<tt>malloc</tt>. The binding has nothing which frees it, as the interface does not define the
+type: one of C is freed by <tt>free</tt>, and for one of C++ the interface file adds a
+function which deletes it (<tt>%inline %{ void drop (void *copy) { delete (TF_Buffer *) copy; }
+%}</tt>). Or show the tool the definition, and the type is a record as any other is.
+</li>
+</ul>
+
+<p>
+So one function takes what another returns, whichever the type is.
+A constructor takes such a type as a function does.
+A virtual function which takes or returns one is called through its wrapper function: it is a
+function of the class-wide type, and Ada does not override it (a director leaves it out, with
+warning 861).
+A pointer to a function which takes or returns one, and a variable and a member of one, are as
+C has them, which is right for a handle: the value of the variable is the handle. Of an object,
+the <tt>'Address</tt> of such a variable is the address which a parameter takes.
+The compiler is not asked of a type which the interface file gives a typemap of its own
+(<tt>in</tt>, <tt>ctype</tt> or <tt>out</tt>): it is taken and returned as its typemaps say.
+With a compiler of C which is neither GCC nor Clang, a structure which is no larger than an
+address is taken and returned by its value, as a handle is.
+</p>
+
+<p>
 A class of C++ with no members is a null record of one byte, as C++ gives it, so that a
 member of its type takes the place which it takes in C++.
 </p>
@@ -4142,6 +4180,10 @@ Joiner::operator*;</tt>) has its primitive like any other function.
 Two kinds of function have none, and are warned of (861): a conversion operator, and a
 function which is declared for an rvalue alone (<tt>f () &amp;&amp;</tt>), which SWIG does
 not bind.
+So has one which takes or returns, by value, a type which the interface file alone declares
+(<tt>class LISP;</tt>, see <a href="#Ada_structures">Structures and unions</a>): C++ would call the
+override with a handle or with an object, as the compiler has the type, where Ada takes an
+address.
 </p>
 
 <H3><a name="Ada_overloading">41.5.7 Overloaded functions, templates and namespaces</a></H3>
