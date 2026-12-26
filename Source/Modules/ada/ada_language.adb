@@ -68,8 +68,9 @@ is
    --- Globals
    --
 
-   usage_help_Text : constant array (1 .. 9) of access String
+   usage_help_Text : constant array (1 .. 10) of access String
      := [new String'("Ada Options (available with -ada)"),
+         new String'("       -comments       - Give each declaration the comment which its header has for it: one which Doxygen reads, as '-doxygen' does, or else a plain one which stands against it"),
          new String'("       -compiler-macros - Define the macros by which GCC tells what it is (__GNUC__), and those of '-platform-macros'"),
          new String'("       -cpp-exceptions - Let a C++ exception reach Ada, and give each class which is thrown an exception of Ada (GNAT)"),
          new String'("       -debug-log      - Write a record of what the module does to 'swig4ada-debug.log'"),
@@ -119,19 +120,25 @@ is
    function Comment_of (Self : access Item;   the_Node : in doh_Node) return unbounded_String
    --
    --  The comment which the header or the interface file has for the declaration of the node, as the lines of a
-   --  comment of Ada ('Lines_of' of 'c_Comments'), where the tool is asked to keep it ('-doxygen'); "" otherwise,
-   --  and where the declaration has none.
+   --  comment of Ada ('Lines_of' of 'c_Comments'), where the tool is asked to keep it ('-doxygen', '-comments'); ""
+   --  otherwise, and where the declaration has none.
    --
-   --  The core's scanner keeps a comment only where the module asks it to (see 'main'), and only one which Doxygen
-   --  reads ('/** */', '/*! */', '///', '//!', and those which follow what they are of, '/**< */' and '///<'): any
-   --  other is gone before the parser, as it is for every module. The parser notes the comment on the node of its
+   --  The core's scanner keeps a comment only where the module asks it to (see 'main'). With '-doxygen' it keeps one
+   --  which Doxygen reads ('/** */', '/*! */', '///', '//!', and those which follow what they are of, '/**< */' and
+   --  '///<'): any other is gone before the parser, as it is for every module. With '-comments' it keeps a plain one
+   --  too, which it gives the parser as a comment ahead of a declaration or after one by the place where it stands
+   --  ('cparse_plain_comments' of 'cscanner.c'), so nothing here tells the two apart. A notice of copyright or of a
+   --  licence which leads its file it keeps with neither. The parser notes the comment on the node of its
    --  declaration ('doxygen'), and adds that of each parameter to the comment of its function, as '@param <name>' and
    --  the text. It adds none where the function has no comment of its own, so the comments of the parameters of
    --  such a function are gathered here, in the same form.
    --
    --  Where the parser has added them, the two are parted again, by what it added, and each is made lines by itself:
    --  the lines of a block have an edge of asterisks and blanks which they share, and those which the parser adds
-   --  have neither, so the two as one text would be read as a comment with no edge.
+   --  have neither, so the two as one text would be read as a comment with no edge. A second comment of the
+   --  declaration (one which follows it, where it has one ahead of it too) is added by the parser after those, on a
+   --  line of its own, and is made lines by itself likewise: the parser notes where the first ends
+   --  ('ada:comment_ahead'), as the second has an edge and blanks of its own.
    --
    --  Whatever makes a declaration of the model from a node which the interface declares asks this, and notes what it
    --  gives ('Comment_is' of 'c_Declarable', 'Comment' of a literal).
@@ -172,22 +179,53 @@ is
       part_what_the_Parser_joined:
       declare
          Whole : constant String := to_String (its_Own);
-         Added : constant String := NL & to_String (Theirs);
-      begin
-         if         Theirs /= ""
-           and then Whole'Length >= Added'Length
-           and then Whole (Whole'Last - Added'Length + 1 .. Whole'Last) = Added
-         then
-            declare
-               the_Lines   : constant String := c_Comments.Lines_of (Whole (Whole'First .. Whole'Last - Added'Length));
-               their_Lines : constant String := c_Comments.Lines_of (to_String (Theirs));
-            begin
-               return +(if the_Lines = "" then their_Lines else the_Lines & NL & their_Lines);
-            end;
-         end if;
-      end part_what_the_Parser_joined;
+         Noted : constant String := Attribute (the_Node, "ada:comment_ahead");     -- Where the first of two comments ends: the number of its characters.
 
-      return +c_Comments.Lines_of (to_String (its_Own));
+         function ahead_Length return Natural
+         is
+         begin
+            return (if Noted = "" then Whole'Length
+                                  else Natural'Min (Natural'Value (Noted),  Whole'Length));
+         exception
+            when constraint_Error =>
+               return Whole'Length;
+         end ahead_Length;
+
+         Ahead : constant Natural := ahead_Length;
+         First : constant String  := Whole (Whole'First .. Whole'First + Ahead - 1);     -- The first comment, with what the parser added to it.
+         Later : constant String  := (if Ahead + 1 < Whole'Length then Whole (Whole'First + Ahead + 1 .. Whole'Last)     -- The second, less the line end ahead of it.
+                                                                  else "");
+         Added : constant String  := NL & to_String (Theirs);
+
+         has_Theirs : constant Boolean :=          Theirs /= ""
+                                          and then First'Length >= Added'Length
+                                          and then Tail (First, Added'Length) = Added;
+
+         Own    : constant String := (if has_Theirs then First (First'First .. First'Last - Added'Length)
+                                                    else First);
+         Result :          unbounded_String;
+
+         procedure add (Lines : in String)
+         is
+         begin
+            if Lines /= ""
+            then
+               append (Result,  (if Result = "" then "" else NL) & Lines);
+            end if;
+         end add;
+
+      begin
+         add (c_Comments.Lines_of (Own));
+
+         if has_Theirs
+         then
+            add (c_Comments.Lines_of (to_String (Theirs)));
+         end if;
+
+         add (c_Comments.Lines_of (Later));
+
+         return Result;
+      end part_what_the_Parser_joined;
    end Comment_of;
 
 
@@ -688,6 +726,10 @@ is
       --  own, which the modules of Java, Python and C# set for their option of that name.
       --
       keep_the_Comments : C.int with Import, Convention => C, External_Name => "scan_doxygen_comments";
+
+      --  And each plain comment which stands against a declaration too, where it is asked for those ('-comments').
+      --
+      keep_the_plain_Comments : C.int with Import, Convention => C, External_Name => "cparse_plain_comments";
    begin
       keep_unnamed_nested_Classes := 1;
       keep_private_nested_Classes := 1;
@@ -763,6 +805,13 @@ is
             then
                Self.keeps_Comments := True;
                keep_the_Comments   := 1;
+               swig_mark_Arg (Each);
+
+            elsif the_Command = "-comments"     -- Those of '-doxygen', and the plain ones.
+            then
+               Self.keeps_Comments     := True;
+               keep_the_Comments       := 1;
+               keep_the_plain_Comments := 1;
                swig_mark_Arg (Each);
 
             elsif the_Command in "-std=c++20" | "-std=c++23"     -- Which the core reads too, and marks.

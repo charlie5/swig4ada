@@ -1,7 +1,7 @@
 package c_Comments
 --
 --  The comment which a header or an interface file has for a declaration, as the core's scanner keeps it where it is
---  asked to ('-doxygen'), made the lines of a comment of Ada.
+--  asked to ('-doxygen', '-comments'), made the lines of a comment of Ada.
 --
 --  It depends on neither the language object nor the swig core, and so is tested apart from the tool
 --  ('Examples/ada/testsuite/unit/comments').
@@ -15,7 +15,9 @@ is
    --
    --  'the_Text' is the comment as the scanner gives it: what stands between '/**' and '*/' (or after '/*!', and after
    --  the '<' of a comment which follows its declaration), or what follows '///' and '//!' of each line of a row of
-   --  them, with a line feed between two. Which of the two forms it was, the text does not say.
+   --  them, with a line feed between two. Which of the two forms it was, the text does not say. A plain comment is
+   --  given likewise ('-comments'): what stands between '/*' and '*/', or what follows the slashes of each line, and
+   --  those which stand together with a line feed between two.
    --
    --  A line loses the asterisks which begin it where a blank or its end follows them, with one blank after them, as
    --  the core's own translator of such a comment takes them for the left edge of a block (so an item of a list
@@ -27,7 +29,8 @@ is
    --  is indented beyond the others stays so.
    --
    --  A line which does no more than open or close a group of members ('@{', '@}') is left out, and so are
-   --  the lines of nothing which begin and end the comment. A tab is as many blanks as bring it to the
+   --  the lines of nothing which begin and end the comment, and a rule there (three or more of one of '-', '=', '*',
+   --  '#', '~', '_', '+' and '/', and nothing else), by which a comment is boxed in. A tab is as many blanks as bring it to the
    --  next column of eight from the start of its line, and any other control character is a blank, as a form feed or
    --  a vertical tab would end the comment of Ada. A command which begins a line and is written with a backslash is
    --  written with '@' ('\param' is '@param'), the two being one to Doxygen, and the latter what GNATdoc reads too.

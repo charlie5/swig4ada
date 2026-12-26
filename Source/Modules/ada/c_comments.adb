@@ -155,6 +155,21 @@ is
 
 
 
+   function is_a_Rule (the_Line : in a_Line) return Boolean
+   --
+   --  Whether the line is a rule: three or more of one character of those which rules are drawn with, and nothing
+   --  else but the blanks around them.
+   --
+   is
+      the_Text : constant String := to_String (trim (the_Line.Text, ada.Strings.Both));
+   begin
+      return      the_Text'Length >= 3
+        and then the_Text (the_Text'First) in '-' | '=' | '*' | '#' | '~' | '_' | '+' | '/'
+        and then (for all Each of the_Text => Each = the_Text (the_Text'First));
+   end is_a_Rule;
+
+
+
    procedure divide (the_Lines : in out line_Vectors.Vector)
    --
    --  Divides each line which is longer than a compiler reads, at the last blank which it has within what one reads,
@@ -284,16 +299,21 @@ is
 
 
       procedure leave_out_the_empty_Lines_around_it
+      --
+      --  And the rules there, which box the comment in and say nothing ('/*------', '//======').
+      --
       is
       begin
          while      not the_Lines.is_Empty
-           and then is_Empty (the_Lines.first_Element)
+           and then (       is_Empty  (the_Lines.first_Element)
+                     or else is_a_Rule (the_Lines.first_Element))
          loop
             the_Lines.delete_First;
          end loop;
 
          while      not the_Lines.is_Empty
-           and then is_Empty (the_Lines.last_Element)
+           and then (       is_Empty  (the_Lines.last_Element)
+                     or else is_a_Rule (the_Lines.last_Element))
          loop
             the_Lines.delete_Last;
          end loop;
