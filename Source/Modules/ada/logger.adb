@@ -73,7 +73,8 @@ is
                  when not_Bound   => 861,
                  when Layout      => 862,
                  when Value       => 863,
-                 when Unsupported => 864);
+                 when Unsupported => 864,
+                 when not_Defined => 865);
    end Number;
 
 

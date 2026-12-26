@@ -24,7 +24,8 @@ is
    type warning_Kind is (not_Bound,        -- 861: a declaration is left out of the binding.
                          Layout,           -- 862: a record may not have the layout of its class or structure.
                          Value,            -- 863: a value could not be worked out, and another is used.
-                         Unsupported);     -- 864: a construct of C++ for which Ada has no counterpart is bound in part.
+                         Unsupported,      -- 864: a construct of C++ for which Ada has no counterpart is bound in part.
+                         not_Defined);     -- 865: a type which nothing that the tool is shown defines is an address where nothing asks what it is.
 
    function  Number (Kind : in warning_Kind) return Positive;
 

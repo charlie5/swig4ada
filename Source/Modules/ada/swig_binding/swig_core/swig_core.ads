@@ -348,6 +348,7 @@ package swig_Core is
    WARN_ADA_LAYOUT                              : constant := 862;
    WARN_ADA_VALUE                               : constant := 863;
    WARN_ADA_UNSUPPORTED                         : constant := 864;
+   WARN_ADA_NOT_DEFINED                         : constant := 865;
    WARN_PHP_MULTIPLE_INHERITANCE                : constant := 870;
    WARN_PHP_UNKNOWN_PRAGMA                      : constant := 871;
    WARN_GO_NAME_CONFLICT                        : constant := 890;

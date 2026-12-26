@@ -337,6 +337,7 @@
 #define WARN_ADA_LAYOUT                              862
 #define WARN_ADA_VALUE                               863
 #define WARN_ADA_UNSUPPORTED                         864
+#define WARN_ADA_NOT_DEFINED                         865
 
 /* please leave 861-869 free for Ada */
 

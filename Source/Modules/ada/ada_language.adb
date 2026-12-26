@@ -6046,6 +6046,11 @@ is
    --  binding which would be wrong does not build. (Until 2026-12-27 nothing held it.) 'held_as' is the type of the
    --  model, where the caller has it; it is sought by its name else.
    --
+   --  It is told the name of what it is at last too, less each typedef which the core knows of it ('undefined_Name'):
+   --  that is the type which nothing that the tool is shown defines, and by which a check and the warning name it.
+   --  Where the core has it at last as what is no name (a reference to an array, 'typedef char (&unary_type) [2];' of
+   --  Boost's xpressive, which the model has as such a type), there is none, and the name of the declaration serves.
+   --
    is
       use type C.int;
       use type c_Type.view;
@@ -6069,6 +6074,9 @@ is
                                                    else  null);
          Qualified : constant SwigType_Pointer := Swig_symbol_type_qualify (the_Element, in_Scope);
          the_Name  : constant String           := +doh_Item (SwigType_str (Qualified, null));
+         At_last   : constant SwigType_Pointer := SwigType_strip_qualifiers (SwigType_typedef_resolve_all (Qualified));
+         Undefined : constant String           := (if SwigType_issimple (At_last) /= 0 then +doh_Item (SwigType_str (At_last, null))
+                                                                                         else "");
       begin
          if        the_Model = null
            or else the_Model.asked_Name /= ""     -- It is noted already.
@@ -6076,7 +6084,8 @@ is
             return;
          end if;
 
-         the_Model.asked_Name_is (+(if Self.in_cpp_Mode then from_the_global_Scope (the_Name) else the_Name));
+         the_Model.asked_Name_is     (+(if Self.in_cpp_Mode then from_the_global_Scope (the_Name) else the_Name));
+         the_Model.undefined_Name_is (+Undefined);
          Self.asked_with_no_Wrapper.append (the_Model);
       end;
    end note_what_no_Wrapper_asks_of;

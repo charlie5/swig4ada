@@ -51,6 +51,7 @@ is
                                             array_Form             => null,
                                             unshown_Template       => None,
                                             asked_Name             => <>,
+                                            undefined_Name         => <>,
                                             is_a_Class_to_the_Compiler => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
@@ -88,6 +89,7 @@ is
                                             array_Form             => null,
                                             unshown_Template       => None,
                                             asked_Name             => <>,
+                                            undefined_Name         => <>,
                                             is_a_Class_to_the_Compiler => False,
                                             is_defined_Constant    => False,
                                             alignment_is_not_Known => False,
@@ -528,6 +530,22 @@ is
    begin
       return Self.my.asked_Name;
    end asked_Name;
+
+
+
+   procedure undefined_Name_is (Self : access Item;   Now : in unbounded_String)
+   is
+   begin
+      Self.my.undefined_Name := Now;
+   end undefined_Name_is;
+
+
+
+   function undefined_Name (Self : access Item) return unbounded_String
+   is
+   begin
+      return Self.my.undefined_Name;
+   end undefined_Name;
 
 
 

@@ -1709,7 +1709,11 @@ begin
    --  The checks of the types which the binding has by value as an address, with nothing to ask what each is (see
    --  'handle_Checks' of the source generator). What they ask the compiler by is a fragment of the library. They are
    --  left out with '-no-check-handles', for a binding whose program reaches each such object by its address alone.
+   --  The tool warns of each such type itself, with the checks or without them: once, by the name of what nothing
+   --  defines, where the checks say it of each use and only once the wrapper is compiled.
    --
+   ada_Language.source_Generator.warn_of_what_no_Wrapper_asks_of (Self);
+
    declare
       the_Checks : constant String := (if Self.checks_the_Handles then ada_Language.source_Generator.handle_Checks (Self)
                                                                   else "");

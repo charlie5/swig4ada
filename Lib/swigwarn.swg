@@ -311,6 +311,7 @@
 %define SWIGWARN_ADA_LAYOUT                              862 %enddef
 %define SWIGWARN_ADA_VALUE                               863 %enddef
 %define SWIGWARN_ADA_UNSUPPORTED                         864 %enddef
+%define SWIGWARN_ADA_NOT_DEFINED                         865 %enddef
 
 /* please leave 861-869 free for Ada */
 

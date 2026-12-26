@@ -241,6 +241,15 @@ is
    --  or in a member. There the binding is right for a handle of the size of an address alone, which the wrapper has
    --  the compiler hold ('handle_Checks' of the source generator). Null of any other type.
 
+   procedure undefined_Name_is           (Self : access Item;   Now : in unbounded_String);
+   function  undefined_Name              (Self : access Item) return unbounded_String;
+   --
+   --  Of such a type, the name of what it is at last, less each typedef of it which the tool is shown: the name which
+   --  nothing that the tool is shown defines ('u_int32_t' of 'typedef u_int32_t count_t;', and 'LISP' of 'class
+   --  LISP;'). It is the type whose definition is wanted, so a check of the wrapper and the warning of the tool name
+   --  the type by it (since 2026-12-27: until then a check named the typedef by which a declaration has the type,
+   --  which the tool is shown, as 61 checks of 'GL/glcorearb.h' named 'GLfloat' where 'khronos_float_t' is wanted).
+
    type an_unshown_Template is (None, Instance, Type_of_an_Instance);
 
    procedure unshown_Template_is         (Self : access Item;   Now : in an_unshown_Template);
@@ -739,6 +748,7 @@ private
          pointer_Form      :        c_Type.view;
          unshown_Template  :        an_unshown_Template := None;
          asked_Name        :        unbounded_String;                      -- See the function.
+         undefined_Name    :        unbounded_String;                      -- See the function.
          is_a_Class_to_the_Compiler : Boolean := False;      -- Of a class which is declared and not defined (see the function).
          is_defined_Constant :      Boolean    := False;
          alignment_is_not_Known :   Boolean    := False;     -- A typedef states one which is not worked out.
