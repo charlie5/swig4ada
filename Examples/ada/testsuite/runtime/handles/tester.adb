@@ -1,10 +1,12 @@
 with
      handles.Binding,
      handles.Holder,
+     handles.Kept,
      handles.Later,
      handles.Vault,
      handles.Watcher,
 
+     Callbacks,
      Watchers,
 
      interfaces.C,
@@ -18,7 +20,7 @@ procedure Tester
 --  Types which the interface file alone declares, taken and returned by value. Ada has an address for each. The
 --  header, which the compiler alone reads, has some as a pointer or a number: the address is then the handle itself,
 --  which one function returns and another takes. The others are classes: the address is that of an object, and of
---  a copy of its own where a function returns one.
+--  a copy of its own where a function returns one, which the procedure of its type frees.
 --
 is
    use handles,
@@ -40,7 +42,6 @@ begin
       check (held_in (const_cell (1)) = 11,                          "so it is with one which is constant");
       check (both_cells (cell_of (0), const_cell (1)) = 21,          "and with two of them");
       check (no_cell = System.null_Address,                          "one which is null is the null address");
-      check (held_in (handles.the_cell) = 12,                        "the value of a variable of the type is such a handle");
 
       check (Number_in (ticket_of (5)) = 1005,                       "a result which is a number of the size of an address is that number");
       check (number_of (ticket_of (5)) = 5,                          "and is taken as it is");
@@ -50,6 +51,18 @@ begin
       check (colour_of (1) /= colour_of (2),                         "and differs where the literal does");
 
       check (marked (mark_of (1)) = 11,                              "a type of a namespace is taken so too");
+
+      --  Each type which a function returns has a procedure which frees the copy that Ada is given of an object. A
+      --  handle is no copy: the procedure does nothing with one (the sanitizer says where it frees what is no storage
+      --  of the heap).
+      --
+      free_Cell   (cell_of (1));
+      free_Colour (colour_of (1));
+      free_Mark   (mark_of (1));
+      check (held_in (cell_of (1)) = 11,                             "what frees a copy does nothing with a handle");
+
+      the_free_Ticket (ticket_of (3));
+      check (free_Ticket (ticket_of (3)) = 3,                        "a function of the library which has the name of that procedure keeps it, and the procedure is prefixed");
    end the_Handles;
 
 
@@ -63,14 +76,14 @@ begin
       check (sum_of (the_Pack) = 6,                                  "a result which is a class in truth is the address of an object");
       check (the_Pack /= Another,                                    "each result is a copy of its own");
       check (sum_of_two (the_Pack, Another) = 12,                    "two of them are taken, one of them constant");
-      check (sum_of (handles.the_pack'Address) = 15,                 "the address of any object of the type is taken");
+      check (sum_of (kept_pack) = 15,                                "the address of any object of the type is taken");
       check (only_of (the_Small) = 9,                                "a class which is smaller than an address is an object all the same");
       check (load_of (the_Crate) = 8,                                "and so is one of a namespace");
 
-      drop_pack  (the_Pack);                                         -- Each copy is the caller's: the sanitizer says where one is left,
-      drop_pack  (Another);                                          -- or where what is freed is no storage of the heap.
-      drop_small (the_Small);
-      drop_crate (the_Crate);
+      free_Pack  (the_Pack);                                         -- Each copy is the caller's, and the procedure of its type frees it:
+      free_Pack  (Another);                                          -- the sanitizer says where one is left.
+      free_Small (the_Small);
+      free_Crate (the_Crate);
    end the_Objects;
 
 
@@ -86,8 +99,8 @@ begin
          check (count_of (the_Counted) = 7,                          "a function takes a copy of it");
          check (live_count = 1,                                      "which is destructed when the call is done");
 
-         drop_counted (the_Counted);
-         check (live_count = 0,                                      "and the object is the caller's to delete");
+         free_Counted (the_Counted);
+         check (live_count = 0,                                      "and the procedure of its type destructs and frees it");
       end;
 
       declare
@@ -97,7 +110,7 @@ begin
          check (taken_from (the_Moved) = 5,                          "and is moved from where a function takes it by value");
          check (left_in (the_Moved) = -1,                            "which leaves it as its class leaves an object that is moved from");
 
-         drop_moved (the_Moved);
+         free_Only_moved (the_Moved);
       end;
    end what_Cpp_constructs;
 
@@ -117,7 +130,7 @@ begin
          Packed : constant Pack := Holder.packed (the_Holder'Access);
       begin
          check (sum_of (Packed) = 33,                                             "and returns that of a copy");
-         drop_pack (Packed);
+         free_Pack (Packed);
       end;
 
       --  A virtual function is called through its function of the wrapper, which asks the compiler what the type is,
@@ -131,7 +144,7 @@ begin
          Packed : constant Pack := Holder.v_packed (the_Holder'Access);
       begin
          check (sum_of (Packed) = 13,                                             "and returns that of a copy");
-         drop_pack (Packed);
+         free_Pack (Packed);
       end;
 
       check (held_in (Holder.v_cell (the_Keeper, 0)) = 13,                        "the override of a class below is called, for a handle which is returned");
@@ -142,12 +155,46 @@ begin
          Packed : constant Pack := Holder.v_packed (the_Keeper);
       begin
          check (sum_of (Packed) = 6,                                              "and for one which is returned");
-         drop_pack (Packed);
+         free_Pack (Packed);
       end;
 
-      drop_pack     (the_Pack);
+      free_Pack     (the_Pack);
       Holder.delete (the_Keeper);
    end the_Members;
+
+
+   where_no_Wrapper_stands :
+   declare
+      the_Kept : constant Kept.Pointer := new_kept;
+   begin
+      --  A variable, a member and what a pointer to a function takes or returns are the handle itself, with no function
+      --  of the wrapper to ask what the type is: the wrapper holds, where it is compiled, that each such type is a
+      --  handle of the size of an address ('SWIG_ADA_HANDLE_CHECK').
+      --
+      check (held_in (handles.the_cell) = 12,                                     "the value of a variable of the type is such a handle");
+      check (Number_in (handles.the_ticket) = 1042,                               "and of one which is a number");
+      check (held_in (handles.some_cells (1)) = 13,                               "an array of them holds a handle in each element");
+
+      handles.the_cell := cell_of (0);
+      check (held_in (handles.the_cell) = 10,                                     "a variable is given a handle");
+      handles.the_cell := cell_of (2);
+
+      check (read_through (Callbacks.thrice_held'Access, 1) = 33,                 "a function of Ada which C++ calls is given a handle as it is");
+      check (chosen_by (Callbacks.chosen'Access, 1) = 12,                         "and what it returns is the handle which C++ is given");
+      check (Number_in (changed_by (Callbacks.next_after'Access, ticket_of (5))) = 1006,
+                                                                                  "so it is with a number of the size of an address");
+      check (the_reader.all (cell_of (2)) = 24,                                   "a function of C++ is called through its pointer with a handle");
+      check (held_in (the_chooser.all (3)) = 13,                                  "and returns one");
+
+      check (held_in (Kept.cell (the_Kept).all) = 12,                             "a member of the type is reached, and holds a handle");
+      check (Number_in (Kept.ticket (the_Kept).all) = 1009,                       "and so does one which is a number");
+
+      Kept.cell (the_Kept).all := cell_of (3);
+      check (cell_kept_by (the_Kept) = 13,                                        "a member is given a handle");
+      check (held_in (Kept.shared) = 11,                                          "a static member holds one");
+
+      Kept.delete (the_Kept);
+   end where_no_Wrapper_stands;
 
 
    a_Class_derived_in_Ada :

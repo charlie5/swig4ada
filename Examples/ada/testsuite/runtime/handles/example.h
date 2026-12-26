@@ -50,6 +50,7 @@ inline Cell        no_cell     ()                                  { return null
 
 inline Ticket      ticket_of   (int number)                        { return 1000ul + static_cast<unsigned long> (number); }
 inline int         number_of   (Ticket ticket)                     { return static_cast<int> (ticket - 1000ul); }
+inline int         free_Ticket (Ticket ticket)                     { return static_cast<int> (ticket % 10ul); }     /* Of the name which the tool would give what frees a copy. */
 
 inline Colour      colour_of   (int index)                         { return static_cast<Colour> (index); }
 inline int         index_of    (Colour colour)                     { return static_cast<int> (colour); }
@@ -57,22 +58,18 @@ inline int         index_of    (Colour colour)                     { return stat
 inline Pack        pack_of     (int first, int second, int third)  { return Pack { first, second, third }; }
 inline int         sum_of      (Pack pack)                         { return pack.first + pack.second + pack.third; }
 inline int         sum_of_two  (Pack a, const Pack b)              { return sum_of (a) + sum_of (b); }
-inline void        drop_pack   (void *copy)                        { delete static_cast<Pack *> (copy); }
 
 inline Small       small_of    (int only)                          { return Small { only }; }
 inline int         only_of     (Small small)                       { return small.only; }
-inline void        drop_small  (void *copy)                        { delete static_cast<Small *> (copy); }
 
 inline Counted     counted_of  (int number)                        { return Counted (number); }
 inline int         count_of    (Counted counted)                   { return counted.number; }
-inline void        drop_counted (void *copy)                       { delete static_cast<Counted *> (copy); }
 inline int         live_count  ()                                  { return Counted::live; }
 inline int         copy_count  ()                                  { return Counted::copied; }
 
 inline Only_moved  moved_of    (int number)                        { return Only_moved (number); }
 inline int         taken_from  (Only_moved moved)                  { return moved.number; }
 inline int         left_in     (void *object)                      { return static_cast<Only_moved *> (object)->number; }
-inline void        drop_moved  (void *copy)                        { delete static_cast<Only_moved *> (copy); }
 
 /* In a namespace. */
 namespace deep
@@ -84,12 +81,44 @@ namespace deep
   inline int    marked     (Mark mark)      { return *mark; }
   inline Crate  crate_of   (int load)       { return Crate { load }; }
   inline int    load_of    (Crate crate)    { return crate.load; }
-  inline void   drop_crate (void *copy)     { delete static_cast<Crate *> (copy); }
 }
 
-/* A variable of each kind, which Ada has an address for. */
-Cell the_cell = &the_cells [2];
-Pack the_pack = { 4, 5, 6 };
+/* An object which the header keeps, by its address. */
+static Pack the_pack = { 4, 5, 6 };
+
+inline void *kept_pack ()   { return &the_pack; }
+
+/* Where no function of the wrapper stands between Ada and C++, the binding is right for a handle of the size of an
+   address alone, which the wrapper has the compiler hold of each type that is used so: variables, an array of
+   them, pointers to functions which take and return one, and the members of a class. */
+Cell   the_cell       = &the_cells [2];
+Ticket the_ticket     = 1042ul;
+Cell   some_cells [2] = { &the_cells [0], &the_cells [3] };
+
+typedef int    (*cell_reader)    (Cell);
+typedef Cell   (*cell_chooser)   (int);
+typedef Ticket (*ticket_changer) (Ticket);
+
+inline int          twice_held    (Cell cell)                               { return *cell * 2; }
+inline int          read_through  (cell_reader reader, int which)           { return reader (&the_cells [which]); }
+inline int          chosen_by     (cell_chooser chooser, int which)         { return *chooser (which); }
+inline Ticket       changed_by    (ticket_changer changer, Ticket ticket)   { return changer (ticket); }
+inline cell_reader  the_reader    ()                                        { return &twice_held; }
+inline cell_chooser the_chooser   ()                                        { return &cell_of; }
+
+struct Kept
+{
+  int    before;
+  Cell   cell;
+  Ticket ticket;
+
+  static Cell shared;
+};
+
+Cell Kept::shared = &the_cells [1];
+
+inline Kept *new_kept     ()                   { return new Kept { 7, &the_cells [2], 1009ul }; }
+inline int   cell_kept_by (const Kept *kept)   { return *kept->cell; }
 
 /* A class which the interface file defines, whose members take and return such types: virtual ones too, which
    a class below overrides. */

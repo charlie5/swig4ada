@@ -1,6 +1,7 @@
 /* Types which the interface file alone declares, taken and returned by value: the header, which the compiler
    alone reads, has some as a pointer or a number, a handle, and some as a structure. The function of the wrapper
-   asks the compiler which, so that Ada has the handle itself, or the address of an object. */
+   asks the compiler which, so that Ada has the handle itself, or the address of an object, and each type which a
+   function returns has a procedure which frees the copy that Ada is given of an object. */
 
 %module handles_c
 
@@ -61,4 +62,21 @@ int         whole_of    (Either either);
 Cell       *cell_variable (void);
 Pack       *pack_variable (void);
 
-void        drop (void *copy);
+/* Where no function of the wrapper stands between Ada and C: each of these types is a handle of the size of an
+   address, which the wrapper has the compiler hold. */
+extern Ticket the_ticket;
+
+typedef int    (*cell_reader)    (Cell);
+typedef Cell   (*cell_chooser)   (int);
+typedef Ticket (*ticket_changer) (Ticket);
+
+int          read_through  (cell_reader reader, int which);
+int          chosen_by     (cell_chooser chooser, int which);
+Ticket       changed_by    (ticket_changer changer, Ticket ticket);
+cell_reader  the_reader    (void);
+cell_chooser the_chooser   (void);
+
+typedef struct { int before;  Cell cell;  Ticket ticket; } Kept;
+
+Kept *kept_one     (void);
+int   cell_kept_by (const Kept *kept);

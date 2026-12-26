@@ -427,6 +427,7 @@ is
                generates_CPP    : Boolean;
                wrapper_Compiles : Boolean;
                check_Layout     : Boolean;
+               check_Handles    : Boolean;
                generate_Options : unbounded_String;
 
             when a_runtime_Case =>
@@ -648,6 +649,7 @@ is
                        use_CPP          : in Boolean := False;
                        wrapper_Compiles : in Boolean := True;
                        check_Layout     : in Boolean := True;
+                       check_Handles    : in Boolean := True;
                        Options          : in String  := "")
    --
    --  Notes a case of upstream's suite, to be generated.
@@ -660,6 +662,10 @@ is
    --  The wrapper checks the layout of every class, so that a record which does not match its class fails
    --  to compile. 'check_Layout' is False for a case whose input is made so that one cannot ('-no-check-layout').
    --
+   --  The wrapper checks too that a type which the interface file alone declares is a handle, where the binding has it
+   --  by value and no function of the wrapper asks. 'check_Handles' is False for a case whose input hides a class and
+   --  has a variable or a member of it ('-no-check-handles').
+   --
    is
    begin
       Pending.append (a_Job'(Kind             => a_generated_Case,
@@ -667,6 +673,7 @@ is
                              generates_CPP    => use_CPP,
                              wrapper_Compiles => wrapper_Compiles,
                              check_Layout     => check_Layout,
+                             check_Handles    => check_Handles,
                              generate_Options => +Options));
    end generate;
 
@@ -705,7 +712,8 @@ is
       --  Generate, from the 'generated' folder, as the paths of the options of a case are written for it.
       --
       if not run (  "cd generated && " & Naming
-                  & Root & "/ada-build/swig4ada -ada" & (if the_Case.check_Layout then "" else " -no-check-layout")
+                  & Root & "/ada-build/swig4ada -ada" & (if the_Case.check_Layout  then "" else " -no-check-layout")
+                                                      & (if the_Case.check_Handles then "" else " -no-check-handles")
                   & (if use_CPP then " -c++" else "")
                   & (if Options = "" then "" else " " & Options)
                   & " -outdir " & Work & " -o " & Work & "/" & Wrapper
@@ -1342,6 +1350,51 @@ is
 
 
 
+   procedure check_the_handle_Assertions
+   --
+   --  A type which an interface file alone declares is an address to Ada, and where no function of the wrapper stands
+   --  between Ada and C++ (in what a pointer to a function takes or returns, in a variable and in a member) the
+   --  wrapper holds that it is a handle of the size of an address. The cases 'handles' and 'handles_c' show that those
+   --  checks pass. This shows that they can fail: 'runtime/wrong_handles' has each such use of a structure, of one of
+   --  the size of an address, of a smaller number, of a real number and of a class which nothing defines, beside those
+   --  of a handle, in C++ and in C. Each wrapper must not compile, with the message of each use which is wrong and of
+   --  no other ('expected-messages', 'expected-messages-c'), and must compile once the checks are turned off, by the
+   --  macro where it is compiled and by the option '-no-check-handles' where it is generated: the wrapper then has no
+   --  check, and is otherwise what it was.
+   --
+   is
+      Source : constant String := "../../runtime/wrong_handles";
+
+      function refused (Interface_file, Wrapper, Compiler, Expected : in String;   use_CPP : in Boolean) return String
+      is
+      begin
+         return   "../../../../../ada-build/swig4ada -ada" & (if use_CPP then " -c++" else "") & " -outdir . -o ./" & Wrapper
+                &    " -I" & Source & " " & Source & "/" & Interface_file & " > generate.log 2>&1"
+                & " && if " & Compiler & " -fsyntax-only -I" & Source & " " & Wrapper & " > compile.log 2>&1;"
+                &    " then echo 'The wrapper of a type which is no handle, where the binding has it as one, compiles.'; false; fi"
+                & " && grep -o 'swig4ada: .*of the type\.' compile.log | tr -d '\\' | LC_ALL=C sort -u > messages.txt"
+                & " && diff " & Source & "/" & Expected & " messages.txt"
+                & " && " & Compiler & " -fsyntax-only -DSWIG_ADA_NO_HANDLE_CHECKS -I" & Source & " " & Wrapper
+                & " && mkdir -p unchecked"
+                & " && ../../../../../ada-build/swig4ada -ada -no-check-handles" & (if use_CPP then " -c++" else "")
+                &    " -outdir unchecked -o unchecked/" & Wrapper & " -I" & Source & " " & Source & "/" & Interface_file
+                &    " > generate-unchecked.log 2>&1"
+                & " && if grep -q 'SWIG_ADA_HANDLE_CHECK\|swig_ada_asked' unchecked/" & Wrapper & ";"
+                &    " then echo 'The wrapper has a check of a handle, though it is generated with the option which leaves them out.'; false; fi"
+                & " && " & Compiler & " -fsyntax-only -I" & Source & " unchecked/" & Wrapper
+                & " && for Spec in *.ads; do cmp $Spec unchecked/$Spec || exit 1; done";
+      end refused;
+
+   begin
+      run_Step ("that a check of a handle can fail",
+                  "mkdir -p unit-build/wrong_handles unit-build/wrong_handles_c && cd unit-build/wrong_handles"
+                & " && " & refused ("example.i",   "example_wrap.cxx", "g++",            "expected-messages",   use_CPP => True)
+                & " && cd ../wrong_handles_c"
+                & " && " & refused ("example_c.i", "example_c_wrap.c", "gcc -std=gnu17", "expected-messages-c", use_CPP => False));
+   end check_the_handle_Assertions;
+
+
+
    procedure check_that_Arguments_can_differ
    --
    --  Every case shows that './check_arguments' finds the functions of a wrapper to be as the specs have them. This
@@ -1951,7 +2004,7 @@ begin
       generate ("using1.i",                         use_CPP => True);
       generate ("using2.i",                         use_CPP => True);
       generate ("using_namespace.i",                use_CPP => True);
-      generate ("valuewrapper_opaque.i",            use_CPP => True);
+      generate ("valuewrapper_opaque.i",            use_CPP => True,   check_Handles => False);     -- 'AA' has a member of a class which SWIG is only told the name of.
       generate ("virtual_poly.i",                   use_CPP => True);
    end if;
 
@@ -2326,7 +2379,7 @@ begin
       generate ("namespace_chase.i",                          use_CPP => True);
       generate ("namespace_forward_declaration.i",            use_CPP => True);
       generate ("native_directive.i",                         use_CPP => True);
-      generate ("naturalvar_more.i",                          use_CPP => True);
+      generate ("naturalvar_more.i",                          use_CPP => True,   check_Handles => False);     -- 'S' has a member of a structure which SWIG is only told the name of.
       generate ("naturalvar_onoff.i",                         use_CPP => True);
       generate ("nested_class.i",                             use_CPP => True,     check_Layout => False);     -- 'Outer2' has a member which is shown to SWIG and not to the compiler.
       generate ("nested_directors.i",                         use_CPP => True);
@@ -3106,6 +3159,7 @@ begin
       run_Unit ("comments");        -- The comment of a header, made the lines of a comment of Ada.
 
       check_the_layout_Assertions;
+      check_the_handle_Assertions;
       check_that_Arguments_can_differ;
       check_the_Bootstrap;
 

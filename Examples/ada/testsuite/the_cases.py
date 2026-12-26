@@ -25,7 +25,9 @@ def the_Cases(Only=()):
 
     for Call in re.finditer(r'^\s*generate\s*\("([^"]+)\.i"([^;]*)\);', Source, re.M):
         Name, Rest = Call.group(1), Call.group(2)
-        Options    = (["-no-check-layout"] if re.search(r"check_Layout\s*=>\s*False", Rest) else []) + option(Rest, "Options").split()
+        Options    = (  (["-no-check-layout"]  if re.search(r"check_Layout\s*=>\s*False",  Rest) else [])
+                      + (["-no-check-handles"] if re.search(r"check_Handles\s*=>\s*False", Rest) else [])
+                      + option(Rest, "Options").split())
 
         Cases.append((Name,
                       os.path.join(Suite, Name + ".i"),

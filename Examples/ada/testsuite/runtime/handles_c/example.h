@@ -65,5 +65,25 @@ static Pack the_pack  = { 4, 5, 6 };
 static inline Cell  *cell_variable (void)   { return &the_cell; }
 static inline Pack  *pack_variable (void)   { return &the_pack; }
 
-/* What Ada gives back is a copy on the heap, where the type is a structure: it is the caller's to free. */
-static inline void drop (void *copy)   { free (copy); }
+/* Where no function of the wrapper stands between Ada and C, the binding is right for a handle of the size of an
+   address alone, which the wrapper has the compiler hold of each type that is used so: a variable, pointers to
+   functions which take and return one, and the members of a structure. */
+Ticket the_ticket = 1042ul;
+
+typedef int    (*cell_reader)    (Cell);
+typedef Cell   (*cell_chooser)   (int);
+typedef Ticket (*ticket_changer) (Ticket);
+
+static inline int          twice_held    (Cell cell)                               { return *cell * 2; }
+static inline int          read_through  (cell_reader reader, int which)           { return reader (&the_cells [which]); }
+static inline int          chosen_by     (cell_chooser chooser, int which)         { return *chooser (which); }
+static inline Ticket       changed_by    (ticket_changer changer, Ticket ticket)   { return changer (ticket); }
+static inline cell_reader  the_reader    (void)                                    { return &twice_held; }
+static inline cell_chooser the_chooser   (void)                                    { return &cell_of; }
+
+typedef struct { int before;  Cell cell;  Ticket ticket; } Kept;
+
+static Kept the_kept = { 7, &the_cells [2], 1009ul };
+
+static inline Kept *kept_one     (void)               { return &the_kept; }
+static inline int   cell_kept_by (const Kept *kept)   { return *kept->cell; }

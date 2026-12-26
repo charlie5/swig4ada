@@ -1,0 +1,3 @@
+example.i:79: Warning 862: The member 'cell' of class 'Kept' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+example.i:79: Warning 862: The member 'ticket' of class 'Kept' is of a class which is not defined, so its size is not known. The layout of the record does not match that of the class.
+example.i:1: Warning 862: The layout of class 'Kept' is not known, as a member or a base class of it is of a type which is not known: C alone makes an object of it. Ada has a pointer to one, and reaches its members by functions which return pointers to them; 'new_Item' makes one, and 'delete' frees it.
