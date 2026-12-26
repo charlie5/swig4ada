@@ -299,7 +299,17 @@ begin
                   any_Argument := True;
                   append (plain_call_Args, (if plain_call_Args = "" then "" else ",   ") & Arg);
 
-                  if        the_c_Type = "$c_classname"
+                  if Attribute (the_Parameter, "tmap:in:handle") = "asked"
+                  then   -- A type which the interface file alone declares: Ada gives an address, and the compiler says whether it
+                         -- holds a handle or is that of an object (see 'ask_the_Compiler_of_what_may_be_a_Handle').
+                     append (construct_Call, "void *   " & Arg);
+                     append (the_Profile,    "void *,");
+
+                     write_what_its_Passing_needs (the_Parameter);
+                     append (construct_call_Args,   "swig_ada_opaque< " & String'(+doh_Item (SwigType_lstr (swig_Type, null)))
+                                                  & " >::given (" & Arg & ")");
+
+                  elsif     the_c_Type = "$c_classname"
                     or else is_a_member_Pointer
                   then   -- A class or structure passed by value, or a pointer to a member, which Ada passes by reference.
                      append (construct_Call,      String' (+doh_Item (SwigType_lstr (SwigType_add_Pointer (SwigType_Pointer (doh_Copy (doh_Item (swig_Type)))),

@@ -213,6 +213,9 @@ begin
          end;
       end if;
 
+      ask_the_Compiler_of_what_may_be_a_Handle (Self, SwigType_Pointer (get_Attribute (the_Node, "type")),     -- Ahead of the typemaps of the result being
+                                                Used_by => the_Node);                                          -- sought; so are the parameters, further on.
+
       --  The rest of this function deals with generating the intermediary package wrapper function (which wraps
       --  a C/C++ function) and generating the C code. Each Ada wrapper function has a matching C function call.
       --
@@ -674,6 +677,11 @@ begin
                   elsif the_typeMap /= ""
                   then
                      replace_All (the_typeMap, "$result", "jresult");
+
+                     if Attribute (the_Node, "tmap:out:handle") = "asked"
+                     then   -- The functions by which the compiler is asked whether the result is a handle or an object.
+                        Swig_fragment_emit (to_Doh ("SwigAdaHandleOrObject"));
+                     end if;
 
                      --  A pointer result is cast to the type which the wrapper returns, as the two differ where a typemap
                      --  has been applied to another type ('%apply char * { unsigned char * }'), or in their qualifiers.

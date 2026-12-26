@@ -502,6 +502,17 @@ is
 
 
 
+   function may_be_a_Handle (Self : access Item) return Boolean
+   is
+      the_Base : constant c_Type.view := Self.ultimate_base_Type;
+   begin
+      return          the_Base.c_type_Kind in opaque_Struct | incomplete_Class
+             and then not the_Base.my.is_a_Class_to_the_Compiler
+             and then the_Base.my.unshown_Template = None;
+   end may_be_a_Handle;
+
+
+
    procedure unshown_Template_is (Self : access Item;   Now : in an_unshown_Template)
    is
    begin

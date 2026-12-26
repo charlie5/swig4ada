@@ -367,9 +367,10 @@ is
    --  declares ('struct sealed make (void);', where the interface declares 'sealed' nowhere): the type of Ada for
    --  such a class is an address, and what C passes is the object, of a size which is not known. Such a function was
    --  left out while the name was a type which is not known, and still is. One of a class which the interface
-   --  declares for itself ('struct sealed;', or a typedef of it) is bound with the address, as it was: an interface
-   --  file declares so a type which is in truth a pointer or a handle ('class LISP;' of cBound's festival), for which
-   --  that is right. It is wrong for a structure ('known-faults.md').
+   --  declares for itself ('struct sealed;', or a typedef of it) is bound with the address: an interface file
+   --  declares so a type which is in truth a pointer or a handle ('class LISP;' of cBound's festival), and also a
+   --  structure, and its function of the wrapper asks the compiler which it is (since 2026-12-26, see
+   --  'ask_the_Compiler_of_what_may_be_a_Handle').
    --
    is
       is_not_Defined : constant String := " is not defined in the interface, so its size is not known: it is passed by a pointer alone.";

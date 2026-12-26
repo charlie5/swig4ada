@@ -222,6 +222,17 @@ is
    --  as a class too: a header declares it, or a type names it by its keyword. One which an interface file alone declares
    --  ('class LISP;') may be a pointer in truth, or a number, as the compiler is not given that file.
 
+   function  may_be_a_Handle             (Self : access Item) return Boolean;
+   --
+   --  True for the other kind of class which is declared and not defined, as it is or through its typedefs: one which
+   --  an interface file alone declares ('class LISP;'), and a typedef of a name which nothing declares ('typedef
+   --  TSL_Code TF_Code;'). The compiler alone knows what the name is of: a pointer or a number, which is a handle, or
+   --  a class. The type of Ada is an address, and a function of the wrapper which takes or returns one by value asks
+   --  the compiler which it is: the address holds the handle itself, or is that of an object.
+   --
+   --  A typedef of an instance of a template of which the interface makes none, or of a type within one, is no such
+   --  type ('unshown_Template', below): the tool knows it for what it is, and what takes or returns one is not bound.
+
    type an_unshown_Template is (None, Instance, Type_of_an_Instance);
 
    procedure unshown_Template_is         (Self : access Item;   Now : in an_unshown_Template);

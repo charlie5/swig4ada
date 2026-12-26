@@ -704,7 +704,8 @@ is
       --  wrapper returns, but for a virtual function which Ada calls through the vtable.
       --
       --  A class which an interface file alone declares may be a pointer in truth ('class LISP;', of cBound's festival),
-      --  and what returns one is bound ('known-faults.md').
+      --  and what returns one is bound: its function of the wrapper returns an address, and asks the compiler whether
+      --  that is to hold a handle or to be that of a copy of an object ('may_be_a_Handle' of 'c_Type').
       --
       is
          use type c_Type.view;

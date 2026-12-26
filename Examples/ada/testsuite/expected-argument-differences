@@ -7,17 +7,6 @@
 #  but that of '%pointer_class', which is as it is meant: a line goes as its fault is mended, and none is to be added
 #  for a difference which is newly found, unless that is recorded there too.
 
-#  A result, by value, of a class which the tool is not shown (it is declared and not defined, or is defined in the
-#  code which the interface file inserts): the wrapper returns the class, and the spec takes an address, as the
-#  type is an address in Ada. The interface file declares each of these itself, as it may declare a handle, so the
-#  function is bound. One which returns a class that a header declares is left out (2026-12-20).
-#
-cpp_typedef.Ada_Foo_bar
-cpp_typedef.Ada_Foo_sbar
-template_specialization.Ada_factory
-valuewrapper_opaque.Ada_getB
-valuewrapper_opaque.Ada_Quux_method
-
 #  A class of '%pointer_class', which C++ has as the number that it points to: its constructor returns that number,
 #  and the spec takes a record of the one number, which is returned as the number is.
 #

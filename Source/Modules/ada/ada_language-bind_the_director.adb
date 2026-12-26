@@ -597,6 +597,17 @@ is
          return;
       end if;
 
+      --  Nor one which returns or takes, by value, a type which the interface file alone declares, and of which the
+      --  compiler is asked ('is_asked_of_the_Compiler'): its function of the wrapper asks whether it is a handle or
+      --  an object, and an override of Ada would be called by C++ with whichever it is, where Ada takes an address.
+      --
+      if takes_or_returns_what_the_Compiler_is_asked_of (Self, the_Function)
+      then
+         c_Declarable.warn (the_Model, not_Bound,   "Unable to let Ada override the function '" & to_String (Name) & "' of class '"
+                                                  & to_String (the_c_Class.Name) & "', as it returns or takes a type which the interface file alone declares.");
+         return;
+      end if;
+
       --  Nor does Ada override one which returns, by value, a class which is declared and not defined, and which the
       --  interface file gives a typemap: the typemap says what the function of the wrapper gives Ada, and nothing says
       --  how C++ is to be given an object.

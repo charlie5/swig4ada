@@ -593,6 +593,41 @@
   $1 = swig_ada_copied_or_moved (*($&1_ltype) $input);
 %}
 
+// - a type which an interface file alone declares ('class LISP;', 'struct TF_Buffer;'), or names with nothing which
+//   declares it ('typedef TSL_Code TF_Code;'), is a class to the tool, and to the compiler whatever the headers have
+//   it as: a pointer or a number, which is a handle, or a class. The type of Ada is an address. The function of the
+//   wrapper takes an address and returns one, and asks the compiler which the type is: the address holds a handle
+//   itself, or is that of an object (of a copy on the heap, which the caller owns, where it is a result). So what one
+//   function returns can be given to another, whichever the type is. The Ada module applies these typemaps to each
+//   such type which has those of this file ('copies' and 'itself' say so); 'handle' tells it that the compiler is
+//   asked, and it then has the fragment 'SwigAdaHandleOrObject' written, where it writes a use of its functions.
+//   (Until 2026-12-26 a parameter was the address of an object, and a result the value itself: a handle which one
+//   function returned could not be given to another, and a structure was returned to an Ada which took an address.)
+
+%typemap (ctype)                    SWIGTYPE SWIG_ADA_HANDLE_OR_OBJECT   "void *"
+
+%typemap (in, handle="asked")       SWIGTYPE SWIG_ADA_HANDLE_OR_OBJECT
+#ifdef __cplusplus
+%{
+  $1 = swig_ada_opaque< $1_ltype >::given ($input);
+%}
+#else
+%{
+  swig_ada_take (&$1, $input, sizeof ($1), SWIG_ADA_IS_AN_OBJECT ($1));
+%}
+#endif
+
+%typemap (out, handle="asked")      SWIGTYPE SWIG_ADA_HANDLE_OR_OBJECT
+#ifdef __cplusplus
+%{
+  $result = swig_ada_opaque< $1_ltype >::taken (*(&$1));
+%}
+#else
+%{
+  $result = swig_ada_give (&$1, sizeof ($1), SWIG_ADA_IS_AN_OBJECT ($1));
+%}
+#endif
+
 // - a list of arguments ('va_list') is no value which C assigns, as it is an array on some machines: it is copied as C
 //   copies one. Ada has no type for it, so a function which takes one is left out of the specs, with a warning, and
 //   its function in the wrapper is written all the same. (Until 2026-12-05 that function assigned the list, and the
@@ -628,7 +663,9 @@
 
 
 
-%typemap (out)                                  SWIGTYPE 
+//  'itself' says, as it does of the 'ctype' above, that this is the typemap of this file, which returns the object.
+//
+%typemap (out, itself="1")                      SWIGTYPE 
 #ifdef __cplusplus
 %{
   $result = SWIG_STD_MOVE (*(&$1));      // Both may be held in a 'SwigValueWrapper', which cannot be assigned to another, and whose address is that of its value. Moved, as the type may not be one which can be copied.
@@ -1142,6 +1179,112 @@ static typename std::conditional<std::is_copy_constructible<T>::value, T&, T&&>:
 #else
 #  define swig_ada_copied_or_moved(object) (object)
 #endif
+#endif
+%}
+
+/* -----------------------------------------------------------------------------
+ * How a value of a type which the interface file alone declares is taken and given, where the compiler is asked
+ * whether it is a handle or an object (a fragment, as above; see the typemaps of 'SWIG_ADA_HANDLE_OR_OBJECT').
+ * ----------------------------------------------------------------------------- */
+
+%fragment ("SwigAdaHandleOrObject", "header", fragment="SwigAdaCopiedOrMoved") %{
+/* A type which the interface file alone declares is known to the compiler by the headers: as a pointer or a number,
+   which is a handle, or as a class. Ada has an address for it. A type which is no structure, class or union, and is
+   no larger than an address, is a handle, and the address holds its value itself; any other is an object, and the
+   address is that of one. */
+#include <string.h>
+#include <stdlib.h>
+
+#ifdef __cplusplus
+template <typename T>
+struct swig_ada_is_an_object
+{
+  template <typename U> static char (&has_members (int U::*)) [2];     /* A class and a union have pointers to members. */
+  template <typename U> static char   has_members (...);
+
+  enum { value = sizeof (has_members<T> (0)) == 2 || sizeof (T) > sizeof (void *) };
+};
+
+template <typename T, bool is_an_object = swig_ada_is_an_object<T>::value>
+struct swig_ada_opaque
+{
+  /* The object whose address Ada gives: to be copied, or moved from where its class cannot be copied. */
+#if __cplusplus >= 201103L
+  static auto given (void *address) -> decltype (swig_ada_copied_or_moved (*static_cast<T *> (address)))
+#else
+  static T &given (void *address)
+#endif
+  {
+    return swig_ada_copied_or_moved (*static_cast<T *> (address));
+  }
+
+  /* The address of a copy of the result, on the heap, which the caller owns: C++ returns an object in registers, or
+     in storage which the caller gives, and Ada takes an address. */
+  static void *taken (T &value)
+  {
+    return new T (SWIG_STD_MOVE (value));
+  }
+};
+
+template <typename T>
+struct swig_ada_opaque<T, false>
+{
+  /* The handle which the address holds. */
+  static T given (void *address)
+  {
+    T value;
+
+    memcpy (&value, &address, sizeof (T));
+    return value;
+  }
+
+  /* An address which holds the handle, and nothing else. */
+  static void *taken (const T &value)
+  {
+    void *address = 0;
+
+    memcpy (&address, &value, sizeof (T));
+    return address;
+  }
+};
+#else
+/* GCC and Clang say of what kind the type of a value is (12 is a structure, and 13 a union). With another compiler
+   a structure or a union which is no larger than an address is taken and given as a handle is, by its value: what
+   one function returns can still be given to another. */
+#if defined (__GNUC__)
+#  define SWIG_ADA_IS_AN_OBJECT(value)   (   sizeof (value) > sizeof (void *)             \
+                                          || __builtin_classify_type (value) == 12       \
+                                          || __builtin_classify_type (value) == 13)
+#else
+#  define SWIG_ADA_IS_AN_OBJECT(value)   (sizeof (value) > sizeof (void *))
+#endif
+
+SWIGINTERN void swig_ada_take (void *taken, void *given, size_t size, int is_an_object)
+{
+  if (is_an_object)   memcpy (taken,  given, size);     /* The address is that of an object. */
+  else                memcpy (taken, &given, size);     /* The address holds the value itself. */
+}
+
+SWIGINTERN void *swig_ada_give (const void *returned, size_t size, int is_an_object)
+{
+  void *given = 0;
+
+  if (is_an_object)
+  {
+    given = malloc (size);     /* A copy of the result, which the caller owns. */
+
+    if (given != 0)
+    {
+      memcpy (given, returned, size);
+    }
+  }
+  else
+  {
+    memcpy (&given, returned, size);     /* An address which holds the value, and nothing else. */
+  }
+
+  return given;
+}
 #endif
 %}
 

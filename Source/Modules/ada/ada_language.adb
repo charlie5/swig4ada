@@ -1303,6 +1303,10 @@ is
    procedure move_what_cannot_be_copied (Self : access Item;   the_Parameters : in ParmList_Pointer);     -- (Below, with what asks whether C++ constructs a class.)
    function  passed_by_Value            (the_Parameter : in Node_Pointer;   the_Object : in String) return String;
    procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer);
+   procedure ask_the_Compiler_of_what_may_be_a_Handle (Self : access Item;   the_Type : in SwigType_Pointer;
+                                                                             Used_by  : in Node_Pointer);
+   function  is_asked_of_the_Compiler   (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Boolean;     -- (Below, after what asks whether C++ constructs a type.)
+   function  takes_or_returns_what_the_Compiler_is_asked_of (Self : access Item;   the_Function : in Node_Pointer) return Boolean;
    function  what_cannot_be_given       (Self : access Item;   the_Function : in Node_Pointer) return String;
    function  why_not_Callable           (Self : access Item;   the_Function : in Node_Pointer) return String;
    function  copies_what_cannot_be      (the_Constructor : in Node_Pointer;   the_Class : in Node_Pointer) return Boolean;
@@ -11653,6 +11657,19 @@ is
       end apply;
 
    begin
+      --  A type which may be a handle is given the typemaps which ask the compiler what it is, in C too, and is then
+      --  given no other below.
+      --
+      declare
+         Each : Node_Pointer := Node_Pointer (the_Parameters);
+      begin
+         while Each /= null
+         loop
+            ask_the_Compiler_of_what_may_be_a_Handle (Self, SwigType_Pointer (get_Attribute (Each, "type")), Used_by => Each);
+            Each := next_Sibling (Each);
+         end loop;
+      end;
+
       if not Self.in_cpp_Mode     -- C has no object which cannot be copied.
       then
          return;
@@ -11710,6 +11727,92 @@ is
 
 
 
+   procedure ask_the_Compiler_of_what_may_be_a_Handle (Self : access Item;   the_Type : in SwigType_Pointer;
+                                                                             Used_by  : in Node_Pointer)
+   --
+   --  A type which an interface file alone declares ('class LISP;'), or names with nothing which declares it
+   --  ('typedef TSL_Code TF_Code;'), is a class which is declared and not defined to the tool, and an address to Ada.
+   --  To the compiler it is what the headers have it as: a pointer or a number, which is a handle, or a class
+   --  ('may_be_a_Handle' of 'c_Type'). A function which takes or returns one by value is bound, and its function of
+   --  the wrapper takes and returns an address, and asks the compiler which the type is: the address holds a handle
+   --  itself, or is that of an object (the typemaps of 'SWIGTYPE SWIG_ADA_HANDLE_OR_OBJECT' of 'ada.swg').
+   --
+   --  The type of a result, and of a parameter which is passed by value, is given those typemaps here, ahead of the
+   --  typemaps of its function being sought ('Used_by' is the function or the parameter, for its place and its file):
+   --
+   --    - where the type is such a one, and the tool knows nothing else of it ('is_asked_of_the_Compiler');
+   --    - and where the type has the three typemaps of 'ada.swg' for a class ('in', 'ctype' and 'out', which say so by
+   --      their attributes 'copies' and 'itself'): the three are replaced together, so a type which the interface
+   --      file gives any of its own keeps them all, and is taken and returned as it was.
+   --
+   --  A type is given them where it is first met, by a function, a constructor or a pointer to a function, so that
+   --  each of these has it alike, in whatever order they are declared.
+   --
+   --  (Until 2026-12-26 a parameter of such a type was the address of an object, and a result the value itself: a
+   --  handle which one function returned could not be given to another as it was, and a structure was returned to
+   --  an Ada which took an address. See 'types-and-templates-4.md', and 'known-faults.md' for what is left.)
+   --
+   is
+      use type SwigType_Pointer;
+
+      Plain : constant SwigType_Pointer := (if the_Type = null then null else SwigType_strip_qualifiers (the_Type));
+
+
+      function has_the_Typemaps_of_the_Library return Boolean
+      --
+      --  They are sought for a node of the type alone, so that nothing is attached to the function or its parameter.
+      --
+      is
+         the_Trial : constant Node_Pointer := Node_Pointer (DohNewHash);
+         Unused    :          String_Pointer with Unreferenced;
+      begin
+         set_Attribute (doh_Node (the_Trial), "type", String'(+doh_Item (Plain)));
+
+         DohSetfile (DOH_Pointer (the_Trial), DohGetfile (DOH_Pointer (Used_by)));     -- Which the core asks of a node whose
+         DohSetline (DOH_Pointer (the_Trial), DohGetline (DOH_Pointer (Used_by)));     -- typemap it is to report ('-debug-tmused').
+
+         Unused := Swig_typemap_lookup (const_String (-"in"),    the_Trial, const_String (-"arg"),    null);
+         Unused := Swig_typemap_lookup (const_String (-"ctype"), the_Trial, const_String (-""),       null);
+         Unused := Swig_typemap_lookup (const_String (-"out"),   the_Trial, const_String (-"result"), null);
+
+         return          Attribute (the_Trial, "tmap:in:copies")    /= ""
+                and then Attribute (the_Trial, "tmap:ctype:itself") /= ""
+                and then Attribute (the_Trial, "tmap:out:itself")   /= "";
+      end has_the_Typemaps_of_the_Library;
+
+   begin
+      if not is_asked_of_the_Compiler (Self, the_Type)
+      then
+         return;
+      end if;
+
+      declare
+         Target : constant String := +doh_Item (Plain);
+      begin
+         if         not Self.given_a_Passing.contains (+Target)
+           and then has_the_Typemaps_of_the_Library
+         then
+            dlog (+"The compiler is asked whether '" & Target & "' is a handle or an object.");
+
+            declare
+               the_Pattern : constant Node_Pointer := Node_Pointer (DohNewHash);
+               the_Target  : constant Node_Pointer := Node_Pointer (DohNewHash);
+               Unused      :          C.int with Unreferenced;
+            begin
+               set_Attribute (doh_Node (the_Pattern), "type", "SWIGTYPE");
+               set_Attribute (doh_Node (the_Pattern), "name", "SWIG_ADA_HANDLE_OR_OBJECT");
+               set_Attribute (doh_Node (the_Target),  "type", Target);
+
+               Unused := Swig_typemap_apply (ParmList_Pointer (the_Pattern), ParmList_Pointer (the_Target));
+            end;
+
+            Self.given_a_Passing.insert (+Target);     -- It is given its typemaps once, and no other after them.
+         end if;
+      end;
+   end ask_the_Compiler_of_what_may_be_a_Handle;
+
+
+
    procedure write_what_its_Passing_needs (the_Parameter : in Node_Pointer)
    --
    --  Has the core write the function of the wrapper by which the compiler is asked whether an object is copied or
@@ -11718,11 +11821,19 @@ is
    --  fragment itself: the typemaps of a parameter are also sought where no code is written (those of a pointer to a
    --  function, 'typedef void (*Fn) (Box<int> b);'), and a wrapper would then have the function with no use of it.
    --
+   --  So it is with the functions by which the compiler is asked whether a type is a handle or an object ('handle',
+   --  of the typemaps which 'ask_the_Compiler_of_what_may_be_a_Handle' gives a type).
+   --
    is
    begin
       if Attribute (the_Parameter, "tmap:in:moves") = "asked"
       then
          Swig_fragment_emit (to_Doh ("SwigAdaCopiedOrMoved"));
+      end if;
+
+      if Attribute (the_Parameter, "tmap:in:handle") = "asked"
+      then
+         Swig_fragment_emit (to_Doh ("SwigAdaHandleOrObject"));
       end if;
    end write_what_its_Passing_needs;
 
@@ -12255,6 +12366,71 @@ is
              and then the_Type /= null
              and then type_is_constructed (Self, the_Type, in_Scope, Asked);
    end is_a_cpp_constructed_Type;
+
+
+
+   function is_asked_of_the_Compiler (Self : access Item;   the_Type : in SwigType_Pointer;   in_Scope : in Symtab_Pointer := null) return Boolean
+   --
+   --  Whether the type, taken or returned by value, is one of which the compiler alone knows what it is: a handle, a
+   --  pointer or a number, or a class. So is a class which an interface file alone declares, and a typedef of a name
+   --  which nothing declares ('may_be_a_Handle' of 'c_Type'), where
+   --
+   --    - the interface never defines it (a class which is defined after what asks is one of the model only later,
+   --      and is asked of by its node);
+   --    - and the tool does not know it otherwise: a typedef of a smart pointer or of a 'std::array' which the
+   --      interface does not show is such a typedef to the model, and is a class which C++ constructs, or an array,
+   --      to the tool, which gives its result through a parameter ('returns_by_Parameter').
+   --
+   --  The function of the wrapper which takes or returns such a type asks the compiler which it is (see
+   --  'ask_the_Compiler_of_what_may_be_a_Handle').
+   --
+   is
+      use type C.int;
+      use type SwigType_Pointer;
+
+      Plain : constant SwigType_Pointer := (if the_Type = null then null else SwigType_strip_qualifiers (the_Type));
+   begin
+      if        Plain = null
+        or else SwigType_issimple (Plain) = 0     -- A pointer, a reference or an array, none of which is passed by value.
+      then
+         return False;
+      end if;
+
+      declare
+         Found : constant c_Type.view := c_Type_behind (Self, String'(+doh_Item (Plain)));
+      begin
+         return          Found /= null
+                and then Found.may_be_a_Handle
+                and then class_Node_of (Plain, in_Scope) = null
+                and then not is_a_cpp_constructed_Type (Self, Plain, in_Scope)
+                and then standard_Array (Self, Plain, in_Scope) = null;
+      end;
+   end is_asked_of_the_Compiler;
+
+
+
+   function takes_or_returns_what_the_Compiler_is_asked_of (Self : access Item;   the_Function : in Node_Pointer) return Boolean
+   is
+      the_Scope     : constant Symtab_Pointer := Symtab_Pointer (get_Attribute (the_Function, "sym:symtab"));
+      the_Parameter :          Node_Pointer   := get_Attribute (the_Function, "parms");
+   begin
+      if is_asked_of_the_Compiler (Self, SwigType_Pointer (get_Attribute (the_Function, "type")), the_Scope)
+      then
+         return True;
+      end if;
+
+      while the_Parameter /= null
+      loop
+         if is_asked_of_the_Compiler (Self, SwigType_Pointer (get_Attribute (the_Parameter, "type")), the_Scope)
+         then
+            return True;
+         end if;
+
+         the_Parameter := next_Sibling (the_Parameter);
+      end loop;
+
+      return False;
+   end takes_or_returns_what_the_Compiler_is_asked_of;
 
 
 
@@ -12980,6 +13156,17 @@ is
             then
                return True;
             end if;
+
+            --  Nor one which returns, by value, a type which the interface file alone declares, and which may be a handle
+            --  or a class to the compiler ('may_be_a_Handle' of 'c_Type'): the function of the wrapper asks the compiler,
+            --  and gives the handle itself, or the address of a copy of the object. So it is with one which takes such
+            --  a type (below). (Until 2026-12-26 each was a primitive: right for a handle, and wrong for a structure,
+            --  which C++ returns and takes as it is.)
+            --
+            if is_asked_of_the_Compiler (Self, Pad, Symtab_Pointer (get_Attribute (the_Node, "sym:symtab")))
+            then
+               return True;
+            end if;
          end;
       end if;
 
@@ -13027,6 +13214,10 @@ is
                        and then Found.size_is_not_Known
                      then
                         return True;     -- An enumeration whose size is not known, which the function of the wrapper converts.
+
+                     elsif is_asked_of_the_Compiler (Self, Pad, its_Scope)
+                     then
+                        return True;     -- A type which the interface file alone declares: the function of the wrapper asks the compiler what it is.
 
                      elsif      Found /= null
                        and then Found.c_type_Kind = c_Type.c_Class
